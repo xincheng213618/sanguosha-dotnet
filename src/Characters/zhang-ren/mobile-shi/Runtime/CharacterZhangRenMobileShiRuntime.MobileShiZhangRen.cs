@@ -26,11 +26,12 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
     {
         var r = f.ShiZhangRen!;
         var draw = Math.Clamp(_coreNativeRuleQueriesOperations.GetAttackRange(f.OwnerSeat), 0, ShiZhangRenComposition.MaximumDraw);
+        var recordStage = r.Stage == ShiZrStage.RelaunchRecord ? ShiZrStage.RelaunchRecord : ShiZrStage.FuanRecord;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with { ShiZhangRen = r with { Stage = recordStage, DrawCount = draw } });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZrFuanArmedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber, _coreActualRoundProgressRoundNumberAccess._roundNumber, draw));
         if (draw > 0)
             _coreProgramLifecycleOperations.DrawProgramCards(f.Id, f.OwnerSeat, draw, null, null, SkillProgramCardSetVisibility.Private, new(drawReason));
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { ShiZhangRen = r with { Stage = ShiZrStage.FuanRecord, DrawCount = draw } });
-        ContinueShiZr(f.Id);
+        ResumeShiZr(f.Id);
     }
 
     internal IReadOnlyList<Suit> ShiZrFuanRecordableSuits(int seat)
@@ -89,7 +90,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
         var damageBefore = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == f.OwnerSeat && entry.TargetSeat == targetSeat);
         var useId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
         var action = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actor.Seat, actor.Seat, null, null, null, CardKind.Slash, [targetSeat], [], Array.AsReadOnly(new[] { ShiZrSource(f) }), effectiveSuit: Suit.None, effectiveRank: 0));
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangRen = r with { Stage = ShiZrStage.StrikeIssued, TargetSeat = targetSeat, UseId = useId, ActionId = action.ActionId, DamageCountBefore = damageBefore } });
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangRen = r with { Stage = ShiZrStage.StrikeIssued, TargetSeat = targetSeat, UseId = useId, ActionId = action.ActionId, DamageCountBefore = damageBefore, ViaRelaunch = record.ViaRelaunch } });
         _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(useId, actor.Seat, 0, CardKind.Slash, Array.AsReadOnly(new[] { targetSeat }), PhysicalCardIds: Array.AsReadOnly(Array.Empty<int>())) { NativeRepresentation = new(0, CardKind.Slash, Suit.None, 0), Action = action });
         if (_corePlayCardHistoryOperations.TracksPlayCardHistory)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseAppearanceCapturedEvent(action));
@@ -165,7 +166,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
         {
             case ("fuan", ShiZrStage.FuanAsk):
                 return[MakeShiZrChoice(f, "arm", null, "发动“伏暗”：攻击范围调整至0，摸X张牌并记录一个手牌花色"), MakeShiZrChoice(f, "pass", null, "不发动“伏暗”"), ];
-            case ("fuan", ShiZrStage.FuanRecord)when r.DrawCount >= 0:
+            case ("fuan", ShiZrStage.FuanRecord) or ("strike", ShiZrStage.RelaunchRecord) when r.DrawCount >= 0:
                 return ShiZrFuanRecordableSuits(f.OwnerSeat).Select(suit => MakeShiZrChoice(f, "suit", ((int)suit).ToString(CultureInfo.InvariantCulture), $"记录花色{(DescribeSuit(suit))}")).ToArray();
             case ("strike", ShiZrStage.StrikeAsk)when ShiZrFuanStrikeQualified(f.OwnerSeat):
                 return[MakeShiZrChoice(f, "arm", null, "发动“伏暗”：清除记录并对一名角色视为使用无距离限制的【杀】"), MakeShiZrChoice(f, "pass", null, "不发动“伏暗”"), ];
@@ -182,7 +183,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
     {
         var r = f.ShiZhangRen!;
         var choices = new List<PromptChoice>();
-        if (ShiZrFuanRecord(f.OwnerSeat)is { ViaRelaunch: false })
+        if (!r.ViaRelaunch)
             choices.Add(MakeShiZrChoice(f, "relaunch", null, "再次发动“伏暗”"));
         if (r.TargetSeat >= 0 && _coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive)
             choices.Add(MakeShiZrChoice(f, "seal", null, $"令 {(_coreMatchParticipantsPlayersAccess._players[r.TargetSeat].Name)} 的技能失效直至其下个回合结束前"));
@@ -228,7 +229,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
             case ("fuan", "pass"):
                 FinishShiZrOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
                 return;
-            case ("fuan", "suit")when Enum.TryParse(selected.Parameters["value"], out Suit suit):
+            case ("fuan", "suit") or ("strike", "suit") when Enum.TryParse(selected.Parameters["value"], out Suit suit):
                 RecordShiZrFuanSuit(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), suit);
                 return;
             case ("strike", "arm"):
@@ -243,7 +244,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
                 return;
             case ("strike", "relaunch"):
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZrFuanStrikeSettledEvent(f.Id, r.UseId, r.TargetSeat, true, "relaunch"));
-                _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { ShiZhangRen = r with { Stage = ShiZrStage.RelaunchRecord, UseId = 0, TargetSeat = -1 } });
+                _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { ShiZhangRen = r with { Stage = ShiZrStage.RelaunchRecord } });
                 ArmShiZrFuan(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), ShiZhangRenComposition.FuanRelaunchDrawReason);
                 return;
             case ("strike", "seal"):

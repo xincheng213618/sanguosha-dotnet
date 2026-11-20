@@ -108,6 +108,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - Wurong settles the confirmed gift of hand and equipment cards in one movement batch. Each physical entry retains its source, destination and visibility, and the movement children return to the original gift instruction.
 
+- Yaner takes one last-hand-loss opportunity per source in the original movement batch. A simultaneous departure of several last hand cards yields one candidate. Declining that candidate returns to the native parent.
+
 - Exact owned-card movement requests reuse the original OwnedCardSelection draft and typed SelectedCardPayment. Issue one request only after a full legal selection; distinguish accepted selection from actual delivery, including redirected, destroyed and retained outcomes. History-based card identities do not grant private face access or temporary-material cleanup ownership.
 
 - A Slash target penalty records the physical entries for its selected payment on the original draft. Equipment departure can settle other cards in child batches, such as Wooden Ox grain. Those child movements settle under their own rules. Recast draws use the number of paid equipment cards.

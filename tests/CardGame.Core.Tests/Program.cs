@@ -90,6 +90,7 @@ if (unknownArguments.Length > 0)
 var tests = new (string Name, Action Body)[]
 {
     ("Death interactions: self Fire Attack chain removes a dead source and preserves only the qualified Xianfu echo cold", DeathInteractionChecks.FireAttackChainLosesDeadSourceAndPreservesOnlyQualifiedXianfuCold),
+    ("OL Xi Zhi Cai Chouce: exhausted judgment returns original damage and Slash cold", OlXiZhiCaiChouceJudgmentChecks.ExhaustedJudgmentReturnsOriginalDamageAndSlashCold),
     ("OL Cao Song Yizheng: paid first support does not charge second donor for dead target cold", OlCaoSongYizhengTargetDeathChecks.FirstPaidSupportReturnsWithoutChargingForDeadTargetCold),
     ("OL Zhang Yi Kangrui: paid draw does not offer recovery to the dead recipient cold", OlZhangYiKangruiRecipientDeathChecks.PaidDrawDoesNotOfferRecoveryToTheDeadRecipientCold),
     ("mobile pursuit and gold state", MobilePursuitChecks.Run),
@@ -935,6 +936,7 @@ var tests = new (string Name, Action Body)[]
     ("Mobile Mingzhe: original Dismantlement hand suit cold", MobileZhugeJinMingzheDiscardSuitChecks.DismantlementUsesTheOriginalHandSuitForMingzheCold),
     ("OL Tanbei: issued target ban bars its actor native dying Peach cold", OlGuoSiTanbeiDyingPeachChecks.TanbeiTargetProhibitionBlocksOnlyGuoSiDyingPeachCold),
     ("OL Yaner: each actual draw pair owns its independent benefit cold", OlPanShuYanerChecks.YanerGrantsEachRealDrawPairItsOwnBenefitCold),
+    ("OL Yaner: two native Slash materials empty one hand and offer once cold", OlPanShuYanerChecks.YanerOffersOneChoiceForTwoMaterialLastHandLossCold),
     ("Happy Renjie: actual self discard executor cold", HappySimaYiRenjieDiscardExecutorChecks.RenjieCountsOnlyTheActualSelfDiscardExecutorCold),
     ("Wumiao Zhizhe: paid equipment returns when its slot is abolished cold", WumiaoZhizheEquipmentReturnChecks.ZhizheReturnsPaidEquipmentWhenSlotIsAbolishedBeforePlacementCold),
     ("OL Luochong: paid option and target stay reserved during nested Dying cold", OlTengFangLanLuochongChecks.LuochongReservesItsPaidOptionAndTargetDuringNestedDyingCold),
@@ -946,6 +948,7 @@ var tests = new (string Name, Action Body)[]
     ("OL Sima Zhou Caiwang: Najiang obtain retains original Gujing equipment cold", OlSimaZhouCaiwangRetainedGainChecks.NajiangCaiwangRetainsOriginalGujingEquipmentCold),
     ("Mobile Boundary Sidi: first native Shensu Slash consumes private forecast cold", MobileBoundarySidiShensuChecks.SidiConsumesFirstActualShensuSlashCold),
     ("Mobile Shi Zhang Ren Fuan: only original Slash damage opens follow-up cold", MobileShiZhangRenFuanDamageChecks.FuanRequiresDamageFromItsOriginalSlashCold),
+    ("Mobile Shi Zhang Ren Fuan: relaunch records another suit and cannot chain cold", MobileShiZhangRenFuanDamageChecks.FuanRelaunchRecordsAnotherSuitAndCannotChainCold),
     ("Classic Juxiang: skips the actual Barbarian user and reaches the next claimant cold", ClassicJuxiangOriginalBarbarianChecks.JuxiangSkipsTheActualUserAndReachesTheEligibleClaimantCold),
     ("Classic Jili: original attack range before equipment installation cold", ClassicShaMoKeJiliEquipmentTimingChecks.JiliUsesTheOriginalAttackRangeBeforeInstallingEquipmentCold),
     ("Mobile Boundary Qiaomeng: claims the original discard of the damaged target mount cold", BoundaryMobileQiaomengDiscardEntryChecks.QiaomengClaimsOnlyTheOriginalDiscardOfTheDamagedTargetsMountCold),

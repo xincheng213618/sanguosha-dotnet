@@ -72,7 +72,7 @@ issuance. Those rules and their receipts stay with their producers.
 
 - Yizheng returns each paid maximum-HP cost to the original damage attempt. It rechecks that attempt's actual target before charging another donor. If the target dies during a paid cost's children, previously paid support remains accounted for and the native attempt resolves the unavailable target.
 
-- Fuan qualifies its follow-up with positive damage to the selected target attributed to the issued Slash's native use ID. Standalone damage from a child window retains its own resolution identity.
+- Fuan qualifies its follow-up with positive damage to the selected target attributed to the issued Slash's native use ID. Standalone damage from a child window retains its own resolution identity. The strike retains whether its consumed suit came from a relaunch. A suit recorded through relaunch keeps that origin for its later strike, which still offers the seal after a hit.
 
 - Barbarian Assault keeps its original card user and assigned damage source on the group continuation. A living assigned source remains responsible after skill loss. If that replacement source dies, a later failed response starts a source-less damage attempt while the original use continues with its assigned seats.
 

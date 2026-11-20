@@ -43,8 +43,19 @@ internal sealed partial class CharacterXiZhiCaiOlRuntime
     internal SkillProgramStepOutcome ResolveChouceFrozenJudgment(ProgramSkillFrame supplied, SkillProgramEffect effect)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
-        if (f.Chouce is not { Stage: ChouceStage.Judgment, FrozenSuit: { } suit } p || p.Receipt.ResultBind != effect.SourceBind)
+        if (f.Chouce is not { Stage: ChouceStage.Judgment } p || p.Receipt.ResultBind != effect.SourceBind)
             throw new InvalidOperationException("Chouce requires its frozen real final judgment.");
+        if (p.FrozenSuit is null)
+        {
+            var result = f.CardSetBindings.SingleOrDefault(binding => binding.Name == p.Receipt.ResultBind);
+            if (f.InstructionIndex != p.Receipt.StartInstructionIndex + 1 || result is not
+                { Visibility: SkillProgramCardSetVisibility.Public, CardIds.Count: 0, SourceLocations.Count: 0,
+                    FrozenRevealedSuit: null, ObservedJudgmentId: null })
+                throw new InvalidOperationException("Chouce requires its frozen real final judgment.");
+
+            FinishChouce(f);
+            return SkillProgramStepOutcome.AwaitChild;
+        }
         if (!_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
         {
             FinishChouce(f);

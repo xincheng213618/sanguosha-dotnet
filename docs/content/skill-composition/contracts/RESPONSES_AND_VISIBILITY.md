@@ -27,6 +27,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The native judgment finalizes the effective suit and rank once on its original frame after replacement. The finalized observers and the completion return read that same result. A program can keep the public outcome on its original instruction even when an observer has already claimed the physical card. Only the card actually transferred to Processing by this judgment belongs to that program's cleanup. Lueming compares the final rank with the original opponent's choice.
 
+- Chouce accepts the original native no-card result when both piles are exhausted. It completes that damage point without a color choice and returns to the original damage resolution.
+
 - The ordinary program result binding, repeated judgment, and suit collection use the finalized suit after the judgment observers return. A later change to suit conversion cannot change the completed result. Each caller still owns the physical card transfers and cleanup at its existing boundary.
 
 - A plain judgment binds a movable card only when the native return transferred it to Processing. When a judgment observer already claimed the card, the original program frame keeps a read-only binding for the completed result. Filters and subsets preserve the judgment source. The skill can still read the result, while the claimant keeps the physical card.

@@ -7,24 +7,40 @@ internal sealed partial class CharacterPanShuOlRuntime
     internal static bool IsOtherLastHandLossTrigger(SkillProgramTrigger trigger) => RuntimeSkills.RuntimeRules_pan_shu_ol_PanShuPrograms.IsOtherLastHandLossTrigger(trigger);
     internal IEnumerable<ProgramTriggerCandidate> CollectOtherLastHandLossCandidates(CardMovementBatchContext batch)
     {
-        foreach (var owner in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive))
+        var actor = _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat;
+        if (YanerLastHandDepartureIndex(batch, actor) is not { } index)
+            yield break;
+
+        var hand = batch.Movements[index].From;
+        var sourceCount = _coreProgramMovementSourceCountsOperations.ProgramMovementSourceCounts(batch, SkillProgramTriggerWindow.CardsMoved)
+            .FirstOrDefault(item => item.Count.Location == hand).Count;
+        foreach (var owner in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != actor))
             foreach (var candidate in _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
             {
                 var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
                 if (!IsOtherLastHandLossTrigger(trigger))
                     continue;
-                var indexes = batch.Movements.Select((movement, index) => (movement, index)).Where(item => item.movement.From.Zone == CardZoneKind.Hand && item.movement.From.OwnerSeat is { } source && source != candidate.OwnerSeat && source != item.movement.To.OwnerSeat && _coreTableSeatQueriesOperations.IsValidPlayerSeat(source) && _coreMatchParticipantsPlayersAccess._players[source].IsAlive && _coreActualTurnProgressCurrentSeatPhaseAccess._phase == TurnPhase.Play && _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat == source && LostLastHandCard(batch, source)).Select(item => item.index).ToArray();
-                foreach (var index in indexes)
-                {
-                    var sourceCount = _coreProgramMovementSourceCountsOperations.ProgramMovementSourceCounts(batch, SkillProgramTriggerWindow.CardsMoved).FirstOrDefault(item => item.Count.Location == batch.Movements[index].From).Count;
-                    var facts = _coreCardMovementProgramsOperations.CaptureCardsMovedTriggerFacts(owner, 1, sourceCount ?? new CardMovementSourceCount(batch.Movements[index].From, 0, 1), SkillProgramTriggerWindow.CardsMoved, batch.MovementTiming);
-                    if (trigger.Condition.Evaluate(facts, candidate.SkillId, candidate.SkillInstanceId))
-                        yield return candidate with
-                        {
-                            OccurrenceIndex = index
-                        };
-                }
+                var facts = _coreCardMovementProgramsOperations.CaptureCardsMovedTriggerFacts(owner, 1,
+                    sourceCount ?? new CardMovementSourceCount(hand, 0, 1), SkillProgramTriggerWindow.CardsMoved, batch.MovementTiming);
+                if (trigger.Condition.Evaluate(facts, candidate.SkillId, candidate.SkillInstanceId))
+                    yield return candidate with { OccurrenceIndex = index };
             }
+    }
+
+    private int? YanerLastHandDepartureIndex(CardMovementBatchContext batch, int seat)
+    {
+        if (_coreActualTurnProgressCurrentSeatPhaseAccess._phase != TurnPhase.Play ||
+            _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat != seat ||
+            !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) || !_coreMatchParticipantsPlayersAccess._players[seat].IsAlive ||
+            !LostLastHandCard(batch, seat))
+            return null;
+
+        var hand = CardLocation.Hand(seat);
+        // The batch empties the hand once. Its first qualifying departure identifies that opportunity.
+        for (var index = 0; index < batch.Movements.Count; index++)
+            if (batch.Movements[index].From == hand && batch.Movements[index].To.OwnerSeat != seat)
+                return index;
+        return null;
     }
 
     internal static bool LostLastHandCard(CardMovementBatchContext batch, int sourceSeat) => RuntimeSkills.RuntimeRules_pan_shu_ol_PanShuPrograms.LostLastHandCard(batch, sourceSeat);
@@ -64,5 +80,11 @@ internal sealed partial class CharacterPanShuOlRuntime
     [ProgramPipelineHook(ProgramPipelinePhase.ExcludeOrdinaryMovementCandidate, 2900)]
     internal bool ExcludeOrdinaryMovement_IsOtherLastHandLossTrigger(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger) => IsOtherLastHandLossTrigger(trigger);
     [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 260, ProgramTriggerProofMatch.Decision)]
-    internal bool? ProveOtherLastHandMovement(SkillProgramTrigger trigger, ProgramSkillWindowContext context, CardMovementBatchContext batch, CharacterState owner) => IsOtherLastHandLossTrigger(trigger) ? context.SourceSeat is { } loserSeat && _coreTableSeatQueriesOperations.IsValidPlayerSeat(loserSeat) && loserSeat != owner.Seat && _coreMatchParticipantsPlayersAccess._players[loserSeat].IsAlive && _coreActualTurnProgressCurrentSeatPhaseAccess._phase == TurnPhase.Play && _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat == loserSeat && LostLastHandCard(batch, loserSeat) : null;
+    internal bool? ProveOtherLastHandMovement(SkillProgramTrigger trigger, ProgramSkillWindowContext context, CardMovementBatchContext batch, CharacterState owner)
+    {
+        if (!IsOtherLastHandLossTrigger(trigger))
+            return null;
+        return context.SourceSeat is { } seat && seat != owner.Seat && YanerLastHandDepartureIndex(batch, seat) is { } index &&
+            context.MovementIndex == index && context.OccurrenceIndex == index;
+    }
 }
