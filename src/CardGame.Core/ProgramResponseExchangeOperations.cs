@@ -91,7 +91,11 @@ public sealed record ProgramPublicSuitDiscardDraft(int TargetSeat,int Required,s
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public int? DrawCount { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<int>? PaidHandIds { get; init; }
 }
-public sealed record ProgramResponseEntityClaimedEvent(int OwnerSeat,string SkillId,string SkillInstanceId,long RespondedActionId,long ResponseActionId,long ClaimedActionId,int RecipientSeat,IReadOnlyList<int> CardIds,int TurnNumber,int TurnSeat,bool Restricted):IGameEvent;
+public sealed record ProgramResponseEntityClaimedEvent(int OwnerSeat,string SkillId,string SkillInstanceId,long RespondedActionId,long ResponseActionId,long ClaimedActionId,int RecipientSeat,IReadOnlyList<int> CardIds,int TurnNumber,int TurnSeat,bool Restricted):IGameEvent
+{
+    /// <summary>The movements that delivered the claimed entities to the named recipient.</summary>
+    public IReadOnlyList<CardMovementRecord> HandDeliveries { get; init; } = [];
+}
 public sealed record ProgramEscalatingDiscardStartedEvent(int OwnerSeat,string SkillId,string SkillInstanceId,string StateId,int PreviousCount,int TargetSeat,int DrawCount):IGameEvent;
 public sealed record ProgramResponseExchangeUpgradedEvent(int OwnerSeat,string LostSkillId,string LostSkillInstanceId,string SkillId,string SkillInstanceId,string StateId):IGameEvent;
 public sealed record ProgramResponseExchangeStateSnapshot(int OwnerSeat,string SkillId,string SkillInstanceId,string StateId,bool IsUpgraded);

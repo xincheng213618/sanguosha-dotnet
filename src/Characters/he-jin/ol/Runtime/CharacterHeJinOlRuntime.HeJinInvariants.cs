@@ -23,7 +23,22 @@ internal sealed partial class CharacterHeJinOlRuntime
         if (f.HeJinYanhuo is not { } r || f.SkillId != "ol:yanhuo" || f.InstructionIndex != 1 || r.InstructionIndex != 1 || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || r.Source != HeJinSource(f) || r.GameplayHash != f.GameplayHash || r.ActualTurn != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber || r.TurnOwnerSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.KillerSeat) || r.KillerSeat == f.OwnerSeat || !Enum.IsDefined(r.Stage) || !ExactHeJinDeathEntry(f, out var death, out var w) || w.Id != r.DeathWindowId || w.CandidateIndex != r.CandidateIndex || w.Step != r.WindowStep || w.Candidates[w.CandidateIndex] != r.Candidate || r.Limit < 1 || r.Limit != HeJinDeathOwnedCardCount(death) || _corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(f)?.Op != SkillProgramEffectOp.ResolveYanhuoKillerDiscard)
             return false;
         var d = r.OriginalDeath;
-        if (death.Id != d.FrameId || death.ParentFrameId != d.ParentFrameId || death.VictimSeat != d.VictimSeat || death.KillerSeat != d.KillerSeat || death.KillerSeat != r.KillerSeat || death.ReturnKind != d.ReturnKind || death.Step != d.Step || death.OwnerDiedProgramsResolved != d.OwnerDiedProgramsResolved || death.KillerProgramsResolved != d.KillerProgramsResolved || !death.CleanedUpCardIds.SequenceEqual(d.CleanedUpCardIds) || death.PendingRecoveryAttempts is { Count: > 0 } || death.PaidFactionRequestCostRecovery is not null || death.HeJinYanhuoCards is not { } cards || cards.OwnerSeat != f.OwnerSeat || cards.HandIds.Concat(cards.EquipmentIds).Distinct().Count() != r.Limit || cards.HandIds.Concat(cards.EquipmentIds).Any(id => !death.CleanedUpCardIds.Contains(id)) || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeJinYanhuoDeathCapturedEvent>().Count(e => e.DeathFrameId == death.Id && e.OwnerSeat == f.OwnerSeat && e.HandCount == cards.HandIds.Count && e.EquipmentCount == cards.EquipmentIds.Count) != 1 || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeJinYanhuoStartedEvent>().Count(e => e.FrameId == f.Id && e.Source == r.Source && e.GameplayHash == r.GameplayHash && e.DeathFrameId == death.Id && e.KillerSeat == r.KillerSeat && e.Limit == r.Limit && e.ReturnHash == HeJinDeathReturnHash(r)) != 1)
+        if (death.Id != d.FrameId || death.ParentFrameId != d.ParentFrameId || death.VictimSeat != d.VictimSeat ||
+            death.KillerSeat != d.KillerSeat || death.KillerSeat != r.KillerSeat || death.ReturnKind != d.ReturnKind ||
+            death.Step != d.Step || death.OwnerDiedProgramsResolved != d.OwnerDiedProgramsResolved ||
+            death.KillerProgramsResolved != d.KillerProgramsResolved ||
+            !death.CleanedUpCardIds.SequenceEqual(d.CleanedUpCardIds) ||
+            death.PendingRecoveryAttempts is { Count: > 0 } || death.PaidFactionRequestCostRecovery is not null)
+            return false;
+        // The death snapshot counts ownership before any pre-cleanup transfers.
+        if (death.HeJinYanhuoCards is not { } cards || cards.OwnerSeat != f.OwnerSeat ||
+            cards.HandIds.Concat(cards.EquipmentIds).Distinct().Count() != r.Limit ||
+            _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeJinYanhuoDeathCapturedEvent>().Count(e =>
+                e.DeathFrameId == death.Id && e.OwnerSeat == f.OwnerSeat &&
+                e.HandCount == cards.HandIds.Count && e.EquipmentCount == cards.EquipmentIds.Count) != 1 ||
+            _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeJinYanhuoStartedEvent>().Count(e =>
+                e.FrameId == f.Id && e.Source == r.Source && e.GameplayHash == f.GameplayHash && e.DeathFrameId == death.Id &&
+                e.KillerSeat == r.KillerSeat && e.Limit == r.Limit && e.ReturnHash == HeJinDeathReturnHash(r)) != 1)
             return false;
         var i = _resolutionStackOperations._resolutionStack.FindIndex(x => x.Id == f.Id);
         if (r.OriginalDying is { } dy)

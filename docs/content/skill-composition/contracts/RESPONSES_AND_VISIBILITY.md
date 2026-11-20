@@ -35,6 +35,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - A response exchange reads the accepted response's public entries on its native parent. A direct claim checks those entries before offering and acquiring the materials. When the exchange gives the original card first, it freezes the response entries before delivery and rechecks them after the delivery's children return. Loss of a response entry leaves the earlier delivery and its restriction effective.
 
+- A response exchange records the movements that actually reached the named recipient from its movement callback. Turn restrictions and acquired-card rewards read those deliveries. A redirected entity keeps its actual disposition on the original native use, and the nominal recipient receives no restriction for that entity.
+
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
 
 - A completed-response storage offer reads the actual discard entry from the response window's `NativeCosts` after the payment children settle. Its candidate and execution check that same current entry, since the same physical card can leave and reenter the discard pile before the original window resumes.

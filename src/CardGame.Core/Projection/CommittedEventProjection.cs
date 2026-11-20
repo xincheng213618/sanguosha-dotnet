@@ -432,7 +432,7 @@ internal static class CommittedEventProjection
         ProgramRandomPhaseSkillsOfferedEvent value => value with
         { SkillIds = FreezeList(value.SkillIds) },
         ProgramResponseEntityClaimedEvent value => value with
-        { CardIds = FreezeList(value.CardIds) },
+        { CardIds = FreezeList(value.CardIds), HandDeliveries = FreezeList(value.HandDeliveries) },
         CardDamageModifierGrantedEvent value => value with
         { Modifier = value.Modifier with { CardKinds = FreezeList(value.Modifier.CardKinds) } },
         CardRecoveryModifierGrantedEvent value => value with

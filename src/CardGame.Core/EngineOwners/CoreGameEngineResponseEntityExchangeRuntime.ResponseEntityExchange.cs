@@ -15,7 +15,11 @@ internal sealed partial class CoreGameEngineResponseEntityExchangeRuntime
 
     internal IReadOnlyList<TurnProhibitedPhysicalCardsSnapshot>? GetResponseEntityRestrictionSnapshots()
     {
-        var states = ResponseExchangeHistory().OfType<ProgramResponseEntityClaimedEvent>().Where(e => e.Restricted && e.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && e.TurnSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat).Select(e => new TurnProhibitedPhysicalCardsSnapshot(e.RecipientSeat, e.OwnerSeat, e.SkillId, e.SkillInstanceId, Array.AsReadOnly(e.CardIds.ToArray()), e.TurnNumber, e.TurnSeat)).ToArray();
+        var states = ResponseExchangeHistory().OfType<ProgramResponseEntityClaimedEvent>()
+            .Where(e => e.Restricted && e.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber &&
+                e.TurnSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat)
+            .Select(e => new TurnProhibitedPhysicalCardsSnapshot(e.RecipientSeat, e.OwnerSeat, e.SkillId, e.SkillInstanceId,
+                Array.AsReadOnly(e.HandDeliveries.Select(move => move.CardId).ToArray()), e.TurnNumber, e.TurnSeat)).ToArray();
         return states.Length == 0 ? null : Array.AsReadOnly(states);
     }
 
@@ -27,7 +31,8 @@ internal sealed partial class CoreGameEngineResponseEntityExchangeRuntime
     internal bool IsResponseEntityRestricted(int seat, int id)
     {
         foreach (var claim in _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ProgramResponseEntityClaimedEvent>())
-            if (claim.Restricted && claim.RecipientSeat == seat && claim.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && claim.TurnSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && claim.CardIds.Contains(id))
+            if (claim.Restricted && claim.RecipientSeat == seat && claim.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber &&
+                claim.TurnSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && claim.HandDeliveries.Any(move => move.CardId == id))
                 return true;
         return false;
     }
@@ -193,14 +198,23 @@ internal sealed partial class CoreGameEngineResponseEntityExchangeRuntime
             .SingleOrDefault(use => use.Action?.ActionId == action);
         if (nativeUse is not null)
             _nativeMaterialClaims.AcceptClaim(nativeUse.Id, frame.Id, frame.InstructionIndex, ids);
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramResponseEntityClaimedEvent(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, draft.RespondedActionId, draft.ResponseActionId, action, recipient, ids.ToArray(), _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, restricted));
+        var turnNumber = _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber;
+        var turnSeat = _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat;
+        var hand = CardLocation.Hand(recipient);
+        var delivered = new List<CardMovementRecord>(ids.Count);
         foreach (var id in ids)
-            _corePhysicalMovementFacadesOperations.MoveCard(EntityAtCurrentLocation(id), _cardZonesOperations._cardZones.GetLocation(id), CardLocation.Hand(recipient), new CardMoveReason("skill-program.response-entity-exchange"),
+            _corePhysicalMovementFacadesOperations.MoveCard(EntityAtCurrentLocation(id), _cardZonesOperations._cardZones.GetLocation(id), hand, new CardMoveReason("skill-program.response-entity-exchange"),
                 beforeFact: move =>
                 {
                     if (nativeUse is not null && move.From != move.To)
                         _nativeMaterialClaims.CaptureDelivery(nativeUse.Id, [move]);
+                    if (move.To == hand)
+                        delivered.Add(move);
                 });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramResponseEntityClaimedEvent(
+            frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, draft.RespondedActionId, draft.ResponseActionId,
+            action, recipient, ids.ToArray(), turnNumber, turnSeat, restricted && delivered.Count > 0)
+        { HandDeliveries = delivered.AsReadOnly() });
     }
 
     internal SkillProgramStepOutcome BeginPublicSuitEscalatingDiscard(ProgramSkillFrame frame, SkillProgramEffect effect)

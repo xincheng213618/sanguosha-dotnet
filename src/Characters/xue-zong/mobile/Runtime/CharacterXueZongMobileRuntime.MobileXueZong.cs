@@ -37,11 +37,8 @@ internal sealed partial class CharacterXueZongMobileRuntime
                 continue;
             foreach (var material in action.PhysicalCards)
             {
-                var claim = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ProgramResponseEntityClaimedEvent>().LastOrDefault(e => e.OwnerSeat == action.ActorSeat && e.RecipientSeat == action.ActorSeat && e.SkillId == binding.SkillId && e.SkillInstanceId == binding.SkillInstanceId && !e.Restricted && e.ClaimedActionId == e.ResponseActionId && e.CardIds.Contains(material.CardId));
-                if (claim is null)
-                    continue;
-                var movement = _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault(m => m.CardId == material.CardId && m.To == CardLocation.Hand(action.ActorSeat) && m.Reason.Value == "skill-program.response-entity-exchange");
-                if (movement is null)
+                var claim = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ProgramResponseEntityClaimedEvent>().LastOrDefault(e => e.OwnerSeat == action.ActorSeat && e.RecipientSeat == action.ActorSeat && e.SkillId == binding.SkillId && e.SkillInstanceId == binding.SkillInstanceId && !e.Restricted && e.ClaimedActionId == e.ResponseActionId && e.HandDeliveries.Any(move => move.CardId == material.CardId));
+                if (claim?.HandDeliveries.SingleOrDefault(move => move.CardId == material.CardId) is not { } movement)
                     continue;
                 if (!_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileFunanUseEntityCapturedEvent>().Any(e => e.ActionId == action.ActionId && e.ActorSeat == action.ActorSeat && e.SkillInstanceId == binding.SkillInstanceId && e.CardId == material.CardId))
                     _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileFunanUseEntityCapturedEvent(action.ActionId, action.ActorSeat, binding.SkillInstanceId, binding.Program.GameplayHash, material.CardId, claim.ClaimedActionId, movement.Sequence));

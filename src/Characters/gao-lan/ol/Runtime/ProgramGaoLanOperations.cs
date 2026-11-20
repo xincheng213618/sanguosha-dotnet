@@ -2,7 +2,7 @@ namespace CardGame.Core;
 
 internal interface IGaoLanProgramHost
 {
-    void XizhenResponseBenefit(ProgramSkillFrame frame);
+    SkillProgramStepOutcome XizhenResponseBenefit(ProgramSkillFrame frame);
 }
 
 // 袭阵's lingering benefit: while the duel target carries the XiZhen marker, a
@@ -28,9 +28,6 @@ internal sealed class XizhenResponseBenefitDescriptor : ProgramOperationDescript
 public sealed class XizhenResponseBenefitHandler : ISkillProgramEffectHandler
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.XiZhenResponseBenefit;
-    public SkillProgramStepOutcome Execute(SkillProgramEffect e, ProgramSkillFrame f, int seat, ISkillProgramEffectHost h)
-    {
+    public SkillProgramStepOutcome Execute(SkillProgramEffect e, ProgramSkillFrame f, int seat, ISkillProgramEffectHost h) =>
         h.GetCapability<IGaoLanProgramHost>().XizhenResponseBenefit(f);
-        return SkillProgramStepOutcome.Continue;
-    }
 }
