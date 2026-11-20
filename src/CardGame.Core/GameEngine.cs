@@ -403,5 +403,8 @@ public sealed partial class GameEngine
     }
 
     internal sealed record DyingCompletionReceipt(long FrameId, long ParentFrameId, int VictimSeat, DyingContinuationKind Continuation);
-    internal readonly record struct JudgmentCompletionReceipt(JudgmentFrame Frame, bool Succeeded);
+    internal readonly record struct JudgmentCompletionReceipt(JudgmentFrame Frame, int? ProcessingCardId = null)
+    {
+        internal bool Succeeded => Frame.Succeeded ?? throw new InvalidOperationException("A completed judgment lost its original result.");
+    }
 }

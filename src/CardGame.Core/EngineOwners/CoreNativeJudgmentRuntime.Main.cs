@@ -85,7 +85,7 @@ internal sealed partial class CoreNativeJudgmentRuntime
             _coreRuntimeOperations.PopResolutionFrame(frameId, ResolutionFrameKind.Judgment);
             if (CoreActualTurnsRuntime.IsDelayedJudgmentContinuation(continuation) || continuation == JudgmentContinuationKind.ProgramSkill)
             {
-                ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(frame, Succeeded: false));
+                ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(frame));
             }
 
             return false;
@@ -113,13 +113,13 @@ internal sealed partial class CoreNativeJudgmentRuntime
         var pending = frame;
         if (orderedCandidates.Length == 0)
         {
-            var succeeded = FinalizeJudgment(pending);
-            if (succeeded is { } completed && (CoreActualTurnsRuntime.IsDelayedJudgmentContinuation(continuation) || continuation == JudgmentContinuationKind.ProgramSkill))
+            var receipt = FinalizeJudgment(pending);
+            if (receipt is { } completed && (CoreActualTurnsRuntime.IsDelayedJudgmentContinuation(continuation) || continuation == JudgmentContinuationKind.ProgramSkill))
             {
-                ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(pending, completed));
+                ResumeCompletedJudgment(completed);
             }
 
-            return succeeded;
+            return receipt?.Succeeded;
         }
 
         BeginJudgmentReplacementChoice(pending);
@@ -159,10 +159,9 @@ internal sealed partial class CoreNativeJudgmentRuntime
         var frame = GetJudgmentFrame(pending.Id);
         if (frame.ReplacementCandidateIndex >= frame.ReplacementCandidates.Count)
         {
-            var succeeded = FinalizeJudgment(pending);
-            if (succeeded is { } completed)
+            if (FinalizeJudgment(pending) is { } completed)
             {
-                ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(pending, completed));
+                ResumeCompletedJudgment(completed);
             }
 
             return;
@@ -188,10 +187,9 @@ internal sealed partial class CoreNativeJudgmentRuntime
         if (nextIndex == frame.ReplacementCandidates.Count)
         {
             pending = GetJudgmentFrame(pending.Id);
-            var succeeded = FinalizeJudgment(pending);
-            if (succeeded is { } completed)
+            if (FinalizeJudgment(pending) is { } completed)
             {
-                ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(pending, completed));
+                ResumeCompletedJudgment(completed);
             }
 
             return;
@@ -200,7 +198,7 @@ internal sealed partial class CoreNativeJudgmentRuntime
         BeginJudgmentReplacementChoice(pending);
     }
 
-    internal bool? FinalizeJudgment(JudgmentFrame pending)
+    internal GameEngine.JudgmentCompletionReceipt? FinalizeJudgment(JudgmentFrame pending)
     {
         pending = GetJudgmentFrame(pending.Id);
         if (_coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending)is not { } judgmentCard)
@@ -224,7 +222,8 @@ internal sealed partial class CoreNativeJudgmentRuntime
             JudgmentContinuationKind.SupplyShortage => judgmentSuit == Suit.Club,
             _ => CoreNativeCardClassificationsRuntime.IsRedSuit(judgmentSuit)};
         succeeded = _corePassiveRulePoliciesOperations.ApplyDelayedJudgmentOutcomePolicies(pending, succeeded);
-        ReplaceJudgmentFrame(frame with { CardId = judgmentCard.Id, CardKind = judgmentCard.Kind, Suit = judgmentSuit, Succeeded = succeeded, Step = ResolutionFrameStep.Completed });
+        ReplaceJudgmentFrame(frame with { CardId = judgmentCard.Id, CardKind = judgmentCard.Kind, Suit = judgmentSuit,
+            FinalRank = judgmentRank, Succeeded = succeeded, Step = ResolutionFrameStep.Completed });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new JudgmentResolvedEvent(pending.Id, frame.ParentFrameId, pending.TargetSeat, pending.Reason, judgmentCard.Id, judgmentCard.Kind, judgmentSuit, judgmentRank, succeeded));
         var abilityName = pending.Continuation switch
         {
@@ -238,24 +237,26 @@ internal sealed partial class CoreNativeJudgmentRuntime
         var judgmentResult = pending.Continuation == JudgmentContinuationKind.Lightning ? succeeded ? "命中" : "未命中" : succeeded ? "成功" : "失败";
         _coreMatchLogOperations.AddLog("Judgment", pending.ZhenyiOverride is null ? $"{(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat].Name)} 发动【{(abilityName)}】判定：最终为【{(judgmentCard.DisplayName)}】（{(judgmentCard.Suit)} {(judgmentCard.RankText)}），判定{(judgmentResult)}。" : $"{(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat].Name)} 发动【{(abilityName)}】判定：最终为【{(judgmentCard.DisplayName)}】（{(judgmentSuit)} {(judgmentRank)}），判定{(judgmentResult)}。", pending.TargetSeat, pending.SourceSeat);
         pending = GetJudgmentFrame(pending.Id);
-        if (_coreJudgmentProgramsOperations.Value.TryBeginProgramJudgmentWindow(pending, judgmentCard, judgmentSuit, succeeded))
+        if (_coreJudgmentProgramsOperations.Value.TryBeginProgramJudgmentWindow(pending))
         {
             return null;
         }
 
-        return CompleteFinalizedJudgment(pending, judgmentCard, succeeded);
+        return CompleteFinalizedJudgment(pending);
     }
 
-    internal bool? CompleteFinalizedJudgment(JudgmentFrame pending, Card judgmentCard, bool succeeded)
+    internal GameEngine.JudgmentCompletionReceipt CompleteFinalizedJudgment(JudgmentFrame pending)
     {
+        pending = GetJudgmentFrame(pending.Id);
+        _ = pending.FinalizedContext();
         if (pending.Continuation == JudgmentContinuationKind.ProgramSkill)
         {
-            FinishProgramSkillJudgment(pending, judgmentCard);
-            return succeeded;
+            var cardId = FinishProgramSkillJudgment(pending);
+            return new(pending, cardId);
         }
 
         FinishResolvedJudgment(pending);
-        return succeeded;
+        return new(pending);
     }
 
     internal void FinishResolvedJudgment(JudgmentFrame pending)
@@ -271,15 +272,17 @@ internal sealed partial class CoreNativeJudgmentRuntime
             _coreRuntimeOperations.PopResolutionFrame(pending.Id, ResolutionFrameKind.Judgment);
     }
 
-    internal void FinishProgramSkillJudgment(JudgmentFrame pending, Card judgmentCard)
+    private int? FinishProgramSkillJudgment(JudgmentFrame pending)
     {
+        var judgmentCard = _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending) ??
+            throw new InvalidOperationException("A finalized program judgment lost its original card.");
         SetJudgmentFrameStep(pending.Id, ResolutionFrameStep.Completed);
         _coreRuntimeOperations.PopResolutionFrame(pending.Id, ResolutionFrameKind.Judgment);
         var location = _cardZonesOperations._cardZones.GetLocation(judgmentCard.Id);
-        if (location == CardLocation.Judgment(pending.TargetSeat) && _coreProgramLifecycleOperations.GetActiveProgramFrame(pending.ParentFrameId).RepeatedJudgment is null)
-        {
-            _corePhysicalMovementFacadesOperations.MoveCard(judgmentCard, location, CardLocation.Processing, new CardMoveReason("skill-program.judgment.result"));
-        }
+        if (location != CardLocation.Judgment(pending.TargetSeat) || _coreProgramLifecycleOperations.GetActiveProgramFrame(pending.ParentFrameId).RepeatedJudgment is not null)
+            return null;
+        _corePhysicalMovementFacadesOperations.MoveCard(judgmentCard, location, CardLocation.Processing, new CardMoveReason("skill-program.judgment.result"));
+        return _cardZonesOperations._cardZones.GetLocation(judgmentCard.Id) == CardLocation.Processing ? judgmentCard.Id : null;
     }
 
     internal void CompleteDelayedJudgment(JudgmentFrame pending, bool succeeded)
@@ -387,7 +390,7 @@ internal sealed partial class CoreNativeJudgmentRuntime
                 return;
             if (_characterQianZhaoOlOperations.TryReturnWeifuJudgment(pending))
                 return;
-            if (_characterZhangJiOlOperations.Value.TryReturnZhangJiJudgment(pending))
+            if (_characterZhangJiOlOperations.Value.TryReturnZhangJiJudgment(receipt))
                 return;
             if (_coreDamageJudgmentSuitPaymentsOperations.TryReturnDamageJudgmentSuitPayment(pending))
                 return;
@@ -399,7 +402,7 @@ internal sealed partial class CoreNativeJudgmentRuntime
                 return;
             }
 
-            if (_coreProgramJudgmentOutcomesOperations.TryReturnProgramJudgmentOutcome(pending))
+            if (_coreProgramJudgmentOutcomesOperations.TryReturnProgramJudgmentOutcome(receipt))
                 return;
             var bind = pending.ProgramResultBind ?? throw new InvalidOperationException("A program judgment lost its result binding.");
             var visibility = pending.ProgramResultVisibility ?? throw new InvalidOperationException("A program judgment lost its result visibility.");

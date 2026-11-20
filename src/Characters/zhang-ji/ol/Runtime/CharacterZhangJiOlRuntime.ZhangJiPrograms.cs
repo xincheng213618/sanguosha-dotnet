@@ -75,7 +75,7 @@ internal sealed partial class CharacterZhangJiOlRuntime
         var id = _coreResolutionIdentityBoundaryOperations._resolutionSequence + 1;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ZhangJi = r with { ChosenRank = rank, JudgmentId = id, Stage = "judgment" } });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangJiRankChosenEvent(f.Id, r.Target, rank, id));
-        _ = _coreNativeJudgmentOperations.BeginJudgment(null, f.OwnerSeat, "lueming", f.Id, null, JudgmentContinuationKind.ProgramSkill, sourceSeat: f.OwnerSeat, programResultBind: "zhang-ji-rank", programResultVisibility: SkillProgramCardSetVisibility.Public);
+        _ = _coreNativeJudgmentOperations.BeginJudgment(null, f.OwnerSeat, LuemingJudgmentReason, f.Id, null, JudgmentContinuationKind.ProgramSkill, sourceSeat: f.OwnerSeat, programResultBind: LuemingJudgmentBind, programResultVisibility: SkillProgramCardSetVisibility.Public);
     }
 
     internal static bool PromptChoiceEquals(PromptChoice a, PromptChoice b) => a.Description == b.Description && a.Cards.SequenceEqual(b.Cards) && a.Targets.SequenceEqual(b.Targets) && a.Parameters.Count == b.Parameters.Count && a.Parameters.All(p => b.Parameters.TryGetValue(p.Key, out var v) && v == p.Value);

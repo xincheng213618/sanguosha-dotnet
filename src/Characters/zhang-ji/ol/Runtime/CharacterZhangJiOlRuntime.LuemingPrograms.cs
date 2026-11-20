@@ -3,22 +3,27 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterZhangJiOlRuntime
 {
+    private const string LuemingJudgmentReason = "lueming", LuemingJudgmentBind = "zhang-ji-rank";
+
     internal int ZhangJiLueMingCount(int owner) => _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ZhangJiStartedEvent>().Count(e => e.Source.OwnerSeat == owner && !e.Equipment);
-    internal bool CanBeginZhangJiJudgment(ProgramSkillFrame f, int targetSeat, string reason, string bind, SkillProgramCardSetVisibility visibility) => f.ZhangJi is { Stage: "judgment", Equipment: false, JudgmentReturned: false, ChosenRank: >= 1 and <= 13, JudgmentId: not null } && ValidZhangJi(f) && targetSeat == f.OwnerSeat && reason == "lueming" && bind == "zhang-ji-rank" && visibility == SkillProgramCardSetVisibility.Public;
-    internal bool IsZhangJiJudgment(JudgmentFrame j, ProgramSkillFrame f) => f.ZhangJi is { Equipment: false, Stage: "judgment", JudgmentReturned: false, JudgmentId: { } id } r && ValidZhangJi(f) && j.Id == id && j.ParentFrameId == f.Id && j.TargetSeat == f.OwnerSeat && j.SourceSeat == f.OwnerSeat && j.Continuation == JudgmentContinuationKind.ProgramSkill && j.Reason == "lueming" && j.ProgramResultBind == "zhang-ji-rank" && j.ProgramResultVisibility == SkillProgramCardSetVisibility.Public;
-    internal bool TryReturnZhangJiJudgment(JudgmentFrame j)
+    internal bool CanBeginZhangJiJudgment(ProgramSkillFrame f, int targetSeat, string reason, string bind, SkillProgramCardSetVisibility visibility) => f.ZhangJi is { Stage: "judgment", Equipment: false, ChosenRank: >= 1 and <= 13, JudgmentId: not null } && ValidZhangJi(f) && targetSeat == f.OwnerSeat && reason == LuemingJudgmentReason && bind == LuemingJudgmentBind && visibility == SkillProgramCardSetVisibility.Public;
+    internal bool IsZhangJiJudgment(JudgmentFrame j, ProgramSkillFrame f) => f.ZhangJi is { Equipment: false, Stage: "judgment", JudgmentId: { } id } && ValidZhangJi(f) && j.Id == id && j.ParentFrameId == f.Id && j.TargetSeat == f.OwnerSeat && j.SourceSeat == f.OwnerSeat && j.Continuation == JudgmentContinuationKind.ProgramSkill && j.Reason == LuemingJudgmentReason && j.ProgramResultBind == LuemingJudgmentBind && j.ProgramResultVisibility == SkillProgramCardSetVisibility.Public;
+
+    private static ProgramJudgmentOutcomeBinding? ZhangJiJudgmentOutcome(ProgramSkillFrame f) =>
+        f.ZhangJi?.JudgmentId is { } id && f.JudgmentOutcomeBindings is
+            [{ Name: LuemingJudgmentBind, ResultBind: LuemingJudgmentBind, Reason: LuemingJudgmentReason } outcome] &&
+        outcome.JudgmentFrameId == id && outcome.InstructionIndex == f.InstructionIndex && outcome.TargetSeat == f.OwnerSeat ? outcome : null;
+
+    internal bool TryReturnZhangJiJudgment(GameEngine.JudgmentCompletionReceipt receipt)
     {
+        var j = receipt.Frame;
         if (_resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().SingleOrDefault(f => f.Id == j.ParentFrameId)is not { ZhangJi: not null } f)
             return false;
         if (!IsZhangJiJudgment(j, f))
             throw new InvalidOperationException("Lueming received a foreign judgment return.");
-        var result = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<JudgmentResolvedEvent>().Single(e => e.ResolutionId == j.Id);
-        var finalCard = _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(j);
-        _coreProgramLifecycleOperations.SetProgramCardSet(f.Id, "zhang-ji-rank", finalCard is null ? [] : [finalCard.Id], SkillProgramCardSetVisibility.Public, finalCard is null ? [] : [_cardZonesOperations._cardZones.GetLocation(finalCard.Id)], finalCard is null ? null : _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(j, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[j.TargetSeat], finalCard)));
+        _coreProgramJudgmentOutcomesOperations.RecordProgramJudgmentOutcome(f, receipt, LuemingJudgmentBind);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        var r = f.ZhangJi!;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ZhangJi = r with { JudgmentReturned = true, JudgmentCard = result.CardId, FinalRank = result.Rank, Stage = "outcome" } });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangJiJudgmentReturnedEvent(f.Id, j.Id, result.CardId, result.Rank));
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ZhangJi = f.ZhangJi! with { Stage = "outcome" } });
         ResumeZhangJi(f.Id);
         return true;
     }
@@ -32,7 +37,8 @@ internal sealed partial class CharacterZhangJiOlRuntime
             return;
         }
 
-        if (r.FinalRank == r.ChosenRank)
+        var outcome = ZhangJiJudgmentOutcome(f) ?? throw new InvalidOperationException("Lueming lost its original finalized judgment outcome.");
+        if (outcome.Rank == r.ChosenRank)
         {
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ZhangJi = r with { Stage = "damage" } });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangJiDamageIssuedEvent(f.Id, f.OwnerSeat, r.Target, 2));

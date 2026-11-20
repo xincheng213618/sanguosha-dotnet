@@ -8,6 +8,7 @@ internal static class ZhangJiChecks
 {
     private const string Hero = "ol:zhang-ji", Lueming = "ol:lueming", Falu = "ol:falu", Zhenyi = "ol:zhenyi";
     private const string Peer = "fixture:lueming-peer", Watch = "fixture:lueming-damage-watch", Deck = "fixture:lueming-judgment-deck";
+    private const string ResultBind = "zhang-ji-rank";
 
     internal static void ZhenyiEffectiveRankReturnsToOriginalLuemingCold()
     {
@@ -18,7 +19,7 @@ internal static class ZhangJiChecks
             [], [new(CardKind.Crossbow, Suit.Club, 1)], [peer, peer], [peer], new string('b', 64)) { ExtraSkillSlots = 2 };
         var game = GameEngine.CreateStandard(new GameOptions
         {
-            Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = owner, HumanSeats = [owner, target], HumanRole = null,
+            Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = owner, HumanRole = null,
             HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
             UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 4
         }, registry);
@@ -42,6 +43,7 @@ internal static class ZhangJiChecks
         var printed = Player(owner).Judgment.Single(card => card.Id == judgment.CardId);
         Require(chosen == new ZhangJiRankChosenEvent(root.Id, target, 5, judgment.Id) &&
             judgment.ParentFrameId == root.Id && judgment.TargetSeat == owner && judgment.Reason == "lueming" &&
+            judgment.FinalRank is null && Root().JudgmentOutcomeBindings is not { Count: > 0 } &&
             beforeResult.ZhenyiBeforeResult == true && beforeResult.ParentFrameId == judgment.Id &&
             beforeResult.Judgment is { Rank: 7, Suit: Suit.Club } && beforeResult.Judgment.CardId == printed.Id &&
             printed is { Rank: 7, Suit: Suit.Club } && !Facts<JudgmentResolvedEvent>().Any(fact => fact.ResolutionId == judgment.Id),
@@ -54,30 +56,39 @@ internal static class ZhangJiChecks
 
         var overrideReceipt = Facts<ZhenyiJudgmentOverriddenEvent>().Single().Receipt;
         var final = Facts<JudgmentResolvedEvent>().Single(fact => fact.ResolutionId == judgment.Id);
-        var returned = Facts<ZhangJiJudgmentReturnedEvent>().Single();
+        var outcome = new ProgramJudgmentOutcomeBinding(ResultBind, judgment.Id, root.InstructionIndex, owner, "lueming", ResultBind, printed.Id, Suit.Heart, 5);
+        var recorded = new ProgramJudgmentOutcomeRecordedEvent(root.Id, outcome);
+        var paidParent = Root();
         var harm = game.ResolutionStack.OfType<BeforeDamageProgramWindowFrame>().Single();
         var pending = P(game)!.PromptId;
         Require(overrideReceipt is { Rank: 5, Suit: Suit.Heart } && overrideReceipt.Source.SkillId == Zhenyi &&
             overrideReceipt.JudgmentId == judgment.Id && overrideReceipt.CardId == printed.Id &&
             final is { TargetSeat: owner, Reason: "lueming", Rank: 5, Suit: Suit.Heart, Succeeded: true } &&
             final.ParentResolutionId == root.Id && final.CardId == printed.Id &&
-            returned == new ZhangJiJudgmentReturnedEvent(root.Id, judgment.Id, printed.Id, 5) &&
-            Root().Id == root.Id && Root().ZhangJi is { Stage: "damage" } &&
+            paidParent.Id == root.Id && paidParent.ZhangJi is { Stage: "damage" } &&
+            paidParent.JudgmentOutcomeBindings is [var saved] && saved == outcome && OwnsProcessingCard(paidParent, printed.Id) &&
+            Facts<ProgramJudgmentOutcomeRecordedEvent>().SequenceEqual([recorded]) &&
             harm is { SourceSeat: owner, TargetSeat: target, Amount: 2 } && harm.ParentFrameId == root.Id &&
             game.CreateCardZoneDiagnostics().Single(card => card.CardId == printed.Id).Location == CardLocation.Processing && Player(target).Hp == hp,
             "The same printed entity returns as effective Heart 5 and issues two damage on the original parent, while damage and physical cleanup are still pending.");
 
         game = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
-        Require(P(game)?.PromptId == pending && Root().Id == root.Id && game.ResolutionStack.OfType<BeforeDamageProgramWindowFrame>().Single().Id == harm.Id &&
+        var restored = Root();
+        Require(P(game)?.PromptId == pending && restored.Id == root.Id && game.ResolutionStack.OfType<BeforeDamageProgramWindowFrame>().Single().Id == harm.Id &&
+            restored.JudgmentOutcomeBindings is [var restoredOutcome] && restoredOutcome == outcome && OwnsProcessingCard(restored, printed.Id) &&
+            game.CreateCardZoneDiagnostics().Single(card => card.CardId == printed.Id).Location == CardLocation.Processing &&
             Facts<JudgmentResolvedEvent>().Where(fact => fact.ResolutionId == judgment.Id).SequenceEqual([final]) &&
-            Facts<ZhangJiJudgmentReturnedEvent>().SequenceEqual([returned]) && Player(target).Hp == hp,
+            Facts<ProgramJudgmentOutcomeRecordedEvent>().SequenceEqual([recorded]) && Player(target).Hp == hp,
             "Cold replay retains the same original returned judgment and live damage observer.");
         Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
+        Reach(game, prompt => prompt is { PlayerSeat: owner, SkillPrompt.SkillId: Zhenyi } &&
+            prompt.Choices.Any(choice => choice.Parameters.GetValueOrDefault("program-action") == "skip"));
+        Answer(game, choice => choice.Parameters.GetValueOrDefault("program-action") == "skip");
         Settle(game);
 
         var movement = game.CardMovements.Where(move => move.CardId == printed.Id && move.Reason != CardMoveReasons.InitialDeal).ToArray();
         Require(Player(target).Hp == hp - 2 && Facts<DamageAppliedEvent>() is [{ SourceSeat: owner, TargetSeat: target, Amount: 2 }] &&
-            !Facts<ZhangJiCardGainedEvent>().Any() && Facts<ZhangJiJudgmentReturnedEvent>().SequenceEqual([returned]) &&
+            !Facts<ZhangJiCardGainedEvent>().Any() && Facts<ProgramJudgmentOutcomeRecordedEvent>().SequenceEqual([recorded]) &&
             Facts<ProgramSkillResolvedEvent>().Count(fact => fact.FrameId == root.Id && fact.Completed) == 1 &&
             movement is [var reveal, var handoff, var cleanup] && reveal.Reason == CardMoveReasons.JudgmentReveal &&
             reveal.From == CardLocation.DrawPile && reveal.To == CardLocation.Judgment(owner) && handoff.From == reveal.To &&
@@ -88,6 +99,10 @@ internal static class ZhangJiChecks
         PlayerSnapshot Player(int seat) => game.CreateSnapshot(seat).Players[seat];
         ProgramSkillFrame Root() => game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == Lueming);
         T[] Facts<T>() where T : IGameEvent => game.Events.Select(entry => entry.Payload).OfType<T>().ToArray();
+        static bool OwnsProcessingCard(ProgramSkillFrame frame, int cardId) =>
+            frame.CardSetBindings.SingleOrDefault(binding => binding.Name == ResultBind) is
+            { CardIds: [var bound], SourceLocations: [var source], Visibility: SkillProgramCardSetVisibility.Public,
+                IsReadOnlySnapshot: false, FrozenRevealedSuit: Suit.Heart } && bound == cardId && source == CardLocation.Processing;
     }
 
     private sealed class Fixture : IGameContentPackage
@@ -99,7 +114,7 @@ internal static class ZhangJiChecks
             CharacterFixtureContent.Register(builder, Hero, "ol:zhang-qi-ying");
             var catalog = SkillProgramCatalog.Load($$"""
                 {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[{"id":"{{Watch}}","revision":1,"triggers":[
-                    {"id":"lueming-issued-damage","window":"beforeDamageApplied","subject":"damageTarget","optional":false,
+                    {"id":"lueming-issued-damage","window":"beforeDamageApplied","subject":"damageTarget","priority":100,"optional":false,
                      "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}
                 ]}]}
                 """, $$"""

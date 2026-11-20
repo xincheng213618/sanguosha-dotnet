@@ -7,5 +7,7 @@ internal sealed partial class CoreGameEngineProgramJudgmentOutcomesEntries
     internal bool IsUnclaimedJudgmentOutcomeCard(JudgmentFrame judgment, int cardId) => _resolve().IsUnclaimedJudgmentOutcomeCard(judgment, cardId);
     internal bool IsValidProgramJudgmentOutcome(ProgramSkillFrame frame, ProgramJudgmentOutcomeBinding outcome) => _resolve().IsValidProgramJudgmentOutcome(frame, outcome);
     internal SkillProgramEffect? JudgmentOutcomeInstruction(ProgramSkillFrame frame, int instructionIndex) => _resolve().JudgmentOutcomeInstruction(frame, instructionIndex);
-    internal bool TryReturnProgramJudgmentOutcome(JudgmentFrame judgment) => _resolve().TryReturnProgramJudgmentOutcome(judgment);
+    internal ProgramJudgmentOutcomeBinding RecordProgramJudgmentOutcome(ProgramSkillFrame frame, GameEngine.JudgmentCompletionReceipt receipt, string name) =>
+        _resolve().RecordProgramJudgmentOutcome(frame, receipt, name);
+    internal bool TryReturnProgramJudgmentOutcome(GameEngine.JudgmentCompletionReceipt receipt) => _resolve().TryReturnProgramJudgmentOutcome(receipt);
 }

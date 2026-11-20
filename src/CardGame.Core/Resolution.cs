@@ -803,6 +803,9 @@ public sealed partial record JudgmentFrame(
     int ReplacementCandidateIndex = 0)
     : ResolutionFrame(Id, ResolutionFrameKind.Judgment, Step)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FinalRank { get; init; }
+
     public CardResolutionContinuations Continuations { get; init; } = new();
     public CardAttackState? CardAttack { get; init; }
     public int SourceSeat { get; init; }
@@ -817,6 +820,12 @@ public sealed partial record JudgmentFrame(
 
     public IReadOnlyList<int> ReplacementCandidateSeats =>
         ReplacementCandidates.Select(candidate => candidate.OwnerSeat).ToArray();
+
+    internal JudgmentFinalizedContext FinalizedContext() =>
+        Step == ResolutionFrameStep.Completed && CardId is { } cardId && CardKind is { } cardKind &&
+        Suit is { } suit && FinalRank is { } rank && Succeeded is { } succeeded
+            ? new(Id, TargetSeat, Reason, cardId, cardKind, suit, rank, succeeded, SourceSeat)
+            : throw new InvalidOperationException("A finalized judgment lost the original card or result.");
 }
 
 public sealed partial record DamageFrame(

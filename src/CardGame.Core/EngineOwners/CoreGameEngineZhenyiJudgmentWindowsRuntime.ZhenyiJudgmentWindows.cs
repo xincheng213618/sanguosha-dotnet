@@ -68,8 +68,6 @@ internal sealed partial class CoreGameEngineZhenyiJudgmentWindowsRuntime
         _coreNativeJudgmentOperations.ReplaceJudgmentFrame(pending);
         var completed = _coreNativeJudgmentOperations.FinalizeJudgment(pending);
         if (completed is { } result)
-            _coreNativeJudgmentOperations.ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(GetJudgmentFrameOrCompletedZhenyi(pending), result));
+            _coreNativeJudgmentOperations.ResumeCompletedJudgment(result);
     }
-
-    internal JudgmentFrame GetJudgmentFrameOrCompletedZhenyi(JudgmentFrame fallback) => _resolutionStackOperations._resolutionStack.OfType<JudgmentFrame>().SingleOrDefault(f => f.Id == fallback.Id) ?? fallback;
 }

@@ -3,41 +3,41 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineJudgmentProgramsRuntime
 {
-    internal bool TryBeginProgramJudgmentWindow(JudgmentFrame pending, Card judgmentCard, Suit effectiveSuit, bool succeeded)
+    internal bool TryBeginProgramJudgmentWindow(JudgmentFrame pending)
     {
         if (!_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat].IsAlive)
             return false;
-        var candidates = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).OrderBy(player => _coreTableOrderOperations.RelativeTableOrder(0, player.Seat)).SelectMany(owner => _coreSkillProgramsOperations.EnabledUniqueProgramTriggers(owner, SkillProgramTriggerWindow.JudgmentFinalized).OrderBy(binding => binding.SkillId, StringComparer.Ordinal).ThenBy(binding => binding.Trigger.Id, StringComparer.Ordinal).Where(binding => MatchesFinalJudgment(binding.Trigger, owner, pending, judgmentCard, effectiveSuit)).Select(binding => new ProgramJudgmentTriggerCandidate(owner.Seat, binding.Program.Id, binding.Trigger.Id, binding.SkillInstanceId, binding.Program.GameplayHash))).ToArray();
+        var context = pending.FinalizedContext();
+        var candidates = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive)
+            .OrderBy(player => _coreTableOrderOperations.RelativeTableOrder(0, player.Seat))
+            .SelectMany(owner => _coreSkillProgramsOperations.EnabledUniqueProgramTriggers(owner, SkillProgramTriggerWindow.JudgmentFinalized)
+                .OrderBy(binding => binding.SkillId, StringComparer.Ordinal)
+                .ThenBy(binding => binding.Trigger.Id, StringComparer.Ordinal)
+                .Where(binding => MatchesJudgmentContext(binding.Trigger, owner, context))
+                .Select(binding => new ProgramJudgmentTriggerCandidate(owner.Seat, binding.Program.Id, binding.Trigger.Id, binding.SkillInstanceId, binding.Program.GameplayHash)))
+            .ToArray();
         candidates = _characterZhangFeiAnniversaryGodOperations.PrependShenZfJudgmentGain(pending, candidates);
         if (candidates.Length == 0)
             return false;
-        var context = new JudgmentFinalizedContext(pending.Id, pending.TargetSeat, pending.Reason, judgmentCard.Id, judgmentCard.Kind, effectiveSuit, _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(pending, judgmentCard.Rank), succeeded, pending.SourceSeat);
         _coreRuntimeOperations.PushRuntimeFrame(new ProgramJudgmentTriggerWindowFrame(++_coreResolutionIdentityBoundaryOperations._resolutionSequence, pending.Id, context, Array.AsReadOnly(candidates)));
         return true;
     }
 
-    internal bool MatchesFinalJudgment(SkillProgramTrigger trigger, CharacterState owner, JudgmentFrame pending, Card judgmentCard, Suit effectiveSuit) =>
-        trigger.Window == SkillProgramTriggerWindow.JudgmentFinalized &&
-        (trigger.Subject == SkillProgramTriggerSubject.Any || pending.TargetSeat == owner.Seat) &&
-        (trigger.JudgmentSource is null || trigger.JudgmentSource == SkillProgramTriggerSubject.Any || pending.SourceSeat == owner.Seat) &&
-        (trigger.JudgmentReasons.Count == 0 || trigger.JudgmentReasons.Contains(pending.Reason, StringComparer.Ordinal)) &&
-        trigger.Suits.Contains(effectiveSuit) &&
-        _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(pending, judgmentCard.Rank) >= trigger.MinimumRank &&
-        _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(pending, judgmentCard.Rank) <= trigger.MaximumRank &&
-        !trigger.ExcludedReasons.Contains(pending.Reason, StringComparer.Ordinal) &&
-        CanStartFinalJudgmentEffects(owner, trigger, pending.TargetSeat, judgmentCard.Id);
     internal bool CanRunProgramJudgmentTrigger(ProgramJudgmentTriggerCandidate candidate, SkillProgramTrigger trigger, JudgmentFinalizedContext judgment)
     {
         var owner = _coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat];
         return owner.IsAlive &&
             trigger.Window == _coreZhenyiJudgmentWindowsOperations.CurrentZhenyiJudgmentWindowKind(judgment.JudgmentFrameId) &&
+            MatchesJudgmentContext(trigger, owner, judgment);
+    }
+
+    private bool MatchesJudgmentContext(SkillProgramTrigger trigger, CharacterState owner, JudgmentFinalizedContext judgment) =>
             (trigger.Subject == SkillProgramTriggerSubject.Any || judgment.SubjectSeat == owner.Seat) &&
             (trigger.JudgmentSource is null || trigger.JudgmentSource == SkillProgramTriggerSubject.Any || judgment.SourceSeat == owner.Seat) &&
             (trigger.JudgmentReasons.Count == 0 || trigger.JudgmentReasons.Contains(judgment.Reason, StringComparer.Ordinal)) &&
             trigger.Suits.Contains(judgment.Suit) && judgment.Rank >= trigger.MinimumRank && judgment.Rank <= trigger.MaximumRank &&
             !trigger.ExcludedReasons.Contains(judgment.Reason, StringComparer.Ordinal) &&
             CanStartFinalJudgmentEffects(owner, trigger, judgment.SubjectSeat, judgment.CardId);
-    }
 
     private bool CanStartFinalJudgmentEffects(CharacterState owner, SkillProgramTrigger trigger, int subjectSeat, int cardId)
     {
@@ -75,12 +75,7 @@ internal sealed partial class CoreGameEngineJudgmentProgramsRuntime
 
             if (frame.CandidateIndex == frame.Candidates.Count)
             {
-                var succeeded = pending.Succeeded ?? throw new InvalidOperationException("A final judgment trigger lost its result.");
-                var judgmentCard = _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending) ?? throw new InvalidOperationException("A final judgment trigger lost its card.");
-                _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.ProgramJudgmentTriggerWindow);
-                var completed = _coreNativeJudgmentOperations.CompleteFinalizedJudgment(pending, judgmentCard, succeeded);
-                if (completed is { } result)
-                    _coreNativeJudgmentOperations.ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(pending, result));
+                ResumeFinalizedJudgment(frame, pending);
                 return;
             }
 
@@ -125,14 +120,15 @@ internal sealed partial class CoreGameEngineJudgmentProgramsRuntime
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramJudgmentTriggerResolvedEvent(frame.Id, frame.Judgment.JudgmentFrameId, candidate.SkillId, candidate.TriggerId, candidate.OwnerSeat, Activated: true));
         }
 
-        var succeeded = pending.Succeeded ?? throw new InvalidOperationException("A terminal judgment trigger lost its result.");
-        var judgmentCard = _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending) ?? throw new InvalidOperationException("A terminal judgment trigger lost its card.");
+        ResumeFinalizedJudgment(frame, pending);
+    }
+
+    private void ResumeFinalizedJudgment(ProgramJudgmentTriggerWindowFrame frame, JudgmentFrame pending)
+    {
+        if (frame.ParentFrameId != pending.Id || frame.Judgment != pending.FinalizedContext())
+            throw new InvalidOperationException("The result window must return to its exact finalized judgment.");
         _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.ProgramJudgmentTriggerWindow);
-        var completed = _coreNativeJudgmentOperations.CompleteFinalizedJudgment(pending, judgmentCard, succeeded);
-        if (completed is { } result)
-        {
-            _coreNativeJudgmentOperations.ResumeCompletedJudgment(new GameEngine.JudgmentCompletionReceipt(pending, result));
-        }
+        _coreNativeJudgmentOperations.ResumeCompletedJudgment(_coreNativeJudgmentOperations.CompleteFinalizedJudgment(pending));
     }
 
     internal void AdvanceProgramJudgmentCandidate(ProgramJudgmentTriggerWindowFrame frame) => _programWindowCursorOperations.Get().AdvanceProgramJudgmentCandidate(frame);

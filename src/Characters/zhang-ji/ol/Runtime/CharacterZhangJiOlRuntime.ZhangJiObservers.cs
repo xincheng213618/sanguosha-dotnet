@@ -18,7 +18,7 @@ internal sealed partial class CharacterZhangJiOlRuntime
             return false;
         if (r.Equipment)
         {
-            if (r.ChosenRank != 0 || r.JudgmentId is not null || r.JudgmentReturned || r.FinalRank is not null || r.GainCard is not null)
+            if (r.ChosenRank != 0 || r.JudgmentId is not null || f.JudgmentOutcomeBindings is { Count: > 0 } || r.GainCard is not null)
                 return false;
             var uses = events.OfType<ZhangJiNativeUseIssuedEvent>().Where(e => e.Origin.ProgramFrameId == f.Id).Select(e => e.Origin).ToArray();
             if (uses.Any(o => o.Source != r.Source || o.GameplayHash != r.GameplayHash || o.Turn != r.Turn || o.PhaseInstance != r.PhaseInstance || o.InstructionIndex != f.InstructionIndex || o.Actor != target || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(o.Kind) || _coreEquipmentContentOperations.EquipmentRules.Get(o.Kind).Slot != o.Slot) || !uses.Select(o => o.Slot).SequenceEqual(r.Slots.Take(uses.Length)))
@@ -35,18 +35,17 @@ internal sealed partial class CharacterZhangJiOlRuntime
             return false;
         var ranks = events.OfType<ZhangJiRankChosenEvent>().Where(e => e.FrameId == f.Id).ToArray();
         if (r.Stage == "rank")
-            return r.ChosenRank == 0 && r.JudgmentId is null && ranks.Length == 0 && !r.JudgmentReturned;
+            return r.ChosenRank == 0 && r.JudgmentId is null && ranks.Length == 0 && f.JudgmentOutcomeBindings is not { Count: > 0 };
         if (r.ChosenRank is < 1 or > 13 || r.JudgmentId is not { } judgment || ranks is not [var rank] || rank != new ZhangJiRankChosenEvent(f.Id, target, r.ChosenRank, judgment))
             return false;
-        var results = events.OfType<ZhangJiJudgmentReturnedEvent>().Where(e => e.FrameId == f.Id).ToArray();
-        if (!r.JudgmentReturned)
-            return r.Stage == "judgment" && results.Length == 0;
-        if (results is not [var result] || result != new ZhangJiJudgmentReturnedEvent(f.Id, judgment, r.JudgmentCard, r.FinalRank) || events.OfType<JudgmentResolvedEvent>().Count(e => e.ResolutionId == judgment && e.ParentResolutionId == f.Id && e.TargetSeat == f.OwnerSeat && e.Reason == "lueming" && e.CardId == r.JudgmentCard && e.Rank == r.FinalRank) != 1)
+        if (r.Stage == "judgment")
+            return f.JudgmentOutcomeBindings is not { Count: > 0 };
+        if (r.Stage is not ("outcome" or "movement" or "damage") || ZhangJiJudgmentOutcome(f) is not { } outcome)
             return false;
         var gains = events.OfType<ZhangJiCardGainedEvent>().Where(e => e.FrameId == f.Id).ToArray();
         if (r.Stage == "movement")
-            return r.FinalRank != r.ChosenRank && r.GainCard is { } card && r.GainFrom is { } from && from.OwnerSeat == target && from.Zone is CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment && gains is [var gain] && gain == new ZhangJiCardGainedEvent(f.Id, target, f.OwnerSeat, r.Before, r.After) && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > r.Before && m.Sequence <= r.After && m.CardId == card && m.From == from && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == ZhangJiGainReason) == 1;
-        return gains.Length == 0 && (r.Stage != "damage" || r.FinalRank == r.ChosenRank && events.OfType<ZhangJiDamageIssuedEvent>().Count(e => e.FrameId == f.Id && e.Source == f.OwnerSeat && e.Target == target && e.Amount == 2) == 1);
+            return outcome.Rank != r.ChosenRank && r.GainCard is { } card && r.GainFrom is { } from && from.OwnerSeat == target && from.Zone is CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment && gains is [var gain] && gain == new ZhangJiCardGainedEvent(f.Id, target, f.OwnerSeat, r.Before, r.After) && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > r.Before && m.Sequence <= r.After && m.CardId == card && m.From == from && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == ZhangJiGainReason) == 1;
+        return gains.Length == 0 && (r.Stage != "damage" || outcome.Rank == r.ChosenRank && events.OfType<ZhangJiDamageIssuedEvent>().Count(e => e.FrameId == f.Id && e.Source == f.OwnerSeat && e.Target == target && e.Amount == 2) == 1);
     }
 
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 210)]

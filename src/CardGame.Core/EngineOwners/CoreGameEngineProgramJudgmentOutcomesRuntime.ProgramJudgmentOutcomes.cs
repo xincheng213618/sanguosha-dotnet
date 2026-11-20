@@ -11,30 +11,41 @@ internal sealed partial class CoreGameEngineProgramJudgmentOutcomesRuntime
         return instructionIndex >= 1 && instructionIndex <= instructions.Count && instructions[instructionIndex - 1] is { Op: SkillProgramEffectOp.StartJudgment, OutcomeBind: not null } effect ? effect : null;
     }
 
-    internal bool TryReturnProgramJudgmentOutcome(JudgmentFrame judgment)
+    internal bool TryReturnProgramJudgmentOutcome(GameEngine.JudgmentCompletionReceipt receipt)
     {
+        var judgment = receipt.Frame;
         var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(judgment.ParentFrameId);
-        if (JudgmentOutcomeInstruction(frame, frame.InstructionIndex)is not { } effect)
+        if (JudgmentOutcomeInstruction(frame, frame.InstructionIndex) is not { } effect)
             return false;
-        if (!_coreProgramLifecycleOperations.IsValidProgramJudgmentContinuation(judgment, frame) || frame.JudgmentOutcomeBindings?.Any(binding => binding.Name == effect.OutcomeBind) == true)
+        if (judgment.Reason != effect.JudgmentReason || judgment.ProgramResultBind != effect.ResultBind)
             throw new InvalidOperationException("A judgment outcome lost its unique paused producer.");
-        var results = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<JudgmentResolvedEvent>().Where(result => result.ResolutionId == judgment.Id).ToArray();
-        if (results is not [var result] || result.ParentResolutionId != frame.Id || result.TargetSeat != judgment.TargetSeat || result.Reason != effect.JudgmentReason)
-            throw new InvalidOperationException("A judgment outcome requires its exact finalized native result.");
-        var outcome = new ProgramJudgmentOutcomeBinding(effect.OutcomeBind!, judgment.Id, frame.InstructionIndex, judgment.TargetSeat, judgment.Reason, effect.ResultBind!, result.CardId, result.Suit, result.Rank);
-        _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { JudgmentOutcomeBindings = (frame.JudgmentOutcomeBindings ?? []).Append(outcome).ToArray() });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramJudgmentOutcomeRecordedEvent(frame.Id, outcome));
-        // A claim transferred ownership. Its public result remains usable, but
-        // the original instruction no longer owns that physical card to clean.
-        var retained = result.CardId is { } id && IsUnclaimedJudgmentOutcomeCard(judgment, id) ? new[]
-        {
-            id
-        }
-
-        : [];
-        _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, effect.ResultBind!, retained, SkillProgramCardSetVisibility.Public, retained.Select(_ => CardLocation.Processing).ToArray(), retained.Length == 1 ? result.Suit : null);
+        RecordProgramJudgmentOutcome(frame, receipt, effect.OutcomeBind!);
         _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
         return true;
+    }
+
+    internal ProgramJudgmentOutcomeBinding RecordProgramJudgmentOutcome(ProgramSkillFrame frame, GameEngine.JudgmentCompletionReceipt receipt, string name)
+    {
+        var judgment = receipt.Frame;
+        if (frame != _coreProgramLifecycleOperations.GetActiveProgramFrame(judgment.ParentFrameId) ||
+            judgment.Step != ResolutionFrameStep.Completed || judgment.ProgramResultBind is not { } bind ||
+            judgment.ProgramResultVisibility is not { } visibility || string.IsNullOrWhiteSpace(name) ||
+            !_coreProgramLifecycleOperations.IsValidProgramJudgmentContinuation(judgment, frame) ||
+            frame.JudgmentOutcomeBindings?.Any(outcome => outcome.Name == name) == true)
+            throw new InvalidOperationException("A judgment outcome lost its unique paused producer.");
+        var finalized = judgment.CardId is not null ? judgment.FinalizedContext() : null;
+        if (finalized is null && (receipt.Succeeded || judgment.FinalRank is not null || judgment.Suit is not null) ||
+            receipt.ProcessingCardId is { } id && (id != finalized?.CardId || _cardZonesOperations._cardZones.GetLocation(id) != CardLocation.Processing))
+            throw new InvalidOperationException("A judgment outcome requires its exact finalized native result and entity disposition.");
+        var outcome = new ProgramJudgmentOutcomeBinding(name, judgment.Id, frame.InstructionIndex, judgment.TargetSeat,
+            judgment.Reason, bind, finalized?.CardId, finalized?.Suit, finalized?.Rank);
+        _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { JudgmentOutcomeBindings = (frame.JudgmentOutcomeBindings ?? []).Append(outcome).ToArray() });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramJudgmentOutcomeRecordedEvent(frame.Id, outcome));
+        if (receipt.ProcessingCardId is { } retained)
+            _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, bind, [retained], visibility, [CardLocation.Processing], outcome.Suit);
+        else
+            _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, bind, [], visibility, [], null);
+        return outcome;
     }
 
     internal bool IsUnclaimedJudgmentOutcomeCard(JudgmentFrame judgment, int cardId)

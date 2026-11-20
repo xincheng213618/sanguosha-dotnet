@@ -217,6 +217,7 @@ var tests = new (string Name, Action Body)[]
     ("OL Zhang Shi Ping Hongji: foreign promise returns through second native Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughSecondNativeDrawCold),
     ("OL Zhang Shi Ping Hongji: foreign promise returns through light Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughLightDrawCold),
     ("Mobile Shen Zhuge Liang Qixing: initial and both actual Draw ends exchange original stars cold", MobileShenZhugeLiangQixingDrawEndChecks.InitialAndBothActualDrawEndsExchangeOriginalStarsCold),
+    ("OL Zhang Ji Lueming: Zhenyi effective rank returns to original Lueming cold", ZhangJiChecks.ZhenyiEffectiveRankReturnsToOriginalLuemingCold),
     ("Shi Chen Zhi: paid HE extra turn lease and dying recovery cold", ShiChenZhiChecks.ExtraTurnDiscardChildrenDyingRecoveryAndSameRoundLimitCold),
     ("Multiplayer: human seats prompts privacy and cold replay", MultiplayerChecks.MultipleHumansWaitRespondAndReplay),
     ("LAN rooms: HTTP players AI isolation retries and match completion", LanRoomChecks.HttpPlayersAiAndIsolation),

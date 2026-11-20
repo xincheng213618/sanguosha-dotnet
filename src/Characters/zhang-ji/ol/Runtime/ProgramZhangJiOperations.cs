@@ -13,9 +13,6 @@ public sealed record ZhangJiReceipt
  public int HistoricalCount {get;init;}
  public int ChosenRank {get;init;}
  public long? JudgmentId {get;init;}
- public int? JudgmentCard {get;init;}
- public int? FinalRank {get;init;}
- public bool JudgmentReturned {get;init;}
  public long Before {get;init;}
  public long After {get;init;}
  public int? GainCard {get;init;}
@@ -32,7 +29,6 @@ public sealed partial record CardUseFrame
 {[JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public ZhangJiNativeUseOrigin? ZhangJiNativeOrigin {get;init;}}
 public sealed record ZhangJiStartedEvent(long FrameId,CardConversionSource Source,string GameplayHash,int Turn,int PhaseInstance,int Target,bool Equipment,int HistoricalCount):IGameEvent;
 public sealed record ZhangJiRankChosenEvent(long FrameId,int Chooser,int Rank,long JudgmentId):IGameEvent;
-public sealed record ZhangJiJudgmentReturnedEvent(long FrameId,long JudgmentId,int? CardId,int? Rank):IGameEvent;
 public sealed record ZhangJiCardGainedEvent(long FrameId,int FromOwner,int Recipient,long Before,long After):IGameEvent;
 public sealed record ZhangJiDamageIssuedEvent(long FrameId,int Source,int Target,int Amount):IGameEvent;
 public sealed record ZhangJiNativeUseIssuedEvent(ZhangJiNativeUseOrigin Origin):IGameEvent;
