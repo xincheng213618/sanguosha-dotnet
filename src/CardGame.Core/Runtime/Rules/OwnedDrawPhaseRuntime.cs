@@ -102,22 +102,43 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
 
     internal bool TryBeginActualDrawCompletion(CharacterState owner, int delayedEffects)
     {
+        if (frames.Top is not null || prompts.Current is not null || !owner.IsAlive || facts.Winner != Winner.None)
+            return false;
+
         var skipped = (delayedEffects & facts.SkipDrawPhaseMask) != 0;
-        if (frames.Top is not null || prompts.Current is not null || !owner.IsAlive || facts.Winner != Winner.None ||
-            !(skipped && (content.HasTriggerWindow(SkillProgramTriggerWindow.DrawPhaseSkipped) || facts.TracksShanheS5PhaseSkips || content.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase)) ||
-              !skipped && (phaseEnds.Tracks || facts.TracksNativeDrawThresholds || facts.HasIssuedExtraDrawMarker(owner.Seat) ||
-                  content.HasTriggerOperation(SkillProgramEffectOp.ResolveGangshuAttributeIncrement)))) return false;
-        var inherited = Array.AsReadOnly(PendingBatches().Where(batch => batch.ParentFrameId is null &&
-            batch.TurnNumber == turn.TurnNumber && batch.Movements.Count > 0 && batch.Movements.All(m =>
-                m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(owner.Seat) && m.Reason == CardMoveReasons.Draw))
-            .Select(batch => batch.Id).ToArray());
+        var tracksCompletion = skipped
+            ? content.HasTriggerWindow(SkillProgramTriggerWindow.DrawPhaseSkipped) || facts.TracksShanheS5PhaseSkips ||
+                content.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase)
+            : phaseEnds.Tracks || facts.TracksNativeDrawThresholds || facts.HasIssuedExtraDrawMarker(owner.Seat) ||
+                content.HasTriggerOperation(SkillProgramEffectOp.ResolveGangshuAttributeIncrement);
+        if (!tracksCompletion && (skipped || !HasDrawMovementObservers()))
+            return false;
+
+        var actualPhase = actualPhases.Current();
+        var hand = CardLocation.Hand(owner.Seat);
+        var paid = PendingBatches().Where(batch => batch.ParentFrameId is null && batch.TurnNumber == turn.TurnNumber &&
+            (actualPhase is null || batch.DiscardRecoveryPhase == actualPhase) && batch.Movements.Count > 0 &&
+            batch.Movements.All(m => m.From == CardLocation.DrawPile && m.To == hand && m.Reason == CardMoveReasons.Draw)).ToArray();
+        if (!tracksCompletion && paid.Length == 0)
+            return false;
+
         var occurrence = ScheduledDrawOccurrence(owner.Seat);
         var frame = new DrawPhaseObligationFrame(frames.NextId(), owner.Seat, turn.TurnNumber, occurrence.HasValue,
             delayedEffects, skipped ? DrawPhaseObligationStage.SkipObservers : DrawPhaseObligationStage.EndObservers,
-            Skipped: skipped, DrawCount: PendingBatches().Where(batch => inherited.Contains(batch.Id)).Sum(batch => batch.Movements.Count))
-        { PhaseOccurrenceFrameId = occurrence, InheritedMovementBatchIds = inherited, DiscardRecoveryPhase = actualPhases.Current() };
+            Skipped: skipped, DrawCount: paid.Sum(batch => batch.Movements.Count))
+        {
+            PhaseOccurrenceFrameId = occurrence,
+            InheritedMovementBatchIds = Array.AsReadOnly(paid.Select(batch => batch.Id).ToArray()),
+            DiscardRecoveryPhase = actualPhase
+        };
         frames.Push(frame); frames.Advance(frame.Id); return true;
     }
+
+    private bool HasDrawMovementObservers() =>
+        (content.HasTriggerWindow(SkillProgramTriggerWindow.CardsMoved) || content.HasTriggerWindow(SkillProgramTriggerWindow.CardsGained)) &&
+        participants.Players.Where(player => player.IsAlive).Select(candidatesQuery.Shard).Any(shard =>
+            shard.GetInstanceTriggers(SkillProgramTriggerWindow.CardsMoved).Count != 0 ||
+            shard.GetInstanceTriggers(SkillProgramTriggerWindow.CardsGained).Count != 0);
 
     [NativeFrameAutomaticStep(NativeFrameAutomaticPhase.AfterOpening, 170, NativeFrameAutomaticPending.Ignore, NativeFrameAutomaticPublish.AfterAdvance)]
     [NativeFrameRoute(typeof(DrawPhaseObligationFrame), 350)]

@@ -8,6 +8,7 @@ internal static class HappyShuangshuNativeDrawChecks
     private const string Sisters = "happy:shen-da-qiao-xiao-qiao", Shuangshu = "happy:shuangshu";
     private const string Peer = "fixture:shuangshu-peer", Watch = "fixture:shuangshu-native-draw", Deck = "fixture:shuangshu-draw-deck";
     private const string PhaseWatch = "fixture:shuangshu-draw-phase-starting";
+    private const string PhaseEndWatch = "fixture:shuangshu-draw-phase-ended", Hongde = "ol:hongde";
 
     internal static void InsertedAndNaturalDrawEachOpenTheirNativeAttemptCold()
     {
@@ -194,12 +195,93 @@ internal static class HappyShuangshuNativeDrawChecks
         }
     }
 
+    internal static void PhysicalDrawGainsReturnBeforeEachDrawEndedCold()
+    {
+        var light = Run(registerNativeObserver: false);
+        var owned = Run(registerNativeObserver: true);
+        (long Token, string Skill)[] expected = [(2, Hongde), (2, PhaseEndWatch), (4, Hongde), (4, PhaseEndWatch)];
+        Need(owned.Choices.SequenceEqual(expected) && light.Choices.SequenceEqual(expected) && light.Cards.SequenceEqual(owned.Cards),
+            $"Each paid Draw2 must offer Hongde before its own DrawPhaseEnded choice in both paths. " +
+            $"Light path: [{string.Join(", ", light.Choices)}]. Owned path: [{string.Join(", ", owned.Choices)}].");
+
+        static ((long Token, string Skill)[] Choices, int[] Cards) Run(bool registerNativeObserver)
+        {
+            var (registry, game) = CreateScene(PhaseEndWatch, registerNativeObserver: registerNativeObserver);
+            var dependencies = registry.ProgramDependencies;
+            Need(dependencies.HasTriggerWindow(SkillProgramTriggerWindow.NativeDrawStarting) == registerNativeObserver &&
+                dependencies.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase) &&
+                !dependencies.RequiresFact(ProgramTrackedFact.ActualPhaseEnd) &&
+                dependencies.RequiresFact(ProgramTrackedFact.NativeDrawInvocation),
+                "The scene records the Draw and original identities without requesting actual phase end tracking.");
+            List<(long Token, string Skill)> choices = [];
+            Dictionary<long, int[]> paidByPhase = [];
+            SubmitCommand(game, new StartGameCommand());
+            PendingDecision? Prompt() => game.CreateSnapshot(0).PendingDecision;
+            while (true)
+            {
+                ReachExpected(game, () => Prompt() is { PlayerSeat: 0 } pending &&
+                    (pending.Kind == DecisionKind.PlayCard || pending.SkillPrompt?.SkillId is Hongde or PhaseEndWatch));
+                var prompt = Prompt()!;
+                if (prompt.Kind == DecisionKind.PlayCard)
+                    break;
+                Need(choices.Count < 4, "Each original Draw should offer at most one Hongde and one DrawPhaseEnded choice.");
+                if (prompt.SkillPrompt!.SkillId == PhaseEndWatch)
+                {
+                    IModeBattleRulesHost host = game.ComposeNativeActivityBattleRulesHost();
+                    var phase = host.CaptureFacts().ActualPhase;
+                    Need(phase is { Kind: ActualDiscardRecoveryPhaseKind.Draw, ActorSeat: 0, ActualTurnOwnerSeat: 0 } &&
+                        game.ResolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Single().Window == SkillProgramTriggerWindow.DrawPhaseEnded,
+                        "The end watcher pauses the actual DrawPhaseEnded window of the current actor.");
+                    choices.Add((phase!.Token, PhaseEndWatch));
+                    ContinueObserver(game);
+                    continue;
+                }
+
+                var batch = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single().Batch;
+                var draw = batch.NativeDrawInvocation;
+                Need(draw is { OwnerSeat: 0, ActualCount: 2, RequestedCount: 2,
+                    Phase: { Kind: ActualDiscardRecoveryPhaseKind.Draw, ActorSeat: 0, ActualTurnOwnerSeat: 0 } } &&
+                    draw.LastBatchId == batch.Id && draw.Reason == CardMoveReasons.Draw,
+                    "The real Hongde choice comes from the last movement batch of its own physical Draw2.");
+                var token = draw!.Phase!.Token;
+                choices.Add((token, Hongde));
+                paidByPhase.Add(token, draw.Materials.Select(material => material.CardId).ToArray());
+                if (paidByPhase.Count == 1)
+                {
+                    game = Cold(game, registry);
+                    var restored = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single().Batch;
+                    Need(Prompt()?.PromptId == prompt.PromptId && restored.Id == batch.Id &&
+                        restored.NativeDrawInvocation?.Phase == draw.Phase &&
+                        restored.NativeDrawInvocation!.Materials.SequenceEqual(draw.Materials),
+                        "Cold replay preserves the first genuine Hongde offer and both paid entities of the original Draw.");
+                    prompt = Prompt()!;
+                }
+                var decline = prompt.Choices.Single(choice => choice.Parameters.GetValueOrDefault("branch") == "decline");
+                SubmitCommand(game, new AnswerPromptCommand(0, prompt.PromptId, decline.Id, game.Revision));
+            }
+
+            var turn = game.State.TurnNumber;
+            var phases = game.Events.Select(entry => entry.Payload).OfType<ActualDiscardRecoveryPhaseStartedEvent>()
+                .Where(entry => entry.Phase is { Kind: ActualDiscardRecoveryPhaseKind.Draw, ActorSeat: 0 } && entry.Phase.TurnNumber == turn).ToArray();
+            var paid = Draws(game, turn);
+            Need(phases.Select(entry => entry.Phase.Token).SequenceEqual([2L, 4L]) && paid.Length == 4 &&
+                paid.Select(move => move.CardId).Distinct().Count() == 4 && !game.Events.Any(entry => entry.Payload is NativeDrawAttemptStartedEvent),
+                "Both paths physically pay two cards in each of the two real Draw phases without a native replacement attempt.");
+            foreach (var (token, cards) in paidByPhase)
+            {
+                var actual = token == phases[0].Phase.Token ? paid.Take(2) : paid.Skip(2);
+                Need(cards.SequenceEqual(actual.Select(move => move.CardId)), "Hongde retains the paid entities for its own Draw phase.");
+            }
+            return (choices.ToArray(), paid.Select(move => move.CardId).ToArray());
+        }
+    }
+
     private static (ContentRegistry Registry, GameEngine Game) CreateScene(string? observer, bool trackActualPhases = false,
         bool holdObserver = true, bool registerNativeObserver = false)
     {
         var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(observer, trackActualPhases, registerNativeObserver));
         var peer = new ShanheCombatantDefinition(Peer) { StartingHand = [] };
-        string[] extraSkills = holdObserver && observer is not null ? [observer] : [];
+        string[] extraSkills = observer == PhaseEndWatch ? [PhaseEndWatch, Hongde] : holdObserver && observer is not null ? [observer] : [];
         var setup = new ShanheBattleSetup(47, 1, "shuangshu-native-draw", Sisters, 3, 0, 0, 0, 0, extraSkills,
             [], [], [peer, peer], [peer], new string('a', 64)) { DefaultGodFactionId = "wu", ExtraSkillSlots = extraSkills.Length };
         var game = GameEngine.CreateStandard(new GameOptions
@@ -254,6 +336,8 @@ internal static class HappyShuangshuNativeDrawChecks
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Sisters);
+            if (observer == PhaseEndWatch)
+                CharacterFixtureContent.Register(builder, "ol:bu-zhi");
             if (trackActualPhases)
                 CharacterFixtureContent.Register(builder, "ol:qu-huang");
             if (observer is not null)
@@ -269,10 +353,19 @@ internal static class HappyShuangshuNativeDrawChecks
 
         private static void RegisterObserver(IContentRegistryBuilder builder, string observer)
         {
-            var window = observer == Watch ? "nativeDrawStarting" : "drawPhaseStarting";
+            var window = observer switch
+            {
+                Watch => "nativeDrawStarting",
+                PhaseEndWatch => "drawPhaseEnded",
+                _ => "drawPhaseStarting"
+            };
+            var phaseCondition = observer == PhaseEndWatch
+                ? """ "condition":{"kind":"expression","expr":[">",["phaseCount","now","owner","draw","entered"],0]},"""
+                : "";
             var catalog = SkillProgramCatalog.Load($$"""
                 {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[{"id":"{{observer}}","revision":1,"triggers":[
                   {"id":"actual-native-draw","window":"{{window}}","subject":"owner","optional":false,"isSkillInvocation":false,
+                   {{phaseCondition}}
                    "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}]}]}
                 """, $$"""
                 {"schemaVersion":{{SkillProgramCatalog.PresentationSchemaVersion}},"skills":{"{{observer}}":{"name":"观察双姝摸牌",

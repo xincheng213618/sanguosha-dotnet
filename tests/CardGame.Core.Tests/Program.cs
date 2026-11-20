@@ -213,6 +213,7 @@ var tests = new (string Name, Action Body)[]
     ("Mou Cao Ang Fengmin: foreign equipment loss draws for empty slots once cold", MouCaoAngAnniversaryChecks.ForeignEquipmentLossDrawsForEmptySlotsOnceCold),
     ("Happy Shuangshu: inserted and natural Draw each open their native attempt cold", HappyShuangshuNativeDrawChecks.InsertedAndNaturalDrawEachOpenTheirNativeAttemptCold),
     ("Happy Shuangshu: draw observers preserve inserted and natural physical cards cold", HappyShuangshuNativeDrawChecks.DrawObserversPreserveInsertedAndNaturalPhysicalCardsCold),
+    ("Happy Shuangshu: paid Draw gains return before each DrawEnded cold", HappyShuangshuNativeDrawChecks.PhysicalDrawGainsReturnBeforeEachDrawEndedCold),
     ("OL Du Fu Ren Shunshi: paid off-turn gift funds the first unskipped Draw cold", OlDuFuRenShunshiDrawBoundaryChecks.OffTurnGiftFundsFirstUnskippedDrawCold),
     ("OL Zhang Shi Ping Hongji: foreign promise returns through second native Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughSecondNativeDrawCold),
     ("OL Zhang Shi Ping Hongji: foreign promise returns through light Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughLightDrawCold),
