@@ -10,7 +10,8 @@ internal sealed partial class CharacterZhangLingOlRuntime
         // A final judgment face is retained even if another real judgment effect
         // has already claimed the card. Only an entity still in Processing is
         // our cleanup cost; a claimed entity must never be taken back from hand.
-        if (binding.CardIds is [var cardId] && _cardZonesOperations._cardZones.GetLocation(cardId) == CardLocation.Processing)
+        if (binding.ObservedJudgmentId is null && binding.CardIds is [var cardId] &&
+            _cardZonesOperations._cardZones.GetLocation(cardId) == CardLocation.Processing)
         {
             var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
             var movement = new CategoryTalismanMovementReceipt(SkillProgramEffectOp.UseRedJudgmentSlashAtDamageSource, frame.InstructionIndex, cardId, CardLocation.Processing, CardLocation.DiscardPile, before, before, bind);

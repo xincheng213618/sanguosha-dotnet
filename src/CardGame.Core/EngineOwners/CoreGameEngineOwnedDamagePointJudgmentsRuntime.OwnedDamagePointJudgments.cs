@@ -102,13 +102,6 @@ internal sealed partial class CoreGameEngineOwnedDamagePointJudgmentsRuntime
         return _coreProgramChildResolutionOperations.ProgramChildResolutionEdge(index);
     }
 
-    internal bool IsOwnedDamagePointJudgmentResultClaimed(JudgmentFrame judgment)
-    {
-        if (_coreDamageCursorRuntimeOperations.Value.ActiveDamageTrigger is not { } damage || OwnedDamagePointJudgmentRoot(damage.Id)is not { } root || root.Id != judgment.ParentFrameId || root.OwnedDamagePointJudgment is not { } receipt || receipt.JudgmentFrameId != judgment.Id || receipt.ResultBind != judgment.ProgramResultBind || judgment.CardId is not { } cardId)
-            return false;
-        bool Claim(IGameEvent value) => value is ProgramJudgmentCardClaimedEvent claimed && claimed.JudgmentFrameId == judgment.Id && claimed.OwnerSeat == judgment.TargetSeat && claimed.CardId == cardId;
-        return _coreCommandJournalStorageEventsPendingEventsAccess._pendingEvents.Any(Claim) || _coreCommandJournalStorageEventsPendingEventsAccess._events.Any(e => Claim(e.Payload));
-    }
     [ProgramDyingProof(ProgramDyingProofPhase.Runtime, 390)]
     internal bool IsOwnedDamagePointJudgmentProgramDying() => _coreDamageCursorRuntimeOperations.Value.ActiveDamageTrigger is { } damage && _coreDyingCursorRuntimeOperations.Value.ActiveDying is { ResumesProgramSkill: true } dying && OwnedDamagePointJudgmentRoot(damage.Id)is not null && _resolutionStackOperations._resolutionStack.OfType<DyingFrame>().Any(f => f.Id == dying.FrameId && f.ParentFrameId == dying.ParentFrameId);
 }

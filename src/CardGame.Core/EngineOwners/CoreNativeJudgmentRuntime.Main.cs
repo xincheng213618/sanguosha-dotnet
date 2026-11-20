@@ -407,12 +407,18 @@ internal sealed partial class CoreNativeJudgmentRuntime
                 return;
             var bind = pending.ProgramResultBind ?? throw new InvalidOperationException("A program judgment lost its result binding.");
             var visibility = pending.ProgramResultVisibility ?? throw new InvalidOperationException("A program judgment lost its result visibility.");
-            var ownedResultClaimed = _coreOwnedDamagePointJudgmentsOperations.Value.IsOwnedDamagePointJudgmentResultClaimed(pending);
-            if (!ownedResultClaimed && _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending) is { } resultCard)
-                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [resultCard.Id], visibility,
-                    [_cardZonesOperations._cardZones.GetLocation(resultCard.Id)], pending.Suit);
+            if (receipt.ProcessingCardId is { } retained)
+            {
+                if (_cardZonesOperations._cardZones.GetLocation(retained) != CardLocation.Processing)
+                    throw new InvalidOperationException("A program judgment lost its retained Processing card.");
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [retained], visibility,
+                    [CardLocation.Processing], pending.Suit);
+            }
+            else if (pending.CardId is { } observed)
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [observed], visibility,
+                    [_cardZonesOperations._cardZones.GetLocation(observed)], pending.Suit, observedJudgmentId: pending.Id);
             else
-                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [], visibility, [], pending.Suit);
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [], visibility, []);
             _coreRuntimeOperations.AdvanceRuntimeProgram(parent.Id);
             return;
         }

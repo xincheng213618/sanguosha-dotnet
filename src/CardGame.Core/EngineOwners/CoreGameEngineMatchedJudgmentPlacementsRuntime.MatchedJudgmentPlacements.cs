@@ -12,7 +12,7 @@ internal sealed partial class CoreGameEngineMatchedJudgmentPlacementsRuntime
         var set = _coreProgramLifecycleOperations.GetProgramCardSet(f, bind);
         if (f.MatchedJudgmentPlacement is not null || f.WindowContext is not { Window: SkillProgramTriggerWindow.TurnEnding } || f.InstructionIndex != 2 || plan.Instructions.Count != 2 || plan.Instructions[0] is not { Op: SkillProgramEffectOp.StartJudgment } judged || judged.ResultBind != bind || plan.Instructions[1].Op != SkillProgramEffectOp.PlaceMatchedJudgmentCard || set.Visibility != SkillProgramCardSetVisibility.Public)
             throw new InvalidOperationException("Judgment placement requires its own exact completed public judgment.");
-        if (set.CardIds.Count == 0 || set.FrozenRevealedSuit is not { } suit || !suits.Contains(suit))
+        if (set.ObservedJudgmentId is not null || set.CardIds.Count == 0 || set.FrozenRevealedSuit is not { } suit || !suits.Contains(suit))
             return SkillProgramStepOutcome.Continue;
         if (set.CardIds.Count != 1 || set.SourceLocations.Count != 1)
             throw new InvalidOperationException("Judgment placement cannot substitute a different result set.");

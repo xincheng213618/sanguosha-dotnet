@@ -27,6 +27,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The ordinary program result binding, repeated judgment, and suit collection use the finalized suit after the judgment observers return. A later change to suit conversion cannot change the completed result. Each caller still owns the physical card transfers and cleanup at its existing boundary.
 
+- A plain judgment binds a movable card only when the native return transferred it to Processing. When a judgment observer already claimed the card, the original program frame keeps a read-only binding for the completed result. Filters and subsets preserve the judgment source. The skill can still read the result, while the claimant keeps the physical card.
+
 - The native judgment return obtains the active program by the original judgment's parent ID. Lueming, suit payments, repeated judgments and declared outcomes receive that same frame. Recording an outcome checks that the frame remains active before binding the value or cleanup entity. Lueming's admission and continuation checks in `ProgramJudgmentRuntime` and its return in `CoreNativeJudgmentRuntime` still route through Zhang Ji explicitly.
 
 - Gouxiang checks the exact effective armor and matching equipment skill instance when the original Dodge response completes. The original attack supplies armor bypass and the compared card appearance. The qualified effect acquires one current hand entity from the original Slash actor through native movement.

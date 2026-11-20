@@ -487,7 +487,7 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
 
     private bool CanUseProgramBoundEquipment(ProgramSkillCardSetBinding binding, CharacterState user, Card card)
     {
-        if (!user.IsAlive || !binding.SourceLocations.SequenceEqual([CardLocation.Hand(user.Seat)]) ||
+        if (binding.ObservedJudgmentId is not null || !user.IsAlive || !binding.SourceLocations.SequenceEqual([CardLocation.Hand(user.Seat)]) ||
             !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) ||
             user.EquipmentSlotCapacity(_coreFieldEquipmentOperations.FieldEquipmentSlot(card)) == 0 ||
             _coreCardConversionsOperations.HasProgramCardIdentity(user, card) ||
@@ -514,6 +514,11 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
         };
         if (binding.CardIds.Count != 1 || binding.Visibility != SkillProgramCardSetVisibility.Public)
             throw new InvalidOperationException("A bound-card use requires exactly one public card.");
+        if (binding.ObservedJudgmentId is not null)
+        {
+            cancel("判定记录没有可用的实体牌，使用步骤取消。");
+            return SkillProgramStepOutcome.AwaitChild;
+        }
         if (!user.IsAlive)
         {
             cancel("用牌角色已失效，技能剩余结算已取消。");

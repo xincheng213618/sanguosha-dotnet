@@ -70,7 +70,8 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
     }
 
     internal static string GetProgramBindingId(ProgramSkillFrame frame) => RuntimeSkills.RuntimeRules_Core_ProgramLifecycle.GetProgramBindingId(frame);
-    internal void SetProgramCardSet(long frameId, string bind, IReadOnlyList<int> cardIds, SkillProgramCardSetVisibility visibility, IReadOnlyList<CardLocation>? sourceLocations = null, Suit? frozenRevealedSuit = null, int? selectionActorSeat = null) => _programBoundCardOperations.Get().SetProgramCardSet(frameId, bind, cardIds, visibility, sourceLocations, frozenRevealedSuit, selectionActorSeat);
+    internal void SetProgramCardSet(long frameId, string bind, IReadOnlyList<int> cardIds, SkillProgramCardSetVisibility visibility, IReadOnlyList<CardLocation>? sourceLocations = null, Suit? frozenRevealedSuit = null, int? selectionActorSeat = null, long? observedJudgmentId = null) =>
+        _programBoundCardOperations.Get().SetProgramCardSet(frameId, bind, cardIds, visibility, sourceLocations, frozenRevealedSuit, selectionActorSeat, observedJudgmentId: observedJudgmentId);
     internal ProgramSkillCardSetBinding GetProgramCardSet(ProgramSkillFrame frame, string bind) => ProgramBoundCardRuntime.GetProgramCardSet(frame, bind);
     internal SkillProgramStepOutcome ScheduleProgramPhase(ProgramSkillFrame frame, TurnPhase phase, SkillProgramPhaseContinuation continuation, int? beneficiarySeat = null) => _programPhaseSchedulingOperations.Get().ScheduleProgramPhase(frame, phase, continuation, beneficiarySeat);
     internal bool IsEndOwnedExtraPlayPhase() => _programPhaseSchedulingOperations.Get().IsEndOwnedExtraPlayPhase();

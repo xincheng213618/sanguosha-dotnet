@@ -47,7 +47,8 @@ internal sealed partial class CoreGameEngineDeathProgramsRuntime
         if (_cardZonesOperations._cardZones.GetLocation(binding.CardIds[0]) != location)
             throw new InvalidOperationException("The bound judgment card left its frozen location.");
         var card = _cardZonesOperations._cardZones.CardsAt(location).Single(item => item.Id == binding.CardIds[0]);
-        _corePhysicalMovementFacadesOperations.MoveCard(card, location, CardLocation.DiscardPile, new CardMoveReason($"skill-program.{(active.SkillId)}.{(CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active))}.judgment-finish"));
+        if (binding.ObservedJudgmentId is null)
+            _corePhysicalMovementFacadesOperations.MoveCard(card, location, CardLocation.DiscardPile, new CardMoveReason($"skill-program.{(active.SkillId)}.{(CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active))}.judgment-finish"));
         var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
         if (excludedCardKinds.Contains(card.Kind) || !target.IsAlive || _coreMatchOutcomeWinnerWinnerFactionIdWinnerTeamIdAccess._winner != Winner.None)
             return SkillProgramStepOutcome.Continue;

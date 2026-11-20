@@ -15,7 +15,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         var frame = _frames.ActiveProgram(supplied.Id);
         var source = GetProgramCardSet(frame, effect.SourceBind!);
         var legality = moveQueries.Get();
-        var accepted = source.CardIds.Select((id, index) => (Id: id, From: source.SourceLocations[index]))
+        IReadOnlyList<int> movableIds = source.ObservedJudgmentId is null ? source.CardIds : [];
+        var accepted = movableIds.Select((id, index) => (Id: id, From: source.SourceLocations[index]))
             .Where(item => item.From.OwnerSeat == frame.OwnerSeat && (item.From.Zone is CardZoneKind.Hand or CardZoneKind.Equipment) &&
                 _facts.Location(item.Id) == item.From && !legality.IsSelfHandCategoryDiscardForbidden(frame.OwnerSeat,
                     _facts.CardsAt(item.From).Single(card => card.Id == item.Id), item.From, OwnedCardMoveIntent.Discard))
@@ -44,7 +45,7 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
     internal static ProgramSkillCardSetBinding GetProgramCardSet(ProgramSkillFrame frame, string bind) => frame.CardSetBindings.SingleOrDefault(binding => binding.Name == bind) ?? throw new InvalidOperationException($"Program card-set binding '{bind}' is unavailable.");
     private int CountAvailableBoundCards(ProgramSkillCardSetBinding source) => source.CardIds.Select((id, index) => (Id: id, Index: index)).Count(item => _facts.Location(item.Id) == source.SourceLocations[item.Index]);
     private int CountAvailableBoundSuits(ProgramSkillCardSetBinding source) => source.CardIds.Select((id, index) => (Id: id, Index: index)).Where(item => _facts.Location(item.Id) == source.SourceLocations[item.Index]).Select(item => _facts.CardsAt(source.SourceLocations[item.Index]).Single(card => card.Id == item.Id).Suit).Distinct().Count();
-    public void SetProgramCardSet(long frameId, string bind, IReadOnlyList<int> cardIds, SkillProgramCardSetVisibility visibility, IReadOnlyList<CardLocation>? sourceLocations = null, Suit? frozenRevealedSuit = null, int? selectionActorSeat = null, bool isReadOnlySnapshot = false, IReadOnlyList<long?>? sourceEntrySequences = null)
+    public void SetProgramCardSet(long frameId, string bind, IReadOnlyList<int> cardIds, SkillProgramCardSetVisibility visibility, IReadOnlyList<CardLocation>? sourceLocations = null, Suit? frozenRevealedSuit = null, int? selectionActorSeat = null, bool isReadOnlySnapshot = false, IReadOnlyList<long?>? sourceEntrySequences = null, long? observedJudgmentId = null)
     {
         var frame = _frames.ActiveProgram(frameId);
         if (frame.CardSetBindings.Any(binding => binding.Name == bind))
@@ -60,7 +61,15 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         selectionActorSeat ??= _instructions.SelectionActor(frame, bind, ids, locations);
         if (selectionActorSeat is { } actor && !_facts.IsValidSeat(actor))
             throw new InvalidOperationException("The selection producer has an invalid actual actor.");
-        _frames.ReplaceTop(frame with { CardSetBindings = Array.AsReadOnly(frame.CardSetBindings.Append(new ProgramSkillCardSetBinding(bind, Array.AsReadOnly(ids), visibility, Array.AsReadOnly(locations)) { FrozenRevealedSuit = frozenRevealedSuit, SelectionActorSeat = _instructions.HasForeignDiscardCapability || _logicalDiscards.TracksInvocations ? selectionActorSeat : null, IsReadOnlySnapshot = isReadOnlySnapshot, SourceEntrySequences = sourceEntrySequences }).ToArray()) });
+        var binding = new ProgramSkillCardSetBinding(bind, Array.AsReadOnly(ids), visibility, Array.AsReadOnly(locations))
+        {
+            FrozenRevealedSuit = frozenRevealedSuit,
+            SelectionActorSeat = _instructions.HasForeignDiscardCapability || _logicalDiscards.TracksInvocations ? selectionActorSeat : null,
+            IsReadOnlySnapshot = isReadOnlySnapshot || observedJudgmentId.HasValue,
+            ObservedJudgmentId = observedJudgmentId,
+            SourceEntrySequences = sourceEntrySequences,
+        };
+        _frames.ReplaceTop(frame with { CardSetBindings = Array.AsReadOnly(frame.CardSetBindings.Append(binding).ToArray()) });
     }
 
     internal void RevealProgramTopCards(long frameId, int ownerSeat, int amount, SkillProgramNumberExpression? numberExpression, string resultBind, SkillProgramCardSetVisibility visibility)
@@ -113,7 +122,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             return matchedSuit is { } required ? suit == required : ProgramCardSetFilter.Matches(item.Card.Kind, suit, suits, categories, equipmentSlots, cardKinds);
         }).ToArray();
         SetProgramCardSet(frameId, resultBind, selected.Select(item => item.Card.Id).ToArray(), source.Visibility, selected.Select(item => item.Location).ToArray(), selectionActorSeat: source.SelectionActorSeat, isReadOnlySnapshot: source.IsReadOnlySnapshot,
-            sourceEntrySequences: selected.Select(item => source.SourceEntrySequences?[item.Index]).ToArray());
+            sourceEntrySequences: selected.Select(item => source.SourceEntrySequences?[item.Index]).ToArray(),
+            observedJudgmentId: source.ObservedJudgmentId);
     }
 
     internal SkillProgramStepOutcome SelectProgramSourceCard(long frameId, int ownerSeat, SkillProgramCardSource cardSource, IReadOnlyList<CardZoneKind> zones, string resultBind, IReadOnlyList<EquipmentSlot> equipmentSlots, bool skipIfNoCards, bool allowSameSource)
@@ -187,6 +197,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
     {
         var frame = _frames.ActiveProgram(frameId);
         var source = GetProgramCardSet(frame, sourceBind);
+        if (source.ObservedJudgmentId is not null)
+            return SkillProgramStepOutcome.Continue;
         if (source.CardIds.Count != source.SourceLocations.Count)
             throw new InvalidOperationException("A program card-set binding lost its source locations.");
         var available = source.CardIds.Select((cardId, index) => (CardId: cardId, Location: source.SourceLocations[index])).Where(item => _facts.Location(item.CardId) == item.Location).ToArray();
@@ -279,7 +291,7 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             return SkillProgramStepOutcome.Continue;
         }
 
-        var ids = source.CardIds.ToHashSet();
+        var ids = source.ObservedJudgmentId is null ? source.CardIds.ToHashSet() : new HashSet<int>();
         if (exceptBind is { } excluded)
         {
             var except = frame.CardSetBindings.SingleOrDefault(binding => binding.Name == excluded);
@@ -459,7 +471,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         SetProgramCardSet(frame.Id, effect.ResultBind!, selected.Cards, SkillProgramCardSetVisibility.Private,
             selected.Cards.Select(id => source.SourceLocations[sourceIndexes[id]]).ToArray(),
             selectionActorSeat: source.SelectionActorSeat, isReadOnlySnapshot: source.IsReadOnlySnapshot,
-            sourceEntrySequences: selected.Cards.Select(id => source.SourceEntrySequences?[sourceIndexes[id]]).ToArray());
+            sourceEntrySequences: selected.Cards.Select(id => source.SourceEntrySequences?[sourceIndexes[id]]).ToArray(),
+            observedJudgmentId: source.ObservedJudgmentId);
         _events.AdvanceFact(new ProgramCardSubsetSelectedEvent(frame.Id, frame.SkillId, RuntimeRules_Core_ProgramLifecycle.GetProgramBindingId(frame), effect.SourceBind!, effect.ResultBind!, Array.AsReadOnly(selected.Cards.ToArray()), rankSum));
         _frames.AdvanceProgram(frame.Id);
     }
@@ -517,6 +530,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         if (effect is not { Op: SkillProgramEffectOp.GiveBoundCard, SourceBind: { } sourceBind, TargetKind: { } targetKind } || selected.Parameters.GetValueOrDefault("source-bind") != sourceBind || selected.Parameters.GetValueOrDefault("target-kind") != targetKind.ToString())
             throw new InvalidOperationException("The bound-card choice does not match the suspended instruction.");
         var binding = GetProgramCardSet(frame, sourceBind);
+        if (binding.ObservedJudgmentId is not null)
+            throw new InvalidOperationException("A judgment observation cannot supply a gift.");
         if (action == "keep-bound-cards")
         {
             if (selected.Cards.Count != 0 || selected.Targets.Count != 0)
