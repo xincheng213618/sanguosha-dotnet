@@ -225,11 +225,18 @@ internal sealed partial class CoreNativeNullificationRuntime
         _coreNativePublicPileOriginalCardsOperations.PrepareNativePublicPileResponsePayment(responder, card, CardKind.Nullification, selectedConversionSource);
         var responseFrom = _coreNativeOwnedCardQueriesOperations.FindOwnedCardLocation(responder, card);
         var responseCostIsRed = _coreActionDiscardColorsOperations.CapturePhysicalCardColor(responder.Seat, card);
+        var responseCost = new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed);
         var completedResponseUseSuit = _coreResponseUseCompletionOperations.FreezeCompletedResponseUseSuit(responder, [card], CardKind.Nullification);
+        var capturesResponseColor = _contentRegistryOperations._contentRegistry.ProgramDependencies.RequiresFact(ProgramTrackedFact.NativeActionAppearance) ||
+            _characterRuanYuOlOperations.HasRuanYuCapability || _characterMaMiDiOlOperations.HasMaMiDiCapability ||
+            _coreActionDiscardColorsOperations.TracksActionDiscardColor ||
+            _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.OfferPairedColorCardDisposition);
+        var responseColor = capturesResponseColor
+            ? CoreGameEnginePublicPileColorsRuntime.SuitColor(completedResponseUseSuit) ?? responseCostIsRed : null;
         var responsePaymentBefore = _coreCardMovementJournalMovementSequenceAccess._movementSequence;
         _corePhysicalMovementFacadesOperations.MoveCard(card, responseFrom, CardLocation.Processing, CardMoveReasons.Nullification, disclosure: CardMovementDisclosure.FaceUp);
         CardMovementRecord? finishedMaterial = null;
-        if (!_characterMiHengLeOperations.IsSiruiOutsideResponseMaterial(pending.Id, card.Id) && !_coreWushuangShopCardsOperations.IsWushuangShopDestroyedNullificationPayment2(pending.Id, responder.Seat, new(card.Id, card.Kind, responseFrom, responseCostIsRed), responsePaymentBefore))
+        if (!_characterMiHengLeOperations.IsSiruiOutsideResponseMaterial(pending.Id, card.Id) && !_coreWushuangShopCardsOperations.IsWushuangShopDestroyedNullificationPayment2(pending.Id, responder.Seat, responseCost, responsePaymentBefore))
             _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.NullificationFinished,
                 beforeFact: movement => finishedMaterial = movement);
         pending = (NullificationWindowFrame)_resolutionStackOperations._resolutionStack.Single(frame => frame.Id == pending.Id);
@@ -237,7 +244,17 @@ internal sealed partial class CoreNativeNullificationRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardRespondedEvent(card.Id, responder.Seat, pending.SourceSeat, CardKind.Nullification));
 
         var parentActionId = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault(frame => frame.Id == pending.ParentFrameId)?.Action?.ActionId;
-        var responseAction = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, parentActionId, CardActionType.Response, responder.Seat, responder.Seat, null, responder.Seat, pending.SourceSeat, CardKind.Nullification, [], [new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed)], selectedConversionSource is null ? [] : [selectedConversionSource], effectiveSuit: completedResponseUseSuit, effectiveRank: _characterGuanYuWumiaoOperations.CaptureJuewuResponseRank(responder, [new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed)]) ?? _characterLuXunWumiaoOperations.CaptureWuLuXunResponseRank(responder, CardKind.Nullification, [new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed)], selectedConversionSource) ?? _characterZhangFeiWumiaoOperations.CaptureWuZhangFeiResponseRank(responder, CardKind.Nullification, [new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed)], selectedConversionSource) ?? (_characterMiHengLeOperations.IsSiruiSource(selectedConversionSource) || _characterLiFengOlOperations.HasLiFengCapability && responseFrom.Zone == CardZoneKind.PublicPersistentPile ? card.Rank : (int? )null), effectiveIsRed: (_characterRuanYuOlOperations.HasRuanYuCapability || _characterMaMiDiOlOperations.HasMaMiDiCapability || _coreActionDiscardColorsOperations.TracksActionDiscardColor || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.OfferPairedColorCardDisposition)) ? CoreGameEnginePublicPileColorsRuntime.SuitColor(completedResponseUseSuit) ?? responseCostIsRed : null));
+        var responseActionId = ++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence;
+        IReadOnlyList<CardActionCost> responseCosts = [responseCost];
+        var responseRank = _characterGuanYuWumiaoOperations.CaptureJuewuResponseRank(responder, responseCosts) ??
+            _characterLuXunWumiaoOperations.CaptureWuLuXunResponseRank(responder, CardKind.Nullification, responseCosts, selectedConversionSource) ??
+            _characterZhangFeiWumiaoOperations.CaptureWuZhangFeiResponseRank(responder, CardKind.Nullification, responseCosts, selectedConversionSource) ??
+            (_characterMiHengLeOperations.IsSiruiSource(selectedConversionSource) ||
+                _characterLiFengOlOperations.HasLiFengCapability && responseFrom.Zone == CardZoneKind.PublicPersistentPile ? card.Rank : (int?)null);
+        var responseAction = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(
+            responseActionId, parentActionId, CardActionType.Response, responder.Seat, responder.Seat, null, responder.Seat,
+            pending.SourceSeat, CardKind.Nullification, [], responseCosts, selectedConversionSource is null ? [] : [selectedConversionSource],
+            effectiveSuit: completedResponseUseSuit, effectiveRank: responseRank, effectiveIsRed: responseColor));
         _characterZhangFeiWumiaoOperations.BindWuZhangFeiResponseRanks(responseAction);
         _characterMiHengLeOperations.BindSiruiResponseAction(pending, responseAction);
         pending = (NullificationWindowFrame)_resolutionStackOperations._resolutionStack.Single(f => f.Id == pending.Id);

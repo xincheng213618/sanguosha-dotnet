@@ -3,7 +3,6 @@ namespace CardGame.Core.RuntimeEntries;
 internal sealed partial class CharacterZhugeLiangMouEntries
 {
     internal bool CanStartMouZhuge(CharacterState owner, ProgramExecutionPlan plan) => _resolve().CanStartMouZhuge(owner, plan);
-    internal void CaptureMouWujingAllowance(long batchId, IReadOnlyList<CardMovementRecord> movements) => _resolve().CaptureMouWujingAllowance(batchId, movements);
     internal void CaptureMovementBatchFactsCaptureMouWujingAllowance(CardMovementBatchBuilder batch, IReadOnlyList<CardMovementRecord> movements) => _resolve().CaptureMovementBatchFactsCaptureMouWujingAllowance(batch, movements);
     internal bool CompleteMouZhijueNativeAttackReturn() => _resolve().CompleteMouZhijueNativeAttackReturn();
     internal bool ContinueMouZhijueSimpleUse(long id, ProgramSimpleCardContinuation continuation) => _resolve().ContinueMouZhijueSimpleUse(id, continuation);
@@ -16,7 +15,6 @@ internal sealed partial class CharacterZhugeLiangMouEntries
     internal bool IsZeroEntityUse(long id) => _resolve().IsZeroEntityUse(id);
     internal void IssueMouZhijueUse(ProgramSkillFrame frame, LegalAction action, GameEngine.ProgramOrdinaryTrickUseOption? trick, Card card, IReadOnlyList<int> physicalIds) => _resolve().IssueMouZhijueUse(frame, action, trick, card, physicalIds);
     internal int[] MatchingMouWujingIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate) => _resolve().MatchingMouWujingIndexes(batch, candidate);
-    internal bool MouDiscardNotFromUse(CardMovementRecord move) => _resolve().MouDiscardNotFromUse(move);
     internal IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> MouYangOptions(CharacterState owner) => _resolve().MouYangOptions(owner);
     internal IReadOnlyList<LegalAction> MouYinActions(ProgramSkillFrame frame) => _resolve().MouYinActions(frame);
     internal IReadOnlyList<PromptChoice> MouZhijueChoices(ProgramSkillFrame frame) => _resolve().MouZhijueChoices(frame);

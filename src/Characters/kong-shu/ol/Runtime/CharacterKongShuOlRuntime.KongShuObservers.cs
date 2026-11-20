@@ -13,10 +13,17 @@ internal sealed partial class CharacterKongShuOlRuntime
             return CompletedFuchaoDraw(f, r) is { } draw && m.Sequence > draw.SequenceBefore && m.Sequence <= draw.SequenceAfter &&
                 (reshuffle || m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) &&
                     m.Reason == FuchaoRoundDrawReason && draw.ActualDrawIds.Contains(m.CardId));
+        if (r.Stage == KongShuStage.BenefitDrawChildren)
+        {
+            var drewForPayer = m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) && m.Reason == LeiluanBenefitDrawReason;
+            if (CompletedLeiluanDraw(f, r) is { } benefit)
+                return m.Sequence > benefit.SequenceBefore && m.Sequence <= benefit.SequenceAfter &&
+                    (reshuffle || drewForPayer && benefit.ActualDrawIds.Contains(m.CardId));
+            return f.NativeDraw is null && f.NativeOperationDrawReturns.Count == 0 &&
+                m.Sequence > r.Before && m.Sequence <= r.After && (reshuffle || drewForPayer);
+        }
         if (m.Sequence <= r.Before || m.Sequence > r.After)
             return false;
-        if (r.Stage == KongShuStage.BenefitDrawChildren)
-            return reshuffle || m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) && m.Reason.Value == LeiluanDrawReason;
         var discard = r.Stage == KongShuStage.RoundDiscardChildren;
         if (r.Materials.Any(c => c.CardId == m.CardId && c.Kind == m.CardKind && c.From == m.From) && m.To == (discard ? _coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId).IsGeneralWeapon && m.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile : CardLocation.Hand(f.OwnerSeat)) && m.Reason.Value == (discard ? FuchaoDiscardReason : LeiluanGainReason) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<KongShuMaterialMovedEvent>().Any(e => e.FrameId == f.Id && e.Cursor == r.Cursor && e.CardId == m.CardId && e.From == m.From && e.To == m.To && e.Sequence == m.Sequence))
             return true;
@@ -30,6 +37,9 @@ internal sealed partial class CharacterKongShuOlRuntime
     {
         if (f.KongShu is not { Paid: true } r)
             return false;
+        if (r.Stage == KongShuStage.BenefitDrawWaiting)
+            return child is NativeDrawAttemptFrame draw && draw.Context.RecipientSeat == r.Payer && draw.Context.RequestedCount == LeiluanDrawCount &&
+                NativeDrawProducerRuntime.MatchesOperationAttempt(f, draw, LeiluanDrawOperation, LeiluanBenefitDrawReason);
         if (r.Stage == KongShuStage.RoundDrawWaiting)
             return child is NativeDrawAttemptFrame attempt && attempt.Context.RecipientSeat == r.Payer &&
                 attempt.Context.RequestedCount == 1 && NativeDrawProducerRuntime.MatchesOperationAttempt(f, attempt, FuchaoRoundDrawOperation, FuchaoRoundDrawReason);
@@ -44,7 +54,17 @@ internal sealed partial class CharacterKongShuOlRuntime
         return child is CardsMovedTriggerWindowFrame moved && f.PendingMovementContinuation is not null && CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => IsKongShuPaidMovement(f, m));
     }
 
-    internal ProgramSkillFrame? KongShuObserverRoot() => _coreObserverSubtreesOperations.FindProgramObserverRoot((f, c) => this.KongShuFirstChild(f, c), (i) => _coreObserverSubtreesOperations.HasObserverSuffix(i, (n) => _coreObserverSubtreesOperations.IsMovementObserverEdge(n) || _characterYanPuOlOperations.IsYanPuDyingExitEdge(n) || _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(_resolutionStackOperations2._resolutionStack()[n], _resolutionStackOperations2._resolutionStack()[n - 1]), (n, d) => _coreObserverSubtreesOperations.IsSuspendedOrPaidRescueObserverSuffix(n, d)));
+    internal ProgramSkillFrame? KongShuObserverRoot() => _coreObserverSubtreesOperations.FindProgramObserverRoot(KongShuFirstChild,
+        rootIndex => _coreObserverSubtreesOperations.HasObserverSuffix(rootIndex, childIndex =>
+        {
+            var stack = _resolutionStackOperations2._resolutionStack();
+            var child = stack[childIndex];
+            var parent = stack[childIndex - 1];
+            return _coreObserverSubtreesOperations.IsMovementObserverEdge(childIndex) || _characterYanPuOlOperations.IsYanPuDyingExitEdge(childIndex) ||
+                _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(child, parent) ||
+                stack[rootIndex] is ProgramSkillFrame { KongShu.Stage: KongShuStage.BenefitDrawWaiting } &&
+                CoreGameEngineNativeDrawAttemptsRuntime.NativeDrawAttemptRidesOn(child, parent);
+        }, _coreObserverSubtreesOperations.IsSuspendedOrPaidRescueObserverSuffix));
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterResponseHealth, 27550)]
     internal bool AdvanceKongShuChildren() => _corePendingDecisionPolicyPipelineOperations._pendingDecision is null && KongShuObserverRoot()is not null && _coreObserverSubtreesOperations.TryAdvanceObserverSubtree(true);
 }

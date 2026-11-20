@@ -19,6 +19,10 @@ Required when changing these mechanisms or their consumers. See the
 
 - A native Slash keeps the actual discard-pile entries of its accepted physical Dodge responses when a completed-use offer needs them. The original Slash owns the response and its cleanup entries, including a Dodge supplied by another player. A gift of that response requires all its materials to remain in their original entries. The response still returns to the native Slash cursor when its materials are unavailable.
 
+- A target's native Dodge remains a use when the original Slash runs without a card action context. Its Processing entry and discard finish identify the same live Slash and defense target. Wujing uses that classification for the next-use allowance and checks the first non-hand discard for its draw independently.
+
+- When an operation requires native action appearance, a physical Nullification freezes its effective color before payment and carries it on the accepted action. Fenyin reads that color from the completed use and compares it with the preceding actual use during the owner's turn.
+
 - A completed-use gift records the entities that actually enter its chosen recipient's hand. A fully delivered red gift waits for the original gift's children, then checks live Slash options against the owner's current attack range. The original instruction issues a recipient request only when an option remains.
 
 - Native Bagua starts at `CoreNativeJudgmentRuntime.ResolveBaguaJudgment` for Slash, Arrow Barrage and Qizheng. This owner applies an immediate outcome once. A suspended judgment returns through its original `JudgmentFrame`. A registered `ReturnBaguaResponse` handler may accept the outcome on its original use, as Qizheng does. Ordinary Slash and Arrow Barrage keep their native response continuation. An already-issued equipment invocation and a faction-defense provider keep their own return paths.

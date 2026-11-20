@@ -46,10 +46,17 @@ internal sealed partial class CoreGameEngineNativeUsedDiscardOriginsRuntime
                 parentAction = _coreDelayedNullificationOperations.Value.NullificationParentActionId(counterspell) ?? 0;
                 provider = counterspellProvider;
             }
-            else if (parent is CardUseFrame { Action: { } incoming, CardAttack: { Active: true } attack } && move.Reason == CardMoveReasons.Respond && _coreNativeCardContinuationCursorsOperations.ActiveFactionDefense is null && (move.From.OwnerSeat == attack.TargetSeat || move.From == CardLocation.DrawPile && parent.RequestedDeckBasicMaterial is { Claiming: true, Intent: RequestedDeckBasicIntent.Dodge } requested && requested.OwnerFrameId == parentId && requested.ActorSeat == attack.TargetSeat && requested.SelectedCardId == move.CardId && requested.SelectedKind == move.CardKind && requested.PaidMovementSequence == move.Sequence && _coreRequestedDeckBasicOwnershipOperations.HasValidRequestedDeckBasicMaterial(parent)) && CoreNativeCardClassificationsRuntime.IsSlashCard(attack.EffectiveCardKind ?? CardKind.Dodge))
+            else if (parent is CardUseFrame { CardAttack: { Active: true } attack } slash &&
+                move.Reason == CardMoveReasons.Respond && _coreNativeCardContinuationCursorsOperations.ActiveFactionDefense is null &&
+                (move.From.OwnerSeat == attack.TargetSeat || move.From == CardLocation.DrawPile &&
+                    parent.RequestedDeckBasicMaterial is { Claiming: true, Intent: RequestedDeckBasicIntent.Dodge } requested &&
+                    requested.OwnerFrameId == parentId && requested.ActorSeat == attack.TargetSeat &&
+                    requested.SelectedCardId == move.CardId && requested.SelectedKind == move.CardKind &&
+                    requested.PaidMovementSequence == move.Sequence && _coreRequestedDeckBasicOwnershipOperations.HasValidRequestedDeckBasicMaterial(parent)) &&
+                CoreNativeCardClassificationsRuntime.IsSlashCard(attack.EffectiveCardKind ?? CardKind.Dodge))
             {
                 kind = NativeTrueUseDiscardKind.Dodge;
-                parentAction = incoming.ActionId;
+                parentAction = slash.Action?.ActionId ?? 0;
                 provider = attack.TargetSeat;
             }
             else
@@ -59,9 +66,15 @@ internal sealed partial class CoreGameEngineNativeUsedDiscardOriginsRuntime
     }
 
     internal static bool IsNativeUseFinishReason(CardMoveReason reason) => RuntimeSkills.RuntimeRules_Core_NativeUsedDiscardOrigins.IsNativeUseFinishReason(reason);
-    internal bool IsNativeTrueUseDiscardMovement(CardMovementBatchContext batch, CardMovementRecord move)
+    internal bool IsNativeTrueUseDiscardMovement(CardMovementBatchContext batch, CardMovementRecord move) =>
+        batch.Movements.Contains(move) && IsNativeTrueUseDiscardMovement(batch.ParentFrameId, move);
+
+    internal bool IsNativeTrueUseDiscardMovement(CardMovementBatchBuilder batch, CardMovementRecord move) =>
+        move.BatchId == batch.Id && IsNativeTrueUseDiscardMovement(batch.ParentFrameId, move);
+
+    private bool IsNativeTrueUseDiscardMovement(long? parentFrameId, CardMovementRecord move)
     {
-        if (move.To != CardLocation.DiscardPile || move.From != CardLocation.Processing || batch.ParentFrameId is not { } parentId || !batch.Movements.Contains(move) || move.Sequence <= 0 || move.Sequence > _coreCardMovementJournalCardMovementsAccess._cardMovements.Count || _coreCardMovementJournalCardMovementsAccess._cardMovements[(int)move.Sequence - 1] != move)
+        if (move.To != CardLocation.DiscardPile || move.From != CardLocation.Processing || parentFrameId is not { } parentId || move.Sequence <= 0 || move.Sequence > _coreCardMovementJournalCardMovementsAccess._cardMovements.Count || _coreCardMovementJournalCardMovementsAccess._cardMovements[(int)move.Sequence - 1] != move)
             return false;
         var entered = _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault(m => m.CardId == move.CardId && m.Sequence < move.Sequence);
         if (entered is null || entered.To != CardLocation.Processing || entered.From == entered.To || entered.CardKind != move.CardKind)
@@ -81,7 +94,10 @@ internal sealed partial class CoreGameEngineNativeUsedDiscardOriginsRuntime
                         cost.CardKind == move.CardKind && cost.From == entered.From);
             }
             if (fact.Kind == NativeTrueUseDiscardKind.Dodge)
-                return move.Reason == CardMoveReasons.ResponseFinished && parent is CardUseFrame { Action: { } incoming, CardAttack: { Active: true } attack } && incoming.ActionId == fact.ParentActionId && attack.TargetSeat == fact.ProviderSeat && CoreNativeCardClassificationsRuntime.IsSlashCard(attack.EffectiveCardKind ?? CardKind.Dodge);
+                return move.Reason == CardMoveReasons.ResponseFinished &&
+                    parent is CardUseFrame { CardAttack: { Active: true } attack } dodgeUse &&
+                    (dodgeUse.Action?.ActionId ?? 0) == fact.ParentActionId && attack.TargetSeat == fact.ProviderSeat &&
+                    CoreNativeCardClassificationsRuntime.IsSlashCard(attack.EffectiveCardKind ?? CardKind.Dodge);
             return fact.Kind == NativeTrueUseDiscardKind.Nullification && (move.Reason == CardMoveReasons.NullificationFinished || entered.Reason == CardMoveReasons.Respond && move.Reason == CardMoveReasons.ResponseFinished) && parent is NullificationWindowFrame counterspell && _coreDelayedNullificationOperations.Value.HasNullificationEffectOwner(counterspell) && (_coreDelayedNullificationOperations.Value.NullificationParentActionId(counterspell) ?? 0) == fact.ParentActionId;
         }
 
