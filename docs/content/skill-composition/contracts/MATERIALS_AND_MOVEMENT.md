@@ -105,6 +105,7 @@ dependency direction in the rest of native card-use scheduling.
 - Native Give facts belong to `NativeGivenCardRuntime` and the original journal, with scope interpreted by `NativeGiveScopeRuntime`. Declare logical giving and its actor in rule data; do not infer Give from movement zones, reason strings, gains or a character whitelist. Logical Give triggers declare perNativeGive on the original movement window; keep logical occurrences separate from physical completion indexes and derive capture demand from the declaration. Typed gain settlements keep their original producer contract; do not rebuild character ledgers or re-prove replacement issuance when reading delivered facts.
 
 - Jieyue's Armor is applied to its selected participant before that participant's gift. Its original Ending instruction settles the gift's actual movement or retained gain through the native request. A redirect or retention preserves the Armor and does not produce a Give to the intended recipient.
+- Yuanzi requests the whole original hand through native Give. The same-turn damage reward binds to the original Preparation actor only when the gift settlement delivered cards to that actor.
 
 - Sili searches both piles for printed Slash kinds, including elemental Slash, with the discard pile taking precedence. Its no-response permission follows the acquired physical card.
 

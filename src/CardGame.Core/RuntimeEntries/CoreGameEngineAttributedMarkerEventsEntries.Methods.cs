@@ -6,6 +6,7 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsEntries
     internal void ApplyAttributedEvent(ProgramSkillFrame frame, SkillProgramEffect effect, int targetSeat) => _resolve().ApplyAttributedEvent(frame, effect, targetSeat);
     internal bool CanOfferAttributedEvent(SkillProgramTrigger trigger, ProgramSkillWindowContext context) => _resolve().CanOfferAttributedEvent(trigger, context);
     internal ProgramAiPublicContext CreateAttributedPaymentAiContext(CharacterState owner, SkillProgramTrigger trigger) => _resolve().CreateAttributedPaymentAiContext(owner, trigger);
+    internal void ExpireParticipantMarkerAtTurnReturn(ActualTurnCursorReturnedEvent returned, PlayerMarkerKind marker) => _resolve().ExpireParticipantMarkerAtTurnReturn(returned, marker);
     internal bool HasAttributedEventOperations() => _resolve().HasAttributedEventOperations();
     internal IReadOnlyList<ProgramTriggerCandidate> IncludeAttributedDrawObservers(CharacterState subject, IReadOnlyList<ProgramTriggerCandidate> existing) => _resolve().IncludeAttributedDrawObservers(subject, existing);
     internal bool IsMarkerSourceEnabled(int source, PlayerMarkerKind marker) => _resolve().IsMarkerSourceEnabled(source, marker);

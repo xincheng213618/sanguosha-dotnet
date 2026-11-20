@@ -1,6 +1,6 @@
 namespace CardGame.Core;
 
-// 援资 evidence: one scalar record per accepted invocation. The recipient and
+// 援资 evidence: one scalar record per gift delivered to the Preparation actor. The recipient and
 // the turn number are public; the same-turn damage payoff reads this committed
 // fact, so cold recovery rebuilds the benefit window from history alone.
 public sealed record ProgramYuanziInvokedEvent(long FrameId, string SkillId, string BindingId,

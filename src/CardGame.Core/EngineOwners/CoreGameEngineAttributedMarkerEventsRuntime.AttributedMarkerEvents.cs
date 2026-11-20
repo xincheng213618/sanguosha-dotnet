@@ -34,9 +34,7 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
         var target = _coreMatchParticipantsPlayersAccess._players[seat];
         if (!target.IsAlive)
             return;
-        var attributed = target.MarkerSourceCounts.Where(p => p.Key.Marker == marker).ToArray();
-        if (attributed.Any(p => p.Value <= 0) || attributed.Sum(p => p.Value) != target.Markers.GetValueOrDefault(marker))
-            throw new InvalidOperationException("Participant marker source totals are inconsistent.");
+        ValidateParticipantMarkerSources(target, marker);
         if (delta > 0)
         {
             var key = (marker, frame.OwnerSeat);
@@ -48,10 +46,34 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
             return;
         }
 
-        var sources = target.MarkerSourceCounts.Where(p => p.Key.Marker == marker && (!activeOnly || IsMarkerSourceEnabled(p.Key.SkillOwnerSeat, marker))).OrderBy(p => p.Key.SkillOwnerSeat).ToArray();
-        if (sources.Sum(p => p.Value) < -delta)
+        RemoveParticipantMarkers(frame.Id, target, marker, -delta, activeOnly, "program.participant-marker");
+    }
+
+    internal void ExpireParticipantMarkerAtTurnReturn(ActualTurnCursorReturnedEvent returned, PlayerMarkerKind marker)
+    {
+        var target = _coreMatchParticipantsPlayersAccess._players[returned.OwnerSeat];
+        var count = target.Markers.GetValueOrDefault(marker);
+        if (!target.IsAlive || count == 0)
+            return;
+        ValidateParticipantMarkerSources(target, marker);
+        RemoveParticipantMarkers(_programFrames.NextId(), target, marker, count, false, "program.participant-marker.turn-return");
+    }
+
+    private static void ValidateParticipantMarkerSources(CharacterState target, PlayerMarkerKind marker)
+    {
+        var attributed = target.MarkerSourceCounts.Where(p => p.Key.Marker == marker).ToArray();
+        if (attributed.Any(p => p.Value <= 0) || attributed.Sum(p => p.Value) != target.Markers.GetValueOrDefault(marker))
+            throw new InvalidOperationException("Participant marker source totals are inconsistent.");
+    }
+
+    private void RemoveParticipantMarkers(long resolutionId, CharacterState target, PlayerMarkerKind marker, int amount, bool activeOnly, string reason)
+    {
+        var sources = target.MarkerSourceCounts
+            .Where(source => source.Key.Marker == marker && (!activeOnly || IsMarkerSourceEnabled(source.Key.SkillOwnerSeat, marker)))
+            .OrderBy(source => source.Key.SkillOwnerSeat).ToArray();
+        if (sources.Sum(p => p.Value) < amount)
             throw new InvalidOperationException("The actual marker payment is no longer affordable.");
-        var left = -delta;
+        var left = amount;
         foreach (var source in sources)
         {
             var paid = Math.Min(left, source.Value);
@@ -66,7 +88,7 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
                 target.Markers.Remove(marker);
             else
                 target.Markers[marker] = count;
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PlayerMarkerChangedEvent(frame.Id, seat, marker, -paid, count, source.Key.SkillOwnerSeat, "program.participant-marker"));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PlayerMarkerChangedEvent(resolutionId, target.Seat, marker, -paid, count, source.Key.SkillOwnerSeat, reason));
             left -= paid;
             if (left == 0)
                 break;

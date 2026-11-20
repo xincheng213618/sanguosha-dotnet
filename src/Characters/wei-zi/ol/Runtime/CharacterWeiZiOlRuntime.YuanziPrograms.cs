@@ -9,13 +9,25 @@ internal sealed partial class CharacterWeiZiOlRuntime
         var owner = _coreMatchParticipantsPlayersAccess._players[active.OwnerSeat];
         if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(active) || frame.WindowContext is not { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, SourceSeat: { } boundarySeat } || boundarySeat == active.OwnerSeat || boundarySeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || !owner.IsAlive || !_coreMatchParticipantsPlayersAccess._players[boundarySeat].IsAlive)
             return SkillProgramStepOutcome.Continue;
-        var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).OrderBy(card => card.Id).ToArray();
-        if (hand.Length == 0)
+        var cardIds = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Select(card => card.Id).Order().ToArray();
+        if (cardIds.Length == 0)
             return SkillProgramStepOutcome.Continue;
+
+        var turn = _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber;
+        var destination = CardLocation.Hand(boundarySeat);
+        var deliveredCount = 0;
+        _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(active.Id, active.OwnerSeat, boundarySeat, cardIds,
+            new($"skill-program.{active.SkillId}.yuanzi-give"), outcome =>
+                deliveredCount = outcome.Movements.Count(move => move.To == destination));
+
+        var recipientName = _coreMatchParticipantsPlayersAccess._players[boundarySeat].Name;
+        var transfer = deliveredCount == cardIds.Length
+            ? $"将所有手牌（{cardIds.Length}张）交给 {recipientName}"
+            : $"{recipientName} 实际收到 {deliveredCount} 张手牌";
         var presentation = _contentRegistryOperations._contentRegistry!.GetSkill(active.SkillId);
-        _corePhysicalMovementFacadesOperations.MoveCards(hand, CardLocation.Hand(active.OwnerSeat), CardLocation.Hand(boundarySeat), new($"skill-program.{(active.SkillId)}.yuanzi-give"), _nativeGivenCards.Completion(active.Id, active.OwnerSeat, boundarySeat, hand.Select(c => c.Id).ToArray(), _coreCardMovementJournalMovementSequenceAccess._movementSequence, null));
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 发动【{(presentation.Name)}】，将所有手牌（{(hand.Length)}张）交给 {(_coreMatchParticipantsPlayersAccess._players[boundarySeat].Name)}。", active.OwnerSeat, boundarySeat);
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramYuanziInvokedEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.OwnerSeat, boundarySeat, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber));
+        _coreMatchLogOperations.AddLog("SkillTriggered", $"{owner.Name} 发动【{presentation.Name}】，{transfer}。", active.OwnerSeat, boundarySeat);
+        if (deliveredCount > 0)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramYuanziInvokedEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.OwnerSeat, boundarySeat, turn));
         if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
             _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
         return SkillProgramStepOutcome.AwaitChild;

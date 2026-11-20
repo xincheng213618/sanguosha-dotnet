@@ -1,14 +1,18 @@
 namespace CardGame.Core;
 
 [ProgramRuntimeModule, ProgramCapability]
+[ProgramPassiveFactRequirements("ol:moushi", ProgramTrackedFact.ActualTurnReturn)]
 internal sealed class XunChenRuntime(IProgramRuntimeFrames frames, ICardZoneEntryQueries zoneEntries, ICardZoneQueries zones,
     IProgramBoundCardMovementOperations movement, IProgramMovementWindows windows,
-    IProgramMovementReturns returns, IProgramTurnQueries turn) : IXunChenProgramHost
+    IProgramMovementReturns returns, IProgramTurnQueries turn, IProgramContentQueries content,
+    RuntimeEntries.CoreGameEngineAttributedMarkerEventsEntries markers) : IXunChenProgramHost
 {
+    private const string Moushi = "ol:moushi";
+
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 80610, SkillProgramEffectOp.Draw)]
     internal bool CanOfferMoushiDamage(ProgramTriggerLegalityContext context)
     {
-        if (context.SkillId != "ol:moushi" || context.Trigger.Id != "moushi-drain")
+        if (context.SkillId != Moushi || context.Trigger.Id != "moushi-drain")
             return true;
 
         return context.WindowContext is
@@ -18,6 +22,13 @@ internal sealed class XunChenRuntime(IProgramRuntimeFrames frames, ICardZoneEntr
             Amount: > 0,
             SourceSeat: { } source
         } && source == turn.TurnOwnerSeat;
+    }
+
+    [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 80610)]
+    internal void ExpireMoushiAfterSkippedTurn(ActualTurnCursorReturnedEvent returned)
+    {
+        if (returned.SkippedTurn && content.FindSkill(Moushi)?.Program is not null)
+            markers.ExpireParticipantMarkerAtTurnReturn(returned, PlayerMarkerKind.MouShi);
     }
 
     // The native contest's owner's card is claimed from its actual discard

@@ -8,10 +8,110 @@ internal static class OlXunChenMoushiActualPlayChecks
     private const string XunChen = "ol:xun-chen", Fenglve = "ol:fenglve", Moushi = "ol:moushi";
     private const string Driver = "fixture:moushi-slash-request", Mode = "identity:moushi-actual-play";
     private const string Deck = "fixture:moushi-actual-play-deck";
-    private const int Giver = 0, Requester = 1, Recipient = 2;
+    private const int Giver = 0, Requester = 1, Recipient = 2, Other = 3;
     private static readonly string[] Generals = [XunChen, "fixture:moushi-requester", "fixture:moushi-recipient", "fixture:moushi-other"];
 
     internal static void PaidMoushiSurvivesForeignSlashUntilRecipientsActualPlayCold()
+    {
+        var (game, registry, slashIds, giverHand) = StartWithPaidGift();
+        EndPlay(game, Giver);
+        Reach(game, prompt => IsPlay(prompt, Requester));
+        var foreignTurn = game.State.TurnNumber;
+        Accept(game, new UseProgramSkillCommand(Requester, Driver, "request-slash", [], [Recipient], game.Revision, P(game)!.PromptId));
+        Reach(game, prompt => prompt.PlayerSeat == Recipient && prompt.SkillPrompt?.SkillId == Driver &&
+            prompt.Choices.Any(choice => Action(choice) == "request-slash" && choice.Cards.SequenceEqual([slashIds[0]])));
+        game = Cold(game, registry);
+        Answer(game, choice => Action(choice) == "request-slash" && choice.Cards.SequenceEqual([slashIds[0]]) && choice.Targets.SequenceEqual([Requester]));
+        FinishSlash(game, Requester);
+        var foreignUse = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == slashIds[0]);
+        var firstDamage = Facts<DamageAppliedEvent>(game).Single();
+        Require(foreignUse.SourceSeat == Recipient && firstDamage is { SourceSeat: Recipient, TargetSeat: Requester, Amount: 1 } &&
+            firstDamage.SourceCardUseResolutionId == foreignUse.ResolutionId && game.State.CurrentSeat == Requester && game.State.TurnNumber == foreignTurn &&
+            game.CardMovements.Count(move => move.CardId == slashIds[0] && move.From == CardLocation.Hand(Recipient) && move.To == CardLocation.Processing) == 1 &&
+            Facts<TurnStartedEvent>(game).All(fact => fact.ActorSeat != Recipient),
+            "The recipient pays a genuine Slash and deals damage in another participant's actual Play before the recipient's next real turn.");
+        var earlyDraws = GiverDraws(game);
+        var earlyMarker = MarkerCount(game);
+        Require(earlyMarker == 1 && earlyDraws.Length == 0 &&
+            Facts<PlayerMarkerChangedEvent>(game).Count(fact => fact.Marker == PlayerMarkerKind.MouShi) == 1,
+            $"Paid Moushi must survive the recipient's foreign-Play Slash. Issuer draws {earlyDraws.Length}, recipient marker {earlyMarker}.");
+
+        EndPlay(game, Requester);
+        Reach(game, prompt => IsPlay(prompt, Recipient));
+        var ownTurn = Facts<TurnStartedEvent>(game).Single(fact => fact.ActorSeat == Recipient);
+        Require(game.State.TurnNumber == ownTurn.TurnNumber && ownTurn.TurnNumber > foreignTurn && MarkerCount(game) == 1,
+            "The same paid grant is still present at the recipient's first genuine next Play.");
+        game = Cold(game, registry);
+        Accept(game, new PlayCardCommand(Recipient, slashIds[1], [Requester], game.Revision, P(game)!.PromptId, CardKind.Slash));
+        FinishSlash(game, Recipient);
+        var ownUse = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == slashIds[1]);
+        var ownDamage = Facts<DamageAppliedEvent>(game).Single(fact => fact.SourceCardUseResolutionId == ownUse.ResolutionId);
+        var draw = GiverDraws(game).Single();
+        var used = Facts<PlayerMarkerChangedEvent>(game).Single(fact => fact.Marker == PlayerMarkerKind.MouShi && fact.Delta < 0);
+        Require(ownUse.SourceSeat == Recipient && ownDamage is { SourceSeat: Recipient, TargetSeat: Requester, Amount: 1 } &&
+            used is { SkillOwnerSeat: Giver, PlayerSeat: Recipient, Delta: -1, Count: 0 } && MarkerCount(game) == 0 &&
+            View(game, Giver).Hand.Select(card => card.Id).Order().SequenceEqual(giverHand.Append(draw.CardId).Order()) &&
+            game.CardMovements.Count(move => move.CardId == slashIds[1] && move.From == CardLocation.Hand(Recipient) && move.To == CardLocation.Processing) == 1 &&
+            Facts<CardUseFinishedEvent>(game).Count(fact => fact.ResolutionId == ownUse.ResolutionId && fact.CardId == slashIds[1]) == 1 &&
+            game.State.TurnNumber == ownTurn.TurnNumber && game.State.CurrentSeat == Recipient,
+            "The recipient's next own Play pays and finishes a different real Slash, and the original Moushi issuer draws one entity and clears its own grant once.");
+    }
+
+    internal static void PaidMoushiExpiresWhenRecipientsNextActualTurnSkipsPlayCold()
+    {
+        var (game, registry, slashIds, giverHand) = StartWithPaidGift();
+        EndPlay(game, Giver);
+        Reach(game, prompt => IsPlay(prompt, Requester));
+        var requesterTurn = game.State.TurnNumber;
+        Accept(game, new UseProgramSkillCommand(Requester, Driver, "turn-over-recipient", [], [Recipient], game.Revision, P(game)!.PromptId));
+        Reach(game, prompt => IsPlay(prompt, Requester));
+        Require(View(game, Recipient).IsFaceDown && MarkerCount(game) == 1 && Facts<TurnStartedEvent>(game).All(fact => fact.ActorSeat != Recipient),
+            "The original paid marker survives a real flip before the recipient has started any turn.");
+        game = Cold(game, registry);
+
+        EndPlay(game, Requester);
+        Reach(game, prompt => IsPlay(prompt, Recipient) || IsPlay(prompt, Other));
+        var skippedStart = game.Events.Single(entry => entry.Payload is TurnStartedEvent start && start.ActorSeat == Recipient);
+        var skippedTurn = ((TurnStartedEvent)skippedStart.Payload).TurnNumber;
+        var skippedEnd = game.Events.Single(entry => Equals(entry.Payload, new TurnEndedEvent(skippedTurn, Recipient)));
+        var successorStart = game.Events.Single(entry => entry.Payload is TurnStartedEvent start && start.ActorSeat == Other);
+        Require(IsPlay(P(game)!, Other) && requesterTurn < skippedTurn && skippedStart.Sequence < skippedEnd.Sequence && skippedEnd.Sequence < successorStart.Sequence &&
+            !View(game, Recipient).IsFaceDown && Facts<DamageAppliedEvent>(game).Length == 0 &&
+            slashIds.All(id => View(game, Recipient).Hand.Any(card => card.Id == id)),
+            "The marked recipient really starts, turns face up and ends an actual turn without reaching Play before the next seat acts.");
+        var marker = MarkerCount(game);
+        var expirations = game.Events.Where(entry => entry.Payload is PlayerMarkerChangedEvent
+            { Marker: PlayerMarkerKind.MouShi, SkillOwnerSeat: Giver, PlayerSeat: Recipient, Delta: -1, Count: 0 }).ToArray();
+        Require(marker == 0 && expirations is [var expired] && expired.Sequence > skippedStart.Sequence && expired.Sequence < successorStart.Sequence &&
+            GiverDraws(game).Length == 0,
+            $"Paid Moushi must expire on the recipient's skipped next actual turn. Marker {marker}, matching expirations {expirations.Length}.");
+
+        EndPlay(game, Other);
+        Reach(game, prompt => IsPlay(prompt, Giver) || IsOffer(prompt, Moushi) || IsOffer(prompt, Fenglve));
+        while (!IsPlay(P(game)!, Giver))
+        {
+            Skip(game);
+            Reach(game, prompt => IsPlay(prompt, Giver) || IsOffer(prompt, Moushi) || IsOffer(prompt, Fenglve));
+        }
+        EndPlay(game, Giver);
+        Reach(game, prompt => IsPlay(prompt, Requester));
+        EndPlay(game, Requester);
+        Reach(game, prompt => IsPlay(prompt, Recipient));
+        var laterTurn = Facts<TurnStartedEvent>(game).Last(fact => fact.ActorSeat == Recipient);
+        Require(laterTurn.TurnNumber == game.State.TurnNumber && laterTurn.TurnNumber > skippedTurn && MarkerCount(game) == 0,
+            "The recipient reaches an actual later Play with no renewed grant.");
+        game = Cold(game, registry);
+        Accept(game, new PlayCardCommand(Recipient, slashIds[0], [Requester], game.Revision, P(game)!.PromptId, CardKind.Slash));
+        FinishSlash(game, Recipient);
+        var use = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == slashIds[0]);
+        Require(use.SourceSeat == Recipient && Facts<DamageAppliedEvent>(game).Single() is { SourceSeat: Recipient, TargetSeat: Requester, Amount: 1 } damage &&
+            damage.SourceCardUseResolutionId == use.ResolutionId && Facts<CardUseFinishedEvent>(game).Count(fact => fact.ResolutionId == use.ResolutionId) == 1 &&
+            GiverDraws(game).Length == 0 && MarkerCount(game) == 0 && Facts<PlayerMarkerChangedEvent>(game).Count(fact => fact.Marker == PlayerMarkerKind.MouShi) == 2 &&
+            View(game, Giver).Hand.Select(card => card.Id).Order().SequenceEqual(giverHand.Order()),
+            "The later real Slash still settles normally, and its damage cannot pay or consume the expired grant again.");
+    }
+
+    private static (GameEngine Game, ContentRegistry Registry, int[] SlashIds, int[] GiverHand) StartWithPaidGift()
     {
         var stock = Enumerable.Repeat(new ContentDeckPhysicalCard("standard:dodge", Suit.Heart, 2), 28).ToArray();
         var probe = Start(ContentRegistry.Build(new StandardContentPackage(), new Fixture(stock)));
@@ -59,48 +159,7 @@ internal static class OlXunChenMoushiActualPlayChecks
             Facts<ProgramBindingResolvedEvent>(game).Single(fact => fact.FrameId == giftFrame.Id) is { OwnerSeat: Giver, SkillId: Moushi, Completed: true } &&
             View(game, Recipient).Hand.Any(card => card.Id == giftCard) && !giverHand.Contains(giftCard),
             "The registered Moushi has paid and delivered a physical hand card to the original recipient, with its own issuer's marker.");
-
-        EndPlay(game, Giver);
-        Reach(game, prompt => IsPlay(prompt, Requester));
-        var foreignTurn = game.State.TurnNumber;
-        Accept(game, new UseProgramSkillCommand(Requester, Driver, "request-slash", [], [Recipient], game.Revision, P(game)!.PromptId));
-        Reach(game, prompt => prompt.PlayerSeat == Recipient && prompt.SkillPrompt?.SkillId == Driver &&
-            prompt.Choices.Any(choice => Action(choice) == "request-slash" && choice.Cards.SequenceEqual([slashIds[0]])));
-        game = Cold(game, registry);
-        Answer(game, choice => Action(choice) == "request-slash" && choice.Cards.SequenceEqual([slashIds[0]]) && choice.Targets.SequenceEqual([Requester]));
-        FinishSlash(game, Requester);
-        var foreignUse = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == slashIds[0]);
-        var firstDamage = Facts<DamageAppliedEvent>(game).Single();
-        Require(foreignUse.SourceSeat == Recipient && firstDamage is { SourceSeat: Recipient, TargetSeat: Requester, Amount: 1 } &&
-            firstDamage.SourceCardUseResolutionId == foreignUse.ResolutionId && game.State.CurrentSeat == Requester && game.State.TurnNumber == foreignTurn &&
-            game.CardMovements.Count(move => move.CardId == slashIds[0] && move.From == CardLocation.Hand(Recipient) && move.To == CardLocation.Processing) == 1 &&
-            Facts<TurnStartedEvent>(game).All(fact => fact.ActorSeat != Recipient),
-            "The recipient pays a genuine Slash and deals damage in another participant's actual Play before the recipient's next real turn.");
-        var earlyDraws = GiverDraws(game);
-        var earlyMarker = MarkerCount(game);
-        Require(earlyMarker == 1 && earlyDraws.Length == 0 &&
-            Facts<PlayerMarkerChangedEvent>(game).Count(fact => fact.Marker == PlayerMarkerKind.MouShi) == 1,
-            $"Paid Moushi must survive the recipient's foreign-Play Slash. Issuer draws {earlyDraws.Length}, recipient marker {earlyMarker}.");
-
-        EndPlay(game, Requester);
-        Reach(game, prompt => IsPlay(prompt, Recipient));
-        var ownTurn = Facts<TurnStartedEvent>(game).Single(fact => fact.ActorSeat == Recipient);
-        Require(game.State.TurnNumber == ownTurn.TurnNumber && ownTurn.TurnNumber > foreignTurn && MarkerCount(game) == 1,
-            "The same paid grant is still present at the recipient's first genuine next Play.");
-        game = Cold(game, registry);
-        Accept(game, new PlayCardCommand(Recipient, slashIds[1], [Requester], game.Revision, P(game)!.PromptId, CardKind.Slash));
-        FinishSlash(game, Recipient);
-        var ownUse = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == slashIds[1]);
-        var ownDamage = Facts<DamageAppliedEvent>(game).Single(fact => fact.SourceCardUseResolutionId == ownUse.ResolutionId);
-        var draw = GiverDraws(game).Single();
-        var used = Facts<PlayerMarkerChangedEvent>(game).Single(fact => fact.Marker == PlayerMarkerKind.MouShi && fact.Delta < 0);
-        Require(ownUse.SourceSeat == Recipient && ownDamage is { SourceSeat: Recipient, TargetSeat: Requester, Amount: 1 } &&
-            used is { SkillOwnerSeat: Giver, PlayerSeat: Recipient, Delta: -1, Count: 0 } && MarkerCount(game) == 0 &&
-            View(game, Giver).Hand.Select(card => card.Id).Order().SequenceEqual(giverHand.Append(draw.CardId).Order()) &&
-            game.CardMovements.Count(move => move.CardId == slashIds[1] && move.From == CardLocation.Hand(Recipient) && move.To == CardLocation.Processing) == 1 &&
-            Facts<CardUseFinishedEvent>(game).Count(fact => fact.ResolutionId == ownUse.ResolutionId && fact.CardId == slashIds[1]) == 1 &&
-            game.State.TurnNumber == ownTurn.TurnNumber && game.State.CurrentSeat == Recipient,
-            "The recipient's next own Play pays and finishes a different real Slash, and the original Moushi issuer draws one entity and clears its own grant once.");
+        return (game, registry, slashIds, giverHand);
     }
 
     private static PlayerSnapshot View(GameEngine game, int seat) => game.CreateSnapshot(seat).Players[seat];
@@ -161,11 +220,15 @@ internal static class OlXunChenMoushiActualPlayChecks
         {
             CharacterFixtureContent.Register(builder, XunChen);
             var rules = $$$"""
-                {"skills":[{"id":"{{{Driver}}}","revision":1,"activations":[{"id":"request-slash","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,
-                   "targetKind":"otherLiving","usesPerTurn":1,"effects":[{"op":"requestSlashByTarget","target":"selectedTarget","resultBind":"slash"}]}]}]}
+                {"skills":[{"id":"{{{Driver}}}","revision":1,"activations":[
+                    {"id":"request-slash","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving",
+                        "usesPerTurn":1,"effects":[{"op":"requestSlashByTarget","target":"selectedTarget","resultBind":"slash"}]},
+                    {"id":"turn-over-recipient","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving",
+                        "usesPerTurn":1,"effects":[{"op":"turnOver","target":"selectedTarget"}]}
+                ]}]}
                 """;
             var catalog = SkillProgramCatalog.LoadCurrent(rules, JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion,
-                skills = new Dictionary<string, object> { [Driver] = new { name = "实际请求杀", description = "令一名其他角色对你使用杀。" } } }));
+                skills = new Dictionary<string, object> { [Driver] = new { name = "实际请求杀和翻面", description = "令一名其他角色对你使用杀或翻面。" } } }));
             builder.AddSkill(new(Driver, catalog.Presentations[Driver].Name, catalog.Presentations[Driver].Description)
                 { Program = catalog.Programs[Driver], ProgramPresentation = catalog.Presentations[Driver] });
             builder.AddGeneral(new(Generals[Requester], "请求者", "supporter", Driver, "wei", 5));

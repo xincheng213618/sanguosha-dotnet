@@ -18,7 +18,15 @@ public sealed record ActualPhaseEndFrame(long Id, ActualDiscardRecoveryPhaseKey 
 
 public sealed record ActualPhaseEndingEvent(long BoundaryFrameId, ActualDiscardRecoveryPhaseKey Phase) : IGameEvent;
 public sealed record ActualPhaseEndedEvent(long BoundaryFrameId, ActualDiscardRecoveryPhaseKey Phase) : IGameEvent;
-public sealed record ActualTurnCursorReturnedEvent(int ActualTurn, int OwnerSeat) : IGameEvent;
+public sealed record ActualTurnCursorReturnedEvent(int ActualTurn, int OwnerSeat) : IGameEvent
+{
+    internal bool SkippedTurn { get; init; }
+
+    public bool Equals(ActualTurnCursorReturnedEvent? other) =>
+        other is not null && ActualTurn == other.ActualTurn && OwnerSeat == other.OwnerSeat;
+
+    public override int GetHashCode() => HashCode.Combine(ActualTurn, OwnerSeat);
+}
 public sealed record ActualPhaseEndItemResolvedEvent(long BoundaryFrameId, ActualDiscardRecoveryPhaseKey Phase,
     long EntitlementId, int OwnerSeat) : IGameEvent;
 public sealed record ActualDiscardPhaseExecutionConfirmedEvent(ActualDiscardRecoveryPhaseKey Phase) : IGameEvent;
