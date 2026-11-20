@@ -58,7 +58,8 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
             return;
         }
 
-        var matched = state.SuccessSuits.Contains(_characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(pending, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat], card)));
+        var suit = pending.FinalizedContext().Suit;
+        var matched = state.SuccessSuits.Contains(suit);
         var location = _cardZonesOperations._cardZones.GetLocation(card.Id);
         if (location != CardLocation.Judgment(pending.TargetSeat))
             throw new InvalidOperationException("Repeated judgment card left its resolution zone.");
@@ -80,8 +81,7 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
             throw new InvalidOperationException("A collected judgment lost its exact source location.");
 
         var previous = _coreProgramLifecycleOperations.GetProgramCardSet(frame, state.ResultBind);
-        var suit = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(judgment,
-            _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card));
+        var suit = judgment.FinalizedContext().Suit;
         var bit = ProgramRecordedSuitSlash.Bit(suit);
         var collect = owner.IsAlive;
         var mayContinue = collect && bit != 0 && (state.PreviousSuitMask & bit) == 0;

@@ -668,6 +668,7 @@ var tests = new (string Name, Action Body)[]
     ("Mobile Wang Yi Zhenlie: blind retrial recycles only after acceptance cold", MobileWangYiRetrialCandidateChecks.EmptyDrawPileOffersBlindRetrialAndPaysRecycledCardCold),
     ("skill program judgment damage resumes through dying, death and replay", SkillProgramJudgmentDamageChecks.TargetDamageDyingAndReplay),
     ("skill program direct Dodge and Lightning judgments resume and replay", SkillProgramStartedJudgmentChecks.DirectDodgeAndLightningReplay),
+    ("program judgment: finalized suit survives loss of Hongyan cold", ProgramJudgmentFrozenSuitChecks.FinalizedSuitSurvivesLossOfHongyanCold),
     ("skill program contributions bind owner filters, phase ledger and replay", SkillProgramContributionChecks.CrossOwnerFiltersLedgerAndReplay),
     ("skill program selected judgment subjects damage and replay", SkillProgramSelectedJudgmentChecks.SelectedSubjectDamageAndReplay),
     ("schema-46 viewAs source zones validate and isolate hand from equipment", SkillProgramViewAsZoneChecks.DefinitionAndZoneIsolation),

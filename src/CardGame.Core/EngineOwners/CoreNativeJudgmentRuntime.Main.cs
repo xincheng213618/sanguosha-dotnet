@@ -408,20 +408,12 @@ internal sealed partial class CoreNativeJudgmentRuntime
             var bind = pending.ProgramResultBind ?? throw new InvalidOperationException("A program judgment lost its result binding.");
             var visibility = pending.ProgramResultVisibility ?? throw new InvalidOperationException("A program judgment lost its result visibility.");
             var ownedResultClaimed = _coreOwnedDamagePointJudgmentsOperations.Value.IsOwnedDamagePointJudgmentResultClaimed(pending);
-            var cardIds = !ownedResultClaimed && _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending)is { } resultCard ? new[]
-            {
-                resultCard.Id
-            }
-
-            : Array.Empty<int>();
-            var locations = !ownedResultClaimed && _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending)is { } boundCard ? new[]
-            {
-                _cardZonesOperations._cardZones.GetLocation(boundCard.Id)
-            }
-
-            : Array.Empty<CardLocation>();
-            _coreProgramLifecycleOperations.SetProgramCardSet(pending.ParentFrameId, bind, cardIds, visibility, locations, _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending)is { } finalCard ? _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(pending, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat], finalCard)) : null);
-            _coreRuntimeOperations.AdvanceRuntimeProgram(pending.ParentFrameId);
+            if (!ownedResultClaimed && _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(pending) is { } resultCard)
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [resultCard.Id], visibility,
+                    [_cardZonesOperations._cardZones.GetLocation(resultCard.Id)], pending.Suit);
+            else
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [], visibility, [], pending.Suit);
+            _coreRuntimeOperations.AdvanceRuntimeProgram(parent.Id);
             return;
         }
 
