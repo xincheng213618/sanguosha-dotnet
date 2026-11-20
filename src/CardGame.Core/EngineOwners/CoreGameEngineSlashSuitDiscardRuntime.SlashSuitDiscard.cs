@@ -40,9 +40,9 @@ internal sealed partial class CoreGameEngineSlashSuitDiscardRuntime
         _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { SlashSuitDiscard = draft with { JudgmentFrameId = judgment.Id, FinalSuit = suit } });
     }
 
-    internal bool TryReturnProgramSlashSuitJudgment(JudgmentFrame judgment)
+    internal bool TryReturnProgramSlashSuitJudgment(ProgramSkillFrame frame, JudgmentFrame judgment)
     {
-        if (_coreProgramLifecycleOperations.GetActiveProgramFrame(judgment.ParentFrameId)is not { SlashSuitDiscard: { } draft } frame)
+        if (frame.SlashSuitDiscard is not { } draft)
             return false;
         if (draft.Stage != ProgramSlashSuitDiscardStage.Judging || judgment.TargetSeat != frame.OwnerSeat || judgment.SourceSeat != frame.OwnerSeat || judgment.Reason != draft.JudgmentReason || judgment.ProgramResultBind != draft.ResultBind || judgment.ParentAttackId != draft.CardUseFrameId || draft.JudgmentFrameId is { } actualId && actualId != judgment.Id)
             throw new InvalidOperationException("Suit judgment receipt lost its exact instruction.");

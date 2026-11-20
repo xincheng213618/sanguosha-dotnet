@@ -9,5 +9,5 @@ internal sealed partial class CoreGameEngineProgramJudgmentOutcomesEntries
     internal SkillProgramEffect? JudgmentOutcomeInstruction(ProgramSkillFrame frame, int instructionIndex) => _resolve().JudgmentOutcomeInstruction(frame, instructionIndex);
     internal ProgramJudgmentOutcomeBinding RecordProgramJudgmentOutcome(ProgramSkillFrame frame, GameEngine.JudgmentCompletionReceipt receipt, string name) =>
         _resolve().RecordProgramJudgmentOutcome(frame, receipt, name);
-    internal bool TryReturnProgramJudgmentOutcome(GameEngine.JudgmentCompletionReceipt receipt) => _resolve().TryReturnProgramJudgmentOutcome(receipt);
+    internal bool TryReturnProgramJudgmentOutcome(ProgramSkillFrame frame, GameEngine.JudgmentCompletionReceipt receipt) => _resolve().TryReturnProgramJudgmentOutcome(frame, receipt);
 }

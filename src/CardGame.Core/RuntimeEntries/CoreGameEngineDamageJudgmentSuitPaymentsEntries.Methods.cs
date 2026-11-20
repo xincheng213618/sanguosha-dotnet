@@ -16,5 +16,5 @@ internal sealed partial class CoreGameEngineDamageJudgmentSuitPaymentsEntries
     internal void ResolveDamageJudgmentSuitPaymentChoice(PromptChoice selected) => _resolve().ResolveDamageJudgmentSuitPaymentChoice(selected);
     internal bool ResumeDamageJudgmentSuitPayment(long frameId) => _resolve().ResumeDamageJudgmentSuitPayment(frameId);
     internal bool ReturnDamageJudgmentSuitPaymentMovement(ProgramSkillFrame frame) => _resolve().ReturnDamageJudgmentSuitPaymentMovement(frame);
-    internal bool TryReturnDamageJudgmentSuitPayment(JudgmentFrame judgment) => _resolve().TryReturnDamageJudgmentSuitPayment(judgment);
+    internal bool TryReturnDamageJudgmentSuitPayment(ProgramSkillFrame frame, JudgmentFrame judgment) => _resolve().TryReturnDamageJudgmentSuitPayment(frame, judgment);
 }

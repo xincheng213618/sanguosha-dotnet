@@ -11,10 +11,9 @@ internal sealed partial class CoreGameEngineProgramJudgmentOutcomesRuntime
         return instructionIndex >= 1 && instructionIndex <= instructions.Count && instructions[instructionIndex - 1] is { Op: SkillProgramEffectOp.StartJudgment, OutcomeBind: not null } effect ? effect : null;
     }
 
-    internal bool TryReturnProgramJudgmentOutcome(GameEngine.JudgmentCompletionReceipt receipt)
+    internal bool TryReturnProgramJudgmentOutcome(ProgramSkillFrame frame, GameEngine.JudgmentCompletionReceipt receipt)
     {
         var judgment = receipt.Frame;
-        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(judgment.ParentFrameId);
         if (JudgmentOutcomeInstruction(frame, frame.InstructionIndex) is not { } effect)
             return false;
         if (judgment.Reason != effect.JudgmentReason || judgment.ProgramResultBind != effect.ResultBind)

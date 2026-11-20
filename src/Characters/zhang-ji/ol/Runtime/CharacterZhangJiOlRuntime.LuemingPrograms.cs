@@ -14,15 +14,14 @@ internal sealed partial class CharacterZhangJiOlRuntime
             [{ Name: LuemingJudgmentBind, ResultBind: LuemingJudgmentBind, Reason: LuemingJudgmentReason } outcome] &&
         outcome.JudgmentFrameId == id && outcome.InstructionIndex == f.InstructionIndex && outcome.TargetSeat == f.OwnerSeat ? outcome : null;
 
-    internal bool TryReturnZhangJiJudgment(GameEngine.JudgmentCompletionReceipt receipt)
+    internal bool TryReturnZhangJiJudgment(ProgramSkillFrame parent, GameEngine.JudgmentCompletionReceipt receipt)
     {
-        var j = receipt.Frame;
-        if (_resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().SingleOrDefault(f => f.Id == j.ParentFrameId)is not { ZhangJi: not null } f)
+        if (parent.ZhangJi is null)
             return false;
-        if (!IsZhangJiJudgment(j, f))
+        if (!IsZhangJiJudgment(receipt.Frame, parent))
             throw new InvalidOperationException("Lueming received a foreign judgment return.");
-        _coreProgramJudgmentOutcomesOperations.RecordProgramJudgmentOutcome(f, receipt, LuemingJudgmentBind);
-        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+        _coreProgramJudgmentOutcomesOperations.RecordProgramJudgmentOutcome(parent, receipt, LuemingJudgmentBind);
+        var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(parent.Id);
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ZhangJi = f.ZhangJi! with { Stage = "outcome" } });
         ResumeZhangJi(f.Id);
         return true;

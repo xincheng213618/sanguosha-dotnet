@@ -36,9 +36,8 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
         return _coreProgramLifecycleOperations.StartProgramJudgment(active, frame.OwnerSeat, reason, resultBind, SkillProgramCardSetVisibility.Public, frame.OwnerSeat);
     }
 
-    internal void ResumeProgramRepeatedJudgment(JudgmentFrame pending)
+    internal void ResumeProgramRepeatedJudgment(ProgramSkillFrame frame, JudgmentFrame pending)
     {
-        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(pending.ParentFrameId);
         var state = frame.RepeatedJudgment ?? throw new InvalidOperationException("Repeated judgment lost its program state.");
         if (state.ClaimHandLimitExemption is not null)
         {

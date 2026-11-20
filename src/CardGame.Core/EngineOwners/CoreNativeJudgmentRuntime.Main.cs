@@ -390,19 +390,20 @@ internal sealed partial class CoreNativeJudgmentRuntime
                 return;
             if (_characterQianZhaoOlOperations.TryReturnWeifuJudgment(pending))
                 return;
-            if (_characterZhangJiOlOperations.Value.TryReturnZhangJiJudgment(receipt))
+            var parent = _coreProgramLifecycleOperations.GetActiveProgramFrame(pending.ParentFrameId);
+            if (_characterZhangJiOlOperations.Value.TryReturnZhangJiJudgment(parent, receipt))
                 return;
-            if (_coreDamageJudgmentSuitPaymentsOperations.TryReturnDamageJudgmentSuitPayment(pending))
+            if (_coreDamageJudgmentSuitPaymentsOperations.TryReturnDamageJudgmentSuitPayment(parent, pending))
                 return;
-            if (_coreSlashSuitDiscardOperations.Value.TryReturnProgramSlashSuitJudgment(pending))
+            if (_coreSlashSuitDiscardOperations.Value.TryReturnProgramSlashSuitJudgment(parent, pending))
                 return;
-            if (_coreProgramLifecycleOperations.GetActiveProgramFrame(pending.ParentFrameId).RepeatedJudgment is not null)
+            if (parent.RepeatedJudgment is not null)
             {
-                _coreProgramRepeatedJudgmentOperations.ResumeProgramRepeatedJudgment(pending);
+                _coreProgramRepeatedJudgmentOperations.ResumeProgramRepeatedJudgment(parent, pending);
                 return;
             }
 
-            if (_coreProgramJudgmentOutcomesOperations.TryReturnProgramJudgmentOutcome(receipt))
+            if (_coreProgramJudgmentOutcomesOperations.TryReturnProgramJudgmentOutcome(parent, receipt))
                 return;
             var bind = pending.ProgramResultBind ?? throw new InvalidOperationException("A program judgment lost its result binding.");
             var visibility = pending.ProgramResultVisibility ?? throw new InvalidOperationException("A program judgment lost its result visibility.");

@@ -7,6 +7,6 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentEntries
     internal bool IsAiProgramRepeatJudgmentPending() => _resolve().IsAiProgramRepeatJudgmentPending();
     internal void ResolvePendingAiProgramRepeatJudgment() => _resolve().ResolvePendingAiProgramRepeatJudgment();
     internal void ResolveProgramRepeatJudgmentChoice(PromptChoice choice) => _resolve().ResolveProgramRepeatJudgmentChoice(choice);
-    internal void ResumeProgramRepeatedJudgment(JudgmentFrame pending) => _resolve().ResumeProgramRepeatedJudgment(pending);
+    internal void ResumeProgramRepeatedJudgment(ProgramSkillFrame frame, JudgmentFrame pending) => _resolve().ResumeProgramRepeatedJudgment(frame, pending);
     internal CommandResult SubmitProgramRepeatJudgmentAnswer(PromptChoice choice) => _resolve().SubmitProgramRepeatJudgmentAnswer(choice);
 }

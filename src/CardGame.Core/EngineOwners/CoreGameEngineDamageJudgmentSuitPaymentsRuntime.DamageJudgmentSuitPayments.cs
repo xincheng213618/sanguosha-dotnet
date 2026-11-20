@@ -54,9 +54,9 @@ internal sealed partial class CoreGameEngineDamageJudgmentSuitPaymentsRuntime
         _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { DamageJudgmentSuitPayment = draft with { JudgmentCardId = card.Id, JudgmentCardKind = card.Kind, JudgmentSuit = suit, JudgmentRank = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(judgment, card.Rank) } });
     }
 
-    internal bool TryReturnDamageJudgmentSuitPayment(JudgmentFrame judgment)
+    internal bool TryReturnDamageJudgmentSuitPayment(ProgramSkillFrame frame, JudgmentFrame judgment)
     {
-        if (_coreProgramLifecycleOperations.GetActiveProgramFrame(judgment.ParentFrameId)is not { DamageJudgmentSuitPayment: { } draft } frame)
+        if (frame.DamageJudgmentSuitPayment is not { } draft)
             return false;
         if (!_coreDamageJudgmentSuitPaymentObserversOperations.Value.IsValidDamageJudgmentSuitPayment(frame) || draft.Stage != ProgramDamageJudgmentPaymentStage.Judging || draft.JudgmentFrameId != judgment.Id || judgment.TargetSeat != draft.TargetSeat || judgment.SourceSeat != draft.SourceSeat || judgment.Reason != draft.Reason)
             throw new InvalidOperationException("A damage judgment returned without its exact frozen result.");
