@@ -146,13 +146,20 @@ internal sealed partial class CharacterZhangNiBoundaryMobileRuntime
         foreach (var p in _coreMatchParticipantsPlayersAccess._players)
             _observedSkillGrantRevisionsOperations._observedSkillGrantRevisions.TryAdd(p.Seat, p.SkillGrants.GrantRevision);
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BoundaryWurong = r = r with { Stage = BoundaryWurongStage.GiftChildren, Before = before, After = before }, PendingMovementContinuation = new(r.Giver, 0, null) });
-        foreach (var group in r.Selected.GroupBy(id => _cardZonesOperations._cardZones.GetLocation(id)))
-            _corePhysicalMovementFacadesOperations.MoveCards(group.Select(_coreAdvancedLifecycleOperations.GetAdvancedCard).ToArray(), group.Key, CardLocation.Hand(r.Recipient), new(BoundaryWurongGift));
+        var destination = CardLocation.Hand(r.Recipient);
+        IReadOnlyList<CardMovementRecord> movements = [];
+        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(r.Selected, destination, new(BoundaryWurongGift),
+            afterRequestSettled: settlement =>
+            {
+                _gainDestinations.ValidateHappyWeiYanGainRequestSettlement(settlement, f.Id, r.Selected, destination, before);
+                movements = settlement.Movements;
+            }, producerFrameId: f.Id);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BoundaryWurong = r with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence } });
-        foreach (var movement in _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && r.Selected.Contains(m.CardId) && m.From.OwnerSeat == r.Giver && m.To == CardLocation.Hand(r.Recipient) && m.Reason.Value == BoundaryWurongGift).ToArray())
+        var after = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BoundaryWurong = r with { After = after } });
+        foreach (var movement in movements.Where(m => m.From.OwnerSeat == r.Giver && m.To == destination))
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new BoundaryWurongGiftEntityEvent(f.Id, movement.CardId, movement.From, movement.To, movement.Sequence));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new BoundaryWurongGiftPaidEvent(f.Id, r.Giver, r.Recipient, r.Selected.Count, before, _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new BoundaryWurongGiftPaidEvent(f.Id, r.Giver, r.Recipient, r.Selected.Count, before, after));
         ContinueBoundaryWurongGift(f.Id);
     }
 

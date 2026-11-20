@@ -16,9 +16,11 @@ internal sealed partial class CharacterLvKaiOlRuntime
             return SkillProgramStepOutcome.AwaitChild;
         }
 
-        var canUse = card.Kind == CardKind.Slash || card.Kind == CardKind.Peach && !_coreCardUseModulesOperations.IsCardUseForbidden(user, CardKind.Peach, CardActionType.Use) || _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind);
-        var slashVictims = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != user && _attackRanges.IsWithinAttackRange(user, player.Seat)).Select(player => player.Seat).ToArray();
-        if (!canUse && slashVictims.Length == 0)
+        var canUse = TunanSlashTargets(user, card, null).Count > 0 ||
+            card.Kind == CardKind.Peach && !_coreCardUseModulesOperations.IsCardUseForbidden(user, CardKind.Peach, CardActionType.Use) ||
+            _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind);
+        var canConvert = TunanSlashTargets(user, card, TunanSlashSource(active, user)).Count > 0;
+        if (!canUse && !canConvert)
         {
             _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), "图南没有可行的使用方式，剩余结算取消。");
             return SkillProgramStepOutcome.AwaitChild;
@@ -28,7 +30,7 @@ internal sealed partial class CharacterLvKaiOlRuntime
         var choices = new List<PromptChoice>();
         if (canUse)
             choices.Add(new PromptChoice(new ChoiceId($"tunan-branch.frame-{(frame.Id)}.use"), $"使用【{(card.DisplayName)}】（无距离限制）。", [card.Id], [], new Dictionary<string, string> { ["program-action"] = "tunan-branch", ["branch"] = "use", ["source-bind"] = effect.SourceBind! }));
-        if (slashVictims.Length > 0)
+        if (canConvert)
             choices.Add(new PromptChoice(new ChoiceId($"tunan-branch.frame-{(frame.Id)}.slash"), $"将【{(card.DisplayName)}】当【杀】使用（正常距离）。", [card.Id], [], new Dictionary<string, string> { ["program-action"] = "tunan-branch", ["branch"] = "slash", ["source-bind"] = effect.SourceBind! }));
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, user, $"【{(presentation.Name)}】请选择使用亮出之牌的方式。", [card.Id], [], frame.WindowContext?.SourceSeat)
         {
@@ -70,8 +72,8 @@ internal sealed partial class CharacterLvKaiOlRuntime
         // Both slash shapes pick their victim in a follow-up prompt; the real
         // use ignores distance, the converted Slash keeps the normal distance.
         var unlimited = branch == "use";
-        var victims = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != user && (unlimited || _attackRanges.IsWithinAttackRange(user, player.Seat))).Select(player => player.Seat).ToArray();
-        if (victims.Length == 0)
+        var victims = TunanSlashTargets(user, card, unlimited ? null : TunanSlashSource(active, user));
+        if (victims.Count == 0)
         {
             _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), "图南的杀没有合法目标，剩余结算取消。");
             return;
@@ -101,9 +103,18 @@ internal sealed partial class CharacterLvKaiOlRuntime
         if (active.SelectedTargetSeats is not [var user] || !int.TryParse(selected.Parameters.GetValueOrDefault("victim"), System.Globalization.CultureInfo.InvariantCulture, out var victim))
             throw new InvalidOperationException("Tunan lost its selected counterpart or victim.");
         var card = ReadTunanRevealedCard(active.CardSetBindings.SingleOrDefault(item => item.Name == effect.SourceBind!)) ?? throw new InvalidOperationException("The Tunan revealed card left the processing zone.");
-        _coreNativePromptBoundaryOperations.ClearPendingDecision();
         var asSlash = selected.Parameters.GetValueOrDefault("branch") == "slash";
-        var resolutionId = _coreNativeCardUseOperations.BeginCardUse(card, user, [victim], playedCardKind: asSlash ? CardKind.Slash : null, conversionSource: asSlash ? new CardConversionSource(active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), user, active.SkillInstanceId) : null);
+        var conversion = asSlash ? TunanSlashSource(active, user) : null;
+        var targets = TunanSlashTargets(user, card, conversion);
+        _coreNativePromptBoundaryOperations.ClearPendingDecision();
+        if (!targets.Contains(victim))
+        {
+            _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(active, "图南所选的杀目标已不合法，剩余结算取消。");
+            return;
+        }
+
+        var resolutionId = _coreNativeCardUseOperations.BeginCardUse(card, user, [victim],
+            playedCardKind: asSlash ? CardKind.Slash : null, conversionSource: conversion);
         _coreNativeCardUseFramesOperations.SetCardUseStep(resolutionId, ResolutionFrameStep.ResolvingEffect);
         var action = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Last(use => use.Id == resolutionId).Action ?? throw new InvalidOperationException("The Tunan slash lost its action context.");
         var attack = _kernelCoreMainOperations.CreateCardAttackHandle(resolutionId, user, victim, card: asSlash ? null : card, damageAmount: 1, playedCardKind: CardKind.Slash, physicalCards: asSlash ? null : [card], programSkillCardUseFrameId: frame.Id);
@@ -112,6 +123,24 @@ internal sealed partial class CharacterLvKaiOlRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(asSlash ? 0 : card.Id, CardKind.Slash, user, victim));
         if (!_coreCardActionsOperations.TryBeginProgramCardWindow(attack, action, SkillProgramTriggerWindow.CardUseCommitted, [victim], ProgramCardContinuation.CommittedSlash))
             _coreNativeSlashUseOperations.BeginSlashTargetResolution(attack);
+    }
+
+    private static CardConversionSource TunanSlashSource(ProgramSkillFrame frame, int user) =>
+        new(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), user, frame.SkillInstanceId);
+
+    private IReadOnlyList<int> TunanSlashTargets(int user, Card card, CardConversionSource? conversion)
+    {
+        var actor = _coreMatchParticipantsPlayersAccess._players[user];
+        var printedSlash = conversion is null;
+        if (!actor.IsAlive || printedSlash && card.Kind != CardKind.Slash)
+            return [];
+
+        var suit = _coreNativeCardAppearanceOperations.EffectiveSuit(actor, card);
+        return _coreNativeTargetLegalityOperations.GetVirtualSlashTargetSeats(actor, _coreMatchParticipantsPlayersAccess._players,
+            effectiveKind: printedSlash ? card.Kind : CardKind.Slash, physicalSuit: suit,
+            effectiveColor: CoreGameEnginePublicPileColorsRuntime.SuitColor(suit), effectiveRank: card.Rank > 0 ? card.Rank : null,
+            physicalCardIds: [card.Id], ignoreDistance: printedSlash, conversionSource: conversion,
+            actualUnconvertedPhysical: printedSlash, countsTowardLimit: false);
     }
 
     internal void ExecuteTunanPeachUse(ProgramSkillFrame frame, Card card, int user)

@@ -2,11 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
-public enum WeifuStage { PaymentChildren, Judging, JudgmentChildren, DrawChildren }
+public enum WeifuStage { PaymentChildren, Judging, JudgmentChildren, DrawChildren, Drawing }
 public sealed record WeifuReceipt(CardConversionSource Source, string GameplayHash, int InstructionIndex, int ActualTurn,
     int TurnOwnerSeat, int CostCardId, CardLocation CostFrom, SkillProgramCardCategory CostCategory, long Before, long After,
     WeifuStage Stage = WeifuStage.PaymentChildren, long? JudgmentId = null, int? ResultCardId = null,
-    CardKind? ResultKind = null, SkillProgramCardCategory? ResultCategory = null, bool Issued = false, int DrawCount = 0);
+    CardKind? ResultKind = null, SkillProgramCardCategory? ResultCategory = null, bool Issued = false);
 public sealed record WeifuTargetDraft(CardConversionSource Source, string GameplayHash, int InstructionIndex,
     long UseId, long ActionId, int Maximum)
 {

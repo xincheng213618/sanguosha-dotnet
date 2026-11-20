@@ -106,6 +106,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - Sili searches both piles for printed Slash kinds, including elemental Slash, with the discard pile taking precedence. Its no-response permission follows the acquired physical card.
 
+- Wurong settles the confirmed gift of hand and equipment cards in one movement batch. Each physical entry retains its source, destination and visibility, and the movement children return to the original gift instruction.
+
 - Exact owned-card movement requests reuse the original OwnedCardSelection draft and typed SelectedCardPayment. Issue one request only after a full legal selection; distinguish accepted selection from actual delivery, including redirected, destroyed and retained outcomes. History-based card identities do not grant private face access or temporary-material cleanup ownership.
 
 - A Slash target penalty records the physical entries for its selected payment on the original draft. Equipment departure can settle other cards in child batches, such as Wooden Ox grain. Those child movements settle under their own rules. Recast draws use the number of paid equipment cards.

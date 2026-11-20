@@ -8,6 +8,8 @@ internal sealed partial class CharacterQianZhaoOlRuntime
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 26620)]
     internal bool ContinuePaidQianZhao(ProgramSkillFrame f)
     {
+        if (f.Weifu is { Stage: WeifuStage.Drawing })
+            return WeifuDrawPending(f);
         if (f.Weifu is null && f.WeifuTargets is null && f.Kuansai is null && f.InstructionIndex is 0 or 1 && f.TriggerId is { } binding && f.ActivationId == binding && f.WindowContext is { CardUse: { } card } context && _coreCardUseLifecycleOperations.LifecycleCardUse(card.ParentCardUseFrameId)?.WeifuUse is { Offered: false } && HasIssuedWeifuCandidate(new(f.OwnerSeat, f.SkillId, binding, f.SkillInstanceId, f.GameplayHash, 0), context))
             return true;
         if (f.Weifu is null && f.WeifuTargets is null && f.Kuansai is not { Stage: KuansaiStage.Children })
@@ -25,14 +27,19 @@ internal sealed partial class CharacterQianZhaoOlRuntime
             return false;
         if (child is JudgmentFrame judgment)
             return f.Weifu is { Stage: WeifuStage.Judging } && IsWeifuJudgment(judgment, f);
+        if (child is NativeDrawAttemptFrame attempt)
+            return WeifuDrawPending(f) && NativeDrawProducerRuntime.MatchesOperationAttempt(f, attempt, WeifuDrawOperation, WeifuRewardDrawReason);
         if (f.PendingMovementContinuation is null)
             return false;
         if (child is CardsMovedTriggerWindowFrame moved)
         {
             if (!CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) || moved.Batch.OriginOwnerSeat != f.OwnerSeat || moved.Batch.OriginSkillId != f.SkillId || moved.Batch.OriginSkillInstanceId != f.SkillInstanceId || moved.Batch.Movements.Count == 0)
                 return false;
-            var before = f.Weifu?.Before ?? f.Kuansai!.Before;
-            var after = f.Weifu?.After ?? f.Kuansai!.After;
+            var outcome = f.Weifu is { Stage: WeifuStage.DrawChildren }
+                ? NativeDrawProducerRuntime.CompletedOperationDraw(f, f.InstructionIndex, WeifuDrawOperation, WeifuRewardDrawReason)
+                : null;
+            var before = outcome?.SequenceBefore ?? f.Weifu?.Before ?? f.Kuansai!.Before;
+            var after = outcome?.SequenceAfter ?? f.Weifu?.After ?? f.Kuansai!.After;
             return moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > before && m.Sequence <= after && (f.Weifu is not null ? m.Reason.Value is WeifuDiscardReason or WeifuDrawReason or "skill-program.judgment.result" || m.Reason == CardMoveReasons.JudgmentFinish || m.Reason == CardMoveReasons.Reshuffle : m.Reason.Value == KuansaiGiftReason && m.CardId == f.Kuansai!.CardId && m.From == f.Kuansai.From && m.To == CardLocation.Hand(f.OwnerSeat)));
         }
 

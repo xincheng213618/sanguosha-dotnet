@@ -5,6 +5,9 @@ internal sealed partial class CharacterQianZhaoOlRuntime
 {
     internal const string WeifuDiscardReason = RuntimeSkills.RuntimeRules_Core_ProgramDiscardTopPlacement.WeifuDiscardReason, WeifuDrawReason = "skill-program.qian-zhao.weifu.draw";
     internal const string WeifuJudgmentReason = "weifu", WeifuJudgmentBind = "weifu-final-result";
+    private const SkillProgramEffectOp WeifuDrawOperation = SkillProgramEffectOp.ResolveWeifuJudgment;
+    private const int WeifuDrawCount = 1;
+    private static CardMoveReason WeifuRewardDrawReason => new(WeifuDrawReason);
     internal static CardConversionSource QianZhaoSource(ProgramSkillFrame f) => RuntimeSkills.RuntimeRules_qian_zhao_ol_Weifu.QianZhaoSource(f);
     internal SkillProgramStepOutcome BeginWeifu(ProgramSkillFrame supplied)
     {
@@ -31,7 +34,7 @@ internal sealed partial class CharacterQianZhaoOlRuntime
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { Weifu: { } r } f || f.Id != id)
             return false;
-        if (r.Stage == WeifuStage.Judging)
+        if (r.Stage is WeifuStage.Judging or WeifuStage.Drawing)
             return true;
         if (DrainQianZhaoChildren(id))
             return true;
@@ -55,19 +58,54 @@ internal sealed partial class CharacterQianZhaoOlRuntime
         {
             if (r.ResultCategory is null || r.JudgmentId is null)
                 throw new InvalidOperationException("Weifu lost its finalized native judgment.");
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Weifu = r with { Issued = true, Stage = WeifuStage.DrawChildren, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
+            var matches = r.CostCategory == r.ResultCategory;
+            var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+            {
+                Weifu = r with { Issued = true, Stage = matches ? WeifuStage.Drawing : WeifuStage.DrawChildren, Before = before, After = before },
+                PendingMovementContinuation = null
+            });
             if (r.ResultCategory is SkillProgramCardCategory.Basic or SkillProgramCardCategory.Trick)
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WeifuGrantedEvent(f.Id, r.Source, r.GameplayHash, r.ActualTurn, r.TurnOwnerSeat, r.ResultCategory.Value, r.JudgmentId.Value));
-            var drawn = r.CostCategory == r.ResultCategory ? _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], 1, true, new(WeifuDrawReason)).Count : 0;
-            f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Weifu = f.Weifu!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, DrawCount = drawn } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WeifuDrawPaidEvent(id, drawn));
+            if (matches)
+            {
+                _programOperationDraws.BeginOperationProgramDraw(f, f.OwnerSeat, WeifuDrawCount, WeifuRewardDrawReason);
+                return true;
+            }
+
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WeifuDrawPaidEvent(id, 0));
             _coreRuntimeOperations.AdvanceRuntimeProgram(id);
             return true;
         }
 
         FinishQianZhao(f);
         return true;
+    }
+
+    private static bool WeifuDrawPending(ProgramSkillFrame f) =>
+        f.Weifu is { Stage: WeifuStage.Drawing, Issued: true, JudgmentId: not null, ResultCategory: { } category } r &&
+        r.CostCategory == category && NativeDrawProducerRuntime.PendingOperationDraw(f, WeifuDrawOperation, WeifuRewardDrawReason) is
+            { RequestedCount: WeifuDrawCount, Recipients: [var recipient] } && recipient == f.OwnerSeat;
+
+    [ProgramNativeDrawReturn(WeifuDrawOperation)]
+    internal void ReturnWeifuDraw(ProgramSkillFrame f, NativeDrawOutcome outcome)
+    {
+        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+        if (f.Weifu is not { Stage: WeifuStage.Drawing, Issued: true, JudgmentId: not null, ResultCategory: { } category } r ||
+            r.CostCategory != category || f.NativeDraw is not null || outcome.RecipientSeat != f.OwnerSeat ||
+            outcome.RequestedCount != WeifuDrawCount || NativeDrawProducerRuntime.CompletedOperationDraw(f, f.InstructionIndex, WeifuDrawOperation, WeifuRewardDrawReason) != outcome ||
+            outcome.SequenceBefore < r.Before || outcome.SequenceAfter < outcome.SequenceBefore ||
+            outcome.SequenceAfter > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence ||
+            outcome.ActualDrawIds.Count > WeifuDrawCount || outcome.Replacement is not null && outcome.ActualDrawIds.Count != 0)
+            throw new InvalidOperationException("Weifu requires the native Draw1 from its original matching judgment.");
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with
+        {
+            Weifu = r with { Stage = WeifuStage.DrawChildren },
+            PendingMovementContinuation = new(f.OwnerSeat, 0, null)
+        });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WeifuDrawPaidEvent(f.Id, outcome.ActualDrawIds.Count));
+        _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
     }
 
     internal bool MatchesWeifuJudgmentInstruction(ProgramSkillFrame f, int target, string reason, string bind, SkillProgramCardSetVisibility visibility) => f.Weifu is { Stage: WeifuStage.Judging, JudgmentId: not null } r && f.SkillId == "ol:weifu" && f.TriggerId is null && f.WindowContext is null && r.Source == QianZhaoSource(f) && r.GameplayHash == f.GameplayHash && r.InstructionIndex == f.InstructionIndex && f.InstructionIndex == 1 && target == f.OwnerSeat && reason == WeifuJudgmentReason && bind == WeifuJudgmentBind && visibility == SkillProgramCardSetVisibility.Public && _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program?.GameplayHash == f.GameplayHash && _corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(f)?.Op == SkillProgramEffectOp.ResolveWeifuJudgment;
