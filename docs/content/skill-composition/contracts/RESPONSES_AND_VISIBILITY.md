@@ -43,6 +43,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - A response exchange records the movements that actually reached the named recipient from its movement callback. Turn restrictions and acquired-card rewards read those deliveries. A redirected entity keeps its actual disposition on the original native use, and the nominal recipient receives no restriction for that entity.
 - Wenji keeps the native gift result on the original program frame. Only the exact chosen entity reaching Liu Qi's hand issues the same-name response restriction. A redirected or retained entity returns through the same native movement boundary without issuing that restriction.
+- Xizhen pairs its issued recipient and skill instance with the original Play phase. A response qualifies through the action it actually answered and that action's accepted phase. The already-issued recovery keeps its recipient on the original recovery receipt until its children return.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
 

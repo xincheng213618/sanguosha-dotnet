@@ -3,18 +3,59 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterGaoLanOlRuntime
 {
+    private const string Xizhen = "ol:xizhen";
+
+    [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 71630)]
+    internal void CaptureXizhenPhase(PlayerMarkerChangedEvent marker)
+    {
+        if (marker is not { Marker: PlayerMarkerKind.XiZhen, Delta: 1, Reason: "program.participant-marker", SkillOwnerSeat: { } issuer } ||
+            _turn._phase != TurnPhase.Play || _turn._currentSeat != issuer ||
+            _frames.Top is not ProgramSkillFrame { SkillId: Xizhen, TriggerId: "xizhen-launch", SelectedTargetSeats: [var recipient],
+                WindowContext: { Window: SkillProgramTriggerWindow.PlayPhaseStarting } context } launch ||
+            launch.Id != marker.ResolutionId || launch.OwnerSeat != issuer || recipient != marker.PlayerSeat ||
+            _frames.ParentOf(launch.Id) is not PlayPhaseStartingBoundaryFrame boundary || boundary.Id != context.ParentFrameId || boundary.OwnerSeat != issuer)
+            return;
+
+        var owner = _coreMatchParticipantsPlayersAccess._players[issuer];
+        if (owner.XizhenPhase is not { } phase || phase.Turn != _turn._turnNumber || phase.PlayPhaseInstanceId != _playPhase._cardUseDebitPhaseInstanceId)
+            owner.XizhenPhase = phase = new(_turn._turnNumber, _playPhase._cardUseDebitPhaseInstanceId);
+        phase.Recipients[launch.SkillInstanceId] = recipient;
+    }
+
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 71630, SkillProgramEffectOp.XiZhenResponseBenefit)]
+    internal bool CanOfferXizhenResponse(ProgramTriggerLegalityContext candidate) =>
+        candidate.SkillId == Xizhen && XizhenRecipient(candidate.Context, candidate.Owner, candidate.Candidate.SkillInstanceId) is not null;
+
+    private int? XizhenRecipient(ProgramSkillWindowContext? context, CharacterState owner, string skillInstanceId)
+    {
+        if (context?.Window != SkillProgramTriggerWindow.CardResponseAccepted || _turn._phase != TurnPhase.Play ||
+            _turn._currentSeat != owner.Seat || owner.XizhenPhase is not { } phase || phase.Turn != _turn._turnNumber ||
+            phase.PlayPhaseInstanceId != _playPhase._cardUseDebitPhaseInstanceId ||
+            !phase.Recipients.TryGetValue(skillInstanceId, out var recipient) ||
+            _frames.Find(context.ParentFrameId) is not ProgramCardTriggerWindowFrame
+                { Action: { Type: CardActionType.Response, ParentActionId: { } answeredId } reply } ||
+            reply.ActionId != context.CardUse?.CardActionId || reply.OpponentSeat != owner.Seat ||
+            _actualUses.FindAction(answeredId) is not { Action: { Type: CardActionType.Use } use, Phase: TurnPhase.Play } answered ||
+            use.ActorSeat != owner.Seat || answered.TurnOwner != owner.Seat ||
+            answered.ActualTurn != phase.Turn || answered.PlayPhaseInstanceId != phase.PlayPhaseInstanceId)
+            return null;
+
+        var holder = _coreMatchParticipantsPlayersAccess._players[recipient];
+        return holder is { IsAlive: true, HasHpValue: true } && holder.MarkerSourceCounts.GetValueOrDefault((PlayerMarkerKind.XiZhen, owner.Seat)) > 0
+            ? recipient : null;
+    }
+
     SkillProgramStepOutcome IGaoLanProgramHost.XizhenResponseBenefit(ProgramSkillFrame frame)
     {
-        var holders = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Markers.ContainsKey(PlayerMarkerKind.XiZhen)).ToArray();
-        if (holders is not [{ HasHpValue: true } holder])
+        if (XizhenRecipient(frame.WindowContext, _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], frame.SkillInstanceId) is not { } recipient)
             return SkillProgramStepOutcome.Continue;
 
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         _coreRuntimeOperations.ReplaceRuntimeTop(active with
         {
-            OperationRecovery = new(new(frame.Id, frame.InstructionIndex, frame.GameplayHash), frame.OwnerSeat, holder.Seat, 1)
+            OperationRecovery = new(new(frame.Id, frame.InstructionIndex, frame.GameplayHash), frame.OwnerSeat, recipient, 1)
         });
-        _kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().Recover(frame.Id, frame.OwnerSeat, holder.Seat, 1, null, null);
+        _kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().Recover(frame.Id, frame.OwnerSeat, recipient, 1, null, null);
         _coreProgramRecoveryReceiptsOperations.FinishSynchronousOperationRecovery(frame.Id);
         _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
         return SkillProgramStepOutcome.AwaitChild;

@@ -19,6 +19,12 @@ public sealed record ProgramCurrentTurnHandExchangeReceipt(
     public IReadOnlyList<int> CandidateCardIds { get => _candidates; init => _candidates = Array.AsReadOnly(value.ToArray()); }
     public IReadOnlyList<CardLocation> CandidateLocations { get => _locations; init => _locations = Array.AsReadOnly(value.ToArray()); }
     public IReadOnlyList<int> SelectedCardIds { get => _selected; init => _selected = Array.AsReadOnly(value.ToArray()); }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HappyWeiYanGainRequestSettlement? GiftSettlement { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HappyWeiYanGainRequestSettlement? ReturnSettlement { get; init; }
 }
 
 // Entity identities remain on the private owning frame. The existing native movement facts own their projections.

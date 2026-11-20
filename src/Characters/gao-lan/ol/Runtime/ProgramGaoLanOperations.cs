@@ -1,5 +1,15 @@
 namespace CardGame.Core;
 
+internal sealed record XizhenIssuedPhase(int Turn, int PlayPhaseInstanceId)
+{
+    internal Dictionary<string, int> Recipients { get; } = new(StringComparer.Ordinal);
+}
+
+public sealed partial class CharacterState
+{
+    internal XizhenIssuedPhase? XizhenPhase { get; set; }
+}
+
 internal interface IGaoLanProgramHost
 {
     SkillProgramStepOutcome XizhenResponseBenefit(ProgramSkillFrame frame);
@@ -11,6 +21,7 @@ internal interface IGaoLanProgramHost
 internal sealed class XizhenResponseBenefitDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.XiZhenResponseBenefit;
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualCardUseHistory);
     public override ISkillProgramEffectHandler Handler { get; } = new XizhenResponseBenefitHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Recover,
         static (_, _) => { });

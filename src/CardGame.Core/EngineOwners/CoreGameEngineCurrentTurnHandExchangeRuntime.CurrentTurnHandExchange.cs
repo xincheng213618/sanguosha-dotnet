@@ -196,21 +196,27 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
             {
                 Stage = CurrentTurnHandExchangeStage.GiftChildren,
                 GivenCardIds = cards,
-                FrozenGivenCount = cards.Length,
                 GiftBefore = before,
                 GiftAfter = before
             };
             _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { CurrentTurnHandExchange = receipt, PendingMovementContinuation = new(frame.OwnerSeat, 0, null) });
-            void Commit(int after)
+            void Commit(HappyWeiYanGainRequestSettlement? settlement)
             {
-                _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id)with { CurrentTurnHandExchange = receipt with { GiftAfter = after } });
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeGiftIssuedEvent(frame.Id, receipt.ParticipantSeat, frame.OwnerSeat, receipt.FrozenGivenCount, before, after));
+                var after = ExchangeTransferEnd(settlement, before);
+                var delivered = ExchangeCardsDelivered(settlement, frame.OwnerSeat);
+                _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id) with
+                {
+                    CurrentTurnHandExchange = receipt with { GiftSettlement = settlement, GiftAfter = after, FrozenGivenCount = delivered }
+                });
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                    new CurrentTurnHandExchangeGiftIssuedEvent(frame.Id, receipt.ParticipantSeat, frame.OwnerSeat, delivered, before, after));
             }
 
             if (cards.Length == 0)
-                Commit(before);
+                Commit(null);
             else
-                _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(cards, CardLocation.Hand(frame.OwnerSeat), new(CurrentTurnHandExchangeReason(frame, "gift")), _nativeGivenCards.CompletionRecords(frame.Id, receipt.ParticipantSeat, frame.OwnerSeat, cards, _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, (_, records) => Commit(records.Max(movement => movement.Sequence))));
+                _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(frame.Id, receipt.ParticipantSeat, frame.OwnerSeat,
+                    cards, new(CurrentTurnHandExchangeReason(frame, "gift")), Commit);
             DrainCurrentTurnHandExchangeMovement(frame.Id);
             return true;
         }
@@ -246,16 +252,23 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
             ReturnAfter = before
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { CurrentTurnHandExchange = receipt, PendingMovementContinuation = new(frame.OwnerSeat, 0, null) });
-        void Commit(int after)
+        void Commit(HappyWeiYanGainRequestSettlement? settlement)
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id)with { CurrentTurnHandExchange = receipt with { ReturnAfter = after } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeReturnIssuedEvent(frame.Id, frame.OwnerSeat, receipt.ParticipantSeat, receipt.FrozenGivenCount, receipt.RequiredReturnCount, before, after));
+            var after = ExchangeTransferEnd(settlement, before);
+            _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id) with
+            {
+                CurrentTurnHandExchange = receipt with { ReturnSettlement = settlement, ReturnAfter = after }
+            });
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeReturnIssuedEvent(
+                frame.Id, frame.OwnerSeat, receipt.ParticipantSeat, receipt.FrozenGivenCount,
+                ExchangeCardsDelivered(settlement, receipt.ParticipantSeat), before, after));
         }
 
         if (receipt.RequiredReturnCount == 0)
-            Commit(before);
+            Commit(null);
         else
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(receipt.SelectedCardIds, CardLocation.Hand(receipt.ParticipantSeat), new(CurrentTurnHandExchangeReason(frame, "return")), _nativeGivenCards.CompletionRecords(frame.Id, frame.OwnerSeat, receipt.ParticipantSeat, receipt.SelectedCardIds, before, (_, records) => Commit(records.Max(movement => movement.Sequence))));
+            _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(frame.Id, frame.OwnerSeat, receipt.ParticipantSeat,
+                receipt.SelectedCardIds, new(CurrentTurnHandExchangeReason(frame, "return")), Commit);
         DrainCurrentTurnHandExchangeMovement(frame.Id);
     }
 
@@ -264,7 +277,8 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
         if (frame.PendingMovementContinuation is not null)
             throw new InvalidOperationException("Exchange cannot finish before its native movement children return.");
         var receipt = frame.CurrentTurnHandExchange!;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeResolvedEvent(frame.Id, outcome, receipt.FrozenGivenCount, receipt.Stage == CurrentTurnHandExchangeStage.ReturnChildren ? receipt.RequiredReturnCount : 0));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeResolvedEvent(
+            frame.Id, outcome, receipt.FrozenGivenCount, ExchangeCardsDelivered(receipt.ReturnSettlement, receipt.ParticipantSeat)));
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { CurrentTurnHandExchange = null });
         _coreSkillProgramsOperations.FinishProgramSkill(frame, true);
     }
@@ -280,12 +294,37 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
     }
 
     internal bool IsCurrentTurnHandExchangeMovement(ProgramSkillFrame frame, SkillProgramEffect? effect, ProgramMovementContinuation pending) => effect?.Op == SkillProgramEffectOp.OfferCurrentTurnHandExchange && frame.CurrentTurnHandExchange?.Stage is CurrentTurnHandExchangeStage.DrawChildren or CurrentTurnHandExchangeStage.GiftChildren or CurrentTurnHandExchangeStage.ReturnChildren && pending.SubjectSeat == frame.OwnerSeat && pending.BeforeCount == 0 && pending.CoverageResultBind is null && ValidCurrentTurnHandExchangeReceipt(frame);
+
+    private static int ExchangeCardsDelivered(HappyWeiYanGainRequestSettlement? settlement, int recipient) =>
+        settlement?.Movements.Count(move => move.To == CardLocation.Hand(recipient)) ?? 0;
+
+    private static int ExchangeTransferEnd(HappyWeiYanGainRequestSettlement? settlement, int before) =>
+        settlement is { Movements.Count: > 0 } ? settlement.Movements.Max(move => move.Sequence) : before;
+
+    private static bool MatchesExchangeTransfer(ProgramSkillFrame frame, HappyWeiYanGainRequestSettlement? settlement,
+        IReadOnlyList<int> intended, int before, int after, string part, Func<int, CardLocation> source)
+    {
+        if (intended.Count == 0)
+            return settlement is null && before == after;
+        if (settlement is null || settlement.ProducerFrameId != frame.Id ||
+            settlement.Reason.Value != CurrentTurnHandExchangeReason(frame, part) ||
+            settlement.SequenceBefore != before || ExchangeTransferEnd(settlement, before) != after ||
+            (settlement.Movements.Count == 0 ? settlement.MovementBatchId is not null : settlement.MovementBatchId is not > 0))
+            return false;
+
+        return settlement.Movements.Select(move => move.CardId)
+            .Concat(settlement.RetainedGains.Select(gain => gain.Plan.CardId)).Order().SequenceEqual(intended.Order()) &&
+            settlement.Movements.All(move => move.BatchId == settlement.MovementBatchId &&
+                move.Reason == settlement.Reason && move.From == source(move.CardId) && move.Sequence > before) &&
+            settlement.RetainedGains.All(gain => gain.ProducerFrameId == frame.Id && gain.Plan.From == source(gain.Plan.CardId));
+    }
+
     internal bool ValidCurrentTurnHandExchangeReceipt(ProgramSkillFrame frame)
     {
         if (frame.CurrentTurnHandExchange is not { } receipt)
             return true;
         var parent = RequireCurrentTurnHandExchangeParent(frame);
-        if (receipt.InstructionIndex != frame.InstructionIndex || receipt.Source != CurrentTurnHandExchangeSource(frame) || receipt.GameplayHash != frame.GameplayHash || receipt.ParentFrameId != parent.Id || receipt.ActualTurnNumber != parent.TurnNumber || receipt.ParticipantSeat != parent.OwnerSeat || !Enum.IsDefined(receipt.Stage) || receipt.ActualDrawCount is < 0 or > 1 || receipt.DrawBefore < 0 || receipt.DrawAfter < receipt.DrawBefore || receipt.DrawAfter > CurrentTurnHandExchangeSequence || receipt.FrozenGivenCount != receipt.GivenCardIds.Count || receipt.GivenCardIds.Distinct().Count() != receipt.GivenCardIds.Count || receipt.CandidateCardIds.Count != receipt.CandidateLocations.Count || receipt.CandidateCardIds.Distinct().Count() != receipt.CandidateCardIds.Count || receipt.CandidateLocations.Any(location => location.OwnerSeat != frame.OwnerSeat || location.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) || receipt.SelectedCardIds.Distinct().Count() != receipt.SelectedCardIds.Count || receipt.SelectedCardIds.Any(id => !receipt.CandidateCardIds.Contains(id)) || receipt.RequiredReturnCount < 0 || receipt.RequiredReturnCount > receipt.FrozenGivenCount || receipt.RequiredReturnCount > receipt.CandidateCardIds.Count || receipt.SelectedCardIds.Count > receipt.RequiredReturnCount)
+        if (receipt.InstructionIndex != frame.InstructionIndex || receipt.Source != CurrentTurnHandExchangeSource(frame) || receipt.GameplayHash != frame.GameplayHash || receipt.ParentFrameId != parent.Id || receipt.ActualTurnNumber != parent.TurnNumber || receipt.ParticipantSeat != parent.OwnerSeat || !Enum.IsDefined(receipt.Stage) || receipt.ActualDrawCount is < 0 or > 1 || receipt.DrawBefore < 0 || receipt.DrawAfter < receipt.DrawBefore || receipt.DrawAfter > CurrentTurnHandExchangeSequence || receipt.FrozenGivenCount != ExchangeCardsDelivered(receipt.GiftSettlement, frame.OwnerSeat) || receipt.GivenCardIds.Distinct().Count() != receipt.GivenCardIds.Count || receipt.CandidateCardIds.Count != receipt.CandidateLocations.Count || receipt.CandidateCardIds.Distinct().Count() != receipt.CandidateCardIds.Count || receipt.CandidateLocations.Any(location => location.OwnerSeat != frame.OwnerSeat || location.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) || receipt.SelectedCardIds.Distinct().Count() != receipt.SelectedCardIds.Count || receipt.SelectedCardIds.Any(id => !receipt.CandidateCardIds.Contains(id)) || receipt.RequiredReturnCount < 0 || receipt.RequiredReturnCount > receipt.FrozenGivenCount || receipt.RequiredReturnCount > receipt.CandidateCardIds.Count || receipt.SelectedCardIds.Count > receipt.RequiredReturnCount)
             return false;
         var history = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().ToArray();
         if (history.OfType<CurrentTurnHandExchangeOfferedEvent>().Where(fact => fact.FrameId == frame.Id).ToArray()is not [var offered] || offered != new CurrentTurnHandExchangeOfferedEvent(frame.Id, receipt.Source, receipt.GameplayHash, parent.Id, parent.TurnNumber, parent.OwnerSeat) || history.OfType<CurrentTurnHandExchangeResolvedEvent>().Any(fact => fact.FrameId == frame.Id))
@@ -301,15 +340,20 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
             return false;
         if (receipt.Stage == CurrentTurnHandExchangeStage.DrawChildren)
             return gifts.Length == 0 && starts.Length == 0 && returns.Length == 0 && receipt.FrozenGivenCount == 0 && receipt.CandidateCardIds.Count == 0;
-        if (receipt.ParticipantSeat == frame.OwnerSeat || gifts is not [var gift] || gift != new CurrentTurnHandExchangeGiftIssuedEvent(frame.Id, receipt.ParticipantSeat, frame.OwnerSeat, receipt.FrozenGivenCount, receipt.GiftBefore, receipt.GiftAfter) || receipt.GiftBefore < receipt.DrawAfter || !Invoice(receipt.GiftBefore, receipt.GiftAfter, "gift", receipt.FrozenGivenCount, movement => receipt.GivenCardIds.Contains(movement.CardId) && movement.From == CardLocation.Hand(receipt.ParticipantSeat) && movement.To == CardLocation.Hand(frame.OwnerSeat)) || receipt.GivenCardIds.Any(id => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(movement => movement.Sequence > receipt.GiftBefore && movement.Sequence <= receipt.GiftAfter && movement.CardId == id && movement.Reason.Value == CurrentTurnHandExchangeReason(frame, "gift")) != 1))
+        if (receipt.ParticipantSeat == frame.OwnerSeat || receipt.GiftBefore < receipt.DrawAfter ||
+            !MatchesExchangeTransfer(frame, receipt.GiftSettlement, receipt.GivenCardIds, receipt.GiftBefore, receipt.GiftAfter,
+                "gift", _ => CardLocation.Hand(receipt.ParticipantSeat)))
             return false;
         if (receipt.Stage == CurrentTurnHandExchangeStage.GiftChildren)
-            return starts.Length == 0 && returns.Length == 0 && receipt.RequiredReturnCount == 0 && receipt.CandidateCardIds.Count == 0;
+            return receipt.ReturnSettlement is null && starts.Length == 0 && returns.Length == 0 &&
+                receipt.RequiredReturnCount == 0 && receipt.CandidateCardIds.Count == 0;
         if (starts is not [var start] || start != new CurrentTurnHandExchangeReturnStartedEvent(frame.Id, receipt.FrozenGivenCount, receipt.CandidateCardIds.Count, receipt.RequiredReturnCount) || receipt.RequiredReturnCount != Math.Min(receipt.FrozenGivenCount, receipt.CandidateCardIds.Count))
             return false;
         if (receipt.Stage == CurrentTurnHandExchangeStage.SelectingReturn)
             return returns.Length == 0 && frame.PendingMovementContinuation is null && receipt.CandidateCardIds.Select((id, index) => (id, index)).All(item => _cardZonesOperations._cardZones.GetLocation(item.id) == receipt.CandidateLocations[item.index] && CurrentTurnHandExchangeReturnCards(frame).Any(card => card.Id == item.id));
-        return returns is [var returned] && returned == new CurrentTurnHandExchangeReturnIssuedEvent(frame.Id, frame.OwnerSeat, receipt.ParticipantSeat, receipt.FrozenGivenCount, receipt.RequiredReturnCount, receipt.ReturnBefore, receipt.ReturnAfter) && receipt.SelectedCardIds.Count == receipt.RequiredReturnCount && receipt.ReturnBefore >= receipt.GiftAfter && Invoice(receipt.ReturnBefore, receipt.ReturnAfter, "return", receipt.RequiredReturnCount, movement => receipt.SelectedCardIds.Contains(movement.CardId) && movement.To == CardLocation.Hand(receipt.ParticipantSeat) && movement.From == receipt.CandidateLocations[receipt.CandidateCardIds.ToList().IndexOf(movement.CardId)]) && receipt.SelectedCardIds.All(id => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(movement => movement.Sequence > receipt.ReturnBefore && movement.Sequence <= receipt.ReturnAfter && movement.CardId == id && movement.Reason.Value == CurrentTurnHandExchangeReason(frame, "return")) == 1);
+        return receipt.SelectedCardIds.Count == receipt.RequiredReturnCount && receipt.ReturnBefore >= receipt.GiftAfter &&
+            MatchesExchangeTransfer(frame, receipt.ReturnSettlement, receipt.SelectedCardIds, receipt.ReturnBefore, receipt.ReturnAfter,
+                "return", id => receipt.CandidateLocations[receipt.CandidateCardIds.ToList().IndexOf(id)]);
     }
 
     SkillProgramStepOutcome ICurrentTurnHandExchangeHost.OfferCurrentTurnHandExchange(ProgramSkillFrame frame) => BeginCurrentTurnHandExchange(frame);

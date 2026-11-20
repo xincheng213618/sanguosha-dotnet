@@ -105,7 +105,13 @@ internal sealed partial class CoreGameEngineOldHandDispositionRuntime
                 PublishOldHandDisposition(f);
                 return;
             case "discard":
-                PayOldHandDisposition(f, RemainingOldHandIds(f), CardLocation.DiscardPile, "target", null);
+                var hand = CardLocation.Hand(f.OwnerSeat);
+                var oldCards = RemainingOldHandIds(f).ToHashSet();
+                var discardable = _cardZonesOperations._cardZones.CardsAt(hand)
+                    .Where(card => oldCards.Contains(card.Id) &&
+                        !_ownedCardMoveQueries.IsSelfHandCategoryDiscardForbidden(f.OwnerSeat, card, hand, OwnedCardMoveIntent.Discard))
+                    .Select(card => card.Id).Order().ToArray();
+                PayOldHandDisposition(f, discardable, CardLocation.DiscardPile, "target", null);
                 return;
             case "card-give":
                 PayOldHandDisposition(f, selected.Cards, CardLocation.Hand(selected.Targets.Single()), "give", selected.Targets.Single());
