@@ -50,7 +50,7 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
             CompletedCardGiftDraft = new(action.ActionId)
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(frame);
-        PublishCompletedCardGiftPrompt(frame);
+        PublishCompletedCardGiftPrompt(frame, CompletedCardGiftChoices(frame));
         return SkillProgramStepOutcome.AwaitChoice;
     }
 
@@ -73,15 +73,16 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
         else
         {
             var actor = _coreMatchParticipantsPlayersAccess._players[draft.RecipientSeat.Value];
+            var targets = CompletedGiftSlashTargets(frame, actor.Seat);
             if (_coreProgramFactionPoliciesOperations.GetFactionResponsePolicy(actor, CardKind.Slash)is { } policy)
-                foreach (var target in CompletedGiftSlashTargets(frame, actor.Seat))
+                foreach (var target in targets.Where(target => _coreAssistedFactionSlashOperations.CanRequestAssistedProgramFactionSlash(actor.Seat, target, ignoreDistance: true, rangeOwnerSeat: frame.OwnerSeat)))
                 {
                     var parameters = Parameters("faction");
                     parameters["skill"] = policy.SkillId;
                     choices.Add(new(new ChoiceId($"completed-gift.{(frame.Id)}.faction.{(target)}"), $"请求同势力角色提供杀，对 {(_coreMatchParticipantsPlayersAccess._players[target].Name)} 使用", [], [target], parameters));
                 }
 
-            foreach (var target in CompletedGiftSlashTargets(frame, actor.Seat))
+            foreach (var target in targets)
                 foreach (var card in _corePhysicalOwnedCardQueriesOperations.GetPlayableCards(actor).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).Concat(_coreOwnPublicPileConversionsOperations.GetOwnPublicPileConversionCards(actor)).DistinctBy(card => card.Id))
                     foreach (var kind in CoreGameEngineDirectedCardPolicyQueriesDefinitions.SlashKinds)
                         foreach (var conversion in _coreActionQueriesOperations.GetProgramViewAsConversions(actor, card, kind, forResponse: false))
@@ -94,7 +95,7 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
                             choices.Add(new(new ChoiceId($"completed-gift.{(frame.Id)}.typed.{(kind)}.{(conversion.SkillId)}.{(conversion.BindingId)}.{(card.Id)}.{(target)}"), $"将牌当【{(CardCatalog.Get(kind).DisplayName)}】对 {(_coreMatchParticipantsPlayersAccess._players[target].Name)} 使用", [card.Id], [target], parameters));
                         }
 
-            foreach (var target in CompletedGiftSlashTargets(frame, actor.Seat))
+            foreach (var target in targets)
                 foreach (var pair in _coreNativeResponseMaterialQueriesOperations.EnumerateZhangbaSlashPairs(actor))
                 {
                     if (!_coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, _coreMatchParticipantsPlayersAccess._players[target], pair[0], effectiveKind: CardKind.Slash, ignoreDistance: true))
@@ -106,7 +107,7 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
                     choices.Add(new(new ChoiceId($"completed-gift.{(frame.Id)}.zhangba.{(string.Join('-', ids))}.{(target)}"), $"使用丈八蛇矛对 {(_coreMatchParticipantsPlayersAccess._players[target].Name)} 使用杀", ids, [target], parameters));
                 }
 
-            foreach (var target in CompletedGiftSlashTargets(frame, actor.Seat))
+            foreach (var target in targets)
                 foreach (var card in _coreActionQueriesOperations.GetSlashUseCards(actor))
                 {
                     var identity = _coreActionQueriesOperations.GetProgramCardIdentityMatches(actor, card).FirstOrDefault(item => CoreNativeCardClassificationsRuntime.IsSlashCard(item.Identity.OutputKind));
@@ -121,7 +122,7 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
                     }
                 }
 
-            foreach (var target in CompletedGiftSlashTargets(frame, actor.Seat))
+            foreach (var target in targets)
                 foreach (var kind in CoreGameEngineDirectedCardPolicyQueriesDefinitions.SlashKinds)
                     foreach (var selection in _coreCardConversionsOperations.GetProgramMultiCardViewAsSelections(actor, kind, false).Where(item => _corePlayCardHistoryOperations.ViewAsRule(item.Source)is { RoundDistinctBasicUse: null, LeiluanBasicUse: null } || item.OutputKind == kind))
                     {
@@ -139,11 +140,11 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
         return choices.Where(c => draft.RecipientSeat is not { } actorSeat || c.Parameters.GetValueOrDefault("gift-option") != "slash" || !_coreWuJingQueriesOperations.IsTurnSlashChoiceUseForbidden(actorSeat, c)).ToArray();
     }
 
-    internal void PublishCompletedCardGiftPrompt(ProgramSkillFrame frame)
+    private void PublishCompletedCardGiftPrompt(ProgramSkillFrame frame, IReadOnlyList<PromptChoice> choices)
     {
-        var choices = CompletedCardGiftChoices(frame);
         var chooser = frame.CompletedCardGiftDraft!.RecipientSeat ?? frame.OwnerSeat;
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId);
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { Step = ResolutionFrameStep.AwaitingResponse });
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, chooser == frame.OwnerSeat ? "将本次杀或目标响应的闪交给一名其他角色。" : "可以对技能拥有者攻击范围内的角色使用一张杀。", choices.SelectMany(choice => choice.Cards).Distinct().ToArray(), choices.SelectMany(choice => choice.Targets).Distinct().ToArray(), frame.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
@@ -179,30 +180,22 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
                 var from = _cardZonesOperations._cardZones.GetLocation(id);
                 return _cardZonesOperations._cardZones.CardsAt(from).Single(card => card.Id == id);
             }).ToArray();
-            var red = cards.All(card => card.Suit is Suit.Heart or Suit.Diamond);
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(cards.Select(card => card.Id).ToArray(), CardLocation.Hand(recipient), new($"skill-program.{(frame.SkillId)}.completed-card-gift"));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CompletedCardGiftedEvent(frame.Id, draft.CardActionId, frame.OwnerSeat, recipient, selected.Cards, red));
-            if (!red || !_coreMatchParticipantsPlayersAccess._players[recipient].IsAlive)
+            var hand = CardLocation.Hand(recipient);
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with
             {
-                CompleteProgramCardGift(frame);
-                return;
-            }
-
-            frame = frame with
-            {
-                CompletedCardGiftDraft = draft with
-                {
-                    RecipientSeat = recipient,
-                    GiftWasRed = true
-                },
-                SelectedTargetSeats = [recipient]
-            };
-            _coreRuntimeOperations.ReplaceRuntimeTop(frame);
-            _slashRequests.Issue(frame, recipient,
-                new(ProgramSlashRequestTargetSource.AllOtherLiving, ResultBind: CompletedGiftFactionResultBind,
-                    IgnoreDistance: true, RangeOwnerSeat: frame.OwnerSeat, FailureReturnPolicy: ProgramSlashRequestFailureReturnPolicy.ResumeOriginalInstruction));
+                CompletedCardGiftDraft = draft with { RecipientSeat = recipient, GiftChildrenPending = true },
+                SelectedTargetSeats = [recipient],
+                Step = ResolutionFrameStep.ResolvingEffect
+            });
+            int[] delivered = [];
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(selected.Cards, hand, new($"skill-program.{frame.SkillId}.completed-card-gift"),
+                afterRequestSettled: settlement => delivered = settlement.Movements.Where(move => move.To == hand).Select(move => move.CardId).ToArray());
+            var red = delivered.Length == cards.Length && cards.All(card => card.Suit is Suit.Heart or Suit.Diamond);
             frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-            PublishCompletedCardGiftPrompt(frame);
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame with { CompletedCardGiftDraft = frame.CompletedCardGiftDraft! with { GiftWasRed = red } });
+            if (delivered.Length > 0)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CompletedCardGiftedEvent(frame.Id, draft.CardActionId, frame.OwnerSeat, recipient, Array.AsReadOnly(delivered), red));
+            _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
             return;
         }
 
@@ -244,10 +237,36 @@ internal sealed partial class CoreGameEngineCompletedCardGiftsRuntime
     }
 
     [ProgramContinuation(ProgramContinuationKind.Resume, 825)]
-    internal bool ResumeCompletedGiftSlashFailure(long id)
+    internal bool ResumeCompletedGift(long id)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame { CompletedCardGiftDraft: not null } frame ||
-            frame.Id != id || _slashRequests.TakeFailure(frame) is null)
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame { CompletedCardGiftDraft: { } draft } frame || frame.Id != id)
+            return false;
+
+        if (draft is { GiftChildrenPending: true, RecipientSeat: { } recipient })
+        {
+            if (_children.Begin(id, PostEventContinuation.Program))
+                return true;
+
+            if (draft.GiftWasRed && _outcome._winner == Winner.None && _coreProgramLifecycleOperations.CanInvokeProgramSkill(frame))
+            {
+                frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
+                var choices = CompletedCardGiftChoices(frame);
+                if (choices.Any(choice => choice.Parameters["gift-option"] != "decline"))
+                {
+                    _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { CompletedCardGiftDraft = draft with { GiftChildrenPending = false } });
+                    _slashRequests.Issue(frame, recipient,
+                        new(ProgramSlashRequestTargetSource.AllOtherLiving, ResultBind: CompletedGiftFactionResultBind,
+                            IgnoreDistance: true, RangeOwnerSeat: frame.OwnerSeat, FailureReturnPolicy: ProgramSlashRequestFailureReturnPolicy.ResumeOriginalInstruction));
+                    PublishCompletedCardGiftPrompt(_coreProgramLifecycleOperations.GetActiveProgramFrame(id), choices);
+                    return true;
+                }
+            }
+
+            CompleteProgramCardGift(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+            return true;
+        }
+
+        if (_slashRequests.TakeFailure(frame) is null)
             return false;
         CompleteProgramCardGift(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
         return true;

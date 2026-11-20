@@ -59,6 +59,8 @@ Required when changing these mechanisms or their consumers. See the
 - First-category completed placement checks relinquishment on the native use whose frame and action match the opportunity. A completed response can use a different card's frame as its parent. Equipment eligibility follows its actual placement receipt.
 - A paid equipment use whose slot is abolished before installation still owns the exit of its original Processing material. A native return checks the accepted use and entry at that exit. Equipment already installed follows the usual equipment-loss rules.
 
+- Linghui keeps the exact Processing entry of its selected reserve card. If the use cannot be issued, that entry still belongs to the original unused group and participates in its random gain and ordered return. A card that leaves and reenters Processing no longer belongs to that group.
+
 The shared receipt covers actual CardUse payment and destruction. Pure response
 materials and delayed Judgment destruction keep their own scopes. Rule-specific
 native issuance and business returns remain separate composition work, including

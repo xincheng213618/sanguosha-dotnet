@@ -14,23 +14,38 @@ internal sealed partial class CharacterCaoXiOlRuntime
         var paid = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<CaoXiJianxuanDrawPaidEvent>().Where(e => e.FrameId == f.Id).OrderBy(e => e.Cursor).ToArray();
         var compared = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<CaoXiJianxuanComparedEvent>().Where(e => e.FrameId == f.Id).OrderBy(e => e.Cursor).ToArray();
         if (r.Stage == CaoXiJianxuanStage.ChoosingRecipient)
-            return r.RecipientSeat is null && r.Cursor == 0 && r.Before == 0 && r.After == 0 && r.ActualDrawCount == 0 && recipients.Length == 0 && paid.Length == 0 && compared.Length == 0;
-        if (r.RecipientSeat is not { } recipient || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(recipient) || recipients is not [{ RecipientSeat: var chosen }] || chosen != recipient || r.Cursor < 1 || paid.Length != r.Cursor || compared.Length != r.Cursor - 1 || r.Before < 0 || r.After < r.Before || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || r.ActualDrawCount is < 0 or > 1)
+            return f.NativeDraw is null && f.NativeOperationDrawReturns.Count == 0 && r.RecipientSeat is null && r.Cursor == 0 && r.Before == 0 && r.After == 0 && r.ActualDrawCount == 0 && recipients.Length == 0 && paid.Length == 0 && compared.Length == 0;
+        var drawing = r.Stage == CaoXiJianxuanStage.Drawing;
+        var nativeReturns = f.NativeOperationDrawReturns;
+        // Earlier physical-only receipts can precede the native returns on a restored frame.
+        var firstNativeReturn = paid.Length - nativeReturns.Count;
+        if (r.RecipientSeat is not { } recipient || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(recipient) || recipients is not [{ RecipientSeat: var chosen }] || chosen != recipient || r.Cursor < 1 || paid.Length != (drawing ? r.Cursor - 1 : r.Cursor) || compared.Length != r.Cursor - 1 || firstNativeReturn < 0 || r.Before < 0 || r.After < r.Before || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || r.ActualDrawCount is < 0 or > JianxuanDrawCount)
             return false;
         for (var n = 0; n < paid.Length; n++)
         {
             var p = paid[n];
-            if (p.Cursor != n + 1 || p.RecipientSeat != recipient || p.ActualDrawCount is < 0 or > 1 || p.Before < 0 || p.After < p.Before || p.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(recipient) && m.Reason.Value == CaoXiDrawReason && m.Sequence > p.Before && m.Sequence <= p.After) != p.ActualDrawCount)
+            if (p.Cursor != n + 1 || p.RecipientSeat != recipient || p.ActualDrawCount is < 0 or > JianxuanDrawCount || p.Before < 0 || p.After < p.Before || p.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(recipient) && m.Reason == JianxuanDrawReason && m.Sequence > p.Before && m.Sequence <= p.After) != p.ActualDrawCount)
                 return false;
-            if (n < compared.Length && (compared[n].Cursor != n + 1 || compared[n].RecipientSeat != recipient || !compared[n].Repeat || !compared[n].Numbers.Contains(compared[n].HandCount) || p.ActualDrawCount != 1))
+            var native = n < firstNativeReturn ? null : nativeReturns[n - firstNativeReturn];
+            if (native is { Outcome: var outcome } && (native.InstructionIndex != r.InstructionIndex || native.Operation != JianxuanDrawOperation ||
+                native.Reason != JianxuanDrawReason || outcome.RecipientSeat != recipient || outcome.RequestedCount != JianxuanDrawCount ||
+                outcome.SequenceBefore != p.Before || outcome.SequenceAfter != p.After || outcome.ActualDrawIds.Count != p.ActualDrawCount))
+                return false;
+            if (n < compared.Length && (compared[n].Cursor != n + 1 || compared[n].RecipientSeat != recipient || !compared[n].Repeat || !compared[n].Numbers.Contains(compared[n].HandCount) || JianxuanDeliveredCards(native?.Outcome, p.ActualDrawCount) != JianxuanDrawCount))
                 return false;
         }
 
+        if (drawing)
+            return r.Before == r.After && r.ActualDrawCount == 0 &&
+                NativeDrawProducerRuntime.PendingOperationDraw(f, JianxuanDrawOperation, JianxuanDrawReason) is
+                    { RequestedCount: JianxuanDrawCount, Recipients: [var pendingRecipient] } && pendingRecipient == recipient;
+
         var last = paid[^1];
-        return last.Before == r.Before && last.After == r.After && last.ActualDrawCount == r.ActualDrawCount;
+        return f.NativeDraw is null && last.Before == r.Before && last.After == r.After && last.ActualDrawCount == r.ActualDrawCount;
     }
 
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 26810)]
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 26810)]
-    internal bool ContinuePaidCaoXi(ProgramSkillFrame f) => f.CaoXiJianxuan is { Stage: CaoXiJianxuanStage.DrawChildren, Cursor: > 0 } && ValidCaoXiJianxuan(f);
+    internal bool ContinuePaidCaoXi(ProgramSkillFrame f) => f.CaoXiJianxuan is
+        { Stage: CaoXiJianxuanStage.Drawing or CaoXiJianxuanStage.DrawChildren, Cursor: > 0 } && ValidCaoXiJianxuan(f);
 }

@@ -27,6 +27,8 @@ public sealed record AnniversaryBlyReceipt(CardConversionSource Source, string H
     public long Before { get; init; }
     public long After { get; init; }
     public AnniversaryBlyPlan? Plan { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int? UseEntrySequence { get; init; }
     public long UseId { get; init; }
     public long ActionId { get; init; }
     public bool Returned { get; init; }

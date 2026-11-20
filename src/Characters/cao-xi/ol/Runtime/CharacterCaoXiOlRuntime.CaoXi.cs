@@ -5,7 +5,6 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterCaoXiOlRuntime
 {
-    internal const string CaoXiDrawReason = "skill-program.cao-xi.jianxuan.draw";
     internal static CardConversionSource CaoXiSource(ProgramSkillFrame f) => RuntimeSkills.RuntimeRules_cao_xi_ol_CaoXi.CaoXiSource(f);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 26810)]
     internal bool CanOfferCaoXi(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext context)
@@ -108,6 +107,9 @@ internal sealed partial class CharacterCaoXiOlRuntime
             return true;
         }
 
+        if (f.CaoXiJianxuan!.Stage == CaoXiJianxuanStage.Drawing)
+            return true;
+
         if (DrainCaoXiChildren(id))
             return true;
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
@@ -115,7 +117,10 @@ internal sealed partial class CharacterCaoXiOlRuntime
         var recipient = r.RecipientSeat!.Value;
         var numbers = CurrentCaoXiNumbers(f.OwnerSeat);
         var count = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[recipient]).Count;
-        var repeat = _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[recipient].IsAlive && r.ActualDrawCount == 1 && numbers.Contains(count);
+        var outcome = NativeDrawProducerRuntime.CompletedOperationDraw(f, r.InstructionIndex, JianxuanDrawOperation, JianxuanDrawReason);
+        var repeat = _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None &&
+            _coreMatchParticipantsPlayersAccess._players[recipient].IsAlive &&
+            JianxuanDeliveredCards(outcome, r.ActualDrawCount) == JianxuanDrawCount && numbers.Contains(count);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CaoXiJianxuanComparedEvent(f.Id, r.Cursor, recipient, count, numbers, repeat));
         if (repeat)
         {

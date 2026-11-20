@@ -5,10 +5,15 @@ internal sealed partial class CharacterCaoXiOlRuntime
 {
     internal bool CaoXiFirstChild(ProgramSkillFrame f, ResolutionFrame child)
     {
-        if (f.CaoXiJianxuan is not { Stage: CaoXiJianxuanStage.DrawChildren } r || !ValidCaoXiJianxuan(f))
+        if (f.CaoXiJianxuan is not { } r || !ValidCaoXiJianxuan(f))
+            return false;
+        if (child is NativeDrawAttemptFrame attempt)
+            return r.Stage == CaoXiJianxuanStage.Drawing &&
+                NativeDrawProducerRuntime.MatchesOperationAttempt(f, attempt, JianxuanDrawOperation, JianxuanDrawReason);
+        if (r.Stage != CaoXiJianxuanStage.DrawChildren)
             return false;
         if (child is CardsMovedTriggerWindowFrame moved)
-            return moved.Batch.ParentFrameId == f.Id && moved.ResumeProgramFrameId == f.Id && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > r.Before && m.Sequence <= r.After && (m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.RecipientSeat!.Value) && m.Reason.Value == CaoXiDrawReason || m.Reason == CardMoveReasons.Reshuffle));
+            return CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) && moved.Batch.ParentFrameId == f.Id && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > r.Before && m.Sequence <= r.After && (m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.RecipientSeat!.Value) && m.Reason == JianxuanDrawReason || m.Reason == CardMoveReasons.Reshuffle));
         return child is ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.SkillsChanged } skills && skills.ResumeProgramFrameId == f.Id && skills.Continuation == ProgramLifecycleContinuation.ResumeParentProgram;
     }
 

@@ -1,7 +1,11 @@
 namespace CardGame.Core;
 
 /// <summary>A completed action's public physical payment, offered once to another player.</summary>
-public sealed record ProgramCompletedCardGiftDraft(long CardActionId, int? RecipientSeat = null, bool GiftWasRed = false, int? RequestTargetSeat = null);
+public sealed record ProgramCompletedCardGiftDraft(long CardActionId, int? RecipientSeat = null, bool GiftWasRed = false, int? RequestTargetSeat = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GiftChildrenPending { get; init; }
+}
 public sealed record CompletedCardGiftedEvent(long FrameId, long CardActionId, int OwnerSeat, int RecipientSeat,
     IReadOnlyList<int> CardIds, bool IsRed) : IGameEvent;
 

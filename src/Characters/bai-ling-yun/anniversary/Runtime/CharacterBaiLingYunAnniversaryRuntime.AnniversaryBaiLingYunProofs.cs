@@ -14,7 +14,13 @@ internal sealed partial class CharacterBaiLingYunAnniversaryRuntime
         return viewed.Select(m => m.CardId).SequenceEqual(r.Viewed) && viewed.All(m => m.From == CardLocation.DrawPile && m.To == AnniversaryBlyLease(f));
     }
 
-    internal bool AnniversaryBlyUsePaid(ProgramSkillFrame f) => f.AnniversaryBly is { Plan: { } p } r && r.Viewed.Contains(p.CardId) && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.CardId == p.CardId && m.Sequence > r.ViewAfter && m.From == AnniversaryBlyLease(f) && m.To == CardLocation.Processing && m.Reason == AnniversaryBlyReason("use")) == 1;
+    internal bool AnniversaryBlyUsePaid(ProgramSkillFrame f) =>
+        f.AnniversaryBly is { Plan.CardId: var cardId, UseEntrySequence: { } entry } receipt &&
+        entry > receipt.ViewAfter && entry <= receipt.After && receipt.Viewed.Contains(cardId);
+
+    private int? CurrentAnniversaryBlyUseCard(ProgramSkillFrame f) => AnniversaryBlyUsePaid(f) &&
+        f.AnniversaryBly is { Plan.CardId: var id, UseEntrySequence: { } entry } &&
+        _zoneEntries.CurrentEntry(CardLocation.Processing, id) == entry ? id : null;
     internal bool AnniversaryBlyMovementProof(ProgramSkillFrame f, SkillProgramEffect? effect, ProgramMovementContinuation pending)
     {
         if (f.AnniversaryBly is not { } r || !ValidAnniversaryBly(f) || effect?.Op != SkillProgramEffectOp.ResolveAnniversaryBaiLingYunLinghui || pending.SubjectSeat != f.OwnerSeat || pending.BeforeCount != 0 || pending.CoverageResultBind is not null)
@@ -24,14 +30,22 @@ internal sealed partial class CharacterBaiLingYunAnniversaryRuntime
         return r.Stage switch
         {
             AnniversaryBlyStage.Viewing => moves.Select(m => m.CardId).SequenceEqual(r.Viewed) && moves.All(m => m.From == CardLocation.DrawPile && m.To == lease && m.Reason == AnniversaryBlyReason("view")),
-            AnniversaryBlyStage.UsePayment => moves is [var one] && r.Plan?.CardId == one.CardId && one.From == lease && one.To == CardLocation.Processing && one.Reason == AnniversaryBlyReason("use"),
-            AnniversaryBlyStage.GainChildren => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<AnniversaryBlyGainCompletedEvent>().Count(e => e == new AnniversaryBlyGainCompletedEvent(f.Id, r.GainId is null ? 0 : 1, r.Before, r.After)) == 1 && moves.All(m => r.Viewed.Contains(m.CardId) && (m.From == lease && (m.Reason == AnniversaryBlyReason("gain") && m.CardId == r.GainId || m.To == CardLocation.DrawPile && m.Reason == AnniversaryBlyReason("return")) || r.UseId == 0 && r.Plan?.CardId == m.CardId && m.From == CardLocation.Processing && m.To == CardLocation.DiscardPile && m.Reason == AnniversaryBlyReason("cancelled"))),
+            AnniversaryBlyStage.UsePayment => moves is [var one] && r.UseEntrySequence == one.Sequence && r.Plan?.CardId == one.CardId &&
+                one.From == lease && one.To == CardLocation.Processing && one.Reason == AnniversaryBlyReason("use"),
+            AnniversaryBlyStage.GainChildren => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<AnniversaryBlyGainCompletedEvent>().Count(e => e == new AnniversaryBlyGainCompletedEvent(f.Id, r.GainId is null ? 0 : 1, r.Before, r.After)) == 1 &&
+                moves.Count(m => m.From == CardLocation.Processing) <= 1 && moves.All(m => r.Viewed.Contains(m.CardId) &&
+                    (m.From == lease || m.From == CardLocation.Processing && r.UseId == 0 && r.Plan?.CardId == m.CardId &&
+                        r.UseEntrySequence is { } entry && entry > r.ViewAfter && entry <= r.Before) &&
+                    (m.Reason == AnniversaryBlyReason("gain") && m.CardId == r.GainId ||
+                     m.Reason == AnniversaryBlyReason("return") && m.To == CardLocation.DrawPile)),
             AnniversaryBlyStage.NativeTail => r.Returned && _pendingCardsMovedBatchesOperations._pendingCardsMovedBatches.Where(b => r.NativeBatches.Contains(b.Id)).All(b => b.ParentFrameId == r.UseId && b.AwaitingProgramFrameId is null && b.OriginOwnerSeat == f.OwnerSeat && b.OriginSkillId == f.SkillId && b.OriginSkillInstanceId == f.SkillInstanceId && b.Movements.All(m => m.Sequence > r.Before && m.Sequence <= r.After && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m)) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<AnniversaryBlyNativeBatchEvent>().Count(e => e == new AnniversaryBlyNativeBatchEvent(f.Id, r.UseId, b.Id, b.Movements.Count)) == 1),
             _ => false
         };
     }
     [ProgramCardUsePayment(ProgramCardUsePaymentStage.ProcessingAllowance, 43600)]
-    internal bool AnniversaryBlyProcessingAllowance(IReadOnlyList<Card> cards) => cards is [var card] && _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault(f => f.AnniversaryBly is not null)is { AnniversaryBly.Plan.CardId: var id } root && id == card.Id && ValidAnniversaryBly(root) && AnniversaryBlyUsePaid(root);
+    internal bool AnniversaryBlyProcessingAllowance(IReadOnlyList<Card> cards) => cards is [var card] &&
+        _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault(f => f.AnniversaryBly is not null) is { } root &&
+        ValidAnniversaryBly(root) && CurrentAnniversaryBlyUseCard(root) == card.Id;
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 43600)]
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 43600)]
     internal bool RetainAnniversaryBly(ProgramSkillFrame f) => f.AnniversaryBly is not null && ValidAnniversaryBly(f);

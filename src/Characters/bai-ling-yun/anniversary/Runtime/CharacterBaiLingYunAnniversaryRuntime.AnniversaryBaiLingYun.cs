@@ -41,7 +41,10 @@ internal sealed partial class CharacterBaiLingYunAnniversaryRuntime
     }
 
     internal ProgramSkillFrame? AnniversaryBlyQuery(int actor, int? card = null) => _resolutionStackOperations._resolutionStack.LastOrDefault()is ProgramSkillFrame { AnniversaryBly: { Stage: AnniversaryBlyStage.Choice or AnniversaryBlyStage.UsePayment } r } f && f.OwnerSeat == actor && (card is null || r.Viewed.Contains(card.Value)) && ValidAnniversaryBly(f) ? f : null;
-    internal bool AnniversaryBlyQueryableCard(ProgramSkillFrame f, int id) => f.AnniversaryBly!.Viewed.Contains(id) && (_cardZonesOperations._cardZones.GetLocation(id) == AnniversaryBlyLease(f) || f.AnniversaryBly is { Stage: AnniversaryBlyStage.UsePayment, Plan.CardId: var selected } && selected == id && _cardZonesOperations._cardZones.GetLocation(id) == CardLocation.Processing);
+    internal bool AnniversaryBlyQueryableCard(ProgramSkillFrame f, int id) => f.AnniversaryBly!.Viewed.Contains(id) &&
+        (f.AnniversaryBly is { Stage: AnniversaryBlyStage.UsePayment, Plan.CardId: var selected } && selected == id
+            ? CurrentAnniversaryBlyUseCard(f) is not null
+            : _cardZonesOperations._cardZones.GetLocation(id) == AnniversaryBlyLease(f));
     internal bool IsAnniversaryBaiLingYunExactCardQuery(CharacterState actor, int? selectedPhysicalCardId) => selectedPhysicalCardId is { } id && AnniversaryBlyQuery(actor.Seat, id)is { } frame && AnniversaryBlyQueryableCard(frame, id);
     internal Card? FindAnniversaryBaiLingYunViewedCard(CharacterState actor, int id) => AnniversaryBlyQuery(actor.Seat, id)is { } f && AnniversaryBlyQueryableCard(f, id) ? _coreAdvancedLifecycleOperations.GetAdvancedCard(id) : null;
     internal IReadOnlyList<Card> AppendAnniversaryBaiLingYunPlayableCards(CharacterState actor, IReadOnlyList<Card> cards) => AnniversaryBlyQuery(actor.Seat)is { } f ? Array.AsReadOnly(cards.Concat(f.AnniversaryBly!.Viewed.Where(id => AnniversaryBlyQueryableCard(f, id)).Select(_coreAdvancedLifecycleOperations.GetAdvancedCard)).DistinctBy(c => c.Id).ToArray()) : cards;
@@ -85,7 +88,20 @@ internal sealed partial class CharacterBaiLingYunAnniversaryRuntime
             Targets = a.TargetSeats
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { AnniversaryBly = r with { Stage = AnniversaryBlyStage.UsePayment, Plan = plan, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-        _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(plan.CardId), AnniversaryBlyLease(f), CardLocation.Processing, AnniversaryBlyReason("use"), disclosure: CardMovementDisclosure.FaceUp);
+        var reserve = AnniversaryBlyLease(f);
+        _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(plan.CardId), reserve,
+            CardLocation.Processing, AnniversaryBlyReason("use"), beforeFact: move =>
+            {
+                var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+                if (active.AnniversaryBly is not { Stage: AnniversaryBlyStage.UsePayment, UseEntrySequence: null } payment ||
+                    payment.Plan != plan || move.CardId != plan.CardId || move.From != reserve || move.To != CardLocation.Processing ||
+                    move.Reason != AnniversaryBlyReason("use") || move.Sequence <= payment.Before)
+                    throw new InvalidOperationException("Linghui must retain its original physical Processing entry.");
+                _coreRuntimeOperations.ReplaceRuntimeTop(active with
+                {
+                    AnniversaryBly = payment with { UseEntrySequence = move.Sequence, After = move.Sequence }
+                });
+            }, disclosure: CardMovementDisclosure.FaceUp);
         _coreRuntimeOperations.ReplaceRuntimeTop(f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { AnniversaryBly = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id).AnniversaryBly!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence } });
         ContinueAnniversaryBly(f.Id);
     }
@@ -151,18 +167,23 @@ internal sealed partial class CharacterBaiLingYunAnniversaryRuntime
     {
         var r = f.AnniversaryBly!;
         var lease = AnniversaryBlyLease(f);
-        var available = r.Viewed.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == lease).ToArray();
+        var unissued = r.UseId == 0 ? CurrentAnniversaryBlyUseCard(f) : null;
+        var available = r.Viewed.Where(id => id == unissued || _cardZonesOperations._cardZones.GetLocation(id) == lease).ToArray();
         var gain = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && available.Length > 0 ? available[_randomOperations._random.Next(available.Length)] : (int? )null;
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { AnniversaryBly = r with { Stage = AnniversaryBlyStage.GainChildren, GainId = gain, Before = before, After = before }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         if (gain is { } chosen)
-            _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(chosen), lease, CardLocation.Hand(f.OwnerSeat), AnniversaryBlyReason("gain"), disclosure: CardMovementDisclosure.FaceDown);
+            _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(chosen),
+                chosen == unissued ? CardLocation.Processing : lease, CardLocation.Hand(f.OwnerSeat), AnniversaryBlyReason("gain"), disclosure: CardMovementDisclosure.FaceDown);
         // The reserve is an actual private viewing area, so native draws during
         // the chosen use cannot consume the two remaining viewed entities.
-        foreach (var id in r.Viewed.Reverse().Where(id => _cardZonesOperations._cardZones.GetLocation(id) == lease))
-            _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(id), lease, CardLocation.DrawPile, AnniversaryBlyReason("return"), disclosure: CardMovementDisclosure.FaceDown);
-        if (r.Plan is { } unpaid && r.UseId == 0 && _cardZonesOperations._cardZones.GetLocation(unpaid.CardId) == CardLocation.Processing)
-            _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(unpaid.CardId), CardLocation.Processing, CardLocation.DiscardPile, AnniversaryBlyReason("cancelled"), disclosure: CardMovementDisclosure.FaceUp);
+        foreach (var id in r.Viewed.Reverse().Where(id => id != gain))
+        {
+            var from = id == unissued && CurrentAnniversaryBlyUseCard(f) == id ? CardLocation.Processing : lease;
+            if (_cardZonesOperations._cardZones.GetLocation(id) == from)
+                _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(id),
+                    from, CardLocation.DrawPile, AnniversaryBlyReason("return"), disclosure: CardMovementDisclosure.FaceDown);
+        }
         _coreRuntimeOperations.ReplaceRuntimeTop(f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { AnniversaryBly = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id).AnniversaryBly!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence } });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new AnniversaryBlyGainCompletedEvent(f.Id, gain is null ? 0 : 1, before, _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence));
         ContinueAnniversaryBly(f.Id);

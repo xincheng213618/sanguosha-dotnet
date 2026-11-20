@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
-public enum CaoXiJianxuanStage { ChoosingRecipient, DrawChildren }
+public enum CaoXiJianxuanStage { ChoosingRecipient, DrawChildren, Drawing }
 public sealed record CaoXiJianxuanReceipt(CardConversionSource Source, string GameplayHash, int InstructionIndex,
     long ParentWindowId, long DamageFrameId, int ActualTurn, CaoXiJianxuanStage Stage = CaoXiJianxuanStage.ChoosingRecipient,
     int? RecipientSeat = null, int Cursor = 0, long Before = 0, long After = 0, int ActualDrawCount = 0);
