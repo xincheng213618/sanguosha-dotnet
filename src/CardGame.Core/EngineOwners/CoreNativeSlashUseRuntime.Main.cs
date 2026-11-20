@@ -385,23 +385,44 @@ internal sealed partial class CoreNativeSlashUseRuntime
             return;
         }
 
+        ResolveSlashDodgeOpportunity(attack, responseWindow: null);
+    }
+
+    internal void ResumeIssuedSlashDodge(long useId, long windowId, long? actionId, int responderSeat, int successfulDodges, bool wasBaguaOffered)
+    {
+        if (_coreActiveNativeAttackQueriesOperations.ActiveCardAttack is not { } attack || attack.ResolutionId != useId ||
+            attack.SuccessfulDodgeResponses != successfulDodges || attack.TargetSeat != responderSeat ||
+            _resolutionStackOperations._resolutionStack.LastOrDefault() is not ResponseWindowFrame { RequiredCardKind: CardKind.Dodge } window ||
+            window.Id != windowId || window.ParentFrameId != useId || window.ResponderSeat != responderSeat ||
+            _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().SingleOrDefault(frame => frame.Id == useId) is not { } use ||
+            use.Action?.ActionId != actionId)
+            return;
+
+        ResolveSlashDodgeOpportunity(attack, window, wasBaguaOffered);
+    }
+
+    private void ResolveSlashDodgeOpportunity(NativeOwners.CardAttackHandle attack, ResponseWindowFrame? responseWindow, bool mayOfferBagua = true)
+    {
+        var resolutionId = attack.ResolutionId;
+        var source = _coreMatchParticipantsPlayersAccess._players[attack.SourceSeat];
+        var target = _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat];
+        var playedCardKind = CoreNativeDamagePoliciesRuntime.RequireAttackCardKind(attack);
+        var slashName = CardCatalog.Get(playedCardKind).DisplayName;
+        if (!target.IsAlive)
+        {
+            FinishSlashWithoutDodge(attack, responseWindow);
+            return;
+        }
         if (_resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Single(frame => frame.Id == resolutionId).TurnRedSlashSkipsDodge)
         {
             _coreMatchLogOperations.AddLog("SkillTriggered", $"{(source.Name)} 使用的红色【{(slashName)}】不能被抵消，{(target.Name)} 跳过【闪】响应。", source.Seat, target.Seat);
-            _coreNativeCardUseFramesOperations.SetCardUseStep(resolutionId, ResolutionFrameStep.ResolvingEffect);
-            if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
-                _coreNativeAttackCompletionOperations.CompleteAttack(attack);
+            FinishSlashWithoutDodge(attack, responseWindow);
             return;
         }
 
         if (_coreIssuedPlayUsePoliciesOperations.IsIssuedCardUnrespondable(resolutionId) || _responseRules.IsResponseForbidden(resolutionId, target.Seat, CardKind.Dodge, source.Seat))
         {
-            _coreNativeCardUseFramesOperations.SetCardUseStep(resolutionId, ResolutionFrameStep.ResolvingEffect);
-            if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
-            {
-                _coreNativeAttackCompletionOperations.CompleteAttack(attack);
-            }
-
+            FinishSlashWithoutDodge(attack, responseWindow);
             return;
         }
 
@@ -413,58 +434,58 @@ internal sealed partial class CoreNativeSlashUseRuntime
         {
             var prohibitingSkills = attack.ResponseProhibitingSkillNames.Concat(nearbyResponseProhibited ? ["伏骑"] : []).Concat(suitResponseProhibited ? ["武神"] : []).Concat(convertedColorlessProhibited ? ["父魂"] : []).Concat(ghostBladeProhibited ? ["鬼龙斩月刀"] : []).Distinct(StringComparer.Ordinal).Select(name => $"【{(name)}】");
             _coreMatchLogOperations.AddLog("SkillTriggered", $"{(source.Name)} 的{(string.Join("、", prohibitingSkills))}令 {(target.Name)} 不能使用【闪】响应此【{(slashName)}】。", source.Seat, target.Seat);
-            _coreNativeCardUseFramesOperations.SetCardUseStep(resolutionId, ResolutionFrameStep.ResolvingEffect);
-            if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
-            {
-                _coreNativeAttackCompletionOperations.CompleteAttack(attack);
-            }
-
+            FinishSlashWithoutDodge(attack, responseWindow);
             return;
         }
 
-        _characterSimaYiMobileGodOperations.MarkMobileSimaRenjieResponse(attack, target.Seat, CardKind.Dodge);
+        if (responseWindow is null)
+            _characterSimaYiMobileGodOperations.MarkMobileSimaRenjieResponse(attack, target.Seat, CardKind.Dodge);
         var dodges = _coreNativeResponseMaterialQueriesOperations.GetResponseCards(target, CardKind.Dodge);
         if (_coreConvertedSlashResponseOperations.Value.ConvertedSlashSameColorResponseColor(attack)is { } requireRed)
             dodges = dodges.Where(card => CoreNativeCardClassificationsRuntime.IsRedSuit(_coreNativeCardAppearanceOperations.EffectiveSuit(target, card)) == requireRed).ToList();
-        var hasBagua = !ignoresArmor && _coreNativeEquipmentAndFactionQueriesOperations.HasBagua(target) && !_coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(target.Seat);
-        var dodge = dodges.FirstOrDefault();
+        var hasBagua = mayOfferBagua && !attack.IgnoresArmor && _coreNativeEquipmentAndFactionQueriesOperations.HasBagua(target) && !_coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(target.Seat);
         var canRequestFactionDefense = _coreNativeEquipmentAndFactionQueriesOperations.CanRequestFactionDefense(target, attack);
         var responseOrdinal = attack.SuccessfulDodgeResponses + 1;
         var responsePrompt = attack.RequiredDodgeResponses > 1 ? $"{(source.Name)} 的【无双】要求你打出第 {(responseOrdinal)} 张【闪】，是否响应？" : $"{(source.Name)} 对你使用了【{(slashName)}】，是否打出【闪】？";
-        if ((dodges.Count > 0 || hasBagua || canRequestFactionDefense || _coreProgramDodgeResponsesOperations.ProgramDodgeResponseChoices(target).Any() || _coreChainedStateBasicConversionsOperations.HasChainedStateBasicDodge(target) || _coreDrawFundedDistinctBasicOffersOperations.HasDrawFundedDistinctBasicDodge(target) || _coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(target, CardKind.Dodge) || (_characterGuoTuOlOperations.HasWeijieRequiredBasic(target, CardKind.Dodge) || (_characterLiuZhangOlOperations.HasZonghuRequiredBasic(target, CardKind.Dodge) || _characterHuanShuJunOlOperations.HasHuanpeiRequiredBasic(target, CardKind.Dodge)))) && (target.IsHuman || (_characterGuoTuOlOperations.HasWeijieRequiredBasic(target, CardKind.Dodge) || (_characterLiuZhangOlOperations.HasZonghuRequiredBasic(target, CardKind.Dodge) || _characterHuanShuJunOlOperations.HasHuanpeiRequiredBasic(target, CardKind.Dodge)))))
+        var needsInteractiveChoice = _characterGuoTuOlOperations.HasWeijieRequiredBasic(target, CardKind.Dodge) ||
+            _characterLiuZhangOlOperations.HasZonghuRequiredBasic(target, CardKind.Dodge) ||
+            _characterHuanShuJunOlOperations.HasHuanpeiRequiredBasic(target, CardKind.Dodge);
+        if (dodges.Count > 0 || hasBagua || canRequestFactionDefense || needsInteractiveChoice ||
+            _coreProgramDodgeResponsesOperations.ProgramDodgeResponseChoices(target).Any() ||
+            _coreChainedStateBasicConversionsOperations.HasChainedStateBasicDodge(target) ||
+            _coreDrawFundedDistinctBasicOffersOperations.HasDrawFundedDistinctBasicDodge(target) ||
+            _coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(target, CardKind.Dodge))
         {
-            _coreNativeResponseWindowsOperations.PushResponseWindow(resolutionId, source.Seat, target.Seat, playedCardKind, CardKind.Dodge);
+            var interactive = target.IsHuman || needsInteractiveChoice;
+            if (!interactive)
+                responsePrompt = attack.RequiredDodgeResponses > 1 ? $"{source.Name} 的【无双】要求 {target.Name} 打出第 {responseOrdinal} 张【闪】，AI 将选择是否响应。"
+                    : $"{source.Name} 对 {target.Name} 使用了【{slashName}】，AI 将选择是否打出【闪】。";
+            if (responseWindow is null)
+                _coreNativeResponseWindowsOperations.PushResponseWindow(resolutionId, source.Seat, target.Seat, playedCardKind, CardKind.Dodge);
             _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.RespondDodge, target.Seat, responsePrompt, dodges.Select(card => card.Id).ToArray(), [], source.Seat, playedCardKind)
             {
                 PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
                 Choices = _coreNativePromptBoundaryOperations.CreateResponseChoices(dodges, CardKind.Dodge, playedCardKind, includeBagua: hasBagua, includeFactionDefense: canRequestFactionDefense, responder: target),
                 RequiredCardKind = CardKind.Dodge
             };
-            _coreMatchOutcomeStatusAccess._status = EngineStatus.AwaitingHumanResponse;
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ResponseRequestedEvent(source.Seat, target.Seat, playedCardKind, CardKind.Dodge));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
+            if (interactive || responseWindow is not null)
+                _coreMatchOutcomeStatusAccess._status = interactive ? EngineStatus.AwaitingHumanResponse : EngineStatus.Running;
+            if (responseWindow is null)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ResponseRequestedEvent(source.Seat, target.Seat, playedCardKind, CardKind.Dodge));
+            if (interactive || responseWindow is not null)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
             return;
         }
 
-        if (dodge is not null || hasBagua || canRequestFactionDefense || _coreProgramDodgeResponsesOperations.ProgramDodgeResponseChoices(target).Any() || _coreChainedStateBasicConversionsOperations.HasChainedStateBasicDodge(target) || _coreDrawFundedDistinctBasicOffersOperations.HasDrawFundedDistinctBasicDodge(target) || _coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(target, CardKind.Dodge) || (_characterGuoTuOlOperations.HasWeijieRequiredBasic(target, CardKind.Dodge) || (_characterLiuZhangOlOperations.HasZonghuRequiredBasic(target, CardKind.Dodge) || _characterHuanShuJunOlOperations.HasHuanpeiRequiredBasic(target, CardKind.Dodge))))
-        {
-            // Choosing to respond is a separate continuation. Advance() consumes it
-            // immediately, while AdvanceOneStep() exposes it as the next AI decision.
-            _coreNativeResponseWindowsOperations.PushResponseWindow(resolutionId, source.Seat, target.Seat, playedCardKind, CardKind.Dodge);
-            _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.RespondDodge, target.Seat, attack.RequiredDodgeResponses > 1 ? $"{(source.Name)} 的【无双】要求 {(target.Name)} 打出第 {(responseOrdinal)} 张【闪】，AI 将选择是否响应。" : $"{(source.Name)} 对 {(target.Name)} 使用了【{(slashName)}】，AI 将选择是否打出【闪】。", dodges.Select(card => card.Id).ToArray(), [], source.Seat, playedCardKind)
-            {
-                PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
-                Choices = _coreNativePromptBoundaryOperations.CreateResponseChoices(dodges, CardKind.Dodge, playedCardKind, includeBagua: hasBagua, includeFactionDefense: canRequestFactionDefense, responder: target),
-                RequiredCardKind = CardKind.Dodge
-            };
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ResponseRequestedEvent(source.Seat, target.Seat, playedCardKind, CardKind.Dodge));
-            return;
-        }
+        FinishSlashWithoutDodge(attack, responseWindow);
+    }
 
-        _coreNativeCardUseFramesOperations.SetCardUseStep(resolutionId, ResolutionFrameStep.ResolvingEffect);
-        if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
-        {
+    private void FinishSlashWithoutDodge(NativeOwners.CardAttackHandle attack, ResponseWindowFrame? responseWindow)
+    {
+        if (responseWindow is not null)
+            _coreNativeResponseWindowsOperations.PopResponseWindow(responseWindow.ParentFrameId);
+        _coreNativeCardUseFramesOperations.SetCardUseStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
+        if (!_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].IsAlive || !_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
             _coreNativeAttackCompletionOperations.CompleteAttack(attack);
-        }
     }
 }

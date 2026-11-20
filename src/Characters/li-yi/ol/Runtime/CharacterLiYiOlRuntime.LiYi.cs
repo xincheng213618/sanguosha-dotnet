@@ -35,7 +35,17 @@ internal sealed partial class CharacterLiYiOlRuntime
         if (r.Stage == ChanshuangStage.Votes)
             return Array.AsReadOnly(new[] { C("recast", "1.重铸一张牌"), C("slash", "2.使用一张杀"), C("discard", "3.弃置两张牌") });
         if (r.Stage is ChanshuangStage.RecastCard or ChanshuangStage.DiscardCards)
-            return Array.AsReadOnly(_coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, actor, actor, [CardZoneKind.Hand, CardZoneKind.Equipment], r.Stage == ChanshuangStage.DiscardCards ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer).Where(c => !r.Selected.Contains(c.Cards.Single())).Select(c => c with { Id = new($"chanshuang.{(f.Id)}.{(r.Cursor)}.{(r.Selected.Count)}.{(c.Id.Value)}"), Parameters = new Dictionary<string, string>(c.Parameters) { ["program-action"] = "li-yi-chanshuang", ["option"] = "card" } }).ToArray());
+        {
+            var eligible = ChanshuangCardCandidates(f, actor);
+            var required = ChanshuangCardCount(ChanshuangItem(f).Option);
+            if (eligible.Count < required || r.Selected.Any(id => !eligible.Any(choice => choice.Cards.Single() == id)))
+                return [];
+            return Array.AsReadOnly(eligible.Where(choice => !r.Selected.Contains(choice.Cards.Single())).Select(choice => choice with
+            {
+                Id = new($"chanshuang.{f.Id}.{r.Cursor}.{r.Selected.Count}.{choice.Id.Value}"),
+                Parameters = new Dictionary<string, string>(choice.Parameters) { ["program-action"] = "li-yi-chanshuang", ["option"] = "card" }
+            }).ToArray());
+        }
         if (r.Stage == ChanshuangStage.SlashTarget)
             return Array.AsReadOnly(_coreAssistedPhysicalCardsOperations.AssistedPhysicalSlashTargets(actor).Select(t => C("target", "指定杀的目标", t)).Append(C("decline", "不使用杀")).ToArray());
         if (r.Stage != ChanshuangStage.SlashChoice)
@@ -47,6 +57,12 @@ internal sealed partial class CharacterLiYiOlRuntime
         var physical = _coreAssistedPhysicalCardsOperations.AssistedPhysicalSlashChoices(view).Where(c => c.Parameters.GetValueOrDefault("request-option") != "decline").Select(c => c with { Parameters = new Dictionary<string, string>(c.Parameters) { ["program-action"] = "li-yi-chanshuang", ["option"] = "use" } });
         return Array.AsReadOnly(physical.Concat(_coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(f, actor, [r.SlashTarget!.Value])).Concat(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(f, actor, [r.SlashTarget.Value])).Append(C("decline", "不使用杀")).ToArray());
     }
+
+    private static int ChanshuangCardCount(ChanshuangOption option) => option == ChanshuangOption.Recast ? 1 : 2;
+
+    private IReadOnlyList<PromptChoice> ChanshuangCardCandidates(ProgramSkillFrame f, int actor) =>
+        _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, actor, actor, [CardZoneKind.Hand, CardZoneKind.Equipment],
+            f.Chanshuang!.Stage == ChanshuangStage.DiscardCards ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer);
 
     internal void PublishChanshuang(ProgramSkillFrame supplied)
     {
@@ -161,9 +177,7 @@ internal sealed partial class CharacterLiYiOlRuntime
         var chosen = r.Selected.Append(id).ToArray();
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChanshuangMaterialSelectedEvent(f.Id, r.Cursor, r.Selected.Count, ChanshuangItem(f).Seat, id));
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Chanshuang = r with { Selected = chosen } });
-        var remaining = ChanshuangChoices(f).Count;
-        var required = r.Stage == ChanshuangStage.RecastCard ? 1 : 2;
-        if (chosen.Length < required && remaining > 0)
+        if (chosen.Length < ChanshuangCardCount(ChanshuangItem(f).Option))
         {
             PublishChanshuang(f);
             return;
@@ -176,12 +190,21 @@ internal sealed partial class CharacterLiYiOlRuntime
     {
         var r = f.Chanshuang!;
         var item = ChanshuangItem(f);
+        if (r.Selected.Count != ChanshuangCardCount(item.Option) || r.Selected.Distinct().Count() != r.Selected.Count)
+            throw new InvalidOperationException("Chanshuang requires the exact number of distinct payment cards.");
+        var eligible = ChanshuangCardCandidates(f, item.Seat);
+        if (r.Selected.Any(id => !eligible.Any(choice => choice.Cards.Single() == id)))
+        {
+            CompleteChanshuangItem(f, false);
+            return;
+        }
+
         var materials = r.Selected.Select(id =>
         {
             var c = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
             return new ChanshuangMaterial(id, c.Kind, _cardZonesOperations._cardZones.GetLocation(id), c.IsGeneralWeapon);
         }).ToArray();
-        if (materials.Length == 0 || materials.Any(c => c.From.OwnerSeat != item.Seat || c.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) || materials.Length > (item.Option == ChanshuangOption.Recast ? 1 : 2))
+        if (materials.Any(c => c.From.OwnerSeat != item.Seat || c.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)))
             throw new InvalidOperationException("Chanshuang must freeze the executor's actual complete HE primary group.");
         var reason = item.Option == ChanshuangOption.Recast ? CardMoveReasons.RecastDiscard : new CardMoveReason(ChanshuangDiscardReason);
         var recast = item.Option == ChanshuangOption.Recast ? _coreNativeRecastInvocationsOperations.CaptureNativeRecastInvocation(f.OwnerSeat, item.Seat, r.Selected, f.Id, f.InstructionIndex, r.Cursor) : null;

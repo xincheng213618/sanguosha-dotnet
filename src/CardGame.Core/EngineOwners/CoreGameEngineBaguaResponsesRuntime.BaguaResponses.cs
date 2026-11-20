@@ -8,11 +8,17 @@ internal sealed partial class CoreGameEngineBaguaResponsesRuntime
     {
         _coreNativePromptBoundaryOperations.RequireHumanDecision(DecisionKind.RespondDodge);
         var decision = _corePendingDecisionPolicyPipelineOperations._pendingDecision!;
+        var responder = _coreMatchParticipantsPlayersAccess._players[decision.PlayerSeat];
+        var cards = _coreNativeResponseMaterialQueriesOperations.GetResponseCards(responder, CardKind.Dodge)
+            .Where(card => decision.ValidCardIds.Contains(card.Id)).ToArray();
+        var includeFactionDefense = decision.Choices.Any(choice => choice.Parameters.GetValueOrDefault("response") == "faction-defense-request");
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = decision with
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             Prompt = "你未发动【八卦阵】，是否打出【闪】？",
-            Choices = decision.Choices.Where(choice => choice.Parameters.GetValueOrDefault("response")is not ("bagua" or "faction-defense-bagua" or "bagua-skip")).ToArray()
+            ValidCardIds = cards.Select(card => card.Id).ToArray(),
+            Choices = _coreNativePromptBoundaryOperations.CreateResponseChoices(cards, CardKind.Dodge, decision.IncomingCard,
+                includeFactionDefense: includeFactionDefense, responder: responder)
         };
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
         if (_coreMatchDefinitionOptionsAccess._options.AdvanceAfterHumanCommands)

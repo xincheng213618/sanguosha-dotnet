@@ -86,6 +86,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - A self-discard reward identifies the actual executor on the completed logical discard invoice. Each counted movement belongs to the original batch and the required source zone.
 
+- 缠双 checks the exact owned group when each queued item starts and before payment. If the prior item leaves fewer than two eligible cards for the discard item, the original cursor records that item as unfulfilled and advances without moving any payment card.
+
 - A red owned-loss receipt resolves the effective suit in the actual source zone during physical movement recording. The card snapshot keeps the printed face and the receipt carries the effective suit used for eligibility.
 
 - An atomic native program discard can carry its executor, original owned source and effective suit sampled before movement onto the actual discard-pile entry. The atomic writer verifies the original producer, reason and selected owned materials. `NativeProgramDiscardSource` requests the original source for synchronous consumers such as the turn's first outside-phase discard. Effective suit is captured only when a suit consumer requires it. Discard provenance, neighbor first-discard capture and full discard-phase totals can read that entry before the native invoice closes. The phase totals count each qualifying discard occurrence by the current player. Redirected movements and separately staged discards follow their own settlement rules.

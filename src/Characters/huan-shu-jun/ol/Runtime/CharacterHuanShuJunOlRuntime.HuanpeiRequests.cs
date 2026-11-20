@@ -317,7 +317,15 @@ internal sealed partial class CharacterHuanShuJunOlRuntime
 
     internal void RepublishHuanpeiOriginal(HuanShuJunReceipt r)
     {
-        if (r.Request is null || r.OriginalDecision is null || !_coreMatchParticipantsPlayersAccess._players[r.Source.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        if (r.Request is null || r.OriginalDecision is null || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+            return;
+        if (r.Paid && r.Request is { Intent: HuanpeiIntent.OwnSlashDodge, ParentFrameId: { } useId, RequestFrameId: { } windowId } dodge)
+        {
+            var wasBaguaOffered = r.OriginalDecision.Choices.Any(choice => choice.Parameters.GetValueOrDefault("response") == "bagua");
+            _coreNativeSlashUseOperations.ResumeIssuedSlashDodge(useId, windowId, dodge.ParentActionId, dodge.ActorSeat, dodge.Cursor, wasBaguaOffered);
+            return;
+        }
+        if (!_coreMatchParticipantsPlayersAccess._players[r.Source.OwnerSeat].IsAlive)
             return;
         if (r.RequestAcceptance is { } failedAcceptance && _resolutionStackOperations._resolutionStack.SingleOrDefault(x => x.Id == r.Request.ParentFrameId) is ProgramSkillFrame parent)
         {

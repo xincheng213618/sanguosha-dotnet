@@ -85,41 +85,82 @@ internal sealed partial class CharacterJiangGanOlRuntime
         _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Processing, CardLocation.Hand(owner.Seat), new($"skill-program.{(frame.SkillId)}.daoshu-take"));
         var takenSuit = _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, taken);
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 发动【盗书】，选择{(CoreNativeCardClassificationsRuntime.GetSuitDisplayName(chosenSuit))}，获得 {(targetState.Name)} 的一张手牌。", owner.Seat, target);
-        if (takenSuit == chosenSuit)
+        active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
+        _coreRuntimeOperations.ReplaceRuntimeTop(active with { DaoshuGuess = new(target, chosenSuit, taken.Id, takenSuit, GiveBackPending: false) });
+        _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
+    }
+
+    [ProgramContinuation(ProgramContinuationKind.Resume, 71720)]
+    internal bool ResumeDaoshuTake(ProgramSkillFrame active)
+    {
+        if (active.DaoshuGuess is not { GiveBackPending: false } guess)
+            return false;
+        if (active.AttackAttempt is not null || _kernelCreateProgramSkillHostOperations.CreateProgramSkillHost().TryStartPostInstructionWindow(active.Id))
+            return true;
+
+        active = _coreProgramLifecycleOperations.GetActiveProgramFrame(active.Id);
+        var plan = ProgramInstructionResolver.Default.Resolve(active, _contentRegistryOperations._contentRegistry.GetSkill(active.SkillId).Program!);
+        if (guess.SettlementPending)
+        {
+            _coreRuntimeOperations.ReplaceRuntimeTop(active = active with { DaoshuGuess = null });
+            if (active.InstructionIndex != plan.Instructions.Count)
+                return false;
+            _coreSkillProgramsOperations.FinishProgramSkill(active, true);
+            return true;
+        }
+
+        var owner = _coreMatchParticipantsPlayersAccess._players[active.OwnerSeat];
+        var target = _coreMatchParticipantsPlayersAccess._players[guess.TargetSeat];
+        if (_coreMatchOutcomeWinnerAccess._winner != Winner.None || !owner.IsAlive || !target.IsAlive)
+        {
+            _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(active, "盗书的参与者或后续选择已失效，剩余结算取消。");
+            return true;
+        }
+
+        if (guess.TakenEffectiveSuit == guess.ChosenSuit)
         {
             // Correct guess: the activation is refunded so the skill may
             // fire again this phase, then the damage settles through the program
             // damage pipeline which resumes and completes this frame afterwards.
-            var plan = ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!);
-            var usageKey = (frame.OwnerSeat, frame.SkillId, plan.Activation?.UsageGroup ?? frame.ActivationId);
+            var usageKey = (active.OwnerSeat, active.SkillId, plan.Activation?.UsageGroup ?? active.ActivationId);
             if (_coreGameEngineSkillProgramsProgramPhaseUsesProgramUsesAccess._programUses.TryGetValue(usageKey, out var used) && used > 0)
                 _coreGameEngineSkillProgramsProgramPhaseUsesProgramUsesAccess._programUses[usageKey] = used - 1;
             if (_coreGameEngineSkillProgramsProgramPhaseUsesProgramUsesAccess._programPhaseUses.TryGetValue(usageKey, out var phaseUsed) && phaseUsed > 0)
                 _coreGameEngineSkillProgramsProgramPhaseUsesProgramUsesAccess._programPhaseUses[usageKey] = phaseUsed - 1;
-            _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 的【盗书】猜中花色，对 {(targetState.Name)} 造成1点伤害，此技能视为未发动过。", owner.Seat, target);
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDaoshuEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), owner.Seat, target, chosenSuit, true, true, null, Array.Empty<int>()));
-            _coreSkillProgramsOperations.BeginProgramSkillDamage(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), target, 1);
-            return;
+            _coreRuntimeOperations.ReplaceRuntimeTop(active = active with { DaoshuGuess = guess with { SettlementPending = true } });
+            _coreMatchLogOperations.AddLog("SkillEffect", $"{owner.Name} 的【盗书】猜中花色，对 {target.Name} 造成1点伤害，此技能视为未发动过。", owner.Seat, target.Seat);
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDaoshuEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), owner.Seat, target.Seat, guess.ChosenSuit, true, true, null, Array.Empty<int>()));
+            _coreSkillProgramsOperations.BeginProgramSkillDamage(active, target.Seat, 1);
+            return true;
         }
 
         // Wrong guess: one hand card of a suit other than the taken card's suit
         // goes back; without one the whole hand is shown instead.
-        var eligible = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card => card.Id != taken.Id && _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, card) != takenSuit).ToArray();
+        var eligible = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card => card.Id != guess.TakenCardId && _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, card) != guess.TakenEffectiveSuit).ToArray();
         if (eligible.Length == 0)
         {
             var handCards = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).ToArray();
-            _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, "daoshu-reveal", handCards.Select(card => card.Id).ToArray(), SkillProgramCardSetVisibility.Private, handCards.Select(card => _cardZonesOperations._cardZones.GetLocation(card.Id)).ToArray());
-            _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id)with { DaoshuGuess = null });
-            _coreProgramCategoryChallengesOperations.RevealProgramBoundCards(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), "daoshu-reveal");
-            _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 的【盗书】未猜中花色，没有其他花色的手牌，展示了所有手牌。", owner.Seat, target);
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDaoshuEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), owner.Seat, target, chosenSuit, true, false, null, Array.AsReadOnly(handCards.Select(card => card.Id).ToArray())));
-            if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
-                _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
-            return;
+            var handLocation = CardLocation.Hand(owner.Seat);
+            _coreProgramLifecycleOperations.SetProgramCardSet(active.Id, "daoshu-reveal", handCards.Select(card => card.Id).ToArray(), SkillProgramCardSetVisibility.Private,
+                handCards.Select(_ => handLocation).ToArray());
+            active = _coreProgramLifecycleOperations.GetActiveProgramFrame(active.Id) with { DaoshuGuess = guess with { SettlementPending = true } };
+            _coreRuntimeOperations.ReplaceRuntimeTop(active);
+            _coreProgramCategoryChallengesOperations.RevealProgramBoundCards(active, "daoshu-reveal");
+            _coreMatchLogOperations.AddLog("SkillEffect", $"{owner.Name} 的【盗书】未猜中花色，没有其他花色的手牌，展示了所有手牌。", owner.Seat, target.Seat);
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDaoshuEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), owner.Seat, target.Seat, guess.ChosenSuit, true, false, null, Array.AsReadOnly(handCards.Select(card => card.Id).ToArray())));
+            _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
+            return true;
         }
 
-        _coreRuntimeOperations.ReplaceRuntimeTop(active with { DaoshuGuess = new DaoshuGuessState(target, chosenSuit, taken.Id, takenSuit, true) });
-        PresentDaoshuGiveBackPrompt(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), eligible);
+        if (!_coreProgramLifecycleOperations.CanInvokeProgramSkill(active))
+        {
+            _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(active, "盗书的技能实例已失效，交还手牌取消。");
+            return true;
+        }
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(active = active with { DaoshuGuess = guess with { GiveBackPending = true } });
+        PresentDaoshuGiveBackPrompt(active, eligible);
+        return true;
     }
 
     internal void PresentDaoshuGiveBackPrompt(ProgramSkillFrame frame, Card[] eligible)
@@ -165,12 +206,11 @@ internal sealed partial class CharacterJiangGanOlRuntime
         if (_coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, card) == state.TakenEffectiveSuit)
             throw new InvalidOperationException("The Daoshu give-back card must differ from the taken card's suit.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id)with { DaoshuGuess = null });
+        _coreRuntimeOperations.ReplaceRuntimeTop(active with { DaoshuGuess = state with { GiveBackPending = false, SettlementPending = true } });
         _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Hand(owner.Seat), CardLocation.Hand(state.TargetSeat), new($"skill-program.{(frame.SkillId)}.daoshu-give"), _nativeGivenCards.Completion(frame.Id, owner.Seat, state.TargetSeat, [card.Id], _coreCardMovementJournalMovementSequenceAccess._movementSequence, null));
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 的【盗书】未猜中花色，交给 {(target.Name)} 【{(card.DisplayName)}】。", owner.Seat, state.TargetSeat);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDaoshuEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), owner.Seat, state.TargetSeat, state.ChosenSuit, true, false, card.Id, Array.Empty<int>()));
-        if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
-            _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
+        _coreRuntimeOperations.AdvanceRuntimeProgram(active.Id);
     }
 
     SkillProgramStepOutcome IJiangGanProgramHost.DaoshuGuessAndTake(ProgramSkillFrame frame, SkillProgramEffect effect) => DaoshuProgramGuessAndTake(frame, effect);

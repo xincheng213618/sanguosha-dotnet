@@ -2,6 +2,8 @@
 namespace CardGame.Core.RuntimeEntries;
 internal sealed partial class CoreNativeSlashUseEntries
 {
+    internal void ResumeIssuedSlashDodge(long useId, long windowId, long? actionId, int responderSeat, int successfulDodges, bool wasBaguaOffered) =>
+        _resolve().ResumeIssuedSlashDodge(useId, windowId, actionId, responderSeat, successfulDodges, wasBaguaOffered);
     internal void BeginNextFangtianHalberdTarget(NativeOwners.FangtianHalberdHandle pending) => _resolve().BeginNextFangtianHalberdTarget(pending);
     internal void BeginSlashTargetResolution(NativeOwners.CardAttackHandle attack) => _resolve().BeginSlashTargetResolution(attack);
     internal void ContinueSlashAfterFinalizedTargets(NativeOwners.CardAttackHandle attack) => _resolve().ContinueSlashAfterFinalizedTargets(attack);
