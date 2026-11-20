@@ -45,6 +45,7 @@ Required when changing these mechanisms or their consumers. See the
 - Classic Sidi binds the restriction and the Slash check to the same actual Play phase. Legality, effect projection and the ending candidate read that phase. An inserted Play has its own scope, and its cleanup preserves any still-pending ending candidates of the suspended phase. The descriptor requests Play identity capture independently of Draw producer admission.
 
 - `CoreProgramDistanceRulesRuntime` supplies distance callbacks with round and seat counts, active skills, physical hand and equipment identities, and typed event facts. Zhuitao reads its directed grants and revocations from the original journal in order for each seat pair.
+- Damage trigger collection can authorize an issued candidate from the exact native damage attempt before the shared window orders and freezes candidates. The native damage window owns that authorization and passes it to its original program child. Zhuitao uses the original directed grant to revoke the matching reduction in the native after-damage window, including while the skill is suppressed.
 
 - `CoreGameEngineNativeUsedDiscardOriginsRuntime` captures the actor and exact discard entry of finished uses and responses during the original movement batch. Xunxian and Tongxie request this fact through their trigger operations. Tongxie observes each queued fact synchronously and validates the original movement and live Slash parent before opening its own later follow-up window.
 

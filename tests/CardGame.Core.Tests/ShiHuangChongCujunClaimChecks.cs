@@ -8,12 +8,17 @@ internal static class ShiHuangChongCujunClaimChecks
     private const string Hero = "mobile:shi-huang-chong", Cujun = "mobile:shi-cujun";
     private const string Watch = "fixture:cujun-first-claim-gain";
     private const string Claim = "skill-program.mobile:shi-cujun.claim";
+    private const string IceSlash = "fixture:cujun-cold-slash";
     private const string Mode = "identity:classic-cujun-claim-child", Deck = "fixture:cujun-claim-child-deck";
     private static readonly string[] Generals = [Hero, "fixture:cujun-recipient", "fixture:cujun-peer-2", "fixture:cujun-peer-3"];
 
-    internal static void CujunCompletesBothDiscardClaimsAfterFirstGainChildCold()
+    internal static void CujunCompletesBothDiscardClaimsAfterFirstGainChildCold() => VerifyDiscardClaims(includeColdSlash: false);
+
+    internal static void CujunClaimsPhysicalColdSlashFromOriginalDiscardPhaseCold() => VerifyDiscardClaims(includeColdSlash: true);
+
+    private static void VerifyDiscardClaims(bool includeColdSlash)
     {
-        var (game, content) = Start();
+        var (game, content) = Start(includeColdSlash);
         var initial = game.CreateSnapshot(0);
         Require(initial.Players[0].HandCount == 7 && initial.Players[1].HandCount == 5,
             "The chosen recipient holds fewer cards than the actual discard phase owner.");
@@ -40,6 +45,13 @@ internal static class ShiHuangChongCujunClaimChecks
                 .Select(grant => grant.ChooserSeat).SequenceEqual([0, 2]),
             $"Cujun issues one claim for the recipient before the real discard obligation; found {discard.RequiredCardCount} required discards.");
         var cards = discard.ValidCardIds.Take(discard.RequiredCardCount).ToArray();
+        if (includeColdSlash)
+        {
+            var valid = game.CreateSnapshot(0).Players[0].Hand.Where(card => discard.ValidCardIds.Contains(card.Id)).ToArray();
+            Require(valid.Any(card => card.Kind == CardKind.Slash) && valid.Any(card => card.Kind == CardKind.ColdSlash),
+                "The actual hand-limit prompt offers both physical Slashes. It listed " + string.Join(", ", valid.Select(card => card.Kind)));
+            cards = [valid.First(card => card.Kind == CardKind.Slash).Id, valid.First(card => card.Kind == CardKind.ColdSlash).Id];
+        }
         Accept(game, new DiscardCardsCommand(0, cards, discard.PromptId, game.Revision));
         Reach(game, prompt => prompt is { PlayerSeat: 1, SkillPrompt.SkillId: Watch } &&
             prompt.Choices.Any(choice => choice.Parameters.GetValueOrDefault("option-id") == "continue"));
@@ -50,8 +62,10 @@ internal static class ShiHuangChongCujunClaimChecks
             frame.SkillId == Cujun && frame.TriggerId == "cujun-claim");
         var gain = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single(window => window.Batch.Id == first.BatchId);
         var remaining = cards.Single(card => card != first.CardId);
-        Require(paid.Select(move => move.CardId).Order().SequenceEqual(cards.Order()) && paid.All(move =>
-                move.CardKind == CardKind.Slash && move.From == CardLocation.Hand(0) && move.To == CardLocation.DiscardPile &&
+        CardKind[] expectedKinds = includeColdSlash ? [CardKind.Slash, CardKind.ColdSlash] : [CardKind.Slash, CardKind.Slash];
+        Require(paid.Select(move => move.CardKind).Order().SequenceEqual(expectedKinds.Order()) &&
+            paid.Select(move => move.CardId).Order().SequenceEqual(cards.Order()) && paid.All(move =>
+                move.From == CardLocation.Hand(0) && move.To == CardLocation.DiscardPile &&
                 move.TurnNumber == issued.TurnNumber && move.Sequence < first.Sequence) &&
             first.From == CardLocation.DiscardPile && first.To == CardLocation.Hand(1) && gain.Batch.ParentFrameId == parent.Id &&
             game.CreateCardZoneDiagnostics().Single(item => item.CardId == remaining).Location == CardLocation.DiscardPile,
@@ -68,7 +82,14 @@ internal static class ShiHuangChongCujunClaimChecks
             completed.CardIds.Order().SequenceEqual(cards.Order()) && cards.All(card =>
                 game.CreateCardZoneDiagnostics().Single(item => item.CardId == card).Location == CardLocation.Hand(1)) &&
             Facts<ShiHcCujunClaimIssuedEvent>(game).Count() == 1,
-            "Resuming the first physical gain delivers the second original discard once, preserving one claim and one completed settlement.");
+            $"Resuming the first physical gain delivers both original discards [{string.Join(", ", cards)}] once to seat 1. " +
+            $"Physical Cujun deliveries after cold were [{string.Join(", ", received.Select(move => $"{move.CardId}/{move.CardKind}"))}].");
+
+        if (includeColdSlash)
+        {
+            _ = Cold(game, content);
+            return;
+        }
 
         var grantedTurn = game.State.TurnNumber;
         var materials = game.CreateSnapshot(1).Players[1].Hand.Where(card => card.Kind == CardKind.Slash).Take(4)
@@ -159,9 +180,9 @@ internal static class ShiHuangChongCujunClaimChecks
         return restored;
     }
 
-    private static (GameEngine Game, ContentRegistry Content) Start()
+    private static (GameEngine Game, ContentRegistry Content) Start(bool includeColdSlash)
     {
-        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
+        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(includeColdSlash));
         var game = GameEngine.CreateStandard(new GameOptions { Seed = 47, PlayerCount = 4, ModeId = Mode,
             HumanSeat = 0, HumanSeats = [0, 1, 2, 3], HumanRole = Role.Lord, UseInteractiveSetup = true,
             UseInteractiveDiscard = true, AdvanceAfterHumanCommands = false }, content);
@@ -175,7 +196,7 @@ internal static class ShiHuangChongCujunClaimChecks
         return (game, content);
     }
 
-    private sealed class Fixture : IGameContentPackage
+    private sealed class Fixture(bool includeColdSlash) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-cujun-claim-child", new(1, 0));
 
@@ -198,8 +219,13 @@ internal static class ShiHuangChongCujunClaimChecks
             builder.AddGeneral(new(Generals[1], "促军受领者", "supporter", Watch, "shu", 8));
             foreach (var peer in Generals.Skip(2))
                 builder.AddGeneral(new(peer, "同桌", "supporter", "standard:none", "shu", 8));
+            if (includeColdSlash)
+            {
+                var cold = CardCatalog.Get(CardKind.ColdSlash);
+                builder.AddCard(new(IceSlash, cold.DisplayName, cold.CategoryName, cold.Description, CardKind.ColdSlash));
+            }
             builder.AddDeck(new(Deck, "固定伤害牌", 7, 0, []) { PhysicalCards = Enumerable.Range(0, 36)
-                .Select(_ => new ContentDeckPhysicalCard("standard:slash", Suit.Spade, 7)).ToArray() });
+                .Select(index => new ContentDeckPhysicalCard(includeColdSlash && index % 2 == 0 ? IceSlash : "standard:slash", Suit.Spade, 7)).ToArray() });
             builder.AddMode(new(Mode, "促军领取续程", 4, 4, new Dictionary<string, int>
                 { [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2 }, Deck,
                 GeneralCandidateCount: 4, GeneralPoolIds: Generals));

@@ -16,6 +16,8 @@ public sealed record DamageTriggerCandidate(
     string GameplayHash = "",
     int OccurrenceIndex = 0)
 {
+    internal bool RetainsIssuedInvocation { get; init; }
+
     public ProgramTriggerCandidate ToProgramCandidate() =>
         new(OwnerSeat, ProgramId, ProgramTriggerId, SkillInstanceId,
             GameplayHash, Priority, OccurrenceIndex);

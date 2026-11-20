@@ -42,6 +42,7 @@ Required when changing these mechanisms or their consumers. See the
 - Caiwang's paired-color disposition settles the card selected for the original response pair. Najiang can turn the discard into an obtain request. An actual redirected gain carries its real destination and movement child. Gujing can retain the entity in its original hand, which settles the request without a physical movement or hand-gain window.
 
 - A response exchange records the movements that actually reached the named recipient from its movement callback. Turn restrictions and acquired-card rewards read those deliveries. A redirected entity keeps its actual disposition on the original native use, and the nominal recipient receives no restriction for that entity.
+- Wenji keeps the native gift result on the original program frame. Only the exact chosen entity reaching Liu Qi's hand issues the same-name response restriction. A redirected or retained entity returns through the same native movement boundary without issuing that restriction.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
 

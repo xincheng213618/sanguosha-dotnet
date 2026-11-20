@@ -3,10 +3,14 @@ namespace CardGame.Core;
 // History, including the pending tail, remains owned by the command session.
 // This runtime derives the directed grants anew and retains no policy map.
 [ProgramRuntimeModule]
-internal sealed class ZhuitaoDistanceRuntime(IDistanceRuleRuntimeQueries queries, IProgramEventJournalQueries journal)
+internal sealed class ZhuitaoDistanceRuntime(IDistanceRuleRuntimeQueries queries, IProgramEventJournalQueries journal,
+    IProgramEventHistoryQueries history)
 {
     internal IReadOnlyList<ProgramDirectedDistanceGrantedEvent> ActiveGrants(int ownerSeat, int targetSeat)
     {
+        if (!history.Read<ProgramDirectedDistanceGrantedEvent>().Any(grant => grant.OwnerSeat == ownerSeat && grant.TargetSeat == targetSeat))
+            return [];
+
         var active = new List<ProgramDirectedDistanceGrantedEvent>();
         foreach (var fact in journal.Complete())
         {

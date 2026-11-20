@@ -67,23 +67,38 @@ internal sealed partial class CharacterLiuQiOlRuntime
     }
     internal void RequireLiuQi(ProgramSkillFrame f)
     {
-        if (f.LiuQi is not { } r || r.Source != LiuQiSource(f) || r.GameplayHash != f.GameplayHash || r.InstructionIndex != f.InstructionIndex || r.ActualTurn != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber || r.WindowId != f.WindowContext?.ParentFrameId || r.Before > r.After || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence)
+        if (f.LiuQi is not { } r || r.Source != LiuQiSource(f) || r.GameplayHash != f.GameplayHash ||
+            r.InstructionIndex != f.InstructionIndex || r.ActualTurn != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber ||
+            r.WindowId != f.WindowContext?.ParentFrameId)
             throw new InvalidOperationException("LiuQi lost its exact source/hash/actual window invoice.");
         if (r.Stage is LiuQiStage.ChooseRecipient or LiuQiStage.ChooseGift)
         {
-            if (f.PendingMovementContinuation is not null || r.After != 0 || r.Stage == LiuQiStage.ChooseGift && (r.RecipientSeat is not { } seat || seat == f.OwnerSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat)))
+            if (f.PendingMovementContinuation is not null || r.GiftSettlement is not null || r.After != 0 ||
+                r.Stage == LiuQiStage.ChooseGift && (r.RecipientSeat is not { } seat || seat == f.OwnerSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat)))
                 throw new InvalidOperationException("Wenji choice cannot masquerade as paid movement.");
             return;
         }
 
-        if (f.PendingMovementContinuation is not { SubjectSeat: var actor, BeforeCount: 0, CoverageResultBind: null } || actor != f.OwnerSeat)
-            throw new InvalidOperationException("LiuQi paid child lost its owning continuation.");
-        if (r.Stage == LiuQiStage.GiftChildren)
-        {
-            if (r.CardId is not { } id || r.Name is not { } name || r.From is not { } from || r.RecipientSeat is not { } recipient || from.OwnerSeat != recipient || from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || r.After <= r.Before || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<WenjiGiftPaidEvent>().Count(e => e == new WenjiGiftPaidEvent(f.Id, r.Source, r.GameplayHash, r.ActualTurn, recipient, id, from, name, r.Before, r.After)) != 1 || _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > r.Before && m.Sequence <= r.After && m.CardId == id && m.From == from && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == WenjiGiftReason) != 1)
-                throw new InvalidOperationException("Wenji lacks its exact once-paid recipient entity invoice.");
-        }
+        if (r.Stage != LiuQiStage.GiftChildren ||
+            f.PendingMovementContinuation is not { SubjectSeat: var actor, BeforeCount: 0, CoverageResultBind: null } || actor != f.OwnerSeat ||
+            !MatchesWenjiGiftSettlement(f, r))
+            throw new InvalidOperationException("Wenji lost the native settlement for its original gift.");
+    }
 
+    private static bool MatchesWenjiGiftSettlement(ProgramSkillFrame frame, LiuQiReceipt gift)
+    {
+        if (gift is not { CardId: { } cardId, Name: { } kind, From: { } source, RecipientSeat: { } donor, GiftSettlement: { } settlement } ||
+            source.OwnerSeat != donor || source.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) ||
+            settlement.ProducerFrameId != frame.Id || settlement.SequenceBefore != gift.Before || settlement.Reason.Value != WenjiGiftReason)
+            return false;
+
+        if (settlement.Movements is [var move])
+            return settlement.MovementBatchId == move.BatchId && settlement.RetainedGains.Count == 0 &&
+                move.CardId == cardId && move.CardKind == kind && move.From == source && move.Sequence == gift.After;
+
+        return settlement.Movements.Count == 0 && settlement.MovementBatchId is null && gift.After == gift.Before &&
+            settlement.RetainedGains is [var retained] && retained.ProducerFrameId == frame.Id &&
+            retained.Plan.CardId == cardId && retained.Plan.PrintedKind == kind && retained.Plan.From == source;
     }
 
     SkillProgramStepOutcome ILiuQiProgramHost.BeginLiuQi(ProgramSkillFrame f, SkillProgramEffect e) => BeginLiuQi(f, e);

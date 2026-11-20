@@ -56,7 +56,8 @@ internal enum ProgramPipelinePhase
     TryBeginProgramInvocation,
     FieldEquipmentRepresentation,
     BeforeTurnPreludeWork,
-    BeforeTurnPreludeOpened
+    BeforeTurnPreludeOpened,
+    IncludeDamageTriggerCandidates
 }
 
 // Register next to the owning implementation with an explicit order; orders are
@@ -70,6 +71,8 @@ internal sealed class ProgramPipelineHookAttribute(ProgramPipelinePhase phase, i
 
 internal delegate IReadOnlyList<ProgramTriggerCandidate> ProgramTriggerCandidateIncluder(
     CharacterState owner, SkillProgramTriggerWindow window, IReadOnlyList<ProgramTriggerCandidate> candidates);
+internal delegate void ProgramDamageTriggerCandidateIncluder(
+    GameEngine.IDamageAttempt attack, SkillProgramTriggerWindow window, List<DamageTriggerCandidate> candidates);
 internal delegate void ProgramIssuedCardTriggerCollector(
     CardActionContext action, SkillProgramTriggerWindow window, List<ProgramCardTriggerCandidate> result);
 internal delegate void ProgramMovementCandidateCollector(
@@ -133,6 +136,9 @@ internal sealed class ProgramPipelineHookCatalog
             [ProgramPipelinePhase.IncludeTriggerCandidate] = (typeof(ProgramTriggerCandidateIncluder),
                 [typeof(CharacterState), typeof(SkillProgramTriggerWindow), typeof(IReadOnlyList<ProgramTriggerCandidate>)],
                 typeof(IReadOnlyList<ProgramTriggerCandidate>)),
+            [ProgramPipelinePhase.IncludeDamageTriggerCandidates] = (typeof(ProgramDamageTriggerCandidateIncluder),
+                [typeof(GameEngine.IDamageAttempt), typeof(SkillProgramTriggerWindow), typeof(List<DamageTriggerCandidate>)],
+                typeof(void)),
             [ProgramPipelinePhase.CollectIssuedCardTrigger] = (typeof(ProgramIssuedCardTriggerCollector),
                 [typeof(CardActionContext), typeof(SkillProgramTriggerWindow), typeof(List<ProgramCardTriggerCandidate>)],
                 typeof(void)),
@@ -299,6 +305,7 @@ internal sealed class ProgramPipelineHooks
     private readonly ProgramHealthChangeCapture[] _captureHealthChange;
     private readonly ProgramHealthCandidateIncluder[] _includeHealthChangeCandidates;
     private readonly ProgramNativeDrawCandidateIncluder[] _includeNativeDrawCandidates;
+    private readonly ProgramDamageTriggerCandidateIncluder[] _includeDamageTriggerCandidates;
     private readonly ProgramSlashTargetDuelSource[] _slashTargetDuelSource;
     private readonly ProgramIssuedTriggerCandidate[] _issuedTriggerCandidate;
     private readonly ProgramRumoEntryClaim[] _rumoEntry;
@@ -332,6 +339,7 @@ internal sealed class ProgramPipelineHooks
         _selectLegacyMovementIndexes = Bind<ProgramLegacyMovementIndexSelector>(ProgramPipelinePhase.SelectLegacyMovementIndexes);
         _selectLegacyDiscardIndexes = Bind<ProgramLegacyDiscardIndexSelector>(ProgramPipelinePhase.SelectLegacyDiscardIndexes);
         _includeTriggerCandidate = Bind<ProgramTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeTriggerCandidate);
+        _includeDamageTriggerCandidates = Bind<ProgramDamageTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeDamageTriggerCandidates);
         _collectIssuedCardTrigger = Bind<ProgramIssuedCardTriggerCollector>(ProgramPipelinePhase.CollectIssuedCardTrigger);
         _collectMovementCandidates = Bind<ProgramMovementCandidateCollector>(ProgramPipelinePhase.CollectMovementCandidates);
         _captureVirtualDuelLegacy = Bind<ProgramVirtualDuelLegacyCapture>(ProgramPipelinePhase.CaptureVirtualDuelLegacy);
@@ -440,6 +448,12 @@ internal sealed class ProgramPipelineHooks
         CardActionContext action, SkillProgramTriggerWindow window, List<ProgramCardTriggerCandidate> result)
     {
         foreach (var collect in _collectIssuedCardTrigger) collect(action, window, result);
+    }
+
+    internal void IncludeDamageTriggerCandidates(
+        GameEngine.IDamageAttempt attack, SkillProgramTriggerWindow window, List<DamageTriggerCandidate> candidates)
+    {
+        foreach (var include in _includeDamageTriggerCandidates) include(attack, window, candidates);
     }
 
     internal void CollectMovementCandidates(CardMovementBatchContext batch, List<ProgramTriggerCandidate> result)

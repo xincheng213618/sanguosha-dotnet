@@ -29,8 +29,12 @@ internal sealed partial class CoreNativeDamageWindowsRuntime
 
         var frozenCandidates = Array.AsReadOnly(candidates.ToArray());
         var frameId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
+        var issuedInvocations = frozenCandidates.Where(candidate => candidate.RetainsIssuedInvocation)
+            .Select(candidate => new ProgramInvocationAuthorization(frameId, damageFrameId, window, candidate.ToProgramCandidate()))
+            .ToArray();
         var damageWindow = new DamageTriggerWindowFrame(frameId, damageFrameId, attack.SourceSeat, attack.TargetSeat, attack.Card?.Id, attack.EffectiveCardKind, frozenCandidates, window)
         {
+            InvocationAuthorizations = issuedInvocations.Length == 0 ? null : issuedInvocations,
             EventTargetDamageInstancesTakenThisTurn = window == SkillProgramTriggerWindow.AfterDamageApplied && _contentRegistryOperations._contentRegistry.ProgramDependencies.UsesTriggerValue(SkillProgramTriggerValueKind.EventTargetDamageInstancesTakenThisTurn) ? _corePlayCardHistoryOperations.DamageInstancesTakenThisTurn(attack.TargetSeat) : null
         };
         _coreRuntimeOperations.PushRuntimeFrame(_characterBaoXinOlOperations.CaptureBaoXinYimouWindow(damageWindow, attack));
@@ -117,6 +121,7 @@ internal sealed partial class CoreNativeDamageWindowsRuntime
         _characterZhangFenAnniversaryOperations.AppendDagongCheIssuedDamageCandidates(attack, window, candidates);
         _characterHuLieMouOperations.AppendMouHuLieDamageCandidates(attack, window, candidates);
         _characterTaoQianOlOperations.AppendZhaohuoDamageCandidates(attack, window, candidates);
+        _programPipelineHooksOperations._programPipelineHooks.IncludeDamageTriggerCandidates(attack, window, candidates);
         return candidates;
     }
 

@@ -3,6 +3,9 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterTianYuOlRuntime
 {
+    private const string ZhuitaoSkill = "ol:zhuitao";
+    private const string ZhuitaoRevokeBinding = "zhuitao-revoke";
+
     internal SkillProgramStepOutcome ZhuitaoProgramMarkTarget(ProgramSkillFrame frame, SkillProgramEffect effect)
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
@@ -51,10 +54,45 @@ internal sealed partial class CharacterTianYuOlRuntime
         var grants = ActiveDirectedDistanceGrants(active.OwnerSeat, damagedSeat);
         if (grants.Count == 0)
             return SkillProgramStepOutcome.Continue;
+        if (active.SkillId == ZhuitaoSkill && active.TriggerId == ZhuitaoRevokeBinding &&
+            (active.WindowContext is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, SourceSeat: { } source,
+                 DamageFrameId: not null, Amount: > 0, OccurrenceIndex: 0, Facts.DamageSourceIsOwner: true } ||
+             source != active.OwnerSeat || IssuedZhuitaoGrant(grants)?.SkillInstanceId != active.SkillInstanceId))
+            return SkillProgramStepOutcome.Continue;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDirectedDistanceRevokedEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.SkillInstanceId, active.OwnerSeat, damagedSeat));
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 对 {(_coreMatchParticipantsPlayersAccess._players[damagedSeat].Name)} 造成伤害，失去以此法对其减少的距离。", active.OwnerSeat, damagedSeat);
         return SkillProgramStepOutcome.Continue;
     }
+
+    [ProgramPipelineHook(ProgramPipelinePhase.IncludeDamageTriggerCandidates, 73180)]
+    internal void IncludeIssuedZhuitaoRevocation(GameEngine.IDamageAttempt attack, SkillProgramTriggerWindow window,
+        List<DamageTriggerCandidate> candidates)
+    {
+        if (window != SkillProgramTriggerWindow.AfterDamageApplied || !attack.DamageWasApplied || attack.IsSourceLess ||
+            attack.DamageAmount <= 0 || attack.SourceSeat == attack.TargetSeat ||
+            !_coreMatchParticipantsPlayersAccess._players[attack.SourceSeat].IsAlive)
+            return;
+        if (IssuedZhuitaoGrant(ActiveDirectedDistanceGrants(attack.SourceSeat, attack.TargetSeat)) is not { } grant)
+            return;
+
+        var program = _contentRegistryOperations._contentRegistry.GetSkill(grant.SkillId).Program!;
+        var trigger = program.Triggers.Single(binding => binding.Id == ZhuitaoRevokeBinding);
+        var candidate = new ProgramTriggerCandidate(grant.OwnerSeat, grant.SkillId, trigger.Id, grant.SkillInstanceId,
+            program.GameplayHash, trigger.Priority);
+        var index = candidates.FindIndex(item => item.ToProgramCandidate() == candidate);
+        if (index >= 0)
+        {
+            candidates[index] = candidates[index] with { RetainsIssuedInvocation = true };
+            return;
+        }
+
+        candidates.Add(new(candidate.OwnerSeat, $"program:{candidate.SkillId}:{candidate.BindingId}:{candidate.SkillInstanceId}:occurrence-0",
+            candidate.Priority, trigger.Optional, candidate.SkillId, candidate.BindingId, candidate.SkillInstanceId,
+            candidate.GameplayHash, candidate.OccurrenceIndex) { RetainsIssuedInvocation = true });
+    }
+
+    private static ProgramDirectedDistanceGrantedEvent? IssuedZhuitaoGrant(IReadOnlyList<ProgramDirectedDistanceGrantedEvent> grants) =>
+        grants.SingleOrDefault(grant => grant is { SkillId: ZhuitaoSkill, BindingId: "zhuitao-mark", Amount: -1 });
 
     // 追讨 mark: price every candidate through the shared target scoring; the
     // hint charges one point of prospective harm so a hostile target wins.

@@ -66,30 +66,41 @@ internal sealed partial class CharacterLiuQiOlRuntime
             CardId = id,
             From = _cardZonesOperations._cardZones.GetLocation(id),
             Name = card.Kind,
-            Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
-            After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             Stage = LiuQiStage.GiftChildren
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { LiuQi = r, PendingMovementContinuation = new(f.OwnerSeat, 0, null), Step = ResolutionFrameStep.ResolvingEffect });
-        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([id], CardLocation.Hand(f.OwnerSeat), new(WenjiGiftReason), _nativeGivenCards.CompletionRecords(f.Id, r.RecipientSeat!.Value, f.OwnerSeat, [id], _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, (_, records) =>
-        {
-            var paid = r with
-            {
-                After = records.Single().Sequence
-            };
-            _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { LiuQi = paid });
-            _appliedResponseRules.Grant(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), "ol:wenji",
-                f.OwnerSeat, null, new(new(forbid: true, audience: ResponseRuleAudience.All, excludeActor: true),
-                    new(ResponseRelationMatchKind.ExactCardName, ExactNameKind: paid.Name.Value),
-                    AppliedResponseCaptureKind.NativeUse | AppliedResponseCaptureKind.ActionlessNativeUse |
-                    AppliedResponseCaptureKind.Counterspell,
-                    until:
-                    [
-                        new(SkillStateBoundaryEvent.TurnEnded, SkillStateSubject.Owner, SkillStateBoundaryTiming.Before),
-                        new(SkillStateBoundaryEvent.Death, SkillStateSubject.Owner, SkillStateBoundaryTiming.Before)
-                    ], actorMustBeTurnOwner: true, selfProvidedCounterspellOnly: true));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WenjiGiftPaidEvent(f.Id, paid.Source, paid.GameplayHash, paid.ActualTurn, paid.RecipientSeat!.Value, id, paid.From!.Value, paid.Name!.Value, paid.Before, paid.After));
-        }));
+        _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(f.Id, r.RecipientSeat!.Value, f.OwnerSeat, [id], new(WenjiGiftReason),
+            settlement => SettleWenjiGift(f.Id, settlement));
         _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
+    }
+
+    private void SettleWenjiGift(long frameId, HappyWeiYanGainRequestSettlement settlement)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frameId);
+        var move = settlement.Movements.SingleOrDefault();
+        var gift = frame.LiuQi! with
+        {
+            Before = settlement.SequenceBefore,
+            After = move?.Sequence ?? settlement.SequenceBefore,
+            GiftSettlement = settlement
+        };
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { LiuQi = gift });
+        RequireLiuQi(frame);
+        if (move is null || move.To != CardLocation.Hand(frame.OwnerSeat))
+            return;
+
+        _appliedResponseRules.Grant(frame, "ol:wenji", frame.OwnerSeat, null,
+            new(new(forbid: true, audience: ResponseRuleAudience.All, excludeActor: true),
+                new(ResponseRelationMatchKind.ExactCardName, ExactNameKind: move.CardKind),
+                AppliedResponseCaptureKind.NativeUse | AppliedResponseCaptureKind.ActionlessNativeUse |
+                AppliedResponseCaptureKind.Counterspell,
+                until:
+                [
+                    new(SkillStateBoundaryEvent.TurnEnded, SkillStateSubject.Owner, SkillStateBoundaryTiming.Before),
+                    new(SkillStateBoundaryEvent.Death, SkillStateSubject.Owner, SkillStateBoundaryTiming.Before)
+                ], actorMustBeTurnOwner: true, selfProvidedCounterspellOnly: true));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WenjiGiftPaidEvent(frame.Id,
+            gift.Source, gift.GameplayHash, gift.ActualTurn, gift.RecipientSeat!.Value, move.CardId, move.From, move.CardKind,
+            settlement.SequenceBefore, move.Sequence));
     }
 }

@@ -59,8 +59,9 @@ internal static class ShiHuangChongComposition
     internal const string CujunClaimReason = "skill-program.mobile:shi-cujun.claim";
     internal const string SiliGainReason = "skill-program.mobile:shi-sili.gain";
 
-    internal static bool IsDamageKind(CardKind kind) => kind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash
-        or CardKind.Duel or CardKind.FireAttack or CardKind.BarbarianAssault or CardKind.ArrowBarrage;
+    internal static bool IsDamageKind(CardKind kind) =>
+        EngineOwners.CoreNativeCardClassificationsRuntime.IsSlashCard(kind) ||
+        kind is CardKind.Duel or CardKind.FireAttack or CardKind.BarbarianAssault or CardKind.ArrowBarrage;
 
     [ProgramCatalogValidation(68750)]
     internal static void ValidateProgram(string path, SkillProgram program)

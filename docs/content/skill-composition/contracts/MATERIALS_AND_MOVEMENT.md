@@ -87,6 +87,7 @@ dependency direction in the rest of native card-use scheduling.
 - Synchronous true-discard capture can read the original typed movement source and fall back to the physical reason classifier. After the native producer returns, a claim window can also use a completed logical discard receipt with the same card, destination and movement sequence.
 
 - A discard-phase color count prefers the effective suit recorded on the actual discard entry. For a movement without that receipt, read the card identity in the classified original owned zone.
+- Cujun reads the printed native Slash family, including Cold Slash, from the original discard-phase entries. The existing claim still checks that each entry is current before moving its physical card to the original recipient.
 
 - Qingliang uses the defender's effective hand suits for both the offered suit and the paid group. The logical discard moves the original physical cards, and the original targeted use owns the cancelled effect.
 
