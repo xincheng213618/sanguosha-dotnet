@@ -12,15 +12,7 @@ internal static class OlYisuanChecks
 
     public static void PaidMaximumHpCannotObtainTheSameTrickAtANewerDiscardEntryCold()
     {
-        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
-        var setup = new ShanheBattleSetup(418, 1, "yisuan-original-discard", LiJue, 6, 0, 0, 0, 0,
-            [Watch], [new(CardKind.Duel, Suit.Club, 7)], [],
-            [new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }],
-            [], new string('d', 64));
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4,
-            HumanSeat = 0, HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId,
-            ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false }, content);
-        Submit(game, new StartGameCommand());
+        var (game, content) = Start(CardKind.Duel, observePayment: true);
         var play = Next(game);
         var initial = game.CreateSnapshot(0);
         Require(play is { PlayerSeat: 0, Kind: DecisionKind.PlayCard } && initial.DrawPileCount == 0 && initial.DiscardPileCount == 0 &&
@@ -75,6 +67,101 @@ internal static class OlYisuanChecks
             $"The paid Yisuan has zero gain when the original entry is gone. Its actual gain was {settled.ActualGain}.");
     }
 
+    public static void UsedIronChainPaysForItsExactNativeDiscardOnceCold()
+    {
+        const int owner = 0, target = 1;
+        var (game, content) = Start(CardKind.IronChain, observePayment: false);
+        var play = Next(game);
+        var originalTurn = game.State.TurnNumber;
+        var card = game.CreateSnapshot(owner).Players[owner].Hand.Single(material => material.Kind == CardKind.IronChain).Id;
+        var opening = game.CreateCheckpoint();
+
+        PlayChain(play);
+        var offer = Next(game);
+        var use = Facts<CardUseDeclaredEvent>(game).Single(fact => fact.CardId == card && fact.CardKind == CardKind.IronChain);
+        var action = Facts<CardActionAcceptedEvent>(game).Single(fact => fact.Action is
+            { Type: CardActionType.Use, ActorSeat: owner, EffectiveKind: CardKind.IronChain, PhysicalCards: [{ CardId: var material }] } &&
+            material == card).Action;
+        var payment = game.CardMovements.Single(move => move.CardId == card && move.Reason == CardMoveReasons.IronChainUse);
+        var finish = game.CardMovements.Single(move => move.CardId == card && move.Reason == CardMoveReasons.IronChainFinished);
+        Require(payment.From == CardLocation.Hand(owner) && payment.To == CardLocation.Processing &&
+            finish.From == CardLocation.Processing && finish.To == CardLocation.DiscardPile && finish.Sequence > payment.Sequence &&
+            Facts<IronChainStateChangedEvent>(game).Single() == new IronChainStateChangedEvent(use.ResolutionId, owner, target, true) &&
+            game.CreateSnapshot(owner).Players[target].IsChained &&
+            game.CreateCardZoneDiagnostics().Single(entity => entity.CardId == card).Location == CardLocation.DiscardPile &&
+            !Facts<YisuanMaximumHpPaidEvent>(game).Any(),
+            "Li Jue used one physical Iron Chain to link its actual target before its own native discard.");
+        Require(offer is { PlayerSeat: owner, SkillPrompt.SkillId: Yisuan },
+            $"The real IronChainFinished entry must offer Yisuan before payment. Got {offer.Kind}/{offer.SkillPrompt?.SkillId}.");
+        var window = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single(frame => frame.Batch.Id == finish.BatchId);
+        Require(window.Batch.LiJueUseDiscard is { } original && original.NativeUseId == use.ResolutionId &&
+            original.Action.ActionId == action.ActionId && original.FinishedMovements.SequenceEqual([finish]),
+            "The actual offer binds the original accepted Iron Chain and its exact discard entry.");
+
+        game = Cold(game.CreateCheckpoint(), content);
+        Require(Next(game).PromptId == offer.PromptId &&
+            game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single(frame => frame.Id == window.Id).Batch
+                .LiJueUseDiscard?.FinishedMovements.SequenceEqual([finish]) == true,
+            "Cold replay preserves the original Iron Chain discard entry and exact optional offer.");
+        Answer(game, Next(game), choice => choice.Parameters.GetValueOrDefault("program-action") == "activate");
+        var next = Next(game);
+        var cost = Facts<YisuanMaximumHpPaidEvent>(game).Single();
+        var pickup = game.CardMovements.Single(move => move.Reason.Value == Gain);
+        Require(next is { PlayerSeat: owner, Kind: DecisionKind.PlayCard } &&
+            cost is { MaxBefore: 6, MaxAfter: 5, HpBefore: 6, HpAfter: 5 } && cost.NativeActionId == action.ActionId &&
+            cost.NativeUseId == use.ResolutionId && Facts<YisuanGainPaidEvent>(game).Single() is { ActualGain: 1 } gain &&
+            gain.FrameId == cost.FrameId && gain.NativeActionId == action.ActionId &&
+            pickup.CardId == card && pickup.From == CardLocation.DiscardPile && pickup.To == CardLocation.Hand(owner) &&
+            pickup.Sequence > finish.Sequence && game.CardMovements.Where(move => move.CardId == card &&
+                move.Sequence >= payment.Sequence).SequenceEqual([payment, finish, pickup]) &&
+            game.CreateSnapshot(owner).Players[owner] is { Hp: 5, MaxHp: 5 },
+            "One original maximum-HP payment obtains the physical Iron Chain from its untouched finish entry.");
+
+        PlayChain(next);
+        var afterSecond = Next(game);
+        var realUses = Facts<CardUseFinishedEvent>(game).Where(fact => fact.CardId == card && fact.CardKind == CardKind.IronChain).ToArray();
+        Require(afterSecond is { PlayerSeat: owner, Kind: DecisionKind.PlayCard } && game.State.TurnNumber == originalTurn &&
+            realUses is [var firstUse, var secondUse] && firstUse.ResolutionId == use.ResolutionId && secondUse.ResolutionId != firstUse.ResolutionId &&
+            game.CardMovements.Count(move => move.CardId == card && move.Reason == CardMoveReasons.IronChainFinished) == 2 &&
+            !game.CreateSnapshot(owner).Players[target].IsChained &&
+            Facts<YisuanMaximumHpPaidEvent>(game).SequenceEqual([cost]) && game.CardMovements.Count(move => move.Reason.Value == Gain) == 1,
+            "Using the same Iron Chain again genuinely unlinks the target and finishes once, within the same already-spent Play phase.");
+
+        var recast = Cold(opening, content);
+        Submit(recast, new RecastCardCommand(owner, card, recast.Revision, Next(recast).PromptId));
+        Require(Next(recast) is { PlayerSeat: owner, Kind: DecisionKind.PlayCard } &&
+            Facts<CardRecastEvent>(recast).Single() is { ActorSeat: owner, DrawCount: 1 } recastFact && recastFact.CardId == card &&
+            recast.CardMovements.Single(move => move.CardId == card && move.Reason == CardMoveReasons.RecastDiscard) is
+                { From: var recastFrom, To: var recastTo } && recastFrom == CardLocation.Hand(owner) &&
+            recastTo == CardLocation.DiscardPile &&
+            !Facts<CardUseDeclaredEvent>(recast).Any() && !Facts<YisuanMaximumHpPaidEvent>(recast).Any(),
+            "Recasting the same original physical Iron Chain from the opening is an actual discard and draw without opening Yisuan.");
+
+        void PlayChain(PendingDecision prompt)
+        {
+            var choice = game.GetLegalActions(owner).Single(candidate => candidate.Kind == LegalActionKind.IronChain &&
+                candidate.CardId == card && candidate.ConversionSource is null && candidate.TargetSeats.SequenceEqual([target]));
+            Submit(game, new PlayCardCommand(owner, card, choice.TargetSeats, game.Revision, prompt.PromptId, choice.PlayedCardKind));
+        }
+    }
+
+    private static (GameEngine Game, ContentRegistry Content) Start(CardKind trick, bool observePayment)
+    {
+        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(keepRecastStock: !observePayment));
+        var setup = new ShanheBattleSetup(418, 1, "yisuan-original-discard", LiJue, 6, 0, 0, 0, 0,
+            observePayment ? [Watch] : [], [new(trick, Suit.Club, 7)], [],
+            [new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }],
+            [], new string('d', 64));
+        var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4,
+            HumanSeat = 0, HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId,
+            ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false }, content);
+        Submit(game, new StartGameCommand());
+        return (game, content);
+    }
+
+    private static GameEngine Cold(GameCheckpoint checkpoint, ContentRegistry content) =>
+        GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(checkpoint)), content);
+
     private static IEnumerable<T> Facts<T>(GameEngine game) => game.Events.Select(e => e.Payload).OfType<T>();
 
     private static PendingDecision Next(GameEngine game)
@@ -98,7 +185,7 @@ internal static class OlYisuanChecks
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private sealed class Fixture : IGameContentPackage
+    private sealed class Fixture(bool keepRecastStock) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-ol-yisuan", new(1, 0));
 
@@ -118,8 +205,10 @@ internal static class OlYisuanChecks
             builder.AddSkill(new(Watch, catalog.Presentations[Watch].Name, catalog.Presentations[Watch].Description)
                 { Program = catalog.Programs[Watch], ProgramPresentation = catalog.Presentations[Watch] });
             builder.AddGeneral(new(Peer, "决斗对手", "", "standard:none", "qun", 8));
-            builder.AddDeck(new(Deck, "两张固定闪", 0, 2, []) { PhysicalCards =
-                [new("standard:dodge", Suit.Spade, 4), new("standard:dodge", Suit.Spade, 5)] });
+            ContentDeckPhysicalCard[] stock = [new("standard:dodge", Suit.Spade, 4), new("standard:dodge", Suit.Spade, 5)];
+            if (keepRecastStock)
+                stock = [.. stock, new("standard:dodge", Suit.Spade, 6)];
+            builder.AddDeck(new(Deck, keepRecastStock ? "三张固定闪" : "两张固定闪", 0, 2, []) { PhysicalCards = stock });
             builder.AddMode(new(ShanheBattleSetup.BattleModeId, "亦算原入堆", 4, 4, new Dictionary<string, int>(), Deck,
                 GeneralPoolIds: [LiJue, Peer], ModeKind: ContentModeKind.Team,
                 TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));

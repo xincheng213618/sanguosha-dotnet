@@ -3,7 +3,11 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterHuangQuanOlRuntime
 {
-    private static CardMoveReason DianhuDrawReason => new("program.dianhu.draw");
+    private static CardMoveReason HuangQuanDrawReason(string kind) => new("program." + kind + ".draw");
+
+    private static SkillProgramEffectOp HuangQuanDrawOperation(string kind) => kind == "dianhu"
+        ? SkillProgramEffectOp.DrawForDianhuActualOccurrence
+        : SkillProgramEffectOp.DrawAndOfferJianjiExactCard;
 
     internal CardConversionSource HuangQuanSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal SkillProgramStepOutcome IssueHuangQuanDraw(ProgramSkillFrame f, int target, string kind, DianhuOccurrence? occurrence)
@@ -12,40 +16,21 @@ internal sealed partial class CharacterHuangQuanOlRuntime
             throw new InvalidOperationException("Huang Quan cannot repay an issued native draw.");
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
         var pending = new HuangQuanPending(HuangQuanSource(f), f.GameplayHash, f.InstructionIndex, kind, target, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, before, before, Array.AsReadOnly(Array.Empty<int>()), occurrence, "drawing");
-        if (kind == "dianhu")
-        {
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = pending, PendingMovementContinuation = null });
-            return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, target, 1, DianhuDrawReason);
-        }
-
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = pending, PendingMovementContinuation = new(target, 0, null) });
-        if (f.SkillId == "dragonboat:jianji")
-        {
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = null });
-            return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, target, 1, new("program.jianji.draw"));
-        }
-
-        _coreProgramLifecycleOperations.DrawProgramCards(f.Id, target, 1, null, null, SkillProgramCardSetVisibility.Private, new("program." + kind + ".draw"));
-        var ids = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.Sequence > before && m.Reason.Value == "program." + kind + ".draw" && m.To == CardLocation.Hand(target)).Select(m => m.CardId).ToArray();
-        var after = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
-        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = f.HuangQuan!with { After = after, CardIds = Array.AsReadOnly(ids), Stage = "draw-paid" } });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HuangQuanDrawPaidEvent(f.Id, pending.Source, f.GameplayHash, kind, target, pending.ActualTurn, pending.TurnOwner, pending.ActualPhase, before, after, ids.Length, occurrence));
-        _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
-        return SkillProgramStepOutcome.AwaitChild;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = pending, PendingMovementContinuation = null });
+        return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, target, 1, HuangQuanDrawReason(kind));
     }
 
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.DrawForDianhuActualOccurrence)]
-    internal void ReturnDianhuDraw(ProgramSkillFrame supplied, NativeDrawOutcome outcome)
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.DrawForDianhuActualOccurrence, SkillProgramEffectOp.DrawAndOfferJianjiExactCard)]
+    internal void ReturnHuangQuanDraw(ProgramSkillFrame supplied, NativeDrawOutcome outcome)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
-        if (f.HuangQuan is not { Kind: "dianhu", Stage: "drawing" } pending || !ValidDianhuDrawOrigin(f, pending) ||
-            f.NativeDraw is not null || CompletedDianhuDraw(f, pending) != outcome ||
+        if (f.HuangQuan is not { Stage: "drawing" } pending || !ValidHuangQuanDrawOrigin(f, pending) ||
+            f.NativeDraw is not null || CompletedHuangQuanDraw(f, pending) != outcome ||
             outcome.SequenceAfter != _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence)
-            throw new InvalidOperationException("Dianhu requires its exact original occurrence and completed native Draw return.");
+            throw new InvalidOperationException("Huang Quan requires the completed native Draw return for the original recipient.");
 
         pending = pending with { Before = outcome.SequenceBefore, After = outcome.SequenceAfter, CardIds = outcome.ActualDrawIds, Stage = "draw-paid" };
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = pending, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangQuan = pending, PendingMovementContinuation = new(pending.RecipientSeat, 0, null) });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HuangQuanDrawPaidEvent(f.Id, pending.Source,
             f.GameplayHash, pending.Kind, pending.RecipientSeat, pending.ActualTurn, pending.TurnOwner, pending.ActualPhase,
             pending.Before, pending.After, pending.CardIds.Count, pending.Occurrence));

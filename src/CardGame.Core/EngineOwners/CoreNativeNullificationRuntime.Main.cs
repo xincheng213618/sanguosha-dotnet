@@ -260,7 +260,7 @@ internal sealed partial class CoreNativeNullificationRuntime
         if (_counterspellResponses.Complete(supplied.Id) is not { } completion)
             return _resolutionStackOperations._resolutionStack.OfType<NullificationWindowFrame>().Single(frame => frame.Id == supplied.Id);
         var pending = completion.Window;
-        _characterCaoXiOlOperations.CaptureCaoXiNativeCounterspellOffset(pending, completion.Action, invalidated: completion.Invalidated);
+        _characterCaoXiOlOperations.CaptureCaoXiNativeCounterspellOffset(completion);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new NullificationRespondedEvent(pending.ParentFrameId, pending.EffectCardId, pending.EffectCardKind, completion.ResponderSeat, completion.CardId, pending.EffectNullified, pending.ChainDepth)
         { WindowFrameId = pending.Id, TargetSeat = CoreNativeNullificationFramesRuntime.GetNullificationTargetSeat(pending) });
         _coreMatchLogOperations.AddLog("NullificationResponded", completion.Invalidated

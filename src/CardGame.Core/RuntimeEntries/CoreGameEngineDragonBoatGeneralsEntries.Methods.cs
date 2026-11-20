@@ -18,7 +18,6 @@ internal sealed partial class CoreGameEngineDragonBoatGeneralsEntries
     internal bool ResumeDragonBoatGeneral(long id) => _resolve().ResumeDragonBoatGeneral(id);
     internal void ReturnDragonBoatGeneralDraw(ProgramSkillFrame input, NativeDrawOutcome outcome) => _resolve().ReturnDragonBoatGeneralDraw(input, outcome);
     internal bool ReturnDragonBoatGeneralMovement(ProgramSkillFrame frame) => _resolve().ReturnDragonBoatGeneralMovement(frame);
-    internal void ReturnDragonBoatJianjiDraw(ProgramSkillFrame input, NativeDrawOutcome outcome) => _resolve().ReturnDragonBoatJianjiDraw(input, outcome);
     internal PromptChoice SelectActivityAwareJianjiChoice(PendingDecision decision, ProgramSkillFrame frame, SkillProgramEffect effect) => _resolve().SelectActivityAwareJianjiChoice(decision, frame, effect);
     internal void SynchronizeDragonBoatXingzhao() => _resolve().SynchronizeDragonBoatXingzhao();
     internal IEnumerable<CharacterState> WenjiEligibleGiftRecipients(int ownerSeat, string skillId) => _resolve().WenjiEligibleGiftRecipients(ownerSeat, skillId);

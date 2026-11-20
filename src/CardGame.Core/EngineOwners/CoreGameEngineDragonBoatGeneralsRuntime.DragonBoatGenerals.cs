@@ -192,24 +192,6 @@ internal sealed partial class CoreGameEngineDragonBoatGeneralsRuntime
         return ranked.Length != 0 && ranked[0].Score > 0 ? ranked[0].Choice : decision.Choices.Single(c => c.Parameters.GetValueOrDefault("option") == "decline");
     }
 
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.DrawAndOfferJianjiExactCard)]
-    internal void ReturnDragonBoatJianjiDraw(ProgramSkillFrame input, NativeDrawOutcome outcome)
-    {
-        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
-        if (frame.SkillId != "dragonboat:jianji" || !_coreDragonBoatActivitiesOperations.IsDragonBoatActivity || frame.NativeDraw is not null || frame.HuangQuan is not { Kind: "jianji", Stage: "drawing" } pending || pending.RecipientSeat != outcome.RecipientSeat || outcome.RequestedCount != 1 || outcome.ActualDrawIds.Count > 1 || outcome.SequenceAfter != _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || outcome.SequenceBefore > outcome.SequenceAfter || outcome.Replacement is not null && outcome.ActualDrawIds.Count != 0 || !_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.Sequence > outcome.SequenceBefore && m.Sequence <= outcome.SequenceAfter && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(outcome.RecipientSeat) && m.Reason.Value == "program.jianji.draw").OrderBy(m => m.Sequence).Select(m => m.CardId).SequenceEqual(outcome.ActualDrawIds))
-            throw new InvalidOperationException("Activity Jianji lost its exact native draw request and actual card.");
-        pending = pending with
-        {
-            Before = outcome.SequenceBefore,
-            After = outcome.SequenceAfter,
-            CardIds = outcome.ActualDrawIds,
-            Stage = "draw-paid"
-        };
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { HuangQuan = pending, PendingMovementContinuation = new(outcome.RecipientSeat, 0, null) });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HuangQuanDrawPaidEvent(frame.Id, pending.Source, frame.GameplayHash, "jianji", pending.RecipientSeat, pending.ActualTurn, pending.TurnOwner, pending.ActualPhase, pending.Before, pending.After, pending.CardIds.Count, null));
-        _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
-    }
-
     [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 42000)]
     [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 42000)]
     [ProgramRuleObserver(ProgramRulePhase.BeforeStatePublish, 42000)]

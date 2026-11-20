@@ -47,6 +47,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - Each accepted counterspell after the first keeps the immediately answered action on its native node. The opponent condition reads that action's actor. Xizhen also reads its accepted phase. Public root action identity continues to identify the trick whose effect the chain will settle.
 - A live counterspell response prohibition reads the current native node's actor and the queried responder. Shishi uses this query to restrict a recorded damage source while the current incoming counterspell belongs to Lü Yi. Physical and zero-material producers consult the same prohibition.
+- Gangshu expires the counterspell actor's original increases from the native completion when the accepted node actually offsets the incoming card. An autonomous response using Haoshi material retains that material's provider separately.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
 

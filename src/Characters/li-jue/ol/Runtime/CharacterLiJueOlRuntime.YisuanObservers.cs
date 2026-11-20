@@ -92,9 +92,15 @@ internal sealed partial class CharacterLiJueOlRuntime
         };
     }
 
+    private static bool IsYisuanUseDiscard(CardMovementRecord movement, bool nullification = false) =>
+        movement.From == CardLocation.Processing && movement.To == CardLocation.DiscardPile &&
+        (nullification
+            ? movement.Reason == CardMoveReasons.NullificationFinished || movement.Reason == CardMoveReasons.ResponseFinished
+            : CoreGameEngineNativeUsedDiscardOriginsRuntime.IsNativeUseFinishReason(movement.Reason));
+
     internal LiJueUseDiscardInvoice? CaptureLiJueUseDiscard(CardMovementBatchContext batch)
     {
-        if (!HasYisuanCapability || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber < 1 || batch.TurnNumber != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber || !batch.Movements.Any(m => m.From == CardLocation.Processing && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.UseFinished))
+        if (!HasYisuanCapability || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber < 1 || batch.TurnNumber != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber || !batch.Movements.Any(m => IsYisuanUseDiscard(m)))
             return null;
         foreach (var use in _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Reverse())
         {
@@ -103,7 +109,7 @@ internal sealed partial class CharacterLiJueOlRuntime
             var finished = new List<CardMovementRecord>();
             foreach (var cost in action.PhysicalCards)
             {
-                var moved = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.CardId == cost.CardId && m.Sequence > origin.MovementBefore && m.From == CardLocation.Processing && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.UseFinished).ToArray();
+                var moved = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.CardId == cost.CardId && m.Sequence > origin.MovementBefore && IsYisuanUseDiscard(m)).ToArray();
                 var paid = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.CardId == cost.CardId && m.Sequence > origin.MovementBefore && m.From == cost.From && m.To == CardLocation.Processing).ToArray();
                 if (moved is not [var actual] || paid is not [var payment] || payment.Sequence >= actual.Sequence)
                 {
@@ -136,10 +142,7 @@ internal sealed partial class CharacterLiJueOlRuntime
             return false;
         return invoice.FinishedMovements.All(movement =>
             _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(movement) &&
-            movement.From == CardLocation.Processing && movement.To == CardLocation.DiscardPile &&
-            (invoice.NullificationUse
-                ? movement.Reason == CardMoveReasons.NullificationFinished || movement.Reason == CardMoveReasons.ResponseFinished
-                : movement.Reason == CardMoveReasons.UseFinished) &&
+            IsYisuanUseDiscard(movement, invoice.NullificationUse) &&
             action.PhysicalCards.Count(card => card.CardId == movement.CardId) == 1 &&
             (!requireAvailable || IsOriginalDiscardEntryCurrent(movement)));
     }

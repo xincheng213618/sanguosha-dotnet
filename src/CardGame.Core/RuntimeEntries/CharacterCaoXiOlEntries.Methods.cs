@@ -13,7 +13,7 @@ internal sealed partial class CharacterCaoXiOlEntries
     internal ProgramSkillFrame? CaoXiObserverRoot() => _resolve().CaoXiObserverRoot();
     internal void CaptureCaoXiGangshuDrawUse(CharacterState player, IReadOnlyList<CaoXiGangshuIncreasedEvent> frozen) => _resolve().CaptureCaoXiGangshuDrawUse(player, frozen);
     internal void CaptureCaoXiGangshuSlashOffset(NativeOwners.CardAttackHandle attack) => _resolve().CaptureCaoXiGangshuSlashOffset(attack);
-    internal void CaptureCaoXiNativeCounterspellOffset(NullificationWindowFrame pending, CardActionContext action, bool invalidated) => _resolve().CaptureCaoXiNativeCounterspellOffset(pending, action, invalidated);
+    internal void CaptureCaoXiNativeCounterspellOffset(NativeCounterspellResponseCompletion completion) => _resolve().CaptureCaoXiNativeCounterspellOffset(completion);
     internal PromptChoice ChooseCaoXiAi(PendingDecision p, ProgramSkillFrame f) => _resolve().ChooseCaoXiAi(p, f);
     internal void CompleteCaoXiNativeCounterspellBeforeUseCompleted(CardActionContext action, ProgramCardContinuation continuation) => _resolve().CompleteCaoXiNativeCounterspellBeforeUseCompleted(action, continuation);
     internal bool ContinuePaidCaoXi(ProgramSkillFrame f) => _resolve().ContinuePaidCaoXi(f);

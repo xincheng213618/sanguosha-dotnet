@@ -91,11 +91,17 @@ internal sealed partial class CharacterCaoXiOlRuntime
         ExpireCaoXiGangshuUnits(attack.TargetSeat, "actual-slash-offset", attack.ResolutionId);
     }
 
-    internal void CaptureCaoXiNativeCounterspellOffset(NullificationWindowFrame pending, CardActionContext action, bool invalidated)
+    internal void CaptureCaoXiNativeCounterspellOffset(NativeCounterspellResponseCompletion completion)
     {
         if (!HasCaoXiGangshuCapability)
             return;
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not NullificationWindowFrame current || current.Id != pending.Id || current.ParentFrameId != pending.ParentFrameId || current.ChainDepth != pending.ChainDepth || current.EffectNullified != pending.EffectNullified || pending.ChainDepth < 1 || pending.NamedAmbushResponse is not null || action.Type != CardActionType.Response || action.EffectiveKind != CardKind.Nullification || action.ActorSeat != action.ProviderSeat || action.ResponderSeat != action.ActorSeat || action.RequesterSeat is not null || action.OpponentSeat != pending.SourceSeat || action.ParentActionId != _coreDelayedNullificationOperations.Value.NullificationParentActionId(pending) || !_coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<CardActionAcceptedEvent>().Any(e => e.Action.ActionId == action.ActionId && CoreGameEngineOverflowTargetCancellationObserversRuntime.SameOverflowAction(e.Action, action)))
+
+        var (pending, action, responder, _, invalidated) = completion;
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not NullificationWindowFrame
+                { ChainDepth: > 0, NamedAmbushResponse: null, ResponseRuleNode: { } node } current ||
+            current.Id != pending.Id || current.ParentFrameId != pending.ParentFrameId || current.ChainDepth != pending.ChainDepth ||
+            current.EffectNullified != pending.EffectNullified || node.ChainDepth != current.ChainDepth ||
+            !ReferenceEquals(node.Action, action) || action.ActorSeat != responder || action.ResponderSeat != responder)
             throw new InvalidOperationException("Gangshu offset requires the exact accepted native counterspell node after its real invalidation decision.");
         if (invalidated || pending.ChainDepth == 1 && _coreCurrentCardEnhancementsOperations.HasCurrentCardEnhancement(pending.ParentFrameId, CurrentCardEnhancement.Uncancelable) || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<CaoXiGangshuActualOffsetEvent>().Any(e => e.NativeId == pending.Id && e.OwnerSeat == action.ActorSeat && e.Kind == "nullification" && e.Cursor == pending.ChainDepth))
             return;
