@@ -1,10 +1,12 @@
+using CardGame.Core.EngineOwners;
+
 namespace CardGame.Core;
 
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class AppliedResponseRulesRuntime(IAppliedResponseRelationStore store, IProgramRuntimeFrames frames,
     IProgramTurnQueries turn, IProgramRuleLifetimes lifetimes, IMatchParticipantStateAccess participants,
     ICardZoneQueries cards, RuntimeEntries.CoreGameEngineHealthQueriesEntries health,
-    INativeCardUseAdmission admission) : IAppliedResponseRules
+    INativeCardUseAdmission admission, IKernelProgramPipelineHooksAccess pipelineHooks) : IAppliedResponseRules
 {
     public AppliedResponseRelation Grant(ProgramSkillFrame supplied, string relationId, int actorSeat, int? responderSeat,
         AppliedResponseRelationSpec spec, int issuanceSlot = 0)
@@ -116,15 +118,22 @@ internal sealed class AppliedResponseRulesRuntime(IAppliedResponseRelationStore 
             acceptedAction.OpponentSeat != window.SourceSeat ||
             acceptedAction.ParentActionId != (window.DelayedReturn is null ? (frames.Find(window.ParentFrameId) as CardUseFrame)?.Action?.ActionId : null))
             throw new InvalidOperationException("A counterspell rule requires the actual accepted response node.");
-        if (window.ResponseRuleNode is { } previous && previous.ChainDepth == depth)
+        var previous = window.ResponseRuleNode;
+        if (previous is not null && previous.ChainDepth == depth)
         {
             if (previous.Action.ActionId != acceptedAction.ActionId)
                 throw new InvalidOperationException("An issued counterspell node cannot change on reentry.");
             return;
         }
+        if (depth > 1 && (previous is null || previous.ChainDepth != depth - 1))
+            throw new InvalidOperationException("An accepted counterspell must retain the immediately answered native node.");
         var captured = CaptureRules(acceptedAction.ActorSeat, acceptedAction.EffectiveKind, Color(acceptedAction),
             AppliedResponseCaptureKind.Counterspell, acceptedAction.ProviderSeat, acceptedAction);
-        frames.Replace(window.Id, window with { ResponseRuleNode = new(depth, acceptedAction), ResponseRules = captured.Count == 0 ? null : captured });
+        frames.Replace(window.Id, window with
+        {
+            ResponseRuleNode = new(depth, acceptedAction) { AnsweredCounterspell = depth > 1 ? previous?.Action : null },
+            ResponseRules = captured.Count == 0 ? null : captured
+        });
     }
 
     private static bool? Color(CardActionContext action) => action.EffectiveIsRed ?? action.EffectiveSuit switch
@@ -229,7 +238,9 @@ internal sealed class AppliedResponseRulesRuntime(IAppliedResponseRelationStore 
         return kind is { } incoming && CreateResponseQuery(frameId, opponentSeat ?? actor, responderSeat, incoming, requiredKind, targets) is { } query && GetResponseDecision(query).Forbidden;
     }
     public bool IsCounterspellResponseForbidden(NullificationWindowFrame window, int responderSeat, int? providerSeat = null) =>
-        CreateCounterspellQuery(window, window.SourceSeat, responderSeat, providerSeat) is { } query && GetResponseDecision(query).Forbidden;
+        CreateCounterspellQuery(window, window.SourceSeat, responderSeat, providerSeat) is { } query &&
+        (GetResponseDecision(query).Forbidden ||
+            query.CounterspellDepth > 0 && pipelineHooks._programPipelineHooks.ProhibitsCounterspellResponse(query));
 
     public void Apply(ProgramSkillFrame supplied, ProgramAppliedResponseRelation declaration)
     {

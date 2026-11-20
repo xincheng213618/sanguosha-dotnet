@@ -45,6 +45,9 @@ Required when changing these mechanisms or their consumers. See the
 - Wenji keeps the native gift result on the original program frame. Only the exact chosen entity reaching Liu Qi's hand issues the same-name response restriction. A redirected or retained entity returns through the same native movement boundary without issuing that restriction.
 - Xizhen pairs its issued recipient and skill instance with the original Play phase. A response qualifies through the action it actually answered and that action's accepted phase. The already-issued recovery keeps its recipient on the original recovery receipt until its children return.
 
+- Each accepted counterspell after the first keeps the immediately answered action on its native node. The opponent condition reads that action's actor. Xizhen also reads its accepted phase. Public root action identity continues to identify the trick whose effect the chain will settle.
+- A live counterspell response prohibition reads the current native node's actor and the queried responder. Shishi uses this query to restrict a recorded damage source while the current incoming counterspell belongs to Lü Yi. Physical and zero-material producers consult the same prohibition.
+
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
 
 - A completed-response storage offer reads the actual discard entry from the response window's `NativeCosts` after the payment children settle. Its candidate and execution check that same current entry, since the same physical card can leave and reenter the discard pile before the original window resumes.

@@ -42,6 +42,7 @@ internal interface IProgramTriggerActionFactQueries
 {
     bool TracksActualTurnUseOrdinal { get; }
     int? CapturedActualTurnActorUseOrdinal(CardActionContext action);
+    int? CardActionOpponentSeat(CardActionContext action);
     bool TracksPlayCardHistory { get; }
     bool MatchesPreviousPlayCard(CardActionContext action);
     bool PreviousPlayCardIsBasic(CardActionContext action);

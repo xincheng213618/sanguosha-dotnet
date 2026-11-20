@@ -58,7 +58,8 @@ internal enum ProgramPipelinePhase
     BeforeTurnPreludeWork,
     BeforeTurnPreludeOpened,
     IncludeDamageTriggerCandidates,
-    BindSlashAllowanceToPlayPhase
+    BindSlashAllowanceToPlayPhase,
+    ProhibitCounterspellResponse
 }
 
 // Register next to the owning implementation with an explicit order; orders are
@@ -142,6 +143,8 @@ internal sealed class ProgramPipelineHookCatalog
                 typeof(void)),
             [ProgramPipelinePhase.BindSlashAllowanceToPlayPhase] = (typeof(Func<ProgramSkillFrame, bool>),
                 [typeof(ProgramSkillFrame)], typeof(bool)),
+            [ProgramPipelinePhase.ProhibitCounterspellResponse] = (typeof(Func<NativeResponseQuery, bool>),
+                [typeof(NativeResponseQuery)], typeof(bool)),
             [ProgramPipelinePhase.CollectIssuedCardTrigger] = (typeof(ProgramIssuedCardTriggerCollector),
                 [typeof(CardActionContext), typeof(SkillProgramTriggerWindow), typeof(List<ProgramCardTriggerCandidate>)],
                 typeof(void)),
@@ -310,6 +313,7 @@ internal sealed class ProgramPipelineHooks
     private readonly ProgramNativeDrawCandidateIncluder[] _includeNativeDrawCandidates;
     private readonly ProgramDamageTriggerCandidateIncluder[] _includeDamageTriggerCandidates;
     private readonly Func<ProgramSkillFrame, bool>[] _bindSlashAllowanceToPlayPhase;
+    private readonly Func<NativeResponseQuery, bool>[] _prohibitCounterspellResponse;
     private readonly ProgramSlashTargetDuelSource[] _slashTargetDuelSource;
     private readonly ProgramIssuedTriggerCandidate[] _issuedTriggerCandidate;
     private readonly ProgramRumoEntryClaim[] _rumoEntry;
@@ -345,6 +349,7 @@ internal sealed class ProgramPipelineHooks
         _includeTriggerCandidate = Bind<ProgramTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeTriggerCandidate);
         _includeDamageTriggerCandidates = Bind<ProgramDamageTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeDamageTriggerCandidates);
         _bindSlashAllowanceToPlayPhase = Bind<Func<ProgramSkillFrame, bool>>(ProgramPipelinePhase.BindSlashAllowanceToPlayPhase);
+        _prohibitCounterspellResponse = Bind<Func<NativeResponseQuery, bool>>(ProgramPipelinePhase.ProhibitCounterspellResponse);
         _collectIssuedCardTrigger = Bind<ProgramIssuedCardTriggerCollector>(ProgramPipelinePhase.CollectIssuedCardTrigger);
         _collectMovementCandidates = Bind<ProgramMovementCandidateCollector>(ProgramPipelinePhase.CollectMovementCandidates);
         _captureVirtualDuelLegacy = Bind<ProgramVirtualDuelLegacyCapture>(ProgramPipelinePhase.CaptureVirtualDuelLegacy);
@@ -465,6 +470,13 @@ internal sealed class ProgramPipelineHooks
     {
         foreach (var bind in _bindSlashAllowanceToPlayPhase)
             if (bind(frame)) return true;
+        return false;
+    }
+
+    internal bool ProhibitsCounterspellResponse(NativeResponseQuery query)
+    {
+        foreach (var prohibit in _prohibitCounterspellResponse)
+            if (prohibit(query)) return true;
         return false;
     }
 

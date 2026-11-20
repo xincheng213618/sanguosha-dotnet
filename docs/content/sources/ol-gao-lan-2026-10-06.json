@@ -31,7 +31,7 @@
       "notes": [
         "Launch: playPhaseStarting optional trigger; selectTarget otherLiving; chooseOption (owner picks slash or duel); the chosen branch executes useVirtualCard (normalSlashTarget) or startVirtualDuel; the XiZhen marker lands on the counterpart as the LAST instruction, i.e. after the virtual card fully settles, so the virtual card's own responses never pay the benefit.",
         "Duel: BeginProgramVirtualDuel now accepts a play-phase trigger with one selected counterpart (the skill owner is the duel source) in addition to the classic two-target activation path (貂蝉离间 unchanged); the composition validator gained ReadVirtualDuelPair covering both shapes.",
-        "Benefit: a mandatory cardResponseAccepted trigger (ownerRelation observer) gated by the new cardActionOpponentIsOwner condition (a response action's OpponentSeat is the use actor) plus ownerIsTurnPlayer; the new xiZhenResponseBenefit op finds the single alive XiZhen holder, recovers it one, and draws the owner one if the holder is still wounded afterwards, otherwise two.",
+        "Benefit: the mandatory cardResponseAccepted trigger qualifies the immediately answered action and its actor during the original actual Play phase. A counterspell can answer a prior counterspell or the trick at the root. The original skill binding supplies its marked recovery recipient and draws one card if that recipient is still wounded after recovery, otherwise two.",
         "Expiry: the moushi-pattern turnEnding trigger (otherLiving) clears the marker at the holder's turn end; the follow-up is additionally gated by ownerIsTurnPlayer so it never fires outside the launch turn."
       ]
     }

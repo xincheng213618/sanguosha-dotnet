@@ -44,7 +44,19 @@ public sealed record AppliedResponseRelation(long Sequence, string RelationId, l
     int IssuanceSlot, CardConversionSource Source, string GameplayHash, int ActorSeat, int? ResponderSeat,
     int IssuedTurnNumber, AppliedResponseRelationSpec Spec, SkillStateLifetime? Lifetime);
 
-public sealed record NativeCounterspellResponseNode(int ChainDepth, CardActionContext Action);
+public sealed record NativeCounterspellResponseNode(int ChainDepth, CardActionContext Action)
+{
+    [JsonIgnore]
+    internal CardActionContext? AnsweredCounterspell { get; init; }
+}
+
+public sealed partial record NullificationWindowFrame
+{
+    internal CardActionContext? DirectlyAnsweredCounterspell(long acceptedActionId) =>
+        ResponseRuleNode is { } node && node.ChainDepth == ChainDepth && node.Action.ActionId == acceptedActionId
+            ? node.AnsweredCounterspell : null;
+}
+
 public sealed partial record CardUseFrame
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

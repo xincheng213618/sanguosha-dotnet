@@ -33,9 +33,9 @@ internal sealed partial class CharacterGaoLanOlRuntime
             phase.PlayPhaseInstanceId != _playPhase._cardUseDebitPhaseInstanceId ||
             !phase.Recipients.TryGetValue(skillInstanceId, out var recipient) ||
             _frames.Find(context.ParentFrameId) is not ProgramCardTriggerWindowFrame
-                { Action: { Type: CardActionType.Response, ParentActionId: { } answeredId } reply } ||
-            reply.ActionId != context.CardUse?.CardActionId || reply.OpponentSeat != owner.Seat ||
-            _actualUses.FindAction(answeredId) is not { Action: { Type: CardActionType.Use } use, Phase: TurnPhase.Play } answered ||
+                { Action: { Type: CardActionType.Response } reply } response ||
+            reply.ActionId != context.CardUse?.CardActionId ||
+            FindXizhenAnsweredUse(response, owner.Seat) is not { Action: var use, Phase: TurnPhase.Play } answered ||
             use.ActorSeat != owner.Seat || answered.TurnOwner != owner.Seat ||
             answered.ActualTurn != phase.Turn || answered.PlayPhaseInstanceId != phase.PlayPhaseInstanceId)
             return null;
@@ -43,6 +43,21 @@ internal sealed partial class CharacterGaoLanOlRuntime
         var holder = _coreMatchParticipantsPlayersAccess._players[recipient];
         return holder is { IsAlive: true, HasHpValue: true } && holder.MarkerSourceCounts.GetValueOrDefault((PlayerMarkerKind.XiZhen, owner.Seat)) > 0
             ? recipient : null;
+    }
+
+    private ActualCardUseHistoryEntry? FindXizhenAnsweredUse(ProgramCardTriggerWindowFrame response, int owner)
+    {
+        var reply = response.Action;
+        if (reply.EffectiveKind == CardKind.Nullification &&
+            _frames.Find(response.ParentFrameId) is NullificationWindowFrame { ChainDepth: > 1 } chain)
+            return chain.DirectlyAnsweredCounterspell(reply.ActionId) is { } prior && prior.ActorSeat == owner &&
+                _actualUses.FindAction(prior.ActionId) is
+                    { IsSelfNativeResponseUse: true, Action: { Type: CardActionType.Response, EffectiveKind: CardKind.Nullification } } counterspell
+                ? counterspell : null;
+
+        return reply.OpponentSeat == owner && reply.ParentActionId is { } answeredId &&
+            _actualUses.FindAction(answeredId) is { Action.Type: CardActionType.Use } ordinary
+            ? ordinary : null;
     }
 
     SkillProgramStepOutcome IGaoLanProgramHost.XizhenResponseBenefit(ProgramSkillFrame frame)

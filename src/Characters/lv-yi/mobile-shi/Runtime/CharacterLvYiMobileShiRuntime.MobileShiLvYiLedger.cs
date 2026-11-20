@@ -6,13 +6,19 @@ internal sealed partial class CharacterLvYiMobileShiRuntime
     internal bool HasShiLyCapability => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShiLyHuilv);
 
     internal bool IsShiLySongyanDrawTwo(long id) => _coreCardUseLifecycleOperations.LifecycleCardUse(id)is { CardId: 0, CardKind: CardKind.DrawTwo, PhysicalCardIds: { Count: 0 }, ShiLySongyanOrigin: { UseId: var use }, } && use == id;
-    internal bool ShiLyShishiCannotRespond(int sourceSeat, int responderSeat)
+    internal bool ShiLyShishiCannotRespond(int sourceSeat, int responderSeat) =>
+        ShiLyShishiHasRecordedResponder(sourceSeat, responderSeat) && ShiLyShishiUseUnanswered(sourceSeat);
+
+    [ProgramPipelineHook(ProgramPipelinePhase.ProhibitCounterspellResponse, 68600)]
+    internal bool ProhibitShiLyShishiCounterspellResponse(NativeResponseQuery query) =>
+        ShiLyShishiHasRecordedResponder(query.ActorSeat, query.ResponderSeat);
+
+    private bool ShiLyShishiHasRecordedResponder(int sourceSeat, int responderSeat)
     {
         if (!HasShiLyCapability || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || sourceSeat == responderSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(sourceSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(responderSeat) || !_coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[sourceSeat], ShiLyShishi))
             return false;
-        if (!_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLyShishiRecordedEvent>().Any(entry => entry.OwnerSeat == sourceSeat && entry.SourceSeat == responderSeat))
-            return false;
-        return ShiLyShishiUseUnanswered(sourceSeat);
+        return _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLyShishiRecordedEvent>()
+            .Any(entry => entry.OwnerSeat == sourceSeat && entry.SourceSeat == responderSeat);
     }
 
     internal bool ShiLyShishiUseUnanswered(int ownerSeat)

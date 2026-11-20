@@ -8,6 +8,7 @@ internal static class OlGaoLanXizhenRecoveryOrderChecks
     private const string GaoLan = "ol:gao-lan", JiKang = "classic:ji-kang";
     private const string Xizhen = "ol:xizhen", Qingxian = "classic:qingxian", Wusheng = "classic:wusheng";
     private const string EndingSlash = "fixture:xizhen-ending-slash", InsertPlay = "fixture:xizhen-insert-play";
+    private const string Counterspell = "fixture:xizhen-counterspell";
     private const string Mode = "identity:xizhen-recovery-order", Deck = "fixture:xizhen-recovery-order-deck";
     private const string DrawReason = "skill-program.ol:xizhen.xizhen";
     private static readonly string[] Generals = [GaoLan, JiKang, "fixture:xizhen-peer-one", "fixture:xizhen-peer-two"];
@@ -80,6 +81,128 @@ internal static class OlGaoLanXizhenRecoveryOrderChecks
     internal static void EndingSlashDoesNotPayPlayXizhenCold() => VerifyLaterPhaseResponse(EndingSlash);
 
     internal static void InsertedPlayDoesNotPayEarlierPlayXizhenCold() => VerifyLaterPhaseResponse(InsertPlay);
+
+    internal static void DirectTrickReplyPaysButCounterToForeignNullificationDoesNotCold() => VerifyCounterspellChain(foreignRoot: false);
+
+    internal static void ReplyToGaoLanNullificationPaysWithForeignRootCold() => VerifyCounterspellChain(foreignRoot: true);
+
+    private static void VerifyCounterspellChain(bool foreignRoot)
+    {
+        const int owner = 0, holder = 1, other = 2, secondSeat = 3;
+        var (game, registry, initialHp) = StartWithMarkedJiKang(Counterspell);
+        var originalTurn = game.State.TurnNumber;
+        var firstSeat = foreignRoot ? owner : other;
+        var rootActor = foreignRoot ? other : owner;
+        CardMovementRecord[] Draws() => game.CardMovements.Where(move => move.Reason.Value == DrawReason).ToArray();
+        int CounterspellInHand(int seat) => game.CreateSnapshot(seat).Players[seat].Hand.First(card => card.Kind == CardKind.Nullification).Id;
+        void Pass() => Answer(game, choice => choice.Parameters.GetValueOrDefault("response") == "pass");
+        void Respond(int card) => Answer(game, choice => choice.Cards.SequenceEqual([card]) &&
+            choice.Parameters.GetValueOrDefault("response") == "nullification");
+
+        var play = P(game)!;
+        if (foreignRoot)
+            Accept(game, new UseProgramSkillCommand(owner, Counterspell, "foreign-duel", [], [other], game.Revision, play.PromptId));
+        else
+        {
+            var material = CounterspellInHand(owner);
+            var duel = game.GetLegalActions(owner).Single(action => action.CardId == material && action.PlayedCardKind == CardKind.Duel &&
+                action.ConversionSource?.SkillId == Counterspell && action.TargetSeats.SequenceEqual([other]));
+            Accept(game, new PlayCardCommand(owner, material, duel.TargetSeats, game.Revision, play.PromptId, CardKind.Duel)
+            { ConversionSource = duel.ConversionSource });
+        }
+
+        var first = CounterspellInHand(firstSeat);
+        var second = CounterspellInHand(secondSeat);
+        var initialWindow = SeekResponse(firstSeat, first, depth: 0);
+        var root = game.ResolutionStack.OfType<CardUseFrame>().Single(frame => frame.Id == initialWindow.ParentFrameId);
+        Require(root.Action is { Type: CardActionType.Use, EffectiveKind: CardKind.Duel } trick && trick.ActorSeat == rootActor &&
+            root.TargetSeats.SequenceEqual([foreignRoot ? owner : other]),
+            "The actual Duel root has the expected actor, with Gao Lan's original marked Ji Kang outside this Duel.");
+        Respond(first);
+        if (!foreignRoot)
+        {
+            Require(Next(game) is { PlayerSeat: holder, SkillPrompt.SkillId: Qingxian } && Draws().Length == 0 &&
+                Facts<RecoveryAppliedEvent>(game).SequenceEqual([new RecoveryAppliedEvent(owner, holder, 1, initialHp)]),
+                "A direct response to Gao Lan's actual Play card recovers the original marked holder before drawing.");
+            Skip(game);
+        }
+
+        var beforeCounter = SeekResponse(secondSeat, second, depth: 1);
+        var firstAction = beforeCounter.ResponseRuleNode?.Action;
+        var firstRecorded = Facts<ActualCardActionRecordedEvent>(game).Single(record => record.Action.ActionId == firstAction?.ActionId);
+        var rootRecorded = Facts<ActualCardActionRecordedEvent>(game).Single(record => record.Action.ActionId == root.Action!.ActionId);
+        Require(beforeCounter.Id == initialWindow.Id && beforeCounter.ParentFrameId == root.Id && beforeCounter.EffectNullified &&
+            beforeCounter.ResponseRuleNode?.ChainDepth == 1 && firstAction is
+                { Type: CardActionType.Response, EffectiveKind: CardKind.Nullification, PhysicalCards: [{ CardId: var paidFirst }] } &&
+            firstAction.ActorSeat == firstSeat && paidFirst == first && firstAction.ParentActionId == root.Action!.ActionId &&
+            firstRecorded is { Phase: TurnPhase.Play, TurnOwner: owner, IsSelfNativeResponseUse: true } &&
+            firstRecorded.ActualTurn == originalTurn && firstRecorded.PlayPhaseInstanceId == rootRecorded.PlayPhaseInstanceId &&
+            Draws().Length == (foreignRoot ? 0 : 2) && game.CreateSnapshot(holder).Players[holder].Hp == initialHp - (foreignRoot ? 1 : 0),
+            "The first genuine response has flipped the same native window. Only a direct response to Gao Lan's own root paid Xizhen.");
+
+        var prompt = P(game)!;
+        var stack = JsonSerializer.Serialize(game.ResolutionStack);
+        game = Cold(game, registry);
+        Require(P(game)?.PromptId == prompt.PromptId && JsonSerializer.Serialize(game.ResolutionStack) == stack,
+            "Cold replay preserves the accepted first counterspell and the exact offer to answer it.");
+        Respond(second);
+        var next = Next(game);
+        if (next is { PlayerSeat: holder, SkillPrompt.SkillId: Qingxian })
+        {
+            Require(foreignRoot && Draws().Length == 0 && Facts<RecoveryAppliedEvent>(game)
+                .SequenceEqual([new RecoveryAppliedEvent(owner, holder, 1, initialHp)]),
+                "When the foreign root's first counterspell is Gao Lan's own, answering it recovers the original holder before drawing.");
+            Skip(game);
+            next = Next(game);
+        }
+        for (var step = 0; step < 24 &&
+            (next.Kind is DecisionKind.Nullification or DecisionKind.RespondSlash); step++)
+        {
+            if (next.Kind == DecisionKind.Nullification)
+                Pass();
+            else
+                Answer(game, choice => choice.Cards.Count == 0);
+            next = Next(game);
+        }
+
+        var answers = Facts<NullificationRespondedEvent>(game).Where(fact => fact.WindowFrameId == initialWindow.Id).ToArray();
+        var secondAction = Facts<CardActionAcceptedEvent>(game).Single(fact => fact.Action is
+            { Type: CardActionType.Response, EffectiveKind: CardKind.Nullification, ActorSeat: secondSeat, PhysicalCards: [{ CardId: var card }] } &&
+            card == second).Action;
+        Require(next is { PlayerSeat: owner, Kind: DecisionKind.PlayCard } && game.State.TurnNumber == originalTurn &&
+            answers is [{ ChainDepth: 1, EffectNullified: true } opened, { ChainDepth: 2, EffectNullified: false } backed] &&
+            opened.ResponderSeat == firstSeat && opened.NullificationCardId == first &&
+            backed.ResponderSeat == secondSeat && backed.NullificationCardId == second &&
+            secondAction.ParentActionId == root.Action!.ActionId && secondAction.ActionId != firstAction!.ActionId &&
+            Facts<NullificationResolvedEvent>(game).Single(fact => fact.WindowFrameId == initialWindow.Id) is
+                { EffectNullified: false, ChainDepth: 2 } resolved && resolved.ResolutionId == root.Id &&
+            Facts<CardUseFinishedEvent>(game).Count(fact => fact.ResolutionId == root.Id) == 1 &&
+            new[] { first, second }.All(card => game.CardMovements.Count(move => move.CardId == card &&
+                move.From == CardLocation.Processing && move.To == CardLocation.DiscardPile && move.Reason == CardMoveReasons.NullificationFinished) == 1),
+            "Both physical counterspells settle on the original native window, flip it twice and complete the exact root Duel once.");
+
+        var draws = Draws();
+        var recoveries = Facts<RecoveryAppliedEvent>(game);
+        Require(draws.Length == 2 && draws.All(move => move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(owner)) &&
+            recoveries.SequenceEqual([new RecoveryAppliedEvent(owner, holder, 1, initialHp)]),
+            $"Only the response to Gao Lan's own directly answered card pays Xizhen. Foreign root {foreignRoot}, draws {draws.Length}, recoveries {recoveries.Length}.");
+
+        NullificationWindowFrame SeekResponse(int seat, int card, int depth)
+        {
+            var pending = Next(game);
+            for (var step = 0; step < 4 && pending is { Kind: DecisionKind.Nullification } && pending.PlayerSeat != seat; step++)
+            {
+                Pass();
+                pending = Next(game);
+            }
+            Require(pending is { Kind: DecisionKind.Nullification } && pending.PlayerSeat == seat &&
+                pending.Choices.Any(choice => choice.Cards.SequenceEqual([card]) && choice.Parameters.GetValueOrDefault("response") == "nullification"),
+                $"The actual chain must offer depth {depth} to seat {seat}; got {pending.Kind}/{pending.PlayerSeat}/{pending.SkillPrompt?.SkillId}.");
+            var window = game.ResolutionStack.OfType<NullificationWindowFrame>().Single();
+            Require(window.ChainDepth == depth, $"The native response must be at depth {depth}; got {window.ChainDepth}.");
+            return window;
+        }
+    }
 
     private static void VerifyLaterPhaseResponse(string driver)
     {
@@ -195,22 +318,39 @@ internal static class OlGaoLanXizhenRecoveryOrderChecks
         {
             if (driver is not null)
             {
-                var trigger = driver == InsertPlay
-                    ? """{"id":"insert","window":"playEnding","subject":"owner","optional":false,"usageScope":"game","usageLimit":1,"effects":[{"op":"selectTarget","target":"owner","targetKind":"currentTurnPlayer"},{"op":"insertPhase","target":"selectedTarget","phase":"play","phaseContinuation":"beforeNormalPreparation"}]}"""
-                    : """{"id":"slash","window":"turnEnding","subject":"owner","optional":false,"usageScope":"game","usageLimit":1,"effects":[{"op":"selectTarget","target":"owner","targetKind":"otherLiving"},{"op":"useVirtualSlash","target":"selectedTarget"}]}""";
+                var body = driver switch
+                {
+                    Counterspell => """
+                        "viewAs":[{"id":"duel","inputKinds":["nullification"],"inputSuits":[],"outputKind":"duel","forPlay":true,"forResponse":false,"useOnly":true,"singleCardTrickUse":true}],
+                        "activations":[{"id":"foreign-duel","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"usesPerPhase":2,"effects":[{"op":"useSelectedActorDuel","target":"owner"}]}]
+                        """,
+                    InsertPlay => """
+                        "triggers":[{"id":"insert","window":"playEnding","subject":"owner","optional":false,"usageScope":"game","usageLimit":1,"effects":[{"op":"selectTarget","target":"owner","targetKind":"currentTurnPlayer"},{"op":"insertPhase","target":"selectedTarget","phase":"play","phaseContinuation":"beforeNormalPreparation"}]}]
+                        """,
+                    _ => """
+                        "triggers":[{"id":"slash","window":"turnEnding","subject":"owner","optional":false,"usageScope":"game","usageLimit":1,"effects":[{"op":"selectTarget","target":"owner","targetKind":"otherLiving"},{"op":"useVirtualSlash","target":"selectedTarget"}]}]
+                        """
+                };
                 var presentation = JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion,
                     skills = new Dictionary<string, object> { [driver] = new { name = "阶段见证", description = "由原生阶段发起一项规则动作。" } } });
                 var catalog = SkillProgramCatalog.LoadCurrent(
-                    $$$"""{"skills":[{"id":"{{{driver}}}","revision":1,"triggers":[{{{trigger}}}]}]}""", presentation);
+                    $$$"""
+                    {"skills":[{"id":"{{{driver}}}","revision":1,
+                      {{{body}}}
+                    }]}
+                    """, presentation);
                 builder.AddSkill(new(driver, "阶段见证", "由原生阶段发起一项规则动作。")
                 { Program = catalog.Programs[driver], ProgramPresentation = catalog.Presentations[driver] });
             }
             CharacterFixtureContent.Register(new GaoLanBuilder(builder, driver), GaoLan, JiKang, "classic:guan-yu");
             foreach (var peer in Generals.Skip(2))
                 builder.AddGeneral(new(peer, "同桌", "supporter", "standard:none", "wei", 6));
-            builder.AddDeck(new(Deck, "固定红桃闪", InitialHandSize: 4, DrawPerTurn: 0, [])
+            var (deckName, cardId, suit) = driver == Counterspell
+                ? ("固定梅花无懈", "standard:nullification", Suit.Club)
+                : ("固定红桃闪", "standard:dodge", Suit.Heart);
+            builder.AddDeck(new(Deck, deckName, InitialHandSize: 4, DrawPerTurn: 0, [])
             {
-                PhysicalCards = Enumerable.Range(0, 24).Select(index => new ContentDeckPhysicalCard("standard:dodge", Suit.Heart, index % 13 + 1)).ToArray()
+                PhysicalCards = Enumerable.Range(0, 24).Select(index => new ContentDeckPhysicalCard(cardId, suit, index % 13 + 1)).ToArray()
             });
             builder.AddMode(new(Mode, "袭阵回复回返", 4, 4, new Dictionary<string, int>
             {

@@ -138,7 +138,7 @@ internal sealed class ProgramTriggerFactProjector(ICardZoneQueries zones, IProgr
             CardActionActorIsCurrentTurn = action.ActorSeat == turn.CurrentSeat,
             CardActionActorIsOwner = action.ActorSeat == owner.Seat,
             CardActionOpponentIsOwner = content.UsesTriggerCondition(SkillProgramTriggerConditionKind.CardActionOpponentIsOwner)
-                ? action.OpponentSeat == owner.Seat : null,
+                ? actionFacts.CardActionOpponentSeat(action) == owner.Seat : null,
             CardActionPhaseIsPlay = phase.Phase == TurnPhase.Play,
             CardActionSuit = content.UsesTriggerCondition(SkillProgramTriggerConditionKind.CardActionSuitIs)
                 ? action.EffectiveSuit : null,
