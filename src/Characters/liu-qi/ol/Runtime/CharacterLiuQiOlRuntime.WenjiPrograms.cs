@@ -90,7 +90,7 @@ internal sealed partial class CharacterLiuQiOlRuntime
             return;
 
         _appliedResponseRules.Grant(frame, "ol:wenji", frame.OwnerSeat, null,
-            new(new(forbid: true, audience: ResponseRuleAudience.All, excludeActor: true),
+            new(new(forbid: true, actorSeat: frame.OwnerSeat, audience: ResponseRuleAudience.All, excludeActor: true),
                 new(ResponseRelationMatchKind.ExactCardName, ExactNameKind: move.CardKind),
                 AppliedResponseCaptureKind.NativeUse | AppliedResponseCaptureKind.ActionlessNativeUse |
                 AppliedResponseCaptureKind.Counterspell,

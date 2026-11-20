@@ -4,6 +4,8 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterSunRuOlRuntime
 {
     internal const string SunRuOlChishiDrawReason = "skill-program.sun-ru.ol.chishi.draw";
+    private const int SunRuOlChishiDrawCount = 2;
+    private const SkillProgramEffectOp SunRuOlChishiDrawOperation = SkillProgramEffectOp.RewardCurrentTurnLastZoneLoss;
     internal CardConversionSource SunRuOlSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome ISunRuOlProgramHost.RewardCurrentTurnLastZoneLoss(ProgramSkillFrame f) => BeginSunRuOlChishi(f);
     SkillProgramStepOutcome ISunRuOlProgramHost.AbolishEquipmentSlotsForDistinctBenefits(ProgramSkillFrame f) => BeginSunRuOlWeimian(f);
@@ -48,11 +50,27 @@ internal sealed partial class CharacterSunRuOlRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new SunRuOlChishiAppliedEvent(f.Id, SunRuOlSource(f), w.Id, turn));
         var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(turn.TurnNumber, turn.OwnerSeat, f.Id, f.InstructionIndex - 1, CoreGameEngineCardUseModulesRuntime.CreateProgramTurnEffectSource(f), SkillRuleQuery.HandLimit, SkillRuleOperation.Add, 2, affectedSeat: turn.OwnerSeat);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TurnRuleModifierGrantedEvent(granted));
-        _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[turn.OwnerSeat], 2, true, new(SunRuOlChishiDrawReason));
-        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f with { SunRuOlChishi = f.SunRuOlChishi!with { SequenceAfter = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence } });
+        return _programOperationDraws.BeginOperationProgramDraw(f, turn.OwnerSeat, SunRuOlChishiDrawCount, new(SunRuOlChishiDrawReason));
+    }
+
+    private static NativeDrawOutcome? CompletedSunRuOlChishiDraw(ProgramSkillFrame frame) =>
+        NativeDrawProducerRuntime.CompletedOperationDraw(frame, frame.InstructionIndex, SunRuOlChishiDrawOperation, new(SunRuOlChishiDrawReason));
+
+    [ProgramNativeDrawReturn(SunRuOlChishiDrawOperation)]
+    internal void ReturnSunRuOlChishiDraw(ProgramSkillFrame supplied, NativeDrawOutcome outcome)
+    {
+        var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
+        if (f.SunRuOlChishi is not { } receipt || receipt.Source != SunRuOlSource(f) || receipt.GameplayHash != f.GameplayHash ||
+            receipt.InstructionIndex != f.InstructionIndex ||
+            f.WindowContext is not { Window: SkillProgramTriggerWindow.CardsMoved, MovementBatch.SunRuOlLastZoneLoss: { } turn } context ||
+            context.ParentFrameId != receipt.MovementWindowId || turn != receipt.Turn || context.SourceSeat != turn.OwnerSeat ||
+            context.TargetSeat != turn.OwnerSeat || outcome.RecipientSeat != turn.OwnerSeat ||
+            outcome.RequestedCount != SunRuOlChishiDrawCount || f.NativeDraw is not null || CompletedSunRuOlChishiDraw(f) != outcome ||
+            outcome.SequenceBefore < receipt.SequenceBefore || outcome.SequenceAfter < outcome.SequenceBefore ||
+            outcome.SequenceAfter > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence)
+            throw new InvalidOperationException("Chishi lost the original turn actor's native Draw2 return.");
+
         ContinueSunRuOl(f.Id);
-        return SkillProgramStepOutcome.AwaitChild;
     }
 
     [ProgramPipelineHook(ProgramPipelinePhase.CollectMovementCandidates, 3200)]

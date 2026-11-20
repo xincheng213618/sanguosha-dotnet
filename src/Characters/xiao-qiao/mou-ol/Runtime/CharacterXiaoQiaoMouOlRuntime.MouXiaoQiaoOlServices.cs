@@ -32,7 +32,6 @@ internal sealed partial class CharacterXiaoQiaoMouOlRuntime
     CardKind IMouXiaoQiaoOlFacts.EffectiveKind(int seat, int id) => _coreAdvancedLifecycleOperations.AdvancedEffectiveHandKind(_coreMatchParticipantsPlayersAccess._players[seat], _coreAdvancedLifecycleOperations.GetAdvancedCard(id));
     Suit IMouXiaoQiaoOlFacts.EffectiveSuit(int seat, int id) => _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[seat], _coreAdvancedLifecycleOperations.GetAdvancedCard(id));
     bool? IMouXiaoQiaoOlFacts.EffectiveRed(int seat, int id) => CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[seat], _coreAdvancedLifecycleOperations.GetAdvancedCard(id)));
-    IReadOnlyList<CardMovementRecord> IMouXiaoQiaoOlFacts.Movements(long before, long after) => Array.AsReadOnly(_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= after).ToArray());
     IReadOnlyList<MouXiaoQiaoOlUsePlan> IMouXiaoQiaoOlFacts.NativePlans(int seat, CardKind kind, CardConversionSource source) => MouXqNativePlans(_coreMatchParticipantsPlayersAccess._players[seat], kind, source);
     IReadOnlyList<CardConversionSource> IMouXiaoQiaoOlFacts.RetainedSources(int seat) => MouXqRetainedSources(_coreMatchParticipantsPlayersAccess._players[seat]);
     SkillPromptPresentation IMouXiaoQiaoOlFacts.SkillPrompt(string id)
@@ -56,7 +55,13 @@ internal sealed partial class CharacterXiaoQiaoMouOlRuntime
     void IMouXiaoQiaoOlOperations.Finish(ProgramSkillFrame f) => _coreSkillProgramsOperations.FinishProgramSkill(f, true);
     void IMouXiaoQiaoOlOperations.Reveal(ProgramSkillFrame f, IReadOnlyList<int> ids) => _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramCardsRevealedEvent(f.Id, f.SkillId, f.TriggerId ?? f.ActivationId, f.OwnerSeat, "mou-xiao-qiao-public-hand", Array.AsReadOnly(ids.Select(id => _closedHandCardViewQueriesSource.Get().Project(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], _coreAdvancedLifecycleOperations.GetAdvancedCard(id))).ToArray())));
     bool IMouXiaoQiaoOlOperations.BeginRevealChildren(long id) => _publicHandRevealWindows.Begin(id, PublicHandRevealReturnKind.Program);
-    void IMouXiaoQiaoOlOperations.Gift(ProgramSkillFrame f, int id, int target) => _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(id), _cardZonesOperations._cardZones.GetLocation(id), CardLocation.Hand(target), new(MouXiaoQiaoOlRuntime.GiveReason), _nativeGivenCards.Completion(f.Id, f.OwnerSeat, target, [id], _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, null), disclosure: CardMovementDisclosure.FaceUp);
+    HappyWeiYanGainRequestSettlement IMouXiaoQiaoOlOperations.Gift(ProgramSkillFrame f, MouXiaoQiaoOlGift gift)
+    {
+        HappyWeiYanGainRequestSettlement? settled = null;
+        _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(f.Id, f.OwnerSeat, gift.RecipientSeat, [gift.CardId],
+            new(MouXiaoQiaoOlRuntime.GiveReason), result => settled = result, CardMovementDisclosure.FaceUp);
+        return settled ?? throw new InvalidOperationException("Miluo requires the original native gift request to settle.");
+    }
     void IMouXiaoQiaoOlOperations.Recover(ProgramSkillFrame f, int target) => _kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().Recover(f.Id, f.OwnerSeat, target, 1, null, null);
     void IMouXiaoQiaoOlOperations.LoseHp(ProgramSkillFrame f, int target) => _kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().LoseHp(f.Id, f.SkillId, target, 1);
     bool IMouXiaoQiaoOlOperations.BeginRecovery(long id) => _coreRecoveryReplacementOperations.TryBeginQueuedRecoveryReplacement(id, PostEventContinuation.Program);

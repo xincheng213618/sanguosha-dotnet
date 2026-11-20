@@ -22,10 +22,15 @@ internal sealed partial class CharacterSunRuOlRuntime
     {
         if (root.SunRuOlChishi is null && root.SunRuOlWeimian is null)
             return false;
+        if (child is NativeDrawAttemptFrame attempt)
+            return root.SunRuOlChishi is { } chishi && attempt.Context.RecipientSeat == chishi.Turn.OwnerSeat &&
+                attempt.Context.RequestedCount == SunRuOlChishiDrawCount &&
+                NativeDrawProducerRuntime.MatchesOperationAttempt(root, attempt, SunRuOlChishiDrawOperation, new(SunRuOlChishiDrawReason));
         if (child is CardsMovedTriggerWindowFrame moved)
         {
-            var before = root.SunRuOlChishi?.SequenceBefore ?? root.SunRuOlWeimian!.SequenceBefore;
-            var after = root.SunRuOlChishi?.SequenceAfter ?? root.SunRuOlWeimian!.SequenceAfter;
+            var draw = root.SunRuOlChishi is not null ? CompletedSunRuOlChishiDraw(root) : null;
+            var before = draw?.SequenceBefore ?? root.SunRuOlChishi?.SequenceBefore ?? root.SunRuOlWeimian!.SequenceBefore;
+            var after = draw?.SequenceAfter ?? root.SunRuOlChishi?.SequenceAfter ?? root.SunRuOlWeimian!.SequenceAfter;
             var reason = root.SunRuOlChishi is not null ? SunRuOlChishiDrawReason : root.SunRuOlWeimian!.Stage switch
             {
                 SunRuOlWeimianStage.CostChildren => "equipment.slot-abolished",
@@ -33,7 +38,14 @@ internal sealed partial class CharacterSunRuOlRuntime
                 SunRuOlWeimianStage.DrawChildren => SunRuOlRefreshDrawReason,
                 _ => ""
             };
-            return moved.ResumeProgramFrameId == root.Id && moved.Batch.ParentFrameId == root.Id && moved.Batch.OriginOwnerSeat == root.OwnerSeat && moved.Batch.OriginSkillId == root.SkillId && moved.Batch.OriginSkillInstanceId == root.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > before && m.Sequence <= after && m.Reason.Value == reason);
+            var returnsToRoot = draw is not null
+                ? CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(root, moved)
+                : moved.ResumeProgramFrameId == root.Id && moved.Batch.ParentFrameId == root.Id;
+            return returnsToRoot && moved.Batch.OriginOwnerSeat == root.OwnerSeat && moved.Batch.OriginSkillId == root.SkillId &&
+                moved.Batch.OriginSkillInstanceId == root.SkillInstanceId && moved.Batch.Movements.Count > 0 &&
+                moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) &&
+                    m.Sequence > before && m.Sequence <= after &&
+                    (draw is null ? m.Reason.Value == reason : IsSunRuOlChishiDrawMovement(draw, m)));
         }
 
         if (child is RecoveryReplacementFrame recovery)
@@ -46,6 +58,11 @@ internal sealed partial class CharacterSunRuOlRuntime
                  hp.Change.SourceSeat == root.OwnerSeat && _healthChildren.ProgramRecoveryChild(root, hp));
         return child is ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.SkillsChanged } skills && skills.ResumeProgramFrameId == root.Id && skills.Continuation == ProgramLifecycleContinuation.ResumeParentProgram && CanContinuePaidSunRuOl(root);
     }
+
+    private static bool IsSunRuOlChishiDrawMovement(NativeDrawOutcome draw, CardMovementRecord movement) =>
+        movement.From == CardLocation.DrawPile && movement.To == CardLocation.Hand(draw.RecipientSeat) &&
+        movement.Reason.Value == SunRuOlChishiDrawReason && draw.ActualDrawIds.Contains(movement.CardId) ||
+        movement.From == CardLocation.DiscardPile && movement.To == CardLocation.DrawPile && movement.Reason == CardMoveReasons.Reshuffle;
 
     internal ProgramSkillFrame? SunRuOlObserverRoot() => _coreObserverSubtreesOperations.FindProgramObserverRoot((root, child) => this.SunRuOlFirstChild(root, child), (index) => _coreObserverSubtreesOperations.HasMovementObserverSuffix(index));
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterResponseHealth, 26110)]

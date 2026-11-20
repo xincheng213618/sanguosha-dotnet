@@ -22,7 +22,6 @@ internal interface IMouXiaoQiaoOlFacts : IProgramSelectionQuery
     CardKind EffectiveKind(int seat, int id);
     Suit EffectiveSuit(int seat, int id);
     bool? EffectiveRed(int seat, int id);
-    IReadOnlyList<CardMovementRecord> Movements(long before, long after);
     IReadOnlyList<MouXiaoQiaoOlUsePlan> NativePlans(int seat, CardKind kind, CardConversionSource source);
     IReadOnlyList<CardConversionSource> RetainedSources(int seat);
     SkillPromptPresentation SkillPrompt(string skillId);
@@ -36,7 +35,7 @@ internal interface IMouXiaoQiaoOlOperations : IProgramRuntimeOperations
     void Finish(ProgramSkillFrame frame);
     void Reveal(ProgramSkillFrame frame, IReadOnlyList<int> ids);
     bool BeginRevealChildren(long frameId);
-    void Gift(ProgramSkillFrame frame, int cardId, int target);
+    HappyWeiYanGainRequestSettlement Gift(ProgramSkillFrame frame, MouXiaoQiaoOlGift gift);
     void Recover(ProgramSkillFrame frame, int target);
     void LoseHp(ProgramSkillFrame frame, int target);
     bool BeginRecovery(long id);
@@ -194,10 +193,13 @@ internal sealed partial class MouXiaoQiaoOlRuntime(INativeProgramSlashRequests p
                 var gift = r.Gifts[r.Cursor]; var index = r.Cursor;
                 frames.ReplaceTop(f = f with { MouXiaoQiaoOl = r = r with { Cursor = index + 1, Before = facts.MovementSequence, After = facts.MovementSequence } });
                 if (!facts.Alive(gift.RecipientSeat) || facts.Location(gift.CardId) != gift.From) continue;
-                operations.Gift(f, gift.CardId, gift.RecipientSeat);
+                var settlement = operations.Gift(f, gift);
                 f = frames.ActiveProgram(id); r = f.MouXiaoQiaoOl!;
+                if (settlement.RetainedGains is [{ Plan.From: var from }] && from == gift.From)
+                    continue;
+                if (settlement.Movements is not [var movement] || movement.From != gift.From || movement.CardKind != gift.PrintedKind)
+                    throw new InvalidOperationException("Miluo lost its accepted original gift's native settlement.");
                 frames.ReplaceTop(f = f with { MouXiaoQiaoOl = r = r with { After = facts.MovementSequence }, PendingMovementContinuation = new(gift.RecipientSeat, 0, null) });
-                var movement = facts.Movements(r.Before, r.After).Single(m => m.CardId == gift.CardId && m.From == gift.From && m.Reason.Value == GiveReason);
                 events.AdvanceFact(new MouXiaoQiaoMiluoGiftEvent(f.Id, f.OwnerSeat, r.Round, index, gift.CardId, gift.PrintedKind, gift.RecipientSeat, movement.From, movement.To, movement.Sequence));
                 if (Drain(id)) return;
                 f = frames.ActiveProgram(id); r = f.MouXiaoQiaoOl!; frames.ReplaceTop(f = f with { PendingMovementContinuation = null });
