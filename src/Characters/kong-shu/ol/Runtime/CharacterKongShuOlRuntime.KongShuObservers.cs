@@ -6,10 +6,17 @@ internal sealed partial class CharacterKongShuOlRuntime
     internal bool IsKongShuPaidMovement(ProgramSkillFrame f, CardMovementRecord m)
     {
         var r = f.KongShu!;
-        if (!_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) || m.Sequence <= r.Before || m.Sequence > r.After)
+        if (!_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m))
             return false;
-        if (r.Stage is KongShuStage.BenefitDrawChildren or KongShuStage.RoundDrawChildren)
-            return m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) && m.Reason.Value == (r.Stage == KongShuStage.BenefitDrawChildren ? LeiluanDrawReason : FuchaoDrawReason) || m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle;
+        var reshuffle = m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle;
+        if (r.Stage == KongShuStage.RoundDrawChildren)
+            return CompletedFuchaoDraw(f, r) is { } draw && m.Sequence > draw.SequenceBefore && m.Sequence <= draw.SequenceAfter &&
+                (reshuffle || m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) &&
+                    m.Reason == FuchaoRoundDrawReason && draw.ActualDrawIds.Contains(m.CardId));
+        if (m.Sequence <= r.Before || m.Sequence > r.After)
+            return false;
+        if (r.Stage == KongShuStage.BenefitDrawChildren)
+            return reshuffle || m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(r.Payer) && m.Reason.Value == LeiluanDrawReason;
         var discard = r.Stage == KongShuStage.RoundDiscardChildren;
         if (r.Materials.Any(c => c.CardId == m.CardId && c.Kind == m.CardKind && c.From == m.From) && m.To == (discard ? _coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId).IsGeneralWeapon && m.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile : CardLocation.Hand(f.OwnerSeat)) && m.Reason.Value == (discard ? FuchaoDiscardReason : LeiluanGainReason) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<KongShuMaterialMovedEvent>().Any(e => e.FrameId == f.Id && e.Cursor == r.Cursor && e.CardId == m.CardId && e.From == m.From && e.To == m.To && e.Sequence == m.Sequence))
             return true;
@@ -23,6 +30,9 @@ internal sealed partial class CharacterKongShuOlRuntime
     {
         if (f.KongShu is not { Paid: true } r)
             return false;
+        if (r.Stage == KongShuStage.RoundDrawWaiting)
+            return child is NativeDrawAttemptFrame attempt && attempt.Context.RecipientSeat == r.Payer &&
+                attempt.Context.RequestedCount == 1 && NativeDrawProducerRuntime.MatchesOperationAttempt(f, attempt, FuchaoRoundDrawOperation, FuchaoRoundDrawReason);
         if (child is RecoveryReplacementFrame recovery)
             return IsKongShuRecoveryParent(f, recovery);
         if (child is HpChangedTriggerWindowFrame hp)

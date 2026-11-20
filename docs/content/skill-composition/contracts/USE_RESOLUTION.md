@@ -24,6 +24,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - Native completions with distinct semantics still include Boundary Liu Feng's next-target progression, God Xun Yu's Qizheng, and producers that return an exact ending entity or a fixed kind. Preserve these outcomes when migrating common completion. Delayed placement, producer-specific qualification and paid child returns have their own owners.
 - OL Yisuan recognizes native Trick cleanup from Processing to the discard pile, including Iron Chain's dedicated finish reason. The original use and the current discard entry of each material authorize the offer and the later claim.
+- Lianju attributes the physical material of a native response use to its actual user, including autonomous responses that pay with an authorized foreign hand card. The original recipient's next Ending reads its own turn's use records and the cards' current discard entries and printed colors.
 
 - Native card-use returns preserve the parent program's chosen inputs. Declare named use results on the original instruction and read their completed execution targets explicitly; do not rewrite parent selections or reconstruct primary returns through character adapters. Keep declaration, designated and executed targets distinct, and preserve real typed producer returns.
 

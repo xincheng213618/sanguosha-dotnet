@@ -10,7 +10,7 @@ public sealed partial record CardUseFrame
     public IReadOnlyList<LeiluanNativePayment>? LeiluanPayments
     { get => _leiluanPayments; init => _leiluanPayments = value is null ? null : Array.AsReadOnly(value.Select(p => p with { Materials = p.Materials, HandBefore = p.HandBefore, Movements = p.Movements }).ToArray()); }
 }
-public enum KongShuStage { BenefitDraw, BenefitDrawChildren, BenefitChooseTrick, BenefitGainChildren, ChainChildren, RoundDraw, RoundDrawChildren, RoundDiscard, RoundDiscardChildren }
+public enum KongShuStage { BenefitDraw, BenefitDrawChildren, BenefitChooseTrick, BenefitGainChildren, ChainChildren, RoundDraw, RoundDrawChildren, RoundDiscard, RoundDiscardChildren, RoundDrawWaiting }
 public sealed record KongShuEntity(int CardId, CardKind Kind, CardLocation From);
 public sealed record KongShuReceipt(CardConversionSource Source, string GameplayHash, SkillProgramEffectOp Op,
     long WindowId, int ActualTurn, int TurnOwner, int Round, KongShuStage Stage)

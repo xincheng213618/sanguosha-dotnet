@@ -6,6 +6,8 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterKongShuOlRuntime
 {
     internal const string LeiluanDrawReason = "skill-program.kong-shu.leiluan.draw", LeiluanGainReason = "skill-program.kong-shu.leiluan.gain", FuchaoDrawReason = "skill-program.kong-shu.fuchao.draw", FuchaoDiscardReason = "skill-program.kong-shu.fuchao.discard";
+    private const SkillProgramEffectOp FuchaoRoundDrawOperation = SkillProgramEffectOp.ResolveFuchaoRoundEndingDrawAndDiscard;
+    private static CardMoveReason FuchaoRoundDrawReason => new(FuchaoDrawReason);
     internal static CardConversionSource KongShuSource(ProgramSkillFrame f) => RuntimeSkills.RuntimeRules_kong_shu_ol_KongShu.KongShuSource(f);
     SkillProgramStepOutcome IKongShuHost.Resolve(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginKongShu(f, op);
     internal SkillProgramStepOutcome BeginKongShu(ProgramSkillFrame supplied, SkillProgramEffectOp op)
@@ -121,11 +123,13 @@ internal sealed partial class CharacterKongShuOlRuntime
         ContinueKongShu(f.Id);
     }
 
-    internal void IssueKongShuDraw(ProgramSkillFrame f, int payer, int count, KongShuStage stage)
+    private void IssueLeiluanDraw(ProgramSkillFrame f)
     {
+        var payer = f.OwnerSeat;
+        const int count = 2;
         var r = f.KongShu!with
         {
-            Stage = stage,
+            Stage = KongShuStage.BenefitDrawChildren,
             Payer = payer,
             Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
@@ -135,13 +139,36 @@ internal sealed partial class CharacterKongShuOlRuntime
             Selected = []
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { KongShu = r, PendingMovementContinuation = new(payer, 0, null) });
-        var reason = r.Op == SkillProgramEffectOp.ResolveLeiluanLastHandUseBenefit ? LeiluanDrawReason : FuchaoDrawReason;
-        _coreProgramLifecycleOperations.DrawProgramCards(f.Id, payer, count, null, null, SkillProgramCardSetVisibility.Private, new(reason));
+        _coreProgramLifecycleOperations.DrawProgramCards(f.Id, payer, count, null, null, SkillProgramCardSetVisibility.Private, new(LeiluanDrawReason));
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
         var after = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
-        var actual = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > r.Before && m.Sequence <= after && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(payer) && m.Reason.Value == reason);
+        var actual = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > r.Before && m.Sequence <= after && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(payer) && m.Reason.Value == LeiluanDrawReason);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { KongShu = f.KongShu!with { After = after, ActualDrawCount = actual } });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new KongShuDrawIssuedEvent(f.Id, r.Cursor, payer, count, actual, r.Before, after));
+    }
+
+    private static NativeDrawOutcome? CompletedFuchaoDraw(ProgramSkillFrame frame, KongShuReceipt receipt) =>
+        receipt.Op == FuchaoRoundDrawOperation && receipt.Cursor >= 0 && receipt.Cursor < receipt.DrawRecipients.Count &&
+        receipt.DrawRecipients[receipt.Cursor] == receipt.Payer &&
+        NativeDrawProducerRuntime.CompletedOperationDraw(frame, frame.InstructionIndex, FuchaoRoundDrawOperation, FuchaoRoundDrawReason)
+            is { RequestedCount: 1 } draw && draw.RecipientSeat == receipt.Payer ? draw : null;
+
+    [ProgramNativeDrawReturn(FuchaoRoundDrawOperation)]
+    internal void ReturnFuchaoDraw(ProgramSkillFrame f, NativeDrawOutcome outcome)
+    {
+        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+        if (f.KongShu is not { Stage: KongShuStage.RoundDrawWaiting } r || f.NativeDraw is not null ||
+            CompletedFuchaoDraw(f, r) != outcome || outcome.SequenceBefore < 0 ||
+            outcome.SequenceAfter < outcome.SequenceBefore || outcome.SequenceAfter != _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence ||
+            outcome.ActualDrawIds.Count > 1 || outcome.Replacement is not null && outcome.ActualDrawIds.Count != 0)
+            throw new InvalidOperationException("Fuchao requires the exact native Draw1 return for its frozen recipient.");
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { KongShu = r with { Stage = KongShuStage.RoundDrawChildren } });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDrawCompletedEvent(
+            f.Id, f.InstructionIndex, r.Payer, outcome.RequestedCount, outcome.ActualDrawIds.Count));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new KongShuDrawIssuedEvent(
+            f.Id, r.Cursor, r.Payer, outcome.RequestedCount, outcome.ActualDrawIds.Count, outcome.SequenceBefore, outcome.SequenceAfter));
+        ContinueKongShu(f.Id);
     }
 
     internal void IssueKongShuMovement(ProgramSkillFrame f, IReadOnlyList<int> ids, bool discard)
@@ -233,7 +260,7 @@ internal sealed partial class CharacterKongShuOlRuntime
                 return;
             }
 
-            IssueKongShuDraw(f, f.OwnerSeat, 2, KongShuStage.BenefitDrawChildren);
+            IssueLeiluanDraw(f);
             ContinueKongShu(id);
             return;
         }
@@ -257,8 +284,13 @@ internal sealed partial class CharacterKongShuOlRuntime
 
             if (r.Cursor < r.DrawRecipients.Count)
             {
-                IssueKongShuDraw(f, r.DrawRecipients[r.Cursor], 1, KongShuStage.RoundDrawChildren);
-                ContinueKongShu(id);
+                var payer = r.DrawRecipients[r.Cursor];
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+                {
+                    KongShu = r with { Stage = KongShuStage.RoundDrawWaiting, Payer = payer },
+                    PendingMovementContinuation = new(payer, 0, null)
+                });
+                _programOperationDraws.BeginOperationProgramDraw(f, payer, 1, FuchaoRoundDrawReason);
                 return;
             }
 

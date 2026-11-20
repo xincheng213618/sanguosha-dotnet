@@ -32,9 +32,18 @@ internal sealed partial class CharacterLiWanOlRuntime
         if (fact is not CardActionAcceptedEvent { Action.Type: CardActionType.Response } accepted)
             return;
         var action = accepted.Action;
-        if (action.ActorSeat != action.ProviderSeat || action.ResponderSeat != action.ActorSeat || action.RequesterSeat is not null || !(action.EffectiveKind == CardKind.Nullification || action.EffectiveKind == CardKind.Dodge && _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(_coreMatchParticipantsPlayersAccess._players[action.ActorSeat], action.EffectiveKind)))
-            return;
+        var continuation = action.EffectiveKind switch
+        {
+            CardKind.Nullification => ProgramCardContinuation.NullificationResponse,
+            CardKind.Dodge => ProgramCardContinuation.Dodge,
+            _ => (ProgramCardContinuation?)null
+        };
         // The same native predicate distinguishes a used Slash-defense Dodge from an AOE played-out Dodge.
+        if (continuation is not { } responseUse || !_coreResponseUseCompletionOperations.IsCompletedResponseUse(action, responseUse) ||
+            responseUse == ProgramCardContinuation.Dodge && !_coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(
+                _coreMatchParticipantsPlayersAccess._players[action.ActorSeat], action.EffectiveKind))
+            return;
+
         var parent = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault(u => u.Action?.ActionId == action.ParentActionId) ?? (_coreNativeCardContinuationCursorsOperations.ActiveNullificationWindow is { DelayedReturn: not null } n ? _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault(u => u.Id == n.ParentFrameId) : null);
         foreach (var material in action.PhysicalCards)
             RecordLianjuEntityUse(action.ActorSeat, action.ActionId, parent?.Id ?? 0, material.CardId);

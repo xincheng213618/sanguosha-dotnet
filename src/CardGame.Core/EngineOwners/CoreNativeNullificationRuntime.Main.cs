@@ -228,8 +228,10 @@ internal sealed partial class CoreNativeNullificationRuntime
         var completedResponseUseSuit = _coreResponseUseCompletionOperations.FreezeCompletedResponseUseSuit(responder, [card], CardKind.Nullification);
         var responsePaymentBefore = _coreCardMovementJournalMovementSequenceAccess._movementSequence;
         _corePhysicalMovementFacadesOperations.MoveCard(card, responseFrom, CardLocation.Processing, CardMoveReasons.Nullification, disclosure: CardMovementDisclosure.FaceUp);
+        CardMovementRecord? finishedMaterial = null;
         if (!_characterMiHengLeOperations.IsSiruiOutsideResponseMaterial(pending.Id, card.Id) && !_coreWushuangShopCardsOperations.IsWushuangShopDestroyedNullificationPayment2(pending.Id, responder.Seat, new(card.Id, card.Kind, responseFrom, responseCostIsRed), responsePaymentBefore))
-            _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.NullificationFinished);
+            _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.NullificationFinished,
+                beforeFact: movement => finishedMaterial = movement);
         pending = (NullificationWindowFrame)_resolutionStackOperations._resolutionStack.Single(frame => frame.Id == pending.Id);
         pending = _counterspellResponses.Prepare(pending, responder.Seat, card.Id);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardRespondedEvent(card.Id, responder.Seat, pending.SourceSeat, CardKind.Nullification));
@@ -240,6 +242,8 @@ internal sealed partial class CoreNativeNullificationRuntime
         _characterMiHengLeOperations.BindSiruiResponseAction(pending, responseAction);
         pending = (NullificationWindowFrame)_resolutionStackOperations._resolutionStack.Single(f => f.Id == pending.Id);
         pending = _counterspellResponses.Bind(pending.Id, responseAction);
+        if (finishedMaterial is { } discarded)
+            _coreNativeUsedDiscardOriginsOperations.Value.CaptureAcceptedCounterspellDiscard(pending, discarded);
         _coreTieredRoundZeroResponsesOperations.TryIssueTieredRoundResponse(pending, responseAction);
         _coreActualPlayPhaseCardUsesOperations.RecordActualPlayPhaseUse(responseAction);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardActionAcceptedEvent(responseAction));

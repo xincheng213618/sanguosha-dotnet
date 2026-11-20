@@ -21,7 +21,6 @@ internal sealed partial class CharacterKongShuOlEntries
     internal bool IsKongShuRecoveryParent(ProgramSkillFrame f, RecoveryReplacementFrame recovery) => _resolve().IsKongShuRecoveryParent(f, recovery);
     internal bool IsLeiluanSelection(ProgramMultiCardViewAsSelection selection) => _resolve().IsLeiluanSelection(selection);
     internal bool IsLeiluanSource(CardConversionSource? source) => _resolve().IsLeiluanSource(source);
-    internal void IssueKongShuDraw(ProgramSkillFrame f, int payer, int count, KongShuStage stage) => _resolve().IssueKongShuDraw(f, payer, count, stage);
     internal void IssueKongShuMovement(ProgramSkillFrame f, IReadOnlyList<int> ids, bool discard) => _resolve().IssueKongShuMovement(f, ids, discard);
     internal LeiluanNativePayment? IssuedLeiluanPayment(CardActionContext action) => _resolve().IssuedLeiluanPayment(action);
     internal PromptChoice KongShuAi(PendingDecision p, ProgramSkillFrame f) => _resolve().KongShuAi(p, f);
