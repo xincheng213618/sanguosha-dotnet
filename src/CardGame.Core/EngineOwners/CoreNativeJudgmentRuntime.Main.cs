@@ -418,7 +418,7 @@ internal sealed partial class CoreNativeJudgmentRuntime
                 _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [observed], visibility,
                     [_cardZonesOperations._cardZones.GetLocation(observed)], pending.Suit, observedJudgmentId: pending.Id);
             else
-                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [], visibility, []);
+                _coreProgramLifecycleOperations.SetProgramCardSet(parent.Id, bind, [], visibility, [], observedJudgmentId: pending.Id);
             _coreRuntimeOperations.AdvanceRuntimeProgram(parent.Id);
             return;
         }

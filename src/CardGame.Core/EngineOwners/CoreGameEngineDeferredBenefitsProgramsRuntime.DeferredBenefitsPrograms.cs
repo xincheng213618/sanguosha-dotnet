@@ -78,6 +78,9 @@ internal sealed partial class CoreGameEngineDeferredBenefitsProgramsRuntime
     internal void ResolveProgramJudgmentColorBenefit(ProgramSkillFrame frame, int targetSeat, string sourceBind, int recovery)
     {
         var binding = _coreProgramLifecycleOperations.GetProgramCardSet(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), sourceBind);
+        if (binding.IsEmptyJudgmentResult)
+            return;
+
         var suit = binding.FrozenRevealedSuit ?? throw new InvalidOperationException("A judgment benefit requires its final frozen suit.");
         if (suit is Suit.Heart or Suit.Diamond)
             _kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().Recover(frame.Id, frame.OwnerSeat, targetSeat, recovery, null, null);

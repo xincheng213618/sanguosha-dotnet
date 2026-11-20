@@ -175,6 +175,8 @@ public sealed record ProgramSkillCardSetBinding(
     /// <summary>The native judgment that supplied a result without handing off its physical card.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? ObservedJudgmentId { get; init; }
+    internal bool IsEmptyJudgmentResult => ObservedJudgmentId is not null && IsReadOnlySnapshot &&
+        CardIds.Count == 0 && SourceLocations.Count == 0 && FrozenRevealedSuit is null;
     private readonly IReadOnlyList<long?>? _sourceEntrySequences;
     /// <summary>The original physical residency, aligned with the bound source locations.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

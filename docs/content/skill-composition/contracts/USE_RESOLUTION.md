@@ -30,6 +30,7 @@ Required when changing these mechanisms or their consumers. See the
 - Native execution targets are ordered occurrences on their owning frame and may repeat a seat. Mutate the actual cursor slot at one shared boundary; keep declaration/designated targets distinct from live execution targets. Shared continuations consume their original typed return and cursor facts, not character target-tail whitelists or private redirect ledgers. Completion trusts accepted native mutations instead of replaying character proof histories; public notifications are not internal execution proofs.
 
 - Bingzhong's committed additional targets get their target-designation candidates from the same original use. The native target window returns to that use after settling the newly eligible observers.
+- Before offering Yiju, read the original live use and check that its only designated seat is still the skill owner. The accepted owned-card selection follows its original payment and movement path.
 
 - Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
 

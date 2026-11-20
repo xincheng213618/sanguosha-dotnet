@@ -10,6 +10,19 @@ internal sealed partial class CharacterZhangHuanAnniversaryRuntime
     [ProgramTargetWindow(ProgramTargetWindowStage.ImplicitSelfDrawTwo, 46300)]
     [ProgramTargetWindow(ProgramTargetWindowStage.NormalizeImplicitDrawTwo, 46300)]
     internal bool ZhangHuanTargetWindows(ProgramTargetCardWindowQuery q) => _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && _coreNationalSkillsOperations.GetSkillBindingShard(p).GetInstanceTriggers(SkillProgramTriggerWindow.CardUseTargetsFinalized).Any(b => b.SkillId == AnniversaryZhangHuanComposition.Yiju));
+
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 46300, SkillProgramEffectOp.SelectAndMoveOwnedCard)]
+    internal bool CanOfferZhangHuanYiju(ProgramTriggerLegalityContext q)
+    {
+        if (q.SkillId != AnniversaryZhangHuanComposition.Yiju)
+            return true;
+
+        return q.WindowContext is { Window: SkillProgramTriggerWindow.CardUseTargetsFinalized, CardUse: { } original } &&
+            _coreCardUseLifecycleOperations.LifecycleCardUse(original.ParentCardUseFrameId)?.Action is { Type: CardActionType.Use } action &&
+            action.ActionId == original.CardActionId && action.ActorSeat != q.OwnerSeat &&
+            action.EffectiveDesignatedTargetSeats.Distinct().SequenceEqual([q.OwnerSeat]);
+    }
+
     SkillProgramStepOutcome IAnniversaryZhangHuanHost.Begin(ProgramSkillFrame f) => BeginZhangHuan(f);
     internal IReadOnlyList<AnniversaryZhangHuanDiscard> ZhangHuanDiscards()
     {

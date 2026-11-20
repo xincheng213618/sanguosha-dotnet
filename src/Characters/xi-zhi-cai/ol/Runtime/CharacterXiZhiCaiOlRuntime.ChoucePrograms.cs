@@ -48,9 +48,9 @@ internal sealed partial class CharacterXiZhiCaiOlRuntime
         if (p.FrozenSuit is null)
         {
             var result = f.CardSetBindings.SingleOrDefault(binding => binding.Name == p.Receipt.ResultBind);
-            if (f.InstructionIndex != p.Receipt.StartInstructionIndex + 1 || result is not
-                { Visibility: SkillProgramCardSetVisibility.Public, CardIds.Count: 0, SourceLocations.Count: 0,
-                    FrozenRevealedSuit: null, ObservedJudgmentId: null })
+            if (f.InstructionIndex != p.Receipt.StartInstructionIndex + 1 ||
+                result is not { Visibility: SkillProgramCardSetVisibility.Public, IsEmptyJudgmentResult: true } ||
+                result.ObservedJudgmentId != p.Receipt.JudgmentFrameId)
                 throw new InvalidOperationException("Chouce requires its frozen real final judgment.");
 
             FinishChouce(f);

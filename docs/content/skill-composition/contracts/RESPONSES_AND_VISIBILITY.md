@@ -31,7 +31,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - The ordinary program result binding, repeated judgment, and suit collection use the finalized suit after the judgment observers return. A later change to suit conversion cannot change the completed result. Each caller still owns the physical card transfers and cleanup at its existing boundary.
 
-- A plain judgment binds a movable card only when the native return transferred it to Processing. When a judgment observer already claimed the card, the original program frame keeps a read-only binding for the completed result. Filters and subsets preserve the judgment source. The skill can still read the result, while the claimant keeps the physical card.
+- A plain judgment binds a movable card only when the native return transferred it to Processing. When a judgment observer already claimed the card, the original program frame keeps a read-only binding for the completed result and the claimant keeps the physical card. An exhausted judgment binds an empty read-only result with the original judgment ID. A color benefit skips that result and returns to its caller. Filters and subsets preserve the judgment source.
 
 - The native judgment return obtains the active program by the original judgment's parent ID. Lueming, suit payments, repeated judgments and declared outcomes receive that same frame. Recording an outcome checks that the frame remains active before binding the value or cleanup entity. Lueming's admission and continuation checks in `ProgramJudgmentRuntime` and its return in `CoreNativeJudgmentRuntime` still route through Zhang Ji explicitly.
 

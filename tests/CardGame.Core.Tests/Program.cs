@@ -91,6 +91,9 @@ var tests = new (string Name, Action Body)[]
 {
     ("Death interactions: self Fire Attack chain removes a dead source and preserves only the qualified Xianfu echo cold", DeathInteractionChecks.FireAttackChainLosesDeadSourceAndPreservesOnlyQualifiedXianfuCold),
     ("OL Xi Zhi Cai Chouce: exhausted judgment returns original damage and Slash cold", OlXiZhiCaiChouceJudgmentChecks.ExhaustedJudgmentReturnsOriginalDamageAndSlashCold),
+    ("Classic Cao Rui Huituo: empty native judgment returns the original Slash cold", ClassicCaoRuiHuituoJudgmentChecks.EmptyJudgmentHasNoBenefitAndReturnsOriginalSlashCold),
+    ("Anniversary Zhang Huan Yiju: only the current sole Duel target pays cold", AnniversaryZhangHuanYijuTargetChecks.YijuTaxesOnlyTheCurrentSoleDuelTargetCold),
+    ("OL Yan Jun Guanchao: rankless actual use breaks the original Play pattern cold", OlYanJunGuanchaoRankChecks.RanklessUseBreaksOriginalPlayPatternCold),
     ("OL Cao Song Yizheng: paid first support does not charge second donor for dead target cold", OlCaoSongYizhengTargetDeathChecks.FirstPaidSupportReturnsWithoutChargingForDeadTargetCold),
     ("OL Zhang Yi Kangrui: paid draw does not offer recovery to the dead recipient cold", OlZhangYiKangruiRecipientDeathChecks.PaidDrawDoesNotOfferRecoveryToTheDeadRecipientCold),
     ("OL Tang Ji Jielie: paid health loss keeps original suit gift after suppression cold", OlTangJiJieliePaidGiftChecks.PaidHealthLossKeepsOriginalSuitGiftAfterSuppressionCold),

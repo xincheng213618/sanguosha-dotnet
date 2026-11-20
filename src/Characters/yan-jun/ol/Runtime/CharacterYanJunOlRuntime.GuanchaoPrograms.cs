@@ -38,11 +38,19 @@ internal sealed partial class CharacterYanJunOlRuntime
                 continue;
             if ((action.Type != CardActionType.Use && responseUses?.Contains(action.ActionId) != true) || action.ActorSeat != ownerSeat || !seen.Add(action.ActionId) || action.ActionId == currentActionId)
                 continue;
-            var rank = action.EffectiveRank ?? (action.PhysicalCards.Count == 1 ? _coreAdvancedLifecycleOperations.GetAdvancedCard(action.PhysicalCards[0].CardId).Rank : (int? )null);
-            ranks.Add(includeResponseUses && rank is <= 0 ? null : rank);
+            ranks.Add(GuanchaoEffectiveRank(action));
         }
 
         return ranks;
+    }
+
+    private int? GuanchaoEffectiveRank(CardActionContext action)
+    {
+        var rank = action.EffectiveRank ?? (action.PhysicalCards is [var physical]
+            ? _coreAdvancedLifecycleOperations.GetAdvancedCard(physical.CardId).Rank
+            : (int?)null);
+        // Native virtual uses may encode an absent rank as zero.
+        return rank is > 0 ? rank : null;
     }
 
     internal static bool MatchesGuanchaoPattern(IReadOnlyList<int?> ranks, bool ascending) => RuntimeSkills.RuntimeRules_yan_jun_ol_Guanchao_Programs.MatchesGuanchaoPattern(ranks, ascending);
@@ -101,9 +109,7 @@ internal sealed partial class CharacterYanJunOlRuntime
         var action = _resolutionStackOperations._resolutionStack.OfType<ProgramCardTriggerWindowFrame>().LastOrDefault()?.Action ?? _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault(item => item.Action?.ActionId == context?.CardActionId)?.Action;
         if (action is null || action.ActorSeat != owner.Seat)
             return SkillProgramStepOutcome.Continue;
-        var currentRank = action.EffectiveRank ?? (action.PhysicalCards.Count == 1 ? _coreAdvancedLifecycleOperations.GetAdvancedCard(action.PhysicalCards[0].CardId).Rank : (int? )null);
-        if (ownTurnLedger && currentRank is <= 0)
-            currentRank = null;
+        var currentRank = GuanchaoEffectiveRank(action);
         var ranks = GuanchaoPhaseUseRanks(owner.Seat, pattern.Value.PhaseEventIndex, action.ActionId, ownTurnLedger).Append(currentRank).ToArray();
         var drew = MatchesGuanchaoPattern(ranks, pattern.Value.Ascending);
         if (drew)
