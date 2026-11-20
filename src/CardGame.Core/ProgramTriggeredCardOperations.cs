@@ -90,6 +90,7 @@ internal sealed class GrantPlayPhaseColorRestrictionProgramOperationDescriptor :
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.GrantPlayPhaseColorRestriction;
     public override ProgramContextCapability RequiredCapabilities => ProgramContextCapability.PhaseOwner;
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualPlayPhase);
     public override ISkillProgramEffectHandler Handler { get; } = new GrantPlayPhaseColorRestrictionProgramHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GrantTurnHandColorRestriction, static (_, _) => { });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)

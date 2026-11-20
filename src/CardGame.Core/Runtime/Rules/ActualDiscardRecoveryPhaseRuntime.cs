@@ -13,6 +13,7 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
     : IActualDiscardRecoveryPhaseQueries, IActualDiscardRecoveryPhaseOperations
 {
     private bool Tracks => demand.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase);
+    private bool TracksPlay => Tracks || demand.RequiresFact(ProgramTrackedFact.ActualPlayPhase);
 
     public ActualDiscardRecoveryPhaseKey? Current()
     {
@@ -27,7 +28,8 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
 
     private ActualDiscardRecoveryPhaseKey? Read()
     {
-        if (!Tracks || turn.TurnNumber < 1 || phase.Phase is TurnPhase.NotStarted or TurnPhase.Finished) return null;
+        if (turn.TurnNumber < 1 || phase.Phase is TurnPhase.NotStarted or TurnPhase.Finished ||
+            !(phase.Phase == TurnPhase.Play ? TracksPlay : Tracks)) return null;
         // Pending facts follow committed facts. The journal owner searches that
         // exact order in reverse without materializing a complete snapshot.
         var current = journal.LastMatching(e => e is ActualDiscardRecoveryPhaseStartedEvent or
@@ -43,7 +45,8 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
 
     public void Start(ActualDiscardRecoveryPhaseKind kind, int actor)
     {
-        if (!Tracks || turn.TurnNumber < 1 || facts.Winner != Winner.None || !participants.IsAlive(actor)) return;
+        if (!(kind == ActualDiscardRecoveryPhaseKind.Play ? TracksPlay : Tracks) ||
+            turn.TurnNumber < 1 || facts.Winner != Winner.None || !participants.IsAlive(actor)) return;
         var token = history.Read<ActualDiscardRecoveryPhaseStartedEvent>()
             .Select(e => e.Phase.Token).DefaultIfEmpty().Max() + 1;
         events.AdvanceFact(new ActualDiscardRecoveryPhaseStartedEvent(new(token, turn.TurnNumber,
@@ -73,7 +76,7 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
 
     public void Clear()
     {
-        if (Tracks && Current() is not null)
+        if (Current() is not null)
             events.AdvanceFact(new ActualDiscardRecoveryPhaseClearedEvent(turn.TurnNumber));
     }
 

@@ -59,10 +59,20 @@ internal sealed partial class CharacterZhangYiOlRuntime
         return SkillProgramStepOutcome.AwaitChild;
     }
 
+    private bool CanChooseKangrui(ProgramSkillFrame f, ZhangYiReceipt r) =>
+        _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive &&
+        _coreMatchParticipantsPlayersAccess._players[r.RecipientSeat].IsAlive;
+
     internal IReadOnlyList<PromptChoice> ZhangYiChoices(ProgramSkillFrame f) => Array.AsReadOnly(new[] { "recover", "damage" }.Select(branch => new PromptChoice(new($"zhang-yi.{(f.Id)}.{(branch)}"), branch == "recover" ? "令其回复1点体力" : "令其本回合下次造成的伤害+1", [], [f.ZhangYi!.RecipientSeat], new Dictionary<string, string> { ["program-action"] = "zhang-yi-kangrui", ["branch"] = branch })).ToArray());
     internal void PublishZhangYi(ProgramSkillFrame f)
     {
         var r = f.ZhangYi!;
+        if (!CanChooseKangrui(f, r))
+        {
+            FinishZhangYi(f);
+            return;
+        }
+
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Step = ResolutionFrameStep.AwaitingResponse });
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, "亢锐：请选择对本次受伤角色的效果。", [], [r.RecipientSeat], f.OwnerSeat)
@@ -82,9 +92,15 @@ internal sealed partial class CharacterZhangYiOlRuntime
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ZhangYi: { Stage: ZhangYiStage.KangruiChoice } r } f || _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat != f.OwnerSeat || !CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([choice], ZhangYiChoices(f).Where(c => c.Id == choice.Id).ToArray()))
             throw new InvalidOperationException("Kangrui lost its paid draw, frozen injured actor or exact choice.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
+        if (!CanChooseKangrui(f, r))
+        {
+            FinishZhangYi(f);
+            return;
+        }
+
         var branch = choice.Parameters["branch"];
         var recipient = _coreMatchParticipantsPlayersAccess._players[r.RecipientSeat];
-        var recovery = branch == "recover" && recipient.IsAlive && recipient.HasHpValue ? Math.Min(1, Math.Max(0, recipient.MaxHp - recipient.Hp)) : 0;
+        var recovery = branch == "recover" && recipient.HasHpValue ? Math.Min(1, Math.Max(0, recipient.MaxHp - recipient.Hp)) : 0;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Step = ResolutionFrameStep.ResolvingEffect, ZhangYi = r with { Choice = branch, RecoveryRequested = recovery, Stage = ZhangYiStage.KangruiRecovery } });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangYiKangruiChoiceEvent(f.Id, r.Source, r.RecipientSeat, r.ActualTurnNumber, branch, recovery));
         if (recovery > 0)
@@ -161,7 +177,8 @@ internal sealed partial class CharacterZhangYiOlRuntime
 
             if (r.Stage == ZhangYiStage.KangruiRecovery)
             {
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangYiKangruiArmedEvent(f.Id, r.Source, r.RecipientSeat, r.ActualTurnNumber, r.Choice == "damage"));
+                if (_coreMatchParticipantsPlayersAccess._players[r.RecipientSeat].IsAlive)
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangYiKangruiArmedEvent(f.Id, r.Source, r.RecipientSeat, r.ActualTurnNumber, r.Choice == "damage"));
                 FinishZhangYi(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
                 return;
             }

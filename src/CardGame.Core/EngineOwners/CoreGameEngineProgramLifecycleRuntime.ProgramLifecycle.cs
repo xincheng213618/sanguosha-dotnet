@@ -37,7 +37,7 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
         if (_coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Play, ActualPhaseEndContinuation.Play))
             return;
         _corePlayPhaseSkillGrantsOperations.CloseCurrentPlayPhaseSkillGrants("play-phase-ended");
-        _coreGameEngineProgramPhaseColorRestrictionsProgramPhaseColorRestrictionsAccess._programPhaseColorRestrictions.Clear();
+        _corePhaseColorRestrictionsOperations.CloseCurrentPlayPhaseColorRestrictions();
         _coreStrategicProgramsOperations.ResetPlayPhaseProgramStates(_coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat);
         if (_characterLuBuOlMagicOperations.TryFinishMoLuBuOpeningPlay())
             return;

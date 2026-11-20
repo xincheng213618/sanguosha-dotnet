@@ -90,6 +90,7 @@ if (unknownArguments.Length > 0)
 var tests = new (string Name, Action Body)[]
 {
     ("Death interactions: self Fire Attack chain removes a dead source and preserves only the qualified Xianfu echo cold", DeathInteractionChecks.FireAttackChainLosesDeadSourceAndPreservesOnlyQualifiedXianfuCold),
+    ("OL Zhang Yi Kangrui: paid draw does not offer recovery to the dead recipient cold", OlZhangYiKangruiRecipientDeathChecks.PaidDrawDoesNotOfferRecoveryToTheDeadRecipientCold),
     ("mobile pursuit and gold state", MobilePursuitChecks.Run),
     ("Mobile Shi Chang Shi: private opening and all five pair appearances replay", MobileShiChangShiChecks.OpeningAndRestReturnPreserveAttendantReserve),
     ("Mobile Shi Chang Shi: credited rest resets Hengye and resumes the original Play cold", MobileShiChangShiChecks.CreditedRestDeathResetsHengyeAndReturnsToOriginalPlay),
@@ -219,6 +220,7 @@ var tests = new (string Name, Action Body)[]
     ("OL Du Fu Ren Shunshi: paid off-turn gift funds the first unskipped Draw cold", OlDuFuRenShunshiDrawBoundaryChecks.OffTurnGiftFundsFirstUnskippedDrawCold),
     ("OL Zhang Shi Ping Hongji: foreign promise returns through second native Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughSecondNativeDrawCold),
     ("OL Zhang Shi Ping Hongji: foreign promise returns through light Draw cold", OlZhangShiPingHongjiNativeDrawChecks.ForeignPromiseReturnsThroughLightDrawCold),
+    ("Classic Sidi: original Play restriction expires in Hongji's extra Play cold", ClassicSidiActualPlayChecks.SidiEndsWithOriginalPlayBeforeHongjiPlayCold),
     ("Mobile Shen Zhuge Liang Qixing: initial and both actual Draw ends exchange original stars cold", MobileShenZhugeLiangQixingDrawEndChecks.InitialAndBothActualDrawEndsExchangeOriginalStarsCold),
     ("OL Zhang Ji Lueming: Zhenyi effective rank returns to original Lueming cold", ZhangJiChecks.ZhenyiEffectiveRankReturnsToOriginalLuemingCold),
     ("Shi Chen Zhi: paid HE extra turn lease and dying recovery cold", ShiChenZhiChecks.ExtraTurnDiscardChildrenDyingRecoveryAndSameRoundLimitCold),
@@ -931,6 +933,7 @@ var tests = new (string Name, Action Body)[]
     ("Anniversary Saowei: cannot obtain a later discard of delivered Slash cold", AnniversaryQiaoRuiSaoweiDiscardEntryChecks.SaoweiCannotObtainANewerDiscardOfAnAlreadyDeliveredSlashCold),
     ("Classic Funan: gifts the directly answered counterspell entry cold", ClassicFunanRespondedCounterspellChecks.FunanGiftsOnlyTheDirectlyAnsweredCounterspellEntryCold),
     ("Classic Funan: Gujing redirected original gain has no responder restriction cold", ClassicFunanRedirectedGainChecks.GujingRedirectDoesNotRestrictDodgeSeatCold),
+    ("OL Sima Zhou Caiwang: Najiang obtain retains original Gujing equipment cold", OlSimaZhouCaiwangRetainedGainChecks.NajiangCaiwangRetainsOriginalGujingEquipmentCold),
     ("Mobile Boundary Sidi: first native Shensu Slash consumes private forecast cold", MobileBoundarySidiShensuChecks.SidiConsumesFirstActualShensuSlashCold),
     ("Classic Juxiang: skips the actual Barbarian user and reaches the next claimant cold", ClassicJuxiangOriginalBarbarianChecks.JuxiangSkipsTheActualUserAndReachesTheEligibleClaimantCold),
     ("Classic Jili: original attack range before equipment installation cold", ClassicShaMoKeJiliEquipmentTimingChecks.JiliUsesTheOriginalAttackRangeBeforeInstallingEquipmentCold),

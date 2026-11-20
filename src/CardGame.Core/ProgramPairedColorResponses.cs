@@ -16,7 +16,15 @@ public sealed record ProgramPairedColorDispositionReceipt(int InstructionIndex, 
     string GameplayHash, string StateId, PairedColorResponseLinkedEvent Pair, int CounterpartSeat,
     bool Obtain, PairedColorDispositionStage Stage = PairedColorDispositionStage.ChoosingCard,
     int? PaidCardId = null, CardKind? PaidKind = null, CardLocation? PaidFrom = null,
-    bool PaidGeneralWeapon = false, long SequenceBefore = 0, long SequenceAfter = 0, long? BatchId = null);
+    bool PaidGeneralWeapon = false, long SequenceBefore = 0, long SequenceAfter = 0, long? BatchId = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardLocation? RequestedTo { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardMovementRecord? PaidMovement { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RetainedGainOrdinal { get; init; }
+}
 
 public sealed partial record ProgramSkillFrame
 {

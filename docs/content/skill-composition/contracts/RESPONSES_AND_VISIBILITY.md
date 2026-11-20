@@ -37,6 +37,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - A response exchange reads the accepted response's public entries on its native parent. A direct claim checks those entries before offering and acquiring the materials. When the exchange gives the original card first, it freezes the response entries before delivery and rechecks them after the delivery's children return. Loss of a response entry leaves the earlier delivery and its restriction effective.
 
+- Caiwang's paired-color disposition settles the card selected for the original response pair. Najiang can turn the discard into an obtain request. An actual redirected gain carries its real destination and movement child. Gujing can retain the entity in its original hand, which settles the request without a physical movement or hand-gain window.
+
 - A response exchange records the movements that actually reached the named recipient from its movement callback. Turn restrictions and acquired-card rewards read those deliveries. A redirected entity keeps its actual disposition on the original native use, and the nominal recipient receives no restriction for that entity.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.

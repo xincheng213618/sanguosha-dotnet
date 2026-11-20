@@ -152,24 +152,73 @@ internal sealed partial class CoreGameEnginePairedColorResponsesRuntime
         var card = pool[slot];
         var to = _coreEphemeralCardMaterialsOperations.NormalizeEphemeralCardDestination(card, from, zone == CardZoneKind.Equipment && card.IsGeneralWeapon ? CardLocation.OutsideGame : r.Obtain ? CardLocation.Hand(f.OwnerSeat) : CardLocation.DiscardPile);
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PairedColorDisposition = r with { Stage = PairedColorDispositionStage.MovementChildren, PaidCardId = card.Id, PaidKind = card.Kind, PaidFrom = from, PaidGeneralWeapon = card.IsGeneralWeapon, SequenceBefore = PairedColorSequence, SequenceAfter = PairedColorSequence }, PendingMovementContinuation = new(r.CounterpartSeat, 0, null) });
+        var before = PairedColorSequence;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+        {
+            PairedColorDisposition = r with
+            {
+                Stage = PairedColorDispositionStage.MovementChildren,
+                PaidCardId = card.Id,
+                PaidKind = card.Kind,
+                PaidFrom = from,
+                PaidGeneralWeapon = card.IsGeneralWeapon,
+                RequestedTo = to,
+                SequenceBefore = before,
+                SequenceAfter = before
+            },
+            PendingMovementContinuation = new(r.CounterpartSeat, 0, null)
+        });
         foreach (var player in _coreMatchParticipantsPlayersAccess._players)
             _observedSkillGrantRevisionsOperations._observedSkillGrantRevisions.TryAdd(player.Seat, player.SkillGrants.GrantRevision);
-        var logicalDiscard = r.Obtain ? null : _coreNativeLogicalDiscardsOperations.CaptureNativeLogicalDiscardInvocation(f.OwnerSeat, f.OwnerSeat, [card.Id], new(PairedColorDiscardReason), f.Id);
-        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], to, new(r.Obtain ? PairedColorObtainReason : PairedColorDiscardReason), (batch, records) =>
+        if (r.Obtain)
         {
-            if (!r.Obtain)
-                foreach (var movement in records)
-                    _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id);
-            if (records is not [var paid] || paid.CardId != card.Id || paid.CardKind != card.Kind || paid.From != from || paid.To != to)
-                throw new InvalidOperationException("Paired-color disposition changed its original real card payment.");
-            var current = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-            var receipt = current.PairedColorDisposition!;
-            _coreRuntimeOperations.ReplaceRuntimeTop(current with { PairedColorDisposition = receipt with { SequenceAfter = paid.Sequence, BatchId = batch } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PairedColorDispositionPaidEvent(f.Id, card.Id, card.Kind, from, to, card.IsGeneralWeapon, receipt.SequenceBefore, paid.Sequence, batch));
-        });
-        _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(logicalDiscard);
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], to, new(PairedColorObtainReason),
+                afterRequestSettled: settlement => RecordPairedColorObtain(f.Id, card.Id, to, before, settlement));
+        }
+        else
+        {
+            var reason = new CardMoveReason(PairedColorDiscardReason);
+            var logicalDiscard = _coreNativeLogicalDiscardsOperations.CaptureNativeLogicalDiscardInvocation(f.OwnerSeat, f.OwnerSeat, [card.Id], reason, f.Id);
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], to, reason, (batch, records) =>
+            {
+                if (records is not [var paid] || paid.To != to)
+                    throw new InvalidOperationException("Paired-color discard changed its original real card payment.");
+                _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(paid, f.OwnerSeat, f.Id);
+                RecordPairedColorMovement(f.Id, batch, paid);
+            });
+            _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(logicalDiscard);
+        }
         _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
+    }
+
+    private void RecordPairedColorObtain(long frameId, int cardId, CardLocation requestedTo, long before, HappyWeiYanGainRequestSettlement settlement)
+    {
+        _gainDestinations.ValidateHappyWeiYanGainRequestSettlement(settlement, frameId, [cardId], requestedTo, before);
+        if (settlement.MovementBatchId is { } batch && settlement.Movements is [var moved])
+        {
+            RecordPairedColorMovement(frameId, batch, moved);
+            return;
+        }
+
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frameId);
+        var receipt = frame.PairedColorDisposition!;
+        if (settlement.RetainedGains is not [var retained] || retained.Plan.From != receipt.PaidFrom || retained.Plan.PrintedKind != receipt.PaidKind)
+            throw new InvalidOperationException("Paired-color obtain lost its original retained hand card.");
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { PairedColorDisposition = receipt with { RetainedGainOrdinal = retained.Ordinal } });
+    }
+
+    private void RecordPairedColorMovement(long frameId, long batch, CardMovementRecord moved)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frameId);
+        var receipt = frame.PairedColorDisposition!;
+        if (moved.CardId != receipt.PaidCardId || moved.CardKind != receipt.PaidKind || moved.From != receipt.PaidFrom || moved.Sequence <= receipt.SequenceBefore)
+            throw new InvalidOperationException("Paired-color disposition moved a different original card.");
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+        {
+            PairedColorDisposition = receipt with { PaidMovement = moved, SequenceAfter = moved.Sequence, BatchId = batch }
+        });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PairedColorDispositionPaidEvent(frameId,
+            moved.CardId, moved.CardKind, moved.From, moved.To, receipt.PaidGeneralWeapon, receipt.SequenceBefore, moved.Sequence, batch));
     }
 
     internal bool DrainPairedColorDispositionChildren(ProgramSkillFrame f) => _coreRecoveryReplacementOperations.TryBeginQueuedRecoveryReplacement(f.Id, PostEventContinuation.AwaitedProgramMovement) || _coreCharacterStateProgramsOperations.TryBeginCharacterStateProgramWindow(f.Id, CharacterStateContinuation.Program) || _coreHpChangeProgramsOperations.TryBeginHpChangedProgramWindow(f.Id, PostEventContinuation.AwaitedProgramMovement) || _coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow(f.Id) || _coreSkillOwnershipWindowsOperations.TryBeginAdvancedSkillsChanged(f.Id);

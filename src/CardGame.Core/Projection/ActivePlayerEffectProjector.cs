@@ -173,7 +173,7 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
                 Add(item.SkillId, item.SourceSeat, "受到技能封锁；相关技能暂时失效。", ActivePlayerEffectExpiry.AffectedNextTurnEnd);
         }
         foreach (var item in facts.PhaseColorRestrictions)
-            if (item.TargetSeat == player.Seat && item.TurnNumber == match.TurnNumber && match.Phase == TurnPhase.Play)
+            if (item.TargetSeat == player.Seat)
                 Add(item.SkillId, item.OwnerSeat, $"不能使用{(item.IsRed ? "红色" : "黑色")}牌。", ActivePlayerEffectExpiry.PlayPhaseEnd);
         foreach (var item in facts.HeartSlashBonuses)
             if (Current(item.TurnNumber, item.TurnOwnerSeat) && (item.Source.OwnerSeat == player.Seat || item.TargetSeat == player.Seat))
