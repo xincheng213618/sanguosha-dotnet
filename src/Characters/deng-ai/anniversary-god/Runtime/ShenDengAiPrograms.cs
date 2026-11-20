@@ -15,6 +15,11 @@ public sealed partial record ProgramSkillFrame
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ShenDengAiReceipt? ShenDengAi { get; init; }
 }
+public sealed partial record DamageFrame
+{
+    [JsonIgnore]
+    internal IReadOnlyList<int>? XianjinReservedSeats { get; init; }
+}
 public sealed partial record CardUseFrame
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

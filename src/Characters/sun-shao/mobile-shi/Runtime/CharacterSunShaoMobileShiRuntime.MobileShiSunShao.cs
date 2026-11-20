@@ -26,43 +26,20 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
         var r = f.SunShao!;
         var equipment = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).SingleOrDefault(card => card.Id == equipmentCardId) ?? throw new InvalidOperationException("GanJue lost its equipped strike material.");
         var actor = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
-        var damageBefore = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == f.OwnerSeat && entry.TargetSeat == targetSeat);
-        var useId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
-        var action = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actor.Seat, actor.Seat, null, null, null, CardKind.Slash, [targetSeat], [], Array.AsReadOnly(new[] { ShiSsSource(f) }), effectiveSuit: equipment.Suit, effectiveRank: 0));
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { SunShao = r with { Stage = ShiSsStage.GanjueIssued, EquipmentCardId = equipmentCardId, StrikeSuit = equipment.Suit, UseId = useId, DamageCountBefore = damageBefore } });
-        _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(useId, actor.Seat, 0, CardKind.Slash, Array.AsReadOnly(new[] { targetSeat }), PhysicalCardIds: Array.AsReadOnly(Array.Empty<int>())) { NativeRepresentation = new(0, CardKind.Slash, equipment.Suit, 0), Action = action });
-        if (_corePlayCardHistoryOperations.TracksPlayCardHistory)
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseAppearanceCapturedEvent(action));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseDeclaredEvent(useId, 0, CardKind.Slash, actor.Seat));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetsConfirmedEvent(useId, Array.AsReadOnly(new[] { targetSeat })));
-        _characterLuMengMouOperations.RecordYingboCardUse(useId, actor.Seat, CardKind.Slash);
-        _coreAlternativeViewAsCostsOperations.RecordProgramUsedBasicCard(actor.Seat, CardKind.Slash);
-        _coreActualPlayPhaseCardUsesOperations.RecordActualPlayPhaseUse(action);
-        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(useId, actor.Seat, targetSeat, card: null, damageAmount: 1 + actor.AlcoholDamageBonus, playedCardKind: CardKind.Slash, ignoresArmor: _coreDirectedCardPolicyQueriesOperations.HasCardArmorBypass(actor, _coreMatchParticipantsPlayersAccess._players[targetSeat], CardKind.Slash), programSkillCardUseFrameId: f.Id);
-        _coreAlcoholSlashSuppressionsOperations.Value.CaptureProgramAlcoholConsumption(useId, actor);
-        actor.HasAlcoholEffect = false;
-        _coreActiveNativeAttackQueriesOperations.ActiveCardAttack = attack;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(0, CardKind.Slash, actor.Seat, targetSeat));
-        _coreCardUseLifecycleOperations.IssueResponseRule(useId, new(forbid: true, targetSeat: targetSeat, actorSeat: actor.Seat,
-            incomingKinds: CoreGameEngineDirectedCardPolicyQueriesDefinitions.SlashKinds,
-            @while: new("==", ProgramExpressionType.Bool,
-                [new("handPrintedSuitCount", ProgramExpressionType.Int,
-                    [new("eventTarget", ProgramExpressionType.Participant, [], name: "eventTarget")], literal: (int)equipment.Suit),
-                 new("int", ProgramExpressionType.Int, [], literal: 0)]),
-            skillName: _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Name));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsGanjueIssuedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, useId, action.ActionId, equipmentCardId, equipment.Suit, targetSeat));
-        _coreMatchLogOperations.AddLog("CardUsed", $"{(actor.Name)} 的“敢决”将装备区里的【{(equipment.DisplayName)}】当作无距离和次数限制的【杀】对 {(_coreMatchParticipantsPlayersAccess._players[targetSeat].Name)} 使用。", actor.Seat, targetSeat);
-        _coreCardUseLifecycleOperations.TryMarkProgramUseCommitted(useId);
-        if (!_coreCardActionsOperations.TryBeginProgramCardWindow(attack, action, SkillProgramTriggerWindow.CardUseCommitted, action.TargetSeats, ProgramCardContinuation.CommittedSlash))
-            _coreNativeSlashUseOperations.BeginSlashTargetResolution(attack);
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with
+        {
+            SunShao = r with { Stage = ShiSsStage.GanjueIssuing, EquipmentCardId = equipment.Id, StrikeSuit = equipment.Suit }
+        });
+        _coreNativeSlashUseOperations.ResolveSlashCore(actor, _coreMatchParticipantsPlayersAccess._players[targetSeat],
+            equipment, CardKind.Slash, actor.Seat, physicalCards: [equipment], countsTowardSlashLimit: false,
+            conversionSource: ShiSsSource(f), programSkillCardUseFrameId: f.Id);
     }
 
     internal void SettleShiSsGanjueStrike(ProgramSkillFrame f)
     {
         var r = f.SunShao!;
         var target = f.SelectedTargetSeats is [var seat] ? seat : -1;
-        var damaged = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == f.OwnerSeat && entry.TargetSeat == target) > r.DamageCountBefore;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsGanjueSettledEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, r.UseId, target, damaged));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsGanjueSettledEvent(f.Id, f.OwnerSeat, r.ActualTurn, r.UseId, target, r.Damaged));
         FinishShiSsOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
     }
 

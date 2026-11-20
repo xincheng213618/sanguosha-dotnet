@@ -36,6 +36,7 @@ internal sealed class ModeEncounterHost(EngineStates.CoreGameLogState gameLogSta
             replacement = new CharacterState
             {
                 Seat = previous.Seat,
+                AppliedDamageParticipationCount = previous.AppliedDamageParticipationCount,
                 Name = previous.Name,
                 IsHuman = false,
                 Role = previous.Role,

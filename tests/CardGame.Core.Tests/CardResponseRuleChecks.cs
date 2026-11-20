@@ -41,18 +41,31 @@ internal static class CardResponseRuleChecks
         foreach (var matchingSuit in new[] { true, false })
         {
             var g = Scene.Start(poxi: false, matchingSuit);
+            var equipment = g.V(0).Equipment.Single(card => card.Kind == CardKind.Crossbow).Id;
             g.Accept(new UseProgramSkillCommand(0, Ganjue, "ganjue-use", [], [1], g.G.Revision, g.P!.PromptId));
             g.Reach(() => g.P?.SkillPrompt?.SkillId == Ganjue);
-            g.Answer(c => c.Cards.Count == 1);
+            g.Answer(c => c.Cards.SequenceEqual([equipment]));
             g.Reach(() => g.P?.SkillPrompt?.SkillId == Watch);
             var issued = g.E<ShiSsGanjueIssuedEvent>().Single();
-            g.Need(issued.StrikeSuit == Suit.Spade && g.V(1).Hand.Single().Suit == (matchingSuit ? Suit.Spade : Suit.Heart),
+            g.Need(issued.EquipmentCardId == equipment && issued.StrikeSuit == Suit.Spade && g.V(1).Hand.Single().Suit == (matchingSuit ? Suit.Spade : Suit.Heart),
                 "Ganjue signs the equipped card's original printed suit before the actual response window.");
+            var use = g.G.ResolutionStack.OfType<CardUseFrame>().Single(frame => frame.Id == issued.UseId);
+            var processing = g.G.CreateCardZoneDiagnostics().Single(card => card.CardId == equipment).Location;
+            var payments = g.G.CardMovements.Where(move => move.CardId == equipment && move.Reason == CardMoveReasons.Use).ToArray();
             g.Cold(); g.Answer(c => c.Parameters.GetValueOrDefault("option-id") == "continue"); g.Play();
             g.Need(g.E<CardRespondedEvent>().Count(e => e.ResponderSeat == 1 && e.EffectiveCardKind == CardKind.Dodge) == (matchingSuit ? 1 : 0) &&
                 g.V(1).Hp == (matchingSuit ? 12 : 11) &&
                 g.E<CardUseFinishedEvent>().Count(e => e.ResolutionId == issued.UseId) == 1,
                 "The responder's current printed hand suit controls Ganjue, even when its effective suit is rewritten to the opposite answer, and cold recovery returns once.");
+            var cleanup = g.G.CardMovements.Where(move => move.CardId == equipment && move.Reason == CardMoveReasons.UseFinished).ToArray();
+            g.Need(use is { CardKind: CardKind.Slash, CardId: var useCardId, PhysicalCardIds: [var material], Action: { } action } &&
+                useCardId == equipment && material == equipment && action.ActionId == issued.ActionId &&
+                action.PhysicalCards is [{ CardId: var paidId, CardKind: CardKind.Crossbow } cost] && paidId == equipment &&
+                cost.From == CardLocation.Equipment(0) && processing == CardLocation.Processing &&
+                payments is [var paid] && paid.From == CardLocation.Equipment(0) && paid.To == CardLocation.Processing &&
+                cleanup is [var retired] && retired.From == CardLocation.Processing && retired.To == CardLocation.DiscardPile && retired.Sequence > paid.Sequence &&
+                g.G.CreateCardZoneDiagnostics().Single(card => card.CardId == equipment).Location == CardLocation.DiscardPile,
+                $"Ganjue must use and retire its exact original equipped Crossbow once. Original native card {use.CardId}, pre-response location {processing}, payments {payments.Length}, cleanups {cleanup.Length}.");
         }
     }
 

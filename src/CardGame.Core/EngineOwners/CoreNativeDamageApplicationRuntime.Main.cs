@@ -124,7 +124,16 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
             }
             else
                 target.Hp = checked(target.Hp - amount);
-            _coreRuntimeOperations.ReplaceRuntimeTop(damage with { AppliedHpAfter = target.Hp });
+            // Freeze the occurrence before any damage observer can apply another segment.
+            var targetOccurrence = ++target.AppliedDamageParticipationCount;
+            int? sourceOccurrence = attack.IsSourceLess ? null : source.Seat == target.Seat
+                ? targetOccurrence : ++source.AppliedDamageParticipationCount;
+            _coreRuntimeOperations.ReplaceRuntimeTop(damage with
+            {
+                AppliedHpAfter = target.Hp,
+                SourceDamageParticipationOccurrence = sourceOccurrence,
+                TargetDamageParticipationOccurrence = targetOccurrence
+            });
             if (qiaoHealthOwner is { } qiaoParent)
                 _characterDaQiaoXiaoQiaoHappyGodOperations.CompleteHappyQiaoHealthPayment(qiaoParent, target.Seat, HpChangeKind.Damage, healthBefore, target.Hp);
             attack.MarkDamageApplied();

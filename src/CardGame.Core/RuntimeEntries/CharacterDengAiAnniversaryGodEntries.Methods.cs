@@ -42,7 +42,6 @@ internal sealed partial class CharacterDengAiAnniversaryGodEntries
     internal bool ShenDaCardDistance(ProgramCardDistanceQuery q) => _resolve().ShenDaCardDistance(q);
     internal IReadOnlyList<PromptChoice> ShenDaChoices(ProgramSkillFrame f) => _resolve().ShenDaChoices(f);
     internal CardUseFrame? ShenDaCuixinOriginal(ProgramSkillWindowContext w, int owner, string skillId) => _resolve().ShenDaCuixinOriginal(w, owner, skillId);
-    internal int ShenDaDamageCount(int owner) => _resolve().ShenDaDamageCount(owner);
     internal ShenDengAiDomain[] ShenDaDeveloped(int owner) => _resolve().ShenDaDeveloped(owner);
     internal int ShenDaFengtianDamage(GameEngine.IDamageAttempt a) => _resolve().ShenDaFengtianDamage(a);
     internal bool ShenDaHasIssuedDomain(long? id, int actor, ShenDengAiDomain domain) => _resolve().ShenDaHasIssuedDomain(id, actor, domain);

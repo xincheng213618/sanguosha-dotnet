@@ -15,24 +15,12 @@ internal static class AnniversaryCaiYangJiaofengRecoveryChecks
     internal static void FirstNativeSlashRecoveryChildReturnsCold()
     {
         const int owner = 0, target = 3;
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
-        var setup = new ShanheBattleSetup(7, 1, "cai-yang-jiaofeng-recovery", Hero, 2, 1, 0, 0, 0, [Watch],
-            [new(CardKind.Slash, Suit.Spade, 7)], [],
-            [new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }],
-            [new(Peer) { StartingHand = [] }], new string('a', 64));
-        var game = GameEngine.CreateStandard(new GameOptions
-        {
-            Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = owner, HumanRole = null,
-            HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
-            UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
-        }, registry);
+        var (game, registry) = Start();
         T[] Facts<T>() where T : IGameEvent => game.Events.Select(entry => entry.Payload).OfType<T>().ToArray();
         PlayerSnapshot Player(int seat) => game.CreateSnapshot(seat).Players[seat];
         bool Watching(PendingDecision prompt) => prompt is { PlayerSeat: owner, SkillPrompt.SkillId: Watch };
         void Continue() => Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
 
-        Accept(game, new StartGameCommand());
-        Settle(game);
         var originalOwner = Player(owner);
         var originalTargetHp = Player(target).Hp;
         var slash = originalOwner.Hand.Single(card => card.Kind == CardKind.Slash);
@@ -130,21 +118,109 @@ internal static class AnniversaryCaiYangJiaofengRecoveryChecks
             "The original physical Slash resumes with damage increased to two, without repeating the draw or recovery.");
     }
 
-    private sealed class Fixture : IGameContentPackage
+    internal static void NestedDamageDuringPaidGainDoesNotReissueJiaofengCold()
+    {
+        const int owner = 0, originalTarget = 3, nestedTarget = 2;
+        var (game, registry) = Start(nestedDamage: true);
+        T[] Facts<T>() where T : IGameEvent => game.Events.Select(entry => entry.Payload).OfType<T>().ToArray();
+        PlayerSnapshot Player(int seat) => game.CreateSnapshot(seat).Players[seat];
+        bool Watching(PendingDecision prompt) => prompt is { PlayerSeat: owner, SkillPrompt.SkillId: Watch };
+        void Continue() => Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
+
+        var turn = game.State.TurnNumber;
+        var slash = Player(owner).Hand.Single(card => card.Kind == CardKind.Slash);
+        var action = game.GetLegalActions(owner).Single(item => item.Kind == LegalActionKind.Slash && item.CardId == slash.Id &&
+            item.ConversionSource is null && item.TargetSeats.SequenceEqual([originalTarget]));
+        Accept(game, new PlayCardCommand(owner, slash.Id, action.TargetSeats, game.Revision, P(game)!.PromptId, action.PlayedCardKind));
+        Reach(game, prompt => Watching(prompt) && game.ResolutionStack.OfType<NativeDrawAttemptFrame>().Any());
+        Continue();
+        Reach(game, prompt => Watching(prompt) && game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Any());
+
+        var original = Facts<CaiYangJiaofengStartedEvent>().Single();
+        var use = game.ResolutionStack.OfType<CardUseFrame>().Single(frame => frame.CardId == slash.Id);
+        var parent = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.Id == original.FrameId);
+        var child = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single(frame => frame.Batch.ParentFrameId == parent.Id);
+        var drawn = game.CardMovements.Single(move => move.Reason.Value == DrawReason);
+        Require(original.Origin is { Source.OwnerSeat: owner, Source.SkillId: Jiaofeng, Target: originalTarget, LostHp: 3 } &&
+            original.Origin.ActualTurn == turn && original.Origin.AttackId == use.Id && use.TargetSeats.SequenceEqual([originalTarget]) &&
+            parent.AnniversaryCaiYang is { Stage: AnniversaryCaiYangStage.DrawChildren, RecoveryIssued: false } &&
+            parent.NativeOperationDrawReturns.Single().Outcome.ActualDrawIds.SequenceEqual([drawn.CardId]) &&
+            child.Batch.Movements.SequenceEqual([drawn]) && drawn.From == CardLocation.DrawPile && drawn.To == CardLocation.Hand(owner) &&
+            Facts<DamageAppliedEvent>().Length == 0 && Facts<RecoveryAppliedEvent>().Length == 0,
+            "The original real Slash's first-damage frame has paid one physical Draw and remains unfinalized while its native gain observer runs.");
+
+        var promptId = P(game)!.PromptId;
+        var before = JsonSerializer.Serialize(game.ResolutionStack);
+        game = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
+        Require(P(game)?.PromptId == promptId && JsonSerializer.Serialize(game.ResolutionStack) == before &&
+            Facts<CaiYangJiaofengStartedEvent>().SequenceEqual([original]),
+            "Cold recovery keeps the exact original Slash, paid Draw and native observer before the inserted damage.");
+        Continue();
+        Reach(game, prompt => Watching(prompt) && prompt.Choices.Any(choice => choice.Targets.SequenceEqual([nestedTarget])));
+        Answer(game, choice => choice.Targets.SequenceEqual([nestedTarget]));
+
+        for (var step = 0; step < 100 && P(game) is not { PlayerSeat: owner, Kind: DecisionKind.PlayCard }; step++)
+        {
+            if (P(game) is { } prompt && Watching(prompt))
+                Continue();
+            else
+                Accept(game, new AdvanceOneStepCommand(game.Revision));
+        }
+        var damages = Facts<DamageAppliedEvent>();
+        Require(P(game) is { PlayerSeat: owner, Kind: DecisionKind.PlayCard } && game.State.TurnNumber == turn && damages is [var nested, var primary] &&
+            nested is { SourceSeat: owner, TargetSeat: nestedTarget, Amount: > 0, SourceLess: false } &&
+            primary is { SourceSeat: owner, TargetSeat: originalTarget, Amount: > 0, SourceLess: false } &&
+            nested.SourceCardUseResolutionId is null && primary.SourceCardUseResolutionId == use.Id &&
+            Facts<CardUseFinishedEvent>().Count(entry => entry.ResolutionId == use.Id && entry.CardId == slash.Id) == 1,
+            "The genuine inserted damage applies to the chosen other target first, then the original Slash applies its own positive damage and finishes once.");
+
+        var issues = Facts<CaiYangJiaofengWindowIssuedEvent>();
+        var draws = Facts<CaiYangJiaofengDrawReturnedEvent>();
+        var recoveries = Facts<RecoveryAppliedEvent>();
+        Require(issues is [var issued] && issued.Origin == original.Origin && draws is [{ FrameId: var drawParent, Count: 1 }] &&
+            drawParent == parent.Id && game.CardMovements.Where(move => move.Reason.Value == DrawReason).SequenceEqual([drawn]) &&
+            Facts<CaiYangJiaofengRecoveryIssuedEvent>().SequenceEqual([new CaiYangJiaofengRecoveryIssuedEvent(parent.Id, 1)]) &&
+            recoveries.SequenceEqual([new RecoveryAppliedEvent(owner, owner, 1, 3)]) && Player(owner).Hp == 3,
+            $"The already-open first Jiaofeng may issue one Draw and one recovery in this turn. Issuances {issues.Length}, Draws {draws.Length}, recoveries {recoveries.Length}.");
+    }
+
+    private static (GameEngine Game, ContentRegistry Registry) Start(bool nestedDamage = false)
+    {
+        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(nestedDamage));
+        var setup = new ShanheBattleSetup(7, 1, "cai-yang-jiaofeng-recovery", Hero, 2, 1, 0, 0, 0, [Watch],
+            [new(CardKind.Slash, Suit.Spade, 7)], [],
+            [new(Peer) { StartingHand = [] }, new(Peer) { StartingHand = [] }],
+            [new(Peer) { StartingHand = [] }], new string('a', 64));
+        var game = GameEngine.CreateStandard(new GameOptions
+        {
+            Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null,
+            HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
+            UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
+        }, registry);
+        Accept(game, new StartGameCommand());
+        Settle(game);
+        return (game, registry);
+    }
+
+    private sealed class Fixture(bool nestedDamage) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-anniversary-jiaofeng-recovery", new(1, 0, 0));
 
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
+            var limit = nestedDamage ? "\"usageScope\":\"game\",\"usageLimit\":1," : string.Empty;
+            var attack = nestedDamage ? """
+                ,{"op":"selectTarget","target":"owner","targetKind":"otherLiving"},{"op":"damage","target":"selectedTarget","amount":1}
+                """ : string.Empty;
             var catalog = SkillProgramCatalog.Load($$"""
                 {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[{"id":"{{Watch}}","revision":1,"triggers":[
                   {"id":"actual-draw","window":"nativeDrawStarting","subject":"owner","condition":{"kind":"phaseIsPlay"},
                    "optional":false,"isSkillInvocation":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"seen",
                     "options":[{"id":"continue"}]}]},
                   {"id":"actual-gain","window":"cardsGained","subject":"owner","destinationZones":["hand"],
-                   "movementOccurrence":"perBatch","movementReasons":["{{DrawReason}}"],"optional":false,"isSkillInvocation":false,
-                   "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]},
+                   "movementOccurrence":"perBatch","movementReasons":["{{DrawReason}}"],"optional":false,{{limit}}"isSkillInvocation":false,
+                   "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}{{attack}}]},
                   {"id":"actual-recovery","window":"afterHealthChanged","subject":"owner",
                    "condition":{"kind":"healthChangeKindIs","hpChangeKind":"recovery"},"optional":false,"isSkillInvocation":false,
                    "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}]}]}

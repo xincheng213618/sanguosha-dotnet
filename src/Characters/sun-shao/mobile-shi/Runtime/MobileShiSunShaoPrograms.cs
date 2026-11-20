@@ -13,14 +13,14 @@ public sealed record ShiSsZhujiEquippedEvent(long FrameId, int OwnerSeat, int Ac
 public sealed record ShiSsZhujiBonusEvent(long FrameId, int OwnerSeat, int ActualTurn, string Choice,
     int Amount) : IGameEvent;
 
-public enum ShiSsStage { GanjueMaterial = 0, GanjueIssued = 1, ZhujiAsk = 2, ZhujiHand = 3, ZhujiBonus = 4, ZhujiRecovery = 5 }
+public enum ShiSsStage { GanjueMaterial = 0, GanjueIssued = 1, ZhujiAsk = 2, ZhujiHand = 3, ZhujiBonus = 4, ZhujiRecovery = 5, GanjueIssuing = 6 }
 
 public sealed record ShiSsReceipt(string Operation, int ActualTurn, ShiSsStage Stage)
 {
     public Suit StrikeSuit { get; init; }
     public int EquipmentCardId { get; init; }
     public long UseId { get; init; }
-    public int DamageCountBefore { get; init; }
+    public bool Damaged { get; init; }
     public int ChosenCardId { get; init; }
     public int DiscardedCount { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

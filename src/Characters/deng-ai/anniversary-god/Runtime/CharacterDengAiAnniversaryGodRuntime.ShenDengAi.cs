@@ -8,7 +8,6 @@ internal sealed partial class CharacterDengAiAnniversaryGodRuntime
     internal const string ShenDaTuoYu = "anniversary-god:tuoyu", ShenDaXianjin = "anniversary-god:xianjin", ShenDaQijing = "anniversary-god:qijing", ShenDaCuixin = "anniversary-god:cuixin";
     internal static CardConversionSource ShenDaSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal ShenDengAiDomain[] ShenDaDeveloped(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShenDengAiDevelopedEvent>().Where(e => e.OwnerSeat == owner).Select(e => e.Domain).Distinct().ToArray();
-    internal int ShenDaDamageCount(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(e => e.Amount > 0 && (e.TargetSeat == owner || !e.SourceLess && e.SourceSeat == owner));
     internal bool ShenDaAwakened(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShenDengAiAwakenedEvent>().Any(e => e.OwnerSeat == owner);
     internal ShenDengAiAssignedEvent? ShenDaAssignment(int owner, int card, bool beforePayment = false)
     {
@@ -36,6 +35,27 @@ internal sealed partial class CharacterDengAiAnniversaryGodRuntime
         ShenDengAiDomain.Fengtian => "丰田",
         _ => "峻山"
     };
+
+    private (DamageFrame Damage, int Occurrence)? UnreservedShenDaDamageOccurrence(ProgramSkillWindowContext context, int ownerSeat)
+    {
+        if (context is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, DamageFrameId: { } damageId, Amount: > 0, OccurrenceIndex: 0 } ||
+            context.OwnerSeat != ownerSeat || context.SourceSeat != ownerSeat && context.TargetSeat != ownerSeat)
+            return null;
+
+        var frames = _resolutionStackOperations._resolutionStack;
+        var windowIndex = frames.FindLastIndex(frame => frame.Id == context.ParentFrameId);
+        if (windowIndex < 1 || frames[windowIndex] is not DamageTriggerWindowFrame window ||
+            window.TriggerWindow != context.Window || window.ParentFrameId != damageId ||
+            frames[windowIndex - 1] is not DamageFrame { AppliedHpAfter: not null } damage || damage.Id != damageId ||
+            damage.SourceSeat != window.SourceSeat || damage.TargetSeat != window.TargetSeat ||
+            context.SourceSeat is { } source && source != damage.SourceSeat || context.TargetSeat != damage.TargetSeat ||
+            context.Amount != damage.Amount || damage.ParticipationOccurrenceFor(ownerSeat) is not { } occurrence ||
+            occurrence <= 0 || occurrence % 2 != 0 || damage.XianjinReservedSeats?.Contains(ownerSeat) == true)
+            return null;
+
+        return (damage, occurrence);
+    }
+
     SkillProgramStepOutcome IShenDengAiHost.Resolve(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShenDa(f, op);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 38500)]
     internal bool CanOfferShenDengAi(ProgramTriggerLegalityContext g)
@@ -43,10 +63,7 @@ internal sealed partial class CharacterDengAiAnniversaryGodRuntime
         if (CharacterDengAiHappyGodRuntime.IsShenDaTuoYu(g.SkillId))
             return g.Trigger.Id == "initialize-domains" || ShenDaDeveloped(g.OwnerSeat).Length > 0 && (g.SkillId == "happy:tuoyu" ? _corePhysicalOwnedCardQueriesOperations.GetHand(g.Owner).Count > 0 : ShenDaUnassigned(g.OwnerSeat).Length > 0);
         if (CharacterDengAiHappyGodRuntime.IsShenDaXianjin(g.SkillId))
-        {
-            var count = ShenDaDamageCount(g.OwnerSeat);
-            return count > 0 && count % 2 == 0 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShenDengAiXianjinReservedEvent>().Any(e => e.OwnerSeat == g.OwnerSeat && e.DamageCount >= count) && (g.Context.SourceSeat == g.OwnerSeat || g.Context.TargetSeat == g.OwnerSeat);
-        }
+            return UnreservedShenDaDamageOccurrence(g.Context, g.OwnerSeat) is not null;
 
         if (CharacterDengAiHappyGodRuntime.IsShenDaQijing(g.SkillId))
             return !ShenDaAwakened(g.OwnerSeat) && ShenDaDeveloped(g.OwnerSeat).Length == 3;
@@ -79,8 +96,16 @@ internal sealed partial class CharacterDengAiAnniversaryGodRuntime
             SkillProgramEffectOp.AwakenShenDengAiQijing => ShenDengAiStage.MoveSeat,
             _ => ShenDengAiStage.RepeatChoice
         };
-        var r = new ShenDengAiReceipt(ShenDaSource(f), f.GameplayHash, w.ParentFrameId, f.InstructionIndex, stage, DamageCount: stage == ShenDengAiStage.Develop ? ShenDaDamageCount(f.OwnerSeat) : 0);
-        if (stage == ShenDengAiStage.RepeatChoice)
+        var r = new ShenDengAiReceipt(ShenDaSource(f), f.GameplayHash, w.ParentFrameId, f.InstructionIndex, stage);
+        if (stage == ShenDengAiStage.Develop)
+        {
+            var (damage, occurrence) = UnreservedShenDaDamageOccurrence(w, f.OwnerSeat)
+                ?? throw new InvalidOperationException("Xianjin requires its original unreserved even damage occurrence.");
+            var reservedSeats = Array.AsReadOnly((damage.XianjinReservedSeats ?? []).Append(f.OwnerSeat).ToArray());
+            _coreRuntimeOperations.ReplaceRuntimeFrame(damage.Id, damage with { XianjinReservedSeats = reservedSeats });
+            r = r with { DamageCount = occurrence };
+        }
+        else if (stage == ShenDengAiStage.RepeatChoice)
         {
             var original = ShenDaCuixinOriginal(w, f.OwnerSeat, f.SkillId) ?? throw new InvalidOperationException("Cuixin lost its edition-qualified genuine completed Use.");
             r = r with

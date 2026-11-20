@@ -65,10 +65,18 @@ internal sealed partial class CharacterCaiYangAnniversaryRuntime
     [ProgramPipelineHook(ProgramPipelinePhase.IssuedTriggerCandidate, 45600)]
     internal bool AdmitCaiYangXunji(ProgramTriggerCandidate c, ProgramSkillWindowContext w) => HasAnniversaryCaiYang && c.SkillId == AnniversaryCaiYangComposition.Xunji && (c.BindingId is AnniversaryCaiYangComposition.Ending or AnniversaryCaiYangComposition.Retaliate) && _coreTableSeatQueriesOperations.IsValidPlayerSeat(c.OwnerSeat) && _coreMatchParticipantsPlayersAccess._players[c.OwnerSeat].IsAlive && (CaiYangEndingWitness(c, w)is { } g && _coreDamageColorDuelProgramsOperations.CanIssueSelectedActorDuel(g.Target, c.OwnerSeat) || CaiYangDuelDamage(c.OwnerSeat, w)is not null);
     internal int CaiYangChainCursor(GameEngine.IDamageAttempt a) => a.IsChainPropagation ? a is NativeOwners.ProgramAttackHandle ? _coreProgramAttackAttemptOperations.GetProgramAttackState(a.ResolutionId).ChainedTargetIndex : _coreCardAttackStateOperations.GetCardAttackState(a.ResolutionId).ChainedTargetIndex : 0;
-    internal bool CaiYangFirstDamage(int owner) => !_corePlayCardHistoryOperations.EventsSinceLastBoundary(e => e is TurnStartedEvent).OfType<DamageAppliedEvent>().Any(e => e.SourceSeat == owner && !e.SourceLess && e.Amount > 0);
+    private bool CanBeginCaiYangFirstDamage(int owner)
+    {
+        var turn = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber;
+        return !_resolutionStackOperations._resolutionStack.Any(frame => frame is BeforeDamageProgramWindowFrame { CaiYangJiaofeng: { } pending } &&
+                pending.ActualTurn == turn && pending.Source.OwnerSeat == owner) &&
+            !_corePlayCardHistoryOperations.EventsSinceLastBoundary(e => e is TurnStartedEvent)
+                .OfType<DamageAppliedEvent>().Any(e => e.SourceSeat == owner && !e.SourceLess && e.Amount > 0);
+    }
+
     internal bool TryBeginAnniversaryCaiYangJiaofengSourceWindow(GameEngine.IDamageAttempt a)
     {
-        if (!_contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveAnniversaryCaiYangJiaofeng) || a.IsSourceLess || a.DamageAmountFinalized || a.DamageWasApplied || a.DamageAmount <= 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(a.SourceSeat) || !_coreMatchParticipantsPlayersAccess._players[a.SourceSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[a.TargetSeat].IsAlive || !_coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[a.SourceSeat], AnniversaryCaiYangComposition.Jiaofeng) || !CaiYangFirstDamage(a.SourceSeat))
+        if (!_contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveAnniversaryCaiYangJiaofeng) || a.IsSourceLess || a.DamageAmountFinalized || a.DamageWasApplied || a.DamageAmount <= 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(a.SourceSeat) || !_coreMatchParticipantsPlayersAccess._players[a.SourceSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[a.TargetSeat].IsAlive || !_coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[a.SourceSeat], AnniversaryCaiYangComposition.Jiaofeng) || !CanBeginCaiYangFirstDamage(a.SourceSeat))
             return false;
         var owner = _coreMatchParticipantsPlayersAccess._players[a.SourceSeat];
         var lost = _coreHealthQueriesOperations.UnambiguousHp(owner)is { } hp ? Math.Max(0, owner.MaxHp - hp) : 0;

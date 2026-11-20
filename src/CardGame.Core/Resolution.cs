@@ -843,6 +843,13 @@ public sealed partial record DamageFrame(
 
     /// <summary>The target's HP immediately after this exact damage segment applied.</summary>
     internal int? AppliedHpAfter { get; init; }
+
+    internal int? SourceDamageParticipationOccurrence { get; init; }
+    internal int? TargetDamageParticipationOccurrence { get; init; }
+
+    internal int? ParticipationOccurrenceFor(int seat) => seat == TargetSeat
+        ? TargetDamageParticipationOccurrence
+        : seat == SourceSeat ? SourceDamageParticipationOccurrence : null;
 }
 
 /// <summary>
