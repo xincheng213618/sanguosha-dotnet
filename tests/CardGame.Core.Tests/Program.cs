@@ -90,6 +90,7 @@ if (unknownArguments.Length > 0)
 var tests = new (string Name, Action Body)[]
 {
     ("Death interactions: self Fire Attack chain removes a dead source and preserves only the qualified Xianfu echo cold", DeathInteractionChecks.FireAttackChainLosesDeadSourceAndPreservesOnlyQualifiedXianfuCold),
+    ("OL Cao Song Yizheng: paid first support does not charge second donor for dead target cold", OlCaoSongYizhengTargetDeathChecks.FirstPaidSupportReturnsWithoutChargingForDeadTargetCold),
     ("OL Zhang Yi Kangrui: paid draw does not offer recovery to the dead recipient cold", OlZhangYiKangruiRecipientDeathChecks.PaidDrawDoesNotOfferRecoveryToTheDeadRecipientCold),
     ("mobile pursuit and gold state", MobilePursuitChecks.Run),
     ("Mobile Shi Chang Shi: private opening and all five pair appearances replay", MobileShiChangShiChecks.OpeningAndRestReturnPreserveAttendantReserve),
@@ -455,6 +456,7 @@ var tests = new (string Name, Action Body)[]
     ("Mou Dong Zhao OL: real damage gift and native suit-loss obligation Cold", CardGame.Core.Tests.MouDongZhaoOlChecks.RealDamageGiftAndNativeSuitLossObligationCold),
     ("Mou Gongsun Zan Mobile: real Hu original Played and Hand conversions Round charge Cold", CardGame.Core.Tests.MouGongsunZanMobileChecks.RealHuOriginalPlayedAndHandConversionsWithRoundChargeCold),
     ("Mou Xiao Qiao OL: real public Hand reveal returns and retained native uses Cold", CardGame.Core.Tests.MouXiaoQiaoOlChecks.RealMiluoRetainedUsesAndExternalRevealReturnCold),
+    ("Mobile Shi Chen Jiao Qingyan: the same card's new hand entry does not revive the old lock cold", MobileShiChenJiaoQingyanChecks.SamePhysicalCardReturnedDoesNotReviveOldQingyanCold),
     ("Mou Xiao Qiao OL: real retained zero counterspell native node cold", CardGame.Core.Tests.MouXiaoQiaoOlChecks.RealRetainedZeroCounterspellKeepsItsHandEntityAndNativeNodeCold),
     ("Mou Wang Ling: real Ending gifts five-name awakening and duplicate retention Cold", CardGame.Core.Tests.MouWangLingChecks.ActualEndingGiftsFiveNamesAwakenAndRetainDuplicatesCold),
     ("Mou Liu Xie: native all-Hand adjustments and ordered rewards Cold", CardGame.Core.Tests.MouLiuXieChecks.NativeAllHandAdjustmentsAndOrderedRewardsCold),
@@ -936,6 +938,7 @@ var tests = new (string Name, Action Body)[]
     ("Anniversary Saowei: cannot obtain a later discard of delivered Slash cold", AnniversaryQiaoRuiSaoweiDiscardEntryChecks.SaoweiCannotObtainANewerDiscardOfAnAlreadyDeliveredSlashCold),
     ("Classic Funan: gifts the directly answered counterspell entry cold", ClassicFunanRespondedCounterspellChecks.FunanGiftsOnlyTheDirectlyAnsweredCounterspellEntryCold),
     ("Classic Funan: Gujing redirected original gain has no responder restriction cold", ClassicFunanRedirectedGainChecks.GujingRedirectDoesNotRestrictDodgeSeatCold),
+    ("Mou Yu Jin Jieyue: redirected equipment gift returns the original Ending cold", MouYuJinJieyueRedirectedGiftChecks.RedirectedEquipmentGiftReturnsTheOriginalEndingCold),
     ("OL Sima Zhou Caiwang: Najiang obtain retains original Gujing equipment cold", OlSimaZhouCaiwangRetainedGainChecks.NajiangCaiwangRetainsOriginalGujingEquipmentCold),
     ("Mobile Boundary Sidi: first native Shensu Slash consumes private forecast cold", MobileBoundarySidiShensuChecks.SidiConsumesFirstActualShensuSlashCold),
     ("Classic Juxiang: skips the actual Barbarian user and reaches the next claimant cold", ClassicJuxiangOriginalBarbarianChecks.JuxiangSkipsTheActualUserAndReachesTheEligibleClaimantCold),

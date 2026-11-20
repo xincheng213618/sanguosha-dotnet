@@ -27,12 +27,36 @@ internal sealed partial class CharacterYuJinMouMobileRuntime
             return false;
         if (r.GiftCardId is { } id)
         {
-            if (r.GiftFrom is not { } from || from.OwnerSeat != r.RecipientSeat || from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || r.GiftTo is not { } to || to != CardLocation.Hand(f.OwnerSeat) && to != CardLocation.OutsideGame || r.GiftMovementSequence is not { } sequence || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MouYuJinJieyueGiftPaidEvent>().Count(e => e == new MouYuJinJieyueGiftPaidEvent(f.Id, r.RecipientSeat, id, from, to, sequence)) != 1 || _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.CardId == id && m.Sequence == sequence && m.From == from && m.To == to && m.Reason.Value == MouJieyueGiftReason) != 1)
+            if (!MouJieyueGiftSettled(f, r, id))
                 return false;
         }
         else if (r.GiftFrom is not null || r.GiftTo is not null || r.GiftMovementSequence is not null || r.Stage == MouYuJinJieyueStage.GiftChildren)
             return false;
         return r.Stage != MouYuJinJieyueStage.Complete || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MouYuJinJieyueCompletedEvent>().Count(e => e.FrameId == f.Id) == 1;
+    }
+
+    private bool MouJieyueGiftSettled(ProgramSkillFrame f, MouYuJinJieyueReceipt receipt, int cardId)
+    {
+        if (receipt.GiftFrom is not { } from || from.OwnerSeat != receipt.RecipientSeat ||
+            from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || receipt.GiftTo is not { } to)
+            return false;
+
+        var requestedTo = CardLocation.Hand(f.OwnerSeat);
+        if (receipt.GiftMovementSequence is not { } sequence)
+            return to == from && f.HappyWeiYanRetainedGains is [var retained] && retained.InstructionIndex == 4 &&
+                retained.Plan.From == from && retained.Plan.Reason.Value == MouJieyueGiftReason &&
+                _coreHappyWeiYanGainDestinationsOperations.IsHappyWeiYanRetainedGainSettlement(
+                    retained, f.Id, cardId, requestedTo, retained.Plan.SequenceBefore);
+
+        var movements = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements;
+        if (sequence <= 0 || sequence > movements.Count)
+            return false;
+        var movement = movements[sequence - 1];
+        return movement.Sequence == sequence && movement.CardId == cardId && movement.From == from && movement.To == to &&
+            movement.Reason.Value == MouJieyueGiftReason && (to == requestedTo || to == CardLocation.OutsideGame ||
+                _coreHappyWeiYanGainDestinationsOperations.IsHappyWeiYanRedirectedGain(movement, requestedTo)) &&
+            _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MouYuJinJieyueGiftPaidEvent>().Count(e =>
+                e == new MouYuJinJieyueGiftPaidEvent(f.Id, receipt.RecipientSeat, cardId, from, to, sequence)) == 1;
     }
 
     internal SkillProgramStepOutcome ResolveMouJieyue(ProgramSkillFrame supplied)
@@ -100,13 +124,24 @@ internal sealed partial class CharacterYuJinMouMobileRuntime
         var cards = _cardZonesOperations._cardZones.CardsAt(from);
         if (slot < 0 || slot >= cards.Count || selected.Cards is not [var id] || cards[slot].Id != id)
             throw new InvalidOperationException("Jieyue's published physical gift has changed.");
-        _corePhysicalMovementFacadesOperations.MoveCard(cards[slot], from, CardLocation.Hand(f.OwnerSeat), new(MouJieyueGiftReason), _nativeGivenCards.Completion(f.Id, r.RecipientSeat, f.OwnerSeat, [id], _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, movement =>
+        _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(f.Id, r.RecipientSeat, f.OwnerSeat, [id],
+            new(MouJieyueGiftReason), settlement =>
         {
+            var movement = settlement.Movements.SingleOrDefault();
+            var retained = settlement.RetainedGains.SingleOrDefault();
+            if ((movement?.From ?? retained?.Plan.From) != from || (movement?.To ?? retained?.Plan.ActualTo) is not { } to)
+                throw new InvalidOperationException("Jieyue's gift lost its exact source or actual destination.");
+
             var current = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-            var old = current.MouYuJinJieyue!;
-            _coreRuntimeOperations.ReplaceRuntimeTop(current with { MouYuJinJieyue = old with { Stage = MouYuJinJieyueStage.GiftChildren, GiftCardId = id, GiftFrom = from, GiftTo = movement.To, GiftMovementSequence = movement.Sequence } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouYuJinJieyueGiftPaidEvent(f.Id, r.RecipientSeat, id, from, movement.To, movement.Sequence));
-        }), disclosure: zone == CardZoneKind.Hand ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.FaceUp);
+            _coreRuntimeOperations.ReplaceRuntimeTop(current with
+            {
+                MouYuJinJieyue = r with { Stage = MouYuJinJieyueStage.GiftChildren, GiftCardId = id,
+                    GiftFrom = from, GiftTo = to, GiftMovementSequence = movement?.Sequence }
+            });
+            if (movement is not null)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                    new MouYuJinJieyueGiftPaidEvent(f.Id, r.RecipientSeat, id, from, to, movement.Sequence));
+        }, disclosure: zone == CardZoneKind.Hand ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.FaceUp);
         ContinueMouJieyue(f.Id);
     }
 

@@ -163,7 +163,12 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
     internal void ResolveChenJiaoQingYanShow(ProgramSkillFrame f, int cardId)
     {
         var r = f.ChenJiao!;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoQingYanShownEvent(f.Id, r.Round, f.OwnerSeat, cardId, r.Ordinal, r.Cursor));
+        var handEntry = _currentHandEntries.CurrentHandEntry(f.OwnerSeat, cardId) ??
+            throw new InvalidOperationException("Qingyan requires the displayed card's current hand entry.");
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoQingYanShownEvent(f.Id, r.Round, f.OwnerSeat, cardId, r.Ordinal, r.Cursor)
+        {
+            HandEntry = handEntry
+        });
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 展示了手牌（清严 {(r.Cursor + 1)}/{(r.Ordinal)}）。", f.OwnerSeat);
         SyncChenJiaoMarker(f.OwnerSeat);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);

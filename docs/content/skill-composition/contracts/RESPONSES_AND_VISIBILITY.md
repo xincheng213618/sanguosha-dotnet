@@ -65,4 +65,6 @@ Required when changing these mechanisms or their consumers. See the
 
 - Public show sources use the existing canonical reveal events and `IPublicCardRevealQueries`; hand residency uses `ICurrentHandEntryQueries` over the physical movement journal. Keep reveal occurrences, remembered visibility during one hand entry and skill-specific quotas distinct. Character rules retain their actual sampling times and do not rebuild source switches or borrow another character's frame-proof helpers.
 
+- Qingyan's suspension tracks the entries during which its cards were shown. Leaving one of those entries retires that card from the suspension. A later hand entry can qualify only through a new Qingyan show, even when the physical card is the same.
+
 - Public show history uses `IPublicCardRevealHistoryQueries` over shared native samples. Capture only source facts missing from the original reveal event; rules retain their actual residency, phase, turn and material-disclosure semantics instead of rebuilding character event ledgers.

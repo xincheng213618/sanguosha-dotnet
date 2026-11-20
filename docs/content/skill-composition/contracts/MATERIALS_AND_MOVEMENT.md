@@ -102,6 +102,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - Native Give facts belong to `NativeGivenCardRuntime` and the original journal, with scope interpreted by `NativeGiveScopeRuntime`. Declare logical giving and its actor in rule data; do not infer Give from movement zones, reason strings, gains or a character whitelist. Logical Give triggers declare perNativeGive on the original movement window; keep logical occurrences separate from physical completion indexes and derive capture demand from the declaration. Typed gain settlements keep their original producer contract; do not rebuild character ledgers or re-prove replacement issuance when reading delivered facts.
 
+- Jieyue's Armor is applied to its selected participant before that participant's gift. Its original Ending instruction settles the gift's actual movement or retained gain through the native request. A redirect or retention preserves the Armor and does not produce a Give to the intended recipient.
+
 - Exact owned-card movement requests reuse the original OwnedCardSelection draft and typed SelectedCardPayment. Issue one request only after a full legal selection; distinguish accepted selection from actual delivery, including redirected, destroyed and retained outcomes. History-based card identities do not grant private face access or temporary-material cleanup ownership.
 
 - A Slash target penalty records the physical entries for its selected payment on the original draft. Equipment departure can settle other cards in child batches, such as Wooden Ox grain. Those child movements settle under their own rules. Recast draws use the number of paid equipment cards.

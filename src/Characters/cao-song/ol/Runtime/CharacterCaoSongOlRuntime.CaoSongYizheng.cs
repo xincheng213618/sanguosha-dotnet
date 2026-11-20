@@ -131,7 +131,9 @@ internal sealed partial class CharacterCaoSongOlRuntime
                 continue;
             }
 
-            if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !CanPayCaoSongYizheng(grant, receipt.BeneficiarySeat))
+            if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None ||
+                !_coreMatchParticipantsPlayersAccess._players[current.TargetSeat].IsAlive ||
+                !CanPayCaoSongYizheng(grant, receipt.BeneficiarySeat))
             {
                 _coreRuntimeOperations.ReplaceRuntimeTop(current with { CaoSongDamageSupport = receipt with { NextGrantIndex = receipt.NextGrantIndex + 1 } });
                 continue;

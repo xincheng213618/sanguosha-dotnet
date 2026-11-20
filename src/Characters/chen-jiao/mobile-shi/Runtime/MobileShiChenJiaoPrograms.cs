@@ -3,7 +3,11 @@ using System.Text.Json.Serialization;
 namespace CardGame.Core;
 
 public sealed record ChenJiaoQingYanShownEvent(long FrameId, int Round, int OwnerSeat, int CardId,
-    int Ordinal, int ShowIndex) : IGameEvent;
+    int Ordinal, int ShowIndex) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? HandEntry { get; init; }
+}
 public sealed record ChenJiaoQingYanUsedEvent(long FrameId, int Round, int OwnerSeat, int Ordinal,
     CardKind Kind, long UseId) : IGameEvent;
 public sealed record ChenJiaoCeDuanStartedEvent(long FrameId, int Round, int OwnerSeat, int TargetSeat,
