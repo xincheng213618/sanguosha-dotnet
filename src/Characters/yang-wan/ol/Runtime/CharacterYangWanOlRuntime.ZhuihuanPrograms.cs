@@ -104,6 +104,16 @@ internal sealed partial class CharacterYangWanOlRuntime
                 DiscardedSeats = state.DiscardedSeats.Append(damagerSeat).ToArray(),
                 DiscardedCardCount = state.DiscardedCardCount + count
             };
+            if (count > 0)
+            {
+                _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(active.Id) with
+                {
+                    ReexecuteParticipantInstruction = true,
+                    ZhuihuanRetaliate = state
+                });
+                if (_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow(active.Id))
+                    return SkillProgramStepOutcome.AwaitChild;
+            }
         }
 
         var pendingArms = PendingZhuihuanArmFrameIds(owner.Seat, chosenSeat);

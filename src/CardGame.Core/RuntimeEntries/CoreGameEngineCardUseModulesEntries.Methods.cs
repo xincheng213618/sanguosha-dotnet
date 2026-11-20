@@ -19,6 +19,7 @@ internal sealed partial class CoreGameEngineCardUseModulesEntries
     internal bool HasTurnCardTargetRestriction(int actorSeat, SkillProgramCardTargetRestriction restriction, int? targetSeat = default) => _resolve().HasTurnCardTargetRestriction(actorSeat, restriction, targetSeat);
     internal bool HasUnlimitedTurnRuleModifier(int actorSeat, SkillRuleQuery query, CardKind? effectiveCardKind = default) => _resolve().HasUnlimitedTurnRuleModifier(actorSeat, query, effectiveCardKind);
     internal bool IsCardUseForbidden(int actorSeat, CardKind effectiveKind, CardActionType actionType, bool ignoreIssuedPlayBan = false, long? existingUseFrameId = default) => _resolve().IsCardUseForbidden(actorSeat, effectiveKind, actionType, ignoreIssuedPlayBan, existingUseFrameId);
+    internal bool IsDyingAlcoholUseForbidden(int actorSeat, bool hasIssuedForeignTurnPermission) => _resolve().IsDyingAlcoholUseForbidden(actorSeat, hasIssuedForeignTurnPermission);
     internal bool IsTurnHandCardRestricted(CharacterState player, Card card) => _resolve().IsTurnHandCardRestricted(player, card);
     internal bool TryGetLegalActionEffectiveCardKind(CharacterState actor, LegalAction action, scoped out CardKind effectiveKind, Card? nativeOriginalCard = default) => _resolve().TryGetLegalActionEffectiveCardKind(actor, action, out effectiveKind, nativeOriginalCard);
     internal void ValidateProgramTurnEffectGrant(ProgramSkillFrame frame) => _resolve().ValidateProgramTurnEffectGrant(frame);

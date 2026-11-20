@@ -11,6 +11,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Tunan checks Slash targets for the selected user and the revealed physical card. The printed Slash uses its distance exemption, and the converted Slash uses ordinary distance. The mode offer, target prompt and submitted target use the same native qualification.
 
+- Program Alcohol rescues read effective-kind admission for the dying card user at the offer and unpaid dispatch, including cases where another seat provides a pile card. The exact issued foreign-turn permission applies only to the foreign-turn Alcohol ban. Other current use restrictions are evaluated before dispatch.
+
 - Applied card-action restrictions use the shared prohibition store and AppliedCardActionRestrictionsRuntime with declared recipients, material facts and lifetimes. Actual-use expiry consumes shared native declaration and self-response facts independently of source survival; do not rebuild character grant/consume ledgers or treat payment, ordinary play or supplied responses as another actual use.
 
 - An optional use of a gifted equipment card binds the named choice to the original public card set and its recipient. Display, submission and native use read the same equipment eligibility, including current hand ownership, slot availability and use restrictions. The choice supplies the timing for the authorized use.

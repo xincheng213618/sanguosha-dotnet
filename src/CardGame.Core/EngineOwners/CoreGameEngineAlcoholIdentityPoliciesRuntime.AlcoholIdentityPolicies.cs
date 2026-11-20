@@ -37,7 +37,7 @@ internal sealed partial class CoreGameEngineAlcoholIdentityPoliciesRuntime
         if (context.Window is not (SkillProgramTriggerWindow.DyingResponse or SkillProgramTriggerWindow.SelfDyingResponse) || _coreDyingCursorRuntimeOperations.Value.ActiveDying is not { } dying || dying.FrameId != context.ParentFrameId || dying.ResponderSeat != responder || context.TargetSeat != dying.VictimSeat)
             return false;
         // A pile provider does not use Wine: its exact dying victim is the actor.
-        return !_characterZhouYuOlMouOperations.MouGuquPhysicalUseForbidden(dying.VictimSeat, []) && !IsForeignTurnAlcoholUseForbidden(dying.VictimSeat, CardKind.Alcohol, CardActionType.Use);
+        return CanDeclareDyingAlcohol(dying.VictimSeat, hasIssuedForeignTurnPermission: false);
     }
 
     internal ProgramDyingAlcoholPermission? CaptureProgramDyingAlcoholPermission(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context)
@@ -61,5 +61,11 @@ internal sealed partial class CoreGameEngineAlcoholIdentityPoliciesRuntime
         return ProgramInstructionResolver.Default.Features(trigger).HasOperation(op);
     }
 
-    internal bool CanUseProgramDyingAlcohol(ProgramSkillFrame frame, SkillProgramEffectOp op) => _coreDyingCursorRuntimeOperations.Value.ActiveDying is { } dying && !_characterZhouYuOlMouOperations.MouGuquPhysicalUseForbidden(dying.VictimSeat, []) && (HasFrozenProgramDyingAlcoholPermission(frame, op) || !IsForeignTurnAlcoholUseForbidden(dying.VictimSeat, CardKind.Alcohol, CardActionType.Use));
+    internal bool CanUseProgramDyingAlcohol(ProgramSkillFrame frame, SkillProgramEffectOp op) =>
+        _coreDyingCursorRuntimeOperations.Value.ActiveDying is { } dying &&
+        CanDeclareDyingAlcohol(dying.VictimSeat, HasFrozenProgramDyingAlcoholPermission(frame, op));
+
+    private bool CanDeclareDyingAlcohol(int victimSeat, bool hasIssuedForeignTurnPermission) =>
+        !_characterZhouYuOlMouOperations.MouGuquPhysicalUseForbidden(victimSeat, []) &&
+        !_coreCardUseModulesOperations.IsDyingAlcoholUseForbidden(victimSeat, hasIssuedForeignTurnPermission);
 }

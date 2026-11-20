@@ -31,7 +31,31 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
         return forbidden;
     }
 
-    private bool EvaluateCardUseForbidden(int actorSeat, CardKind effectiveKind, CardActionType actionType, bool ignoreIssuedPlayBan = false, long? existingUseFrameId = null) => !_modeRulesOperations._modeRules.Cards.IsCardAllowed(effectiveKind) || _coreProgramCardLegalityOperations.CardLegality.IsUseForbidden(ProgramCardLegalityStage.BeforeIntrinsicUseBan, new(actorSeat, effectiveKind, actionType, existingUseFrameId)) || effectiveKind == CardKind.Poison || effectiveKind == CardKind.Peach && actionType == CardActionType.Use && !_characterSimaYiHappyGodOperations.Value.AllowsHappySimaPeach(actorSeat) || _coreProgramCardLegalityOperations.CardLegality.IsUseForbidden(ProgramCardLegalityStage.BeforeTurnUseBan, new(actorSeat, effectiveKind, actionType, existingUseFrameId)) || !ignoreIssuedPlayBan && (actionType == CardActionType.Use || actionType == CardActionType.Response && (effectiveKind == CardKind.Nullification || _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(_coreMatchParticipantsPlayersAccess._players[actorSeat], effectiveKind))) && _coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(actorSeat) || _turnCardUseEffectsOperations._turnCardUseEffects.IsCardUseForbidden(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, effectiveKind, actionType) || _coreDyingWindowSkillPoliciesOperations.IsExclusiveTurnPeachUseForbidden(actorSeat, effectiveKind, actionType) || _coreNextActualUseTargetAdjustmentsOperations.IsNextActualUseCounterspellForbidden(actorSeat, effectiveKind, actionType) || _coreAlcoholIdentityPoliciesOperations.IsForeignTurnAlcoholUseForbidden(actorSeat, effectiveKind, actionType) || _corePhaseStartControlPoliciesOperations.IsOtherPlayRestrictionUseForbidden(actorSeat, effectiveKind, actionType) || _characterYuanTanYuanShangOlOperations.IsNeifaUseForbidden(actorSeat, effectiveKind, actionType) || _characterZhangLingOlOperations.IsCategoryTalismanUseForbidden(actorSeat, effectiveKind, actionType);
+    internal bool IsDyingAlcoholUseForbidden(int actorSeat, bool hasIssuedForeignTurnPermission) =>
+        EvaluateCardUseForbidden(actorSeat, CardKind.Alcohol, CardActionType.Use,
+            ignoreForeignTurnAlcoholBan: hasIssuedForeignTurnPermission);
+
+    private bool EvaluateCardUseForbidden(int actorSeat, CardKind effectiveKind, CardActionType actionType,
+        bool ignoreIssuedPlayBan = false, long? existingUseFrameId = null, bool ignoreForeignTurnAlcoholBan = false) =>
+        !_modeRulesOperations._modeRules.Cards.IsCardAllowed(effectiveKind) ||
+        _coreProgramCardLegalityOperations.CardLegality.IsUseForbidden(ProgramCardLegalityStage.BeforeIntrinsicUseBan,
+            new(actorSeat, effectiveKind, actionType, existingUseFrameId)) ||
+        effectiveKind == CardKind.Poison ||
+        effectiveKind == CardKind.Peach && actionType == CardActionType.Use && !_characterSimaYiHappyGodOperations.Value.AllowsHappySimaPeach(actorSeat) ||
+        _coreProgramCardLegalityOperations.CardLegality.IsUseForbidden(ProgramCardLegalityStage.BeforeTurnUseBan,
+            new(actorSeat, effectiveKind, actionType, existingUseFrameId)) ||
+        !ignoreIssuedPlayBan && (actionType == CardActionType.Use || actionType == CardActionType.Response &&
+            (effectiveKind == CardKind.Nullification || _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(
+                _coreMatchParticipantsPlayersAccess._players[actorSeat], effectiveKind))) &&
+            _coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(actorSeat) ||
+        _turnCardUseEffectsOperations._turnCardUseEffects.IsCardUseForbidden(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, effectiveKind, actionType) ||
+        _coreDyingWindowSkillPoliciesOperations.IsExclusiveTurnPeachUseForbidden(actorSeat, effectiveKind, actionType) ||
+        _coreNextActualUseTargetAdjustmentsOperations.IsNextActualUseCounterspellForbidden(actorSeat, effectiveKind, actionType) ||
+        !ignoreForeignTurnAlcoholBan && _coreAlcoholIdentityPoliciesOperations.IsForeignTurnAlcoholUseForbidden(actorSeat, effectiveKind, actionType) ||
+        _corePhaseStartControlPoliciesOperations.IsOtherPlayRestrictionUseForbidden(actorSeat, effectiveKind, actionType) ||
+        _characterYuanTanYuanShangOlOperations.IsNeifaUseForbidden(actorSeat, effectiveKind, actionType) ||
+        _characterZhangLingOlOperations.IsCategoryTalismanUseForbidden(actorSeat, effectiveKind, actionType);
     internal IReadOnlyList<LegalAction> FilterTurnCardUseRestrictions(CharacterState actor, IEnumerable<LegalAction> actions, Card? nativeOriginalCard = null) => actions.Select(action => _coreProgramCardLegalityOperations.CardLegality.ProjectAction(new(actor, action, null, nativeOriginalCard))).Where(action => action is not null).Select(action => action!).Where(action =>
     {
         if (HasTurnCardTargetRestriction(actor.Seat, SkillProgramCardTargetRestriction.SelfOnly))

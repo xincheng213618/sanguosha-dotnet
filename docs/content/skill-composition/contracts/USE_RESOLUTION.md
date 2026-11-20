@@ -29,6 +29,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Native execution targets are ordered occurrences on their owning frame and may repeat a seat. Mutate the actual cursor slot at one shared boundary; keep declaration/designated targets distinct from live execution targets. Shared continuations consume their original typed return and cursor facts, not character target-tail whitelists or private redirect ledgers. Completion trusts accepted native mutations instead of replaying character proof histories; public notifications are not internal execution proofs.
 
+- Bingzhong's committed additional targets get their target-designation candidates from the same original use. The native target window returns to that use after settling the newly eligible observers.
+
 - Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
 
 ## Effect episodes and damage adjustments
@@ -75,6 +77,8 @@ issuance. Those rules and their receipts stay with their producers.
 - Jielie retains its chosen suit and Kangge recipient on the original prevented damage. Once the HP loss is paid, suppression during that payment's children leaves the original gift due while the owner and recipient remain eligible.
 
 - Ni Zun attributes the turn's qualifying card use, round retrieval count and consumed damage penalty to the holder who produced each fact. Another holder has an independent damage calculation and turn-ending eligibility.
+
+- Zhuihuan retains the original source order on its retaliation frame. The current source's discard or damage children settle before the next source's HP comparison.
 
 - Fuan qualifies its follow-up with positive damage to the selected target attributed to the issued Slash's native use ID. Standalone damage from a child window retains its own resolution identity. The strike retains whether its consumed suit came from a relaunch. A suit recorded through relaunch keeps that origin for its later strike, which still offers the seal after a hit.
 

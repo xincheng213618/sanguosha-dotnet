@@ -39,7 +39,17 @@ internal sealed partial class CharacterYangFuOlRuntime
     void IYangFuOperations.Finish(ProgramSkillFrame frame, bool completed) => _coreSkillProgramsOperations.FinishProgramSkill(frame, completed);
     int IYangFuOperations.DrawCards(int recipient, int amount, CardMoveReason reason) => _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[recipient], amount, true, reason).Count;
     void IYangFuOperations.PublishState() => _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
-    void IYangFuOperations.UpdateRoleUse(CardUseFrame use, CardActionContext action) => _coreProgramCardUseRolesOperations.UpdateProgramRoleCardUse(use, action);
+    void IYangFuOperations.UpdateRoleUse(CardUseFrame use, CardActionContext action)
+    {
+        _coreProgramCardUseRolesOperations.UpdateProgramRoleCardUse(use, action);
+        if (use.BingzhongTail is not { } tail)
+            return;
+
+        var addedMainTargets = use.CardKind == CardKind.BorrowedSword
+            ? tail.AddedTargets.Where((_, index) => index % 2 == 0).ToArray()
+            : tail.AddedTargets;
+        _coreCurrentUseTargetCandidateRefreshOperations.RefreshCurrentUseAddedTargetCandidates(use, addedMainTargets);
+    }
     void IYangFuOperations.SetNativeOrigin(long useId, YangFuNativeOrigin origin) => _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(useId, use => use with { SuyiOrigin = origin });
     void IYangFuOperations.RecordSlashDebit(long useId, int owner) => _coreCardUseDebitsOperations.RecordSlashUseDebit(useId, owner);
     bool IYangFuOperations.AdvanceObserverSubtree() => _coreObserverSubtreesOperations.TryAdvanceObserverSubtree(true);
