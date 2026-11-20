@@ -23,6 +23,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The native judgment finalizes the effective suit and rank once on its original frame after replacement. The finalized observers and the completion return read that same result. A program can keep the public outcome on its original instruction even when an observer has already claimed the physical card. Only the card actually transferred to Processing by this judgment belongs to that program's cleanup. Lueming compares the final rank with the original opponent's choice.
 
+- Lueming's admission and continuation checks in `ProgramJudgmentRuntime` and its return in `CoreNativeJudgmentRuntime` still route through Zhang Ji explicitly. Its return also looks up the original program by parent frame ID. The shared outcome already owns the final value and the cleanup entity. The remaining extension work is the routing and the original parent handoff.
+
 - Gouxiang checks the exact effective armor and matching equipment skill instance when the original Dodge response completes. The original attack supplies armor bypass and the compared card appearance. The qualified effect acquires one current hand entity from the original Slash actor through native movement.
 
 - A response exchange reads the accepted response's public entries on its native parent. A direct claim checks those entries before offering and acquiring the materials. When the exchange gives the original card first, it freezes the response entries before delivery and rechecks them after the delivery's children return. Loss of a response entry leaves the earlier delivery and its restriction effective.

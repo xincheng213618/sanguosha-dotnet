@@ -52,9 +52,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
 
     internal bool TryBeginScheduledDraw(int actorSeat)
     {
-        if (schedules.Current is not { Phase: TurnPhase.Draw, Frame: var program, ParentFrame: { } parent } ||
-            program.WindowContext?.ParentFrameId != parent.Id || parent.OwnerSeat != actorSeat || actorSeat != turn.CurrentSeat ||
-            frames.Top is not null || prompts.Current is not null || phase.Phase != TurnPhase.Draw)
+        if (ScheduledDrawOccurrence(actorSeat) is not { } occurrence || frames.Top is not null || prompts.Current is not null)
             throw new InvalidOperationException("A scheduled Draw must enter at its original turn boundary.");
         var skipped = NextDrawSkip.Consume(participants.Players[actorSeat]);
         if (skipped)
@@ -67,17 +65,23 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
 
         var frame = new DrawPhaseObligationFrame(frames.NextId(), actorSeat, turn.TurnNumber, true,
             0, skipped ? DrawPhaseObligationStage.SkipObservers : DrawPhaseObligationStage.Starting, Skipped: skipped)
-        { PhaseOccurrenceFrameId = program.Id, DiscardRecoveryPhase = skipped ? null : actualPhases.Current() };
+        { PhaseOccurrenceFrameId = occurrence, DiscardRecoveryPhase = skipped ? null : actualPhases.Current() };
         frames.Push(frame);
         frames.Advance(frame.Id);
         return true;
     }
 
+    internal bool IsExtraDrawPhase() => phase.Phase == TurnPhase.Draw &&
+        (frames.OfType<DrawPhaseObligationFrame>().LastOrDefault()?.IsExtra ?? ScheduledDrawOccurrence(turn.CurrentSeat).HasValue);
+
+    private long? ScheduledDrawOccurrence(int actorSeat) =>
+        phase.Phase == TurnPhase.Draw && actorSeat == turn.CurrentSeat &&
+        schedules.Current is { Phase: TurnPhase.Draw, Frame: var program, ParentFrame: { } parent } &&
+        parent.OwnerSeat == actorSeat && program.WindowContext?.ParentFrameId == parent.Id ? program.Id : null;
+
     private bool OwnsScheduledDraw(DrawPhaseObligationFrame frame) =>
         frame is { IsExtra: true, ParentFrameId: null, PhaseOccurrenceFrameId: { } occurrence } &&
-        schedules.Current is { Phase: TurnPhase.Draw, Frame: var program, ParentFrame: { } parent } &&
-        program.Id == occurrence && parent.OwnerSeat == frame.OwnerSeat &&
-        program.WindowContext?.ParentFrameId == parent.Id && frame.ActualTurnNumber == turn.TurnNumber;
+        ScheduledDrawOccurrence(frame.OwnerSeat) == occurrence && frame.ActualTurnNumber == turn.TurnNumber;
 
     internal void ResolveDrawWithoutAttempt(int ownerSeat, bool normalDrawReplaced = false,
         int adjustment = 0, int? frozenBase = null)
@@ -107,7 +111,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
             batch.TurnNumber == turn.TurnNumber && batch.Movements.Count > 0 && batch.Movements.All(m =>
                 m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(owner.Seat) && m.Reason == CardMoveReasons.Draw))
             .Select(batch => batch.Id).ToArray());
-        var occurrence = schedules.Current is { Phase: TurnPhase.Draw } schedule ? schedule.Frame.Id : (long?)null;
+        var occurrence = ScheduledDrawOccurrence(owner.Seat);
         var frame = new DrawPhaseObligationFrame(frames.NextId(), owner.Seat, turn.TurnNumber, occurrence.HasValue,
             delayedEffects, skipped ? DrawPhaseObligationStage.SkipObservers : DrawPhaseObligationStage.EndObservers,
             Skipped: skipped, DrawCount: PendingBatches().Where(batch => inherited.Contains(batch.Id)).Sum(batch => batch.Movements.Count))

@@ -94,7 +94,15 @@ internal static class HappyShuangshuNativeDrawChecks
         Need(direct.Completions.SequenceEqual(expected) && unheld.Completions.SequenceEqual(expected),
             $"Shuangshu must complete one extra Draw then one natural Draw even without a native listener. " +
             $"No listener: {string.Join(", ", direct.Completions)}. Unheld listener: {string.Join(", ", unheld.Completions)}.");
-        foreach (var observed in new[] { unheld, Run(PhaseWatch) })
+        var withoutNativeRegistration = Run(PhaseWatch);
+        var withNativeRegistration = Run(PhaseWatch, registerNativeObserver: true);
+        (long Token, bool IsExtra)[] expectedObservations = [(2, true), (4, false)];
+        Need(withoutNativeRegistration.Observations.SequenceEqual(expectedObservations) &&
+            withNativeRegistration.Observations.SequenceEqual(expectedObservations),
+            $"The same DrawPhaseStarting choice must identify the inserted and natural phases in both paths. " +
+            $"Light path: [{string.Join(", ", withoutNativeRegistration.Observations)}]. " +
+            $"With an unheld native observer: [{string.Join(", ", withNativeRegistration.Observations)}].");
+        foreach (var observed in new[] { unheld, withoutNativeRegistration, withNativeRegistration })
         {
             Need(direct.Phases.SequenceEqual(observed.Phases) && direct.Cards.SequenceEqual(observed.Cards) &&
                 direct.Hand.SequenceEqual(observed.Hand) && direct.Completions.SequenceEqual(observed.Completions),
@@ -103,17 +111,33 @@ internal static class HappyShuangshuNativeDrawChecks
 
         static (ActualDiscardRecoveryPhaseStartedEvent[] Phases,
             (int CardId, CardKind CardKind, CardLocation From, CardLocation To, CardMoveReason Reason)[] Cards,
-            int[] Hand, (bool IsExtra, bool Skipped, int DrawCount)[] Completions) Run(string? observer, bool holdObserver = true)
+            int[] Hand, (bool IsExtra, bool Skipped, int DrawCount)[] Completions,
+            (long Token, bool IsExtra)[] Observations) Run(string? observer, bool holdObserver = true, bool registerNativeObserver = false)
         {
-            var (registry, game) = CreateScene(observer, trackActualPhases: true, holdObserver: holdObserver);
-            var native = observer == Watch;
+            var (registry, game) = CreateScene(observer, trackActualPhases: true, holdObserver: holdObserver,
+                registerNativeObserver: registerNativeObserver);
+            var native = observer == Watch || registerNativeObserver;
             var phaseWatcher = observer == PhaseWatch;
+            List<(long Token, bool IsExtra)> observations = [];
             Need(registry.ProgramDependencies.HasTriggerWindow(SkillProgramTriggerWindow.NativeDrawStarting) == native &&
                 registry.ProgramDependencies.HasTriggerWindow(SkillProgramTriggerWindow.ActualPhaseEnded),
-                "All fixtures observe actual completions and only one registers the unheld native listener.");
+                "All fixtures observe actual completions and the native listener is registered only in the selected paths.");
             SubmitCommand(game, new StartGameCommand());
             if (phaseWatcher)
             {
+                (long Token, bool IsExtra) ReadModeObservation()
+                {
+                    IModeBattleRulesHost host = game.ComposeNativeActivityBattleRulesHost();
+                    var facts = host.CaptureFacts();
+                    var window = game.ResolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Single();
+                    Need(window.Window == SkillProgramTriggerWindow.DrawPhaseStarting &&
+                        window.ResumeDrawPhaseObligationFrameId.HasValue == native &&
+                        facts.ActualPhase is { Kind: ActualDiscardRecoveryPhaseKind.Draw, ActorSeat: 0, ActualTurnOwnerSeat: 0 } phase &&
+                        phase.TurnNumber == facts.TurnNumber,
+                        "Mode rules read the original current Draw token while the phase observer is pending.");
+                    return (facts.ActualPhase!.Token, facts.IsExtraDrawPhase);
+                }
+
                 for (var index = 0; index < 2; index++)
                 {
                     ReachExpected(game, () => game.CreateSnapshot(0).PendingDecision?.SkillPrompt?.SkillId == observer);
@@ -121,11 +145,14 @@ internal static class HappyShuangshuNativeDrawChecks
                     Need(before.PendingDecision?.PlayerSeat == 0 && game.State.Phase == TurnPhase.Draw && Draws(game, game.State.TurnNumber).Length == index * 2 &&
                         !game.ResolutionStack.OfType<NativeDrawAttemptFrame>().Any(),
                         "The real observer sees the original inserted or ordinary Draw before that phase moves cards.");
+                    var observation = ReadModeObservation();
+                    observations.Add(observation);
                     if (index == 0)
                     {
                         game = Cold(game, registry);
-                        Need(SnapshotJson.Serialize(game.CreateSnapshot(0)) == SnapshotJson.Serialize(before),
-                            "Cold replay retains the same original draw observer and pending choice.");
+                        Need(SnapshotJson.Serialize(game.CreateSnapshot(0)) == SnapshotJson.Serialize(before) &&
+                            ReadModeObservation() == observation,
+                            "Cold replay retains the original Draw identity, observer, and pending choice.");
                     }
                     ContinueObserver(game);
                 }
@@ -159,16 +186,18 @@ internal static class HappyShuangshuNativeDrawChecks
             Need(history.OfType<ProgramBindingStartedEvent>().Count(entry => entry.Window == SkillProgramTriggerWindow.DrawPhaseStarting) == (phaseWatcher ? 2 : 0) &&
                 !history.OfType<NativeDrawAttemptStartedEvent>().Any() && !history.OfType<NativeDrawAttemptDecidedEvent>().Any() &&
                 !game.ResolutionStack.OfType<NativeDrawAttemptFrame>().Any(),
-                "None of the three paths opens a native attempt, and only the DrawPhaseStarting observer visits both phases.");
+                "An unheld native listener opens no attempts, and the DrawPhaseStarting observer visits both phases when present.");
             var completions = history.OfType<ActualDrawPhaseCompletedEvent>().Where(entry => entry.OwnerSeat == 0 && entry.ActualTurnNumber == turn)
                 .Select(entry => (entry.IsExtra, entry.Skipped, entry.DrawCount)).ToArray();
-            return (phases, draws.Select(move => (move.CardId, move.CardKind, move.From, move.To, move.Reason)).ToArray(), hand, completions);
+            return (phases, draws.Select(move => (move.CardId, move.CardKind, move.From, move.To, move.Reason)).ToArray(), hand, completions,
+                observations.ToArray());
         }
     }
 
-    private static (ContentRegistry Registry, GameEngine Game) CreateScene(string? observer, bool trackActualPhases = false, bool holdObserver = true)
+    private static (ContentRegistry Registry, GameEngine Game) CreateScene(string? observer, bool trackActualPhases = false,
+        bool holdObserver = true, bool registerNativeObserver = false)
     {
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(observer, trackActualPhases));
+        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(observer, trackActualPhases, registerNativeObserver));
         var peer = new ShanheCombatantDefinition(Peer) { StartingHand = [] };
         string[] extraSkills = holdObserver && observer is not null ? [observer] : [];
         var setup = new ShanheBattleSetup(47, 1, "shuangshu-native-draw", Sisters, 3, 0, 0, 0, 0, extraSkills,
@@ -218,7 +247,7 @@ internal static class HappyShuangshuNativeDrawChecks
         SubmitCommand(game, new AnswerPromptCommand(0, prompt.PromptId, proceed.Id, game.Revision));
     }
 
-    private sealed class Fixture(string? observer, bool trackActualPhases) : IGameContentPackage
+    private sealed class Fixture(string? observer, bool trackActualPhases, bool registerNativeObserver) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-happy-shuangshu-native-draw", new(1, 0));
 
@@ -228,24 +257,29 @@ internal static class HappyShuangshuNativeDrawChecks
             if (trackActualPhases)
                 CharacterFixtureContent.Register(builder, "ol:qu-huang");
             if (observer is not null)
-            {
-                var window = observer == Watch ? "nativeDrawStarting" : "drawPhaseStarting";
-                var catalog = SkillProgramCatalog.Load($$"""
-                    {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[{"id":"{{observer}}","revision":1,"triggers":[
-                      {"id":"actual-native-draw","window":"{{window}}","subject":"owner","optional":false,"isSkillInvocation":false,
-                       "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}]}]}
-                    """, $$"""
-                    {"schemaVersion":{{SkillProgramCatalog.PresentationSchemaVersion}},"skills":{"{{observer}}":{"name":"观察双姝摸牌",
-                     "description":"在实际摸牌前暂停。","optionLabels":{"continue":"继续"} } } }
-                    """);
-                builder.AddSkill(new(observer, "观察双姝摸牌", "在实际摸牌前暂停。")
-                    { Program = catalog.Programs[observer], ProgramPresentation = catalog.Presentations[observer] });
-            }
+                RegisterObserver(builder, observer);
+            if (registerNativeObserver && observer != Watch)
+                RegisterObserver(builder, Watch);
             builder.AddGeneral(new(Peer, "固定同桌", "supporter", "standard:none", "wei", 4));
             builder.AddDeck(new(Deck, "双姝固定闪牌堆", 0, 2, [new("standard:dodge", 24)]));
             builder.AddMode(new(ShanheBattleSetup.BattleModeId, "双姝实际摸牌", 4, 4, new Dictionary<string, int>(), Deck,
                 GeneralPoolIds: [Sisters, Peer], ModeKind: ContentModeKind.Team,
                 TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 2, [ShanheBattleSetup.EnemyTeamId] = 2 }));
+        }
+
+        private static void RegisterObserver(IContentRegistryBuilder builder, string observer)
+        {
+            var window = observer == Watch ? "nativeDrawStarting" : "drawPhaseStarting";
+            var catalog = SkillProgramCatalog.Load($$"""
+                {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[{"id":"{{observer}}","revision":1,"triggers":[
+                  {"id":"actual-native-draw","window":"{{window}}","subject":"owner","optional":false,"isSkillInvocation":false,
+                   "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}]}]}
+                """, $$"""
+                {"schemaVersion":{{SkillProgramCatalog.PresentationSchemaVersion}},"skills":{"{{observer}}":{"name":"观察双姝摸牌",
+                 "description":"在实际摸牌前暂停。","optionLabels":{"continue":"继续"} } } }
+                """);
+            builder.AddSkill(new(observer, "观察双姝摸牌", "在实际摸牌前暂停。")
+                { Program = catalog.Programs[observer], ProgramPresentation = catalog.Presentations[observer] });
         }
     }
 }
