@@ -7,13 +7,25 @@ public sealed record ShiCaoShuangDianYiRoundTriggerEvent(int Round, string Windo
 public sealed record ShiCaoShuangJianZhuanTimingEvent(long FrameId, int OwnerSeat, string SkillId, string WindowKind, int Ordinal) : IGameEvent;
 public sealed record ShiCaoShuangSheQuanMarkedEvent(long FrameId, int CardId, int HolderSeat, int Round) : IGameEvent;
 public sealed record ShiCaoShuangDianYiGainEvent(long FrameId, int Round, int Count, int Total) : IGameEvent;
-public sealed record ShiCaoShuangOwnerCardUsedEvent(int TurnNumber, int CardId) : IGameEvent;
+public sealed record ShiCaoShuangOwnerCardUsedEvent(int TurnNumber, int CardId) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OwnerSeat { get; init; }
+}
 public sealed record ShiCaoShuangMarkedCardDiscardedEvent(int TurnNumber, int CardId, int HolderSeat) : IGameEvent;
 public sealed record ShiCaoShuangNiZunStashedEvent(long FrameId, int CardId, int TurnNumber) : IGameEvent;
 public sealed record ShiCaoShuangJianZhuanAwakenedEvent(long FrameId, CardConversionSource Source, string GameplayHash,
     int ActualTurn, string LostSkillId, int TimingCount, int NewMaxHp) : IGameEvent;
-public sealed record ShiCaoShuangNiZunUsedEvent(long FrameId, int CardId, int Round, int Count) : IGameEvent;
-public sealed record ShiCaoShuangNiZunPenaltyConsumedEvent(int Round, int Count) : IGameEvent;
+public sealed record ShiCaoShuangNiZunUsedEvent(long FrameId, int CardId, int Round, int Count) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OwnerSeat { get; init; }
+}
+public sealed record ShiCaoShuangNiZunPenaltyConsumedEvent(int Round, int Count) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OwnerSeat { get; init; }
+}
 
 public sealed record ShiCaoShuangReceipt(string Operation, int ActualTurn, int Stage = 0)
 {

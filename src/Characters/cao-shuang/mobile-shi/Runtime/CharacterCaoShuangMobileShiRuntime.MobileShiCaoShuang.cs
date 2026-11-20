@@ -44,7 +44,7 @@ internal sealed partial class CharacterCaoShuangMobileShiRuntime
             case ShiCaoShuangJianZhuanSkill:
                 return !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoShuangJianZhuanTimingEvent>().Any(entry => entry.WindowKind == windowKind && entry.OwnerSeat == candidate.OwnerSeat) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoShuangJianZhuanTimingEvent>().Count < ShiCaoShuangComposition.TimingCapacity && !_resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.SkillId == ShiCaoShuangJianZhuanSkill && f.ShiCaoShuang is { Operation: "jianzhuan-timing" } r && r.WindowKind == windowKind);
             case ShiCaoShuangNiZunSkill when trigger.Id == ShiCaoShuangComposition.NiZunEndingTrigger:
-                return _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoShuangOwnerCardUsedEvent>().Any(entry => entry.TurnNumber == _coreActualTurnProgressTurnNumberAccess._turnNumber) && ShiCaoShuangStashableIds(candidate.OwnerSeat).Count > 0;
+                return _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoShuangOwnerCardUsedEvent>().Any(entry => entry.OwnerSeat == candidate.OwnerSeat && entry.TurnNumber == _coreActualTurnProgressTurnNumberAccess._turnNumber) && ShiCaoShuangStashableIds(candidate.OwnerSeat).Count > 0;
             default:
                 return true;
         }
@@ -309,7 +309,7 @@ internal sealed partial class CharacterCaoShuangMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([cardId], CardLocation.Hand(f.OwnerSeat), new(ShiCaoShuangComposition.NiZunUseReason));
         var count = ShiCaoShuangNiZunUsesThisRound(f.OwnerSeat) + 1;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiCaoShuangNiZunUsedEvent(f.Id, cardId, r.Round, count));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiCaoShuangNiZunUsedEvent(f.Id, cardId, r.Round, count) { OwnerSeat = f.OwnerSeat });
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 将武将牌上的一张“奢权”牌如手牌般使用。", f.OwnerSeat);
         SyncShiCaoShuangMarker(f.OwnerSeat);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);

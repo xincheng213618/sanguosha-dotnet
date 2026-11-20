@@ -7,9 +7,11 @@ internal sealed partial class CharacterTangJiOlRuntime
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         var owner = _coreMatchParticipantsPlayersAccess._players[active.OwnerSeat];
-        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(active) || frame.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, SourceSeat: { } source, TargetSeat: { } damaged, Amount: > 0 } || damaged != owner.Seat)
+        var state = active.JielieGift;
+        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !owner.IsAlive ||
+            (state is not { Prevented: true, HpLost: true } && !_coreProgramLifecycleOperations.CanInvokeProgramSkill(active)) ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, SourceSeat: { } source, TargetSeat: { } damaged, Amount: > 0 } || damaged != owner.Seat)
             return SkillProgramStepOutcome.Continue;
-        var state = frame.JielieGift;
         if (state is null)
         {
             var marked = GetKanggeMarkedSeat(owner.Seat);
@@ -123,6 +125,14 @@ internal sealed partial class CharacterTangJiOlRuntime
             return null;
         return frame;
     }
+
+    [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 27665)]
+    internal bool RetainPaidJielieAfterSkillLoss(ProgramSkillFrame frame) =>
+        frame.JielieGift is { Prevented: true, HpLost: true } &&
+        frame.WindowContext is { Window: SkillProgramTriggerWindow.BeforeDamageApplied, ParentFrameId: var beforeDamageId } &&
+        _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive &&
+        JieliePaidObserverRoot(beforeDamageId)?.Id == frame.Id;
+
     internal bool HasJielieGiftDying(long beforeDamageId) => JieliePaidObserverRoot(beforeDamageId)is { } frame && _coreDyingCursorRuntimeOperations.Value.ActiveDying is { ResumesProgramSkill: true } dying && dying.ParentFrameId == frame.Id && dying.VictimSeat == frame.OwnerSeat && _resolutionStackOperations._resolutionStack.FindIndex(item => item.Id == dying.Id)is var dyingIndex && dyingIndex > 0 && _resolutionStackOperations._resolutionStack[dyingIndex] is DyingFrame { KillerSeat: null } child && child.ParentFrameId == frame.Id && _resolutionStackOperations._resolutionStack[dyingIndex - 1].Id == frame.Id;
     [ProgramDyingProof(ProgramDyingProofPhase.Runtime, 720)]
     internal bool IsJielieGiftProgramDying() => _resolutionStackOperations._resolutionStack.OfType<BeforeDamageProgramWindowFrame>().Any(window => HasJielieGiftDying(window.Id));
