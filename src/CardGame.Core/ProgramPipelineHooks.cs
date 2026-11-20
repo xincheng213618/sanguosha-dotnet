@@ -57,7 +57,8 @@ internal enum ProgramPipelinePhase
     FieldEquipmentRepresentation,
     BeforeTurnPreludeWork,
     BeforeTurnPreludeOpened,
-    IncludeDamageTriggerCandidates
+    IncludeDamageTriggerCandidates,
+    BindSlashAllowanceToPlayPhase
 }
 
 // Register next to the owning implementation with an explicit order; orders are
@@ -139,6 +140,8 @@ internal sealed class ProgramPipelineHookCatalog
             [ProgramPipelinePhase.IncludeDamageTriggerCandidates] = (typeof(ProgramDamageTriggerCandidateIncluder),
                 [typeof(GameEngine.IDamageAttempt), typeof(SkillProgramTriggerWindow), typeof(List<DamageTriggerCandidate>)],
                 typeof(void)),
+            [ProgramPipelinePhase.BindSlashAllowanceToPlayPhase] = (typeof(Func<ProgramSkillFrame, bool>),
+                [typeof(ProgramSkillFrame)], typeof(bool)),
             [ProgramPipelinePhase.CollectIssuedCardTrigger] = (typeof(ProgramIssuedCardTriggerCollector),
                 [typeof(CardActionContext), typeof(SkillProgramTriggerWindow), typeof(List<ProgramCardTriggerCandidate>)],
                 typeof(void)),
@@ -306,6 +309,7 @@ internal sealed class ProgramPipelineHooks
     private readonly ProgramHealthCandidateIncluder[] _includeHealthChangeCandidates;
     private readonly ProgramNativeDrawCandidateIncluder[] _includeNativeDrawCandidates;
     private readonly ProgramDamageTriggerCandidateIncluder[] _includeDamageTriggerCandidates;
+    private readonly Func<ProgramSkillFrame, bool>[] _bindSlashAllowanceToPlayPhase;
     private readonly ProgramSlashTargetDuelSource[] _slashTargetDuelSource;
     private readonly ProgramIssuedTriggerCandidate[] _issuedTriggerCandidate;
     private readonly ProgramRumoEntryClaim[] _rumoEntry;
@@ -340,6 +344,7 @@ internal sealed class ProgramPipelineHooks
         _selectLegacyDiscardIndexes = Bind<ProgramLegacyDiscardIndexSelector>(ProgramPipelinePhase.SelectLegacyDiscardIndexes);
         _includeTriggerCandidate = Bind<ProgramTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeTriggerCandidate);
         _includeDamageTriggerCandidates = Bind<ProgramDamageTriggerCandidateIncluder>(ProgramPipelinePhase.IncludeDamageTriggerCandidates);
+        _bindSlashAllowanceToPlayPhase = Bind<Func<ProgramSkillFrame, bool>>(ProgramPipelinePhase.BindSlashAllowanceToPlayPhase);
         _collectIssuedCardTrigger = Bind<ProgramIssuedCardTriggerCollector>(ProgramPipelinePhase.CollectIssuedCardTrigger);
         _collectMovementCandidates = Bind<ProgramMovementCandidateCollector>(ProgramPipelinePhase.CollectMovementCandidates);
         _captureVirtualDuelLegacy = Bind<ProgramVirtualDuelLegacyCapture>(ProgramPipelinePhase.CaptureVirtualDuelLegacy);
@@ -454,6 +459,13 @@ internal sealed class ProgramPipelineHooks
         GameEngine.IDamageAttempt attack, SkillProgramTriggerWindow window, List<DamageTriggerCandidate> candidates)
     {
         foreach (var include in _includeDamageTriggerCandidates) include(attack, window, candidates);
+    }
+
+    internal bool BindsSlashAllowanceToPlayPhase(ProgramSkillFrame frame)
+    {
+        foreach (var bind in _bindSlashAllowanceToPlayPhase)
+            if (bind(frame)) return true;
+        return false;
     }
 
     internal void CollectMovementCandidates(CardMovementBatchContext batch, List<ProgramTriggerCandidate> result)

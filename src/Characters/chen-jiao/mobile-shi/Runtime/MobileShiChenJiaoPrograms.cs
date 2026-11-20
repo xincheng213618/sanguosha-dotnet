@@ -28,7 +28,6 @@ public sealed record ChenJiaoReceipt(string Operation, int ActualTurn, ChenJiaoS
     public int Round { get; init; }
     public long UseId { get; init; }
     public int MaterialCount { get; init; }
-    public int DamageCountBefore { get; init; }
     public CardKind Kind { get; init; }
     public Suit Color { get; init; }
     public bool Skip { get; init; }

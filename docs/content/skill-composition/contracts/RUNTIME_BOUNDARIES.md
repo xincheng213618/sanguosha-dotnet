@@ -44,6 +44,10 @@ Required when changing these mechanisms or their consumers. See the
 
 - Classic Sidi binds the restriction and the Slash check to the same actual Play phase. Legality, effect projection and the ending candidate read that phase. An inserted Play has its own scope, and its cleanup preserves any still-pending ending candidates of the suspended phase. The descriptor requests Play identity capture independently of Draw producer admission.
 
+- Actual Play entry resets declared `playPhase` Boolean state for the entering actor before opening starting candidates. An inserted Play can enter while the original ending window is still suspended. Mobile Zhang Song's Qiangzhi uses the category revealed for the current phase.
+- A registered Slash allowance can bind its issued modifier to the current actual Play key. The native Slash query counts it only for the bound actor and key, and the turn store cleans it up at turn end. OL Deng Zhong's Gengzhan releases the accumulated markers at the next actual Play start into one such allowance.
+- Mobile Shi Chen Jiao's Ceduan writes positive damage attributed to the original native Slash use onto the owning skill frame. After the Slash returns, the reward reads that result before drawing for the living skill owner.
+
 - `CoreProgramDistanceRulesRuntime` supplies distance callbacks with round and seat counts, active skills, physical hand and equipment identities, and typed event facts. Zhuitao reads its directed grants and revocations from the original journal in order for each seat pair.
 - Damage trigger collection can authorize an issued candidate from the exact native damage attempt before the shared window orders and freezes candidates. The native damage window owns that authorization and passes it to its original program child. Zhuitao uses the original directed grant to revoke the matching reduction in the native after-damage window, including while the skill is suppressed.
 

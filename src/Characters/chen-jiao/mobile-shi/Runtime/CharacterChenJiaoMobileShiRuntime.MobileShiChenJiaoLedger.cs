@@ -17,7 +17,27 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
         .Select(shows => shows.Key).ToArray();
     internal int ChenJiaoQingYanUsesThisRound(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ChenJiaoQingYanUsedEvent>().Count(entry => entry.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber && entry.OwnerSeat == owner);
     internal IReadOnlyList<int> ChenJiaoCeDuanShownIdsThisActivation(long frameId) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ChenJiaoCeDuanShownEvent>().Where(entry => entry.FrameId == frameId).Select(entry => entry.CardId).ToArray();
-    internal int ChenJiaoCeDuanDamageCount(int sourceSeat, int targetSeat) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == sourceSeat && entry.TargetSeat == targetSeat);
+
+    [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 68101)]
+    internal void ObserveChenJiaoCeDuanDamage(DamageAppliedEvent damage)
+    {
+        if (damage.Amount <= 0 || damage.SourceCardUseResolutionId is not { } useId ||
+            !_contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.ResolveChenJiaoCeDuan))
+            return;
+
+        var frames = _resolutionStackOperations._resolutionStack;
+        var index = frames.FindLastIndex(frame => frame.Id == useId);
+        if (index <= 0 || frames[index] is not CardUseFrame
+                { CardKind: CardKind.Slash, Action: { Type: CardActionType.Use, EffectiveKind: CardKind.Slash } action } use ||
+            frames[index - 1] is not ProgramSkillFrame
+                { SkillId: CeDuanSkill, ChenJiao: { Operation: "ceduan", Stage: ChenJiaoStage.Issue, Damaged: false } receipt } parent ||
+            use.RuntimeOrigin?.ParentId != parent.Id || receipt.UseId != use.Id || action.ActorSeat != parent.OwnerSeat ||
+            !action.ConversionChain.Contains(ChenJiaoSource(parent)))
+            return;
+
+        _coreRuntimeOperations.ReplaceRuntimeFrame(parent.Id, parent with { ChenJiao = receipt with { Damaged = true } });
+    }
+
     internal void SyncChenJiaoMarker(int seat)
     {
         if (!HasChenJiaoCapability || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) || !_coreMatchParticipantsPlayersAccess._players[seat].IsAlive)

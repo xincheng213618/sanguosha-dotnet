@@ -38,8 +38,8 @@
   由陈矫选择颜色，否则取多数。该颜色的所有展示牌先收至陈矫手区（`skill-program.mobile:shi-ceduan.take`，
   引擎用牌支付要求单一持有者），再按 inspected-hand 无实体程序【杀】蓝图对目标使用：
   `countsTowardSlashLimit` 不扣次数（不计入次数），距离仍按普通【杀】校验；
-  攻击子帧经通用程序恢复路径回到程序帧，settle 指令对比用前伤害账本判定
-  "若造成伤害，你摸一张牌"（`DrawProgramCards` 立即摸 1，记 `ChenJiaoCeDuanCompletedEvent`）。
+  原生伤害结果按原【杀】的用牌 ID 记入策断程序帧。攻击子帧返回后，settle 指令读取该结果，
+  执行“若造成伤害，你摸一张牌”（`DrawProgramCards` 摸 1，记 `ChenJiaoCeDuanCompletedEvent`）。
   展示牌为空或使用被禁止时不使用【杀】而正常结束。
 - 实现偏差（受引擎既有机制约束）：①清严的虚拟闪/无懈为声明级使用，不进入完整 CardUseFrame
   结算；②策断的展示牌经收用进入手区后再作为无实体程序【杀】的账本材料，卡牌直接关联通过

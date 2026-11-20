@@ -306,7 +306,6 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
         var r = f.ChenJiao!;
         var selected = ChenJiaoCeDuanShownIdsThisActivation(f.Id).Where(id => _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id)).Single(card => card.Id == id)is var card && (r.Color == Suit.Heart ? ChenJiaoIsRed(card) : !ChenJiaoIsRed(card)) && _cardZonesOperations._cardZones.GetLocation(id).Zone == CardZoneKind.Hand).ToArray();
         var movable = selected.Where(id => _cardZonesOperations._cardZones.GetLocation(id).OwnerSeat != f.OwnerSeat).ToArray();
-        var damageBefore = ChenJiaoCeDuanDamageCount(f.OwnerSeat, r.TargetSeat);
         if (movable.Length > 0)
         {
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
@@ -314,7 +313,7 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
             f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
         }
 
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ChenJiao = f.ChenJiao!with { Stage = ChenJiaoStage.Issue, MaterialCount = selected.Length, DamageCountBefore = damageBefore } });
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ChenJiao = f.ChenJiao!with { Stage = ChenJiaoStage.Issue, MaterialCount = selected.Length } });
         ContinueChenJiao(f.Id);
     }
 
@@ -348,7 +347,7 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
         actor.HasAlcoholEffect = false;
         _coreActiveNativeAttackQueriesOperations.ActiveCardAttack = attack;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(0, CardKind.Slash, actor.Seat, targetSeat));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoCeDuanUseIssuedEvent(f.Id, useId, actor.Seat, targetSeat, r.MaterialCount, r.DamageCountBefore));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoCeDuanUseIssuedEvent(f.Id, useId, actor.Seat, targetSeat, r.MaterialCount, DamageCountBefore: 0));
         _coreMatchLogOperations.AddLog("CardUsed", $"{(actor.Name)} 将 {(r.MaterialCount)} 张展示牌当作一张不计入次数的【杀】对 {(_coreMatchParticipantsPlayersAccess._players[targetSeat].Name)} 使用。", actor.Seat, targetSeat);
         _coreCardUseLifecycleOperations.TryMarkProgramUseCommitted(useId);
         if (!_coreCardActionsOperations.TryBeginProgramCardWindow(attack, action, SkillProgramTriggerWindow.CardUseCommitted, action.TargetSeats, ProgramCardContinuation.CommittedSlash))
@@ -359,15 +358,14 @@ internal sealed partial class CharacterChenJiaoMobileShiRuntime
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         var r = f.ChenJiao ?? throw new InvalidOperationException("CeDuan settle lost its original receipt.");
-        var damaged = r.UseId != 0 && ChenJiaoCeDuanDamageCount(f.OwnerSeat, r.TargetSeat) > r.DamageCountBefore;
         var drew = false;
-        if (damaged && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None)
+        if (r.Damaged && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None)
         {
             _coreProgramLifecycleOperations.DrawProgramCards(f.Id, f.OwnerSeat, 1, null, null, SkillProgramCardSetVisibility.Private, new(ChenJiaoComposition.CeDuanTakeReason));
             drew = true;
         }
 
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoCeDuanCompletedEvent(f.Id, r.UseId, damaged, drew));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChenJiaoCeDuanCompletedEvent(f.Id, r.UseId, r.Damaged, drew));
         FinishChenJiaoOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
         return SkillProgramStepOutcome.Continue;
     }

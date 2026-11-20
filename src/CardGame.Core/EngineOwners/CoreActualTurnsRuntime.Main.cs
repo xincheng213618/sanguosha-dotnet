@@ -296,11 +296,8 @@ internal sealed partial class CoreActualTurnsRuntime
         // actions reset here while Alcohol's once-per-turn flag remains intact.
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._slashCountThisTurn = 0;
         _coreCardUseDebitsOperations.ResetCardUseDebitPhase();
-        // PlayEnding can insert Play before its normal state-reset return.
-        // The new phase-grant contract resets shared instances on entry;
-        // catalogs without that capability retain their existing replay flow.
-        if (_corePlayPhaseSkillGrantsOperations.HasPlayPhaseSkillGrantCapability)
-            _coreStrategicProgramsOperations.ResetPlayPhaseProgramStates(current.Seat);
+        // An inserted Play can enter before the previous Play-ending window returns.
+        _coreStrategicProgramsOperations.ResetPlayPhaseProgramStates(current.Seat);
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._woodenOxUsedThisTurn = false;
         _coreSkillProgramsOperations.ResetProgramContributionUsesForPlayPhase(current.Seat);
         foreach (var key in _coreGameEngineSkillProgramsProgramPhaseUsesProgramUsesAccess._programPhaseUses.Keys.Where(key => key.Seat == current.Seat).ToArray())

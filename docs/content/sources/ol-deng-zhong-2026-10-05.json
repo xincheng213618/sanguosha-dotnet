@@ -47,6 +47,6 @@
   "observations": [
     "OL lists 邓忠 as wei 4HP with quality 稀有; the hero page labels him 收取他人未使用的出杀机会.",
     "New shared pieces: suitFrom damageCard on selectAndMoveOwnedCard (dynamic suit filter from the bound damage facts), turnOwnerSlashUseCount trigger value, PhaseIsPlay trigger condition on base facts, amountFromMarker/clearMarker inputs, cardKinds allowed on provenance-claim triggers, and owner-self marker mutations in lifecycle windows with the TurnEndingBoundaryFrame parent.",
-    "The grantTurnRuleModifier op stays current-turn scoped; the tally-then-release marker composition defers the slash-limit grant to the next play phase without new deferral machinery."
+    "The tally-then-release composition defers the allowance to the next actual Play. The registered release binds the native Slash-limit modifier to that phase identity. The effect store cleans up the grant at turn end."
   ]
 }

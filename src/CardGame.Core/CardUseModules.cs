@@ -114,6 +114,7 @@ public sealed record TurnRuleModifier(
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public SkillProgramDamageModifierExpiration Expiration { get; init; }
+    internal ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
 }
 
 public sealed record TurnCardTargetRestriction(
@@ -390,8 +391,15 @@ internal sealed partial class TurnCardUseEffectStore
         int amount,
         IReadOnlyList<CardKind>? cardKinds = null,
         int? affectedSeat = null, ProgramHpLossModifierOrigin? hpLossOrigin = null,
-        SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd)
+        SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd,
+        ActualDiscardRecoveryPhaseKey? playPhase = null)
     {
+        if (playPhase is { } phase && (query != SkillRuleQuery.SlashLimit ||
+            expiration != SkillProgramDamageModifierExpiration.CurrentTurnEnd ||
+            phase.Kind != ActualDiscardRecoveryPhaseKind.Play || phase.Token <= 0 ||
+            phase.TurnNumber != turnNumber || phase.ActualTurnOwnerSeat != turnSeat ||
+            phase.ActorSeat != (affectedSeat ?? source.OwnerSeat)))
+            throw new InvalidOperationException("A phase-bound Slash allowance requires its recipient's actual Play phase.");
         IReadOnlyList<CardKind> frozenKinds = cardKinds is null ? [] : Array.AsReadOnly(cardKinds.ToArray());
         var existing = _ruleModifiers.SingleOrDefault(item =>
             item.ParentFrameId == parentFrameId && item.EffectIndex == effectIndex);
@@ -400,14 +408,15 @@ internal sealed partial class TurnCardUseEffectStore
             if (existing.TurnNumber != turnNumber || existing.TurnSeat != turnSeat ||
                 existing.Source != source || existing.Query != query ||
                 existing.Operation != operation || existing.Amount != amount || existing.AffectedSeat != affectedSeat || existing.PaidHpLossOrigin != hpLossOrigin || existing.Expiration != expiration ||
-                !(existing.CardKinds ?? []).SequenceEqual(frozenKinds))
+                existing.PlayPhase != playPhase || !(existing.CardKinds ?? []).SequenceEqual(frozenKinds))
                 throw new InvalidOperationException("A turn rule-modifier grant key changed its meaning.");
             return existing;
         }
 
         var granted = new TurnRuleModifier(
             ++_grantSequence, turnNumber, turnSeat, parentFrameId, effectIndex, source,
-            query, operation, amount, frozenKinds, affectedSeat, hpLossOrigin) { Expiration = expiration };
+            query, operation, amount, frozenKinds, affectedSeat, hpLossOrigin)
+            { Expiration = expiration, PlayPhase = playPhase };
         _ruleModifiers.Add(granted);
         return granted;
     }
@@ -535,11 +544,13 @@ internal sealed partial class TurnCardUseEffectStore
         int turnSeat,
         int actorSeat,
         SkillRuleQuery query,
-        CardKind? effectiveCardKind = null) =>
+        CardKind? effectiveCardKind = null,
+        ActualDiscardRecoveryPhaseKey? activePlayPhase = null) =>
         _ruleModifiers.Where(item =>
                 (item.Expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart ||
                  item.TurnNumber == turnNumber && item.TurnSeat == turnSeat) &&
                 (item.AffectedSeat ?? item.Source.OwnerSeat) == actorSeat && item.Query == query &&
+                (item.PlayPhase is null || item.PlayPhase == activePlayPhase) &&
                 (item.CardKinds is null || item.CardKinds.Count == 0 ||
                  effectiveCardKind is { } kind && ProgramCardKindMatch.Contains(item.CardKinds, kind)))
             .OrderBy(item => item.GrantSequence)

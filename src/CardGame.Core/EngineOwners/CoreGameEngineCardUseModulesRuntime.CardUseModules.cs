@@ -81,8 +81,22 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
     }).ToArray();
     internal bool HasTurnCardTargetRestriction(int actorSeat, SkillProgramCardTargetRestriction restriction, int? targetSeat = null) => restriction == SkillProgramCardTargetRestriction.SelfOnly && _characterSunQuanHappyGodOperations.Value.HasHappyLearningPlaySelfOnly(actorSeat) || _turnCardUseEffectsOperations._turnCardUseEffects.HasTargetRestriction(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, restriction, targetSeat);
     internal IReadOnlyList<int> ApplyTurnCardGroupTargetRestrictions(CharacterState source, IReadOnlyList<int> targets) => HasTurnCardTargetRestriction(source.Seat, SkillProgramCardTargetRestriction.SelfOnly) ? targets.Where(seat => seat == source.Seat).ToArray() : targets;
-    internal bool HasUnlimitedTurnRuleModifier(int actorSeat, SkillRuleQuery query, CardKind? effectiveCardKind = null) => _turnCardUseEffectsOperations._turnCardUseEffects.GetRuleModifiers(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, query, effectiveCardKind).Any(item => item.Operation == SkillRuleOperation.Unlimited);
-    internal int GetAdditiveTurnRuleModifier(int actorSeat, SkillRuleQuery query) => _turnCardUseEffectsOperations._turnCardUseEffects.GetRuleModifiers(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, query).Where(item => item.Operation == SkillRuleOperation.Add).Sum(item => item.Amount);
+    internal bool HasUnlimitedTurnRuleModifier(int actorSeat, SkillRuleQuery query, CardKind? effectiveCardKind = null) =>
+        GetApplicableRuleModifiers(actorSeat, query, effectiveCardKind).Any(item => item.Operation == SkillRuleOperation.Unlimited);
+
+    internal int GetAdditiveTurnRuleModifier(int actorSeat, SkillRuleQuery query) =>
+        GetApplicableRuleModifiers(actorSeat, query).Where(item => item.Operation == SkillRuleOperation.Add).Sum(item => item.Amount);
+
+    private IReadOnlyList<TurnRuleModifier> GetApplicableRuleModifiers(int actorSeat, SkillRuleQuery query, CardKind? effectiveCardKind = null) =>
+        _turnCardUseEffectsOperations._turnCardUseEffects.GetRuleModifiers(
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, query, effectiveCardKind,
+            query == SkillRuleQuery.SlashLimit ? CurrentRuleModifierPlayPhase() : null);
+
+    private ActualDiscardRecoveryPhaseKey? CurrentRuleModifierPlayPhase() =>
+        _phaseQueries.Phase == TurnPhase.Play && _actualPhases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Play } playPhase
+            ? playPhase : null;
+
     internal bool TryGetLegalActionEffectiveCardKind(CharacterState actor, LegalAction action, out CardKind effectiveKind, Card? nativeOriginalCard = null)
     {
         effectiveKind = default;
@@ -198,7 +212,13 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
             throw new InvalidOperationException("A card-use distance-limit modifier requires distinct card kinds.");
         if (!valid || !Enum.IsDefined(expiration))
             throw new InvalidOperationException("The turn rule modifier is unsupported.");
-        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1, CreateProgramTurnEffectSource(frame), query, operation, amount, cardKinds, expiration: expiration);
+        var playPhase = query == SkillRuleQuery.SlashLimit && _programPipelineHooksOperations._programPipelineHooks.BindsSlashAllowanceToPlayPhase(frame)
+            ? CurrentRuleModifierPlayPhase() ?? throw new InvalidOperationException("A phase-bound Slash allowance requires a current actual Play phase.")
+            : null;
+        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1,
+            CreateProgramTurnEffectSource(frame), query, operation, amount, cardKinds, expiration: expiration, playPhase: playPhase);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TurnRuleModifierGrantedEvent(granted));
     }
 
