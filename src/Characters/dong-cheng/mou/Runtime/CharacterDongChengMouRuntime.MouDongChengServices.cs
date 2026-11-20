@@ -191,15 +191,18 @@ internal sealed partial class CharacterDongChengMouRuntime
             throw new InvalidOperationException("Baojia cannot repeat an already settled whole-use claim.");
         var ids = a.PhysicalCards.Select(c => c.CardId).Where(id => _cardZonesOperations._cardZones.GetLocation(id).Zone is CardZoneKind.Processing or CardZoneKind.DiscardPile && !_nativeMaterialClaims.HasRelinquishedMaterial(use.Id, id)).ToArray();
         _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(use.Id, u => u with { MouDongChengClaims = claims.Select(p => pending.Contains(p) ? p with { Settled = true } : p).ToArray() });
+        var requestedHand = CardLocation.Hand(f.OwnerSeat);
         if (ids.Length > 0)
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(ids, CardLocation.Hand(f.OwnerSeat), new("skill-program.mou:baojia.claim"), (_, moves) =>
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(ids, requestedHand, new("skill-program.mou:baojia.claim"), (_, moves) =>
             {
-                if (moves.Count != ids.Length || moves.Any(m => !ids.Contains(m.CardId) || m.Sequence <= r.Before || m.To != CardLocation.Hand(f.OwnerSeat) && m.To != CardLocation.OutsideGame))
+                if (moves.Count != ids.Length || moves.Any(m => !ids.Contains(m.CardId) || m.Sequence <= r.Before ||
+                    m.To.Zone is not (CardZoneKind.Hand or CardZoneKind.OutsideGame)))
                     throw new InvalidOperationException("Baojia's completed original material claim lost its genuine movement.");
-                _nativeMaterialClaims.CaptureDelivery(use.Id, moves.Where(move => move.To == CardLocation.Hand(f.OwnerSeat)).ToArray());
+                // The movement owner has already validated any redirected gain on this batch.
+                _nativeMaterialClaims.CaptureDelivery(use.Id, moves.Where(move => move.To.Zone == CardZoneKind.Hand).ToArray());
                 var after = moves.Max(m => m.Sequence);
                 var parent = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-                _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent with { MouDongCheng = parent.MouDongCheng!with { After = after, Actual = moves.Count(m => m.To == CardLocation.Hand(f.OwnerSeat)) } });
+                _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent with { MouDongCheng = parent.MouDongCheng!with { After = after, Actual = moves.Count(m => m.To == requestedHand) } });
             });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouDcClaimSettledEvent(f.Id, use.Id, ids.Length));
     }

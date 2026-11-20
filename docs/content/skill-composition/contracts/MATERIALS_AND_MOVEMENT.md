@@ -28,6 +28,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Bihun retains the originally designated recipient on the cancellation frame and the actual recipient on the use's material delivery. The movement child must match that exact delivered batch. A valid gain replacement can change who receives the card without reversing the cancelled targets or reopening the material transfer.
 
+- Baojia's completed ordinary use settles its paid protection claim when its requested acquisition moves the original material. A validated gain replacement supplies the actual recipient to that use's material delivery. Baojia's received count reflects cards that reached its own hand, and the already-paid prevention stays effective.
+
 - A post-use claim that waits for movement children retains the material delivery outcome from the completed original CardUse frame. A later discard of an already delivered entity leaves that original claim unavailable.
 
 - Once physical Lightning starts resolving damage, the original Judgment frame records its first departure from the judgment zone. A completion claim can use the original native finish or death-cleanup discard entry while that entry survives. An earlier move to hand ends that Judgment's residency even if the same card later returns to the discard pile.

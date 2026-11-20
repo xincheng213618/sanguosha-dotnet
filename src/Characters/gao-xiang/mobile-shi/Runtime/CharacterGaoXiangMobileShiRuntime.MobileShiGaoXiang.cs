@@ -13,7 +13,7 @@ internal sealed partial class CharacterGaoXiangMobileShiRuntime
     // the receiver. If that Slash drew blood the receiver recovers one; if it
     // did not, the target uses a virtual normal Slash back at the owner.
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCondition, 68730, SkillProgramEffectOp.ResolveShiZxChiyuan)]
-    internal bool CanOfferShiZxChiyuanActivation(CharacterState owner, string skill) => skill != ShiZxChiyuan || _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Count > 0 && ShiZxReceiverSeats(owner.Seat).Any(receiver => ShiZxSlashTargetSeats(owner.Seat, receiver).Any());
+    internal bool CanOfferShiZxChiyuanActivation(CharacterState owner, string skill) => skill != ShiZxChiyuan || _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Count > 0 && ShiZxReceiverSeats(owner.Seat).Any();
     internal SkillProgramStepOutcome BeginShiZxChiyuan(ProgramSkillFrame input)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
@@ -48,14 +48,18 @@ internal sealed partial class CharacterGaoXiangMobileShiRuntime
     internal IEnumerable<int> ShiZxReceiverSeats(int ownerSeat)
     {
         var hp = _coreMatchParticipantsPlayersAccess._players[ownerSeat].HasHpValue ? _coreMatchParticipantsPlayersAccess._players[ownerSeat].Hp : int.MaxValue;
-        return _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat && player.HasHpValue && player.Hp < hp).Select(player => player.Seat);
+        return _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat && player.HasHpValue && player.Hp < hp && ShiZxSlashTargetSeats(ownerSeat, player.Seat).Count > 0).Select(player => player.Seat);
     }
 
-    internal IEnumerable<int> ShiZxSlashTargetSeats(int ownerSeat, int receiverSeat) => _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat && player.Seat != receiverSeat && ShiZxRangeCoverage(player.Seat).Contains(receiverSeat)).Select(player => player.Seat);
-    internal HashSet<int> ShiZxRangeCoverage(int seat)
+    internal IReadOnlyList<int> ShiZxSlashTargetSeats(int ownerSeat, int receiverSeat)
     {
-
-        return _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != seat && _attackRanges.IsWithinAttackRange(seat, player.Seat)).Select(player => player.Seat).ToHashSet();
+        var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
+        if (!owner.IsAlive)
+            return [];
+        var candidates = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive &&
+            player.Seat != ownerSeat && player.Seat != receiverSeat && _attackRanges.IsWithinAttackRange(player.Seat, receiverSeat)).ToArray();
+        return _coreNativeTargetLegalityOperations.GetVirtualSlashTargetSeats(owner, candidates, physicalSuit: Suit.None,
+            physicalCardIds: [], ignoreDistance: true, countsTowardLimit: false);
     }
 
     internal void PublishShiZx(ProgramSkillFrame f, ShiZxStage stage, (int Seat, int? Card)[] options, IReadOnlyList<int> selected)
@@ -106,14 +110,7 @@ internal sealed partial class CharacterGaoXiangMobileShiRuntime
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZxChiyuanGivenEvent(f.Id, f.OwnerSeat, receiver, r.CardId));
                 if (DrainShiZx(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)))
                     return;
-                var targets = ShiZxSlashTargetSeats(f.OwnerSeat, receiver).ToArray();
-                if (targets.Length == 0)
-                {
-                    FinishShiZxOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-                    return;
-                }
-
-                PublishShiZxChoices(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), ShiZxStage.PickSlashTarget, targets.Select(seat => (seat, default(int? ))).ToArray());
+                ContinueShiZxPrompt(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
                 return;
             case ("chiyuan", ShiZxStage.PickSlashTarget, var branch):
                 var slashTarget = int.Parse(branch["seat-".Length..], CultureInfo.InvariantCulture);
@@ -332,7 +329,11 @@ internal sealed partial class CharacterGaoXiangMobileShiRuntime
                 PublishShiZxChoices(f, ShiZxStage.PickReceiver, ShiZxReceiverSeats(f.OwnerSeat).Select(seat => (seat, default(int? ))).ToArray());
                 return;
             case ("chiyuan", ShiZxStage.PickSlashTarget):
-                PublishShiZxChoices(f, ShiZxStage.PickSlashTarget, ShiZxSlashTargetSeats(f.OwnerSeat, r.ReceiverSeat).Select(seat => (seat, default(int? ))).ToArray());
+                var targets = ShiZxSlashTargetSeats(f.OwnerSeat, r.ReceiverSeat);
+                if (targets.Count == 0)
+                    FinishShiZxOperation(f);
+                else
+                    PublishShiZxChoices(f, ShiZxStage.PickSlashTarget, targets.Select(seat => (seat, default(int? ))).ToArray());
                 return;
             case ("erdi", ShiZxStage.ErdiTarget):
                 PublishShiZxChoices(f, ShiZxStage.ErdiTarget, ShiZxErdiTargetSeats(f.OwnerSeat).Select(seat => (seat, default(int? ))).ToArray());
@@ -359,7 +360,11 @@ internal sealed partial class CharacterGaoXiangMobileShiRuntime
             return;
         }
 
-        if (!_coreMatchParticipantsPlayersAccess._players[issued.TargetSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        var attacker = _coreMatchParticipantsPlayersAccess._players[issued.TargetSeat];
+        var target = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+        if (!attacker.IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None ||
+            !_coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(attacker, target, physicalSuit: Suit.None,
+                physicalCardIds: [], ignoreDistance: true, countsTowardLimit: false))
         {
             FinishShiZxOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
             return;

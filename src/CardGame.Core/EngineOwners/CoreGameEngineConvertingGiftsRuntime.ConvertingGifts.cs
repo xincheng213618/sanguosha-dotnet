@@ -71,8 +71,12 @@ internal sealed partial class CoreGameEngineConvertingGiftsRuntime
         var draft = f.ConvertingGift!;
         var from = _cardZonesOperations._cardZones.GetLocation(cardId);
         var card = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == cardId);
-        _corePhysicalMovementFacadesOperations.MoveCard(card, from, CardLocation.Hand(draft.RecipientSeat), new("skill-program.converting-gift.give"), _nativeGivenCards.Completion(f.Id, from.OwnerSeat!.Value, draft.RecipientSeat, [cardId], _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, null));
-        var ordinal = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.LastOrDefault(m => m.CardId == cardId && m.From == from && m.To == CardLocation.Hand(draft.RecipientSeat) && m.Reason.Value == "skill-program.converting-gift.give")?.Sequence;
+        var destination = CardLocation.Hand(draft.RecipientSeat);
+        int? ordinal = null;
+        var recordGive = _nativeGivenCards.Completion(f.Id, from.OwnerSeat!.Value, draft.RecipientSeat, [cardId],
+            _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
+            move => ordinal = move.To == destination ? move.Sequence : null);
+        _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, new("skill-program.converting-gift.give"), recordGive);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ConvertingGift = f.ConvertingGift!with { GiftCardId = cardId, GiftOrdinal = ordinal } });
         if (draft.Observe && ordinal is { } moved)
@@ -216,6 +220,19 @@ internal sealed partial class CoreGameEngineConvertingGiftsRuntime
         throw new InvalidOperationException("Invalid gift response stage.");
     }
 
+    [ProgramContinuation(ProgramContinuationKind.MovementTail, 80)]
+    internal bool ReturnPaidGiftDamage(ProgramSkillFrame frame)
+    {
+        if (frame.ConvertingGift is not { Observe: false, Stage: "gift-movement", GiftOrdinal: > 0 } ||
+            frame.PendingMovementContinuation is not { BeforeCount: 0, CoverageResultBind: null } move ||
+            move.SubjectSeat != frame.OwnerSeat || !_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive)
+            return false;
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { PendingMovementContinuation = null });
+        _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
+        return true;
+    }
+
     [ProgramContinuation(ProgramContinuationKind.Resume, 930)]
     internal bool TryResumeConvertingGift(long frameId)
     {
@@ -229,7 +246,7 @@ internal sealed partial class CoreGameEngineConvertingGiftsRuntime
             return true;
         if (f.AttackAttempt is not null)
             return false;
-        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(f))
+        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
         {
             FinishConvertingGift(f);
             return true;
@@ -250,7 +267,7 @@ internal sealed partial class CoreGameEngineConvertingGiftsRuntime
 
         if (d.Stage == "damage")
         {
-            if (!d.ExactDamageDeath)
+            if (!d.ExactDamageDeath || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(f))
             {
                 FinishConvertingGift(f);
                 return true;
