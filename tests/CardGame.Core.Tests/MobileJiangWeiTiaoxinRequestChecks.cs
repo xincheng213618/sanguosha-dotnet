@@ -149,10 +149,10 @@ internal static class MobileJiangWeiTiaoxinRequestChecks
                     "sourceZones":["hand","equipment"],"movementReasons":["{{DiscardReason}}"],"movementOccurrence":"perOwnerBatch",
                     "effects":[{"op":"chooseOption","target":"owner","resultBind":"seen","options":[{"id":"continue"}]}]}]}
                 ]}
-                """, $$"""
-                {"schemaVersion":{{SkillProgramCatalog.PresentationSchemaVersion}},"skills":{
-                  "{{Dodge}}":{"name":"固定实体闪","description":"用一张实体杀当闪响应。"},
-                  "{{Watch}}":{"name":"弃牌观察","description":"在原实体移动后暂停。","optionLabels":{"continue":"继续"}}
+                """, $$$"""
+                {"schemaVersion":{{{SkillProgramCatalog.PresentationSchemaVersion}}},"skills":{
+                  "{{{Dodge}}}":{"name":"固定实体闪","description":"用一张实体杀当闪响应。"},
+                  "{{{Watch}}}":{"name":"弃牌观察","description":"在原实体移动后暂停。","optionLabels":{"continue":"继续"}}
                 }}
                 """);
             foreach (var (id, program) in catalog.Programs)
