@@ -88,10 +88,12 @@ internal sealed partial class CoreNativeDuelRuntime
         if (selectedSlash is { } slash)
         {
             var responseCardKind = _coreNativeResponseMaterialQueriesOperations.GetEffectiveResponseKind(responder, slash, CardKind.Slash);
-            var responseConversion = _coreCardConversionsOperations.GetSelectedResponseConversion(responder, slash, responseCardKind);
+            var accepted = _coreCardConversionsOperations.AcceptResponseConversion(responder, slash, responseCardKind);
+            var responseConversion = accepted.Source;
             _coreNativePublicPileOriginalCardsOperations.PrepareNativePublicPileResponsePayment(responder, slash, responseCardKind, responseConversion);
             _characterCaoZhiLeOperations.PrepareLeCaoZhiWenlanResponse(responder, responseCardKind, [slash]);
-            var responseFrom = _characterMaChaoAnniversaryGodOperations.FindOwnedCardLocation(responder, slash, responseConversion);
+            var responseFrom = accepted.AuthorizedMaterialLocation ??
+                _coreNativeOwnedCardQueriesOperations.FindOwnedCardLocation(responder, slash, allowFieldUseMaterial: false);
             var completedResponseUseSuit = _coreResponseUseCompletionOperations.FreezeCompletedResponseUseSuit(responder, [slash], responseCardKind);
             var responseCostIsRed = _coreActionDiscardColorsOperations.CapturePhysicalCardColor(responder.Seat, slash);
             _corePhysicalMovementFacadesOperations.MoveCard(slash, responseFrom, CardLocation.Processing, CardMoveReasons.Respond, disclosure: CardMovementDisclosure.FaceUp);

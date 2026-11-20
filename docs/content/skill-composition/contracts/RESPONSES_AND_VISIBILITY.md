@@ -15,6 +15,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The native Duel cursor records each physical response material entering the discard pile in its own response completion. The record keeps the responding seat and actual entry sequence before the cursor advances. A claim checks the original response entry and can only move entries that are still current.
 
+- A single-card conversion match can retain its authorized material location. The accepted response keeps that location only when the exact selected source matched. Duel pays from that location or uses the ordinary owned-card query with field-use authorization disabled. A Shouli field mount retains the original seat and zone through the physical payment and the native Duel return.
+
 - A native Slash keeps the actual discard-pile entries of its accepted physical Dodge responses when a completed-use offer needs them. The original Slash owns the response and its cleanup entries, including a Dodge supplied by another player. A gift of that response requires all its materials to remain in their original entries. The response still returns to the native Slash cursor when its materials are unavailable.
 
 - Native Bagua starts at `CoreNativeJudgmentRuntime.ResolveBaguaJudgment` for Slash, Arrow Barrage and Qizheng. This owner applies an immediate outcome once. A suspended judgment returns through its original `JudgmentFrame`. A registered `ReturnBaguaResponse` handler may accept the outcome on its original use, as Qizheng does. Ordinary Slash and Arrow Barrage keep their native response continuation. An already-issued equipment invocation and a faction-defense provider keep their own return paths.

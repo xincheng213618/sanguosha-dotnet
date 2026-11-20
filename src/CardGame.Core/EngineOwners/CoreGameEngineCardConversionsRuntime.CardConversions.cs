@@ -108,36 +108,36 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
     internal bool IgnoresProgramSlashLimit(CharacterState owner, CardConversionSource? source) => _characterMaChaoAnniversaryGodOperations.ShouliIgnoresSlashLimit(owner, source) || _characterMiHengLeOperations.SiruiIgnoresSlashLimit(owner, source) || _characterSunQuanAnniversaryGodOperations.IsAnniversaryChouxiSource(owner, source) || source is not null && source.OwnerSeat == owner.Seat && _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetNumericModifiers(SkillRuleQuery.SlashLimit).Any(binding => binding.Source.SkillId == source.SkillId && binding.Source.SkillInstanceId == source.SkillInstanceId && binding.Modifier.Operation == SkillRuleOperation.Unlimited && binding.Modifier.SourceCardIdentityId == source.BindingId && binding.Modifier.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(owner)));
     internal bool HasUnlimitedStaticSlashDistance(CharacterState owner) => _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetNumericModifiers(SkillRuleQuery.SlashDistanceLimit).Any(binding => binding.Modifier is { } modifier && modifier.SourceCardIdentityId is null && modifier.Query == SkillRuleQuery.SlashDistanceLimit && modifier.Operation == SkillRuleOperation.Unlimited && modifier.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(owner)));
     internal bool IgnoresSlashUseDistance(CharacterState actor) => _coreCardUseModulesOperations.HasUnlimitedTurnRuleModifier(actor.Seat, SkillRuleQuery.SlashDistanceLimit) || HasUnlimitedStaticSlashDistance(actor);
-    internal IReadOnlyList<CardConversionSource> FindProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false, int? requestedUseTarget = null)
+    internal SingleCardConversionMatches FindProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false, int? requestedUseTarget = null)
     {
         if (requestedUseTarget is { } requested && (forResponse || dyingUse || outputKind != CardKind.Peach || !_coreWenyiPeachSuppliesOperations.IsWenyiPeachSupplyQuery(owner, requested)))
-            return[];
+            return new([]);
         if (_coreCardDeclarationsOperations.UnclaimedDeclarationPayment(owner.Seat, card.Id)is { } paid && (paid.DeclaredKind == outputKind || forResponse && outputKind == CardKind.Slash && CoreNativeCardClassificationsRuntime.IsSlashCard(paid.DeclaredKind)))
-            return[paid.Source];
+            return new([paid.Source]);
         var houChengWine = _characterHouChengAnniversaryOperations.AnniversaryHouChengWineSources(owner, card, outputKind, forResponse, dyingUse);
         if (houChengWine.Count != 0)
-            return houChengWine;
-        var fieldMounts = _characterMaChaoAnniversaryGodOperations.ShouliFieldConversions(owner, card, outputKind, forResponse, dyingUse);
+            return new(houChengWine);
+        var fieldMounts = _characterMaChaoAnniversaryGodOperations.ShouliFieldConversions(owner, card, outputKind, forResponse, dyingUse, out var fieldLocation);
         if (fieldMounts.Count != 0)
-            return fieldMounts;
+            return new(fieldMounts, fieldLocation);
         var registered = _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetSingleCardConversions(outputKind);
         var hasTurnConversions = _turnCardUseEffectsOperations._turnCardUseEffects.Conversions.Count > 0;
         if (registered.Count == 0 && !hasTurnConversions)
-            return[];
+            return new([]);
         if (_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(owner.Seat, card.Id))
-            return[];
+            return new([]);
         var wuyouJuewuIdentity = _characterGuanYuWumiaoOperations.HasWuGuanYuJuewuCapability && _characterGuanYuWumiaoOperations.WuyouIdentity(owner, card)is not null;
         if (HasProgramCardIdentity(owner, card) && !wuyouJuewuIdentity)
         {
-            return[];
+            return new([]);
         }
 
         var location = _cardZonesOperations._cardZones.GetLocation(card.Id);
         if (location == CardLocation.WoodenOxGrain(owner.Seat) && owner.SkillGrants.ArePrintedEquipmentEffectsSuppressed)
-            return[];
+            return new([]);
         var zone = location == CardLocation.Hand(owner.Seat) || _characterGongsunZanMouMobileOperations.IsMouGszHuCard(owner, card.Id) || _characterLuSuMobileShiOperations.IsShiLsHandAccess2(owner.Seat, card.Id) ? CardZoneKind.Hand : location == CardLocation.Equipment(owner.Seat) ? CardZoneKind.Equipment : location == CardLocation.Authority(owner.Seat) ? CardZoneKind.Authority : location == CardLocation.WoodenOxGrain(owner.Seat) ? CardZoneKind.WoodenOxGrain : location == CardLocation.Judgment(owner.Seat) ? CardZoneKind.Judgment : location.Zone == CardZoneKind.PublicPersistentPile && location.OwnerSeat == owner.Seat ? CardZoneKind.PublicPersistentPile : (CardZoneKind? )null;
         if (zone is null || _coreProgramCardLegalityOperations.IsProgramMaterialUseForbidden(owner.Seat, outputKind, [card.Id], forResponse && !dyingUse))
-            return[];
+            return new([]);
         var inputKind = _coreWenhePoisonOperations.EffectiveConversionInputKind(owner, card);
         PlayerSkillContext? context = null;
         var configured = registered.Count == 0 ? Array.Empty<CardConversionSource>() : registered.Where(item =>
@@ -148,8 +148,12 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
         var turnScoped = wuyouJuewuIdentity || !hasTurnConversions || forResponse || zone != CardZoneKind.Hand ? Array.Empty<CardConversionSource>() : _turnCardUseEffectsOperations._turnCardUseEffects.GetConversions(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, owner.Seat, outputKind, CoreNativeCardClassificationsRuntime.IsRedSuit(_coreNativeCardAppearanceOperations.EffectiveSuit(owner, card))).Select(item => new CardConversionSource(item.Source.SkillId, $"{(item.Source.BindingId)}.turn-{(item.EffectIndex)}", item.Source.OwnerSeat, item.Source.SkillInstanceId)).ToArray();
         var paidColor = hasTurnConversions && !wuyouJuewuIdentity ? _corePaidColorConversionsOperations.GetPaidColorTurnDuelConversions(owner, card, outputKind, forResponse, zone.Value) : Array.Empty<CardConversionSource>();
         if (configured.Length == 0 && turnScoped.Length == 0 && paidColor.Count == 0)
-            return[];
-        return configured.Concat(turnScoped).Concat(paidColor).Where(source => _coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind, [card.Id], source, forResponse, dyingUse, requestedUseTarget)).Distinct().OrderBy(source => source.SkillId, StringComparer.Ordinal).ThenBy(source => source.BindingId, StringComparer.Ordinal).ThenBy(source => source.SkillInstanceId, StringComparer.Ordinal).ToArray();
+            return new([]);
+        var sources = configured.Concat(turnScoped).Concat(paidColor)
+            .Where(source => _coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind, [card.Id], source, forResponse, dyingUse, requestedUseTarget))
+            .Distinct().OrderBy(source => source.SkillId, StringComparer.Ordinal).ThenBy(source => source.BindingId, StringComparer.Ordinal)
+            .ThenBy(source => source.SkillInstanceId, StringComparer.Ordinal).ToArray();
+        return new(sources);
     }
 
     internal bool IsDirectProgramFireSlashConversion(CharacterState owner, Card card, CardConversionSource? source) => source is not null && (_coreActionQueriesOperations.GetProgramViewAsConversions(owner, card, CardKind.FireSlash, forResponse: false).Contains(source) || GetProgramCardIdentitySources(owner, card, CardKind.FireSlash, forResponse: false).Contains(source));
@@ -479,23 +483,33 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
         CaptureSelectedResponseConversion(choice);
     }
 
-    internal CardConversionSource? GetSelectedResponseConversion(CharacterState provider, Card responseCard, CardKind effectiveKind)
+    internal CardConversionSource? GetSelectedResponseConversion(CharacterState provider, Card responseCard, CardKind effectiveKind) =>
+        AcceptResponseConversion(provider, responseCard, effectiveKind).Source;
+
+    internal AcceptedResponseConversion AcceptResponseConversion(CharacterState provider, Card responseCard, CardKind effectiveKind)
     {
         var hasIdentity = HasProgramCardIdentity(provider, responseCard);
         var identitySources = GetProgramCardIdentitySources(provider, responseCard, effectiveKind, forResponse: true);
-        var candidates = hasIdentity ? identitySources.Concat(_characterGuanYuWumiaoOperations.WuyouIdentity(provider, responseCard)is not null ? _coreActionQueriesOperations.GetProgramViewAsConversions(provider, responseCard, effectiveKind, forResponse: true).Where(_characterGuanYuWumiaoOperations.IsJuewuSource) : []).Distinct().ToArray() : _coreActionQueriesOperations.GetProgramViewAsConversions(provider, responseCard, effectiveKind, forResponse: true, dyingUse: _coreDyingCursorRuntimeOperations.Value.ActiveDying is not null && effectiveKind is CardKind.Peach or CardKind.Alcohol).ToArray();
+        var dyingUse = (effectiveKind is CardKind.Peach or CardKind.Alcohol) && _coreDyingCursorRuntimeOperations.Value.ActiveDying is not null;
+        var matches = !hasIdentity || _characterGuanYuWumiaoOperations.WuyouIdentity(provider, responseCard) is not null
+            ? _coreActionQueriesOperations.GetProgramViewAsConversionMatches(provider, responseCard, effectiveKind, forResponse: true, dyingUse: !hasIdentity && dyingUse)
+            : new SingleCardConversionMatches([]);
         var selected = _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._selectedResponseConversion;
         var selectedChoice = _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._hasSelectedResponseConversionChoice;
         _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._selectedResponseConversion = null;
         _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._hasSelectedResponseConversionChoice = false;
         if (selectedChoice)
         {
-            if (selected is null && !_coreWenhePoisonOperations.IsWenhePhysicalPoison(provider, responseCard) && !hasIdentity && !_coreLastZoneConversionsOperations.IsLastZoneJudgmentCard(provider, responseCard) && (!_coreOwnPublicPileConversionsOperations.IsOwnPublicPileCard(provider, responseCard) || _coreNativePublicPileOriginalCardsOperations.IsNativePublicPileOriginalChoice(provider, responseCard, effectiveKind, true)) && CoreNativeCardClassificationsRuntime.IsNativeResponseCard(responseCard, effectiveKind) && _characterHanDangMouMobileOperations.IsMouHanDangNativeResponseAllowed(provider, responseCard, _coreDyingCursorRuntimeOperations.Value.ActiveDying is not null && effectiveKind is CardKind.Peach or CardKind.Alcohol))
-                return null;
-            if (selected is not null && candidates.Contains(selected))
+            if (selected is null && !_coreWenhePoisonOperations.IsWenhePhysicalPoison(provider, responseCard) && !hasIdentity && !_coreLastZoneConversionsOperations.IsLastZoneJudgmentCard(provider, responseCard) && (!_coreOwnPublicPileConversionsOperations.IsOwnPublicPileCard(provider, responseCard) || _coreNativePublicPileOriginalCardsOperations.IsNativePublicPileOriginalChoice(provider, responseCard, effectiveKind, true)) && CoreNativeCardClassificationsRuntime.IsNativeResponseCard(responseCard, effectiveKind) && _characterHanDangMouMobileOperations.IsMouHanDangNativeResponseAllowed(provider, responseCard, dyingUse))
+                return default;
+            if (selected is not null)
             {
-                _coreOwnPublicPileConversionsOperations.ValidateOwnPublicPileConversionCommit(selected, provider, [responseCard], forResponse: true, effectiveKind: effectiveKind);
-                return selected;
+                var matchedViewAs = matches.Sources.Contains(selected) && (!hasIdentity || _characterGuanYuWumiaoOperations.IsJuewuSource(selected));
+                if (matchedViewAs || hasIdentity && identitySources.Contains(selected))
+                {
+                    _coreOwnPublicPileConversionsOperations.ValidateOwnPublicPileConversionCommit(selected, provider, [responseCard], forResponse: true, effectiveKind: effectiveKind);
+                    return new(selected, matchedViewAs ? matches.AuthorizedMaterialLocation : null);
+                }
             }
 
             throw new InvalidOperationException("The selected response conversion is no longer legal.");

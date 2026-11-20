@@ -54,7 +54,7 @@ internal sealed partial class CoreGameEngineWenyiPeachSuppliesRuntime
             Add("original-pile", [selection.Card], null, "使用公共粮原牌【桃】");
         var inputs = _corePhysicalOwnedCardQueriesOperations.GetPlayableCards(actor).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).Concat(_coreOwnPublicPileConversionsOperations.GetOwnPublicPileConversionCards(actor)).DistinctBy(c => c.Id).Where(c => !_coreCardUseModulesOperations.IsTurnHandCardRestricted(actor, c)).ToArray();
         foreach (var card in inputs)
-            foreach (var source in _coreCardConversionsOperations.FindProgramViewAsConversions(actor, card, CardKind.Peach, false, requestedUseTarget: target).Concat(_coreCardConversionsOperations.GetProgramCardIdentitySources(actor, card, CardKind.Peach, false)).Distinct())
+            foreach (var source in _coreCardConversionsOperations.FindProgramViewAsConversions(actor, card, CardKind.Peach, false, requestedUseTarget: target).Sources.Concat(_coreCardConversionsOperations.GetProgramCardIdentitySources(actor, card, CardKind.Peach, false)).Distinct())
                 Add("single", [card], source, $"发动【{(_coreCardConversionsOperations.ProgramConversionName(source))}】，将此牌当【桃】对其使用");
         foreach (var selection in _coreCardConversionsOperations.GetProgramMultiCardViewAsSelections(actor, CardKind.Peach, false, requestedUseTarget: target))
             Add("multi", selection.Cards, selection.Source, $"发动【{(_coreCardConversionsOperations.ProgramConversionName(selection.Source))}】，将{(selection.Cards.Count)}张牌当【桃】对其使用");

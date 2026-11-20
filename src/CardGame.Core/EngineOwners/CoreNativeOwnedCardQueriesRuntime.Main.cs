@@ -13,13 +13,13 @@ internal sealed partial class CoreNativeOwnedCardQueriesRuntime
         return _coreCardDeclarationsOperations.AvailableDeclarationCard(actor)is { } declared && declared.Id == requestedCardId ? declared : _corePhysicalOwnedCardQueriesOperations.GetHand(actor).SingleOrDefault(card => card.Id == requestedCardId) ?? _corePhysicalOwnedCardQueriesOperations.GetWoodenOxGrain(actor).SingleOrDefault(card => card.Id == requestedCardId) ?? _corePhysicalOwnedCardQueriesOperations.GetEquipment(actor).SingleOrDefault(card => card.Id == requestedCardId) ?? _corePhysicalOwnedCardQueriesOperations.GetAuthority(actor).SingleOrDefault(card => card.Id == requestedCardId) ?? _coreOwnPublicPileConversionsOperations.FindOwnPublicPileConversionCard(actor, requestedCardId) ?? _coreNativePublicPileOriginalCardsOperations.FindNativePublicPileOriginalCard(actor, requestedCardId) ?? _coreLastZoneConversionsOperations.FindLastZoneJudgmentConversionCard(actor, requestedCardId) ?? _characterCaoAngMouOperations.MouCaQueryOriginalCard(actor, requestedCardId) ?? _characterZhangHuanAnniversaryOperations.AnniversaryZhangHuanQueryOriginalCard(actor, requestedCardId) ?? _characterWeiYanHappyGodOperations.HappyWeiYanBoneReturnCard(actor, requestedCardId) ?? _characterFuRongOlOperations.FindFuRongDiscardCard(actor, requestedCardId) ?? _characterYaDanOlOperations.FindQingyaDiscardCard(actor, requestedCardId) ?? _characterDuanJiongOlOperations.FindDuanJiongSaoguDiscardCard(actor, requestedCardId) ?? _characterMaChaoAnniversaryGodOperations.FindShouliFieldCard(actor, requestedCardId) ?? _characterDuKuiAnniversaryOperations.FindDuKuiFanyinRevealedCard(actor, requestedCardId) ?? _characterBaiLingYunAnniversaryOperations.FindAnniversaryBaiLingYunViewedCard(actor, requestedCardId) ?? _characterLuSuMobileShiOperations.FindShiLsPlayableCard(actor, requestedCardId) ?? _characterZhouFeiBoundaryMobileOperations.FindBoundaryZhouFeiUseCard(actor, requestedCardId);
     }
 
-    internal CardLocation FindOwnedCardLocation(CharacterState actor, Card card)
+    internal CardLocation FindOwnedCardLocation(CharacterState actor, Card card, bool allowFieldUseMaterial = true)
     {
         if (_characterZhouFeiBoundaryMobileOperations.IsBoundaryZhouFeiUseQuery(actor, card.Id))
             return _cardZonesOperations._cardZones.GetLocation(card.Id);
         if (_characterLuSuMobileShiOperations.TryShiLsHandLocation(actor, card, out var sharedHand))
             return sharedHand;
-        if (_characterMaChaoAnniversaryGodOperations.TryShouliFieldLocation(actor, card, out var fieldMount))
+        if (allowFieldUseMaterial && _characterMaChaoAnniversaryGodOperations.TryShouliFieldLocation(actor, card, out var fieldMount))
             return fieldMount;
         if (_coreNativePublicPileOriginalCardsOperations.TryNativePublicPilePaymentLocation(actor, card, out var originalPile))
             return originalPile;

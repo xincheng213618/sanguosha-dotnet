@@ -21,7 +21,7 @@ internal sealed partial class CharacterMaChaoAnniversaryGodEntries
     internal void ReturnHengwuDraw(ProgramSkillFrame supplied, NativeDrawOutcome o) => _resolve().ReturnHengwuDraw(supplied, o);
     internal bool ReturnShenMcMovement(ProgramSkillFrame f) => _resolve().ReturnShenMcMovement(f);
     internal IEnumerable<Card> ShouliFieldCards(CharacterState actor) => _resolve().ShouliFieldCards(actor);
-    internal IReadOnlyList<CardConversionSource> ShouliFieldConversions(CharacterState actor, Card card, CardKind output, bool response, bool dyingUse) => _resolve().ShouliFieldConversions(actor, card, output, response, dyingUse);
+    internal IReadOnlyList<CardConversionSource> ShouliFieldConversions(CharacterState actor, Card card, CardKind output, bool response, bool dyingUse, out CardLocation? authorizedMaterialLocation) => _resolve().ShouliFieldConversions(actor, card, output, response, dyingUse, out authorizedMaterialLocation);
     internal IReadOnlyList<Card> ShouliFieldResponseCards(CharacterState actor, CardKind requiredKind) => _resolve().ShouliFieldResponseCards(actor, requiredKind);
     internal IEnumerable<LegalAction> ShouliForeignSlashActions(CharacterState actor) => _resolve().ShouliForeignSlashActions(actor);
     internal bool ShouliIgnoresSlashLimit(CharacterState owner, CardConversionSource? source) => _resolve().ShouliIgnoresSlashLimit(owner, source);

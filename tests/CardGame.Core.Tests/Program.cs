@@ -1006,6 +1006,7 @@ var tests = new (string Name, Action Body)[]
     ("Native Slash quota: OL boundary Jiangchi finite recast and directed Xianzhen expire cold", BoundaryJiangchiQuotaChecks.RecastAllowsTwoFiniteSlashUsesAndExpiresApartFromDirectedAllowanceCold),
     ("OL Cao Xi Gangshu: finite Slash limit admits one additional payment cold", OlCaoXiGangshuDrawChecks.GangshuSlashLimitAdmitsOneMoreNativeSlashCold),
     ("Classic Wusheng: red equipment Play and Duel preserve original conversion cold", ClassicWushengResponseChecks.RedEquipmentKeepsItsClassicSourceInPlayAndDuelCold),
+    ("Anniversary Shouli: foreign field mount pays original native Duel response cold", AnniversaryShouliDuelMaterialChecks.ForeignFieldMountPaysOriginalNativeDuelResponseCold),
     ("OL Xingbu: two red skips the next actual discard cold", XingbuRevealChecks.TwoRedForecastSkipsTheNextDiscardWithoutAnActualPhaseEndCold),
     ("Delayed Nullification: held Indulgence owns original counterspell payment cold", DelayedNullificationOwnerChecks.HeldIndulgenceOwnsItsNativeCounterspellPaymentCold),
     ("Shi Xiahou Ba Libing: finite attack range lasts through the original Slash cold", ShiXiahouBaLibingRangeChecks.LibingEnablesAnOrdinaryDistantSlashUntilItCompletesCold),

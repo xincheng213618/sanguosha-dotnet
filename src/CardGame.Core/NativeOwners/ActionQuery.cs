@@ -8,7 +8,7 @@ internal sealed class ActionQuery(int players,(int Seat, Card Card)? printedTarg
         internal readonly SkillBindingShard?[] Bindings = new SkillBindingShard?[players];
         internal readonly Dictionary<(int Seat, Card Card), IReadOnlyList<GameEngine.ProgramCardIdentityMatch>> Identities = [];
         internal readonly Dictionary<(int Seat, Card Card, CardKind Kind, bool Response, bool Dying),
-            IReadOnlyList<CardConversionSource>> Conversions = [];
+            SingleCardConversionMatches> Conversions = [];
         internal readonly Dictionary<(int Source, int Target, int? Excluded), RuleQueryEvaluation> Distances = [];
         internal readonly Dictionary<(int Seat, int? Excluded), RuleQueryEvaluation> AttackRanges = [];
         internal readonly Dictionary<(int Seat, int? Excluded, EquipmentSlot? Slot), RuleQueryEvaluation> SlashUseLimits = [];

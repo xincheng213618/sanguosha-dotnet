@@ -31,7 +31,10 @@ internal sealed partial class CoreGameEngineActionQueriesRuntime
         return Array.AsReadOnly(_coreNativeLegalActionsOperations.BuildLegalActionsCore(actor, includeProgramActions: false, selectedPhysicalCardId: card.Id, nativeOriginalCard: card).Where(action => action.CardId == card.Id && action.ConversionSource is null && (action.AdditionalConversionSources is null || action.AdditionalConversionSources.Count == 0) && action.Kind is not (LegalActionKind.Recast or LegalActionKind.EndPlay or LegalActionKind.UseEquipmentEffect or LegalActionKind.UseProgramSkill or LegalActionKind.RevealGeneral) && action.MaxCardCount <= 1 && (action.PlayedCardKind ?? card.Kind) == card.Kind).ToArray());
     }
 
-    internal IReadOnlyList<CardConversionSource> GetProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false)
+    internal IReadOnlyList<CardConversionSource> GetProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false) =>
+        GetProgramViewAsConversionMatches(owner, card, outputKind, forResponse, dyingUse).Sources;
+
+    internal SingleCardConversionMatches GetProgramViewAsConversionMatches(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false)
     {
         if (_coreGameEngineActionQueriesActionQueryAccess._actionQuery is not { } query)
             return _coreCardConversionsOperations.FindProgramViewAsConversions(owner, card, outputKind, forResponse, dyingUse);

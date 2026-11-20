@@ -35,11 +35,15 @@ internal sealed partial class CharacterMaChaoAnniversaryGodRuntime
         }
     }
 
-    internal IReadOnlyList<CardConversionSource> ShouliFieldConversions(CharacterState actor, Card card, CardKind output, bool response, bool dyingUse)
+    internal IReadOnlyList<CardConversionSource> ShouliFieldConversions(CharacterState actor, Card card, CardKind output, bool response, bool dyingUse, out CardLocation? authorizedMaterialLocation)
     {
+        authorizedMaterialLocation = null;
         if (dyingUse || !IsShouliFieldMaterial(actor, card, out var from) || from == CardLocation.Equipment(actor.Seat) || ShouliMountOutput(card) != output)
             return[];
-        return Array.AsReadOnly(ShouliSources(actor, card, response).Select(x => x.Source).ToArray());
+        var sources = ShouliSources(actor, card, response).Select(x => x.Source).ToArray();
+        if (sources.Length > 0)
+            authorizedMaterialLocation = from;
+        return Array.AsReadOnly(sources);
     }
 
     internal IEnumerable<Card> ShouliFieldCards(CharacterState actor) => _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).SelectMany(p => _corePhysicalOwnedCardQueriesOperations.GetEquipment(p).Concat(_corePhysicalOwnedCardQueriesOperations.GetJudgment(p))).Where(c => ShouliMountOutput(c)is not null).DistinctBy(c => c.Id);

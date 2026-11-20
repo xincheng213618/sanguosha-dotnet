@@ -9,6 +9,12 @@ public sealed record CardConversionSource(
     int OwnerSeat,
     string SkillInstanceId);
 
+internal readonly record struct SingleCardConversionMatches(
+    IReadOnlyList<CardConversionSource> Sources, CardLocation? AuthorizedMaterialLocation = null);
+
+internal readonly record struct AcceptedResponseConversion(
+    CardConversionSource? Source, CardLocation? AuthorizedMaterialLocation = null);
+
 public enum CardActionType { Use, Response }
 
 public enum ProgramCardContinuation
