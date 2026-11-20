@@ -187,6 +187,8 @@ var tests = new (string Name, Action Body)[]
     ("Wushuang mode: selected equipment return exact destruction cold", WushuangModeChecks.SelectedEquipmentReturnStopsAfterExactNativeDestructionCold),
     ("Wushuang skills A: Jinzhi response excludes Funan discard cost cold", WushuangOfficialSkillsAChecks.JinzhiVirtualResponseCannotBeTakenAsFunanDiscardMaterialCold),
     ("Ordinary Xun Chen: Fenglve current pindian gift pending and cold", OrdinaryXunChenChecks.FenglveGiftsItsExactCurrentPindianCardPendingAndCold),
+    ("OL Xun Chen Moushi: paid gift survives foreign Play damage until recipient Play cold", OlXunChenMoushiActualPlayChecks.PaidMoushiSurvivesForeignSlashUntilRecipientsActualPlayCold),
+    ("OL Rui Ji Qingliang: the whole effective suit pays the original defense cold", OlRuiJiQingliangSuitChecks.QingliangDiscardsTheWholeEffectiveSuitCold),
     ("Wushuang skills B: Dingan exact second Slash nested damage cold", WushuangSkillsBChecks.DinganDamagesDuringExactSecondSlashAndReturnsCold),
     ("Anniversary Yan Xiang: exhausted true use quota filters ending plans cold", AnniversaryYanXiangChecks.EndingNativePlansRespectExhaustedTrueUseQuotaCold),
     ("Anniversary Yan Xiang Yuzheng: foreign native draw after prior movement returns cold", AnniversaryYanXiangChecks.ForeignNativeDrawAfterPriorMovementReturnsCold),

@@ -86,7 +86,8 @@ internal sealed partial class CharacterRuiJiOlRuntime
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         var owner = _coreMatchParticipantsPlayersAccess._players[active.OwnerSeat];
         var presentation = _contentRegistryOperations._contentRegistry!.GetSkill(active.SkillId);
-        var suits = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Select(card => card.Suit).Distinct().Order().ToArray();
+        var hand = QingliangCurrentHand(active.OwnerSeat).ToArray();
+        var suits = hand.Select(entry => entry.EffectiveSuit).Distinct().Order();
         var suitNames = new Dictionary<Suit, string>
         {
             [Suit.Spade] = "黑桃",
@@ -95,7 +96,7 @@ internal sealed partial class CharacterRuiJiOlRuntime
             [Suit.Diamond] = "方块"
         };
         var choices = suits.Select(suit => new PromptChoice(new ChoiceId($"qingliang-suit.frame-{(frame.Id)}.{(suit)}"), $"弃置所有{(suitNames.GetValueOrDefault(suit, suit.ToString()))}手牌并取消此目标。", [], [], new Dictionary<string, string> { ["program-action"] = "qingliang-suit", ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["suit"] = suit.ToString() })).ToArray();
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, active.OwnerSeat, $"【{(presentation.Name)}】请选择要弃置的花色。", _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Select(card => card.Id).ToArray(), [], active.OwnerSeat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, active.OwnerSeat, $"【{(presentation.Name)}】请选择要弃置的花色。", hand.Select(entry => entry.Card.Id).ToArray(), [], active.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = false,
@@ -105,6 +106,9 @@ internal sealed partial class CharacterRuiJiOlRuntime
         };
         _coreMatchOutcomeStatusWinnerAccess._status = owner.IsHuman ? EngineStatus.AwaitingHumanResponse : EngineStatus.Running;
     }
+
+    private IEnumerable<(Card Card, Suit EffectiveSuit)> QingliangCurrentHand(int ownerSeat) =>
+        _boundCardFacts.Hand(ownerSeat).Select(card => (card, _boundCardFacts.EffectiveSuit(ownerSeat, card)));
 
     [ProgramAnswer("qingliang-suit")]
     internal void ResolveQingliangSuitChoice(PromptChoice selected)
@@ -125,7 +129,7 @@ internal sealed partial class CharacterRuiJiOlRuntime
             return;
         }
 
-        var discarded = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card => card.Suit == suit).ToArray();
+        var discarded = QingliangCurrentHand(active.OwnerSeat).Where(entry => entry.EffectiveSuit == suit).Select(entry => entry.Card).ToArray();
         if (discarded.Length > 0)
             _coreNativeLogicalDiscardsOperations.MoveLogicalDiscardCards(active.OwnerSeat, active.OwnerSeat, discarded, CardLocation.Hand(active.OwnerSeat), new($"skill-program.{(active.SkillId)}.qingliang-discard"));
         _coreProgramCardTargetEffectsOperations.MarkCardEffectIneffective(parent.Id, active.OwnerSeat);

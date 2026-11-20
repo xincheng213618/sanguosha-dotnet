@@ -3,8 +3,23 @@ namespace CardGame.Core;
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class XunChenRuntime(IProgramRuntimeFrames frames, ICardZoneEntryQueries zoneEntries, ICardZoneQueries zones,
     IProgramBoundCardMovementOperations movement, IProgramMovementWindows windows,
-    IProgramMovementReturns returns) : IXunChenProgramHost
+    IProgramMovementReturns returns, IProgramTurnQueries turn) : IXunChenProgramHost
 {
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 80610, SkillProgramEffectOp.Draw)]
+    internal bool CanOfferMoushiDamage(ProgramTriggerLegalityContext context)
+    {
+        if (context.SkillId != "ol:moushi" || context.Trigger.Id != "moushi-drain")
+            return true;
+
+        return context.WindowContext is
+        {
+            Window: SkillProgramTriggerWindow.AfterDamageApplied,
+            DamageFrameId: > 0,
+            Amount: > 0,
+            SourceSeat: { } source
+        } && source == turn.TurnOwnerSeat;
+    }
+
     // The native contest's owner's card is claimed from its actual discard
     // location into the original selected counterpart's hand.
     public void GivePindianCard(ProgramSkillFrame frame, int targetSeat)

@@ -88,6 +88,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - A discard-phase color count prefers the effective suit recorded on the actual discard entry. For a movement without that receipt, read the card identity in the classified original owned zone.
 
+- Qingliang uses the defender's effective hand suits for both the offered suit and the paid group. The logical discard moves the original physical cards, and the original targeted use owns the cancelled effect.
+
 - A self-discard reward identifies the actual executor on the completed logical discard invoice. Each counted movement belongs to the original batch and the required source zone.
 
 - 缠双 checks the exact owned group when each queued item starts and before payment. If the prior item leaves fewer than two eligible cards for the discard item, the original cursor records that item as unfulfilled and advances without moving any payment card.
