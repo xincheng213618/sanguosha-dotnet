@@ -55,7 +55,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - `CoreNativePromptBoundaryRuntime.CreateResponseChoices` publishes the original required card kind after checking each eligible response material. Retain the chosen identity or view-as source and its private parameters on the choice. Command admission and payment recheck the current material and its exact selected source.
 
-- Native armor qualification reads effective physical cards from the field equipment owner. An individual armor query still applies its original response and virtual armor conditions. A requirement for an empty armor slot reads actual equipment occupancy. The departure effect for Silver Lion qualifies the original departing entity and its owner on the movement path.
+- Native armor qualification reads effective physical cards from the field equipment owner. An individual armor query still applies its original response and virtual armor conditions. A requirement for an empty armor slot reads actual equipment occupancy. Yizhong therefore sees an armor card whose printed effects Kongwu has suppressed. The departure effect for Silver Lion qualifies the original departing entity and its owner on the movement path.
 
 - View-as candidates from Wooden Ox grain read the owner's typed equipment suppression. Both the single-card read and the multi-card candidate pool omit suppressed grain. The selected rule still qualifies its material zones and each card's original entry, and payment and private grain views retain their own boundaries.
 

@@ -16,8 +16,9 @@ public static class AiDecisionPolicy
     public const int WushuangStrategyVersion = 11;
     public const int WushuangLossReviewVersion = 12;
     public const int WushuangRefinementVersion = 13;
+    public const int CounterspellEquipmentVersion = 14;
     public const int RuleBasedGeneralSelectionVersion = CooperativeCategoryGiftVersion;
-    public const int CurrentVersion = WushuangRefinementVersion;
+    public const int CurrentVersion = CounterspellEquipmentVersion;
 
     public static bool IsSupported(int version) => version >= 1 && version <= CurrentVersion;
 }

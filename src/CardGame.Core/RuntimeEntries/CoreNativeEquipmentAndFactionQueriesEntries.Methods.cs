@@ -9,6 +9,7 @@ internal sealed partial class CoreNativeEquipmentAndFactionQueriesEntries
     internal IReadOnlyList<int> GetFactionProviderSeats(int ownerSeat, string factionId) => _resolve().GetFactionProviderSeats(ownerSeat, factionId);
     internal int GetRequiredResponseCount(CharacterState skillOwner, int sourceSeat, int responderSeat, CardKind incomingCard, CardKind requiredCardKind, long? incomingFrameId = null) => _resolve().GetRequiredResponseCount(skillOwner, sourceSeat, responderSeat, incomingCard, requiredCardKind, incomingFrameId);
     internal bool HasArmor(CharacterState player) => _resolve().HasArmor(player);
+    internal bool HasOccupiedArmorSlot(CharacterState player) => _resolve().HasOccupiedArmorSlot(player);
     internal bool HasArmorBypass(CharacterState player) => _resolve().HasArmorBypass(player);
     internal bool HasBagua(CharacterState player) => _resolve().HasBagua(player);
     internal bool HasBlackSlashBarrier(CharacterState player) => _resolve().HasBlackSlashBarrier(player);

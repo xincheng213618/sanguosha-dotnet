@@ -1345,9 +1345,7 @@ public sealed partial class SimpleAiBrain
     }
 
     /// <summary>
-    /// Chooses a Mengjin discard from the source's filtered view. Hidden hand
-    /// choices remain opaque slots; only public equipment receives card-value
-    /// scoring.
+    /// Scores the published Nullification materials visible to the responding seat.
     /// </summary>
     public (int? CardId, AiThoughtRecord Thought) ChooseNullification(
         GameSnapshot view,
@@ -1395,8 +1393,10 @@ public sealed partial class SimpleAiBrain
         }
 
         var originalIds = originalPublicPileCardIds?.ToHashSet() ?? [];
-        var materials = (includeEquipment
-                ? self.Hand.Concat(self.Equipment).Concat(includeGrain ? self.WoodenOxGrain ?? [] : []) : self.Hand)
+        var canScoreEquipment = includeEquipment || _policyVersion >= AiDecisionPolicy.CounterspellEquipmentVersion;
+        var materials = self.Hand
+            .Concat(canScoreEquipment ? self.Equipment : [])
+            .Concat(includeEquipment && includeGrain ? self.WoodenOxGrain ?? [] : [])
             .Concat(VisibleOriginalPublicPileCards(self).Where(card => originalIds.Contains(card.Id)))
             .DistinctBy(card => card.Id).ToArray();
         var candidates = validCardIds

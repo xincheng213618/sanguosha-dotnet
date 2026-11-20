@@ -43,6 +43,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - `INativeCounterspellResponseContinuations` prepares, binds and completes the real counterspell on the original window. Physical, tiered zero-entity, combined-material and 绝言 producers advance the real depth and bind the accepted action before its Accepted notification. Read `ResponseRuleNode.Action` to decide the single actual flip, including with no observers. Preserve public Responded and the typed producer return once. Continuous response restrictions, attack-specific response negation and special counterspell payments still have separate composition work.
 
+- The current AI policy scores its own equipment only among the material IDs already published by the native Nullification prompt. The engine still submits the published conversion and pays it on the original window. Recorded older policies keep their original equipment filters for replay.
+
 - A delayed trick's judgment-phase counterspell checks the original `DelayedEffectContinuation` and reads the currently held judgment card and its effective kind. Payment observation and delayed completion share that read. A separate original-use Lightning or a claimed delayed effect uses its own native receipt.
 
 ## Card-action invalidation

@@ -367,7 +367,7 @@ internal sealed partial class CoreNativeSlashUseRuntime
             return;
         }
 
-        if (_coreProgramCardPoliciesOperations.HasCardPolicy(target, SkillProgramCardPolicyKind.NullifyBlackSlashWithoutArmor, playedCardKind) && !_characterZhangFeiAnniversaryGodOperations.ShenZfAttackIsColorless(attack) && CoreNativeDamagePoliciesRuntime.CanYizhongNullify(attack.PhysicalCards, _coreNativeEquipmentAndFactionQueriesOperations.HasArmor(target)))
+        if (_coreProgramCardPoliciesOperations.HasCardPolicy(target, SkillProgramCardPolicyKind.NullifyBlackSlashWithoutArmor, playedCardKind) && !_characterZhangFeiAnniversaryGodOperations.ShenZfAttackIsColorless(attack) && CoreNativeDamagePoliciesRuntime.CanYizhongNullify(attack.PhysicalCards, _coreNativeEquipmentAndFactionQueriesOperations.HasOccupiedArmorSlot(target)))
         {
             _coreMatchLogOperations.AddLog("SkillTriggered", $"{(target.Name)} 的【毅重】令这次黑色【{(slashName)}】无效。", target.Seat, source.Seat);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new YizhongNullifiedEvent(resolutionId, source.Seat, target.Seat, playedCardKind));
