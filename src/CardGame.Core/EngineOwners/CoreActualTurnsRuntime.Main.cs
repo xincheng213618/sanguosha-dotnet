@@ -262,10 +262,15 @@ internal sealed partial class CoreActualTurnsRuntime
             return;
         if (!drawPhaseEndedProgramsCompleted && !delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDrawPhase) && _coreProgramLifecycleOperations.TryBeginDrawPhaseEndedProgramWindow(current, delayedEffects))
             return;
-        if (!delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDrawPhase) && _coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Draw, ActualPhaseEndContinuation.Draw, (int)delayedEffects, afterNormalDrawProgramsCompleted, drawPhaseEndedProgramsCompleted, actualDrawCompletionCompleted))
-            return;
-        if (!afterNormalDrawProgramsCompleted && !delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipPlayPhase) && _coreProgramLifecycleOperations.TryBeginAfterNormalDrawProgramWindow(current))
-            return;
+        if (!afterNormalDrawProgramsCompleted)
+        {
+            if (!actualDrawCompletionCompleted && !delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDrawPhase) &&
+                _coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Draw, ActualPhaseEndContinuation.Draw,
+                    (int)delayedEffects, afterNormalDrawProgramsCompleted, drawPhaseEndedProgramsCompleted, actualDrawCompletionCompleted))
+                return;
+            if (!delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipPlayPhase) && _coreProgramLifecycleOperations.TryBeginAfterNormalDrawProgramWindow(current))
+                return;
+        }
         if (_programPhaseScheduleOperations._programPhaseSchedule?.Phase == TurnPhase.Draw && _coreProgramLifecycleOperations.ResumeScheduledProgramPhase())
             return;
         if (delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipPlayPhase))

@@ -29,6 +29,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Native execution targets are ordered occurrences on their owning frame and may repeat a seat. Mutate the actual cursor slot at one shared boundary; keep declaration/designated targets distinct from live execution targets. Shared continuations consume their original typed return and cursor facts, not character target-tail whitelists or private redirect ledgers. Completion trusts accepted native mutations instead of replaying character proof histories; public notifications are not internal execution proofs.
 
+- Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
+
 ## Effect episodes and damage adjustments
 
 ### Native effect episodes

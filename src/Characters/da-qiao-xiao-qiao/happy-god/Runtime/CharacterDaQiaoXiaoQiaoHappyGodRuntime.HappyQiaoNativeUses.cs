@@ -220,7 +220,30 @@ internal sealed partial class CharacterDaQiaoXiaoQiaoHappyGodRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HappyQiaoUseIssuedEvent(frame.Id, use.Id, action.ActionId, frame.OwnerSeat));
     }
 
-    internal bool HappyQiaoNativeUseRidesOn(CardUseFrame use, ProgramSkillFrame frame) => use.HappyQiaoShutuUse is { } native && frame.HappyQiao is { Stage: HappyQiaoStage.NativeUse or HappyQiaoStage.ReturnedUse, Native: { } pending } receipt && native == pending && native.FrameId == frame.Id && native.Instruction == frame.InstructionIndex && native.Source == receipt.Source && native.Hash == frame.GameplayHash && native.Turn == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && use.Id == native.UseId && use.SourceSeat == frame.OwnerSeat && use.CardKind == native.Plan.Kind && use.TargetSeats.SequenceEqual(native.Targets) && use.Action is { Type: CardActionType.Use } action && action.ActionId == native.ActionId && action.ActorSeat == frame.OwnerSeat && action.ProviderSeat == frame.OwnerSeat && action.PhysicalCards.Select(c => c.CardId).Order().SequenceEqual(native.Plan.Cards.Order()) && action.PhysicalCards.All(c => native.Costs.Any(cost => cost.CardId == c.CardId && cost.CardKind == c.CardKind && cost.From == c.From)) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<HappyQiaoUseIssuedEvent>().Count(e => e == new HappyQiaoUseIssuedEvent(frame.Id, use.Id, native.ActionId, frame.OwnerSeat)) == 1;
+    internal bool HappyQiaoNativeUseRidesOn(CardUseFrame use, ProgramSkillFrame frame) =>
+        use.HappyQiaoShutuUse is { } native &&
+        frame.HappyQiao is { Stage: HappyQiaoStage.NativeUse or HappyQiaoStage.ReturnedUse, Native: { } pending } receipt &&
+        native == pending && native.FrameId == frame.Id && native.Instruction == frame.InstructionIndex &&
+        native.Source == receipt.Source && native.Hash == frame.GameplayHash && native.Turn == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber &&
+        use.Id == native.UseId && use.SourceSeat == frame.OwnerSeat && use.CardKind == native.Plan.Kind &&
+        use.Action is { Type: CardActionType.Use } action && action.ActionId == native.ActionId &&
+        action.ActorSeat == frame.OwnerSeat && action.ProviderSeat == frame.OwnerSeat &&
+        HappyQiaoNativeTargetsMatch(use, action, native) &&
+        action.PhysicalCards.Select(c => c.CardId).Order().SequenceEqual(native.Plan.Cards.Order()) &&
+        action.PhysicalCards.All(c => native.Costs.Any(cost => cost.CardId == c.CardId && cost.CardKind == c.CardKind && cost.From == c.From)) &&
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<HappyQiaoUseIssuedEvent>().Count(e => e == new HappyQiaoUseIssuedEvent(frame.Id, use.Id, native.ActionId, frame.OwnerSeat)) == 1;
+
+    private static bool HappyQiaoNativeTargetsMatch(CardUseFrame use, CardActionContext action, HappyQiaoNativeUse native)
+    {
+        if (!CoreNativeCardClassificationsRuntime.IsSlashCard(native.Plan.Kind))
+            return use.TargetSeats.SequenceEqual(native.Targets);
+
+        // The Slash prepass updates execution targets while the action still holds its declaration.
+        return use.ProgramUseAccepted
+            ? action.TargetSeats.SequenceEqual(use.TargetSeats)
+            : action.TargetSeats.SequenceEqual(native.Targets);
+    }
+
     [NativeUseValidation(42400)]
     internal void ValidateHappyQiaoUse(CardUseFrame use)
     {

@@ -42,6 +42,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - A pair's ordinary result claims and native cleanup read those same reveal entries. The published choice retains its original claimant and result identities. Execution rechecks each physical entry before moving it. Declining or exhausting the choices leaves native cleanup responsible for the original entries still in Processing.
 
+- Jijian's two private choices can name the same concealed card. The original skill settles the tie without moving that one entity or issuing a winner's Slash. A selected Slash, including an elemental Slash, still schedules damage to the original living choosers in order on that skill frame.
+
 - Maximum-Slash claims use the original reveal entries in both pair and simultaneous comparisons. The initial freeze takes the highest effective rank among the eligible Slash entries at that time. Later loss of a frozen entry does not substitute a lower-ranked Slash. Simultaneous cleanup follows the group's final card assignment order and moves only its surviving original entries, including during the native death path.
 
 - The pair policy queue used when a Maximum-Slash policy is live includes eligible source-side all-card claims, even when no Slash qualifies. It follows participant order and checks all-card, ordinary and Maximum-Slash policies within each participant. A source-side all-card policy with no eligible original entry does not add a choice to that queue. The mobile Zhiba challenge keeps its separately issued lord claim before the policy queue.

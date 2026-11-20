@@ -29,7 +29,7 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
         {
             // Both chose the same hidden card, so the ranks tie and nobody wins.
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiYhJijianResolvedEvent(f.Id, f.OwnerSeat, "tied", null, null));
-            FinishShiYhOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+            BeginShiYhRetaliation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
             return;
         }
 
@@ -79,7 +79,7 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
     internal void BeginShiYhRetaliation(ProgramSkillFrame f)
     {
         var r = f.YangHong!;
-        if (_coreAdvancedLifecycleOperations.GetAdvancedCard(r.CardId).Kind != CardKind.Slash)
+        if (!CoreNativeCardClassificationsRuntime.IsSlashCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(r.CardId).Kind))
         {
             FinishShiYhOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
             return;
@@ -91,6 +91,12 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
 
     internal void AdvanceShiYhRetaliation(ProgramSkillFrame f)
     {
+        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        {
+            FinishShiYhOperation(f);
+            return;
+        }
+
         var r = f.YangHong!;
         if (r.FirstSwap && _coreMatchParticipantsPlayersAccess._players[r.FirstSeat].IsAlive)
         {
