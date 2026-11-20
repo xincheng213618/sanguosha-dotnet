@@ -1,9 +1,23 @@
+using System.Text.Json.Serialization;
+
 namespace CardGame.Core;
 
 public sealed record ProgramJiezhenConvertedEvent(long FrameId, string SkillId, string BindingId,
     int OwnerSeat, int TargetSeat, IReadOnlyList<string> ReplacedSkillIds) : IGameEvent;
 public sealed record ProgramJiezhenRestoredEvent(long FrameId, string SkillId, string BindingId,
     int OwnerSeat, int TargetSeat, IReadOnlyList<string> RestoredSkillIds, int TakenCardId) : IGameEvent;
+
+public sealed record JiezhenTurnRestoration(int TurnNumber, IReadOnlyList<int> Targets, int NextIndex = 0)
+{
+    private readonly IReadOnlyList<int> _targets = Array.AsReadOnly(Targets.ToArray());
+    public IReadOnlyList<int> Targets { get => _targets; init => _targets = Array.AsReadOnly(value.ToArray()); }
+}
+
+public sealed partial record ProgramSkillFrame
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JiezhenTurnRestoration? JiezhenTurnRestoration { get; init; }
+}
 
 // 解阵 replace: disables the selected counterpart's replaceable skills and
 // grants 八阵 until the restoration trigger fires.

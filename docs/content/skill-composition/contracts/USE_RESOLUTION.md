@@ -72,6 +72,8 @@ issuance. Those rules and their receipts stay with their producers.
 
 - Yizheng returns each paid maximum-HP cost to the original damage attempt. It rechecks that attempt's actual target before charging another donor. If the target dies during a paid cost's children, previously paid support remains accounted for and the native attempt resolves the unavailable target.
 
+- Fuan qualifies its follow-up with positive damage to the selected target attributed to the issued Slash's native use ID. Standalone damage from a child window retains its own resolution identity.
+
 - Barbarian Assault keeps its original card user and assigned damage source on the group continuation. A living assigned source remains responsible after skill loss. If that replacement source dies, a later failed response starts a source-less damage attempt while the original use continues with its assigned seats.
 
 - Chained damage takes its source eligibility from the original damage source when the continuation advances to its next recipient. After that source dies, propagation retains the original use and proceeds without a damage source or credited killer. The source-less flag travels with the continuing damage attempt, including across nested dying and death windows.

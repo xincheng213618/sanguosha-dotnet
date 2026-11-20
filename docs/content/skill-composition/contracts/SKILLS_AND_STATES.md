@@ -23,6 +23,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Xianfu retires the original game-start relation when either participant dies. Returning to the same seat does not resume echoes or the Chouce target bonus. An echo already qualified by the lethal damage retains that occurrence's eligibility if its Xianfu owner lives and the original skill instance remains effective.
 
+- Jiezhen's next turn-start instruction restores the owner's due conversions in their original order. Each restoration and acquisition settles its native children before the next conversion. The Eight Trigrams judgment route restores only that judgment's subject.
+
 - Mou Hu Che Er's Kongwu uses its original paid origin to issue one equipment restriction through the target's next actual `TurnEnded` Before boundary. This lifetime skips the turn of issuance. The typed restriction suppresses both matching equipment skill grants and printed equipment effects, including cards with no skill grant. Field equipment and Wooden Ox read the same recipient restriction. The hand-size and HP qualification belongs to the original Play-phase settlement, and the draw penalty uses the original next-turn binding.
 
 ## Physical marks and hand limits

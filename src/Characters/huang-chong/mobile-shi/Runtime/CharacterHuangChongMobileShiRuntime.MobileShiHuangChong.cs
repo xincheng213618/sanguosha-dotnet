@@ -257,10 +257,12 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
 
     internal Card? FindShiHcSlashToGain()
     {
-        var discardSlash = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).LastOrDefault(card => card.Kind == CardKind.Slash);
+        var discardSlash = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile)
+            .LastOrDefault(card => CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind));
         if (discardSlash is not null)
             return discardSlash;
-        return _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).LastOrDefault(card => card.Kind == CardKind.Slash);
+        return _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile)
+            .LastOrDefault(card => CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind));
     }
 
     internal SkillProgramStepOutcome SettleShiHcSiliDraw(ProgramSkillFrame f)

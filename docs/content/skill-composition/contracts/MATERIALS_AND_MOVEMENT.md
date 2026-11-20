@@ -104,6 +104,8 @@ dependency direction in the rest of native card-use scheduling.
 
 - Jieyue's Armor is applied to its selected participant before that participant's gift. Its original Ending instruction settles the gift's actual movement or retained gain through the native request. A redirect or retention preserves the Armor and does not produce a Give to the intended recipient.
 
+- Sili searches both piles for printed Slash kinds, including elemental Slash, with the discard pile taking precedence. Its no-response permission follows the acquired physical card.
+
 - Exact owned-card movement requests reuse the original OwnedCardSelection draft and typed SelectedCardPayment. Issue one request only after a full legal selection; distinguish accepted selection from actual delivery, including redirected, destroyed and retained outcomes. History-based card identities do not grant private face access or temporary-material cleanup ownership.
 
 - A Slash target penalty records the physical entries for its selected payment on the original draft. Equipment departure can settle other cards in child batches, such as Wooden Ox grain. Those child movements settle under their own rules. Recast draws use the number of paid equipment cards.

@@ -89,7 +89,7 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
         var damageBefore = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == f.OwnerSeat && entry.TargetSeat == targetSeat);
         var useId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
         var action = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actor.Seat, actor.Seat, null, null, null, CardKind.Slash, [targetSeat], [], Array.AsReadOnly(new[] { ShiZrSource(f) }), effectiveSuit: Suit.None, effectiveRank: 0));
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangRen = r with { Stage = ShiZrStage.StrikeIssued, TargetSeat = targetSeat, UseId = useId, DamageCountBefore = damageBefore } });
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangRen = r with { Stage = ShiZrStage.StrikeIssued, TargetSeat = targetSeat, UseId = useId, ActionId = action.ActionId, DamageCountBefore = damageBefore } });
         _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(useId, actor.Seat, 0, CardKind.Slash, Array.AsReadOnly(new[] { targetSeat }), PhysicalCardIds: Array.AsReadOnly(Array.Empty<int>())) { NativeRepresentation = new(0, CardKind.Slash, Suit.None, 0), Action = action });
         if (_corePlayCardHistoryOperations.TracksPlayCardHistory)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseAppearanceCapturedEvent(action));
@@ -114,7 +114,12 @@ internal sealed partial class CharacterZhangRenMobileShiRuntime
     internal void SettleShiZrFuanStrike(ProgramSkillFrame f)
     {
         var r = f.ShiZhangRen!;
-        var damaged = r.UseId != 0 && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && r.TargetSeat >= 0 && _coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Count(entry => entry.SourceSeat == f.OwnerSeat && entry.TargetSeat == r.TargetSeat) > r.DamageCountBefore;
+        var damaged = r.UseId != 0 && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive &&
+            _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && r.TargetSeat >= 0 &&
+            _coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive &&
+            _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Any(entry =>
+                entry.SourceCardUseResolutionId == r.UseId && entry.SourceSeat == f.OwnerSeat &&
+                entry.TargetSeat == r.TargetSeat && entry.Amount > 0);
         if (!damaged)
         {
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZrFuanStrikeSettledEvent(f.Id, r.UseId, r.TargetSeat, false, "none"));
