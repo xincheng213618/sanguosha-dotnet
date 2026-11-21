@@ -33,7 +33,6 @@ internal sealed partial class CharacterHeQiMobileShiEntries
     internal bool ShiHqChildEdge(int i) => _resolve().ShiHqChildEdge(i);
     internal bool ShiHqChildSuffix(int n) => _resolve().ShiHqChildSuffix(n);
     internal IReadOnlyList<PromptChoice> ShiHqChoices(ProgramSkillFrame f) => _resolve().ShiHqChoices(f);
-    internal ShiHqYingjiMarkedEvent? ShiHqCleanupSource() => _resolve().ShiHqCleanupSource();
     internal bool ShiHqDyingChild() => _resolve().ShiHqDyingChild();
     internal bool ShiHqFirstChild(ProgramSkillFrame f, ResolutionFrame child) => _resolve().ShiHqFirstChild(f, child);
     internal ShiHqYingjiMarkedEvent? ShiHqMark(int id) => _resolve().ShiHqMark(id);

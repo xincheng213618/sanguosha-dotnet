@@ -126,14 +126,24 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsRuntime
         _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], range, true);
     }
 
-    internal SkillProgramStepOutcome BeginWeaponReclaim(ProgramSkillFrame frame, SkillProgramEffect effect)
+    internal Card? FindReclaimableNamedWeapon(int ownerSeat, CardKind? weaponKind)
     {
         var turns = _corePlayCardHistoryOperations.EventsSinceLastBoundary(item => item is TurnStartedEvent).ToArray();
-        var damaged = turns.OfType<DamageAppliedEvent>().Any(item => !item.SourceLess && item.SourceSeat == frame.OwnerSeat && item.Amount > 0);
-        var uses = turns.OfType<CardUseDeclaredEvent>().Where(item => item.SourceSeat == frame.OwnerSeat).Count(item => item.CardKind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash or CardKind.Duel or CardKind.FireAttack or CardKind.BarbarianAssault or CardKind.ArrowBarrage);
-        if (!damaged && uses < 2)
-            return SkillProgramStepOutcome.Continue;
-        var blade = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != frame.OwnerSeat).SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).FirstOrDefault(card => card.Kind == effect.OutputKind);
+        var dealtDamage = turns.OfType<DamageAppliedEvent>().Any(item => !item.SourceLess && item.SourceSeat == ownerSeat && item.Amount > 0);
+        if (!dealtDamage && turns.OfType<CardUseDeclaredEvent>().Count(item => item.SourceSeat == ownerSeat && IsWeaponReclaimDamageCard(item.CardKind)) < 2)
+            return null;
+
+        return _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat)
+            .SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).FirstOrDefault(card => card.Kind == weaponKind);
+    }
+
+    private static bool IsWeaponReclaimDamageCard(CardKind kind) => kind is CardKind.Slash or CardKind.FireSlash or
+        CardKind.ThunderSlash or CardKind.ColdSlash or CardKind.Duel or CardKind.FireAttack or CardKind.BarbarianAssault or
+        CardKind.ArrowBarrage or CardKind.UnexpectedAssault;
+
+    internal SkillProgramStepOutcome BeginWeaponReclaim(ProgramSkillFrame frame, SkillProgramEffect effect)
+    {
+        var blade = FindReclaimableNamedWeapon(frame.OwnerSeat, effect.OutputKind);
         if (blade is null)
             return SkillProgramStepOutcome.Continue;
         var former = _cardZonesOperations._cardZones.GetLocation(blade.Id).OwnerSeat!.Value;

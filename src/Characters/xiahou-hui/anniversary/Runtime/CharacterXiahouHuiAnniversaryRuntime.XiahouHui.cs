@@ -1,7 +1,5 @@
 #nullable enable
 
-using System.Globalization;
-
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterXiahouHuiAnniversaryRuntime
 {
@@ -68,7 +66,13 @@ internal sealed partial class CharacterXiahouHuiAnniversaryRuntime
     }
 
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 46200)]
-    internal bool CanOfferXiahouHui(ProgramTriggerCandidate candidate, SkillProgramTrigger t, ProgramSkillWindowContext c) => candidate.SkillId == XiahouHuiComposition.Dujun ? t.Id == "choose-partner" || XiahouHuiDamageCandidate(candidate, c) : candidate.SkillId != XiahouHuiComposition.Jikun || XiahouHuiLossCandidate(candidate, c)is not null;
+    internal bool CanOfferXiahouHui(ProgramTriggerCandidate candidate, SkillProgramTrigger t, ProgramSkillWindowContext c) => candidate.SkillId switch
+    {
+        XiahouHuiComposition.Dujun => t.Id == "choose-partner" || XiahouHuiDamageCandidate(candidate, c),
+        XiahouHuiComposition.Jikun => XiahouHuiLossCandidate(candidate, c) is not null &&
+            XiahouHuiJikunPairs(candidate.OwnerSeat, candidate.SkillInstanceId).Any(),
+        _ => true
+    };
     internal SkillProgramStepOutcome BeginXiahouHui(ProgramSkillFrame supplied, SkillProgramEffectOp operation)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
@@ -100,11 +104,41 @@ internal sealed partial class CharacterXiahouHuiAnniversaryRuntime
         return SkillProgramStepOutcome.AwaitChild;
     }
 
-    internal IReadOnlyList<XiahouHuiCandidateCard> XiahouHuiObtainable(ProgramSkillFrame f, int donor, int? recipient = null) => Array.AsReadOnly(_coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, f.OwnerSeat, donor, [CardZoneKind.Hand, CardZoneKind.Equipment], OwnedCardMoveIntent.Obtain).Select(c =>
+    private IEnumerable<(int Recipient, int Donor, XiahouHuiCandidateCard[] Cards)> XiahouHuiJikunPairs(int owner, string instance)
     {
-        var from = new CardLocation(Enum.Parse<CardZoneKind>(c.Parameters["source-zone"]), donor);
-        return new XiahouHuiCandidateCard(_cardZonesOperations._cardZones.CardsAt(from)[int.Parse(c.Parameters["slot-index"], CultureInfo.InvariantCulture)].Id, from);
-    }).Where(c => recipient is null || c.From != CardLocation.Hand(recipient.Value)).OrderBy(c => c.CardId).ToArray());
+        var living = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).ToArray();
+        if (living.Length < 2)
+            yield break;
+
+        var maximum = living.Max(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count);
+        foreach (var donor in living.Where(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count == maximum))
+        {
+            var available = XiahouHuiJikunObtainable(owner, instance, donor.Seat);
+            if (available.Length == 0)
+                continue;
+
+            foreach (var recipient in living.Where(p => p.Seat != owner))
+            {
+                var cards = recipient.Seat == donor.Seat
+                    ? available.Where(c => c.From.Zone == CardZoneKind.Equipment).ToArray()
+                    : available;
+                if (cards.Length > 0)
+                    yield return (recipient.Seat, donor.Seat, cards);
+            }
+        }
+    }
+
+    private XiahouHuiCandidateCard[] XiahouHuiJikunObtainable(int owner, string instance, int donor)
+    {
+        CardLocation[] locations = [CardLocation.Hand(donor), CardLocation.Equipment(donor)];
+        return locations.SelectMany(from => _cardZonesOperations._cardZones.CardsAt(from)
+            .Where(card => !_ownedCardMoves.IsForeignEquipmentDiscardPrevented(owner, card, from, OwnedCardMoveIntent.Obtain) &&
+                (from.Zone != CardZoneKind.Equipment || donor != owner ||
+                    !_coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(owner, XiahouHuiComposition.Jikun, instance, card)))
+            .Select(card => new XiahouHuiCandidateCard(card.Id, from)))
+            .OrderBy(card => card.CardId).ToArray();
+    }
+
     internal IReadOnlyList<PromptChoice> XiahouHuiChoices(ProgramSkillFrame f)
     {
         if (f.XiahouHui is not { Stage: XiahouHuiStage.Recipient } r)
@@ -119,10 +153,10 @@ internal sealed partial class CharacterXiahouHuiAnniversaryRuntime
         }
         else
         {
-            var maximum = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).Max(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count);
-            foreach (var donor in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count == maximum))
-                foreach (var recipient in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != f.OwnerSeat && XiahouHuiObtainable(f, donor.Seat, p.Seat).Count > 0))
-                    choices.Add(new(new($"xiahou-hui.{(f.Id)}.obtain.{(recipient.Seat)}.{(donor.Seat)}"), $"令{(recipient.Name)}随机获得{(donor.Name)}的一张牌", [], [recipient.Seat, donor.Seat], new Dictionary<string, string> { ["program-action"] = XiahouHuiAction, ["mode"] = "obtain" }));
+            foreach (var (recipient, donor, _) in XiahouHuiJikunPairs(f.OwnerSeat, f.SkillInstanceId))
+                choices.Add(new(new($"xiahou-hui.{f.Id}.obtain.{recipient}.{donor}"),
+                    $"令{_coreMatchParticipantsPlayersAccess._players[recipient].Name}随机获得{_coreMatchParticipantsPlayersAccess._players[donor].Name}的一张牌",
+                    [], [recipient, donor], new Dictionary<string, string> { ["program-action"] = XiahouHuiAction, ["mode"] = "obtain" }));
         }
 
         return Array.AsReadOnly(choices.ToArray());
@@ -160,7 +194,9 @@ internal sealed partial class CharacterXiahouHuiAnniversaryRuntime
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         var recipient = answer.Targets[0];
         var donor = r.Operation == SkillProgramEffectOp.GiveAnniversaryXiahouHuiDujunDrawnCards ? f.OwnerSeat : answer.Targets[1];
-        var candidates = r.Operation == SkillProgramEffectOp.GiveAnniversaryXiahouHuiDujunDrawnCards ? r.Drawn.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == CardLocation.Hand(f.OwnerSeat)).Select(id => new XiahouHuiCandidateCard(id, CardLocation.Hand(f.OwnerSeat))).ToArray() : XiahouHuiObtainable(f, donor, recipient).ToArray();
+        var candidates = r.Operation == SkillProgramEffectOp.GiveAnniversaryXiahouHuiDujunDrawnCards
+            ? r.Drawn.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == CardLocation.Hand(f.OwnerSeat)).Select(id => new XiahouHuiCandidateCard(id, CardLocation.Hand(f.OwnerSeat))).ToArray()
+            : XiahouHuiJikunPairs(f.OwnerSeat, f.SkillInstanceId).Single(pair => pair.Recipient == recipient && pair.Donor == donor).Cards;
         var beforeRandom = _randomOperations._random.State;
         var ids = r.Operation == SkillProgramEffectOp.GiveAnniversaryXiahouHuiDujunDrawnCards ? candidates.Select(c => c.CardId).ToArray() : [candidates[_randomOperations._random.Next(candidates.Length)].CardId];
         if (recipient == f.OwnerSeat && donor == f.OwnerSeat || ids.Length == 0)

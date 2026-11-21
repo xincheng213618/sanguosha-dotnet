@@ -23,7 +23,6 @@ internal sealed partial class CharacterXiahouHuiAnniversaryEntries
     internal XiahouHuiLossRecordedEvent? XiahouHuiLossCandidate(ProgramTriggerCandidate candidate, ProgramSkillWindowContext c) => _resolve().XiahouHuiLossCandidate(candidate, c);
     internal bool XiahouHuiNativeResponseBan(ProgramNativeResponseQuery q) => _resolve().XiahouHuiNativeResponseBan(q);
     internal ProgramSkillFrame? XiahouHuiObserverRoot() => _resolve().XiahouHuiObserverRoot();
-    internal IReadOnlyList<XiahouHuiCandidateCard> XiahouHuiObtainable(ProgramSkillFrame f, int donor, int? recipient = default) => _resolve().XiahouHuiObtainable(f, donor, recipient);
     internal XiahouHuiBoundEvent? XiahouHuiPartner(int owner, string? instance = default, bool requireCurrent = true) => _resolve().XiahouHuiPartner(owner, instance, requireCurrent);
     internal bool XiahouHuiRecoveryParent(ProgramSkillFrame f, RecoveryReplacementFrame recovery) => _resolve().XiahouHuiRecoveryParent(f, recovery);
     internal bool HasXiahouHuiDujun { get => _resolve().HasXiahouHuiDujun; }

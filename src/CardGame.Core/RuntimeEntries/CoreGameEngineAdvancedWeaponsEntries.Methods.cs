@@ -8,6 +8,7 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsEntries
     internal void CopyFirstReplacedWeapon(Card card, Card replaced) => _resolve().CopyFirstReplacedWeapon(card, replaced);
     internal string DescribeGeneralWeaponChoice(string generalId) => _resolve().DescribeGeneralWeaponChoice(generalId);
     internal void EquipGeneralWeapon(ProgramSkillFrame frame, ContentGeneralDefinition general) => _resolve().EquipGeneralWeapon(frame, general);
+    internal Card? FindReclaimableNamedWeapon(int ownerSeat, CardKind? weaponKind) => _resolve().FindReclaimableNamedWeapon(ownerSeat, weaponKind);
     internal IReadOnlyList<Card> GetEquipmentRuleCards(CharacterState player, EquipmentSlot? excludedEquipmentSlot = default) => _resolve().GetEquipmentRuleCards(player, excludedEquipmentSlot);
     internal string[] GetGeneralWeaponSkillIds(ContentGeneralDefinition general) => _resolve().GetGeneralWeaponSkillIds(general);
     internal IEnumerable<CardKind> GetWeaponAbilityKinds(Card card) => _resolve().GetWeaponAbilityKinds(card);

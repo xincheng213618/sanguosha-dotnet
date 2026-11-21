@@ -18,16 +18,11 @@ internal sealed partial class CoreGameEngineAdvancedPrerequisitesRuntime
                 return false;
             if (effect.Op == SkillProgramEffectOp.InheritWeapon && !_coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).Concat(_corePhysicalOwnedCardQueriesOperations.GetHand(owner)).Any(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot == EquipmentSlot.Weapon))
                 return false;
-            if (effect.Op == SkillProgramEffectOp.ReclaimNamedWeapon && !CanReclaimNamedWeapon(owner, effect))
+            if (effect.Op == SkillProgramEffectOp.ReclaimNamedWeapon &&
+                _coreAdvancedWeaponsOperations.FindReclaimableNamedWeapon(owner.Seat, effect.OutputKind) is null)
                 return false;
         }
 
         return true;
-    }
-
-    internal bool CanReclaimNamedWeapon(CharacterState owner, SkillProgramEffect effect)
-    {
-        var turns = _corePlayCardHistoryOperations.EventsSinceLastBoundary(item => item is TurnStartedEvent).ToArray();
-        return (turns.OfType<DamageAppliedEvent>().Any(item => !item.SourceLess && item.SourceSeat == owner.Seat && item.Amount > 0) || turns.OfType<CardUseDeclaredEvent>().Count(item => item.SourceSeat == owner.Seat && item.CardKind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash or CardKind.Duel or CardKind.FireAttack or CardKind.BarbarianAssault or CardKind.ArrowBarrage) >= 2) && _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != owner.Seat).SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).Any(card => card.Kind == effect.OutputKind);
     }
 }

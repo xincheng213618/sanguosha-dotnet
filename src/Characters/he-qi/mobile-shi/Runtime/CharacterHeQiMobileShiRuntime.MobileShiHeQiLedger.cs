@@ -64,7 +64,12 @@ internal sealed partial class CharacterHeQiMobileShiRuntime
         return t.Id == "draw-extra-yingji" && w.Window == SkillProgramTriggerWindow.DrawPhaseStarting && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat == c.OwnerSeat;
     }
 
-    internal ShiHqYingjiMarkedEvent? ShiHqCleanupSource() => _coreMatchParticipantsPlayersAccess._players.SelectMany(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p)).Select(c => ShiHqMark(c.Id)).Where(m => m is not null).Cast<ShiHqYingjiMarkedEvent>().OrderBy(m => m.MarkId).FirstOrDefault();
+    private IEnumerable<ShiHqYingjiMarkedEvent> ShiHqHeldMarks() => _coreMatchParticipantsPlayersAccess._players
+        .SelectMany(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p)).Select(c => ShiHqMark(c.Id)).OfType<ShiHqYingjiMarkedEvent>();
+
+    private ShiHqYingjiMarkedEvent? ShiHqCleanupSource() => ShiHqHeldMarks().OrderBy(mark => mark.MarkId).FirstOrDefault();
+    private static string ShiHqCleanupIdentity(DeferredTurnEndFrame parent) => $"shi-he-qi.cleanup:{parent.TurnNumber}:{parent.OwnerSeat}";
+
     internal IReadOnlyList<TurnEndingBoundaryItem> IncludeShiHqAfterTurnEndedItems(DeferredTurnEndFrame parent, IReadOnlyList<TurnEndingBoundaryItem> ordinary)
     {
         if (!HasShiHqCapability)
@@ -74,7 +79,7 @@ internal sealed partial class CharacterHeQiMobileShiRuntime
         {
             var trigger = _contentRegistryOperations._contentRegistry.GetSkill(ShiHqQizhou).Program!.Triggers.Single(t => t.Id == "global-yingji-cleanup");
             var c = new ProgramTriggerCandidate(mark.Source.OwnerSeat, ShiHqQizhou, trigger.Id, mark.Source.SkillInstanceId, mark.Hash, trigger.Priority);
-            items.Add(new(TurnEndingBoundaryItemKind.Program, trigger.Priority, $"shi-he-qi.cleanup:{(parent.TurnNumber)}:{(parent.OwnerSeat)}", c, _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[c.OwnerSeat])));
+            items.Add(new(TurnEndingBoundaryItemKind.Program, trigger.Priority, ShiHqCleanupIdentity(parent), c, _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[c.OwnerSeat])));
         }
 
         return items.SequenceEqual(ordinary) ? ordinary : Array.AsReadOnly(items.ToArray());
@@ -83,11 +88,21 @@ internal sealed partial class CharacterHeQiMobileShiRuntime
     [ProgramIssuedTrigger(350)]
     internal bool IsIssuedShiHqCleanupCandidate(ProgramTriggerCandidate c, ProgramSkillWindowContext w)
     {
-        if (!HasShiHqCapability || c.SkillId != ShiHqQizhou || c.BindingId != "global-yingji-cleanup" || w.Window != SkillProgramTriggerWindow.AfterTurnEnded || _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == w.ParentFrameId)is not DeferredTurnEndFrame p || !_coreAfterTurnEndedProgramsOperations.IsActualAfterTurnEndedParent(p) || _coreAfterTurnEndedProgramsOperations.AfterTurnEndedCandidate(p) != c || w.OwnerSeat != c.OwnerSeat || w.SourceSeat != p.OwnerSeat || w.TargetSeat != p.OwnerSeat || w.OccurrenceIndex != c.OccurrenceIndex || w.Facts != p.AfterTurnEnded!.Items[p.AfterTurnEnded.ItemIndex].Facts || _contentRegistryOperations._contentRegistry.GetSkill(c.SkillId).Program?.GameplayHash != c.GameplayHash)
+        if (!HasShiHqCapability || c.SkillId != ShiHqQizhou || c.BindingId != "global-yingji-cleanup" ||
+            w.Window != SkillProgramTriggerWindow.AfterTurnEnded ||
+            _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == w.ParentFrameId) is not DeferredTurnEndFrame p ||
+            !_coreAfterTurnEndedProgramsOperations.IsActualAfterTurnEndedParent(p) || p.AfterTurnEnded is not { } ending ||
+            ending.ItemIndex < 0 || ending.ItemIndex >= ending.Items.Count || w.OwnerSeat != c.OwnerSeat ||
+            w.SourceSeat != p.OwnerSeat || w.TargetSeat != p.OwnerSeat || w.OccurrenceIndex != c.OccurrenceIndex ||
+            _contentRegistryOperations._contentRegistry.GetSkill(c.SkillId).Program?.GameplayHash != c.GameplayHash)
+            return false;
+        var item = ending.Items[ending.ItemIndex];
+        if (item is not { Kind: TurnEndingBoundaryItemKind.Program, Facts: not null } || item.Candidate != c ||
+            item.StableIdentity != ShiHqCleanupIdentity(p) || w.Facts != item.Facts)
             return false;
         if (_resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.ShiHeQi is { Operation: SkillProgramEffectOp.ResolveMobileShiHeQiYingjiCleanup } r && r.ParentId == p.Id && r.Source.OwnerSeat == c.OwnerSeat && r.Source.SkillInstanceId == c.SkillInstanceId && r.Hash == c.GameplayHash && f.WindowContext == w))
             return true;
-        return ShiHqCleanupSource()is { } mark && mark.Source.OwnerSeat == c.OwnerSeat && mark.Source.SkillInstanceId == c.SkillInstanceId && mark.Hash == c.GameplayHash && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHqCleanupIssuedEvent>().Any(e => e.Turn == p.TurnNumber && e.TurnOwner == p.OwnerSeat);
+        return ShiHqHeldMarks().Any() && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHqCleanupIssuedEvent>().Any(e => e.Turn == p.TurnNumber && e.TurnOwner == p.OwnerSeat);
     }
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiHeQiPublicStates(CharacterState owner, string skillId)
