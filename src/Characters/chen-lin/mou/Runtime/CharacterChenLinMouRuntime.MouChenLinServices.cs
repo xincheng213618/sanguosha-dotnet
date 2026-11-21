@@ -85,16 +85,21 @@ internal sealed partial class CharacterChenLinMouRuntime
     {
         if (!MouChenLinRules.ValidInvitation(f) || f.MouChenLinInvitation is not { Stage: MouChenLinInvitationStage.MovementChildren, Closed: false, PendingCard: { } card } r || !r.Eligible.Contains(r.PendingGiver) || r.Answered.Contains(r.PendingGiver) || !_characterChenLinMouOperations.CreateMouChenLinFacts().He(r.PendingGiver).Contains(card) || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
             throw new InvalidOperationException("Yaozuo needs this actual participant's current original HE entity.");
-        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], CardLocation.Hand(f.OwnerSeat), new("skill-program.mou:yaozuo.give"), (_, moves) =>
-        {
-            if (moves is not [var m] || m.CardId != card.Id || m.From != card.From || m.Sequence <= r.Before || m.To != CardLocation.Hand(f.OwnerSeat) && m.To != CardLocation.OutsideGame)
-                throw new InvalidOperationException("Yaozuo lost its original native Give payment movement.");
-            var parent = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-            _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent with { MouChenLinInvitation = parent.MouChenLinInvitation!with { After = m.Sequence } });
-            if (m.To == CardLocation.Hand(f.OwnerSeat))
-                RecordMouChenLinGift(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), r.PendingGiver, card.Id, r.Before, moves);
-            _nativeGivenCards.Record(f.Id, r.PendingGiver, f.OwnerSeat, [card.Id], r.Before);
-        });
+        _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(f.Id, r.PendingGiver, f.OwnerSeat, [card.Id],
+            new("skill-program.mou:yaozuo.give"), settlement =>
+            {
+                if (settlement.SequenceBefore != r.Before || settlement.Movements.Any(move => move.From != card.From) ||
+                    settlement.RetainedGains.Any(gain => gain.Plan.From != card.From))
+                    throw new InvalidOperationException("Yaozuo lost its original native Give source.");
+                if (settlement.Movements is not [var move])
+                    return;
+
+                var parent = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+                parent = parent with { MouChenLinInvitation = parent.MouChenLinInvitation!with { After = move.Sequence } };
+                _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent);
+                if (move.To == CardLocation.Hand(f.OwnerSeat))
+                    RecordMouChenLinGift(parent, r.PendingGiver, card.Id, r.Before, settlement.Movements);
+            });
     }
 
     void IMouChenLinNative.CloseInvitation(ProgramSkillFrame f) => IssueMouChenLinNonHandDonorTickets(f);

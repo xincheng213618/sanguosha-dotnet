@@ -80,9 +80,21 @@ internal sealed partial class CoreGameEngineZhuijiProgramsRuntime
         return SkillProgramStepOutcome.AwaitChild;
     }
 
+    private Card[] ZhuijiDiscardableCards(int seat)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[seat];
+        bool CanDiscard(Card card, CardLocation from) => !card.IsGeneralWeapon &&
+            !_ownedCardMoves.IsForeignEquipmentDiscardPrevented(seat, card, from, OwnedCardMoveIntent.Discard);
+        return _corePhysicalOwnedCardQueriesOperations.GetHand(owner)
+            .Where(card => CanDiscard(card, CardLocation.Hand(seat)))
+            .Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(owner)
+                .Where(card => CanDiscard(card, CardLocation.Equipment(seat))))
+            .OrderBy(card => card.Id).ToArray();
+    }
+
     internal void PublishZhuijiDiscardPrompt(ProgramSkillFrame f)
     {
-        var available = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat])).Where(c => !c.IsGeneralWeapon).OrderBy(c => c.Id).ToArray();
+        var available = ZhuijiDiscardableCards(f.OwnerSeat);
         var count = Math.Min(2, available.Length);
         var choices = new List<PromptChoice>();
         var sets = count < 2 ? new[]
@@ -94,7 +106,7 @@ internal sealed partial class CoreGameEngineZhuijiProgramsRuntime
         foreach (var ids in sets)
             choices.Add(new(new ChoiceId($"zhuiji.discard.{(f.Id)}.{(string.Join('-', ids))}"), $"弃置{(ids.Length)}张牌", ids, [], new Dictionary<string, string> { ["program-action"] = "zhuiji-discard", ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture) }));
         var s = _contentRegistryOperations._contentRegistry!.GetSkill(f.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, "追姬：本次出牌阶段结束，弃置两张牌。", available.Select(c => c.Id).ToArray(), [], f.OwnerSeat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, $"追姬：本次出牌阶段结束，弃置{count}张牌。", available.Select(c => c.Id).ToArray(), [], f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
@@ -110,7 +122,7 @@ internal sealed partial class CoreGameEngineZhuijiProgramsRuntime
         var f = _resolutionStackOperations._resolutionStack.LastOrDefault() as ProgramSkillFrame ?? throw new InvalidOperationException("Zhuiji lost its actual ending frame.");
         if (f.ZhuijiDebt is not { Stage: ZhuijiDebtStage.ChoosingDiscard } r || choice.Parameters.GetValueOrDefault("frame-id") != f.Id.ToString(CultureInfo.InvariantCulture))
             throw new InvalidOperationException("Zhuiji discard belongs to a different already-paid stage.");
-        var available = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat])).Where(c => !c.IsGeneralWeapon).ToArray();
+        var available = ZhuijiDiscardableCards(f.OwnerSeat);
         if (choice.Cards.Count != Math.Min(2, available.Length) || choice.Cards.Distinct().Count() != choice.Cards.Count || choice.Cards.Any(id => !available.Any(c => c.Id == id)))
             throw new InvalidOperationException("Zhuiji discard lost an actual owned card.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();

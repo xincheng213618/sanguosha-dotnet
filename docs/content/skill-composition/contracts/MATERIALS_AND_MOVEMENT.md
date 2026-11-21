@@ -107,9 +107,11 @@ dependency direction in the rest of native card-use scheduling.
 
 - Jieyue's Armor is applied to its selected participant before that participant's gift. Its original Ending instruction settles the gift's actual movement or retained gain through the native request. A redirect or retention preserves the Armor and does not produce a Give to the intended recipient.
 - Miluo settles each revealed card's native gift request on the original instruction before proceeding to the next card. A retained entity leaves the card in the giver's hand. Only a delivery to the selected recipient's hand marks that card and includes that recipient in the round-ending choices.
+- Yaozuo returns each participant's native gift to the same invitation frame. An actual delivery to Chen Lin can win the invitation and earn the hand-limit exemption. The invitation accepts a retained or redirected gift as an answer and keeps the original rule for whether a participant delivered a hand card.
 - Yuanzi requests the whole original hand through native Give. The same-turn damage reward binds to the original Preparation actor only when the gift settlement delivered cards to that actor.
 - The end-of-turn hand exchange keeps both native transfer results on the original exchange frame. Junbing bases the return selection on the number of cards delivered to its owner. A redirected or retained card settles the original transfer, while the returned count reflects cards that reached the original turn participant.
 - Sujian pays with the original old hand cards that the owner can discard under current restrictions. Its foreign-discard limit comes from actual self-discard movements. The alternative distribution can still give an old card protected from discard.
+- Xuan Gong Zhu's Zhuiji uses the current legal self-discard cards both when offering payment and when accepting it. If fewer than two cards are eligible, the original Play-ending debt uses that smaller count. The selected cards move in the original logical discard batch.
 
 - Sili searches both piles for printed Slash kinds, including elemental Slash, with the discard pile taking precedence. Its no-response permission follows the acquired physical card.
 

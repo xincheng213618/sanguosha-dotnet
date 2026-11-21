@@ -11,7 +11,6 @@ internal sealed partial class CharacterTianFengMobileShiRuntime
     internal bool ShiTfNobodyDying() => !_coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.HasHpValue && p.Hp <= 0);
     internal int ShiTfBackwaters(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiTianFengBackwaterEvent>().Count(e => e.Source.OwnerSeat == owner);
     internal IEnumerable<MobileShiTianFengGiftEvent> ShiTfOutstandingGifts(int owner, string instance, string hash) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiTianFengGiftEvent>().Where(gift => gift.Source.OwnerSeat == owner && gift.Source.SkillInstanceId == instance && gift.GameplayHash == hash && gift.ActualTurn == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiTianFengGiftSettledEvent>().Any(done => done.GiftFrameId == gift.FrameId));
-    internal IEnumerable<MobileShiTianFengDebtIssuedEvent> ShiTfUseDebts(int owner, string instance, string hash, long action, int actor) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiTianFengDebtIssuedEvent>().Where(debt => debt.Source.OwnerSeat == owner && debt.Source.SkillInstanceId == instance && debt.GameplayHash == hash && debt.TargetSeat == actor && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiTianFengDebtClaimedEvent>().Any(done => done.IssuingFrameId == debt.FrameId) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Select(e => e.Action).Where(a => a.ActionId > debt.AfterActionId && a.ActorSeat == actor && _characterLiuZanMobileOperations.IsAlternateColorActualUse(a)).OrderBy(a => a.ActionId).FirstOrDefault()?.ActionId == action);
     SkillProgramStepOutcome IMobileShiTianFengHost.Resolve(ProgramSkillFrame frame) => BeginMobileShiTianFeng(frame);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 47500)]
     internal bool CanOfferMobileShiTianFeng(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context)
@@ -20,9 +19,9 @@ internal sealed partial class CharacterTianFengMobileShiRuntime
             return trigger.Id == "gift-turn-ending" && ShiTfOutstandingGifts(candidate.OwnerSeat, candidate.SkillInstanceId, candidate.GameplayHash).Any();
         if (candidate.SkillId != ShiTfSijian)
             return true;
-        if (trigger.Id != "next-use-debt")
+        if (trigger.Id != ShiTfNextUseDebt)
             return _coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat].IsAlive && (_coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat].IsAlive || _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != candidate.OwnerSeat));
-        return context is { Window: SkillProgramTriggerWindow.CardUseCompleted, CardUse: { } use } && _coreMatchParticipantsPlayersAccess._players[use.ActorSeat].IsAlive && ShiTfUseDebts(candidate.OwnerSeat, candidate.SkillInstanceId, candidate.GameplayHash, use.CardActionId, use.ActorSeat).Any();
+        return IsIssuedShiTfDebt(candidate, context);
     }
 
     internal SkillProgramStepOutcome BeginMobileShiTianFeng(ProgramSkillFrame input)
@@ -38,7 +37,7 @@ internal sealed partial class CharacterTianFengMobileShiRuntime
 
         if (f.TriggerId is null || f.WindowContext is null || f.InstructionIndex != 1)
             throw new InvalidOperationException("Shi Tian Feng lost his native trigger or paid gift.");
-        var operation = f.SkillId == ShiTfGanggeng && f.TriggerId == "gift-turn-ending" ? "ending" : f.SkillId == ShiTfSijian && f.TriggerId == "next-use-debt" ? "debt" : f.SkillId == ShiTfSijian && f.TriggerId is "last-hand" or "enter-dying" ? "sijian" : throw new InvalidOperationException("Shi Tian Feng instruction has an incompatible owning skill.");
+        var operation = f.SkillId == ShiTfGanggeng && f.TriggerId == "gift-turn-ending" ? "ending" : f.SkillId == ShiTfSijian && f.TriggerId == ShiTfNextUseDebt ? "debt" : f.SkillId == ShiTfSijian && f.TriggerId is "last-hand" or "enter-dying" ? "sijian" : throw new InvalidOperationException("Shi Tian Feng instruction has an incompatible owning skill.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiTianFeng = new(operation, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber) });
         ContinueMobileShiTianFeng(f.Id);
         return SkillProgramStepOutcome.AwaitChild;
@@ -118,7 +117,7 @@ internal sealed partial class CharacterTianFengMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiTianFeng = r with { Stage = branch == "debt" ? 9 : 4, Backwater = backwater, HpLoss = hpLoss, TargetSeat = target } });
         if (target >= 0)
         {
-            var after = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Select(e => e.Action.ActionId).DefaultIfEmpty().Max();
+            var after = _cardActionSequence._cardActionSequence;
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiTianFengDebtIssuedEvent(f.Id, ShiTfSource(f), f.GameplayHash, target, after));
         }
 
