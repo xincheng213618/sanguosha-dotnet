@@ -7,7 +7,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
     {
         if (f.MobileShiWangChang is not { } r || r.Source != ShiWangChangSource(f) || r.GameplayHash != f.GameplayHash || f.WindowContext is not { } c || c.ParentFrameId != r.WindowId || c.OwnerSeat != f.OwnerSeat || r.ActualTurn != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || r.TurnOwner != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || !Enum.IsDefined(r.Stage) || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiWangChangStartedEvent>().Count(e => e == new MobileShiWangChangStartedEvent(f.Id, r.Source, r.GameplayHash, r.WindowId, r.ActualTurn, r.TurnOwner, r.Maximum, r.UseId, r.ActionId, r.Actor, r.Kind)) != 1)
             throw new InvalidOperationException("Shi Wang Chang lost its exact source, native boundary or issued invoice.");
-        if (f.SkillId == ShiKaiji)
+        if (IsShiKaiji(f.SkillId))
         {
             if (f.TriggerId != "kaiji-prepare" || c.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || c.SourceSeat != f.OwnerSeat || r.Maximum < 1 || r.Maximum > _coreMatchParticipantsPlayersAccess._players.Count || r.Targets.Count > r.Maximum || r.Targets.Distinct().Count() != r.Targets.Count || r.Targets.Any(s => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(s)) || r.Index < 0 || r.Index > r.Targets.Count || r.UseId != 0 || r.ActionId != 0 || r.Actor != -1 || r.Stage is MobileShiWangChangStage.Mode or MobileShiWangChangStage.Resolving || f.InstructionIndex is < 1 or > 3)
                 throw new InvalidOperationException("Kaiji changed its preparation selection or paid recipient cursor.");
@@ -36,7 +36,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
 
     internal bool ShiKaijiFirstChild(ProgramSkillFrame f, ResolutionFrame child)
     {
-        if (f.SkillId != ShiKaiji || f.InstructionIndex != 1 || f.MobileShiWangChang is not { } r)
+        if (!IsShiKaiji(f.SkillId) || f.InstructionIndex != 1 || f.MobileShiWangChang is not { } r)
             return false;
         RequireShiWangChang(f);
         if (child is NativeDrawAttemptFrame attempt)
@@ -65,7 +65,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
     [ProgramRecoveryParent(ProgramRecoveryParentPhase.DamageCursor, 47400)]
     internal bool ShiKaijiRecoveryParent(ProgramSkillFrame f, RecoveryReplacementFrame recovery)
     {
-        if (f.SkillId != ShiKaiji || f.InstructionIndex != 1 || f.MobileShiWangChang is null)
+        if (!IsShiKaiji(f.SkillId) || f.InstructionIndex != 1 || f.MobileShiWangChang is null)
             return false;
         RequireShiWangChang(f);
         if (_coreProgramRecoveryReceiptsOperations.ProgramRecoveryReplacementReceiptMatches(f, recovery))
@@ -79,7 +79,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 47400)]
     internal bool KeepPaidShiWangChang(ProgramSkillFrame f)
     {
-        if (f.MobileShiWangChang is not { } r || !(f.SkillId == ShiKaiji && r.Stage != MobileShiWangChangStage.Targets || f.SkillId == ShiShepan && r.Stage is MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete))
+        if (f.MobileShiWangChang is not { } r || !(IsShiKaiji(f.SkillId) && r.Stage != MobileShiWangChangStage.Targets || f.SkillId == ShiShepan && r.Stage is MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete))
             return false;
         RequireShiWangChang(f);
         return true;

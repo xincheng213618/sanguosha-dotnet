@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:bu-lian-shi",
+  "skills": [
+    {
+      "registrationOrder": 924154,
+      "programBundle": "card-anniversary-jie-bu-lian-shi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-anxu",
+        "name": "安恤",
+        "description": "出牌阶段限一次，你可以选择两名手牌数不同的其他角色，令手牌较少的角色获得并展示另一名角色的一张手牌。若此牌不为黑桃，你摸一张牌；若此转移使两者手牌数相等，你回复1点体力。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924155,
+      "programBundle": "card-anniversary-jie-bu-lian-shi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-zhuiyi",
+        "name": "追忆",
+        "description": "当你死亡时，你可以令一名其他角色（杀死你的角色除外）摸X张牌，然后其回复1点体力（X为存活角色数）。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924156,
+      "pools": { "current": 924156 },
+      "definition": {
+        "id": "card:anniversary-jie-bu-lian-shi",
+        "name": "界步练师·一将成名",
+        "portraitKey": "bu-lian-shi",
+        "skillId": "card:anniversary-jie-anxu",
+        "additionalSkillIds": ["card:anniversary-jie-zhuiyi"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:bu-lian-shi",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

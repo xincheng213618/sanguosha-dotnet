@@ -5,15 +5,28 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterWangChangMobileShiRuntime
 {
-    internal const string ShiKaiji = "mobile:shi-kaiji", ShiShepan = "mobile:shi-shepan";
+    internal const string ShiKaiji = "mobile:shi-kaiji", ShiEliteKaiji = "card:elite-iii-shi-kaiji", ShiShepan = "mobile:shi-shepan";
     internal const string ShiKaijiDraw = "skill-program.mobile:shi-kaiji.recipient-draw";
     internal static CardConversionSource ShiWangChangSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal static CardKind ShiWangChangName(CardKind kind) => kind is CardKind.FireSlash or CardKind.ThunderSlash ? CardKind.Slash : kind;
-    internal int ShiKaijiMaximum() => Math.Max(1, _coreProgramEventHistoryOperations.Value.ProgramEventHistory<PlayerDyingEvent>().Select(e => e.VictimSeat).Distinct().Count(s => _coreMatchParticipantsPlayersAccess._players[s].IsAlive));
+    private static bool IsShiKaiji(string skillId) => skillId is ShiKaiji or ShiEliteKaiji;
+    private SkillProgramEffect ShiKaijiSelection(string skillId) => _contentRegistryOperations._contentRegistry.GetSkill(skillId)
+        .Program!.Triggers.Single(trigger => trigger.Id == "kaiji-prepare").Effects[0];
+    private int ShiKaijiMaximum(SkillProgramEffect selection) => Math.Max(selection.KaijiDyingCountFloor,
+        _coreMatchParticipantsPlayersAccess._players.Count(player => player is { IsAlive: true, HasEnteredDying: true }));
+    private bool ShiKaijiQualifies(ProgramSkillFrame frame, NativeDrawOutcome outcome)
+    {
+        var suit = ShiKaijiSelection(frame.SkillId).KaijiRewardSuit;
+        return outcome.ActualDrawIds.Concat(outcome.ReplacementGainedIds).Select(_coreAdvancedLifecycleOperations.GetAdvancedCard)
+            .Any(card => suit is { } requiredSuit ? card.Suit == requiredSuit :
+                CoreGameEngineProgramCardPaymentsRuntime.GetProgramCardCategory(card.Kind) != SkillProgramCardCategory.Basic);
+    }
     internal CardUseFrame? ShiShepanUse(ProgramSkillWindowContext c, int owner) => c is { Window: SkillProgramTriggerWindow.CardUseBeforeTargetEffects, CardUse: { } identity } && _resolutionStackOperations._resolutionStack.OfType<ProgramCardTriggerWindowFrame>().SingleOrDefault(w => w.Id == c.ParentFrameId)is { } window && window.ParentFrameId == identity.ParentCardUseFrameId && window.Action.ActionId == identity.CardActionId && _coreCardUseLifecycleOperations.LifecycleCardUse(window.ParentFrameId)is { Action: { Type: CardActionType.Use } a } use && a.ActorSeat != owner && a.ActorSeat == c.SourceSeat && a.ActionId == identity.CardActionId && use.TargetSeats.Contains(owner) && c.TargetSeat == owner && CoreGameEngineMouLuMengRuntime.IsDamageCardKind(a.EffectiveKind) ? use : null;
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 47400)]
     internal bool CanOfferShiWangChang(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context)
     {
+        if (IsShiKaiji(candidate.SkillId))
+            return trigger.Effects[0].KaijiDyingCountFloor > 0 || ShiKaijiMaximum(trigger.Effects[0]) > 0;
         if (candidate.SkillId != ShiShepan)
             return true;
         return ShiShepanUse(context, candidate.OwnerSeat)is { } use && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiShepanChosenEvent>().Any(e => e.Source.OwnerSeat == candidate.OwnerSeat && e.Source.SkillInstanceId == candidate.SkillInstanceId && e.GameplayHash == candidate.GameplayHash && e.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber && e.Name == ShiWangChangName(use.CardKind));
@@ -26,7 +39,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
         if (op == SkillProgramEffectOp.BindMobileShiKaijiReward)
         {
             RequireShiWangChang(f);
-            if (f.SkillId != ShiKaiji || f.InstructionIndex != 2 || f.MobileShiWangChang is not { Stage: MobileShiWangChangStage.Complete } r)
+            if (!IsShiKaiji(f.SkillId) || f.InstructionIndex != 2 || f.MobileShiWangChang is not { Stage: MobileShiWangChangStage.Complete } r)
                 throw new InvalidOperationException("Kaiji reward lost its once-paid recipient cursor.");
             _coreRuntimeOperations.ReplaceRuntimeTop(f with { ChoiceBindings = Array.AsReadOnly(f.ChoiceBindings.Append(new ProgramChoiceResultBinding("kaiji-reward", r.NonBasicGained ? "yes" : "no", f.OwnerSeat)).ToArray()) });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiKaijiRewardBoundEvent(f.Id, r.NonBasicGained));
@@ -55,10 +68,13 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
         if (f.MobileShiWangChang is not null || f.InstructionIndex != 1 || f.WindowContext is not { } c || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0)
             throw new InvalidOperationException("Shi Wang Chang requires its original unpaid trigger frame.");
         var kaiji = op == SkillProgramEffectOp.SelectMobileShiKaijiTargets;
-        if (kaiji && (f.SkillId != ShiKaiji || c.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || c.OwnerSeat != f.OwnerSeat || c.SourceSeat != f.OwnerSeat) || !kaiji && (op != SkillProgramEffectOp.ChooseMobileShiShepan || f.SkillId != ShiShepan || ShiShepanUse(c, f.OwnerSeat)is null))
+        if (kaiji && (!IsShiKaiji(f.SkillId) || c.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || c.OwnerSeat != f.OwnerSeat || c.SourceSeat != f.OwnerSeat) || !kaiji && (op != SkillProgramEffectOp.ChooseMobileShiShepan || f.SkillId != ShiShepan || ShiShepanUse(c, f.OwnerSeat)is null))
             throw new InvalidOperationException("Shi Wang Chang lost its exact native preparation or target boundary.");
         var parent = kaiji ? null : ShiShepanUse(c, f.OwnerSeat)!;
-        var receipt = new MobileShiWangChangReceipt(ShiWangChangSource(f), f.GameplayHash, c.ParentFrameId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, kaiji ? ShiKaijiMaximum() : 0, kaiji ? MobileShiWangChangStage.Targets : MobileShiWangChangStage.Mode)
+        var maximum = kaiji ? ShiKaijiMaximum(ShiKaijiSelection(f.SkillId)) : 0;
+        if (kaiji && maximum == 0)
+            throw new InvalidOperationException("Kaiji requires at least one eligible recipient at the original preparation boundary.");
+        var receipt = new MobileShiWangChangReceipt(ShiWangChangSource(f), f.GameplayHash, c.ParentFrameId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, maximum, kaiji ? MobileShiWangChangStage.Targets : MobileShiWangChangStage.Mode)
         {
             UseId = parent?.Id ?? 0,
             ActionId = parent?.Action?.ActionId ?? 0,
@@ -146,7 +162,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
 
     internal void ContinueShiKaiji(long id)
     {
-        if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { MobileShiWangChang: { } r } f || f.Id != id || f.SkillId != ShiKaiji || f.InstructionIndex != 1 || r.Stage != MobileShiWangChangStage.DrawChildren)
+        if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { MobileShiWangChang: { } r } f || f.Id != id || !IsShiKaiji(f.SkillId) || f.InstructionIndex != 1 || r.Stage != MobileShiWangChangStage.DrawChildren)
             return;
         RequireShiWangChang(f);
         if (_coreRecoveryReplacementOperations.TryBeginQueuedRecoveryReplacement(id, PostEventContinuation.AwaitedProgramMovement) || _coreCharacterStateProgramsOperations.TryBeginCharacterStateProgramWindow(id, CharacterStateContinuation.Program) || _coreHpChangeProgramsOperations.TryBeginHpChangedProgramWindow(id, PostEventContinuation.AwaitedProgramMovement) || _coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow(id) || _coreSkillOwnershipWindowsOperations.TryBeginAdvancedSkillsChanged(id))
@@ -174,16 +190,16 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
         if (f.MobileShiWangChang is not { Stage: MobileShiWangChangStage.Drawing } r || f.NativeDraw is not null || ShiKaijiCompletedDraw(f, r) != outcome)
             throw new InvalidOperationException("Kaiji lost its original once-issued recipient draw.");
         RequireShiWangChang(f);
-        var nonBasic = outcome.ActualDrawIds.Concat(outcome.ReplacementGainedIds).Any(id => CoreGameEngineProgramCardPaymentsRuntime.GetProgramCardCategory(_coreAdvancedLifecycleOperations.GetAdvancedCard(id).Kind) != SkillProgramCardCategory.Basic);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiWangChang = r with { Stage = MobileShiWangChangStage.DrawChildren, NonBasicGained = r.NonBasicGained || nonBasic }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiKaijiDrawReturnedEvent(f.Id, r.Index, outcome.RecipientSeat, outcome.ActualDrawIds.Count, outcome.ReplacementGainedIds.Count, nonBasic, outcome.SequenceBefore, outcome.SequenceAfter));
+        var qualified = ShiKaijiQualifies(f, outcome);
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiWangChang = r with { Stage = MobileShiWangChangStage.DrawChildren, NonBasicGained = r.NonBasicGained || qualified }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiKaijiDrawReturnedEvent(f.Id, r.Index, outcome.RecipientSeat, outcome.ActualDrawIds.Count, outcome.ReplacementGainedIds.Count, qualified, outcome.SequenceBefore, outcome.SequenceAfter));
         ContinueShiKaiji(f.Id);
     }
 
     [ProgramContinuation(ProgramContinuationKind.Resume, 47400)]
     internal bool ResumeShiKaiji(long id)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { SkillId: ShiKaiji, InstructionIndex: 1, MobileShiWangChang: { Stage: MobileShiWangChangStage.DrawChildren } } f || f.Id != id)
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { InstructionIndex: 1, MobileShiWangChang: { Stage: MobileShiWangChangStage.DrawChildren } } f || f.Id != id || !IsShiKaiji(f.SkillId))
             return false;
         ContinueShiKaiji(id);
         return true;
@@ -207,13 +223,13 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiWangChangPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId is not (ShiKaiji or ShiShepan))
+        if (!IsShiKaiji(skillId) && skillId != ShiShepan)
             return[];
         var states = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
         {
-            if (skillId == ShiKaiji)
-                states.Add(new(instance.SkillInstanceId, "kaiji-maximum", ProgramPublicRuleStateKind.GameActivationProgress, ShiKaijiMaximum()));
+            if (IsShiKaiji(skillId))
+                states.Add(new(instance.SkillInstanceId, "kaiji-maximum", ProgramPublicRuleStateKind.GameActivationProgress, ShiKaijiMaximum(ShiKaijiSelection(skillId))));
             else
             {
                 states.Add(new(instance.SkillInstanceId, "shepan-adjust", ProgramPublicRuleStateKind.ActivationLimit, 1, _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, skillId, "shepan-adjust@" + instance.SkillInstanceId, SkillUsageScope.Turn), SkillUsageScope.Turn));

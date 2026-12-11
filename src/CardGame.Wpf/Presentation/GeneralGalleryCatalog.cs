@@ -286,6 +286,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:zhang-zhao-zhang-hong-mobile", "boundary");
         groups.Add("boundary:xiao-qiao-mobile", "boundary");
         groups.Add("boundary:bu-lian-shi-mobile", "boundary-fame");
+        groups.Add("card:anniversary-jie-bu-lian-shi", "boundary-fame");
         groups.Add("boundary:liu-biao-mobile", "boundary-fame");
         groups.Add("boundary:liao-hua-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-liao-hua", "boundary-fame");
@@ -325,6 +326,7 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:shi-chen-qun", "shi");
         groups.Add("mobile:shi-xiahou-shang", "shi");
         groups.Add("mobile:shi-wang-chang", "shi");
+        groups.Add("card:elite-iii-shi-wang-chang", "shi");
         groups.Add("mobile:shi-zhong-hui", "shi");
         groups.Add("card:spring-autumn-shi-zhong-hui", "shi");
         groups.Add("mobile:shi-tian-feng", "shi");

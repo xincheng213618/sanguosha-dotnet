@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:elite-iii-shi-kaiji": {
+      "name": "开济",
+      "description": "准备阶段，你可以令至多X名角色各摸一张牌（X为进入过濒死状态的存活角色数）。若有角色因此获得方块牌，你摸一张牌。"
+    }
+  }
+}

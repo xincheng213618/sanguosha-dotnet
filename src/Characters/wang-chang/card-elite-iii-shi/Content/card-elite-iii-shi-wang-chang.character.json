@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-chang",
+  "skills": [
+    {
+      "registrationOrder": 924157,
+      "programBundle": "card-elite-iii-shi-wang-chang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-iii-shi-kaiji",
+        "name": "开济",
+        "description": "准备阶段，你可以令至多X名角色各摸一张牌（X为进入过濒死状态的存活角色数）。若有角色因此获得方块牌，你摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924158,
+      "pools": { "current": 924158 },
+      "definition": {
+        "id": "card:elite-iii-shi-wang-chang",
+        "name": "势王昶·精英测试III",
+        "portraitKey": "mobile-shi-wang-chang",
+        "skillId": "card:elite-iii-shi-kaiji",
+        "additionalSkillIds": ["mobile:shi-shepan"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:wang-chang",
+        "variantId": "card-elite-iii-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

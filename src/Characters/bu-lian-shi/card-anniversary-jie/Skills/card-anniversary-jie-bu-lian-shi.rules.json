@@ -1,0 +1,50 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-anxu",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "unequal-hand-transfer",
+          "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+          "targetKind": "otherLiving", "usesPerTurn": null, "usesPerPhase": 1,
+          "continueAfterSkillLossAfter": "transferred-card",
+          "effects": [
+            { "op": "selectTargets", "target": "owner", "targetKind": "otherLivingUnequalHandPair",
+              "minimumTargets": 2, "maximumTargets": 2, "targetAiOrder": "supportFirstThenOpposeSecond" },
+            { "op": "captureNumber", "target": "owner", "resultBind": "hand-gap",
+              "valueExpr": ["-", ["handCount", "selectedSecond"], ["handCount", "selectedFirst"]] },
+            { "op": "selectAndMoveOwnedCard", "target": "owner",
+              "chooserRef": { "kind": "selectedFirst" }, "cardOwnerRef": { "kind": "selectedSecond" },
+              "zones": ["hand"], "count": 1, "destination": "selectedTargetHand",
+              "targetRef": { "kind": "selectedFirst" }, "resultBind": "transferred-card", "awaitMovementTriggers": true },
+            { "op": "revealBoundCards", "target": "owner", "sourceBind": "transferred-card" },
+            { "op": "filterBoundCards", "target": "owner", "sourceBind": "transferred-card",
+              "resultBind": "non-spade-card", "suits": ["heart", "club", "diamond", "none"],
+              "effectiveSuitForRef": { "kind": "selectedFirst" } },
+            { "op": "draw", "target": "owner", "numberExpression": "boundCardCount",
+              "sourceBind": "non-spade-card", "awaitMovementTriggers": true },
+            { "op": "recover", "target": "owner", "amount": 1,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "hand-gap"], 2] } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-zhuiyi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "owner-death-benefit",
+          "window": "ownerDied", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingExceptSource" },
+            { "op": "draw", "target": "selectedTarget", "amountExpr": ["count", "living", true],
+              "awaitMovementTriggers": true },
+            { "op": "recover", "target": "selectedTarget", "amount": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}
