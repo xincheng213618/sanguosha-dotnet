@@ -1,0 +1,16 @@
+{
+  "skills": [
+    {
+      "id": "card:qizi",
+      "revision": 1,
+      "cardPolicies": [
+        {
+          "id": "rescue-distance",
+          "kind": "dyingPeachRescueMaximumDistance",
+          "cardKinds": ["peach"],
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

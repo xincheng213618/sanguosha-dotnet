@@ -1,0 +1,73 @@
+{
+  "skills": [
+    {
+      "id": "card:chen-jiao-qingyan",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "black-target-draw",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "target",
+          "onlyDesignatedCardTargets": true,
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 2,
+          "namedUsageGroup": "qingyan",
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "cardActionCardIsBlack" },
+              { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] },
+              { "kind": "expression", "expr": ["<", ["windowHandCount", "owner"], ["windowHp", "owner"]] }
+            ]
+          },
+          "effects": [
+            {
+              "op": "draw",
+              "target": "owner",
+              "amountExpr": ["max", 0, ["-", ["maxHp", "owner"], ["handCount", "owner"]]],
+              "onUnknownAmount": "cancelBinding",
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "black-target-discard",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "target",
+          "onlyDesignatedCardTargets": true,
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 2,
+          "namedUsageGroup": "qingyan",
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "cardActionCardIsBlack" },
+              { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] },
+              { "kind": "expression", "expr": [">=", ["windowHandCount", "owner"], ["windowHp", "owner"]] }
+            ]
+          },
+          "effects": [
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "owner" },
+              "zones": ["hand"],
+              "count": 1,
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            },
+            {
+              "op": "adjustPersistentHandLimit",
+              "target": "owner",
+              "amount": 1,
+              "stateId": "hand-limit"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

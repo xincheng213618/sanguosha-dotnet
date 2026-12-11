@@ -500,6 +500,15 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(luoTong.GeneralId),
                 "Luo Tong's SP roster entry exposes both classic skills and the three-HP profile.");
 
+            model.GeneralGallerySearchText = "陈矫";
+            var chenJiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:chen-jiao");
+            var shiChenJiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-chen-jiao");
+            Program.Assert(chenJiao.IsPlayable && chenJiao.SeriesId == "sp" && chenJiao.HealthImages.Count == 3 &&
+                chenJiao.Skills.Select(skill => skill.Name).SequenceEqual(["协守", "清严", "弃子"]) &&
+                shiChenJiao.Skills.Select(skill => skill.Name).SequenceEqual(["清严", "策断"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(chenJiao.GeneralId),
+                "The gallery shows both Chen Jiao editions with their respective skills, and classic identity includes the SP edition.");
+
             timer.Restart();
             model.GeneralGallerySearchText = firstEntry.Name;
             Program.Render(panel, 1440, 900, null);

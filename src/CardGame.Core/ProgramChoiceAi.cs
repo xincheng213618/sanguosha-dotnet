@@ -4,7 +4,8 @@ namespace CardGame.Core;
 internal static class ProgramChoiceAi
 {
     internal static PlayerSkillContext? Target(SkillProgramEffectTarget target,
-        PlayerSkillContext owner, ProgramAiPublicContext context) => target switch
+        PlayerSkillContext owner, ProgramAiPublicContext context, ProgramParticipantReference? reference = null) =>
+        reference?.Kind == ProgramParticipantRef.EventTarget ? context.EventTarget : target switch
         {
             SkillProgramEffectTarget.Owner => owner,
             SkillProgramEffectTarget.SelectedTarget => context.SelectedTarget,
@@ -59,7 +60,7 @@ internal static class ProgramChoiceAi
                 score -= 30d;
                 continue;
             }
-            if (Target(effect.Target, owner, context)?.Seat != chooser.Seat) continue;
+            if (Target(effect.Target, owner, context, effect.TargetReference)?.Seat != chooser.Seat) continue;
             switch (effect.Op)
             {
                 case SkillProgramEffectOp.Draw:

@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-jiao",
+  "skills": [
+    {
+      "registrationOrder": 924193,
+      "programBundle": "card-chen-jiao-xieshou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:xieshou",
+        "name": "协守",
+        "description": "每回合限一次，距离你不大于2的角色受到伤害后，你可以令自己的手牌上限减1。其选择回复1点体力，或复原武将牌并摸两张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924194,
+      "programBundle": "anniversary-chen-jiao-qingyan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:chen-jiao-qingyan",
+        "name": "清严",
+        "description": "每回合限两次，成为其他角色使用的黑色牌的目标后，若你的手牌数少于当前体力，你可以补牌至体力上限；否则可以弃一张手牌，使手牌上限加1。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924195,
+      "programBundle": "anniversary-chen-jiao-qizi",
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:qizi",
+        "name": "弃子",
+        "description": "锁定技，你使用【桃】救援其他濒死角色时，只能选择你到其距离不大于2的角色。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924196,
+      "pools": { "current": 924196 },
+      "definition": {
+        "id": "card:chen-jiao",
+        "name": "陈矫",
+        "portraitKey": "card-chen-jiao",
+        "skillId": "card:xieshou",
+        "additionalSkillIds": ["card:chen-jiao-qingyan", "card:qizi"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:chen-jiao",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

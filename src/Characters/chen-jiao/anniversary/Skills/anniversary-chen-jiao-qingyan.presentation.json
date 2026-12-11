@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:chen-jiao-qingyan": {
+      "name": "清严",
+      "description": "每回合限两次。其他角色使用黑色牌指定你为目标后，若你的手牌数少于当前体力，你可以摸牌至手牌数等于体力上限；否则，你可以弃置一张手牌，使你的手牌上限+1。",
+      "triggerLabels": {
+        "black-target-draw": "清严·将手牌补至体力上限",
+        "black-target-discard": "清严·弃置一张手牌，手牌上限+1"
+      }
+    }
+  }
+}

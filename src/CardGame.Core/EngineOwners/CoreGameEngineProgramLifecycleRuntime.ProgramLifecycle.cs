@@ -681,6 +681,15 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             publishedTargets = [obtainTarget];
         if (effects.Any(e => e.Op == SkillProgramEffectOp.DiscardDamageTargetAndClaimMount) && windowContext?.TargetSeat is { } mountTarget)
             publishedTargets = [mountTarget];
+        if (windowContext is { Window: SkillProgramTriggerWindow.AfterDamageApplied, TargetSeat: { } injuredSeat } &&
+            effects.Any(effect => effect.ChooserRef?.Kind == ProgramParticipantRef.EventTarget && effect.Op == SkillProgramEffectOp.ChooseOption))
+        {
+            publicContext = publicContext with
+            {
+                EventTarget = _corePublicDamagePredictionOperations.CreateAiSkillContext(_coreMatchParticipantsPlayersAccess._players[injuredSeat], owner.Seat)
+            };
+            if (injuredSeat != owner.Seat) publishedTargets ??= [injuredSeat];
+        }
         GameSnapshot? targetSnapshot = null;
         if ((CoreGameEngineFinalTargetSlashRuntime.HasFinalTargetSlashEffects(effects) || AddCurrentCardDamageDescriptor.HasTargetEffects(effects)) && windowContext is { Window: SkillProgramTriggerWindow.CardUseTargetsFinalized, Facts: { } finalFacts, TargetSeat: { } finalSeat })
         {
@@ -843,10 +852,12 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             return _characterHuangQuanOlOperations.CreateDianhuDamageContext(damage, candidate);
         var attack = _coreNativeDamageHandlesOperations.Value.GetDamageTriggerAttack(damage);
         var owner = _coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat];
-        var appearanceSourceLess = attack.IsDelayedJudgmentDamage && ProgramInstructionResolver.Default.Features(GetProgramTrigger(candidate)).HasOperation(SkillProgramEffectOp.DrawByDamageCardColor);
+        var features = ProgramInstructionResolver.Default.Features(GetProgramTrigger(candidate));
+        var target = _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat];
+        var appearanceSourceLess = attack.IsDelayedJudgmentDamage && features.HasOperation(SkillProgramEffectOp.DrawByDamageCardColor);
         var facts = CaptureProgramTriggerFacts(owner)with
         {
-            DamageNature = ProgramInstructionResolver.Default.Features(GetProgramTrigger(candidate)).UsesCondition(SkillProgramTriggerConditionKind.DamageNatureIs) ? _coreNativeCardClassificationsOperations.GetDamageNature(attack) : null,
+            DamageNature = features.UsesCondition(SkillProgramTriggerConditionKind.DamageNatureIs) ? _coreNativeCardClassificationsOperations.GetDamageNature(attack) : null,
             CardActionActorIsCurrentTurn = !attack.IsSourceLess && attack.SourceSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat,
             CardActionPhaseIsPlay = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Play,
             OtherDamageParticipantAlive = !attack.IsSourceLess && _coreTableSeatQueriesOperations.IsValidPlayerSeat(attack.SourceSeat) && _coreTableSeatQueriesOperations.IsValidPlayerSeat(attack.TargetSeat) && attack.SourceSeat != attack.TargetSeat && _coreMatchParticipantsPlayersAccess._players[attack.SourceSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].IsAlive,
@@ -855,6 +866,9 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             DamageCardSuit = !attack.IsSourceLess ? attack.Card?.Suit : null,
             DamageCardIsSlash = !attack.IsSourceLess && attack.EffectiveCardKind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash,
             SourceToTargetDistanceAtDamage = attack.IsSourceLess ? null : attack.SourceToTargetDistanceAtDamage,
+            OwnerEventTargetDistance = damage.TriggerWindow == SkillProgramTriggerWindow.AfterDamageApplied &&
+                features.UsesValue(SkillProgramTriggerValueKind.OwnerEventTargetDistance) && target.IsAlive
+                ? _coreNativeRuleQueriesOperations.GetCombatDistance(owner.Seat, target.Seat) : int.MaxValue,
             EventTargetHp = _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].Hp,
             EventTargetHpUndefined = !_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].HasHpValue,
             EventTargetRuleWounded = _coreTreatedWoundedOperations.UsesTreatedWounded ? _coreTreatedWoundedOperations.IsRuleWounded(_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat]) : null,

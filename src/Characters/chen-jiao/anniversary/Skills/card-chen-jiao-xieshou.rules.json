@@ -1,0 +1,55 @@
+{
+  "skills": [
+    {
+      "id": "card:xieshou",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "protect-damaged-character",
+          "window": "afterDamageApplied",
+          "subject": "any",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "ownerEventTargetDistance" },
+            "operator": "lessThanOrEqual",
+            "right": { "kind": "integerConstant", "value": 2 }
+          },
+          "effects": [
+            { "op": "adjustPersistentHandLimit", "target": "owner", "amount": -1, "stateId": "hand-limit" },
+            {
+              "op": "chooseOption",
+              "target": "owner",
+              "chooserRef": { "kind": "eventTarget" },
+              "resultBind": "benefit",
+              "options": [
+                { "id": "recover", "condition": { "kind": "wounded" } },
+                { "id": "reset-and-draw" }
+              ]
+            },
+            {
+              "op": "recover", "target": "owner", "targetRef": { "kind": "eventTarget" }, "amount": 1,
+              "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "recover" }
+            },
+            {
+              "op": "setFaceState", "target": "owner", "targetRef": { "kind": "eventTarget" }, "faceDown": false,
+              "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "reset-and-draw" }
+            },
+            {
+              "op": "setChainedState", "target": "owner", "targetRef": { "kind": "eventTarget" }, "chained": false,
+              "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "reset-and-draw" }
+            },
+            {
+              "op": "draw", "target": "owner", "targetRef": { "kind": "eventTarget" }, "amount": 2,
+              "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "reset-and-draw" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

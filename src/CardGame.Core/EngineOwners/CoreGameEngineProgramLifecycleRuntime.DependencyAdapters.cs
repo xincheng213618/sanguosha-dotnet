@@ -137,6 +137,7 @@ internal sealed class CoreProgramLifecycleCoreNativeRuleQueriesAdapter(Func<Core
 {
     private readonly Func<CoreNativeRuleQueriesRuntime> _targetFactory = targetFactory;
     public int GetAttackRange(int sourceSeat) => this._targetFactory().GetAttackRange(sourceSeat);
+    public int GetCombatDistance(int sourceSeat, int targetSeat) => _targetFactory().GetCombatDistance(sourceSeat, targetSeat);
 }
 
 [Core.ProgramCapability(typeof(ProgramBoundCardRuntime))]

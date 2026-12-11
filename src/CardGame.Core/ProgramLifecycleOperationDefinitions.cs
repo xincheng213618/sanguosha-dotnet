@@ -731,11 +731,14 @@ internal sealed class SetChainedStateProgramOperationDescriptor : ProgramOperati
         static (effect, context) => context.SetChainedState(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "chained", "condition");
-        return new(Op, r.RequiredEnum<SkillProgramEffectTarget>("target"), 0, r.Condition(),
-            chained: r.RequiredBool("chained"));
+        r.AllowOnly("op", "target", "targetRef", "chained", "condition");
+        var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
+        return new(Op, target, 0, r.Condition(), chained: r.RequiredBool("chained"),
+            targetReference: ReadStateEventTarget(r, target));
     }
     // An explicitly produced empty set is a valid no-op. The resource graph
     // still requires a target-set producer before this collection is read.
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => effect.Target == SkillProgramEffectTarget.SelectedTargets ? [new ReadTargetSet(0)] : WithSelectedTarget(effect);
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        effect.Target == SkillProgramEffectTarget.SelectedTargets ? [new ReadTargetSet(0)] :
+        WithSelectedTarget(effect, ParticipantResources(effect.TargetReference));
 }

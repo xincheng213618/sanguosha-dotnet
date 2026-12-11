@@ -10,6 +10,8 @@
 
 `damageModifiers` 与临时伤害授予明确牌种、来源作用域、条件和金额。`cardPolicies` 声明响应限制、防具忽略、救援及目标等特定策略，不能用一项策略偷带另一项语义。
 
+`dyingPeachRescueMaximumDistance` 以 `cardKinds: ["peach"]` 和正整数 `value` 限定持有者可用【桃】救援其他濒死角色的最大距离。见[用牌资格](contracts/USE_LEGALITY.md)。
+
 `setTurnHandLimitFromPlayDamage` 在持有者的出牌阶段开始时设置该回合的手牌上限，数值随该阶段实际造成的伤害变化。可同时指定 `drawResultBind` 和 `phaseEndRecoveryTrigger`。前者引用紧邻此指令、等待移动后续结算的持有者 `draw` 结果；后者引用同一技能内仅回复持有者 1 点体力的强制 `actualPhaseEnded` 后续效果。原阶段结束时，伤害达到实际摸牌数才结算回复。额外阶段分别计算，最近一次设置决定回合手牌上限。
 
 `grantTurnTargetRecoveryTrigger` 在持有者的实际回合内绑定一名已经选定的其他角色。用 `triggerId` 引用同一技能中强制、`isSkillInvocation: false` 的 `afterHpRecovered` 触发，并设 `hpChangeOccurrence: perEvent`。该触发由目标的每次实际回复签发，结算权限持续到原实际回合结束。

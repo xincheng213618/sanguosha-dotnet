@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:qizi": {
+      "name": "弃子",
+      "description": "锁定技，你使用【桃】救援其他濒死角色时，只能选择你到其距离不大于2的角色。"
+    }
+  }
+}

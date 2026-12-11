@@ -507,6 +507,17 @@ internal abstract class ProgramOperationDescriptorBase : IProgramOperationDescri
                 new ProgramResourceOperation[] { new ReadPindianResult(reference.ResultBind!) },
             _ => Array.Empty<ProgramResourceOperation>()
         }).ToArray();
+
+    protected static ProgramParticipantReference? ReadStateEventTarget(
+        ProgramOperationNodeReader reader, SkillProgramEffectTarget target)
+    {
+        if (!reader.Has("targetRef")) return null;
+        var reference = reader.RequiredParticipantReference("targetRef");
+        if (target != SkillProgramEffectTarget.Owner || reference.Kind != ProgramParticipantRef.EventTarget)
+            throw new InvalidOperationException(
+                $"Invalid skill program at {reader.Path}.targetRef: a state change on eventTarget requires the owner placeholder.");
+        return reference;
+    }
 }
 
 internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -1170,8 +1181,15 @@ internal sealed class SetFaceStateProgramOperationDescriptor : ProgramOperationD
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.SetFaceState,
         static (effect, context) => context.SetFaceState(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
-    { r.AllowOnly("op", "target", "faceDown", "condition"); return new(Op, r.RequiredEnum<SkillProgramEffectTarget>("target"), 0, r.Condition(), faceDown: r.RequiredBool("faceDown")); }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => WithSelectedTarget(effect);
+    {
+        r.AllowOnly("op", "target", "targetRef", "faceDown", "condition");
+        var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
+        return new(Op, target, 0, r.Condition(), faceDown: r.RequiredBool("faceDown"),
+            targetReference: ReadStateEventTarget(r, target));
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        WithSelectedTarget(effect, ParticipantResources(effect.TargetReference));
 }
 
 internal sealed class GiveSelectedProgramOperationDescriptor : ProgramOperationDescriptorBase

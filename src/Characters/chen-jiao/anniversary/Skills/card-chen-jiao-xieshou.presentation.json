@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:xieshou": {
+      "name": "协守",
+      "description": "每回合限一次，一名角色受到伤害后，若你到其的距离不大于2，你可令自己的手牌上限减1。然后由其选择回复1点体力，或复原武将牌并摸两张牌。",
+      "optionLabels": {
+        "recover": "回复1点体力。",
+        "reset-and-draw": "将武将牌恢复为正面，解除连环，然后摸两张牌。"
+      }
+    }
+  }
+}

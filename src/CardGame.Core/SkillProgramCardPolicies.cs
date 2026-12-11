@@ -99,6 +99,7 @@ public enum SkillProgramCardPolicyKind
     IgnoreTurnObtainedHandCardsForDiscard = 1000,
     NullifyBlackSlashByCurrentHp = 6602, ProhibitBlackSlashResponseByCurrentHand = 6603,
     DyingSelfRescueOnly = 6604,
+    DyingPeachRescueMaximumDistance = 6605,
     StopUsingAfterTrickOrHpCount = 20600,
     XiaHuiBlackHandAndGainedEntityRestrictions = 22400,
     OtherWuTreatedWoundedDuringOwnTurn = 27330,

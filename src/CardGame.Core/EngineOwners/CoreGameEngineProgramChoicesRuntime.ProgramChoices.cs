@@ -34,6 +34,7 @@ internal sealed partial class CoreGameEngineProgramChoicesRuntime
         var context = _coreProgramLifecycleOperations.CreateProgramAiPublicContext(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat])with
         {
             SelectedTarget = frame.SelectedTargetSeats.Count == 1 ? _coreNativeSkillContextQueriesOperations.CreateSkillContext(_coreMatchParticipantsPlayersAccess._players[frame.SelectedTargetSeats[0]]) : null,
+            EventTarget = frame.WindowContext?.TargetSeat == chooser.Seat ? chooser : null,
             Actor = frame.WindowContext?.CardUse is { } card ? _coreNativeSkillContextQueriesOperations.CreateSkillContext(_coreMatchParticipantsPlayersAccess._players[card.ActorSeat]) : null,
             BooleanState = stateId => _coreProgramPersistentStateOperations.GetProgramBooleanState2(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, stateId),
             PindianWon = bind => frame.PindianResultBindings.SingleOrDefault(item => item.Name == bind)?.SourceWon ?? false,

@@ -49,7 +49,8 @@ internal sealed record ProgramAiPublicContext(
     Func<string, string?>? LastParticipantChoice = null,
     bool SelectedCardCountMatchesTargets = false,
     Func<CardZoneKind, int>? OwnerPersistentZoneCount = null,
-    CardZoneKind? ActivationInputZone = null);
+    CardZoneKind? ActivationInputZone = null,
+    PlayerSkillContext? EventTarget = null);
 
 /// <summary>
 /// Pure, public-state estimate for schema-23 program compositions. Unknown cards use a
@@ -135,7 +136,7 @@ internal static class ProgramCompositionAi
                     choices[effect.ResultBind!] = ChooseDifferentCategoryDiscardProgramOperationDescriptor.DeclinedOption;
                     continue;
                 }
-                var chooser = ProgramChoiceAi.Target(effect.Target, player, facts);
+                var chooser = ProgramChoiceAi.Target(effect.Target, player, facts, effect.ChooserRef);
                 if (chooser is null) continue;
                 var lastOption = effect.ChoiceMemorySubject is null ? null : facts.LastParticipantChoice?.Invoke(effect.ResultBind!);
                 var selected = effect.Options.Where(option => option.Id != lastOption && option.Condition.EvaluateOption(chooser,
@@ -939,6 +940,13 @@ internal sealed partial class ProgramAiEstimateContext
             effect.RuleOperation == SkillRuleOperation.Add && effect.Amount < 0 ? -8d : 8d;
     }
 
+    internal void AdjustPersistentHandLimit(SkillProgramEffect effect)
+    {
+        var value = effect.Amount * 8d;
+        if (TargetsOwner(effect)) _otherAdjustment += value;
+        else _targetAdjustment += value;
+    }
+
     internal void GrantTurnCardTargetRestriction(SkillProgramEffect effect)
     {
         _otherAdjustment -= 5d;
@@ -1017,7 +1025,7 @@ internal sealed partial class ProgramAiEstimateContext
 
     internal void SetChainedState(SkillProgramEffect effect)
     {
-        var target = ProgramChoiceAi.Target(effect.Target, _player, _publicContext);
+        var target = ProgramChoiceAi.Target(effect.Target, _player, _publicContext, effect.TargetReference);
         if (target is not null && effect.Chained == target.IsChained) return;
         var value = effect.Chained == true ? -4d : 4d;
         if (TargetsOwner(effect)) _otherAdjustment += value;
@@ -1167,7 +1175,7 @@ internal sealed partial class ProgramAiEstimateContext
     {
         if (!TargetsOwner(effect))
         {
-            var target = ProgramChoiceAi.Target(effect.Target, _player, _publicContext);
+            var target = ProgramChoiceAi.Target(effect.Target, _player, _publicContext, effect.TargetReference);
             if (target is null || effect.FaceDown != target.IsFaceDown)
                 _targetAdjustment += effect.FaceDown == true ? -24d : 24d;
             return;
@@ -1387,6 +1395,7 @@ internal sealed partial class ProgramAiEstimateContext
             : UnknownCards(0d, ownerHeld: false);
 
     private bool TargetsOwner(SkillProgramEffect effect) =>
+        effect.TargetReference is { Kind: ProgramParticipantRef.EventTarget } ? _publicContext.EventTarget?.Seat == _player.Seat :
         effect.TargetReference is not null ? effect.TargetReference.Kind == ProgramParticipantRef.Owner :
         effect.Target == SkillProgramEffectTarget.HpPairHigher ? _publicContext.SelectedTarget is { } high && _player.Hp > high.Hp :
         effect.Target == SkillProgramEffectTarget.HpPairLower ? _publicContext.SelectedTarget is { } low && _player.Hp < low.Hp :

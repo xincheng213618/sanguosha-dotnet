@@ -27,7 +27,7 @@ internal sealed class AdjustPersistentHandLimitDescriptor : ProgramOperationDesc
 {
  public override SkillProgramEffectOp Op=>SkillProgramEffectOp.AdjustPersistentHandLimit;
  public override ISkillProgramEffectHandler Handler {get;}=new AdjustPersistentHandLimitHandler();
- public override ProgramOperationAiPolicy AiPolicy {get;}=new(ProgramOperationAiSemantic.GrantTurnRuleModifier,static(e,c)=>c.GrantTurnRuleModifier(e));
+ public override ProgramOperationAiPolicy AiPolicy {get;}=new(ProgramOperationAiSemantic.GrantTurnRuleModifier,static(e,c)=>c.AdjustPersistentHandLimit(e));
  public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
  {
   r.AllowOnly("op","target","targetRef","amount","stateId","condition");var amount=r.RequiredInt("amount");if(amount is < -20 or > 20 or 0)throw new InvalidOperationException("Persistent hand-limit adjustment must be a nonzero bounded amount.");

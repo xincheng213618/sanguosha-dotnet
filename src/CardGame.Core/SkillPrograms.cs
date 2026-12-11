@@ -4241,6 +4241,13 @@ public sealed class SkillProgramCatalog
             if (requiredKinds.Count != 0 || value is < 1 or > 20)
                 Fail(path, "The first Slash of each round requires a bounded target bonus and no response kinds.");
         }
+        else if (kind == SkillProgramCardPolicyKind.DyingPeachRescueMaximumDistance)
+        {
+            if (!cardKinds.SequenceEqual([CardKind.Peach]) || requiredKinds.Count != 0 || value is < 1 or > 20 ||
+                inputSuit is not null || outputSuit is not null || ownerRole is not null || factionId is not null ||
+                OptionalCondition(node, path).Kind != SkillProgramConditionKind.Always)
+                Fail(path, "A dying Peach rescue distance limit requires exactly Peach, a maximum distance between 1 and 20, and no other qualifiers.");
+        }
         else if (kind is not (SkillProgramCardPolicyKind.PindianRankBySuit or SkillProgramCardPolicyKind.PindianRankBonus) && (requiredKinds.Count != 0 || value != 0))
             Fail(path, "requiredCardKinds and value require a minimum response count policy");
         if (kind is SkillProgramCardPolicyKind.SlashMustTargetOverHpHandOwner or SkillProgramCardPolicyKind.ProhibitOthersResponse or SkillProgramCardPolicyKind.XiaHuiBlackHandAndGainedEntityRestrictions or SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount or SkillProgramCardPolicyKind.RoundGainedOtherSourceUse or SkillProgramCardPolicyKind.DistanceOneToNotHigherHp or SkillProgramCardPolicyKind.SlashExtraTargetsByLostHp or SkillProgramCardPolicyKind.ClaimedEntitiesFaceDownUse or SkillProgramCardPolicyKind.ProhibitBlackTrickTarget or SkillProgramCardPolicyKind.PreventForeignEquipmentDiscard or SkillProgramCardPolicyKind.OfferSkipDiscard or SkillProgramCardPolicyKind.DrawFromBottom or
@@ -6260,8 +6267,9 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".condition", "attack-range comparison requires a card-action or Slash response boundary");
         if (EnumerateTriggerValues(condition).Any(value =>
                 value.Kind == SkillProgramTriggerValueKind.OwnerEventTargetDistance) &&
-            (!isCardActionWindow || window == SkillProgramTriggerWindow.CardResponseAccepted) && window != SkillProgramTriggerWindow.JudgmentPhaseStarting)
-            Fail(path + ".condition", "owner-to-event-target distance requires a card-use trigger with a target");
+            (!isCardActionWindow || window == SkillProgramTriggerWindow.CardResponseAccepted) &&
+            window is not (SkillProgramTriggerWindow.JudgmentPhaseStarting or SkillProgramTriggerWindow.AfterDamageApplied))
+            Fail(path + ".condition", "owner-to-event-target distance requires a supported card-use, judgment or applied-damage target");
         if (EnumerateTriggerValues(condition).Any(value => value.Kind is
                 SkillProgramTriggerValueKind.PlayPhaseKillCountByTurnOwner or
                 SkillProgramTriggerValueKind.PlayPhaseDamageDealtByTurnOwner) &&

@@ -98,6 +98,7 @@ internal interface ICoreProgramLifecycleProgramHealthStateOperations : IProgramR
 internal interface ICoreProgramLifecycleCoreNativeRuleQueriesOperations : IProgramRuntimeOperations
 {
     int GetAttackRange(int sourceSeat);
+    int GetCombatDistance(int sourceSeat, int targetSeat);
 }
 
 internal interface ICoreProgramLifecycleProgramBoundCardOperations : IProgramRuntimeOperations

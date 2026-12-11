@@ -75,6 +75,8 @@
 
 `selectTargets` 的条件不成立时不会创建选择，消费目标的后续步骤需要同一资格。`replaceSelection:true` 接受无条件的空集可用连环目标选择，或 `allTargets:true` 的单一表达式目标选择。`setChainedState` 的 `selectedTargets` 接受已经提交的空集合，加载器仍要求前置生产者。
 
+`afterDamageApplied` 的 `ownerEventTargetDistance` 按本技能拥有者至仍存活受伤者的方向计算，自己到自己的距离为 0。可用 `chooserRef: { "kind": "eventTarget" }` 令原受伤者选择效果。`setFaceState` 和 `setChainedState` 可用 `target: "owner"` 搭配 `targetRef: { "kind": "eventTarget" }` 结算在原事件目标上。[协守配置](../../../src/Characters/chen-jiao/anniversary/Skills/card-chen-jiao-xieshou.rules.json)
+
 具名 `boundCardCount` 选人可将 `anyLiving` 的最少目标设为 0，并使用 `stable` 顺序。紧接的 `draw` 选择 `selectedTargets` 时，可接受已经确认的空集合并继续结算。加载器要求前置选择无条件，或与摸牌使用相同的绑定同色条件或布尔表达式。
 
 `optional` 决定触发询问能否跳过，`condition` 决定资格。已签发调用的时点与续接权限见[调用与续接](#调用与续接)。
