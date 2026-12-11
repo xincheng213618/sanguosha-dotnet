@@ -88,10 +88,14 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             _programPipelineHooksOperations._programPipelineHooks.RequiresVirtualSlashAction(source.Seat);
         var action = captureAction
             ? _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, source.Seat, source.Seat, null, null, null, cardKind, declaredTargets, [], [Provenance()], effectiveSuit: Suit.None, effectiveRank: 0)) : null;
+        const int legacyBaseDamage = 1;
         _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(resolutionId, source.Seat, 0, cardKind, declaredTargets, PhysicalCardIds: [])
         {
             NativeRepresentation = new(0, cardKind, Suit.None, 0),
             Action = action,
+            // Legacy uses skip BeginSlashTargetResolution on their first target.
+            // Freeze the original amount before a target window can add another seat.
+            ProgramAdjustedSlashBaseDamage = action is null ? legacyBaseDamage : null,
             UsesStandardZeroEntityAttackCompletion = useFullNativeProtocol,
             UnlimitedUse = useFullNativeProtocol,
             ProgramResultSink = instruction.ResultBind is { } bind
@@ -113,7 +117,7 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseAppearanceCapturedEvent(action));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseDeclaredEvent(resolutionId, 0, cardKind, source.Seat));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetsConfirmedEvent(resolutionId, declaredTargets));
-        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(resolutionId, source.Seat, targetSeat, card: null, damageAmount: nativeWindows ? 1 + source.AlcoholDamageBonus + _coreShanheS5ShensuOperations.ShanheS5ShensuBaseDamageBonus(active) : 1, playedCardKind: cardKind, ignoresArmor: nativeWindows && _coreDirectedCardPolicyQueriesOperations.HasCardArmorBypass(source, target, cardKind), conversionSource: action?.ConversionChain.Single(), programSkillCardUseFrameId: frame.Id);
+        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(resolutionId, source.Seat, targetSeat, card: null, damageAmount: nativeWindows ? 1 + source.AlcoholDamageBonus + _coreShanheS5ShensuOperations.ShanheS5ShensuBaseDamageBonus(active) : legacyBaseDamage, playedCardKind: cardKind, ignoresArmor: nativeWindows && _coreDirectedCardPolicyQueriesOperations.HasCardArmorBypass(source, target, cardKind), conversionSource: action?.ConversionChain.Single(), programSkillCardUseFrameId: frame.Id);
         if (nativeWindows && action is not null)
         {
             _coreAlcoholSlashSuppressionsOperations.Value.CaptureProgramAlcoholConsumption(resolutionId, source);
@@ -128,8 +132,8 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             if (!_coreCardActionsOperations.TryBeginProgramCardWindow(attack, action, SkillProgramTriggerWindow.CardUseCommitted, action.TargetSeats, ProgramCardContinuation.CommittedSlash))
                 _coreNativeSlashUseOperations.BeginSlashTargetResolution(attack);
         }
-        else if (!_coreFirstSlashDuelLegacyWindowsOperations.TryBeginFirstSlashDuelLegacyWindow(attack) && !_coreSlashTargetPenaltyWindowsOperations.TryBeginSlashTargetPenalties(attack, legacy: true) && !_coreSlashTargetBenefitWindowsOperations.TryBeginSlashTargetBenefits(attack, legacy: true) && !_coreActualUseTargetProgramsOperations.TryBeginActualUseTargetPrograms(attack, ActualUseTargetReturnKind.LegacyVirtualSlash))
-            _coreNativeSlashUseOperations.ContinueSlashAfterResponsePrograms(attack);
+        else if (!_coreFirstSlashDuelLegacyWindowsOperations.TryBeginFirstSlashDuelLegacyWindow(attack))
+            _coreNativeSlashUseOperations.BeginLegacySlashTargetResolution(attack);
         return SkillProgramStepOutcome.AwaitChild;
     }
 }

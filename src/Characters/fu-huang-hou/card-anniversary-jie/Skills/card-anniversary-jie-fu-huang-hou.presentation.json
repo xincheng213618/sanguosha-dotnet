@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-qiuyuan": {
+      "name": "求援",
+      "description": "当你成为其他角色使用的【杀】的目标时，你可以选择一名使用者和所有目标以外的角色。其可以交给你一张【杀】以外的基本牌，否则其也成为此【杀】的目标且不能响应此【杀】。"
+    }
+  }
+}

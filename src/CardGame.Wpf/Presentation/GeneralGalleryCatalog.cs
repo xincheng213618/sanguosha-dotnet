@@ -241,6 +241,8 @@ public static class GeneralGalleryCatalog
         groups.Add("card:anniversary-jie-yu-jin", "boundary-fame");
         groups.Add("card:anniversary-jie-zhong-yao", "boundary-fame");
         groups.Add("card:anniversary-jie-ju-shou", "boundary-fame");
+        groups.Add("card:anniversary-jie-fu-huang-hou", "boundary-fame");
+        groups.Add("card:anniversary-jie-xu-sheng", "boundary-fame");
         groups.Add("boundary:gongsun-zan-mobile", "boundary");
         groups.Add("boundary:ju-shou-mobile", "boundary-fame");
         groups.Add("boundary:hua-xiong-mobile", "boundary");
@@ -538,6 +540,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:dian-wei", "boundary");
         groups.Add("boundary:cai-wen-ji", "boundary");
         groups.Add("boundary:zhang-chun-hua", "boundary");
+        groups.Add("boundary:fu-huang-hou", "boundary-fame");
         groups.Add("boundary:xu-sheng", "boundary-fame");
         groups.Add("boundary:zhang-song", "boundary-fame");
         groups.Add("boundary:ju-shou", "boundary-fame");

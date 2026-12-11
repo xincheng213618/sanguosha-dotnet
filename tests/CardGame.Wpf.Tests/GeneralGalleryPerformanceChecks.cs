@@ -525,6 +525,30 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(jieJuShou.GeneralId),
                 "Anniversary Jie Ju Shou has a separate playable edition with the shared portrait.");
 
+            CheckJieEditions("界伏皇后", "boundary:fu-huang-hou", "card:anniversary-jie-fu-huang-hou", 3,
+                ["boundary:zhuikong-current", "boundary:qiuyuan-current"],
+                ["boundary:zhuikong-current", "card:anniversary-jie-qiuyuan"], ["惴恐", "求援"]);
+            CheckJieEditions("界徐盛", "boundary:xu-sheng", "card:anniversary-jie-xu-sheng", 4,
+                ["boundary:pojun"], ["card:anniversary-jie-pojun"], ["破军"]);
+
+            void CheckJieEditions(string name, string originalId, string anniversaryId, int hp,
+                string[] originalSkills, string[] anniversarySkills, string[] skillNames)
+            {
+                model.GeneralGallerySearchText = name;
+                var original = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == originalId);
+                var anniversary = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == anniversaryId);
+                Program.Assert(anniversary.Name == name + "·一将成名" &&
+                    content.Generals[originalId].SkillIds.SequenceEqual(originalSkills) &&
+                    content.Generals[anniversaryId].SkillIds.SequenceEqual(anniversarySkills) &&
+                    GeneralArt.GetSkin(originalId) is { } portrait &&
+                    GeneralArt.GetSkin(anniversaryId)?.LocalPath == portrait.LocalPath &&
+                    new[] { original, anniversary }.All(entry => entry.IsPlayable && entry.SeriesId == "boundary-fame" &&
+                        entry.HealthImages.Count == hp && entry.Portrait.Image is BitmapSource &&
+                        entry.Skills.Select(skill => skill.Name).SequenceEqual(skillNames) &&
+                        content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(entry.GeneralId)),
+                    $"Both {name} editions are selectable in 界一将 with their own skills and shared local portrait.");
+            }
+
             model.SelectGeneralGallerySeriesCommand.Execute("all");
             model.GeneralGallerySearchText = "司马孚";
             var simaFu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:sima-fu");

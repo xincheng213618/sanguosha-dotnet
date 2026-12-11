@@ -11,6 +11,10 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
     internal static bool IsSameTypeAidEffectiveCard(CardKind kind) => RuntimeSkills.RuntimeRules_Core_SameTypeActualUseAid.IsSameTypeAidEffectiveCard(kind);
     internal static bool IsSameTypeAidCard(CardKind paid, CardKind effective) => RuntimeSkills.RuntimeRules_Core_SameTypeActualUseAid.IsSameTypeAidCard(paid, effective);
     internal CardConversionSource SameTypeAidSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
+    private bool ForbidsAddedTargetResponse(CardConversionSource source) =>
+        ForeignTurnContestAidComposition.ForbidsAddedTargetResponse(
+            _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(source.SkillId)?.Program, source.BindingId);
+
     internal SameTypeAidIdentity? FreezeSameTypeAidUse(int ownerSeat, ProgramSkillWindowContext context)
     {
         if (!HasSameTypeActualUseAid)
@@ -20,7 +24,14 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
         // Mature virtual Shensu has no Action. Only this true producer enters the
         // second trigger; physical/action-bearing uses are served by Finalized.
         if (context.Window == SkillProgramTriggerWindow.OtherActualUseTargeted && context.ActualUseTarget is { ActionId: null, LegacyProducerProgramId: { } producer } legacy && legacy.TargetSeat == ownerSeat && CoreNativeCardClassificationsRuntime.IsSlashCard(legacy.EffectiveKind) && _coreActualUseTargetProgramsOperations.MatchesActualUseTarget(legacy))
+        {
+            // The legacy attack cursor visits each target separately. An added
+            // target with this issued prohibition has already passed its aid window.
+            if (_coreCardUseLifecycleOperations.LifecycleCardUse(legacy.CardUseFrameId)?.ResponseRules?.Any(rule =>
+                    rule.TargetSeat == ownerSeat && rule.Forbid && rule.Source is { } source && ForbidsAddedTargetResponse(source)) == true)
+                return null;
             return new(legacy.CardUseFrameId, null, legacy.ActorSeat, legacy.ProviderSeat, legacy.EffectiveKind, ownerSeat, legacy.ActualTurnNumber, legacy.ActualTurnOwnerSeat, producer);
+        }
         return null;
     }
 
@@ -88,7 +99,17 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
         return paused.Op is SkillProgramEffectOp.UseVirtualCard or SkillProgramEffectOp.OfferUnlimitedVirtualSlash && paused.OutputKind == CardKind.Slash && paused.TargetRestriction == SkillProgramCardTargetRestriction.DistanceUnlimitedAgainstTarget;
     }
 
-    internal int[] SameTypeAidRecipients(SameTypeAidIdentity identity, string skillId) => _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != identity.OriginalOwnerTarget && p.Seat != identity.ActorSeat && (!CharacterFuHuangHouClassicRuntime.IsClassicQiuyuanAid(skillId) || !_coreCardUseLifecycleOperations.LifecycleCardUse(identity.CardUseFrameId)!.TargetSeats.Contains(p.Seat)) && (CanAddSameTypeAidTarget(identity, p.Seat, CharacterFuHuangHouClassicRuntime.SameTypeAidIgnoresSlashDistance(skillId)) || _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count + (CharacterFuHuangHouClassicRuntime.IsClassicQiuyuanAid(skillId) ? 0 : _corePhysicalOwnedCardQueriesOperations.GetEquipment(p).Count) > 0)).Select(p => p.Seat).Order().ToArray();
+    internal int[] SameTypeAidRecipients(SameTypeAidIdentity identity, string skillId)
+    {
+        var excluded = CharacterFuHuangHouClassicRuntime.RequiresNewSlashAidTarget(skillId)
+            ? _coreCardUseLifecycleOperations.LifecycleCardUse(identity.CardUseFrameId)!.TargetSeats : null;
+        var ignoreDistance = CharacterFuHuangHouClassicRuntime.SameTypeAidIgnoresSlashDistance(skillId);
+        var withEquipment = CharacterFuHuangHouClassicRuntime.SameTypeAidPaymentZones(skillId).Contains(CardZoneKind.Equipment);
+        return _coreMatchParticipantsPlayersAccess._players.Where(p =>
+            p.IsAlive && p.Seat != identity.OriginalOwnerTarget && p.Seat != identity.ActorSeat && excluded?.Contains(p.Seat) != true &&
+            (CanAddSameTypeAidTarget(identity, p.Seat, ignoreDistance) || _corePhysicalOwnedCardQueriesOperations.GetHand(p).Count > 0 ||
+                withEquipment && _corePhysicalOwnedCardQueriesOperations.GetEquipment(p).Count > 0)).Select(p => p.Seat).Order().ToArray();
+    }
     internal bool SameTypeAidUnpaidSourceValid(ProgramSkillFrame f) => f.SameTypeAid is { } r && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreProgramLifecycleOperations.CanInvokeProgramSkill(f) && MatchesSameTypeAidUse(r.Use) && !_coreProgramCardTargetEffectsOperations.IsCardEffectIneffective(r.Use.CardUseFrameId, f.OwnerSeat) && (r.RecipientSeat is null || _coreMatchParticipantsPlayersAccess._players[r.RecipientSeat.Value].IsAlive);
     internal SkillProgramStepOutcome BeginSameTypeAid(ProgramSkillFrame frame)
     {
@@ -123,7 +144,9 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
         }
 
         if (CanAddSameTypeAidTarget(r.Use, recipient, CharacterFuHuangHouClassicRuntime.SameTypeAidIgnoresSlashDistance(f.SkillId)))
-            choices.Add(new(new($"same-type-aid.{(f.Id)}.become-target"), "成为此牌的额外目标", [], [recipient], SameTypeAidParameters(f, "target")));
+            choices.Add(new(new($"same-type-aid.{(f.Id)}.become-target"),
+                ForbidsAddedTargetResponse(r.Source) ? "成为此【杀】的额外目标且不能响应" : "成为此牌的额外目标",
+                [], [recipient], SameTypeAidParameters(f, "target")));
         // Candidate seats use only public HE counts. A private hand without a
         // matching card must not leak its eligibility to the original chooser.
         if (choices.Count == 0)
@@ -143,7 +166,13 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
 
         var chooser = r.Stage == SameTypeAidStage.ChoosingRecipient ? f.OwnerSeat : r.RecipientSeat!.Value;
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, r.Stage == SameTypeAidStage.ChoosingRecipient ? "选择一名其他角色求援。" : CharacterFuHuangHouClassicRuntime.IsClassicQiuyuanAid(f.SkillId) ? "交给原目标一张手牌【闪】，或成为此【杀】的额外目标。" : f.SkillId == "boundary:qiuyuan-mobile" ? "交给原目标一张【杀】以外的基本牌，或成为此【杀】的额外目标。" : "交给原目标同类型不同牌名的一张牌，或成为原牌额外目标。", choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
+        var prompt = r.Stage == SameTypeAidStage.ChoosingRecipient ? "选择一名其他角色求援。" :
+            ForbidsAddedTargetResponse(r.Source) ? "交给原目标一张【杀】以外的基本牌，或成为此【杀】的额外目标且不能响应此【杀】。" :
+            CharacterFuHuangHouClassicRuntime.IsClassicQiuyuanAid(f.SkillId) ? "交给原目标一张手牌【闪】，或成为此【杀】的额外目标。" :
+            f.SkillId == "boundary:qiuyuan-mobile" ? "交给原目标一张【杀】以外的基本牌，或成为此【杀】的额外目标。" :
+            "交给原目标同类型不同牌名的一张牌，或成为原牌额外目标。";
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, prompt,
+            choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
@@ -230,12 +259,14 @@ internal sealed partial class CoreGameEngineSameTypeActualUseAidRuntime
         var targets = Array.AsReadOnly(use.TargetSeats.Append(target).ToArray());
         var action = use.Action is { } original ? new CardActionContext(original.ActionId, original.ParentActionId, original.Type, original.ActorSeat, original.ProviderSeat, original.RequesterSeat, original.ResponderSeat, original.OpponentSeat, original.EffectiveKind, targets, original.PhysicalCards, original.ConversionChain, targets, original.EffectiveSuit, original.EffectiveRank, original.EffectiveIsRed, original.FactionOrigin) : null;
         if (action is not null)
-        {
             _coreProgramCardUseRolesOperations.UpdateProgramRoleCardUse(use with { TargetSeats = targets, Action = action }, action);
-            AppendSameTypeAidFinalizedCandidates(use.Id, action, target);
-        }
         else
             _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(use.Id, u => u with { TargetSeats = targets });
+        if (ForbidsAddedTargetResponse(r.Source))
+            _coreCardUseLifecycleOperations.IssueResponseRule(use.Id,
+                new(forbid: true, targetSeat: target, matchUseKind: true, source: r.Source));
+        else if (action is not null)
+            AppendSameTypeAidFinalizedCandidates(use.Id, action, target);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new SameTypeAidTargetAddedEvent(f.Id, r.Source, r.Use, target));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramCardUseTargetAddedEvent(f.Id, f.SkillId, f.OwnerSeat, use.Id, target));
     }

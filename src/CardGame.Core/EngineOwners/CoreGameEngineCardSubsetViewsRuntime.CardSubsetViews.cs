@@ -11,9 +11,19 @@ internal sealed partial class CoreGameEngineCardSubsetViewsRuntime
         var source = frame.CardSetBindings.SingleOrDefault(binding => binding.Name == prompt.Choices[0].Parameters.GetValueOrDefault("source-bind"));
         if (source is not { Visibility: SkillProgramCardSetVisibility.Private })
             return[];
-        // Only this chooser's current private Processing cards are newly exposed.
-        // Owned hand subsets already use the normal hand view and payment controls.
-        var processing = _cardZonesOperations._cardZones.CardsAt(CardLocation.Processing);
-        return source.CardIds.Where(prompt.ValidCardIds.Contains).Select(id => processing.SingleOrDefault(card => card.Id == id)).OfType<Card>().Select(_coreSnapshotValueProjectionOperations.ToSnapshot).ToArray();
+        // Reveal only the active candidates at their frozen locations. Other cards
+        // in a face-down pile (including cards held on a previous use) stay hidden.
+        var visible = new List<CardSnapshot>();
+        var valid = prompt.ValidCardIds.ToHashSet();
+        foreach (var (id, location) in source.CardIds.Zip(source.SourceLocations))
+        {
+            if (!valid.Contains(id) || location.Zone is not (CardZoneKind.Processing or CardZoneKind.PojunHold))
+                continue;
+            var card = _cardZonesOperations._cardZones.CardsAt(location).SingleOrDefault(item => item.Id == id);
+            if (card is null || location.Zone == CardZoneKind.PojunHold && !EquipmentCatalog.IsEquipment(card.Kind))
+                continue;
+            visible.Add(_coreSnapshotValueProjectionOperations.ToSnapshot(card));
+        }
+        return visible.ToArray();
     }
 }

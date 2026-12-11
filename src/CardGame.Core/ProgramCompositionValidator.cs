@@ -393,7 +393,7 @@ internal static class ProgramCompositionValidator
                         {
                             try
                             {
-                                CardSubsetSelector.ValidateDefinition(source.MaximumCount,
+                                CardSubsetSelector.ValidateProgramDefinition(source.MaximumCount,
                                     new(effect.MinimumCards, effect.MaximumCards, effect.MaximumRankSum,
                                         effect.OnePerSuit));
                             }

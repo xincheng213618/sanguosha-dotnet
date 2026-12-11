@@ -1,0 +1,52 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-pojun",
+      "revision": 1,
+      "minimumRulesVersion": 173,
+      "triggers": [
+        {
+          "id": "hold-slash-target-cards",
+          "window": "slashBeforeResponse",
+          "ownerRelation": "actor",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": true,
+          "priority": 0,
+          "effects": [
+            {
+              "op": "holdTargetCards",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment"],
+              "resultBind": "pojun-hold",
+              "minimumCards": 1
+            },
+            {
+              "op": "filterBoundCards", "target": "owner",
+              "sourceBind": "pojun-hold", "resultBind": "held-tricks", "categories": ["trick"]
+            },
+            {
+              "op": "filterBoundCards", "target": "owner",
+              "sourceBind": "pojun-hold", "resultBind": "held-equipment", "categories": ["equipment"]
+            },
+            {
+              "op": "selectCardSubset", "target": "owner",
+              "sourceBind": "held-equipment", "resultBind": "discard-one",
+              "minimumCards": 1, "maximumCards": 1, "maximumRankSum": 13,
+              "allowFewerWhenInsufficient": true, "aiOrder": "mostCardsThenRankSum"
+            },
+            {
+              "op": "moveBoundCards", "target": "owner",
+              "sourceBind": "discard-one", "destination": "discardPile", "awaitMovementTriggers": true
+            },
+            {
+              "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": [">", ["boundCount", "held-tricks"], 0] }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

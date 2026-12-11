@@ -37,7 +37,10 @@ internal sealed partial class CoreGameEngineCurrentCardEnhancementsRuntime
             faction.ActiveAttack = continued;
         if (_coreNativeCardContinuationCursorsOperations.ActiveBorrowedSword is { ActiveAttack: { } borrowedAttack } borrowed && CoreNativeDamageHandlesRuntime.SameAttackOwner(borrowedAttack, attack))
             borrowed.ActiveAttack = continued;
-        _coreNativeSlashUseOperations.BeginSlashTargetResolution(continued);
+        if (use.Action is null && attack.ProgramSkillCardUseFrameId is not null)
+            _coreNativeSlashUseOperations.BeginLegacySlashTargetResolution(continued);
+        else
+            _coreNativeSlashUseOperations.BeginSlashTargetResolution(continued);
         return true;
     }
 

@@ -14,6 +14,18 @@ internal static class CardSubsetSelectorChecks
         var pairs = CardSubsetSelector.Enumerate(cards, new(2, 2, 13));
         Require(pairs.Select(option => option.SelectionMask).SequenceEqual([3, 5, 6]),
             "Card-count constraints must exclude empty, single-card and three-card choices.");
+        var singles = CardSubsetSelector.ProgramOptions(cards, new(1, 1, 7)).ToArray();
+        Require(singles.Select(option => option.Key).SequenceEqual(["mask-1", "mask-2", "mask-4"]) &&
+            singles.Select(option => option.CardIds.Single()).SequenceEqual([7, 11, 20]),
+            "A single choice keeps the old prompt keys and observes the rank limit.");
+        var large = Enumerable.Range(1, 40).Select(id => new CardSubsetCandidate(id, 1, Suit.Club)).ToArray();
+        var wide = CardSubsetSelector.ProgramOptions(large, new(1, 1, 13)).ToArray();
+        Require(wide.Length == 40 && wide.Select(option => option.Key).Distinct().Count() == 40 &&
+            wide.Select(option => option.CardIds.Single()).SequenceEqual(Enumerable.Range(1, 40)),
+            "Single choices from HP-limited sources never wrap a bit mask or truncate the source.");
+        Throws<ArgumentOutOfRangeException>(() => CardSubsetSelector.ValidateProgramDefinition(9, new(1, 2, 13)));
+        Throws<ArgumentOutOfRangeException>(() => CardSubsetSelector.ValidateProgramDefinition(9, new(1, 1, 13, true)));
+        Throws<ArgumentException>(() => CardSubsetSelector.ProgramOptions([cards[0], cards[0]], new(1, 1, 13)).ToArray());
     }
 
     public static void OnePerSuitSelectsExactlyOneCardOfEachDistinctSuit()

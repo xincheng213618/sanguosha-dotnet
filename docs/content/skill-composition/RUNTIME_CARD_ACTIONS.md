@@ -80,6 +80,8 @@
 
 ## 本次用牌的响应规则
 
+`offerSameTypeDifferentNameOrExtraTarget` 可以声明 `forbidAddedTargetResponse`。默认关闭。开启时，正式目标窗口限于四种【杀】，旧式虚拟【杀】使用 `otherActualUseTargeted`。仅在追加目标成功后向本次用牌签发该座位的禁响应规则。原目标和交牌者不受影响。参见[一将成名界伏皇后](../../../src/Characters/fu-huang-hou/card-anniversary-jie/Skills/card-anniversary-jie-fu-huang-hou.rules.json)。
+
 `issueCurrentResponseRule` 在原 `CardUseCommitted`、`CardUseTargetsFinalized` 或 `SlashBeforeResponse` 窗口给真实用牌签发一行规则；不重新发动源技能、不模拟一个用牌帧。最低响应数按 max 合并，`forbid` 按 OR 合并。
 
 ```json

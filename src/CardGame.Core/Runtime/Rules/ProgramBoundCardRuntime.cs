@@ -237,6 +237,13 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             _payments.Cancel(frame, "此次获得的牌已全部离开原区域，剩余交牌结束。");
             return SkillProgramStepOutcome.AwaitChild;
         }
+        if (cards.Length == 0 && allowFewerWhenInsufficient && !onePerSuit && minimumCards == 1 && maximumCards == 1)
+        {
+            SetProgramCardSet(frame.Id, resultBind, [], SkillProgramCardSetVisibility.Private, [],
+                selectionActorSeat: source.SelectionActorSeat, isReadOnlySnapshot: source.IsReadOnlySnapshot,
+                sourceEntrySequences: [], observedJudgmentId: source.ObservedJudgmentId);
+            return SkillProgramStepOutcome.Continue;
+        }
 
         // 涉猎-style one-per-suit subsets must take exactly one card of every
         // distinct suit; the constraint leaves no room for partial takes.
@@ -258,16 +265,39 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             constraintMaximum = allowFewerWhenInsufficient ? Math.Min(maximumCards, cards.Length) : maximumCards;
         }
 
-        var options = CardSubsetSelector.Enumerate(cards.Select(card => new CardSubsetCandidate(card.Id, card.Rank, card.Suit)).ToArray(), new CardSubsetConstraint(constraintMinimum, constraintMaximum, maximumRankSum, onePerSuit));
-        if (options.Count == 0)
+        var constraint = new CardSubsetConstraint(constraintMinimum, constraintMaximum, maximumRankSum, onePerSuit);
+        var options = CardSubsetSelector.ProgramOptions(
+            cards.Select(card => new CardSubsetCandidate(card.Id, card.Rank, card.Suit)).ToArray(), constraint);
+        var byId = cards.ToDictionary(card => card.Id);
+        var choices = options.Select(option => new PromptChoice(
+            new ChoiceId($"program-subset.frame-{frameId}.{option.Key}"),
+            option.CardIds.Count == 0 ? "不选择牌。" :
+                $"选择 {string.Join("、", option.CardIds.Select(id => $"【{byId[id].DisplayName}】{byId[id].RankText}"))}（点数和 {option.RankSum}）。",
+            option.CardIds, [], new Dictionary<string, string>
+            {
+                ["program-action"] = "select-subset",
+                ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["source-bind"] = sourceBind, ["result-bind"] = resultBind,
+                ["rank-sum"] = option.RankSum.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["ai-order"] = aiOrder.ToString()
+            })).ToArray();
+        if (choices.Length == 0)
         {
             _payments.Cancel(frame, "选牌约束没有合法结果，技能结算已取消。");
             return SkillProgramStepOutcome.AwaitChild;
         }
 
-        var choices = options.Select(option => new PromptChoice(new ChoiceId($"program-subset.frame-{frameId}.mask-{option.SelectionMask}"), option.CardIds.Count == 0 ? "不选择牌。" : $"选择 {string.Join("、", option.CardIds.Select(cardId => cards.Single(card => card.Id == cardId)).Select(card => $"【{card.DisplayName}】{card.RankText}"))}（点数和 {option.RankSum}）。", option.CardIds, [], new Dictionary<string, string> { ["program-action"] = "select-subset", ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture), ["source-bind"] = sourceBind, ["result-bind"] = resultBind, ["rank-sum"] = option.RankSum.ToString(System.Globalization.CultureInfo.InvariantCulture), ["ai-order"] = aiOrder.ToString() })).ToArray();
         var presentation = _instructions.Skill(frame.SkillId);
-        _prompts.Set(new PendingDecision(DecisionKind.ProgramTrigger, ownerSeat, $"【{presentation.Name}】请选择符合约束的牌。", availableAtSourceOnly ? cards.Select(card => card.Id).ToArray() : source.CardIds, [], frame.WindowContext?.SourceSeat) { PromptId = _prompts.NextId(), IsPrivate = true, TargetSeat = ownerSeat, SkillPrompt = new SkillPromptPresentation(frame.SkillId, presentation.Name, $"{presentation.Name} · 选择牌", onePerSuit ? $"获得其中不同花色的牌各一张（共 {promptMaximum} 张），点数和不超过 {maximumRankSum}。" : $"选择 {promptMinimum} 至 {promptMaximum} 张牌，点数和不超过 {maximumRankSum}。"), Choices = Array.AsReadOnly(choices.ToArray()) }, _facts.IsHuman(ownerSeat));
+        var hint = onePerSuit ? $"获得其中不同花色的牌各一张（共 {promptMaximum} 张），点数和不超过 {maximumRankSum}。"
+            : constraint.IsSingleCard && maximumRankSum >= 13 ? "请选择一张牌。"
+            : $"选择 {promptMinimum} 至 {promptMaximum} 张牌，点数和不超过 {maximumRankSum}。";
+        _prompts.Set(new PendingDecision(DecisionKind.ProgramTrigger, ownerSeat, $"【{presentation.Name}】请选择符合约束的牌。",
+            availableAtSourceOnly ? cards.Select(card => card.Id).ToArray() : source.CardIds, [], frame.WindowContext?.SourceSeat)
+        {
+            PromptId = _prompts.NextId(), IsPrivate = true, TargetSeat = ownerSeat,
+            SkillPrompt = new SkillPromptPresentation(frame.SkillId, presentation.Name, $"{presentation.Name} · 选择牌", hint),
+            Choices = Array.AsReadOnly(choices)
+        }, _facts.IsHuman(ownerSeat));
         return SkillProgramStepOutcome.AwaitChoice;
     }
 

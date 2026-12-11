@@ -228,6 +228,14 @@ internal sealed partial class CoreNativeSlashUseRuntime
         BeginSlashTargetResolution(attack);
     }
 
+    internal void BeginLegacySlashTargetResolution(NativeOwners.CardAttackHandle attack)
+    {
+        if (!_coreSlashTargetPenaltyWindowsOperations.TryBeginSlashTargetPenalties(attack, legacy: true) &&
+            !_coreSlashTargetBenefitWindowsOperations.TryBeginSlashTargetBenefits(attack, legacy: true) &&
+            !_coreActualUseTargetProgramsOperations.TryBeginActualUseTargetPrograms(attack, ActualUseTargetReturnKind.LegacyVirtualSlash))
+            ContinueSlashAfterResponsePrograms(attack);
+    }
+
     internal void BeginSlashTargetResolution(NativeOwners.CardAttackHandle attack)
     {
         if (_characterSimaYiMouOperations.TryBeginMouSmPrivateWindow(attack, MouSmPrivateCall.TargetSlash))

@@ -69,8 +69,7 @@ internal sealed partial class CoreGameEngineFirstSlashDuelLegacyWindowsRuntime
                 var attack = _coreActiveNativeAttackQueriesOperations.ActiveCardAttack ?? throw new InvalidOperationException("The first-benefit legacy return lost its original Slash.");
                 if (attack.ResolutionId != w.ParentFrameId || attack.ProgramSkillCardUseFrameId != w.ProducerFrameId)
                     throw new InvalidOperationException("The first-benefit legacy return changed its actual producer.");
-                if (!_coreSlashTargetPenaltyWindowsOperations.TryBeginSlashTargetPenalties(attack, legacy: true) && !_coreSlashTargetBenefitWindowsOperations.TryBeginSlashTargetBenefits(attack, legacy: true) && !_coreActualUseTargetProgramsOperations.TryBeginActualUseTargetPrograms(attack, ActualUseTargetReturnKind.LegacyVirtualSlash))
-                    _coreNativeSlashUseOperations.ContinueSlashAfterResponsePrograms(attack);
+                _coreNativeSlashUseOperations.BeginLegacySlashTargetResolution(attack);
                 return;
             }
 

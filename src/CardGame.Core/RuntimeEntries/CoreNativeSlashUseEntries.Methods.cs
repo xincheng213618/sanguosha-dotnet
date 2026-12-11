@@ -6,6 +6,7 @@ internal sealed partial class CoreNativeSlashUseEntries
         _resolve().ResumeIssuedSlashDodge(useId, windowId, actionId, responderSeat, successfulDodges, wasBaguaOffered);
     internal void BeginNextFangtianHalberdTarget(NativeOwners.FangtianHalberdHandle pending) => _resolve().BeginNextFangtianHalberdTarget(pending);
     internal void BeginSlashTargetResolution(NativeOwners.CardAttackHandle attack) => _resolve().BeginSlashTargetResolution(attack);
+    internal void BeginLegacySlashTargetResolution(NativeOwners.CardAttackHandle attack) => _resolve().BeginLegacySlashTargetResolution(attack);
     internal void ContinueSlashAfterFinalizedTargets(NativeOwners.CardAttackHandle attack) => _resolve().ContinueSlashAfterFinalizedTargets(attack);
     internal void ContinueSlashAfterProgramTargetEffects(NativeOwners.CardAttackHandle attack) => _resolve().ContinueSlashAfterProgramTargetEffects(attack);
     internal void ContinueSlashAfterRedirectPrograms(NativeOwners.CardAttackHandle attack) => _resolve().ContinueSlashAfterRedirectPrograms(attack);

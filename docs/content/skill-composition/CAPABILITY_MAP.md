@@ -12,6 +12,8 @@
 
 | 规则 | 生产入口 | 当前消费者 |
 | --- | --- | --- |
+| 扣置后私选装备 | [扣置与归还](../../../src/CardGame.Core/EngineOwners/CoreGameEngineProgramHoldCardsRuntime.ProgramHoldCards.cs)、[单选与子集](../../../src/CardGame.Core/CardSubsetSelector.cs)、[私有视图](../../../src/CardGame.Core/EngineOwners/CoreGameEngineCardSubsetViewsRuntime.CardSubsetViews.cs) | [一将成名界徐盛](../../../src/Characters/xu-sheng/card-anniversary-jie/Skills/card-anniversary-jie-xu-sheng.rules.json) |
+| 交牌或追加目标并限制响应 | [同类别异牌名求援](../../../src/CardGame.Core/EngineOwners/CoreGameEngineSameTypeActualUseAidRuntime.SameTypeActualUseAid.cs)、[虚拟杀目标续接](contracts/USE_RESOLUTION.md) | [一将成名界伏皇后](../../../src/Characters/fu-huang-hou/card-anniversary-jie/Skills/card-anniversary-jie-fu-huang-hou.rules.json) |
 | 上一次实际用牌 | [实际用牌历史](../../../src/CardGame.Core/Session/ProgramEventHistoryIndex.CardUseFacts.cs)、[声明顺序与牌面](contracts/USE_RESOLUTION.md#actual-use-and-phase-history) | [郤正](../sources/card-xi-zheng.md) 比较共同目标，[一将成名界沮授](../sources/card-anniversary-jie-ju-shou.md) 比较花色和点数。 |
 | 实体与移动 | [AtomicCardMovementRuntime](../../../src/CardGame.Core/Runtime/Rules/AtomicCardMovementRuntime.cs)、[实际弃牌阶段查询](../../../src/CardGame.Core/Runtime/Rules/ActualDiscardRecoveryPhaseRuntime.cs) | [移动界固政](../../../src/Characters/zhang-zhao-zhang-hong/boundary-mobile/Runtime/CharacterZhangZhaoZhangHongBoundaryMobileRuntime.BoundaryZhangZhaoMobile.cs) 从原阶段取弃牌，并在归还子流程后确认余牌仍可领取。 |
 | 持续牌区 | [精确选牌后移动](../../../src/CardGame.Core/ProgramCardActionOperationDefinitions.cs)、[随机绑定区内实体](../../../src/CardGame.Core/Runtime/Rules/BindRandomOwnedZoneCards.cs) | 界钟会【权计】由实际回合角色选牌置入「权」。【排异】在原发动帧抽取样本，由实际移动提交费用。 [Card 界钟会](../sources/card-jie-zhong-hui.md) |

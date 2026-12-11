@@ -177,7 +177,7 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
                     : null,
                 RoundHoldCount = zones.CardsAt(CardLocation.RoundHold(player.Seat)).Count,
                 PojunHoldCount = pojunHold.Count,
-                PojunHoldCards = pojunHold.Count > 0
+                PojunHoldCards = canSeeHand && pojunHold.Count > 0
                     ? pojunHold.Select(snapshots.Snapshot).ToArray()
                     : null,
                 Markers = rules.AppendOriginalUseLightningMarker(player.Seat, rules.AppendMouGuoHuaiJingce(player.Seat, rules.AppendMouGanNingWei(player.Seat, rules.AppendMouHuaXiongWei(player.Seat, rules.AppendMouLixianProgressMarkers(player, canSeeGeneral, rules.AppendMoQuanyuPublicMarkers(player.Seat, rules.AppendOlMoRumoMarker(player.Seat, player.Markers.Count > 0 || player.Shanjia is { LossMarks: > 0 }

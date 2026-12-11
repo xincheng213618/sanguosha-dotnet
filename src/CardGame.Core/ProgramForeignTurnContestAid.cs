@@ -46,6 +46,12 @@ public sealed record SameTypeAidGiftPaidEvent(long ProgramFrameId, CardConversio
 public sealed record SameTypeAidTargetAddedEvent(long ProgramFrameId, CardConversionSource Source,
     SameTypeAidIdentity Use, int RecipientSeat) : IGameEvent;
 
+public sealed partial class SkillProgramEffect
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ForbidAddedTargetResponse { get; internal init; }
+}
+
 internal interface IForeignTurnContestAidProgramHost
 {
     SkillProgramStepOutcome ResolveForeignTurnPindian(ProgramSkillFrame frame, string resultBind);
@@ -74,7 +80,16 @@ internal sealed class OfferSameTypeDifferentNameOrExtraTargetDescriptor : Progra
     public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
         static (_, c) => c.PublicControlValue(10));
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader r) => ParseOwnerAlways(r);
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
+    {
+        r.AllowOnly("op", "target", "condition", "forbidAddedTargetResponse");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0, r.Condition())
+        {
+            ForbidAddedTargetResponse = r.Has("forbidAddedTargetResponse") && r.RequiredBool("forbidAddedTargetResponse")
+        };
+        RequireAlways(effect, r.Path);
+        return effect;
+    }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect e) =>
         [new RequireTriggerWindows([SkillProgramTriggerWindow.CardUseTargetsFinalized, SkillProgramTriggerWindow.OtherActualUseTargeted])];
 }
@@ -92,6 +107,12 @@ public sealed class OfferSameTypeDifferentNameOrExtraTargetHandler : ISkillProgr
 }
 internal static class ForeignTurnContestAidComposition
 {
+    internal static bool ForbidsAddedTargetResponse(SkillProgram? program, string bindingId,
+        SkillProgramTriggerWindow? window = null) =>
+        program is not null && ProgramInstructionResolver.Default.FindTrigger(program, bindingId) is
+            { Effects: [{ Op: SkillProgramEffectOp.OfferSameTypeDifferentNameOrExtraTarget, ForbidAddedTargetResponse: true }] } trigger &&
+        (window is null || trigger.Window == window);
+
     internal static void Validate(string path, IReadOnlyList<SkillProgramEffect> effects,
         SkillProgramTriggerWindow window, SkillProgramTriggerSubject? subject, bool optional,
         SkillProgramCardActionOwnerRelation? relation, IReadOnlyList<CardKind> kinds)
@@ -119,14 +140,17 @@ internal static class ForeignTurnContestAidComposition
                 result.SourceBind != contest.ResultBind)
                 throw new InvalidOperationException($"Invalid skill program at {path}: foreign turn contest requires the exact optional source-target/Pindian/result pipeline.");
         }
-        if (effects.Any(e => e.Op == SkillProgramEffectOp.OfferSameTypeDifferentNameOrExtraTarget) &&
-            (!optional || effects.Count != 1 || effects[0].Op != SkillProgramEffectOp.OfferSameTypeDifferentNameOrExtraTarget ||
-             window is not (SkillProgramTriggerWindow.CardUseTargetsFinalized or SkillProgramTriggerWindow.OtherActualUseTargeted) ||
-             window == SkillProgramTriggerWindow.OtherActualUseTargeted && subject != SkillProgramTriggerSubject.Owner ||
-             window == SkillProgramTriggerWindow.CardUseTargetsFinalized && (relation != SkillProgramCardActionOwnerRelation.Target ||
-                 !(kinds.Count == 7 && kinds.ToHashSet().SetEquals(new[] { CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash,
-                     CardKind.Duel, CardKind.FireAttack, CardKind.BarbarianAssault, CardKind.ArrowBarrage }) ||
-                   kinds.Count == 4 && kinds.ToHashSet().SetEquals(new[] { CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash, CardKind.ColdSlash })))))
+        if (!effects.Any(e => e.Op == SkillProgramEffectOp.OfferSameTypeDifferentNameOrExtraTarget)) return;
+        var slashOnly = kinds.Count == 4 && kinds.ToHashSet().SetEquals(
+            new[] { CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash, CardKind.ColdSlash });
+        var includesTricks = !effects[0].ForbidAddedTargetResponse && kinds.Count == 7 && kinds.ToHashSet().SetEquals(
+            new[] { CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash, CardKind.Duel,
+                CardKind.FireAttack, CardKind.BarbarianAssault, CardKind.ArrowBarrage });
+        if (!optional || effects.Count != 1 ||
+            window is not (SkillProgramTriggerWindow.CardUseTargetsFinalized or SkillProgramTriggerWindow.OtherActualUseTargeted) ||
+            window == SkillProgramTriggerWindow.OtherActualUseTargeted && subject != SkillProgramTriggerSubject.Owner ||
+            window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
+                (relation != SkillProgramCardActionOwnerRelation.Target || !slashOnly && !includesTricks))
             throw new InvalidOperationException($"Invalid skill program at {path}: actual-use aid requires one optional target instruction.");
     }
 }

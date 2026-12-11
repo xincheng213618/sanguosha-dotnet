@@ -1,0 +1,29 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-qiuyuan",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "finalized-slash-aid",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "target",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": true,
+          "effects": [
+            { "op": "offerSameTypeDifferentNameOrExtraTarget", "target": "owner", "forbidAddedTargetResponse": true }
+          ]
+        },
+        {
+          "id": "legacy-virtual-slash-aid",
+          "window": "otherActualUseTargeted",
+          "subject": "owner",
+          "optional": true,
+          "effects": [
+            { "op": "offerSameTypeDifferentNameOrExtraTarget", "target": "owner", "forbidAddedTargetResponse": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

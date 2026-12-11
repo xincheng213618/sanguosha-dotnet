@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:fu-huang-hou",
+  "skills": [
+    {
+      "registrationOrder": 924215,
+      "programBundle": "card-anniversary-jie-fu-huang-hou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-qiuyuan",
+        "name": "求援",
+        "description": "当你成为其他角色使用的【杀】的目标时，你可以选择一名使用者和所有目标以外的角色。其可以交给你一张【杀】以外的基本牌，否则其也成为此【杀】的目标且不能响应此【杀】。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924216,
+      "pools": { "current": 924216 },
+      "definition": {
+        "id": "card:anniversary-jie-fu-huang-hou",
+        "name": "界伏皇后·一将成名",
+        "portraitKey": "boundary_fu_huang_hou",
+        "skillId": "boundary:zhuikong-current",
+        "additionalSkillIds": ["card:anniversary-jie-qiuyuan"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:fu-huang-hou",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

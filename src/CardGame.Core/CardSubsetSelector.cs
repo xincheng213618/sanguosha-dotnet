@@ -4,7 +4,10 @@ namespace CardGame.Core;
 public readonly record struct CardSubsetCandidate(int CardId, int Rank, Suit Suit);
 
 public sealed record CardSubsetConstraint(
-    int MinimumCards, int MaximumCards, int MaximumRankSum, bool AtMostOnePerSuit = false);
+    int MinimumCards, int MaximumCards, int MaximumRankSum, bool AtMostOnePerSuit = false)
+{
+    internal bool IsSingleCard => MinimumCards == 1 && MaximumCards == 1 && !AtMostOnePerSuit;
+}
 
 /// <summary>The mask identifies a choice in the frozen, ordered candidate list.</summary>
 public sealed record CardSubsetOption(int SelectionMask, IReadOnlyList<int> CardIds, int RankSum);
@@ -19,11 +22,40 @@ public static class CardSubsetSelector
     public const int MaximumCandidateCount = 8;
     public const int MaximumOptionCount = 1 << MaximumCandidateCount;
 
-    /// <summary>Also used at content load time, before any cards are revealed.</summary>
-    public static void ValidateDefinition(int maximumSourceCount, CardSubsetConstraint constraint)
+    // Program single choices use a linear scan, so their source need not fit the mask budget.
+    internal static void ValidateProgramDefinition(int maximumSourceCount, CardSubsetConstraint constraint) =>
+        ValidateDefinition(maximumSourceCount, constraint, enumerateMasks: !constraint.IsSingleCard);
+
+    internal static IEnumerable<(string Key, IReadOnlyList<int> CardIds, int RankSum)> ProgramOptions(
+        IReadOnlyList<CardSubsetCandidate> candidates, CardSubsetConstraint constraint)
+    {
+        if (!constraint.IsSingleCard)
+        {
+            foreach (var option in Enumerate(candidates, constraint))
+                yield return ($"mask-{option.SelectionMask}", option.CardIds, option.RankSum);
+            yield break;
+        }
+
+        ValidateProgramDefinition(candidates.Count, constraint);
+        var source = FreezeCandidates(candidates);
+        for (var index = 0; index < source.Length; index++)
+        {
+            var card = source[index];
+            if (card.Rank > constraint.MaximumRankSum) continue;
+            // Preserve existing command records for small sets. A large set needs no bit mask.
+            var key = source.Length <= MaximumCandidateCount ? $"mask-{1 << index}" : $"single-{index}";
+            yield return (key, [card.CardId], card.Rank);
+        }
+    }
+
+    public static void ValidateDefinition(int maximumSourceCount, CardSubsetConstraint constraint) =>
+        ValidateDefinition(maximumSourceCount, constraint, enumerateMasks: true);
+
+    private static void ValidateDefinition(int maximumSourceCount, CardSubsetConstraint constraint, bool enumerateMasks)
     {
         ArgumentNullException.ThrowIfNull(constraint);
-        if (maximumSourceCount is < 0 or > MaximumCandidateCount)
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumSourceCount);
+        if (enumerateMasks && maximumSourceCount > MaximumCandidateCount)
             throw new ArgumentOutOfRangeException(nameof(maximumSourceCount), maximumSourceCount,
                 $"Enumerated subset selection supports at most {MaximumCandidateCount} candidates.");
         if (constraint.MinimumCards < 0 || constraint.MaximumCards < constraint.MinimumCards)
@@ -32,18 +64,23 @@ public static class CardSubsetSelector
             throw new ArgumentException("The maximum rank sum must be non-negative.", nameof(constraint));
     }
 
+    private static CardSubsetCandidate[] FreezeCandidates(IReadOnlyList<CardSubsetCandidate> candidates)
+    {
+        var source = candidates.ToArray();
+        if (source.Select(card => card.CardId).Distinct().Count() != source.Length)
+            throw new ArgumentException("Physical card identities must be unique.", nameof(candidates));
+        if (source.Any(card => card.Rank is < 1 or > 13))
+            throw new ArgumentException("Card ranks must be between 1 and 13.", nameof(candidates));
+        return source;
+    }
+
     public static IReadOnlyList<CardSubsetOption> Enumerate(
         IReadOnlyList<CardSubsetCandidate> candidates,
         CardSubsetConstraint constraint)
     {
         ArgumentNullException.ThrowIfNull(candidates);
         ValidateDefinition(candidates.Count, constraint);
-        var source = candidates.ToArray();
-        if (source.Select(card => card.CardId).Distinct().Count() != source.Length)
-            throw new ArgumentException("Physical card identities must be unique.", nameof(candidates));
-        if (source.Any(card => card.Rank is < 1 or > 13))
-            throw new ArgumentException("Card ranks must be between 1 and 13.", nameof(candidates));
-
+        var source = FreezeCandidates(candidates);
         var options = new List<CardSubsetOption>();
         for (var mask = 0; mask < 1 << source.Length; mask++)
         {
