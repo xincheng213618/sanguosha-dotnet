@@ -12,9 +12,10 @@ internal static class CardLuoTongDamageChecks
     public static void MatchingDamageReversalsAndActualTurnResetReplayCold()
     {
         var standard = StandardContentRegistry.CreateWithClassicGenerals();
-        Require(standard.Generals[LuoTong] is { CharacterId: "character:luo-tong", SkillId: Skill, BaseHp: 4 } &&
+        Require(standard.Generals[LuoTong] is { CharacterId: "character:luo-tong", SkillId: Skill, BaseHp: 3 } &&
+            standard.Generals[LuoTong].SkillIds.SequenceEqual([Skill, "card:renzheng"]) &&
             standard.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(LuoTong),
-            "Luo Tong and Jin Jian are registered in the normal eight-seat classic roster.");
+            "The three-HP Luo Tong and both skills are registered in the normal eight-seat classic roster.");
 
         var stock = Enumerable.Range(0, 28)
             .Select(index => new ContentDeckPhysicalCard("standard:dodge", Suit.Club, index % 13 + 1)).ToArray();

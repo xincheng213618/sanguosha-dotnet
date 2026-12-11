@@ -422,6 +422,7 @@ public enum ProgramLifecycleContinuation
     MouGuoHuaiActualStart = 32000,
     ResumeHellAppearance = 40110,
     ResumeNativeDrawAttempt = 27570,
+    ResumeMitigatedDamageEnding = 923440,
     CompleteRoundEndingBoundary = 27545,
     ResumeActualPhaseEnd = 27269,
     ResumeAfterDeferredPrivateOffers = 7700,

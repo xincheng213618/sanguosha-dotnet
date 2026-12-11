@@ -20,6 +20,9 @@ internal sealed partial class CoreNativeAttackCompletionRuntime
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageTransferCardsDrawnEvent(attack.ResolutionId, transferFollowup.SkillId, transferFollowup.OwnerSeat, transferFollowup.TargetSeat, drawCount));
         }
 
+        if (_damageMitigatedEnding.TryBegin(attack))
+            return;
+
         if (!attack.IsProgramJudgmentDamage && _coreNativeCardContinuationCursorsOperations.ActiveGroupCard is { Effect: GroupCardEffect.ResponseAttack } group && CoreNativeDamageHandlesRuntime.SameAttackOwner(group.CurrentAttack, attack))
         {
             _characterLuXunWumiaoOperations.RetireWuXiongmuCardDamageCompleted(attack);

@@ -510,6 +510,15 @@ public sealed partial record AttackAttemptState(
     int? TransferTargetSeat = null,
     bool TransferDrawLostHp = false)
 {
+    // A chained recipient starts fresh. A later increase cannot erase an executed reduction.
+    [JsonIgnore]
+    internal bool DamageSegmentWasApplied { get; init; }
+    [JsonIgnore]
+    internal bool DamageWasReduced { get; init; }
+    [JsonIgnore]
+    internal bool DamageWasPrevented { get; init; }
+    [JsonIgnore]
+    internal bool DamageEndingDispatched { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ColdDamageReplacementAttempted { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -541,6 +550,14 @@ public sealed record FactionRecoveryDebtReturn(long DyingFrameId, long DyingPare
 
 public sealed partial record CardAttackState
 {
+    [JsonIgnore]
+    internal bool DamageSegmentWasApplied { get; init; }
+    [JsonIgnore]
+    internal bool DamageWasReduced { get; init; }
+    [JsonIgnore]
+    internal bool DamageWasPrevented { get; init; }
+    [JsonIgnore]
+    internal bool DamageEndingDispatched { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ColdDamageReplacementAttempted { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

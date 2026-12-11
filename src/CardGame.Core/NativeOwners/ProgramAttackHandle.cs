@@ -22,6 +22,10 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
     public DamageNature? DamageNatureOverride => State.Nature;
     public bool IsChainPropagation => State.IsChainPropagation;
     public bool DamageWasApplied => State.DamageWasApplied;
+    public bool DamageSegmentWasApplied => State.DamageSegmentWasApplied;
+    public bool DamageWasReduced => State.DamageWasReduced;
+    public bool DamageWasPrevented => State.DamageWasPrevented;
+    public bool DamageEndingDispatched => State.DamageEndingDispatched;
     public bool BeforeDamageProgramsResolved => State.BeforeDamageProgramsResolved;
     public bool DamageRedirected => State.DamageRedirected;
     public int SourceToTargetDistanceAtDamage => State.SourceToTargetDistanceAtDamage;
@@ -41,11 +45,13 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
     {
         if (state.DamageAmountFinalized)
             throw new InvalidOperationException("The attack damage amount is already final.");
-        var amount = Math.Max(0, checked(state.DamageAmount + bonus));
+        var uncapped = Math.Max(0, checked(state.DamageAmount + bonus));
+        var final = maximum is { } cap ? Math.Min(uncapped, cap) : uncapped;
         return state with
         {
-            DamageAmount = maximum is { } cap ? Math.Min(amount, cap) : amount,
-            DamageAmountFinalized = true
+            DamageAmount = final,
+            DamageAmountFinalized = true,
+            DamageWasReduced = state.DamageWasReduced || uncapped < state.DamageAmount || final < uncapped
         };
     });
     public void ReduceFinalizedDamageAmount(int amount) => Update(state =>
@@ -54,7 +60,8 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
             throw new InvalidOperationException("Damage reduction requires a positive part of the frozen amount.");
         return state with
         {
-            DamageAmount = state.DamageAmount - amount
+            DamageAmount = state.DamageAmount - amount,
+            DamageWasReduced = true
         };
     });
     public void IncreaseFinalizedDamageAmount(int amount) => Update(state =>
@@ -67,7 +74,10 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
         };
     });
     public void MarkBeforeDamageProgramsResolved() => Update(state => state with { BeforeDamageProgramsResolved = true });
-    public void MarkDamageApplied() => Update(state => state with { DamageWasApplied = true });
+    public void MarkDamageApplied() => Update(state => state with { DamageWasApplied = true, DamageSegmentWasApplied = true });
+    public void MarkDamageReduced() => Update(state => state with { DamageWasReduced = true });
+    public void MarkDamagePrevented() => Update(state => state with { DamageWasPrevented = true });
+    public void MarkDamageEndingDispatched() => Update(state => state with { DamageEndingDispatched = true });
     public void CaptureDamageDistance(int distance) => Update(state => state with { SourceToTargetDistanceAtDamage = distance });
     public void MarkDyingResolvedForDamage(long damageFrameId) => Update(state => state with { ResolvedDyingDamageFrameId = damageFrameId });
     public bool HasResolvedDyingForDamage(long damageFrameId) => State.ResolvedDyingDamageFrameId == damageFrameId;
@@ -119,7 +129,15 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
             var next = targets[cursor++];
             if (!isAlive(next))
                 continue;
-            Update(current => current with { TargetSeat = next, ChainedTargetIndex = cursor, IsChainPropagation = true, SourceLess = sourceLess, DamageAmountFinalized = resetDamageForTargetModifiers ? false : current.DamageAmountFinalized });
+            Update(current => current with
+            {
+                TargetSeat = next, ChainedTargetIndex = cursor, IsChainPropagation = true, SourceLess = sourceLess,
+                DamageAmountFinalized = !resetDamageForTargetModifiers && current.DamageAmountFinalized,
+                DamageSegmentWasApplied = false,
+                DamageWasReduced = false,
+                DamageWasPrevented = false,
+                DamageEndingDispatched = false
+            });
             getCoreGameEngineRecipientScopedDamageRuntime().Value.RestoreRecipientScopedDamageBase(this, fromSeat);
             return true;
         }

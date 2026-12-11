@@ -12,6 +12,18 @@
         "name": "进谏",
         "description": "对其他角色造成伤害前，你可将伤害增加1点，本回合下一次对其他角色造成的伤害便减少1点。你即将受到伤害时，也可将伤害减少1点，本回合下一次受到的伤害便增加1点。两种变化各自计算，须在技能有效时结算。"
       }
+    },
+    {
+      "registrationOrder": 920502,
+      "programBundle": "card-luo-tong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:renzheng",
+        "name": "仁政",
+        "description": "锁定技，每次伤害结算结束后，若这次伤害曾被减少或防止，你摸两张牌。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
     }
   ],
   "generals": [
@@ -23,8 +35,9 @@
         "name": "骆统",
         "portraitKey": "card-luo-tong",
         "skillId": "card:jinjian",
+        "additionalSkillIds": ["card:renzheng"],
         "factionId": "wu",
-        "baseHp": 4,
+        "baseHp": 3,
         "gender": "Male",
         "characterId": "character:luo-tong",
         "variantId": "jinjian",

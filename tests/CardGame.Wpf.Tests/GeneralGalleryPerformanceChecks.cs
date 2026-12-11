@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CardGame.Content.Standard;
+using CardGame.Core;
 using CardGame.Wpf.Controls;
 using CardGame.Wpf.Persistence;
 using CardGame.Wpf.ViewModels;
@@ -489,6 +490,15 @@ internal static class GeneralGalleryPerformanceChecks
                 xiZheng.Skills.Select(skill => skill.Name).SequenceEqual(["耽意", "文灿"]) &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(xiZheng.GeneralId),
                 "Xi Zheng's SP roster entry exposes both 2024 skills and is selectable in classic identity.");
+
+            model.GeneralGallerySearchText = "骆统";
+            var luoTong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:luo-tong");
+            Program.Assert(luoTong.IsPlayable && luoTong.SeriesId == "sp" && luoTong.HealthImages.Count == 3 &&
+                content.Generals[luoTong.GeneralId].SkillIds.SequenceEqual(["card:jinjian", "card:renzheng"]) &&
+                content.Skills["card:renzheng"].Tags.HasFlag(SkillTag.Locked) &&
+                luoTong.Skills.Select(skill => skill.Name).SequenceEqual(["进谏", "仁政"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(luoTong.GeneralId),
+                "Luo Tong's SP roster entry exposes both classic skills and the three-HP profile.");
 
             timer.Restart();
             model.GeneralGallerySearchText = firstEntry.Name;

@@ -33,8 +33,9 @@ internal static class ProgramDamageHookChecks
         first.Trace.Clear();
         try { _ = first.Hooks.AddAmounts(attack, new[] { int.MaxValue, 1 }.Sum()); throw new Exception("Expected checked fact sum."); }
         catch (OverflowException) { Need(first.Trace.Count == 0 && attack.Issued == 1, "Checked fact Sum fails before native providers can issue receipts."); }
-        Need(second.Hooks.AddAmounts(new Attack(), 4) == 4 && second.Trace.SequenceEqual(["amount:first", "amount:last"]),
-            "Shared metadata binds each engine independently.");
+        Need(second.Hooks.AddAmounts(new Attack(), 4, out var reduced) == 4 && reduced &&
+            second.Trace.SequenceEqual(["amount:first", "amount:last"]),
+            "Shared metadata binds each engine independently and remembers a reduction even with an unchanged total.");
         Need(first.Bound.Count(name => name == "FirstAmount") == 1, "Repeated damage attempts reuse match-bound delegates.");
 
         first.Trace.Clear();

@@ -178,6 +178,7 @@ internal sealed partial class CoreNativeIceSwordRuntime
         _coreNativeCardContinuationCursorsOperations.ActiveIceSword = null;
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         _coreNativeCardUseFramesOperations.SetCardUseStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
+        attack.MarkDamagePrevented();
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new IceSwordResolvedEvent(attack.ResolutionId, source.Seat, target.Seat, Used: true, pending.PreventedDamageAmount, Array.AsReadOnly(pending.DiscardedCardIds.ToArray())));
         _coreMatchLogOperations.AddLog("DamagePrevented", $"{(source.Name)} 的【寒冰剑】防止了对 {(target.Name)} 的 {(pending.PreventedDamageAmount)} 点伤害，并依次弃置其 {(pending.DiscardedCardIds.Count)} 张牌。", source.Seat, target.Seat);
         _coreNativeAttackCompletionOperations.CompleteAttack(attack);

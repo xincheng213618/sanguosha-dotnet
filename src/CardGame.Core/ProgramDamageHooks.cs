@@ -98,12 +98,19 @@ internal sealed class ProgramDamageHooks(ProgramDamageHookCatalog catalog, Func<
         return initial;
     }
 
-    internal int AddAmounts<TAttack>(TAttack attack, int initial)
+    internal int AddAmounts<TAttack>(TAttack attack, int initial) => AddAmounts(attack, initial, out _);
+
+    internal int AddAmounts<TAttack>(TAttack attack, int initial, out bool reduced)
     {
         // Enumerable.Sum remains at the caller and retains its checked sum.
         // The old subsequent + expression was left-associative and unchecked.
+        reduced = false;
         foreach (var provider in AdditiveHandlers<TAttack>())
-            initial = unchecked(initial + provider(attack));
+        {
+            var adjustment = provider(attack);
+            reduced |= adjustment < 0;
+            initial = unchecked(initial + adjustment);
+        }
         return initial;
     }
 

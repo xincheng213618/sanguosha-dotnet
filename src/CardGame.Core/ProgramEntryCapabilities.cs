@@ -92,7 +92,8 @@ internal static class ProgramEntryCapabilities
         SkillProgramTriggerWindow.JudgmentBeforeResult or
         SkillProgramTriggerWindow.ActualSlashTargetBenefit or
         SkillProgramTriggerWindow.ActualSlashTargetPenalty or
-        SkillProgramTriggerWindow.SlashDodgeCancelledBenefit;
+        SkillProgramTriggerWindow.SlashDodgeCancelledBenefit or
+        SkillProgramTriggerWindow.DamageMitigatedEnding;
 
     internal static ProgramContextCapability For(SkillProgramTriggerWindow? window)
     {

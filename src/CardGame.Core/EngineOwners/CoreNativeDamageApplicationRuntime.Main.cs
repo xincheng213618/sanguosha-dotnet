@@ -42,16 +42,25 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
         var nature = _coreNativeCardClassificationsOperations.GetDamageNature(attack);
         var amount = _coreNativeDamagePoliciesOperations.FinalizeAttackDamageAmount(attack);
         if (amount <= 0)
+        {
+            if (attack.DamageWasReduced)
+                attack.MarkDamagePrevented();
             return false;
+        }
         if (nature != DamageNature.Thunder && target.Markers.GetValueOrDefault(PlayerMarkerKind.Mist) > 0)
         {
+            attack.MarkDamagePrevented();
             _coreMatchLogOperations.AddLog("DamagePrevented", $"{(target.Name)} 的大雾防止了伤害。", attack.SourceSeat, target.Seat);
             return false;
         }
 
         var beforeWindow = _coreProgramDamageHooksOperations.DamageHooks.Intercept(ProgramDamagePhase.BeforeProgramWindow, attack, amount, nature);
         if (beforeWindow != ProgramDamageInterception.Continue)
+        {
+            if (beforeWindow == ProgramDamageInterception.Prevented)
+                attack.MarkDamagePrevented();
             return beforeWindow == ProgramDamageInterception.Paused;
+        }
         if (_coreDamagePreventionProgramsOperations.TryBeginBeforeDamageProgramWindowForAttack(attack, amount, nature))
         {
             return true;
@@ -73,7 +82,11 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
             return true;
         var afterEquipment = _coreProgramDamageHooksOperations.DamageHooks.Intercept(ProgramDamagePhase.AfterEquipmentChoices, attack, amount, nature);
         if (afterEquipment != ProgramDamageInterception.Continue)
+        {
+            if (afterEquipment == ProgramDamageInterception.Prevented)
+                attack.MarkDamagePrevented();
             return afterEquipment == ProgramDamageInterception.Paused;
+        }
         amount = attack.DamageAmount;
         if (_characterDaQiaoXiaoQiaoHappyGodOperations.TryBeginHappyQiaoDamageChoice(attack))
             return true;

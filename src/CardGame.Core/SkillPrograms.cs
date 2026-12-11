@@ -1985,7 +1985,8 @@ public enum SkillProgramTriggerWindow
     NativeDrawStarting = 27570,
     PindianBeforeReveal = 28132,
     PindianResultDetermined = 28133,
-    DuelResponseFailed = 39950
+    DuelResponseFailed = 39950,
+    DamageMitigatedEnding = 923440
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
 public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033 }
@@ -5714,6 +5715,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             SkillProgramTriggerWindow.BeforeDamageApplied or
             SkillProgramTriggerWindow.DamageAppliedBeforeDying or
             SkillProgramTriggerWindow.AfterDamageApplied or
+            SkillProgramTriggerWindow.DamageMitigatedEnding or
             SkillProgramTriggerWindow.PlayEnding or
             SkillProgramTriggerWindow.DiscardPhaseStarting or
             SkillProgramTriggerWindow.DiscardPhaseEnded or
@@ -5729,6 +5731,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             SkillProgramTriggerWindow.AfterNormalDraw or SkillProgramTriggerWindow.DrawPhaseEnded or SkillProgramTriggerWindow.DrawPhaseSkipped or
             SkillProgramTriggerWindow.DyingResponse or SkillProgramTriggerWindow.DyingEntering or
             SkillProgramTriggerWindow.BeforeDamageApplied or
+            SkillProgramTriggerWindow.DamageMitigatedEnding or
             SkillProgramTriggerWindow.PlayEnding or
             SkillProgramTriggerWindow.DiscardPhaseStarting or
             SkillProgramTriggerWindow.DiscardPhaseEnded or
@@ -5784,6 +5787,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 node.TryGetProperty("judgmentSource", out _))
                 Fail(path, "lifecycle trigger windows accept subject, ordering, usage and effects only");
             subject = EnumValue<SkillProgramTriggerSubject>(node, "subject", path);
+            if (window == SkillProgramTriggerWindow.DamageMitigatedEnding && subject != SkillProgramTriggerSubject.Any)
+                Fail(path + ".subject", "the mitigated damage ending observes any damage source and target");
             if (supportsDamageSourceConversion && subject == SkillProgramTriggerSubject.Source)
             {
                 sourceSkillId = Identifier(node, "sourceSkillId", path);
@@ -5803,6 +5808,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             {
                 if (subject != SkillProgramTriggerSubject.Owner &&
                     !(window == SkillProgramTriggerWindow.HappyGuardRemoved && subject == SkillProgramTriggerSubject.Any) &&
+                    !(window == SkillProgramTriggerWindow.DamageMitigatedEnding && subject == SkillProgramTriggerSubject.Any) &&
                     !((isYuandiMovement || isGuYinMovement) && subject == SkillProgramTriggerSubject.Any) &&
                     !(window == SkillProgramTriggerWindow.DyingEntering && subject == SkillProgramTriggerSubject.Any) &&
                     !(window == SkillProgramTriggerWindow.DyingExited && subject == SkillProgramTriggerSubject.Any &&

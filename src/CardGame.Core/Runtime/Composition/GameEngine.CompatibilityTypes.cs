@@ -48,6 +48,10 @@ internal interface IDamageAttempt
         DamageNature? DamageNatureOverride { get; }
         bool IsChainPropagation { get; }
         bool DamageWasApplied { get; }
+        bool DamageSegmentWasApplied { get; }
+        bool DamageWasReduced { get; }
+        bool DamageWasPrevented { get; }
+        bool DamageEndingDispatched { get; }
         bool BeforeDamageProgramsResolved { get; }
         bool DamageRedirected { get; }
         bool PendingRedBladeDamageBonus { get; set; }
@@ -58,6 +62,9 @@ internal interface IDamageAttempt
         void IncreaseFinalizedDamageAmount(int amount);
         void MarkBeforeDamageProgramsResolved();
         void MarkDamageApplied();
+        void MarkDamageReduced();
+        void MarkDamagePrevented();
+        void MarkDamageEndingDispatched();
         void CaptureDamageDistance(int distance);
         void MarkDyingResolvedForDamage(long damageFrameId);
         bool HasResolvedDyingForDamage(long damageFrameId);

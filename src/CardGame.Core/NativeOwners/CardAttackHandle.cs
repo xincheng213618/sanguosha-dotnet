@@ -62,7 +62,11 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
     public bool CixiongDoubleSwordsResolved { get => State.CixiongDoubleSwordsResolved; private set => Update(state => state with { CixiongDoubleSwordsResolved = value }); }
     public bool IceSwordAttempted { get => State.IceSwordAttempted; private set => Update(state => state with { IceSwordAttempted = value }); }
     public bool QilinBowAttempted { get => State.QilinBowAttempted; private set => Update(state => state with { QilinBowAttempted = value }); }
-    public bool DamageWasApplied { get => State.DamageWasApplied; private set => Update(state => state with { DamageWasApplied = value }); }
+    public bool DamageWasApplied => State.DamageWasApplied;
+    public bool DamageSegmentWasApplied => State.DamageSegmentWasApplied;
+    public bool DamageWasReduced => State.DamageWasReduced;
+    public bool DamageWasPrevented => State.DamageWasPrevented;
+    public bool DamageEndingDispatched => State.DamageEndingDispatched;
     public int SourceToTargetDistanceAtDamage { get => State.SourceToTargetDistanceAtDamage; private set => Update(state => state with { SourceToTargetDistanceAtDamage = value }); }
     private long? ResolvedDyingDamageFrameId { get => State.ResolvedDyingDamageFrameId; set => Update(state => state with { ResolvedDyingDamageFrameId = value }); }
     public bool CardUseCausedDamage { get => getCoreGameEngineCardAttackStateRuntime().GetCardUseCausedDamage(ResolutionId); private set => getCoreGameEngineCardAttackStateRuntime().SetCardUseCausedDamage(ResolutionId, value); }
@@ -120,10 +124,17 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
     {
         if (!DamageAmountFinalized || amount <= 0 || amount > DamageAmount)
             throw new InvalidOperationException("Damage reduction requires a positive part of the frozen amount.");
-        DamageAmount -= amount;
+        Update(state => state with
+        {
+            DamageAmount = state.DamageAmount - amount,
+            DamageWasReduced = true
+        });
     }
 
-    public void MarkDamageApplied() => DamageWasApplied = true;
+    public void MarkDamageApplied() => Update(state => state with { DamageWasApplied = true, DamageSegmentWasApplied = true });
+    public void MarkDamageReduced() => Update(state => state with { DamageWasReduced = true });
+    public void MarkDamagePrevented() => Update(state => state with { DamageWasPrevented = true });
+    public void MarkDamageEndingDispatched() => Update(state => state with { DamageEndingDispatched = true });
     public void IncreaseFinalizedDamageAmount(int amount)
     {
         if (!DamageAmountFinalized || DamageWasApplied || amount <= 0)
@@ -158,13 +169,17 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
             throw new InvalidOperationException("The attack damage amount is already final.");
         }
 
-        DamageAmount = Math.Max(0, checked(DamageAmount + bonus));
-        if (maximum is { } cap)
+        Update(state =>
         {
-            DamageAmount = Math.Min(DamageAmount, cap);
-        }
-
-        DamageAmountFinalized = true;
+            var uncapped = Math.Max(0, checked(state.DamageAmount + bonus));
+            var final = maximum is { } cap ? Math.Min(uncapped, cap) : uncapped;
+            return state with
+            {
+                DamageAmount = final,
+                DamageAmountFinalized = true,
+                DamageWasReduced = state.DamageWasReduced || uncapped < state.DamageAmount || final < uncapped
+            };
+        });
     }
 
     public void MarkFactionDefenseAttempted()
@@ -251,13 +266,17 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
                 continue;
             }
 
-            TargetSeat = nextSeat;
-            IsChainPropagation = true;
-            IsSourceLess = sourceLess;
-            if (resetDamageForTargetModifiers)
+            Update(state => state with
             {
-                DamageAmountFinalized = false;
-            }
+                TargetSeat = nextSeat,
+                IsChainPropagation = true,
+                IsSourceLess = sourceLess,
+                DamageAmountFinalized = !resetDamageForTargetModifiers && state.DamageAmountFinalized,
+                DamageSegmentWasApplied = false,
+                DamageWasReduced = false,
+                DamageWasPrevented = false,
+                DamageEndingDispatched = false
+            });
 
             getCoreGameEngineRecipientScopedDamageRuntime().Value.RestoreRecipientScopedDamageBase(this, fromSeat);
             return true;

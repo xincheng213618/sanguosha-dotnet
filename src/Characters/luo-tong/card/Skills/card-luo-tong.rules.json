@@ -67,6 +67,21 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:renzheng",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "renzheng-mitigated-damage",
+          "window": "damageMitigatedEnding",
+          "subject": "any",
+          "optional": false,
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
     }
   ]
 }

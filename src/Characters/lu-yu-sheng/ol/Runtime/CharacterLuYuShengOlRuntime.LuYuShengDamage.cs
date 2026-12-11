@@ -47,7 +47,8 @@ internal sealed partial class CharacterLuYuShengOlRuntime
         var receipt = new LuYuShengDamageReceipt(w.Id, attack.ResolutionId, r.Payer, r.ChainCursor, inherited, after);
         if (apply)
         {
-            SetLuYuShengDamageAmount(attack, after);
+            if (after < w.Amount)
+                attack.ReduceFinalizedDamageAmount(w.Amount - after);
             _coreRuntimeOperations.ReplaceRuntimeFrame(w.Id, w with { Amount = after, Prevented = after == 0 });
             SetLuYuShengDamageState(attack.ResolutionId, receipt);
         }

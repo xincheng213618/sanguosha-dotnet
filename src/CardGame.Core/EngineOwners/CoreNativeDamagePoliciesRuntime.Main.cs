@@ -18,7 +18,8 @@ internal sealed partial class CoreNativeDamagePoliciesRuntime
         var baseAmount = attack.DamageAmount + conversionBonus + (_coreNativeCardClassificationsOperations.GetDamageNature(attack) == DamageNature.Fire ? _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].Markers.GetValueOrDefault(PlayerMarkerKind.Gale) : 0);
         var turnDamageModifiers = attack.EffectiveCardKind is { } effectiveKind ? _turnCardUseEffectsOperations._turnCardUseEffects.GetDamageModifiers(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, attack.SourceSeat, attack.CardUserSeat, effectiveKind, attack.IsChainPropagation) : [];
         var programDamageModifiers = _coreProgramDamageHooksOperations.DamageHooks.AppendModifiers(attack, turnDamageModifiers.Select(modifier => (modifier.Source, modifier.Amount))).ToArray();
-        var programDamageBonus = _coreProgramDamageHooksOperations.DamageHooks.AddAmounts(attack, programDamageModifiers.Sum(modifier => modifier.Amount));
+        var programDamageBonus = _coreProgramDamageHooksOperations.DamageHooks.AddAmounts(attack,
+            programDamageModifiers.Sum(modifier => modifier.Amount), out var additiveReduction);
         var receivesGudingBladeBonus = _coreNativeDamageHandlesOperations.Value.UsesFormalGudingBlade && !attack.IsChainPropagation && attack.CardUserSeat == attack.SourceSeat && attack.EffectiveCardKind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash && _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat]).Count == 0 && _coreAdvancedWeaponsOperations.HasWeaponAbility(_coreMatchParticipantsPlayersAccess._players[attack.SourceSeat], CardKind.GudingBlade);
         var receivesYingboBonus = _characterLuMengMouOperations.IsYingboRepeated(attack.ResolutionId);
         var receivesTengjiaBonus = _coreNativeDamageHandlesOperations.Value.UsesFormalTengjia && _coreNativeCardClassificationsOperations.GetDamageNature(attack) == DamageNature.Fire && _coreNativeEquipmentAndFactionQueriesOperations.HasTengjia(_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat]) && (attack.IsChainPropagation || !attack.IgnoresArmor);
@@ -27,10 +28,15 @@ internal sealed partial class CoreNativeDamagePoliciesRuntime
         var damageBonus = programDamageBonus + conversionBonus + (_coreNativeCardClassificationsOperations.GetDamageNature(attack) == DamageNature.Fire ? _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat].Markers.GetValueOrDefault(PlayerMarkerKind.Gale) : 0) + (receivesGudingBladeBonus ? 1 : 0) + (receivesYingboBonus ? 1 : 0) + (receivesTengjiaBonus ? 1 : 0);
         var damageBeforeZhuiLie = checked(attack.DamageAmount + damageBonus);
         var zhuiLieEscalationBonus = _coreFinalTargetSlashOperations.FinalTargetSlashEscalationBonus(attack, damageBeforeZhuiLie);
+        var damageBeforeReplacement = (long)damageBeforeZhuiLie + zhuiLieEscalationBonus;
+        var wasReduced = conversionBonus < 0 || zhuiLieEscalationBonus < 0 || additiveReduction ||
+            programDamageModifiers.Any(modifier => modifier.Amount < 0);
         if (_coreFinalTargetSlashOperations.HasFinalTargetSlashHpDamage(attack))
             silverLionCapsDamage = damageBeforeZhuiLie + zhuiLieEscalationBonus > 1 && _coreNativeEquipmentAndFactionQueriesOperations.HasSilverLion(_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat]) && (attack.IsChainPropagation || !attack.IgnoresArmor);
         if (_coreWushuangCombatTacticsOperations.WushuangFixedDamage(attack))
         {
+            wasReduced |= damageBeforeReplacement > 2;
+            damageBeforeReplacement = 2;
             damageBonus = 2 - attack.DamageAmount;
             zhuiLieEscalationBonus = 0;
             silverLionCapsDamage = false;
@@ -40,11 +46,14 @@ internal sealed partial class CoreNativeDamagePoliciesRuntime
         var shefuReplacesDamage = _characterCheZhouAnniversaryOperations.Value.TryGetAnniversaryCheZhouDamageReplacement(attack, out var shefuDamage);
         if (shefuReplacesDamage)
         {
+            wasReduced |= damageBeforeReplacement > shefuDamage;
             damageBonus = shefuDamage - attack.DamageAmount;
             zhuiLieEscalationBonus = 0;
             silverLionCapsDamage = _coreNativeDamageHandlesOperations.Value.UsesFormalSilverLion && shefuDamage > 1 && _coreNativeEquipmentAndFactionQueriesOperations.HasSilverLion(_coreMatchParticipantsPlayersAccess._players[attack.TargetSeat]) && (attack.IsChainPropagation || !attack.IgnoresArmor);
         }
 
+        if (wasReduced)
+            attack.MarkDamageReduced();
         attack.FinalizeDamageAmount(damageBonus + zhuiLieEscalationBonus, silverLionCapsDamage ? 1 : passiveDamageCap?.Cap);
         var runningAmount = baseAmount;
         foreach (var modifier in programDamageModifiers)

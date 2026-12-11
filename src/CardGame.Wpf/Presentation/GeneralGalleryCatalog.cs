@@ -117,6 +117,7 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:cao-ying", "sp");
         groups.Add("card:chen-tai", "sp");
         groups.Add("card:xi-zheng", "sp");
+        groups.Add("card:luo-tong", "sp");
         groups.Add("mobile:ma-chao", "standard");
         groups.Add("mobile:bei-mi-hu", "sp");
         groups.Add("mobile:huang-yueying", "standard");

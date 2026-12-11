@@ -142,6 +142,8 @@ internal sealed partial class CoreGameEngineDamagePreventionProgramsRuntime
                 var attack = _coreProgramAttackAttemptOperations.CurrentDamageAttempt ?? throw new InvalidOperationException("The before-damage attack continuation is unavailable.");
                 if (frame.ContinuationAttackResolutionId is { } exactAttackId && attack.ResolutionId != exactAttackId || attack.SourceSeat != frame.SourceSeat || attack.TargetSeat != (frame.RedirectedTargetSeat ?? frame.TargetSeat))
                     throw new InvalidOperationException("The before-damage attack participants changed.");
+                if (frame.Prevented)
+                    attack.MarkDamagePrevented();
                 if (_characterMangYaChangAnniversaryOperations.Value.ResumeAnniversaryJiedaoSourceWindow(frame, attack))
                     return;
                 if (_characterCaiYangAnniversaryOperations.Value.ResumeAnniversaryCaiYangJiaofengSourceWindow(frame, attack))

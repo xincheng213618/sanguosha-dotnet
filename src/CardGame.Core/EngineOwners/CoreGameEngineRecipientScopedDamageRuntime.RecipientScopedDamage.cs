@@ -83,6 +83,12 @@ internal sealed partial class CoreGameEngineRecipientScopedDamageRuntime
 
     private void SetRecipientDamageAmount(GameEngine.IDamageAttempt attack, int amount)
     {
+        if (amount < attack.DamageAmount)
+        {
+            attack.ReduceFinalizedDamageAmount(attack.DamageAmount - amount);
+            return;
+        }
+
         if (attack is NativeOwners.ProgramAttackHandle)
             _coreProgramAttackAttemptOperations.UpdateProgramAttackState(attack.ResolutionId, state => state with { DamageAmount = amount });
         else

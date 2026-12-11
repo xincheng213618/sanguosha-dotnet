@@ -272,6 +272,8 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
                       query.Players[query.CurrentSeat].IsAlive),
             SkillProgramTriggerWindow.IdentityGeneralAppeared => (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
             SkillProgramTriggerWindow.NativeDrawStarting => (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
+            SkillProgramTriggerWindow.DamageMitigatedEnding =>
+                (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
             SkillProgramTriggerWindow.RoundEnding =>
                 owner.IsAlive && query.Winner == Winner.None && query.IsExactRoundEndingCandidate(candidate, context),
             SkillProgramTriggerWindow.RoundStarting =>

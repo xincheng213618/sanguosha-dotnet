@@ -52,7 +52,10 @@ internal sealed partial class CoreGameEngineColdDamageRuntime
                 var attack = ColdDamageAttack(frame);
                 _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.ColdDamageReplacement);
                 if (frame.Activated)
+                {
+                    attack.MarkDamagePrevented();
                     _coreNativeDamageCompletionOperations.CompleteDamageAttack(attack);
+                }
                 else if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
                     _coreNativeDamageCompletionOperations.CompleteDamageAttack(attack);
                 return;

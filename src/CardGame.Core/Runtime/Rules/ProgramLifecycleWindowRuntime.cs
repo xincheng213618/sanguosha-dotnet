@@ -91,6 +91,8 @@ internal sealed class ProgramLifecycleWindowRuntime(IProgramRuntimeFrames frames
             if (frame.ProgramTarget is { } commit)
                 context = context with { SourceSeat = commit.OwnerSeat, TargetSeat = commit.TargetSeat, ProgramTarget = commit };
         }
+        if (frame.MitigatedDamageEnding is { } ending)
+            context = context with { SourceSeat = ending.SourceSeat, TargetSeat = ending.TargetSeat, Amount = ending.AppliedAmount };
         return contexts.NativeDraw(frame, context with { ActualPhaseEnd = frame.ActualPhaseEnd });
     }
 

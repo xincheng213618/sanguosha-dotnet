@@ -69,6 +69,9 @@ internal sealed partial class CoreGameEngineProgramAttackAttemptRuntime
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageTransferCardsDrawnEvent(attack.ResolutionId, transfer.SkillId, transfer.OwnerSeat, transfer.TargetSeat, count));
         }
 
+        if (_damageMitigatedEnding.TryBegin(attack))
+            return;
+
         if (_coreMatchOutcomeWinnerAccess._winner == Winner.None && TryAdvanceChainedDamageTarget(attack, out var fromSeat))
         {
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ChainedDamagePropagatedEvent(attack.ResolutionId, attack.SourceSeat, fromSeat, attack.TargetSeat, attack.DamageAmount, _coreNativeCardClassificationsOperations.GetDamageNature(attack)) { SourceLess = attack.IsSourceLess });

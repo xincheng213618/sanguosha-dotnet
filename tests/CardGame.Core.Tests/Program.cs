@@ -532,6 +532,7 @@ var tests = new (string Name, Action Body)[]
     ("Card Xi Zheng Wencan: per-target discard and directed actual-turn allowance cold", CardXiZhengChecks.WencanSettlesEachTargetAndExpiresWithOriginalTurnCold),
     ("Anniversary Jie Yu Jin Zhenjun: both own phases and actual paid card categories cold", AnniversaryJieYuJinChecks.Run),
     ("Card Luo Tong: matching damage reversals expire on actual turn and replay cold", CardLuoTongDamageChecks.MatchingDamageReversalsAndActualTurnResetReplayCold),
+    ("Card Luo Tong Renzheng: reduced and prevented native damage settles before the forced Draw cold", CardLuoTongRenzhengChecks.RenzhengObservesNativeReductionsAndPreventionsCold),
     ("Card Jie Zhong Hui: foreign turn actor and tied owner place authority", CardJieZhongHuiAuthorityChecks.ForeignTurnActorAndTiedOwnerPlaceExactAuthority),
     ("Card Jie Zhong Hui: incoming damage points offer authority independently", CardJieZhongHuiAuthorityChecks.IncomingDamageOffersEachPointSeparately),
     ("Card Jie Zhong Hui: real preparation awakening consumes its game quota", CardJieZhongHuiAwakeningChecks.ThreeAuthorityAwakensOnceAtActualPreparationCold),
