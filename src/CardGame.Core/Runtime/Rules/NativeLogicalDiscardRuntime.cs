@@ -64,12 +64,10 @@ internal sealed class NativeLogicalDiscardRuntime(IProgramRuntimeFrames frames, 
         {
             var move = prepaidMaterials?.SingleOrDefault(move => move.CardId == material.CardId) ?? movements.Read().FirstOrDefault(move =>
                 move.CardId == material.CardId && move.Sequence > draft.SequenceBefore && move.Sequence <= facts.MovementSequence &&
-                (move.From == material.From && move.To == CardLocation.DiscardPile && move.Reason == draft.Reason ||
+                (IsDirectOwnedDiscardCompletion(move, material.From, draft.Reason) ||
                     origins.GetProgramDiscardSource(move) == material.From &&
                     (move.Reason == draft.Reason || move.Reason.Value == draft.Reason.Value + "-finished" ||
-                        move.Reason.Value == draft.Reason.Value + "-discard") ||
-                    move.From == material.From && move.To == CardLocation.OutsideGame &&
-                    material.From.Zone == CardZoneKind.Equipment && move.Reason == draft.Reason));
+                        move.Reason.Value == draft.Reason.Value + "-discard")));
             return move is null ? null : new NativeLogicalDiscardMaterialCompletedEvent(draft.InvocationId,
                 material.CardId, material.From, move.To, move.Sequence);
         }).OfType<NativeLogicalDiscardMaterialCompletedEvent>().ToArray();
@@ -82,6 +80,10 @@ internal sealed class NativeLogicalDiscardRuntime(IProgramRuntimeFrames frames, 
             actual.Count(m => m.From.Zone == CardZoneKind.Hand), draft.SequenceBefore, facts.MovementSequence,
             draft.ParentFrameId, draft.Reason) { Phase = draft.Phase });
     }
+
+    internal static bool IsDirectOwnedDiscardCompletion(CardMovementRecord movement, CardLocation source, CardMoveReason reason) =>
+        movement.From == source && movement.Reason == reason &&
+        (movement.To == CardLocation.DiscardPile || source.Zone == CardZoneKind.Equipment && movement.To == CardLocation.OutsideGame);
 
     public void MoveProgram(ProgramSkillFrame frame, int executorSeat, IReadOnlyList<int> ids,
         CardMoveReason reason, Action<long, IReadOnlyList<CardMovementRecord>>? afterPhysicalRecords = null)

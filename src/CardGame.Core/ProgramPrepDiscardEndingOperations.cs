@@ -1,5 +1,11 @@
 namespace CardGame.Core;
 
+public sealed partial class SkillProgramEffect
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? DiscardRewardRequiresNoEquipment { get; internal init; }
+}
+
 public enum PrepDiscardStage { ChoosingTarget, SelectingTargetCards, TargetChildren, ChoosingBenefit, SelectingOwnerCards, OwnerChildren, Complete,
     ImmediateDrawAttempt, ImmediateDrawChildren }
 
@@ -92,25 +98,35 @@ internal sealed class ResolvePrepDiscardOrImmediateDrawDescriptor : ProgramOpera
         static (e, c) => c.ChooseOtherOwnedCardDiscard(e));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "zones", "condition");
+        r.AllowOnly("op", "target", "zones", "condition", "discardRewardRequiresNoEquipment");
         var zones = r.OptionalEnumArray<CardZoneKind>("zones") ?? [];
         if (!zones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]))
             throw new InvalidOperationException($"{r.Path}: preparation discard requires precisely Hand/Equipment.");
-        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0, r.Condition(), zones: zones);
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0, r.Condition(), zones: zones)
+        {
+            DiscardRewardRequiresNoEquipment = r.Has("discardRewardRequiresNoEquipment")
+                ? r.RequiredBool("discardRewardRequiresNoEquipment") : null
+        };
         RequireAlways(effect, r.Path); return effect;
     }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect e) =>
-        [new RequireTriggerWindow(SkillProgramTriggerWindow.TurnStartBeforeNormalFlow)];
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect e) => e.DiscardRewardRequiresNoEquipment == true
+        ? [new RequireTriggerWindows([SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, SkillProgramTriggerWindow.TurnEnding])]
+        : [new RequireTriggerWindow(SkillProgramTriggerWindow.TurnStartBeforeNormalFlow)];
+
+    internal static bool SupportsWindow(SkillProgramEffect effect, SkillProgramTriggerWindow window) =>
+        window == SkillProgramTriggerWindow.TurnStartBeforeNormalFlow ||
+        effect is { Op: SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw, DiscardRewardRequiresNoEquipment: true } &&
+        window == SkillProgramTriggerWindow.TurnEnding;
+
     internal static void ValidateTrigger(string path, SkillProgramTrigger trigger)
     {
         if (!trigger.Effects.Any(e => e.Op == SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw)) return;
-        if (trigger.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || trigger.Subject != SkillProgramTriggerSubject.Owner ||
+        if (trigger.Effects is not [var effect] || !SupportsWindow(effect, trigger.Window) || trigger.Subject != SkillProgramTriggerSubject.Owner ||
             trigger.TurnOwnerScope != SkillProgramTurnOwnerScope.Own || !trigger.Optional ||
             trigger.Condition.Kind != SkillProgramTriggerConditionKind.Always || trigger.UsageScope is not null || trigger.UsageLimit is not null ||
             trigger.DynamicUsageLimit is not null || trigger.NamedUsageGroup is not null || trigger.ChoiceGroup is not null ||
-            trigger.GainPhaseQualification is not null || trigger.RequiredPolarity is not null || trigger.MarkerCost is not null ||
-            trigger.Effects is not [{ Op: SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw }])
-            throw new InvalidOperationException($"{path}: immediate preparation discard is one own optional actual Prep instruction.");
+            trigger.GainPhaseQualification is not null || trigger.RequiredPolarity is not null || trigger.MarkerCost is not null)
+            throw new InvalidOperationException($"{path}: immediate phase discard requires one optional instruction at its supported own phase boundary.");
     }
 
     public override bool AllowsDeadTarget(in ProgramEffectContinuationContext context) => context.Frame.PrepDiscard?.TargetPayment is not null && context.PaidReturnAccepted;

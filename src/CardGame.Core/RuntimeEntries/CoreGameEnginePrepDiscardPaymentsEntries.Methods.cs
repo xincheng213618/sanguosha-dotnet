@@ -5,6 +5,13 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsEntries
     internal bool CanRunPrepDiscard(ProgramTriggerCandidate c, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => _resolve().CanRunPrepDiscard(c, trigger, context);
     internal SkillProgramStepOutcome FinishPrepDiscard(ProgramSkillFrame f, bool completed) => _resolve().FinishPrepDiscard(f, completed);
     internal bool IsImmediatePrepDiscard(ProgramSkillFrame f) => _resolve().IsImmediatePrepDiscard(f);
+    internal bool HasPrepDiscardReward(ProgramSkillFrame frame, PrepDiscardPayment payment) =>
+        _resolve().HasPrepDiscardReward(frame, payment);
+    internal int PrepDiscardOwnerCost(ProgramSkillFrame frame, PrepDiscardPayment payment) =>
+        _resolve().PrepDiscardOwnerCost(frame, payment);
+    internal bool RequiresEquipmentFreeDiscard(ProgramSkillFrame frame) => _resolve().RequiresEquipmentFreeDiscard(frame);
+    internal bool IsPrepDiscardPaymentMovement(ProgramSkillFrame frame, CardMovementRecord movement, CardLocation source, CardMoveReason reason) =>
+        _resolve().IsPrepDiscardPaymentMovement(frame, movement, source, reason);
     internal bool MatchesActualPrepDiscard(ProgramSkillFrame f) => _resolve().MatchesActualPrepDiscard(f);
     internal void PayPrepDiscard(ProgramSkillFrame f, int payer, bool ownerCost) => _resolve().PayPrepDiscard(f, payer, ownerCost);
     internal bool PrepDiscardCanContinue(ProgramSkillFrame f) => _resolve().PrepDiscardCanContinue(f);

@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yang-hong",
+  "skills": [
+    {
+      "registrationOrder": 924164,
+      "programBundle": "card-elite-i-shi-yang-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-yuanmo",
+        "name": "远谟",
+        "description": "每回合限两次。准备阶段，或你受到伤害后，你可以移动场上一张牌。然后你可以令原持有者摸牌。每有一名角色因此离开其攻击范围，便摸一张。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924165,
+      "pools": { "current": 924165 },
+      "definition": {
+        "id": "card:elite-i-shi-yang-hong",
+        "name": "势杨弘·精英测试I",
+        "portraitKey": "mobile-shi-yang-hong",
+        "skillId": "mobile:shi-jijian",
+        "additionalSkillIds": ["card:elite-i-shi-yuanmo"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:yang-hong",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

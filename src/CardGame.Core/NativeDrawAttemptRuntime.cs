@@ -89,7 +89,8 @@ internal sealed class NativeDrawAttemptRuntime(IProgramRuntimeFrames frames,
             throw new InvalidOperationException("Replacement gains must be the exact original HE materials, never drawn cards.");
         var actual = paid.Where(m => m.To == CardLocation.Hand(native.RecipientSeat)).Select(m => m.CardId).ToArray();
         var replacement = new NativeDrawReplacementResult(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId,
-            frame.ActivationId, sourceSeat, reason, sequenceBefore, after) { GainedIds = actual };
+            frame.ActivationId, sourceSeat, reason, sequenceBefore, after)
+        { GainedIds = actual, RedirectedMaterialCount = paid.Length - actual.Length };
         frames.Replace(attempt.Id, attempt with { Replacement = replacement });
         handGains.Complete(frame, attempt, replacement);
     }

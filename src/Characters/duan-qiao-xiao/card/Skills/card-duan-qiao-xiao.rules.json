@@ -1,6 +1,23 @@
 {
   "skills": [
     {
+      "id": "card:caizhuang",
+      "revision": 1,
+      "activations": [{
+        "id": "caizhuang",
+        "minCards": 1, "maxCards": 4, "minTargets": 0, "maxTargets": 0,
+        "sourceZones": ["hand", "equipment"], "selectedCardsDistinctSuits": true,
+        "cardSuits": ["spade", "heart", "club", "diamond"],
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "captureSelectedCards", "target": "owner", "resultBind": "cost" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "cost", "destination": "discardPile",
+            "resultBind": "paid", "awaitMovementTriggers": true },
+          { "op": "drawUntilHandSuitCount", "target": "owner", "sourceBind": "paid" }
+        ]
+      }]
+    },
+    {
       "id": "card:huayi",
       "revision": 1,
       "triggers": [

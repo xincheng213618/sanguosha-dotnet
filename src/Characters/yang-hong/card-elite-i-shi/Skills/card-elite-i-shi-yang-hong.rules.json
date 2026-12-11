@@ -1,0 +1,31 @@
+{
+  "skills": [
+    {
+      "id": "card:elite-i-shi-yuanmo",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "yuanmo-prep",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [
+            { "op": "resolveShiYhYuanmo", "target": "owner", "drawLimit": null }
+          ]
+        },
+        {
+          "id": "yuanmo-damage",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamage",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [
+            { "op": "resolveShiYhYuanmo", "target": "owner", "drawLimit": null }
+          ]
+        }
+      ]
+    }
+  ]
+}

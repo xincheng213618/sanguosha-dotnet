@@ -29,6 +29,7 @@ public sealed record NativeDrawReplacementResult(int OwnerSeat, string SkillId, 
     private readonly IReadOnlyList<int> _gainedIds = Array.AsReadOnly(Array.Empty<int>());
     public IReadOnlyList<int> GainedIds
     { get => _gainedIds; init => _gainedIds = Array.AsReadOnly(value.ToArray()); }
+    [JsonIgnore] internal int RedirectedMaterialCount { get; init; }
 }
 
 public sealed record NativeDrawAttemptFrame(long Id, NativeDrawAttemptContext Context,
@@ -70,6 +71,7 @@ public sealed record NativeDrawOutcome(int RecipientSeat, int RequestedCount, lo
     public IReadOnlyList<int> ActualDrawIds
     { get => _actualDrawIds; init => _actualDrawIds = Array.AsReadOnly(value.ToArray()); }
     [JsonIgnore] public IReadOnlyList<int> ReplacementGainedIds => Replacement?.GainedIds ?? Array.AsReadOnly(Array.Empty<int>());
+    [JsonIgnore] internal int DivertedPhysicalMaterialCount { get; init; }
 }
 
 /// <summary>A completed native draw payment whose movement observers still belong to the issuing program.</summary>

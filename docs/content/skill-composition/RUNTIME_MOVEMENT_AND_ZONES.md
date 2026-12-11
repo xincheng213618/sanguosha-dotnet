@@ -51,6 +51,10 @@ Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理
 
 ## 实际移牌结果
 
+`drawUntilHandSuitCount` 读取刚结束的 `moveBoundCards` 弃置结果。主动步骤依次捕获已选牌、弃置并等待移动子结算，然后逐张摸牌。每次摸牌和子结算返回后重新检查拥有者当前手牌的印刷花色数，直至达到支付张数。 [结算边界](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
+
+`resolvePrepDiscardOrImmediateDraw` 可声明 `discardRewardRequiresNoEquipment: true`，在自己的准备或结束阶段使用。原帧按实际支付的牌类别决定是否给出奖励，装备牌从手牌区或装备区支付时均计入。实际弃牌全部是非装备牌时，技能拥有者在弃置自己一张牌和令原目标立即摸等量牌之间选择。
+
 普通同步移牌可将真正移动的实体写入一个新绑定，后续数量读取与原选择分开：
 
 ```json

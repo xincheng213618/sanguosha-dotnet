@@ -32,6 +32,17 @@
         "name": "华衣（黑）",
         "description": "你每次受到伤害后摸两张牌。持续到你的下个回合开始。"
       }
+    },
+    {
+      "registrationOrder": 920404,
+      "programBundle": "card-duan-qiao-xiao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:caizhuang",
+        "name": "彩妆",
+        "description": "出牌阶段限一次，你可以从手牌和装备区中弃置一组花色各异的牌。以实际弃置的张数为目标，逐张摸牌，直到手牌中的花色数达到该目标。",
+        "actionForms": "Active"
+      }
     }
   ],
   "generals": [
@@ -43,6 +54,7 @@
         "name": "段巧笑",
         "portraitKey": "card-duan-qiao-xiao",
         "skillId": "card:huayi",
+        "additionalSkillIds": ["card:caizhuang"],
         "factionId": "wei",
         "baseHp": 4,
         "gender": "Female",

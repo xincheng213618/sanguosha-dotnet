@@ -3,6 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
+public sealed partial class SkillProgramEffect
+{
+    internal int? YuanmoDrawLimit { get; init; } = ShiYangHongComposition.MobileYuanmoDrawLimit;
+}
+
 public sealed record ShiYhJijianStartedEvent(long FrameId, int OwnerSeat, int CardId,
     int FirstSeat, int SecondSeat, bool FirstSwap, bool SecondSwap) : IGameEvent;
 public sealed record ShiYhJijianResolvedEvent(long FrameId, int OwnerSeat, string Outcome,
@@ -11,7 +16,7 @@ public sealed record ShiYhYuanmoMovedEvent(long FrameId, int OwnerSeat, int Card
     CardLocation From, CardLocation To, int Drawn) : IGameEvent;
 public sealed record ShiYhYuanmoUsedEvent(long FrameId, int OwnerSeat, int Turn) : IGameEvent;
 
-public enum ShiYhStage { SwapFirst = 0, SwapSecond = 1, Contest = 2, Slash = 3, Retaliate = 4, MoveChoice = 5, DrawChoice = 6, MoveChildren = 7 }
+public enum ShiYhStage { SwapFirst = 0, SwapSecond = 1, Contest = 2, Slash = 3, Retaliate = 4, MoveChoice = 5, DrawChoice = 6, MoveChildren = 7, Drawing = 8, DrawChildren = 9 }
 
 public sealed record ShiYhReceipt(string Operation, ShiYhStage Stage)
 {
@@ -34,19 +39,23 @@ internal static class ShiYangHongComposition
 {
     internal const string JijianSkill = "mobile:shi-jijian";
     internal const string YuanmoSkill = "mobile:shi-yuanmo";
+    internal const string EliteYuanmoSkill = "card:elite-i-shi-yuanmo";
+    internal const int MobileYuanmoDrawLimit = 5;
     internal const string JijianActivation = "jijian-contest";
     internal const string YuanmoPrepTrigger = "yuanmo-prep";
     internal const string YuanmoDamageTrigger = "yuanmo-damage";
     internal const string ProgramAction = "mobile-shi-yang-hong";
     internal const string JijianLendReason = "skill-program.mobile:shi-jijian.lend";
-    internal const string YuanmoMoveReason = "skill-program.mobile:shi-yuanmo.move";
+    internal static CardMoveReason YuanmoMoveReason(string skillId) => new($"skill-program.{skillId}.move");
+    internal static bool IsYuanmo(string skillId) => skillId is YuanmoSkill or EliteYuanmoSkill;
     internal const string PindianBind = "jijian-contest";
 
     [ProgramCatalogValidation(68640)]
     internal static void ValidateProgram(string path, SkillProgram program)
     {
-        if (program.Id == YuanmoSkill)
+        if (IsYuanmo(program.Id))
         {
+            var expectedLimit = program.Id == YuanmoSkill ? MobileYuanmoDrawLimit : (int?)null;
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
                 program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Activations.Count != 0 ||
@@ -54,14 +63,14 @@ internal static class ShiYangHongComposition
                 [
                     { Id: YuanmoPrepTrigger, Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow,
                         Subject: SkillProgramTriggerSubject.Owner, Optional: false, IsSkillInvocation: false,
-                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiYhYuanmo, Target: SkillProgramEffectTarget.Owner }] },
+                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiYhYuanmo, Target: SkillProgramEffectTarget.Owner } prep] },
                     { Id: YuanmoDamageTrigger, Window: SkillProgramTriggerWindow.AfterDamageApplied,
                         Subject: SkillProgramTriggerSubject.Owner, Optional: false, IsSkillInvocation: false,
                         DamageOccurrence: SkillProgramDamageOccurrence.PerDamage,
-                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiYhYuanmo, Target: SkillProgramEffectTarget.Owner }] }
-                ])
+                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiYhYuanmo, Target: SkillProgramEffectTarget.Owner } damage] }
+                ] || prep.YuanmoDrawLimit != expectedLimit || damage.YuanmoDrawLimit != expectedLimit)
                 throw new InvalidOperationException(path +
-                    ": YuanMo requires exactly its prep and damage triggers resolving the owner operation.");
+                    ": YuanMo requires its prep and damage triggers with the same edition-specific draw limit.");
             return;
         }
         if (program.Id != JijianSkill) return;
@@ -98,7 +107,21 @@ internal sealed class ResolveShiYhYuanmoDescriptor : ProgramOperationDescriptorB
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveShiYhYuanmo;
     public override ISkillProgramEffectHandler Handler { get; } = new ShiYhHandler(SkillProgramEffectOp.ResolveShiYhYuanmo);
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader r) => ParseOwnerAlways(r);
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "condition", "drawLimit");
+        int? limit = ShiYangHongComposition.MobileYuanmoDrawLimit;
+        if (reader.Has("drawLimit"))
+            limit = reader.IsNull("drawLimit") ? null : reader.RequiredInt("drawLimit");
+        if (limit is <= 0)
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}: Yuanmo drawLimit must be positive or null for no cap.");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0, reader.Condition())
+        {
+            YuanmoDrawLimit = limit
+        };
+        RequireAlways(effect, reader.Path);
+        return effect;
+    }
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.ChooseOption,
         static (_, context) => context.PublicControlValue(1));
     public override ProgramFactRequirements FactRequirements => new();

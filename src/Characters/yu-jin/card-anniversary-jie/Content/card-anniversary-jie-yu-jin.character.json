@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yu-jin",
+  "skills": [
+    {
+      "registrationOrder": 924166,
+      "programBundle": "card-anniversary-jie-yu-jin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-zhenjun",
+        "name": "镇军",
+        "description": "准备阶段和结束阶段开始时，你可以选一名角色，弃置其X张牌（X为其手牌数超过体力值的张数，至少为1）。若这些弃牌中没有装备牌，你选择自己弃一张牌，或令该角色立即摸与实际弃牌数相同的牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924167,
+      "pools": { "current": 924167 },
+      "definition": {
+        "id": "card:anniversary-jie-yu-jin",
+        "name": "界于禁·一将成名",
+        "portraitKey": "boundary-yu-jin",
+        "skillId": "card:anniversary-jie-zhenjun",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:yu-jin",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

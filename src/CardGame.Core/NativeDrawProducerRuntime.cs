@@ -5,7 +5,8 @@ namespace CardGame.Core;
 [ProgramRuntimeModule,ProgramCapability]
 internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
     INativeDrawProducerQueries queries, INativeDrawProducerOperations operations,
-    INativeDrawAttemptRuntime attempts, IGameStartingDrawOriginQueries starting) : IProgramOperationDraws
+    INativeDrawAttemptRuntime attempts, IGameStartingDrawOriginQueries starting,
+    IPhysicalCardDrawOperations physicalDraws, IMatchParticipantStateAccess participants) : IProgramOperationDraws
 {
     internal SkillProgramStepOutcome ExecuteProgramDrawInstruction(ProgramSkillFrame frame,
         DrawProgramInstruction instruction, int targetSeat, CardMoveReason reason)
@@ -152,13 +153,25 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
                 // A replacement's obtained entities are intentionally excluded.
                 var before = frame.FixedRecipient is null ? 0 : queries.PairBenefitSequence;
                 var materialBefore = queries.MovementSequence;
-                var drawn = paid.Replacement is null && queries.IsAlive(seat) && queries.Winner == Winner.None && queries.CanApplyPrepDiscardImmediateDraw(frame)
-                    ? operations.DrawCards(seat, paid.RequestedCount, true, paid.Reason)
-                    : Array.AsReadOnly(Array.Empty<int>());
+                IReadOnlyList<int> drawn = Array.AsReadOnly(Array.Empty<int>());
+                var divertedMaterialCount = 0;
+                if (paid.Replacement is null && queries.IsAlive(seat) && queries.Winner == Winner.None &&
+                    queries.CanApplyPrepDiscardImmediateDraw(frame))
+                {
+                    if (paid.ReturnKind == NativeDrawAttemptReturnKind.ProgramOperation)
+                    {
+                        var result = physicalDraws.DrawCardsWithResult(participants.At(seat), paid.RequestedCount, true, paid.Reason);
+                        drawn = result.ActualDrawIds;
+                        divertedMaterialCount = result.DivertedMaterialCount;
+                    }
+                    else
+                        drawn = operations.DrawCards(seat, paid.RequestedCount, true, paid.Reason);
+                }
                 if (paid.ReturnKind == NativeDrawAttemptReturnKind.ProgramOperation)
                 {
                     var outcome = new NativeDrawOutcome(seat, paid.RequestedCount, paid.ActiveAttemptId,
-                        materialBefore, queries.MovementSequence, paid.Replacement) { ActualDrawIds = drawn };
+                        materialBefore, queries.MovementSequence, paid.Replacement)
+                    { ActualDrawIds = drawn, DivertedPhysicalMaterialCount = divertedMaterialCount };
                     var active = frames.ActiveProgram(id);
                     frames.ReplaceTop(frame = active with
                     {

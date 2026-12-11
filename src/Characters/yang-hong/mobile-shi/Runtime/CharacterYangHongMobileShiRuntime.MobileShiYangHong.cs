@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterYangHongMobileShiRuntime
 {
-    internal const string ShiYhJijian = ShiYangHongComposition.JijianSkill, ShiYhYuanmo = ShiYangHongComposition.YuanmoSkill;
+    internal const string ShiYhJijian = ShiYangHongComposition.JijianSkill;
     SkillProgramStepOutcome IShiYangHongHost.ResolveJijian(ProgramSkillFrame frame) => BeginShiYhJijian(frame);
     SkillProgramStepOutcome IShiYangHongHost.ResolveYuanmo(ProgramSkillFrame frame) => BeginShiYhYuanmo(frame);
     internal SkillProgramStepOutcome BeginShiYhJijian(ProgramSkillFrame input)
@@ -120,21 +120,21 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         if (f.YangHong is not null)
             throw new InvalidOperationException("Shi Yang Hong restarted a running operation.");
-        if (f.SkillId != ShiYhYuanmo || f.TriggerId is not (ShiYangHongComposition.YuanmoPrepTrigger or ShiYangHongComposition.YuanmoDamageTrigger) || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiYhYuanmoUsedEvent>().Count(entry => entry.OwnerSeat == f.OwnerSeat && entry.Turn == _coreActualTurnProgressTurnNumberAccess._turnNumber) >= 2 || !ShiYhFieldMovesExist())
+        if (!ShiYangHongComposition.IsYuanmo(f.SkillId) || f.TriggerId is not (ShiYangHongComposition.YuanmoPrepTrigger or ShiYangHongComposition.YuanmoDamageTrigger) || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiYhYuanmoUsedEvent>().Count(entry => entry.OwnerSeat == f.OwnerSeat && entry.Turn == _coreActualTurnProgressTurnNumberAccess._turnNumber) >= 2 || !ShiYhFieldMovesExist(f.SkillId))
             return SkillProgramStepOutcome.Continue;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { YangHong = new("yuanmo", ShiYhStage.MoveChoice) });
         PublishShiYh(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
         return SkillProgramStepOutcome.AwaitChoice;
     }
 
-    internal bool ShiYhFieldMovesExist()
+    internal bool ShiYhFieldMovesExist(string skillId)
     {
-        foreach (var _ in ShiYhFieldMoveChoices(null))
+        foreach (var _ in ShiYhFieldMoveChoices(null, skillId))
             return true;
         return false;
     }
 
-    internal IEnumerable<PromptChoice> ShiYhFieldMoveChoices(ProgramSkillFrame? f)
+    internal IEnumerable<PromptChoice> ShiYhFieldMoveChoices(ProgramSkillFrame? f, string skillId)
     {
         foreach (var source in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive))
             foreach (var zone in new[]
@@ -149,7 +149,7 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                     {
                         var legal = zone == CardZoneKind.Equipment
                             ? _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
-                                card, CardLocation.Equipment(source.Seat), target.Seat, new(ShiYangHongComposition.YuanmoMoveReason))
+                                card, CardLocation.Equipment(source.Seat), target.Seat, ShiYangHongComposition.YuanmoMoveReason(skillId))
                             : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat);
                         if (!legal)
                             continue;
@@ -174,7 +174,7 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
         var from = _cardZonesOperations._cardZones.GetLocation(cardId);
         var moverSeat = from.OwnerSeat ?? throw new InvalidOperationException("YuanMo moved an unowned card.");
         var destination = new CardLocation(from.Zone, targetSeat);
-        var reason = new CardMoveReason(ShiYangHongComposition.YuanmoMoveReason);
+        var reason = ShiYangHongComposition.YuanmoMoveReason(f.SkillId);
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(cardId);
         var disclosure = from.Zone == CardZoneKind.Equipment
             ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(card) : CardMovementDisclosure.FaceUp;
@@ -191,7 +191,10 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
             delivered.From == from && delivered.To == destination && delivered.Reason == reason)
         {
             var rangeAfter = ShiYhRangeCoverage(moverSeat);
-            var drawn = Math.Min(5, rangeBefore.Count(covered => !rangeAfter.Contains(covered)));
+            var lost = rangeBefore.Count(covered => !rangeAfter.Contains(covered));
+            var drawLimit = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!.Triggers
+                .Single(trigger => trigger.Id == f.TriggerId).Effects.Single().YuanmoDrawLimit;
+            var drawn = drawLimit is { } cap ? Math.Min(cap, lost) : lost;
             var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
             _coreRuntimeOperations.ReplaceRuntimeTop(active with
             {
@@ -223,7 +226,7 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
             case ("jijian", ShiYhStage.SwapSecond):
                 return[MakeShiYhChoice(f, "swap", "改为用此牌进行拼点"), MakeShiYhChoice(f, "keep", "以自己的手牌拼点"), ];
             case ("yuanmo", ShiYhStage.MoveChoice):
-                return ShiYhFieldMoveChoices(f).Append(MakeShiYhChoice(f, "pass", "不移动场上牌")).ToArray();
+                return ShiYhFieldMoveChoices(f, f.SkillId).Append(MakeShiYhChoice(f, "pass", "不移动场上牌")).ToArray();
             case ("yuanmo", ShiYhStage.DrawChoice):
             {
                 var choices = new List<PromptChoice>();
@@ -302,8 +305,8 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                 FinishShiYhOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
                 return;
             case ("yuanmo", ShiYhStage.DrawChoice, "draw"):
-                _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[r.MoverSeat], r.Drawn, log: true);
-                FinishShiYhOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { YangHong = r with { Stage = ShiYhStage.Drawing } });
+                _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, r.MoverSeat, r.Drawn, CardMoveReasons.Draw);
                 return;
             case ("yuanmo", ShiYhStage.DrawChoice, "pass"):
                 FinishShiYhOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
@@ -350,6 +353,15 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                 _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { YangHong = r with { Stage = ShiYhStage.DrawChoice } });
                 PublishShiYh(f);
                 return true;
+            case ("yuanmo", ShiYhStage.DrawChildren):
+                if (DrainShiYh(f))
+                    return true;
+                f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = null });
+                FinishShiYhOperation(f);
+                return true;
+            case ("yuanmo", ShiYhStage.Drawing):
+                return false;
             default:
                 if (DrainShiYh(_coreProgramLifecycleOperations.GetActiveProgramFrame(id)))
                     return true;
@@ -360,6 +372,29 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
 
     [ProgramContinuation(ProgramContinuationKind.Movement, 68640)]
     internal bool ReturnShiYhMovement(ProgramSkillFrame f) => f.YangHong is not null && ResumeShiYh(f.Id);
+
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveShiYhYuanmo)]
+    internal void ReturnShiYhYuanmoDraw(ProgramSkillFrame supplied, NativeDrawOutcome outcome)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
+        if (frame.YangHong is not { Stage: ShiYhStage.Drawing } receipt || frame.NativeDraw is not null ||
+            outcome.RecipientSeat != receipt.MoverSeat || outcome.RequestedCount != receipt.Drawn ||
+            NativeDrawProducerRuntime.CompletedOperationDraw(frame, frame.InstructionIndex,
+                SkillProgramEffectOp.ResolveShiYhYuanmo, CardMoveReasons.Draw) != outcome)
+            throw new InvalidOperationException("Yuanmo lost its accepted recipient and original Draw return.");
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+        {
+            YangHong = receipt with { Stage = ShiYhStage.DrawChildren },
+            PendingMovementContinuation = new(frame.OwnerSeat, 0, null)
+        });
+        ResumeShiYh(frame.Id);
+    }
+
+    [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 68640)]
+    [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 68640)]
+    internal bool KeepPaidShiYhYuanmoDraw(ProgramSkillFrame frame) => frame.YangHong?.Stage is ShiYhStage.Drawing or ShiYhStage.DrawChildren;
+
     // ---- AI -------------------------------------------------------------------
     [ProgramAiChoice(SkillProgramEffectOp.ResolveShiYhJijian)]
     internal PromptChoice ChooseShiYhJijianAi(PendingDecision decision, ProgramSkillFrame f) => decision.Choices.FirstOrDefault(choice => choice.Parameters.GetValueOrDefault("branch") == "keep") ?? decision.Choices[0];

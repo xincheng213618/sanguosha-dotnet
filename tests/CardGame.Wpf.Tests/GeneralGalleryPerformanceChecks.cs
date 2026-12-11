@@ -132,6 +132,17 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteSunShao.GeneralId),
                 "The 势 gallery shows both Sun Shao editions with their respective Zhuji reward choices and existing portrait.");
 
+            model.GeneralGallerySearchText = "势杨弘";
+            var mobileYangHong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-yang-hong");
+            var eliteYangHong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:elite-i-shi-yang-hong");
+            Program.Assert(eliteYangHong.Name == "势杨弘·精英测试I" && eliteYangHong.IsPlayable &&
+                eliteYangHong.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(eliteYangHong.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileYangHong.GeneralId)?.LocalPath &&
+                mobileYangHong.Skills.Single(skill => skill.Name == "远谟").Description.Contains("至多为5", StringComparison.Ordinal) &&
+                content.Generals[eliteYangHong.GeneralId].SkillIds.SequenceEqual(["mobile:shi-jijian", "card:elite-i-shi-yuanmo"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteYangHong.GeneralId),
+                "The 势 gallery shows Elite I Yang Hong with his declared Yuanmo and shared Jijian and portrait.");
+
             model.GeneralGallerySearchText = "势桓阶";
             var mobileHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-huan-jie");
             var overseasHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-huan-jie");
@@ -445,7 +456,24 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryGuanPing.GeneralId),
                 "The 界一将 gallery shows both Guan Ping editions with the correct skills and existing portrait.");
 
+            model.GeneralGallerySearchText = "界于禁";
+            var anniversaryYuJin = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-yu-jin");
+            Program.Assert(anniversaryYuJin.Name == "界于禁·一将成名" && anniversaryYuJin.IsPlayable &&
+                anniversaryYuJin.HealthImages.Count == 4 && anniversaryYuJin.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryYuJin.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary-yu-jin")?.LocalPath &&
+                content.Generals[anniversaryYuJin.GeneralId].SkillIds.SequenceEqual(["card:anniversary-jie-zhenjun"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryYuJin.GeneralId),
+                "The 界一将 gallery shows the four-HP Yu Jin with the anniversary Zhenjun and existing portrait.");
+
             model.SelectGeneralGallerySeriesCommand.Execute("all");
+            model.GeneralGallerySearchText = "段巧笑";
+            var duanQiaoXiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:duan-qiao-xiao");
+            Program.Assert(duanQiaoXiao.IsPlayable &&
+                content.Generals[duanQiaoXiao.GeneralId].SkillIds.SequenceEqual(["card:huayi", "card:caizhuang"]) &&
+                duanQiaoXiao.Skills.Any(skill => skill.Name == "彩妆") &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(duanQiaoXiao.GeneralId),
+                "Duan Qiao Xiao's roster entry exposes both original skills.");
+
             timer.Restart();
             model.GeneralGallerySearchText = firstEntry.Name;
             Program.Render(panel, 1440, 900, null);

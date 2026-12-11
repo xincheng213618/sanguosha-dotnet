@@ -287,6 +287,7 @@ public enum SkillProgramRandomTransferRevealPolicy { RecipientAfterGain = 0 }
 public enum SkillProgramEffectOp
 {
     ScheduleAdditionalEndingPhases = 923400,
+    DrawUntilHandSuitCount = 923410,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,

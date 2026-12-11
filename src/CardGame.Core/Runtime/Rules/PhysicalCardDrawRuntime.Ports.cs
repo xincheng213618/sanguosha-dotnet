@@ -1,9 +1,12 @@
 namespace CardGame.Core;
 
+internal readonly record struct PhysicalCardDrawResult(IReadOnlyList<int> ActualDrawIds, int DivertedMaterialCount);
+
 internal interface IPhysicalCardDrawOperations : IProgramRuntimeOperations
 {
     IReadOnlyList<int> DrawCards(CharacterState player, int count, bool log,
         CardMoveReason? reason = null, CardConversionSource? directProducer = null);
+    PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason);
     Card? DrawOne(CharacterState player, CardMoveReason reason);
     Card? DrawOneToProcessing(CardMoveReason reason);
     bool EnsureDrawPile();

@@ -12,9 +12,9 @@ internal static class CardDuanQiaoXiaoJudgmentChecks
     public static void JudgmentGrantsOneBranchUntilNextOwnActualStart()
     {
         var standard = StandardContentRegistry.CreateWithClassicGenerals();
-        Require(standard.Generals[General].SkillIds.SequenceEqual([Skill]) &&
+        Require(standard.Generals[General].SkillIds.SequenceEqual([Skill, "card:caizhuang"]) &&
             standard.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(General),
-            "The standard eight-player draft registers the playable general with its visible skill.");
+            "The standard eight-player draft registers the playable general with both original skills.");
         var draft = GameEngine.CreateStandard(new GameOptions { Seed = 31, PlayerCount = 8, HumanSeat = Owner,
             HumanRole = Role.Lord, ModeId = "identity:classic-8", UseInteractiveSetup = true, AdvanceAfterHumanCommands = false }, standard);
         Accept(draft, new StartGameCommand());

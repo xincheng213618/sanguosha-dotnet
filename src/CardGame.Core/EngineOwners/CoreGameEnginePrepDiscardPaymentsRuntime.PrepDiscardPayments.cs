@@ -12,22 +12,62 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
 
     internal CardConversionSource PrepDiscardSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal bool IsImmediatePrepDiscard(ProgramSkillFrame f) => _coreProgramLifecycleOperations.GetProgramTrigger(f).Effects is [{ Op: SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw }];
+    internal bool RequiresEquipmentFreeDiscard(ProgramSkillFrame f) =>
+        _coreProgramLifecycleOperations.GetProgramTrigger(f).Effects is [{ DiscardRewardRequiresNoEquipment: true }];
+
+    internal bool HasPrepDiscardReward(ProgramSkillFrame f, PrepDiscardPayment paid) =>
+        !RequiresEquipmentFreeDiscard(f) || paid.ActualCount > 0 && paid.NonEquipmentCount == paid.ActualCount;
+
+    internal int PrepDiscardOwnerCost(ProgramSkillFrame f, PrepDiscardPayment paid) =>
+        RequiresEquipmentFreeDiscard(f) ? 1 : paid.NonEquipmentCount;
+
+    internal bool IsPrepDiscardPaymentMovement(ProgramSkillFrame frame, CardMovementRecord movement,
+        CardLocation originalSource, CardMoveReason reason)
+    {
+        if (movement.To == CardLocation.DiscardPile)
+            return movement.From == originalSource && movement.Reason == reason;
+        return RequiresEquipmentFreeDiscard(frame) &&
+            (NativeLogicalDiscardRuntime.IsDirectOwnedDiscardCompletion(movement, originalSource, reason) ||
+                movement.From == originalSource && movement.Reason == reason &&
+                    _coreEphemeralCardMaterialsOperations.IsEphemeralCardDestroyedMaterial(movement) ||
+                _coreProgramAtomicCardMovesOperations.IsRedirectedPaidDiscardMovement(movement, originalSource, reason));
+    }
+
     internal bool PrepDiscardCanContinue(ProgramSkillFrame f) => _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && (_coreProgramLifecycleOperations.CanInvokeProgramSkill(f) || IsImmediatePrepDiscard(f) && f.PrepDiscard?.TargetPayment is { } paid && _corePrepDiscardReceiptsOperations.Value.ValidPrepDiscardPayment(f, paid, false));
     internal IReadOnlyList<PromptChoice> PrepDiscardCards(ProgramSkillFrame f, int payer, IReadOnlyList<int>? selected = null) => _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, f.OwnerSeat, payer, [CardZoneKind.Hand, CardZoneKind.Equipment], OwnedCardMoveIntent.Discard, canSelect: (_, c) => !c.IsGeneralWeapon && !(selected ?? []).Contains(c.Id));
     internal bool MatchesActualPrepDiscard(ProgramSkillFrame f)
     {
-        if (f.WindowContext is not { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow } context || f.OwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || context.OwnerSeat != f.OwnerSeat || context.SourceSeat != f.OwnerSeat || _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().SingleOrDefault(w => w.Id == context.ParentFrameId)is not { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, Continuation: ProgramLifecycleContinuation.NormalTurnStart } window || window.OwnerSeat != f.OwnerSeat || window.CandidateIndex < 0 || window.CandidateIndex >= window.Candidates.Count || !CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, window.Candidates[window.CandidateIndex]))
+        if (f.WindowContext is not { } context || f.OwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat ||
+            context.OwnerSeat != f.OwnerSeat || context.SourceSeat != f.OwnerSeat ||
+            _coreProgramLifecycleOperations.GetProgramTrigger(f).Effects is not [{ Op: SkillProgramEffectOp.ResolvePrepDiscardOrEnding or SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw } effect] ||
+            !ResolvePrepDiscardOrImmediateDrawDescriptor.SupportsWindow(effect, context.Window))
             return false;
-        return _coreProgramLifecycleOperations.GetProgramTrigger(f).Effects is [{ Op: SkillProgramEffectOp.ResolvePrepDiscardOrEnding or SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw }];
+        if (context.Window == SkillProgramTriggerWindow.TurnEnding)
+            return MatchesActualEndingDiscard(f, context);
+        return _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().SingleOrDefault(w => w.Id == context.ParentFrameId)
+            is { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, Continuation: ProgramLifecycleContinuation.NormalTurnStart } window &&
+            window.OwnerSeat == f.OwnerSeat && window.CandidateIndex >= 0 && window.CandidateIndex < window.Candidates.Count &&
+            CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, window.Candidates[window.CandidateIndex]);
+    }
+
+    private bool MatchesActualEndingDiscard(ProgramSkillFrame frame, ProgramSkillWindowContext context)
+    {
+        var index = _resolutionStackOperations._resolutionStack.FindIndex(item => item.Id == frame.Id);
+        return index > 0 && _resolutionStackOperations._resolutionStack[index - 1] is TurnEndingBoundaryFrame ending &&
+            ending.Id == context.ParentFrameId && ending.OwnerSeat == frame.OwnerSeat && context.TargetSeat == ending.OwnerSeat &&
+            ending.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber &&
+            ending.ItemIndex >= 0 && ending.ItemIndex < ending.Items.Count &&
+            ending.Items[ending.ItemIndex] is { Kind: TurnEndingBoundaryItemKind.Program, Candidate: { } candidate } &&
+            CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(frame, candidate);
     }
 
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 720)]
-    internal bool CanRunPrepDiscard(ProgramTriggerCandidate c, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => !trigger.Effects.Any(e => e.Op is SkillProgramEffectOp.ResolvePrepDiscardOrEnding or SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw) || c.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && context.Window == SkillProgramTriggerWindow.TurnStartBeforeNormalFlow && _coreMatchParticipantsPlayersAccess._players[c.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && (trigger.Effects[0].Op != SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw || p.HasHpValue) && new[] { CardZoneKind.Hand, CardZoneKind.Equipment }.Any(z => _cardZonesOperations._cardZones.CardsAt(new(z, p.Seat)).Any(card => !card.IsGeneralWeapon && !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(c.OwnerSeat, card, new(z, p.Seat), OwnedCardMoveIntent.Discard) && !(z == CardZoneKind.Equipment && p.Seat == c.OwnerSeat && _coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(p.Seat, c.SkillId, c.SkillInstanceId, card)))));
+    internal bool CanRunPrepDiscard(ProgramTriggerCandidate c, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => !trigger.Effects.Any(e => e.Op is SkillProgramEffectOp.ResolvePrepDiscardOrEnding or SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw) || c.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && ResolvePrepDiscardOrImmediateDrawDescriptor.SupportsWindow(trigger.Effects[0], context.Window) && _coreMatchParticipantsPlayersAccess._players[c.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && (trigger.Effects[0].Op != SkillProgramEffectOp.ResolvePrepDiscardOrImmediateDraw || p.HasHpValue) && new[] { CardZoneKind.Hand, CardZoneKind.Equipment }.Any(z => _cardZonesOperations._cardZones.CardsAt(new(z, p.Seat)).Any(card => !card.IsGeneralWeapon && !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(c.OwnerSeat, card, new(z, p.Seat), OwnedCardMoveIntent.Discard) && !(z == CardZoneKind.Equipment && p.Seat == c.OwnerSeat && _coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(p.Seat, c.SkillId, c.SkillInstanceId, card)))));
     internal SkillProgramStepOutcome ResolvePrepDiscardOrEnding(ProgramSkillFrame supplied, string endingBinding)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
         if (!MatchesActualPrepDiscard(f) || f.InstructionIndex != 1)
-            throw new InvalidOperationException("Preparation discard requires its exact original Prep candidate.");
+            throw new InvalidOperationException("Phase discard requires its exact original phase candidate.");
         if (f.PrepDiscard is null)
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PrepDiscard = new(0, PrepDiscardSource(f), f.GameplayHash, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, f.WindowContext!.ParentFrameId, PrepDiscardStage.ChoosingTarget, null, 0, 0, 0, 0, [], []), ReexecuteParticipantInstruction = true });
         else
@@ -42,6 +82,8 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
             if (f.PendingMovementContinuation is not null)
                 throw new InvalidOperationException("Preparation discard returned before its paid children.");
             if (d.Stage == PrepDiscardStage.OwnerChildren)
+                return FinishPrepDiscard(f, true);
+            if (!HasPrepDiscardReward(f, d.TargetPayment!))
                 return FinishPrepDiscard(f, true);
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PrepDiscard = d with { Stage = PrepDiscardStage.ChoosingBenefit } });
         }
@@ -73,8 +115,9 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
         {
             var choices = new List<PromptChoice>();
             var n = d.TargetPayment!.NonEquipmentCount;
-            if (PrepDiscardCards(f, f.OwnerSeat).Count >= n)
-                choices.Add(new(new($"prep-discard.{(f.Id)}.pay"), $"本人弃置 {(n)} 张牌", [], [], PrepDiscardParameters(f, "pay")));
+            var ownerCost = PrepDiscardOwnerCost(f, d.TargetPayment);
+            if (PrepDiscardCards(f, f.OwnerSeat).Count >= ownerCost)
+                choices.Add(new(new($"prep-discard.{(f.Id)}.pay"), $"本人弃置 {ownerCost} 张牌", [], [], PrepDiscardParameters(f, "pay")));
             var immediate = IsImmediatePrepDiscard(f);
             choices.Add(new(new($"prep-discard.{(f.Id)}.{((immediate ? "draw" : "ending"))}"), immediate ? $"原目标立即摸 {(n)} 张牌" : $"本回合结束阶段原目标摸 {(n)} 张牌", [], [], PrepDiscardParameters(f, immediate ? "draw" : "ending")));
             return Array.AsReadOnly(choices.ToArray());
@@ -148,12 +191,13 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
         if (d.Stage == PrepDiscardStage.ChoosingBenefit && (step == "pay" || step == (IsImmediatePrepDiscard(f) ? "draw" : "ending")))
         {
             var n = d.TargetPayment!.NonEquipmentCount;
-            if (step == "pay" && PrepDiscardCards(f, f.OwnerSeat).Count < n)
+            var ownerCost = PrepDiscardOwnerCost(f, d.TargetPayment);
+            if (!HasPrepDiscardReward(f, d.TargetPayment) || step == "pay" && PrepDiscardCards(f, f.OwnerSeat).Count < ownerCost)
                 throw new InvalidOperationException("The owner cannot pay the frozen true cost.");
             _coreNativePromptBoundaryOperations.ClearPendingDecision();
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PrepDiscard = d with { Deferred = step == "draw" ? null : step == "ending" } });
             if (IsImmediatePrepDiscard(f))
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PrepDiscardImmediateBenefitChosenEvent(f.Id, step == "draw", d.TargetSeat!.Value, n));
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PrepDiscardImmediateBenefitChosenEvent(f.Id, step == "draw", d.TargetSeat!.Value, step == "pay" ? ownerCost : n));
             else
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PrepDiscardBenefitChosenEvent(f.Id, step == "ending", d.TargetSeat!.Value, n));
             if (step == "draw")
@@ -177,14 +221,14 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
                 return;
             }
 
-            if (n == 0)
+            if (ownerCost == 0)
             {
                 FinishPrepDiscard(f, true);
                 _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
                 return;
             }
 
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PrepDiscard = f.PrepDiscard!with { Stage = PrepDiscardStage.SelectingOwnerCards, RequiredCount = n, SelectedCardIds = [], SelectedFrom = [] } });
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PrepDiscard = f.PrepDiscard!with { Stage = PrepDiscardStage.SelectingOwnerCards, RequiredCount = ownerCost, SelectedCardIds = [], SelectedFrom = [] } });
             PublishPrepDiscard(f);
             return;
         }
@@ -217,10 +261,11 @@ internal sealed partial class CoreGameEnginePrepDiscardPaymentsRuntime
         var d = f.PrepDiscard!;
         var payment = new PrepDiscardPayment(payer, d.SelectedCardIds, d.SelectedFrom, PrepDiscardSequence, PrepDiscardSequence, 0, 0);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { PrepDiscard = d with { Stage = ownerCost ? PrepDiscardStage.OwnerChildren : PrepDiscardStage.TargetChildren, SelectedCardIds = [], SelectedFrom = [], TargetPayment = ownerCost ? d.TargetPayment : payment, OwnerPayment = ownerCost ? payment : d.OwnerPayment }, PendingMovementContinuation = new(payer, 0, null), ReexecuteParticipantInstruction = true });
-        var reason = ownerCost ? PrepDiscardOwnerReason : PrepDiscardTargetReason;
-        _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, payer, payment.CardIds, new(reason), (_, records) =>
+        var reason = new CardMoveReason(ownerCost ? PrepDiscardOwnerReason : PrepDiscardTargetReason);
+        _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, payer, payment.CardIds, reason, (_, records) =>
         {
-            var paidRecords = records.Where(m => payment.CardIds.Contains(m.CardId) && m.From.OwnerSeat == payer && m.To == CardLocation.DiscardPile && m.Reason.Value == reason).ToArray();
+            var paidRecords = payment.CardIds.Select((id, index) => records.SingleOrDefault(move => move.CardId == id &&
+                IsPrepDiscardPaymentMovement(f, move, payment.From[index], reason))).OfType<CardMovementRecord>().ToArray();
             var paid = payment with
             {
                 SequenceAfter = PrepDiscardSequence,

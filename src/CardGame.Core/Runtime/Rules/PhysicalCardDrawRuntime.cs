@@ -12,10 +12,18 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
         int count,
         bool log,
         CardMoveReason? reason = null,
-        CardConversionSource? directProducer = null)
+        CardConversionSource? directProducer = null) =>
+        DrawCardsCore(player, count, log, reason, directProducer).ActualDrawIds;
+
+    public PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason) =>
+        DrawCardsCore(player, count, log, reason, directProducer: null);
+
+    private PhysicalCardDrawResult DrawCardsCore(CharacterState player, int count, bool log, CardMoveReason? reason,
+        CardConversionSource? directProducer)
     {
         var nativeDraw = invoices.Capture(player.Seat, count, reason ?? CardMoveReasons.Draw, directProducer);
         var drawnCardIds = new List<int>();
+        var divertedMaterialCount = 0;
         for (var i = 0; i < count; i++)
         {
             var movementCursor = history.Read().Count;
@@ -28,6 +36,8 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
             var physicalDraw = FirstPhysicalDrawSince(movementCursor, card.Id);
             if (physicalDraw.To == CardLocation.Hand(player.Seat))
                 drawnCardIds.Add(card.Id);
+            else
+                divertedMaterialCount++;
         }
 
         invoices.Complete(nativeDraw, drawnCardIds);
@@ -40,7 +50,7 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
             logs.Add("CardsDrawn", $"{player.Name} 摸了 {drawnCardIds.Count} 张牌。", player.Seat);
         }
 
-        return drawnCardIds;
+        return new(drawnCardIds, divertedMaterialCount);
     }
 
     private CardMovementRecord FirstPhysicalDrawSince(int cursor, int cardId)

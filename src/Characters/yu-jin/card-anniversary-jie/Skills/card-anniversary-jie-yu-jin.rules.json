@@ -1,0 +1,30 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-zhenjun",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "preparation-discard",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "effects": [
+            { "op": "resolvePrepDiscardOrImmediateDraw", "target": "owner", "zones": ["hand", "equipment"], "discardRewardRequiresNoEquipment": true }
+          ]
+        },
+        {
+          "id": "ending-discard",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "effects": [
+            { "op": "resolvePrepDiscardOrImmediateDraw", "target": "owner", "zones": ["hand", "equipment"], "discardRewardRequiresNoEquipment": true }
+          ]
+        }
+      ]
+    }
+  ]
+}
