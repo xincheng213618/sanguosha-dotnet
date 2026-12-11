@@ -458,7 +458,7 @@ public sealed partial class SimpleAiBrain
         GameSnapshot view,
         LegalAction action)
         => ChooseActiveSkillTargets(view, action,
-            action.SelectableCardGroupTargets is not null ||
+            action.SelectedCardCountMatchesTargets || action.SelectableCardGroupTargets is not null ||
             _policyVersion >= AiDecisionPolicy.CorrelatedActiveSkillVersion && action.SelectableCardTargets is not null
                 ? ChooseActiveSkillCards(view, action) : []);
 
@@ -474,7 +474,8 @@ public sealed partial class SimpleAiBrain
             return [];
         }
 
-        if (action.MinTargetCount < 0 || action.MaxTargetCount < action.MinTargetCount)
+        var requiredTargets = action.SelectedCardCountMatchesTargets ? selectedCardIds.Count : action.MinTargetCount;
+        if (requiredTargets < action.MinTargetCount || requiredTargets > action.MaxTargetCount || requiredTargets < 0)
         {
             throw new InvalidOperationException("The active-skill target selection bounds are invalid.");
         }
@@ -483,7 +484,7 @@ public sealed partial class SimpleAiBrain
         var candidates = view.Players
             .Where(player => player.IsAlive && selectableTargets.Contains(player.Seat))
             .ToArray();
-        if (action.MinTargetCount > candidates.Length)
+        if (requiredTargets > candidates.Length)
         {
             throw new InvalidOperationException("The active skill requires more targets than are alive.");
         }
@@ -496,7 +497,7 @@ public sealed partial class SimpleAiBrain
             var compatible = groups.Where(group => group.CardIds.Order().SequenceEqual(ids))
                 .Select(group => group.TargetSeat).ToHashSet();
             candidates = candidates.Where(target => compatible.Contains(target.Seat)).ToArray();
-            if (candidates.Length < action.MinTargetCount)
+            if (candidates.Length < requiredTargets)
                 throw new InvalidOperationException("The prepared material group has no published compatible target.");
         }
         if (action.Kind == LegalActionKind.UseProgramSkill)
@@ -509,7 +510,8 @@ public sealed partial class SimpleAiBrain
                 {
                     var bySeat = candidates.ToDictionary(player => player.Seat);
                     return sequences
-                        .Where(sequence => sequence.Count >= action.MinTargetCount && sequence.Count <= action.MaxTargetCount &&
+                        .Where(sequence => sequence.Count >= requiredTargets && sequence.Count <= action.MaxTargetCount &&
+                            (!action.SelectedCardCountMatchesTargets || sequence.Count == requiredTargets) &&
                             sequence.Distinct().Count() == sequence.Count && sequence.All(bySeat.ContainsKey))
                         .OrderByDescending(sequence => sequence.Sum(seat => ScoreProgramTarget(view, selfRole, bySeat[seat], hint)))
                         .ThenBy(sequence => sequence.Sum(seat => bySeat[seat].Hp))
@@ -524,7 +526,7 @@ public sealed partial class SimpleAiBrain
                     var compatible = associations.Where(pair => pair.CardId == selectedCardIds[0])
                         .Select(pair => pair.TargetSeat).ToHashSet();
                     candidates = candidates.Where(target => compatible.Contains(target.Seat)).ToArray();
-                    if (candidates.Length < action.MinTargetCount)
+                    if (candidates.Length < requiredTargets)
                         throw new InvalidOperationException("The prepared active-skill material has no published compatible target.");
                 }
             }
@@ -532,7 +534,7 @@ public sealed partial class SimpleAiBrain
                 .OrderByDescending(target => ScoreProgramTarget(view, selfRole, target, hint))
                 .ThenBy(target => target.Hp)
                 .ThenBy(target => target.Seat)
-                .Take(action.MinTargetCount)
+                .Take(requiredTargets)
                 .Select(target => target.Seat)
                 .ToArray();
         }
@@ -542,7 +544,7 @@ public sealed partial class SimpleAiBrain
             .ThenBy(player => player.Hp)
             .ThenBy(player => player.Seat);
         return orderedCandidates
-            .Take(action.MinTargetCount)
+            .Take(requiredTargets)
             .Select(player => player.Seat)
             .ToArray();
     }
@@ -2241,7 +2243,8 @@ public sealed partial class SimpleAiBrain
         if (hint.OwnerHpLoss > 0 && self.Hp - hint.OwnerHpLoss <= 1)
             ownerValue -= 24d;
 
-        var correlatedInputs = _policyVersion >= AiDecisionPolicy.CorrelatedActiveSkillVersion &&
+        var correlatedInputs = action.SelectedCardCountMatchesTargets ||
+            _policyVersion >= AiDecisionPolicy.CorrelatedActiveSkillVersion &&
             (action.SelectableCardTargets is not null || action.SelectableTargetSequences is not null);
         var selectableCards = GetActiveSkillSelectableCards(view, self, action);
         var selectedCardIds = correlatedInputs || _policyVersion >= AiDecisionPolicy.TacticalPlanningVersion
@@ -2256,7 +2259,8 @@ public sealed partial class SimpleAiBrain
 
         var targetValue = 0d;
         var targetReason = string.Empty;
-        if (action.MinTargetCount > 0)
+        var requiredTargets = action.SelectedCardCountMatchesTargets ? selectedCards.Length : action.MinTargetCount;
+        if (requiredTargets > 0)
         {
             var targetSeats = correlatedInputs ? ChooseActiveSkillTargets(view, action, selectedCardIds!) : null;
             var targetCandidates = targetSeats is not null
@@ -2269,9 +2273,9 @@ public sealed partial class SimpleAiBrain
                 .OrderByDescending(candidate => candidate.Score)
                 .ThenBy(candidate => candidate.Player.Hp)
                 .ThenBy(candidate => candidate.Player.Seat)
-                .Take(action.MinTargetCount)
+                .Take(requiredTargets)
                 .ToArray();
-            if (targets.Length < action.MinTargetCount)
+            if (targets.Length < requiredTargets)
                 return (-1000d, "配置技能没有足够的公开合法目标。");
             targetValue = targets.Sum(candidate => candidate.Score);
             targetReason = $"；目标公开关系收益 {targetValue:0.#}";
@@ -2288,6 +2292,20 @@ public sealed partial class SimpleAiBrain
         return ScoreProgramTarget(view, selfRole, view.Players.Single(player => player.Seat == targetSeat), hint);
     }
 
+    internal double ScoreProgramDamage(GameSnapshot view, int targetSeat, PublicDamagePrediction payment)
+    {
+        var target = view.Players.Single(player => player.Seat == targetSeat);
+        var selfRole = view.Players.Single(player => player.Seat == Seat).Role ?? Role.Renegade;
+        var hostility = targetSeat == Seat ? -100d : GetHostility(view, selfRole, target);
+        payment = payment.Wushuang?.TargetPayment ?? payment;
+        return hostility * ProgramDamageHarm(payment.HpLossAmount, payment.ArmorAbsorbed,
+            payment.MaximumHpLossAmount, payment.IsLethal) / 25d;
+    }
+
+    private static double ProgramDamageHarm(int hpLoss, int armorLoss, int maximumHpLoss, bool lethal) =>
+        Math.Max(0, hpLoss) * 24d + Math.Max(0, armorLoss) * 8d +
+        (lethal && (hpLoss > 0 || maximumHpLoss > 0) ? 32d : 0d);
+
     private double ScoreProgramTarget(
         GameSnapshot view,
         Role selfRole,
@@ -2299,8 +2317,8 @@ public sealed partial class SimpleAiBrain
         var recovery = Math.Min(Math.Max(0, target.MaxHp - target.Hp), Math.Max(0, hint.TargetRecovery));
         var benefit = Math.Max(0, hint.TargetDraw) * 7d + recovery * 17d + hint.TargetValueAdjustment;
         var payment = hint.PredictTarget(target.Hp, target.MaxHp, target.Armor, target.IncomingDamageCap);
-        var harm = Math.Max(0, payment.HpLossAmount) * 24d + Math.Max(0, payment.ArmorAbsorbed) * 8d +
-                   (payment.IsLethal && (payment.HpLossAmount > 0 || payment.MaximumHpLossAmount > 0) ? 32d : 0d);
+        var harm = ProgramDamageHarm(payment.HpLossAmount, payment.ArmorAbsorbed,
+            payment.MaximumHpLossAmount, payment.IsLethal);
         var give = hint.GivesSelected ? 6d : 0d;
         return ScoreWushuangDeferredPhaseTarget(view, target, hint) ??
             (support * (benefit + give) / 25d + hostility * harm / 25d);

@@ -27,7 +27,6 @@ public sealed partial class GameEngine
     private readonly EngineStates.CharacterHuangChengYanOlState _characterHuangChengYanOl = new();
     private readonly EngineStates.CharacterHuangChongMobileShiState _characterHuangChongMobileShi = new();
     private readonly EngineStates.CharacterLvKaiOlState _characterLvKaiOl = new();
-    private readonly EngineStates.CharacterTaiShiCiMobileShiState _characterTaiShiCiMobileShi = new();
     private readonly EngineStates.CharacterYangWanOlState _characterYangWanOl = new();
     private readonly EngineStates.CharacterZhangLingOlState _characterZhangLingOl = new();
     private readonly EngineStates.CharacterZhangXunAnniversaryState _characterZhangXunAnniversary = new();
@@ -176,7 +175,6 @@ public sealed partial class GameEngine
         new(typeof(EngineStates.Contracts.ICharacterHuangChengYanOlJiezhenConversionsAccess), _characterHuangChengYanOl),
         new(typeof(EngineStates.Contracts.ICharacterHuangChongMobileShiShiHcLedgerCacheShiHcLedgerCacheCountShiHcLedgerCacheHeadShiHcLedgerCacheTailAccess), _characterHuangChongMobileShi),
         new(typeof(EngineStates.Contracts.ICharacterLvKaiOlBijingMarkedCardIdsAccess), _characterLvKaiOl),
-        new(typeof(EngineStates.Contracts.ICharacterTaiShiCiMobileShiShiTzLieScanSequenceAccess), _characterTaiShiCiMobileShi),
         new(typeof(EngineStates.Contracts.ICharacterYangWanOlZhuihuanArmChoicesAccess), _characterYangWanOl),
         new(typeof(EngineStates.Contracts.ICharacterZhangLingOlSynchronizingCategoryTalismansAccess), _characterZhangLingOl),
         new(typeof(EngineStates.Contracts.ICharacterZhangXunAnniversaryHasIssuedAnniversaryZhangXunAccess), _characterZhangXunAnniversary),

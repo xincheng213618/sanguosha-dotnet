@@ -7,7 +7,10 @@ internal sealed partial class CharacterXiahouEnAnniversaryRuntime
     internal static CardConversionSource XiahouEnSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IAnniversaryXiahouEnHost.Begin(ProgramSkillFrame f, SkillProgramEffectOp operation) => BeginAnniversaryXiahouEn(f, operation);
     [ProgramPipelineHook(ProgramPipelinePhase.VirtualEquipment, 45000)]
-    internal CardKind? XiahouEnVirtualQinggang(int seat, EquipmentSlot slot) => slot == EquipmentSlot.Weapon && _coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) && _coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[seat], AnniversaryXiahouEnComposition.Chijian) && !_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[seat]).Any(c => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(c.Kind) && _coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot == EquipmentSlot.Weapon) ? CardKind.QinggangSword : null;
+    internal CardKind? XiahouEnVirtualQinggang(int seat, EquipmentSlot slot) =>
+        slot == EquipmentSlot.Weapon && _coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) &&
+        _coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[seat], AnniversaryXiahouEnComposition.Chijian) &&
+        !_coreFieldEquipmentOperations.IsEquipmentSlotOccupied(seat, slot) ? CardKind.QinggangSword : null;
     [ProgramDistanceRule(ProgramDistanceStage.AttackRangeBaseTerms, 45000)]
     internal void XiahouEnVirtualSwordRange(ProgramAttackRangeQuery query, List<RuleQueryBaseTerm> terms)
     {

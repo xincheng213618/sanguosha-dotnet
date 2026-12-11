@@ -4,7 +4,7 @@ internal interface INextSlashProgramHost
 {
     void RecoverToMaximum(ProgramSkillFrame frame);
     void DrawRecoveryReceipt(ProgramSkillFrame frame);
-    void ReserveNextSlashDamage(ProgramSkillFrame frame);
+    void ReserveNextSlashDamage(ProgramSkillFrame frame, bool consumeOnDamage);
 }
 
 internal abstract class NextSlashOperationDescriptor : ProgramOperationDescriptorBase
@@ -43,6 +43,15 @@ internal sealed class ReserveNextSlashDamageOperationDescriptor : NextSlashOpera
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GrantTurnCardDamageModifier,
         static (_, context) => context.GrantTurnCardDamageModifier(new(SkillProgramEffectOp.GrantTurnCardDamageModifier, SkillProgramEffectTarget.Owner, 1, new SkillProgramCondition(SkillProgramConditionKind.Always, 0, []))));
     public override ProgramContextCapability RequiredCapabilities => ProgramContextCapability.CardAction;
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "consumeOnDamage");
+        if (reader.RequiredEnum<SkillProgramEffectTarget>("target") != SkillProgramEffectTarget.Owner)
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}.target: requires owner.");
+        return new(Op, SkillProgramEffectTarget.Owner, 0, new SkillProgramCondition(SkillProgramConditionKind.Always, 0, []),
+            booleanValue: reader.Has("consumeOnDamage") ? reader.RequiredBool("consumeOnDamage") : null);
+    }
 }
 internal sealed class RecoverToMaximumHandler : ISkillProgramEffectHandler
 {
@@ -60,5 +69,8 @@ internal sealed class ReserveNextSlashDamageHandler : ISkillProgramEffectHandler
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.ReserveNextSlashDamage;
     public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat, ISkillProgramEffectHost host)
-    { host.GetCapability<INextSlashProgramHost>().ReserveNextSlashDamage(frame); return SkillProgramStepOutcome.Continue; }
+    {
+        host.GetCapability<INextSlashProgramHost>().ReserveNextSlashDamage(frame, effect.BooleanValue == true);
+        return SkillProgramStepOutcome.Continue;
+    }
 }

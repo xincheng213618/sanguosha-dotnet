@@ -4,6 +4,7 @@ internal sealed partial class CoreNativeDyingEntries
 {
     internal void ApplyDyingResponse(CharacterState responder, bool usePeach, int? peachCardId, bool useAlcohol, int? alcoholCardId, CardConversionSource? peachConversionSource = default, CardConversionSource? alcoholConversionSource = default) => _resolve().ApplyDyingResponse(responder, usePeach, peachCardId, useAlcohol, alcoholCardId, peachConversionSource, alcoholConversionSource);
     internal void BeginDying(GameEngine.IDamageAttempt attack, long damageFrameId, CharacterState victim, CharacterState killer) => _resolve().BeginDying(attack, damageFrameId, victim, killer);
+    internal void BeginNativeRuleHpLossDying(long ownerId, int targetSeat) => _resolve().BeginNativeRuleHpLossDying(ownerId, targetSeat);
     internal IReadOnlyList<int> BuildDyingResponderSeats(int victimSeat) => _resolve().BuildDyingResponderSeats(victimSeat);
     internal void CompleteDamageAfterDying(GameEngine.DyingCompletionReceipt dying) => _resolve().CompleteDamageAfterDying(dying);
     internal void CompleteDying(DyingFrame dying, bool survived) => _resolve().CompleteDying(dying, survived);

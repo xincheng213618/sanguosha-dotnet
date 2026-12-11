@@ -6,6 +6,7 @@ internal sealed partial class CoreGameEngineDesignatedExtraTargetsEntries
     internal void AssertDesignatedExtraTargetDraft(ProgramSkillFrame frame, SkillProgramEffect paused) => _resolve().AssertDesignatedExtraTargetDraft(frame, paused);
     internal IReadOnlyList<PromptChoice> BuildDesignatedExtraTargetChoices(ProgramSkillFrame frame, CardUseFrame use) => _resolve().BuildDesignatedExtraTargetChoices(frame, use);
     internal bool CanBeDistanceFreeDesignatedTarget(CardUseFrame use, CharacterState target) => _resolve().CanBeDistanceFreeDesignatedTarget(use, target);
+    internal bool CanBeAdditionalDamageCardTarget(CardUseFrame use, CharacterState target) => _resolve().CanBeAdditionalDamageCardTarget(use, target);
     internal bool CanOfferDesignatedExtraTarget(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => _resolve().CanOfferDesignatedExtraTarget(candidate, trigger, context);
     internal CardActionContext CloneDesignatedExtraTargetAction(CardActionContext action, IReadOnlyList<int> targets) => _resolve().CloneDesignatedExtraTargetAction(action, targets);
     internal bool ContinueDesignatedVirtualBasicEffect(long id, ProgramSimpleCardContinuation continuation) => _resolve().ContinueDesignatedVirtualBasicEffect(id, continuation);

@@ -8,10 +8,22 @@ internal sealed partial class CoreGameEngineEarnedActualEndingBenefitsRuntime
         frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         if (frame.PaidOwnTarget is not { Applied: true } paid || frame.WindowContext?.ActualUseTarget != paid.Use || frame.ChoiceBindings.SingleOrDefault(b => b.Name == "benefit")?.OptionId != "ending")
             throw new InvalidOperationException("An earned Ending benefit requires its exact paid and applied original target.");
-        var candidate = _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], SkillProgramTriggerWindow.TurnEnding).FirstOrDefault(c => c.SkillId == skillId && c.BindingId == bindingId && _coreProgramLifecycleOperations.GetProgramTrigger2(c)is { TurnOwnerScope: SkillProgramTurnOwnerScope.EarnedActualEnding, Optional: false } t && t.Effects is [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }]);
+        var candidate = _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], SkillProgramTriggerWindow.TurnEnding).FirstOrDefault(c => c.SkillId == skillId && c.BindingId == bindingId && _coreProgramLifecycleOperations.GetProgramTrigger2(c)is { TurnOwnerScope: SkillProgramTurnOwnerScope.EarnedActualEnding } t && t.Effects is [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }]);
         if (candidate is null || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<EarnedActualEndingBenefitIssuedEvent>().Any(e => e.Benefit.Id == frame.Id))
             return;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EarnedActualEndingBenefitIssuedEvent(new(frame.Id, frame.Id, paid.Use.CardUseFrameId, paid.Source, paid.GameplayHash, paid.Use.ActualTurnNumber, paid.Use.ActualTurnOwnerSeat, new(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId), candidate.GameplayHash)));
+        var benefit = new EarnedActualEndingBenefit(frame.Id, frame.Id, paid.Use.CardUseFrameId, paid.Source,
+            paid.GameplayHash, paid.Use.ActualTurnNumber, paid.Use.ActualTurnOwnerSeat,
+            new(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId), candidate.GameplayHash);
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EarnedActualEndingBenefitIssuedEvent(benefit));
+
+        var ending = frames.OfType<TurnEndingBoundaryFrame>().SingleOrDefault(current =>
+            current.TurnNumber == benefit.ActualTurnNumber && current.OwnerSeat == benefit.ActualTurnOwnerSeat);
+        if (ending is null)
+            return;
+
+        var highestOccurrence = ending.Items.Max(item => item.Candidate?.OccurrenceIndex ?? -1);
+        var item = CreateEarnedActualEndingItem(benefit, candidate, Math.Max(ending.Items.Count, highestOccurrence + 1));
+        frames.Replace(ending.Id, ProgramPhaseBoundaryRuntime.InsertPendingEndingItem(ending, item, tableOrder.RelativeTableOrder));
     }
 
     internal bool EarnedActualEndingWasConsumed(long id) => _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<EarnedActualEndingBenefitConsumedEvent>().Any(e => e.Id == id);
@@ -39,20 +51,23 @@ internal sealed partial class CoreGameEngineEarnedActualEndingBenefitsRuntime
             }
 
             var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
-            if (trigger.TurnOwnerScope != SkillProgramTurnOwnerScope.EarnedActualEnding || trigger.Optional || trigger.Effects is not [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }])
+            if (trigger.TurnOwnerScope != SkillProgramTurnOwnerScope.EarnedActualEnding || trigger.Effects is not [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }])
             {
                 ConsumeEarnedActualEnding(benefit, false);
                 continue;
             }
 
-            // Each promise is a distinct occurrence, even for the same skill instance.
-            candidate = candidate with
-            {
-                OccurrenceIndex = items.Count
-            };
-            items.Add(new(TurnEndingBoundaryItemKind.Program, candidate.Priority, $"earned-ending:{(benefit.Id)}", candidate, _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[owner])) { EarnedBenefit = benefit });
+            items.Add(CreateEarnedActualEndingItem(benefit, candidate, items.Count));
         }
     }
+
+    private TurnEndingBoundaryItem CreateEarnedActualEndingItem(EarnedActualEndingBenefit benefit,
+        ProgramTriggerCandidate candidate, int occurrenceIndex) => new(TurnEndingBoundaryItemKind.Program,
+        candidate.Priority, $"earned-ending:{benefit.Id}", candidate with { OccurrenceIndex = occurrenceIndex },
+        _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat]))
+    {
+        EarnedBenefit = benefit
+    };
 
     internal void ConsumeEarnedActualEnding(EarnedActualEndingBenefit benefit, bool applied)
     {
@@ -77,14 +92,14 @@ internal sealed partial class CoreGameEngineEarnedActualEndingBenefitsRuntime
 
     internal bool MatchesEarnedActualEnding(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, bool begun)
     {
-        if (context.EarnedBenefit is not { } benefit || context.Window != SkillProgramTriggerWindow.TurnEnding || benefit.ActualTurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || benefit.ActualTurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || benefit.BenefitSource != new CardConversionSource(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId) || benefit.BenefitGameplayHash != candidate.GameplayHash || !EarnedActualEndingIssued(benefit) || EarnedActualEndingWasConsumed(benefit.Id) != begun || _resolutionStackOperations._resolutionStack.OfType<TurnEndingBoundaryFrame>().LastOrDefault()is not { } ending || ending.Id != context.ParentFrameId || ending.TurnNumber != benefit.ActualTurnNumber || ending.OwnerSeat != benefit.ActualTurnOwnerSeat || ending.ItemIndex < 0 || ending.ItemIndex >= ending.Items.Count || ending.Items[ending.ItemIndex].Candidate != candidate || ending.Items[ending.ItemIndex].EarnedBenefit != benefit)
+        if (context.EarnedBenefit is not { } benefit || context.Window != SkillProgramTriggerWindow.TurnEnding || benefit.ActualTurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || benefit.ActualTurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || benefit.BenefitSource != new CardConversionSource(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId) || benefit.BenefitGameplayHash != candidate.GameplayHash || !EarnedActualEndingIssued(benefit) || EarnedActualEndingWasConsumed(benefit.Id) != begun || frames.Find(context.ParentFrameId) is not TurnEndingBoundaryFrame ending || ending.TurnNumber != benefit.ActualTurnNumber || ending.OwnerSeat != benefit.ActualTurnOwnerSeat || ending.ItemIndex < 0 || ending.ItemIndex >= ending.Items.Count || ending.Items[ending.ItemIndex].Candidate != candidate || ending.Items[ending.ItemIndex].EarnedBenefit != benefit)
             return false;
         return !begun || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<EarnedActualEndingBenefitConsumedEvent>().Any(e => e.Id == benefit.Id && e.Applied && e.ActualTurnNumber == benefit.ActualTurnNumber && e.ActualTurnOwnerSeat == benefit.ActualTurnOwnerSeat);
     }
 
     internal bool MatchesLostHpOwnedGiftEnding(ProgramSkillFrame frame)
     {
-        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.TurnEnding } context || _resolutionStackOperations._resolutionStack.OfType<TurnEndingBoundaryFrame>().LastOrDefault()is not { } ending || ending.Id != context.ParentFrameId || ending.TurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || ending.OwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || ending.ItemIndex < 0 || ending.ItemIndex >= ending.Items.Count || ending.Items[ending.ItemIndex].Candidate is not { } candidate || !CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(frame, candidate))
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.TurnEnding } context || frames.ParentOf(frame.Id) is not TurnEndingBoundaryFrame ending || ending.Id != context.ParentFrameId || ending.TurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || ending.OwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || ending.ItemIndex < 0 || ending.ItemIndex >= ending.Items.Count || ending.Items[ending.ItemIndex].Candidate is not { } candidate || !CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(frame, candidate))
             return false;
         var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
         return trigger.Effects is [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }] && (trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.Own && context.EarnedBenefit is null && frame.OwnerSeat == ending.OwnerSeat || trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.EarnedActualEnding && MatchesEarnedActualEnding(candidate, context, true));

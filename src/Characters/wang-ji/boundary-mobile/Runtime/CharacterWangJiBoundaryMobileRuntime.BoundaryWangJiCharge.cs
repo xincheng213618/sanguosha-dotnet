@@ -5,18 +5,23 @@ internal sealed partial class CharacterWangJiBoundaryMobileRuntime
 {
     internal IEnumerable<string> BoundaryWjChargeSources(int seat)
     {
+        var player = _coreMatchParticipantsPlayersAccess._players[seat];
+        var siziChargeSkill = _coreNationalSkillsOperations.HasRuntimeSkill(player, ShiZhHuiComposition.SiziSkill)
+            ? ShiZhHuiComposition.SiziSkill : ShiZhHuiComposition.SpringAutumnSiziSkill;
+        var tuntianChargeSkill = _coreNationalSkillsOperations.HasRuntimeSkill(player, "mobile:shi-tuntian")
+            ? "mobile:shi-tuntian" : ShiDengAiComposition.PeakTuntian;
         foreach (var skill in new[]
         {
             BoundaryWjQizhi,
             MouJiangWeiComposition.Tiaoxin,
             MouGongsunZanMobileComposition.Yicong,
             MouMengHuoComposition.Zaiqi,
-            ShiZhHuiComposition.SiziSkill,
-            "mobile:shi-tuntian"
+            siziChargeSkill,
+            tuntianChargeSkill
         }
 
         )
-            if (_coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[seat], skill))
+            if (_coreNationalSkillsOperations.HasRuntimeSkill(player, skill))
                 yield return skill;
     }
 
@@ -60,10 +65,10 @@ internal sealed partial class CharacterWangJiBoundaryMobileRuntime
             case MouMengHuoComposition.Zaiqi:
                 BoundaryWjChangeMarkerCharge(frame.Id, target, PlayerMarkerKind.MouMengHuoCharge, 1, 7, BoundaryWjJinqu);
                 break;
-            case ShiZhHuiComposition.SiziSkill:
+            case ShiZhHuiComposition.SiziSkill or ShiZhHuiComposition.SpringAutumnSiziSkill:
                 _characterZhongHuiMobileShiOperations.ChangeShiZhHuiCharge(frame.Id, target, 1, BoundaryWjJinqu, out _);
                 break;
-            case "mobile:shi-tuntian":
+            case "mobile:shi-tuntian" or ShiDengAiComposition.PeakTuntian:
                 var instance = _coreNationalSkillsOperations.GetSkillBindingShard(_coreMatchParticipantsPlayersAccess._players[target]).ProgramInstances.First(binding => binding.SkillId == skill && _coreNationalSkillsOperations.HasRuntimeSkillInstance(_coreMatchParticipantsPlayersAccess._players[target], skill, binding.SkillInstanceId));
                 _characterDengAiMobileShiOperations.ChangeShiDaCharge2(frame.Id, new(skill, "external-charge", target, instance.SkillInstanceId), _contentRegistryOperations._contentRegistry.GetSkill(skill).Program!.GameplayHash, 1, 0, 0);
                 break;

@@ -34,7 +34,7 @@ internal abstract class MobileShiChenDaoDescriptor(SkillProgramEffectOp op) : Pr
         ? [new RequireTriggerWindows([SkillProgramTriggerWindow.PlayPhaseStarting, SkillProgramTriggerWindow.CardUseCompleted])]
         : [new RequireTriggerWindows([SkillProgramTriggerWindow.GameStarting, SkillProgramTriggerWindow.AfterDamageApplied,
             SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, SkillProgramTriggerWindow.TurnEnding]),
-           new CreateChoiceResult("hongyi-draw", ["draw-0", "draw-1", "draw-2", "draw-3", "draw-4"])];
+           new CreateChoiceResult("hongyi-draw", ["draw-0", "draw-1", "draw-2", "draw-3", "draw-4", "draw-5"])];
 }
 internal sealed class ResolveMobileShiWanglieDescriptor() : MobileShiChenDaoDescriptor(SkillProgramEffectOp.ResolveMobileShiWanglie);
 internal sealed class ResolveMobileShiHongyiDescriptor() : MobileShiChenDaoDescriptor(SkillProgramEffectOp.ResolveMobileShiHongyi);

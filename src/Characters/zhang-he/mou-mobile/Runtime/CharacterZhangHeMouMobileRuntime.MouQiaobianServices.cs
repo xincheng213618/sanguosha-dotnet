@@ -38,11 +38,24 @@ internal sealed partial class CharacterZhangHeMouMobileRuntime
     IReadOnlyList<MouZhangHeCard> IMouZhangHeFacts.Discardable(int owner) => Array.AsReadOnly(new[] { CardZoneKind.Hand, CardZoneKind.Equipment, CardZoneKind.Judgment }.SelectMany(z => _cardZonesOperations._cardZones.CardsAt(new(z, owner)).Where(c => !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(owner, c, new(z, owner), OwnedCardMoveIntent.Discard)).Select(c => new MouZhangHeCard(c.Id, new(z, owner)))).ToArray());
     IReadOnlyList<MouZhangHeCard> IMouZhangHeFacts.FieldCards => Array.AsReadOnly(_coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).SelectMany(p => new[] { CardZoneKind.Equipment, CardZoneKind.Judgment }.SelectMany(z => _cardZonesOperations._cardZones.CardsAt(new(z, p.Seat)).Select(c => new MouZhangHeCard(c.Id, new(z, p.Seat))))).ToArray());
 
-    bool IMouZhangHeFacts.CanMoveField(int id, int target)
+    bool IMouZhangHeFacts.CanMoveField(int id, CardLocation source, int target) => CanMoveMouQiaobianField(id, source, target);
+
+    internal bool CanMoveMouQiaobianField(int id, CardLocation source, int target)
     {
-        var from = ((IMouZhangHeFacts)this).Location(id);
+        if (source.OwnerSeat is not { } owner || owner == target || _cardZonesOperations._cardZones.GetLocation(id) != source ||
+            !_coreMatchParticipantsPlayersAccess._players[owner].IsAlive)
+            return false;
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
-        return from.OwnerSeat is { } source && source != target && _coreMatchParticipantsPlayersAccess._players[source].IsAlive && from.Zone is CardZoneKind.Equipment or CardZoneKind.Judgment && _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, from.Zone, target) && (from.Zone != CardZoneKind.Equipment || _coreMatchParticipantsPlayersAccess._players[target].EquipmentSlotCapacity(_coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot) > 0) && !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat, card, from, OwnedCardMoveIntent.Transfer);
+        if (_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(
+            _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat, card, source, OwnedCardMoveIntent.Transfer))
+            return false;
+        return source.Zone switch
+        {
+            CardZoneKind.Equipment => _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                card, source, target, new(MouQiaobianRuntime.FieldReason)),
+            CardZoneKind.Judgment => _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, source.Zone, target),
+            _ => false
+        };
     }
 
     IReadOnlyList<PromptChoice> IMouZhangHeFacts.HandChoices(ProgramSkillFrame f, int target) => _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, f.OwnerSeat, target, [CardZoneKind.Hand], OwnedCardMoveIntent.Obtain, destination: SkillProgramCardDestination.OwnerHand, destinationSeat: f.OwnerSeat);
@@ -69,20 +82,15 @@ internal sealed partial class CharacterZhangHeMouMobileRuntime
     void IMouZhangHeNative.Obtain(ProgramSkillFrame f, int target, int id) => _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(id), CardLocation.Hand(target), CardLocation.Hand(f.OwnerSeat), new(MouQiaobianRuntime.ObtainReason), m => MouZhangHeNative_Seal(f, m), disclosure: CardMovementDisclosure.FaceDown);
     void IMouZhangHeNative.MoveField(ProgramSkillFrame f, int id, int target)
     {
+        if (f.MouZhangHe is not { Stage: MouZhangHeStage.FieldChildren, From: { } from } receipt ||
+            receipt.CardId != id || receipt.TargetSeat != target || !CanMoveMouQiaobianField(id, from, target))
+            throw new InvalidOperationException("Qiaobian's original corresponding-zone move is no longer native legal.");
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
-        var from = _cardZonesOperations._cardZones.GetLocation(id);
-        if (f.MouZhangHe?.From != from || !_characterZhangHeMouMobileOperations.CreateMouZhangHeFacts().CanMoveField(id, target))
-            throw new InvalidOperationException("Qiaobian's corresponding-zone move is no longer native legal.");
-        var destination = _coreProgramCardPaymentsOperations.ProgramCorrespondingZoneLocation(card, from.Zone, target);
-        if (destination.Zone == CardZoneKind.Equipment)
-        {
-            var slot = _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot;
-            var occupants = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[target]).Where(c => _coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot == slot).ToArray();
-            if (occupants.Length >= _coreMatchParticipantsPlayersAccess._players[target].EquipmentSlotCapacity(slot))
-                _corePhysicalMovementFacadesOperations.MoveCard(occupants[0], CardLocation.Equipment(target), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace, m => MouZhangHeNative_Seal(f, m), disclosure: CardMovementDisclosure.FaceUp);
-        }
-
-        _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, new(MouQiaobianRuntime.FieldReason), m => MouZhangHeNative_Seal(f, m), disclosure: CardMovementDisclosure.FaceUp);
+        var destination = new CardLocation(from.Zone, target);
+        var disclosure = from.Zone == CardZoneKind.Equipment
+            ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(card) : CardMovementDisclosure.FaceUp;
+        _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, new(MouQiaobianRuntime.FieldReason),
+            m => MouZhangHeNative_Seal(f, m), disclosure: disclosure);
     }
 
     void IMouZhangHeNative.ApplySkips(ProgramSkillFrame f, IReadOnlyList<SkillProgramTurnPhase> phases)
@@ -133,12 +141,22 @@ internal sealed partial class CharacterZhangHeMouMobileRuntime
         var parent = _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().SingleOrDefault(x => x.Id == f.Id);
         if (parent?.MouZhangHe is not { } r || !MouQiaobian.Valid(parent) || m.Sequence <= r.Before || !_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m))
             throw new InvalidOperationException("Qiaobian's native movement lost its owning ancestor and exact payment interval.");
-        _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent = parent with { MouZhangHe = r = r with { After = m.Sequence, PaidCount = r.PaidCount + (r.Stage == MouZhangHeStage.CostChildren && m.CardId == r.CardId && m.From == r.From && m.Reason.Value == MouQiaobianRuntime.CostReason ? 1 : 0) } });
-        if (r.Stage == MouZhangHeStage.CostChildren && m.CardId == r.CardId && m.From == r.From && m.Reason.Value == MouQiaobianRuntime.CostReason)
+        var paidCost = r.Stage == MouZhangHeStage.CostChildren && m.CardId == r.CardId &&
+            m.From == r.From && m.Reason.Value == MouQiaobianRuntime.CostReason;
+        var movingField = r.Stage == MouZhangHeStage.FieldChildren;
+        if (movingField && (r.FieldMovement is not null || r.From is not { } from || m.CardId != r.CardId ||
+            m.From != from || m.To != new CardLocation(from.Zone, r.TargetSeat) || m.Reason.Value != MouQiaobianRuntime.FieldReason))
+            throw new InvalidOperationException("Qiaobian's original field card did not reach its corresponding zone.");
+        _coreRuntimeOperations.ReplaceRuntimeFrame(f.Id, parent with
+        {
+            MouZhangHe = r with { After = m.Sequence, PaidCount = r.PaidCount + (paidCost ? 1 : 0),
+                FieldMovement = movingField ? m : r.FieldMovement }
+        });
+        if (paidCost)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouZhangHeCostPaidEvent(f.Id, m.CardId, m.From, m.Sequence));
         if (r.Stage == MouZhangHeStage.ObtainChildren && m.CardId == r.CardId && m.From == r.From && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == MouQiaobianRuntime.ObtainReason)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouZhangHeObtainedEvent(f.Id, f.OwnerSeat, m.Sequence));
-        if (r.Stage == MouZhangHeStage.FieldChildren && m.CardId == r.CardId && m.From == r.From && m.To.OwnerSeat == r.TargetSeat && m.Reason.Value == MouQiaobianRuntime.FieldReason)
+        if (movingField)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouZhangHeFieldMovedEvent(f.Id, m.CardId, m.From.OwnerSeat!.Value, r.TargetSeat, m.Sequence));
     }
 

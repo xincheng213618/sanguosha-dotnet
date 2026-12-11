@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-xiantu": {
+      "name": "献图",
+      "description": "其他角色的出牌阶段开始时，你可以摸两张牌，然后交给其两张牌。此阶段结束时，若其未造成过伤害，你失去1点体力。"
+    }
+  }
+}

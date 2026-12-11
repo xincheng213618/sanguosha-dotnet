@@ -6,11 +6,31 @@ internal sealed partial class CoreGameEngineDyingEntryProgramsRuntime
     internal bool TryBeginDyingEntryProgramWindow(DyingFrame dying)
     {
         const string once = "window:dying-entering";
-        if (dying.AttemptedSelfDyingBindings.Contains(once) || _coreMatchParticipantsPlayersAccess._players[dying.VictimSeat].Hp > 0)
+        var victim = _coreMatchParticipantsPlayersAccess._players[dying.VictimSeat];
+        if (dying.AttemptedSelfDyingBindings.Contains(once) || (victim.Hp > 0 && dying.IsFirstEntry != true))
             return false;
         var participants = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).ToArray();
-        var facts = participants.ToDictionary(player => player.Seat, player => _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(player)with { EventTargetHp = _coreMatchParticipantsPlayersAccess._players[dying.VictimSeat].Hp, EventTargetRuleWounded = _coreTreatedWoundedOperations.UsesTreatedWounded ? _coreTreatedWoundedOperations.IsRuleWounded(_coreMatchParticipantsPlayersAccess._players[dying.VictimSeat]) : null, EventTargetMaxHp = _coreMatchParticipantsPlayersAccess._players[dying.VictimSeat].MaxHp, EventTargetHandCount = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[dying.VictimSeat]).Count });
-        var candidates = participants.SelectMany(player => _coreProgramLifecycleOperations.CollectEligibleProgramTriggerCandidates(player, SkillProgramTriggerWindow.DyingEntering, facts[player.Seat]).Where(candidate => _coreProgramLifecycleOperations.GetProgramTrigger2(candidate).Subject != SkillProgramTriggerSubject.Owner || player.Seat == dying.VictimSeat)).OrderBy(candidate => _coreTableOrderOperations.RelativeTableOrder(_coreActualTurnProgressCurrentSeatAccess._currentSeat, candidate.OwnerSeat)).ThenByDescending(candidate => candidate.Priority).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal).ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ToArray();
+        var facts = participants.ToDictionary(player => player.Seat,
+            player => _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(player) with
+            {
+                EventTargetHp = victim.Hp,
+                EventTargetRuleWounded = _coreTreatedWoundedOperations.UsesTreatedWounded ? _coreTreatedWoundedOperations.IsRuleWounded(victim) : null,
+                EventTargetMaxHp = victim.MaxHp,
+                EventTargetHandCount = _corePhysicalOwnedCardQueriesOperations.GetHand(victim).Count,
+                FirstOtherDyingEntry = DyingEntryFactsRuntime.IsFirstOtherEntry(dying, player.Seat)
+            });
+        var candidates = participants.SelectMany(player => _coreProgramLifecycleOperations
+                .CollectEligibleProgramTriggerCandidates(player, SkillProgramTriggerWindow.DyingEntering, facts[player.Seat]))
+            .Where(candidate =>
+            {
+                var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
+                return (trigger.Subject != SkillProgramTriggerSubject.Owner || candidate.OwnerSeat == dying.VictimSeat) &&
+                    (victim.Hp <= 0 || (DyingEntryFactsRuntime.IsFirstOtherEntry(dying, candidate.OwnerSeat) &&
+                        DyingEntryFactsRuntime.RequiresFirstOtherEntry(trigger)));
+            })
+            .OrderBy(candidate => _coreTableOrderOperations.RelativeTableOrder(_coreActualTurnProgressCurrentSeatAccess._currentSeat, candidate.OwnerSeat))
+            .ThenByDescending(candidate => candidate.Priority).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ToArray();
         if (candidates.Length == 0)
             return false;
         _coreNativeDyingFramesOperations.UpdateDyingFrame(dying.Id, current => current with { AttemptedSelfDyingBindings = [..current.AttemptedSelfDyingBindings, once] });

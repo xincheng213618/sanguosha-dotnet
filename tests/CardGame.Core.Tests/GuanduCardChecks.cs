@@ -59,10 +59,12 @@ internal static class GuanduCardChecks
     }
 
     internal static (GameEngine, ContentRegistry) Start(CardKind kind, bool counter = false, bool repeat = false, bool conversions = false,
-        GuanduBattleEvent? battleEvent = null, bool reachPlay = true, int deckSize = 240, bool deathWatch = false)
+        GuanduBattleEvent? battleEvent = null, bool reachPlay = true, int deckSize = 240, bool deathWatch = false,
+        GuanduRuleSet ruleSet = GuanduRuleSet.Legacy)
     {
         var r = ContentRegistry.Build(new StandardContentPackage(), new StandardActiveSkillExpansionPackage(true),
-            new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(), new Fixture(kind, counter, repeat, conversions, battleEvent, deckSize, deathWatch));
+            new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(),
+            new Fixture(kind, counter, repeat, conversions, battleEvent, deckSize, deathWatch, ruleSet));
         var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 8, HumanSeat = 0, HumanRole = null,
             HumanTeamId = "team:cao", HumanGuanduRole = GuanduSeatRole.Commander, ModeId = Mode, UseInteractiveSetup = true,
             UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 64 }, r);
@@ -115,7 +117,8 @@ internal static class GuanduCardChecks
     internal static void Accept(GameEngine g, GameCommand c) { var result = g.Submit(c); Need(result.Accepted, result.Error?.Message ?? "Rejected actual command."); }
     internal static void Need(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 
-    private sealed class Fixture(CardKind kind, bool counter, bool repeat, bool conversions, GuanduBattleEvent? battleEvent, int deckSize, bool deathWatch) : IGameContentPackage
+    private sealed class Fixture(CardKind kind, bool counter, bool repeat, bool conversions, GuanduBattleEvent? battleEvent,
+        int deckSize, bool deathWatch, GuanduRuleSet ruleSet) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-guandu-cards", new Version(1, 0, 0), []);
         public void Register(IContentRegistryBuilder b)
@@ -185,14 +188,16 @@ internal static class GuanduCardChecks
             }
             const string deck = "fixture:guandu-card-deck";
             b.AddDeck(new(deck, deck, 4, 2, []) { PhysicalCards = Enumerable.Range(0, deckSize).Select(i => new ContentDeckPhysicalCard(
-                kind == CardKind.Duel ? "standard:duel" : kind == CardKind.BorrowedSword ? i < 40 ? "standard:crossbow" : "classic:borrowed-sword" :
+                kind == CardKind.Duel ? "standard:duel" : kind == CardKind.Crossbow ? "standard:crossbow" :
+                kind == CardKind.BorrowedSword ? i < 40 ? "standard:crossbow" : "classic:borrowed-sword" :
                 kind == CardKind.Slash || kind == CardKind.Intoxication && i % 2 == 0 ? "standard:slash" : "fixture:guandu-card-" + kind,
                 Suit.Heart, i % 13 + 1)).ToArray() });
             var layout = new[] { "team:cao", "team:cao", "team:cao", "team:cao", "team:yuan", "team:yuan", "team:yuan", "team:yuan" };
             b.AddMode(new(Mode, Mode, 8, 8, new Dictionary<string, int>(), deck, 6, pools.Values.SelectMany(p => p).ToArray(), ContentModeKind.Team,
                 new Dictionary<string, int> { ["team:cao"] = 4, ["team:yuan"] = 4 })
             { GuanduActivity = new(pools, new Dictionary<string, string> { ["team:cao"] = pools["team:cao"][0], ["team:yuan"] = pools["team:yuan"][0] },
-                [battleEvent ?? (repeat ? GuanduBattleEvent.TenWinsTenLosses : GuanduBattleEvent.Underdog)], Enumerable.Range(0, 5).Select(_ => (IReadOnlyList<string>)layout).ToArray(), PlayerTier: 1) });
+                [battleEvent ?? (repeat ? GuanduBattleEvent.TenWinsTenLosses : GuanduBattleEvent.Underdog)],
+                Enumerable.Range(0, 5).Select(_ => (IReadOnlyList<string>)layout).ToArray(), PlayerTier: 1) { RuleSet = ruleSet } });
         }
     }
 }

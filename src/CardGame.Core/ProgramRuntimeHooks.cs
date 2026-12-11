@@ -16,7 +16,9 @@ public enum ProgramRuntimePhase
     BeforeJudgmentPhase,
     BeforeRecoveryApply,
     BeforeDamageApply,
-    PaidInitialSelection
+    PaidInitialSelection,
+    ActivationCompletion,
+    TriggerCompletion
 }
 
 // Recovery and damage cursors have distinct admission sets. Keep each original
@@ -94,12 +96,16 @@ internal sealed class ProgramRuntimeHookCatalog
             }
         }
         foreach (var pair in hooks)
-            if (pair.Value.Count == 0 && pair.Key != ProgramRuntimePhase.PaidInitialSelection) throw new InvalidOperationException($"Runtime hook phase '{pair.Key}' has no registrations.");
+            if (pair.Value.Count == 0 && pair.Key is not (ProgramRuntimePhase.PaidInitialSelection or
+                ProgramRuntimePhase.ActivationCompletion or ProgramRuntimePhase.TriggerCompletion))
+                throw new InvalidOperationException($"Runtime hook phase '{pair.Key}' has no registrations.");
         return new(hooks,recoveryParents,ProgramRuntimeProofCatalog.Discover(methodArray));
     }
 
     internal static bool IsPermission(ProgramRuntimePhase phase) =>
-        phase is ProgramRuntimePhase.AfterOwnerDeath or ProgramRuntimePhase.AfterSkillLoss or ProgramRuntimePhase.PaidInitialSelection;
+        phase is ProgramRuntimePhase.AfterOwnerDeath or ProgramRuntimePhase.AfterSkillLoss or
+            ProgramRuntimePhase.PaidInitialSelection or ProgramRuntimePhase.ActivationCompletion or
+            ProgramRuntimePhase.TriggerCompletion;
 
     internal void ValidateAdditional(IReadOnlyList<ModeRuntimeHookRegistration> additional)
     {

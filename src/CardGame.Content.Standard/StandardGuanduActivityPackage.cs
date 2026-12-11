@@ -82,17 +82,27 @@ public sealed class StandardGuanduActivityPackage : IGameContentPackage
         };
         var commanders = new Dictionary<string, string>(StringComparer.Ordinal)
         { ["team:cao"] = "guandu:cao-cao", ["team:yuan"] = "guandu:yuan-shao" };
-        string[] Layout(params int[] values) => values.Select(v => v == 0 ? "team:cao" : "team:yuan").ToArray();
-        IReadOnlyList<string>[] layouts =
-        [Layout(0,0,1,1,1,1,0,0), Layout(0,1,0,1,1,0,1,0), Layout(0,1,1,0,0,1,1,0), Layout(0,1,1,1,0,0,0,1), Layout(0,1,0,0,1,0,1,1)];
         builder.AddMode(new(ModeId, "官渡之战·OL2023", 8, 8, new Dictionary<string, int>(),
             "classic:standard-deck", 6, pools.Values.SelectMany(ids => ids).ToArray(), ContentModeKind.Team,
             new Dictionary<string, int> { ["team:cao"] = 4, ["team:yuan"] = 4 })
-        { GuanduActivity = new(pools, commanders, Enum.GetValues<GuanduBattleEvent>(), layouts) });
+        { GuanduActivity = new(pools, commanders, Enum.GetValues<GuanduBattleEvent>(), CreateSeatLayouts()) });
 
         void Add(string family, string name, string faction, int hp, params string[] skills) => builder.AddGeneral(new(
             "guandu:" + family, name, family.Replace('-', '_'), "guandu:" + skills[0], faction, hp,
             skills.Skip(1).Select(id => "guandu:" + id).ToArray())
         { CharacterId = "character:" + family, VariantId = "guandu-2023", RulesetId = "guandu-2023" });
+    }
+
+    internal static IReadOnlyList<IReadOnlyList<string>> CreateSeatLayouts()
+    {
+        static string[] Layout(params int[] values) => values.Select(v => v == 0 ? "team:cao" : "team:yuan").ToArray();
+        return
+        [
+            Layout(0, 0, 1, 1, 1, 1, 0, 0),
+            Layout(0, 1, 0, 1, 1, 0, 1, 0),
+            Layout(0, 1, 1, 0, 0, 1, 1, 0),
+            Layout(0, 1, 1, 1, 0, 0, 0, 1),
+            Layout(0, 1, 0, 0, 1, 0, 1, 1)
+        ];
     }
 }

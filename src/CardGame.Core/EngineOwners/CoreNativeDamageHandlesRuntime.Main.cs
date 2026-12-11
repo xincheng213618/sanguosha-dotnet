@@ -25,7 +25,8 @@ internal sealed partial class CoreNativeDamageHandlesRuntime
 
     internal GameEngine.IDamageAttempt? GetCompletedDyingAttack(GameEngine.DyingCompletionReceipt receipt)
     {
-        if (receipt.Continuation is DyingContinuationKind.ProgramSkill or DyingContinuationKind.WenhePoison or DyingContinuationKind.SkillInvocation)
+        if (receipt.Continuation is DyingContinuationKind.ProgramSkill or DyingContinuationKind.WenhePoison or
+            DyingContinuationKind.SkillInvocation or DyingContinuationKind.NativeRuleHpLoss)
             return null;
         if (_coreProgramAttackAttemptOperations.CurrentDamageAttempt is not { } attack || (receipt.Continuation == DyingContinuationKind.AttackHpLoss ? receipt.ParentFrameId != attack.ResolutionId : !_resolutionStackOperations._resolutionStack.OfType<DamageFrame>().Any(damage => damage.Id == receipt.ParentFrameId && damage.ParentFrameId == attack.ResolutionId)))
             throw new InvalidOperationException("The dying frame lost its active attack.");

@@ -144,8 +144,8 @@ internal static class PaidTargetEndingComposition
             if (window != SkillProgramTriggerWindow.TurnEnding || subject != SkillProgramTriggerSubject.Owner || effects.Count != 1 ||
                 effects[0].Op != SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo ||
                 scope is not (SkillProgramTurnOwnerScope.Own or SkillProgramTurnOwnerScope.EarnedActualEnding) ||
-                optional != (scope == SkillProgramTurnOwnerScope.Own))
-                throw new InvalidOperationException($"Invalid skill program at {path}: lost-HP gifts require one own optional or exact earned mandatory actual Ending instruction.");
+                scope == SkillProgramTurnOwnerScope.Own && !optional)
+                throw new InvalidOperationException($"Invalid skill program at {path}: lost-HP gifts require one optional own or exact earned actual Ending instruction.");
     }
 }
 

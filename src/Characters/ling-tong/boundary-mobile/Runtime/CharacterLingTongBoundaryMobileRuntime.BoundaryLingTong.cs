@@ -5,7 +5,17 @@ internal sealed partial class CharacterLingTongBoundaryMobileRuntime
 {
     SkillProgramStepOutcome IBoundaryLingTongHost.SelectEquipmentPair(ProgramSkillFrame frame) => SelectBoundaryLingTongEquipmentPair(frame);
     IReadOnlyList<int> IBoundaryLingTongQueries.MovableSources(int ownerSeat) => Array.AsReadOnly(BoundaryLingTongEquipmentPairs(ownerSeat).Select(p => p.Source).Distinct().ToArray());
-    internal IEnumerable<(int Source, int Destination)> BoundaryLingTongEquipmentPairs(int ownerSeat) => _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != ownerSeat).SelectMany(source => _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != ownerSeat && p.Seat != source.Seat && _corePhysicalOwnedCardQueriesOperations.GetEquipment(source).Any(c => !c.IsGeneralWeapon && _coreProgramCardPaymentsOperations.CanEnterEquipmentSlot(p.Seat, c))).Select(destination => (source.Seat, destination.Seat)));
+    internal IEnumerable<(int Source, int Destination)> BoundaryLingTongEquipmentPairs(int ownerSeat)
+    {
+        var peers = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat);
+        var reason = ProgramPaidCardRuntime.SelectedOwnedCardMoveReason(BoundaryLingTongComposition.Skill);
+        return from source in peers
+               from recipient in peers
+               where source.Seat != recipient.Seat && _corePhysicalOwnedCardQueriesOperations.GetEquipment(source).Any(card =>
+                   _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                       card, CardLocation.Equipment(source.Seat), recipient.Seat, reason))
+               select (source.Seat, recipient.Seat);
+    }
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 56800, SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair)]
     internal bool QualifyBoundaryLingTongXuanfeng(ProgramTriggerLegalityContext gate)
     {
@@ -23,7 +33,14 @@ internal sealed partial class CharacterLingTongBoundaryMobileRuntime
     internal SkillProgramStepOutcome SelectBoundaryLingTongEquipmentPair(ProgramSkillFrame frame)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-        var choices = BoundaryLingTongEquipmentPairs(f.OwnerSeat).Select(pair => new PromptChoice(new ChoiceId($"boundary-ling-tong.{(f.Id)}.{(pair.Source)}.{(pair.Destination)}"), $"将 {(_coreMatchParticipantsPlayersAccess._players[pair.Source].Name)} 的一张装备移动给 {(_coreMatchParticipantsPlayersAccess._players[pair.Destination].Name)}", [], [pair.Source, pair.Destination], new Dictionary<string, string> { ["program-action"] = "boundary-ling-tong-equipment", ["frame-id"] = f.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) })).ToArray();
+        var choices = BoundaryLingTongEquipmentPairs(f.OwnerSeat).Select(pair => new PromptChoice(
+            new ChoiceId($"boundary-ling-tong.{f.Id}.{pair.Source}.{pair.Destination}"),
+            $"将 {_coreMatchParticipantsPlayersAccess._players[pair.Source].Name} 装备区的一张牌移给 {_coreMatchParticipantsPlayersAccess._players[pair.Destination].Name}",
+            [], [pair.Source, pair.Destination], new Dictionary<string, string>
+            {
+                ["program-action"] = "boundary-ling-tong-equipment",
+                ["frame-id"] = f.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            })).ToArray();
         if (choices.Length == 0)
         {
             _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(f, "已经没有可移动的其他角色装备。");

@@ -31,7 +31,10 @@ internal sealed partial class CoreGameEngineZhenyiJudgmentWindowsRuntime
             return false;
         var rank = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(pending, card.Rank);
         var effectiveSuit = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(pending, suit);
-        var context = new JudgmentFinalizedContext(pending.Id, pending.TargetSeat, pending.Reason, card.Id, card.Kind, effectiveSuit, rank, ZhenyiJudgmentSucceeded(pending, effectiveSuit, rank), pending.SourceSeat);
+        var context = new JudgmentFinalizedContext(pending.Id, pending.TargetSeat, pending.Reason, card.Id, card.Kind, effectiveSuit, rank, ZhenyiJudgmentSucceeded(pending, effectiveSuit, rank), pending.SourceSeat)
+        {
+            EffectiveCardKind = _coreNativeCardAppearanceOperations.ChangedJudgmentResultKind(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat], card)
+        };
         _coreRuntimeOperations.PushRuntimeFrame(new ProgramJudgmentTriggerWindowFrame(++_coreResolutionIdentityBoundaryOperations._resolutionSequence, pending.Id, context, Array.AsReadOnly(candidates)) { ZhenyiBeforeResult = true });
         return true;
     }
@@ -48,6 +51,7 @@ internal sealed partial class CoreGameEngineZhenyiJudgmentWindowsRuntime
             {
                 Suit = suit,
                 Rank = rank,
+                EffectiveCardKind = _coreNativeCardAppearanceOperations.ChangedJudgmentResultKind(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat], card),
                 Succeeded = ZhenyiJudgmentSucceeded(pending, suit, rank)
             }
         };

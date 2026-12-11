@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-song",
+  "skills": [
+    {
+      "registrationOrder": 924146,
+      "programBundle": "card-anniversary-jie-zhang-song",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-xiantu",
+        "name": "献图",
+        "description": "其他角色的出牌阶段开始时，你可以摸两张牌并交给其两张牌。此阶段结束时，若其本阶段没有造成过伤害，你失去1点体力。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924147,
+      "pools": { "current": 924147 },
+      "definition": {
+        "id": "card:anniversary-jie-zhang-song",
+        "name": "界张松·一将成名",
+        "portraitKey": "boundary-zhang-song",
+        "skillId": "mobile:qiangzhi",
+        "additionalSkillIds": ["card:anniversary-jie-xiantu"],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:zhang-song",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

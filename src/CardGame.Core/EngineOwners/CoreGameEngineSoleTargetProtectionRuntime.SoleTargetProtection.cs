@@ -45,9 +45,15 @@ internal sealed partial class CoreGameEngineSoleTargetProtectionRuntime
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 250)]
     internal bool CanOfferSoleTargetProtection(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context)
     {
-        if (!trigger.Effects.Any(e => e.Op == SkillProgramEffectOp.ProtectOtherSoleCardTarget))
+        if (trigger.Effects is not [{ Op: SkillProgramEffectOp.ProtectOtherSoleCardTarget } effect])
             return true;
-        if (!TryGetSoleProtectionUse(candidate.OwnerSeat, context, out var use, out var window) || !_coreDesignatedExtraTargetsOperations.DesignatedExtraTargetCandidateMatches(candidate, context, window) || use.SourceSeat == candidate.OwnerSeat || SoleProtectionMainTargets(use)is not [var protectedSeat] || protectedSeat == candidate.OwnerSeat || _coreMatchParticipantsPlayersAccess._players[protectedSeat].Hp >= _coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat].Hp || use.SoleTargetProtectionSources?.Contains(new(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId)) == true)
+        if (!TryGetSoleProtectionUse(candidate.OwnerSeat, context, out var use, out var window) ||
+            !_coreDesignatedExtraTargetsOperations.DesignatedExtraTargetCandidateMatches(candidate, context, window) ||
+            SoleProtectionMainTargets(use) is not [var protectedSeat] ||
+            !ProtectOtherSoleCardTargetDescriptor.MatchesParticipants(effect, candidate.OwnerSeat, use.SourceSeat, protectedSeat,
+                _coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat].Hp,
+                _coreMatchParticipantsPlayersAccess._players[protectedSeat].Hp) ||
+            use.SoleTargetProtectionSources?.Contains(new(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId)) == true)
             return false;
         return SoleProtectionCosts(candidate.OwnerSeat, candidate.SkillId, candidate.SkillInstanceId).Length > 0;
     }
@@ -105,7 +111,17 @@ internal sealed partial class CoreGameEngineSoleTargetProtectionRuntime
 
     internal bool HasExactSoleProtectionRoot(ProgramSkillFrame f)
     {
-        if (f.SoleTargetProtection is not { } r || r.ProgramFrameId != f.Id || r.InstructionIndex != f.InstructionIndex || r.Source != new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId) || r.GameplayHash != f.GameplayHash || f.WindowContext is not { } context || context.ParentFrameId != r.WindowFrameId || _resolutionStackOperations._resolutionStack.OfType<ProgramCardTriggerWindowFrame>().SingleOrDefault(w => w.Id == r.WindowFrameId)is not { } window || window.ParentFrameId != r.CardUseFrameId || window.Action.ActionId != r.ActionId || window.CandidateIndex >= window.Candidates.Count || !CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, CoreGameEngineCardActionsRuntime.ToSharedCandidate(window.Candidates[window.CandidateIndex])) || _coreCardUseLifecycleOperations.LifecycleCardUse(r.CardUseFrameId)is not { Action: { } action } use || action.ActionId != r.ActionId || use.SourceSeat != r.ActorSeat || action.ProviderSeat != r.ProviderSeat || use.CardKind != r.EffectiveKind || r.ActualTurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber || r.ActualTurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._currentSeat || _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program?.GameplayHash != f.GameplayHash)
+        if (f.SoleTargetProtection is not { } r || r.ProgramFrameId != f.Id || r.InstructionIndex != f.InstructionIndex ||
+            r.Source != new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId) ||
+            r.GameplayHash != f.GameplayHash || f.WindowContext is not { } context || context.ParentFrameId != r.WindowFrameId ||
+            _resolutionStackOperations._resolutionStack.OfType<ProgramCardTriggerWindowFrame>().SingleOrDefault(w => w.Id == r.WindowFrameId) is not { } window ||
+            window.ParentFrameId != r.CardUseFrameId || window.Action.ActionId != r.ActionId || window.CandidateIndex >= window.Candidates.Count ||
+            !CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, CoreGameEngineCardActionsRuntime.ToSharedCandidate(window.Candidates[window.CandidateIndex])) ||
+            _coreCardUseLifecycleOperations.LifecycleCardUse(r.CardUseFrameId) is not { Action: { } action } use ||
+            action.ActionId != r.ActionId || use.SourceSeat != r.ActorSeat || action.ProviderSeat != r.ProviderSeat || use.CardKind != r.EffectiveKind ||
+            r.ActualTurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber ||
+            r.ActualTurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._currentSeat ||
+            !ProtectOtherSoleCardTargetDescriptor.MatchesFrozenParticipants(_contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program, r))
             return false;
         if (r.Cost is null)
             return r.Stage == SoleTargetProtectionStage.ChoosingCost && r.CostSequenceBefore == 0 && r.CostSequenceAfter == 0;

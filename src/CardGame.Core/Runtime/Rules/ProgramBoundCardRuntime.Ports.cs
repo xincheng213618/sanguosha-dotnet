@@ -49,6 +49,9 @@ internal interface IProgramBoundCardMovementOperations : IProgramRuntimeOperatio
         ProgramBoundCardGive? give = null, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified);
     void MoveCards(IReadOnlyList<Card> cards, CardLocation source, CardLocation destination, CardMoveReason reason,
         ProgramBoundCardGive? give = null, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified);
+    int MoveCardsAndSumReceivedRanks(IReadOnlyList<Card> cards, CardLocation source, CardLocation destination, CardMoveReason reason,
+        ProgramBoundCardGive? give, CardMovementDisclosure disclosure) =>
+        throw new NotSupportedException("This movement port does not supply physical delivery receipts.");
     void MoveMultipleSources(IReadOnlyList<int> ids, CardLocation destination, CardMoveReason reason,
         CardMovementDisclosure disclosure, Action<long, IReadOnlyList<CardMovementRecord>>? afterPhysicalRecords = null,
         NativeProgramDiscardPreparation? nativeDiscard = null);

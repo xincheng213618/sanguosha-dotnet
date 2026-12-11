@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:lu-yu-sheng",
+  "skills": [
+    {
+      "registrationOrder": 924000,
+      "programBundle": "card-overseas-shi-lu-yu-sheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-shuanghuai",
+        "name": "霜怀",
+        "description": "每回合限一次。距离你至多为1的角色（包括自己）即将受到伤害时，你可以防止此伤害，或令其从弃牌堆获得一张【桃】。若该角色与上次发动时相同，你和该角色分别摸一张牌。否则你失去1点体力。",
+        "actionForms": "None",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924001,
+      "pools": { "current": 924001 },
+      "definition": {
+        "id": "card:overseas-shi-lu-yu-sheng",
+        "name": "势陆郁生·海外服",
+        "portraitKey": "mobile-shi-lu-yu-sheng",
+        "skillId": "mobile:shi-runwei",
+        "additionalSkillIds": ["card:overseas-shi-shuanghuai"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:lu-yu-sheng",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

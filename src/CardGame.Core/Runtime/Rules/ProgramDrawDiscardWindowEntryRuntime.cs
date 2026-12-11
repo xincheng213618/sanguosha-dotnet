@@ -1,8 +1,8 @@
 namespace CardGame.Core;
 
-internal interface IGuanduDrawWindowCandidates : IProgramSelectionQuery
+internal interface IProgramForeignDrawStartingCandidates : IProgramSelectionQuery
 {
-    IReadOnlyList<ProgramTriggerCandidate> IncludeGuanduForeignDrawObservers(CharacterState subject,
+    IReadOnlyList<ProgramTriggerCandidate> IncludeForeignDrawStartingCandidates(CharacterState subject,
         IReadOnlyList<ProgramTriggerCandidate> existing,
         out IReadOnlyDictionary<int, SkillProgramTriggerFacts>? participantFacts);
 }
@@ -14,22 +14,22 @@ internal sealed class ProgramDrawDiscardWindowEntryRuntime(IProgramRuntimeFrames
     IProgramLifecycleFacts lifecycle, IProgramTurnQueries turn, IProgramPhaseQueries phase,
     IProgramWindowCandidateQueries candidatesQuery,
     IProgramDrawDiscardWindowEntryFacts facts, IProgramDrawDiscardWindowObservers observers,
-    IActualPhaseEndOperations phaseEnds) : IGuanduDrawWindowCandidates
+    IActualPhaseEndOperations phaseEnds) : IProgramForeignDrawStartingCandidates
 {
-    internal static bool IsGuanduForeignDrawTrigger(SkillProgramTrigger trigger) =>
-        RuntimeSkills.RuntimeRules_Core_ProgramLifecycle.IsGuanduForeignDrawTrigger(trigger);
-
-    public IReadOnlyList<ProgramTriggerCandidate> IncludeGuanduForeignDrawObservers(CharacterState subject,
+    public IReadOnlyList<ProgramTriggerCandidate> IncludeForeignDrawStartingCandidates(CharacterState subject,
         IReadOnlyList<ProgramTriggerCandidate> existing,
         out IReadOnlyDictionary<int, SkillProgramTriggerFacts>? participantFacts)
     {
         participantFacts = null;
-        if (!facts.IsGuanduActivity || !content.HasTriggerOperation(SkillProgramEffectOp.ResolveGuanduJieliang)) return existing;
+        var foreign = participants.Players.Where(player => player.IsAlive && player.Seat != subject.Seat &&
+            candidatesQuery.Shard(player).GetInstanceTriggers(SkillProgramTriggerWindow.DrawPhaseStarting)
+                .Any(binding => AllowsForeignDrawTrigger(binding.Trigger))).ToArray();
+        if (foreign.Length == 0) return existing;
         var captured = participants.Players.Where(player => player.IsAlive)
             .ToDictionary(player => player.Seat, candidatesQuery.Capture);
-        var extra = participants.Players.Where(player => player.IsAlive && player.Seat != subject.Seat).SelectMany(player =>
+        var extra = foreign.SelectMany(player =>
             candidatesQuery.Eligible(player, SkillProgramTriggerWindow.DrawPhaseStarting, captured[player.Seat])
-                .Where(candidate => IsGuanduForeignDrawTrigger(bindings.Trigger(candidate)))).ToArray();
+                .Where(candidate => AllowsForeignDrawTrigger(bindings.Trigger(candidate)))).ToArray();
         if (extra.Length == 0) return existing;
         participantFacts = new System.Collections.ObjectModel.ReadOnlyDictionary<int, SkillProgramTriggerFacts>(captured);
         return Array.AsReadOnly(existing.Concat(extra).Distinct().OrderByDescending(candidate => candidate.Priority)
@@ -38,9 +38,14 @@ internal sealed class ProgramDrawDiscardWindowEntryRuntime(IProgramRuntimeFrames
             .ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ToArray());
     }
 
+    private bool AllowsForeignDrawTrigger(SkillProgramTrigger trigger) =>
+        trigger is { Window: SkillProgramTriggerWindow.DrawPhaseStarting, TurnOwnerScope: SkillProgramTurnOwnerScope.OtherLiving,
+            DrawPhaseMode: SkillProgramDrawPhaseMode.Additive } &&
+        (!RuntimeSkills.RuntimeRules_Core_ProgramLifecycle.IsGuanduForeignDrawTrigger(trigger) || facts.IsGuanduActivity);
+
     [ProgramTriggerProof(ProgramTriggerProofPhase.ForeignDraw, 20)]
-    private bool IsGuanduForeignDrawContext(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context) =>
-        facts.IsGuanduActivity && IsGuanduForeignDrawTrigger(bindings.Trigger(candidate)) &&
+    private bool IsForeignDrawContext(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context) =>
+        AllowsForeignDrawTrigger(bindings.Trigger(candidate)) &&
         context.Window == SkillProgramTriggerWindow.DrawPhaseStarting && context.SourceSeat == turn.CurrentSeat && context.TargetSeat == turn.CurrentSeat &&
         context.OwnerSeat == candidate.OwnerSeat && candidate.OwnerSeat != turn.CurrentSeat && phase.Phase == TurnPhase.Draw &&
         participants.At(candidate.OwnerSeat).IsAlive && participants.At(turn.CurrentSeat).IsAlive &&
@@ -64,7 +69,7 @@ internal sealed class ProgramDrawDiscardWindowEntryRuntime(IProgramRuntimeFrames
         candidates = observers.IncludeAttributedDrawObservers(owner, candidates);
         candidates = observers.IncludeYanPuDrawObservers(owner, candidates);
         candidates = observers.IncludeShiGyDrawObservers(owner, candidates);
-        candidates = IncludeGuanduForeignDrawObservers(owner, candidates, out var participantFacts);
+        candidates = IncludeForeignDrawStartingCandidates(owner, candidates, out var participantFacts);
         if (candidates.Count == 0) return false;
         frames.Push(new ProgramLifecycleTriggerWindowFrame(
             frames.NextId(), ownerSeat, SkillProgramTriggerWindow.DrawPhaseStarting,
@@ -148,11 +153,18 @@ internal sealed class ProgramDrawDiscardWindowEntryRuntime(IProgramRuntimeFrames
         return true;
     }
 
-    internal bool TryBeginDiscardPhaseEnded(CharacterState phaseOwner)
+    internal bool TryBeginDiscardPhaseEnded(CharacterState phaseOwner, long? actualPhaseEndFrameId = null)
     {
         phaseEnds.ConfirmActualDiscardPhaseExecution();
         if (!phaseOwner.IsAlive || phaseOwner.Seat != turn.CurrentSeat || phase.Phase != TurnPhase.Discard ||
-            prompts.Current is not null || frames.Top is not null)
+            prompts.Current is not null)
+            return false;
+        var parent = frames.Top as ActualPhaseEndFrame;
+        if (actualPhaseEndFrameId is null ? frames.Top is not null :
+            parent is not { Phase.Kind: ActualDiscardRecoveryPhaseKind.Discard, ItemsCaptured: false,
+                PendingDiscardPhaseEndedWindow: false, ActiveWindowFrameId: null } ||
+            parent.Id != actualPhaseEndFrameId || parent.Phase.ActorSeat != phaseOwner.Seat ||
+            parent.Phase.TurnNumber != turn.TurnNumber)
             return false;
         if (!facts.HasLivingBindings(SkillProgramTriggerWindow.DiscardPhaseEnded)) return false;
         var phaseOwnerSeat = phaseOwner.Seat;
@@ -175,11 +187,14 @@ internal sealed class ProgramDrawDiscardWindowEntryRuntime(IProgramRuntimeFrames
             .ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal)
             .ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ToArray();
         if (candidates.Length == 0) return false;
-        frames.Push(new ProgramLifecycleTriggerWindowFrame(
+        var window = new ProgramLifecycleTriggerWindowFrame(
             frames.NextId(), phaseOwnerSeat, SkillProgramTriggerWindow.DiscardPhaseEnded,
             candidates, ProgramLifecycleContinuation.EndTurnAfterDiscardPhase,
             participantFacts[phaseOwnerSeat])
-        { ParticipantFacts = participantFacts });
+        { ParticipantFacts = participantFacts, ResumeDiscardActualPhaseEndFrameId = actualPhaseEndFrameId };
+        if (parent is not null)
+            frames.ReplaceTop(parent with { ActiveWindowFrameId = window.Id });
+        frames.Push(window);
         frames.AdvanceTop<ProgramLifecycleTriggerWindowFrame>();
         return true;
     }

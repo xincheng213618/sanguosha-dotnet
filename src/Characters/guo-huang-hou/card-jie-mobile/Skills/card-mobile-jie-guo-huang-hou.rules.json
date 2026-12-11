@@ -1,0 +1,68 @@
+{
+  "skills": [
+    {
+      "id": "card:mobile-jie-jiaozhao",
+      "revision": 1,
+      "viewAs": [
+        {"id":"declared-Slash","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"slash","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true},
+        {"id":"declared-FireSlash","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"fireSlash","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true},
+        {"id":"declared-ThunderSlash","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"thunderSlash","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true},
+        {"id":"declared-ColdSlash","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"coldSlash","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true},
+        {"id":"declared-Dodge","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"dodge","forPlay":false,"forResponse":true,"useOnly":true,"allowSameKind":true},
+        {"id":"declared-Peach","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"peach","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"excludeOwnerEffects":true},
+        {"id":"declared-Alcohol","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"alcohol","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"excludeOwnerEffects":true},
+        {"id":"declared-Duel","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"duel","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-DrawTwo","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"drawTwo","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-BarbarianAssault","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"barbarianAssault","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-ArrowBarrage","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"arrowBarrage","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-PeachGarden","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"peachGarden","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-FiveGrains","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"fiveGrains","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-Dismantlement","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"dismantlement","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-Snatch","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"snatch","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-FireAttack","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"fireAttack","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-Nullification","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"nullification","forPlay":false,"forResponse":true,"allowSameKind":true},
+        {"id":"declared-IronChain","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"ironChain","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-BorrowedSword","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"borrowedSword","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-QizhengXiangsheng","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"qizhengXiangsheng","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-UnexpectedAssault","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"unexpectedAssault","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-AllianceFeast","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"allianceFeast","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-SowBeans","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"sowBeans","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-TransplantWood","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"transplantWood","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-ReturnSoul","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"returnSoul","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-StarShift","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"starShift","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-BeamSwap","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"beamSwap","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-HandRedistribution","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"handRedistribution","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-WenheChaos","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"wenheChaos","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-SameBoat","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"sameBoat","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-StriveUpstream","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"striveUpstream","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-AgainstCurrent","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"againstCurrent","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true},
+        {"id":"declared-WumiaoFlood","inputKinds":[],"inputSuits":[],"inputCount":1,"sourceZones":["hand"],"outputKind":"wumiaoFlood","forPlay":true,"forResponse":false,"useOnly":true,"allowSameKind":true,"singleCardTrickUse":true}
+      ]
+    },
+    {
+      "id": "card:mobile-jie-danxin",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "after-receiving-damage",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "optional": false,
+          "damageOccurrence": "perDamage",
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        },
+        {
+          "id": "after-jiaozhao-use",
+          "window": "cardUseCompleted",
+          "ownerRelation": "conversionSource",
+          "sourceSkillId": "card:mobile-jie-jiaozhao",
+          "allowNoEventTarget": true,
+          "includeResponseUses": true,
+          "singleActionInstance": true,
+          "optional": false,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        }
+      ]
+    }
+  ]
+}

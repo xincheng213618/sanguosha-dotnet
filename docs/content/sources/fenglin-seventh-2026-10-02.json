@@ -169,7 +169,7 @@
   "baselineHead": "0b1294468ef13e7d42c0520c15af27830ba6e5c3",
   "baselineManifestSha256": "4bc703067e77142b102ffc9379599d52abd0adc00d53da0909ece1b42c2a35c6",
   "indexSha256": "df68e4bb68731cf79e2ab27a2c970b251c75e084c321769d140bb3847e73bb26",
-  "engineeringContract": "docs/content/skill-composition/FENG_LIN_SEVENTH_CAPABILITIES.md",
+  "engineeringContract": "https://github.com/xincheng213618/sanguosha-dotnet/blob/77ab25557053b2e6c1033af6c6f392484c5b71dd/docs/content/skill-composition/FENG_LIN_SEVENTH_CAPABILITIES.md",
   "rulesInterpretationsAreExplicitEngineeringContract": true,
   "implementationStatus": "verified",
   "informationUiStatus": "verifiedByFullWpfAndActualOfflineRenders",

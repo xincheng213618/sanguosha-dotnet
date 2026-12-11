@@ -19,6 +19,7 @@ public sealed record ProgramSelectedCardPayment(
     public HappyWeiYanGainRequestSettlement? GainRequestSettlement { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ProgramStepMovementResult? Movement { get; init; }
+    internal EquipmentPlacementMovements? PlacementMovements { get; init; }
 }
 
 /// <summary>The actual last transfer of a selected entity, captured before movement observers run.</summary>

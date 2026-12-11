@@ -58,7 +58,7 @@
     "Official page 定措 reads 每回合限一次，当你造成或受到伤害后…; BWIKI current splits the damage condition into 对其他角色造成伤害后，或受到伤害来源不为你的伤害后 (self-inflicted damage never draws). The implemented triggers follow the BWIKI condition split.",
     "仅指定唯一目标的普通锦囊牌 maps to exactly 决斗/顺手牵羊/过河拆桥/火攻 in this engine's trick set; multi-target, self/none-target, one-or-two-target (铁索连环), two-target (借刀杀人) and delayed tricks are excluded.",
     "New bespoke ops 7220-7221 (juanxiaDeclareTricks, juanxiaRetaliation) in the allocated 7220-7227 segment; PlayerMarkerKind 3950+ was allocated but NOT used (history-derived debt), no new condition kinds, trigger windows or schema nodes; three scalar ProgramJuanxia* evidence events carry the ledger.",
-    "共享口径：狷狭的视为使用按引擎既有无实体牌虚拟使用保真度结算（与共享无牌虚拟决斗/虚拟【杀】一致）：真实伤害、濒死与统一 cards-moved 窗口照常开放，但不进入无懈可击响应窗口，也不生成普通用牌 CardUseFrame（报复【杀】按 BeginOfferedProgramVirtualSlash 同构压入 CardUseFrame 并声明事件）。可被无懈响应的无牌普通锦囊虚拟使用仍是引擎缺口，已记入 docs/content/CORE_API_REQUESTS.md（2026-10-08 条目）。",
+    "共享口径：狷狭的视为使用按引擎既有无实体牌虚拟使用保真度结算（与共享无牌虚拟决斗/虚拟【杀】一致）：真实伤害、濒死与统一 cards-moved 窗口照常开放，但不进入无懈可击响应窗口，也不生成普通用牌 CardUseFrame（报复【杀】按 BeginOfferedProgramVirtualSlash 同构压入 CardUseFrame 并声明事件）。可被无懈响应的无牌普通锦囊虚拟使用仍是引擎缺口，已记入 https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/CORE_API_REQUESTS.md（2026-10-08 条目）。",
     "临时验证（工作区外诊断程序，已清理）：40 个 seed 的五人全 AI 身份局全部完局且 Checkpoint→Replay 往返快照一致；四种锦囊、火攻支付/放弃两路、债与结清账本、定措两触发均被真实对局命中（明细见 benchmark 文档验证节）。"
   ]
 }

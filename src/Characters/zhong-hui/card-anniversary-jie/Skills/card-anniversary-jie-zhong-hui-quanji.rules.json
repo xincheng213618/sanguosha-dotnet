@@ -1,0 +1,65 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-quanji",
+      "revision": 1,
+      "modifiers": [
+        {
+          "id": "authority-hand-limit",
+          "query": "handLimit",
+          "operation": "add",
+          "valueExpression": "ownedZoneCount",
+          "valueZone": "authority",
+          "priority": 0
+        }
+      ],
+      "triggers": [
+        {
+          "id": "received-damage-authority",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamagePoint",
+          "optional": true,
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true },
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "owner" },
+              "zones": ["hand"],
+              "count": 1,
+              "destination": "ownerPersistentZone",
+              "destinationZone": "authority",
+              "skipIfNoCards": true,
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "taken-card-authority",
+          "window": "cardsMoved",
+          "subject": "owner",
+          "sourceZones": ["hand", "equipment"],
+          "movementOccurrence": "perOwnerCardsObtained",
+          "optional": true,
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true },
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "owner" },
+              "zones": ["hand"],
+              "count": 1,
+              "destination": "ownerPersistentZone",
+              "destinationZone": "authority",
+              "skipIfNoCards": true,
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

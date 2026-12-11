@@ -1,10 +1,12 @@
 # 牌绑定、移动与拥有牌区
 
-实体位置由牌区存储和统一移动入口维护。内容侧通用边界见[卡牌移动契约](../CARD_MOVEMENT_CONTRACT.md)，程序入口见[运行时](RUNTIME.md)。
+实体位置由牌区存储和统一移动入口维护。通用移动边界见[材料与移动契约](contracts/MATERIALS_AND_MOVEMENT.md)，程序入口见[运行时](RUNTIME.md)。
 
 ## 具名绑定
 
 `captureSelectedCards`、区域捕获、亮牌、私有看牌、判定结果及实际摸牌可通过 `resultBind` 产生牌集合。绑定保存真实实体与声明时的来源，不用数量替代牌。`sourceBind` 引用已有结果，`exceptBind` 等集合操作只能组合合法来源。
+
+固定张数的 `draw` 可用 `choiceIs` 限定并同时声明 `resultBind` 和 `awaitMovementTriggers: true`。只有进入该分支才会产生实际摸牌绑定，消费该绑定的程序须沿用分支条件。
 
 `selectCardSubset` 从绑定中选择子集；`allowFewerWhenInsufficient` 是显式的来源不足策略，默认不会自动放宽其他技能的最低数量。完整排列、私有顺序选择与普通无序子集分开校验，不能含重复或漏牌。
 
@@ -16,9 +18,17 @@
 
 `selectAndMoveOwnedCard` 明确 `cardOwnerRef`、`zones`、牌型/花色过滤、目的地及接收者。自己的精确手牌和他人的不透明手牌位使用不同私有投影。手牌观察不自动授权移动；公开装备/判定牌的精确 ID 也不授权读取其他区域。
 
+伤害后的 `selectAndMoveOwnedCard` 可以让 `chooserRef` 和 `cardOwnerRef` 同时为 `turnOwner`。此用法从该角色的手牌选择一张，使用 `ownerPersistentZone` 和 `destinationZone` 放入技能拥有者的持续牌区，并等待移牌子结算。
+
+`bindRandomOwnedZoneCards` 在发动时按 `zone`、`sampleDivisor` 和 `resultBind` 取样。数量为该牌区实体数除以 `sampleDivisor` 后向上取整，最小除数为二。它只绑定不同的实体和原牌区。随后用 `moveBoundCards` 提交移动。普通发动入口需要对应牌区至少有一张牌。
+
 `selectedTargetCorrespondingZone` 把判定区牌放入接收者判定区，或装备牌置入其对应装备槽；`targetRef` 必填。装备/判定区是其基础来源；允许手牌来源时，必须仅筛选装备类别并声明 `prohibitReplacingEquipment: true`，例如直谏。槽位合法性、已有装备处理与离场后果由原生规则负责。置入不是一次使用装备牌，不能伪造装备使用触发。
 
-实际弃置、处理中转、整区弃牌调用、装备替换和特殊牌区清理各有语义。按“弃置”触发的技能不能把相邻的获得或木牛粮自动清理拼进同一弃置；按“获得装备”触发也不能仅匹配手牌目的区。
+一次性弃置多张时，原帧暂存已选未付的实体，选择完成后统一移动。规则规定逐张弃置时，每次支付后先处理该次子结算。[桌面选择方式](../../LOCAL_PLAY.md)
+
+可选重铸用 `selectOwnedCards` 声明 `minimumCards: 0`、`maximumCards: null`，并选择拥有者手牌或装备区。下一步用 `recastBoundCards` 声明 `maximumCards: null`，沿用选牌绑定和同一条件。选零张直接结束，非空集合按一次原生重铸结算。
+
+`exchangeSelectedTargetEquipment` 可声明 `targetKind: "livingPairDistinct"`，对已选的两名不同存活角色结算交换。原交换帧负责真实装备移动及其子结算，后续步骤再读取现场装备数或体力。交换后的表达式分支可用 `selectOwnedCards` 选择本人的可弃牌，紧接一个等待子窗的 `moveBoundCards` 弃置步骤；两步须使用同一个表达式条件和对应绑定。
 
 ## 公开与私有牌堆
 
@@ -26,12 +36,87 @@ Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理
 
 牌堆顶/底的私有看牌与重排保存实际租约、顺序和来源。`drawPileBottom` 需要准确剩余集合及完整排列；牌源不足按明确配置处理。私有牌面只投影给有权角色，公开移动只发布允许的数量或牌面。
 
-七星、谦逊的查看与选择界面见[私有牌堆交互](PRIVATE_RESERVE_INTERACTION.md)。只读查看不提交规则命令，已提交的部分选择通过原 Prompt 恢复，本地预览不能改变实体位置。
+七星、谦逊的查看与选择见[私有牌堆交互](PRIVATE_RESERVE_INTERACTION.md)。
 
-## 死亡、失源与恢复
+## 绑定后分配
 
-死亡牌清理申领、原用牌材料领取和装备转交都要保留精确父动作/移动批次/来源区。另一批次恰好涉及同一实体，不证明本次费用已经支付。
+```json
+{ "op": "selectPublicPile", "target": "owner", "amount": 4,
+  "skillIds": ["classic:bizhuan"], "resultBind": "pile" }
+```
 
-已经完成的移动和其收据保存在拥有帧。装备离场的回复、获牌的后续窗口、濒死与死亡结束后沿原生类型化返回继续；不重复选择、移动、收费或把失源当作回滚理由。
+`distributeBoundCards` 的 `sourceBind` 接受原始 `selectPublicPile` 输出，可用 `targetKind:"otherLiving"` 与表达式条件。条件在发行时检查一次，已付子窗后从原游标继续，绑定只消费一次。
 
-玩家快照、事件与 AI 候选各自按权限投影。玩家快照和提交事件的嵌套集合在投影与提交准备阶段冻结；帧内集合由对应机制按具体合同管理，`IReadOnlyList` 或 record 本身不保证复制冻结。`ResolutionStack` 是可信诊断，Checkpoint 通过命令前缀重放重建状态，不直接从诊断帧 JSON 恢复。
+`distributeOwnedCards` 可用 `onePerSelectedTarget: true` 将主动提交的等量牌与其他角色逐一分配。先以 `captureSelectedCards` 绑定这批牌，并在分配前公开展示。每张牌和每名角色只能分配一次。全部配对确认后才交牌，`resultBind` 记录实际交到原受领者手牌区的实体和各自的目的地。 [海外势于吉配置](../../../src/Characters/yu-ji/mobile-overseas-shi/Skills/card-overseas-shi-yu-ji.rules.json)
+
+## 实际移牌结果
+
+普通同步移牌可将真正移动的实体写入一个新绑定，后续数量读取与原选择分开：
+
+```json
+{ "op":"moveBoundCards", "target":"owner", "sourceBind":"cost", "destination":"discardPile", "resultBind":"moved", "awaitMovementTriggers":true }
+{ "op":"draw", "target":"owner", "amountExpr":["boundCount","moved"] }
+```
+
+`resultBind` 目前仅用于无条件的 discardPile／ownerHand／drawPileTop 路径，必须与输入、排除及其他绑定不同名。实际零张也产生空结果，`boundCount` 为零而不是未知。原输入绑定不变；全手牌选择等奖励继续读取原选择语义。
+
+结果按输入顺序记录实际移动及去向，后续转移不刷新绑定。输出是私有观察绑定，不授予付款或清理权。底部排序、指定目标赠牌和专用牌区没有这一结果字段。
+
+## 接受材料后再履约
+
+需要在展示或其他子窗之前接受材料时，先捕获集合，再明确签发原帧承诺：
+
+```json
+{ "op":"acceptBoundCardMovement", "target":"owner", "sourceBind":"candidates", "resultBind":"accepted", "destination":"discardPile",
+  "continuation":{"sourceLoss":"retain","ownerDeath":"drain"} }
+{ "op":"revealBoundCards", "target":"owner", "sourceBind":"witnesses" }
+{ "op":"moveBoundCards", "target":"owner", "sourceBind":"accepted", "destination":"discardPile", "resultBind":"actual", "awaitMovementTriggers":true }
+{ "op":"draw", "target":"owner", "amountExpr":["+",["boundCount","actual"],["boundCount","actual"]], "condition":{"kind":"expression","expr":["alive","owner"]} }
+```
+
+接受操作当前只支持本人可弃材料到 discardPile。`OwnDiscardQueries` 在接受时校验材料；接受集合为空则取消。后面的原目的地付款必须为单次、无条件步骤，不能把接受绑定转赠、筛分或重复消费。接受时冻结实体与来源；展示返回后仅过滤已离开原来源的实体，不重判见证、牌名或弃牌资格。真正移动的结果由 `actual` 绑定回答。
+
+`sourceLoss` 可为 stop／retain，`ownerDeath` 可为 stop／drain，分别缺省 stop。retain 让本次已接受程序继续履约，不是重新授予技能。drain 排空已发出的原 post 窗口，只完成原承诺的付款，不新发摸牌、选择或其他步骤；原帧仍负责子返回与游标，观察绑定本身不创造这些权限。
+
+## 可选绑定给牌
+
+`giveBoundCard` 可声明 `targetSetExpr`，在 `anyLiving`／`otherLiving` 的当前目标域内再筛选。提示和回答都使用原程序 world 求值；表达式未知时没有可猜测的收牌人。它只给原绑定中当前仍处于原来源区域的实体，空绑定直接结束，保留选项仍可跳过；实体离开后又回到同一区域依旧可给。需要锁定原驻留的规则应另用 `cardStillAtSource` 过滤。
+
+`awaitMovementTriggers: true` 在实际给牌后等待原移动子窗。[指令交付与调用](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
+
+## 通用移牌的给予语义
+
+`cardsMoved` 的 `movementOccurrence:"perOwnerCardsObtained"` 用于其他角色实际取得技能拥有者的牌。声明 `subject:"owner"`，在 `sourceZones` 列出 `hand` 或 `equipment`。同一批次同一接收者的一组取得只触发一次。明确的给予不计入这个触发。
+
+`selectAndMoveOwnedCard` 和 `moveBoundCards` 可以声明 `"giveBy":"owner"`、`"giveBy":"selectedTarget"` 或 `"giveBy":"materialOwner"`，表示原技能所有者、已选角色或原材料共同持有人是逻辑给予者。只支持手牌目的地；省略时仍是普通移动。显式给予可以有非手牌来源，不能把普通获得／交换按同一物理路线自动提升为给予。
+
+另一名角色的出牌阶段开始时，向阶段角色进行的最后一次等待式给予，可通过 `phaseEndIfNoDamage` 指定同技能的阶段末绑定。交牌后绑定归原实际出牌阶段。阶段角色确实造成伤害时取消，否则在原阶段结束时执行，即便给予者已失去该技能。
+
+所选角色按既有参与者绑定校验；materialOwner 必须能从原材料得到唯一实际持有人，没有持有人的牌堆材料应明确声明真正的 giver。内建 `giveBoundCard` 等给予节点保留自己的逻辑给予者，不重复填写声明。
+
+给予只记录实际到达原受领者手牌的实体。`cardsMoved` 的 `movementOccurrence:"perNativeGive"` 每次给予触发一次，`subject` 固定为 `owner`（给予者），`eventTarget` 为受领者。该形状不接受纯物理的区域、牌面或理由过滤。[原生给予与精确移动](contracts/MATERIALS_AND_MOVEMENT.md#acquisition-give-and-exact-movement-requests)
+
+```json
+{
+  "id": "after-give", "window": "cardsMoved", "subject": "owner",
+  "movementOccurrence": "perNativeGive", "optional": true,
+  "condition": {"kind": "expression", "expr": ["alive", "eventTarget"]},
+  "effects": [
+    {"op": "selectTarget", "target": "owner", "targetKind": "eventTarget"},
+    {"op": "draw", "target": "selectedTarget", "amount": 1}
+  ]
+}
+```
+
+足额区域牌请求复用 `selectAndMoveOwnedCard`：固定 `count` 或 `countExpr` 二选一；新精确请求使用同一 chooserRef／cardOwnerRef、hand／equipment 与 Hand 目的地，要求 resultBind 和 awaitMovementTriggers。可用 exceptBind 排除已绑定实体，onInsufficient 默认 cancelBinding，bindEmpty 则在不足时返回空集合。结果是已经接受的选择，不是实际收到牌，不能以实际 Give 是否出现决定是否再次补偿。
+
+```json
+{ "op":"selectAndMoveOwnedCard", "target":"owner",
+  "chooserRef":{"kind":"eventTarget"}, "cardOwnerRef":{"kind":"eventTarget"},
+  "zones":["hand","equipment"], "destination":"ownerHand",
+  "countExpr":["number","count"], "exceptBind":"forbidden",
+  "onInsufficient":"bindEmpty", "resultBind":"reply",
+  "awaitMovementTriggers":true, "giveBy":"materialOwner" }
+```
+
+死亡清理、材料申领和移牌后续接见[材料与移动契约](contracts/MATERIALS_AND_MOVEMENT.md)。玩家快照、事件和 AI 的读取权限见[投影契约](contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)。

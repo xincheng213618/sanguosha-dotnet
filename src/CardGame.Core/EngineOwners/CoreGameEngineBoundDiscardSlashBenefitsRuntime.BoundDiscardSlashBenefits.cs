@@ -3,9 +3,10 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineBoundDiscardSlashBenefitsRuntime
 {
-    SkillProgramStepOutcome IBoundDiscardSlashBenefitsHost.DiscardBoundCardForTurnSlashBenefits(ProgramSkillFrame frame, string sourceBind) => BeginBoundDiscardSlashBenefits(frame.Id, sourceBind);
+    SkillProgramStepOutcome IBoundDiscardSlashBenefitsHost.DiscardBoundCardForTurnSlashBenefits(
+        ProgramSkillFrame frame, string sourceBind, bool currentPlayPhase) => BeginBoundDiscardSlashBenefits(frame.Id, sourceBind, currentPlayPhase);
     void IBoundDiscardSlashBenefitsHost.ScheduleFirstRoundGameUsageRefund(ProgramSkillFrame frame) => ScheduleProgramFirstRoundRefund(frame);
-    internal SkillProgramStepOutcome BeginBoundDiscardSlashBenefits(long id, string bind)
+    internal SkillProgramStepOutcome BeginBoundDiscardSlashBenefits(long id, string bind, bool currentPlayPhase)
     {
         var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
         var source = _coreProgramLifecycleOperations.GetProgramCardSet(frame, bind);
@@ -19,8 +20,19 @@ internal sealed partial class CoreGameEngineBoundDiscardSlashBenefitsRuntime
 
         var card = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == cardId);
         var suit = _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], card);
+        var playPhase = currentPlayPhase
+            ? CurrentBoundDiscardPlayPhase() ?? throw new InvalidOperationException("A phase-scoped discard requires an active Play phase.")
+            : null;
+        if (playPhase is not null && (playPhase.ActorSeat != frame.OwnerSeat ||
+            playPhase.ActualTurnOwnerSeat != frame.OwnerSeat ||
+            playPhase.TurnNumber != _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber))
+            throw new InvalidOperationException("A phase-scoped discard requires the owner's actual Play phase.");
         var expectedSequence = _coreCardMovementJournalCardMovementsAccess._cardMovements.Count == 0 ? 1 : _coreCardMovementJournalCardMovementsAccess._cardMovements[^1].Sequence + 1;
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { BoundDiscardSlashBenefits = new(frame.InstructionIndex, bind, card.Id, card.Kind, from, suit, expectedSequence) });
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+        {
+            BoundDiscardSlashBenefits = new(frame.InstructionIndex, bind, card.Id, card.Kind, from, suit, expectedSequence)
+                { PlayPhase = playPhase }
+        });
         _coreNativeLogicalDiscardsOperations.MoveLogicalDiscard(frame.OwnerSeat, frame.OwnerSeat, card, from, new("skill-program.bound-discard-slash.cost"));
         _coreRuntimeOperations.AdvanceRuntimeProgram(id);
         return SkillProgramStepOutcome.AwaitChild;
@@ -34,12 +46,14 @@ internal sealed partial class CoreGameEngineBoundDiscardSlashBenefitsRuntime
         if (_coreRecoveryReplacementOperations.TryBeginQueuedRecoveryReplacement(id, PostEventContinuation.Program) || _coreHpChangeProgramsOperations.TryBeginHpChangedProgramWindow(id, PostEventContinuation.Program) || _coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow(id))
             return true;
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
-        if (_coreMatchOutcomeWinnerAccess._winner == Winner.None && owner.IsAlive && _coreProgramLifecycleOperations.CanInvokeProgramSkill(frame))
+        if (_coreMatchOutcomeWinnerAccess._winner == Winner.None && owner.IsAlive &&
+            _coreProgramLifecycleOperations.CanInvokeProgramSkill(frame) &&
+            (paid.PlayPhase is null || paid.PlayPhase == CurrentBoundDiscardPlayPhase()))
         {
             var source = CoreGameEngineCardUseModulesRuntime.CreateProgramTurnEffectSource(frame);
-            var range = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(_coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, id, paid.InstructionIndex - 1, source, SkillRuleQuery.AttackRange, SkillRuleOperation.Unlimited, 0);
+            var range = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(_coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, id, paid.InstructionIndex - 1, source, SkillRuleQuery.AttackRange, SkillRuleOperation.Unlimited, 0, playPhase: paid.PlayPhase);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TurnRuleModifierGrantedEvent(range));
-            var policy = _turnCardUseEffectsOperations._turnCardUseEffects.GrantSlashSuitAllowance(_coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, id, paid.InstructionIndex - 1, source, paid.EffectiveSuit);
+            var policy = _turnCardUseEffectsOperations._turnCardUseEffects.GrantSlashSuitAllowance(_coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, id, paid.InstructionIndex - 1, source, paid.EffectiveSuit, paid.PlayPhase);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TurnSlashSuitAllowanceGrantedEvent(policy));
         }
 
@@ -53,7 +67,15 @@ internal sealed partial class CoreGameEngineBoundDiscardSlashBenefitsRuntime
         return false;
     }
 
-    internal bool HasTurnSlashSuitAllowance(int owner, Suit? suit) => _turnCardUseEffectsOperations._turnCardUseEffects.HasSlashSuitAllowance(_coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, owner, suit) || _characterXinXianYingMobileShiOperations.HasShiXxySuitAllowance(owner, suit);
+    private ActualDiscardRecoveryPhaseKey? CurrentBoundDiscardPlayPhase() =>
+        _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._phase == TurnPhase.Play &&
+        _actualPhases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Play } phase ? phase : null;
+
+    internal bool HasTurnSlashSuitAllowance(int owner, Suit? suit) =>
+        _turnCardUseEffectsOperations._turnCardUseEffects.HasSlashSuitAllowance(
+            _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber,
+            _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, owner, suit,
+            CurrentBoundDiscardPlayPhase()) || _characterXinXianYingMobileShiOperations.HasShiXxySuitAllowance(owner, suit);
     internal bool HasTurnAlcoholSuitAllowance(CharacterState actor, Card? material = null, CardConversionSource? conversion = null) => _characterSunJunMobileShiOperations.Value.HasShiSunJunFirstSuitAllowance(actor, material, conversion) || (material is null ? new[]
     {
         Suit.Spade,
@@ -85,7 +107,10 @@ internal sealed partial class CoreGameEngineBoundDiscardSlashBenefitsRuntime
 
     internal IReadOnlyList<TurnSlashSuitAllowance>? GetTurnSlashSuitAllowancesSnapshot(int owner)
     {
-        var policies = _turnCardUseEffectsOperations._turnCardUseEffects.SlashSuitAllowances.Where(p => p.TurnNumber == _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber && p.TurnSeat == _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat && p.Source.OwnerSeat == owner).ToArray();
+        var policies = _turnCardUseEffectsOperations._turnCardUseEffects.ActiveSlashSuitAllowances(
+            _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnNumber,
+            _coreActualTurnProgressPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, owner,
+            CurrentBoundDiscardPlayPhase()).ToArray();
         return policies.Length == 0 ? null : Array.AsReadOnly(policies);
     }
 

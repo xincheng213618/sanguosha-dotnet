@@ -1,0 +1,34 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-huaiyi",
+      "revision": 1,
+      "states": [
+        {
+          "id": "one-color-extra-use",
+          "initialValue": false,
+          "visibility": "private",
+          "resetScope": "playPhase",
+          "reacquirePolicy": "preserveUntilGameEnd"
+        }
+      ],
+      "activations": [
+        {
+          "id": "reveal-color-take",
+          "minCards": 0, "maxCards": 0,
+          "minTargets": 0, "maxTargets": 0,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null, "usesPerPhase": 1,
+          "condition": { "kind": "handCountAtLeast", "value": 1 },
+          "effects": [
+            { "op": "revealHandColorDiscardAndTake", "target": "owner", "resultBind": "shown-colors" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "shown-colors"], 1] } },
+            { "op": "setBooleanState", "target": "owner", "stateId": "one-color-extra-use", "value": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "shown-colors"], 1] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

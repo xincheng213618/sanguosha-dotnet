@@ -2,13 +2,6 @@
 
 namespace CardGame.Core.EngineOwners;
 
-[Core.ProgramCapability(typeof(CoreGameEngineEquipmentContentRuntime))]
-internal sealed class CharacterCaoAngMouCoreEquipmentContentAdapter(Func<CoreGameEngineEquipmentContentRuntime> targetFactory) : ICharacterCaoAngMouCoreEquipmentContentOperations
-{
-    private readonly Func<CoreGameEngineEquipmentContentRuntime> _targetFactory = targetFactory;
-    public EquipmentContentRegistry EquipmentRules { get => this._targetFactory().EquipmentRules; }
-}
-
 [Core.ProgramCapability(typeof(MouCaoAngRuntime))]
 internal sealed class CharacterCaoAngMouMouCaoAngAdapter(Func<MouCaoAngRuntime> targetFactory) : ICharacterCaoAngMouMouCaoAngOperations
 {

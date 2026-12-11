@@ -178,6 +178,7 @@ public enum PlayerMarkerKind
     MobileBoundaryAnguo = 53200,
     AnniversaryHuCheErZhong = 49500,
     AnniversaryLeiBoSilei = 49800,
+    PeakShiDengAiZao = 50300,
     Pingding = 38100,
     ShenTaishiCiWei = 38200,
     Tianren = 38400,
@@ -315,6 +316,7 @@ public static class PlayerMarkerCatalog
         PlayerMarkerKind.MobileWulingApe => "猿",
         PlayerMarkerKind.MobileWulingDeer => "鹿",
         PlayerMarkerKind.LinCold => "凛",
+        PlayerMarkerKind.PeakShiDengAiZao => "凿",
         PlayerMarkerKind.MobileShenMaChaoTing => "霆",
         PlayerMarkerKind.MobileWangCanXi => "檄",
         PlayerMarkerKind.MouDongZhuoGuanbian => "观变",
@@ -1109,6 +1111,10 @@ public sealed record LegalAction
     /// <summary>Selected activation cards must all share one suit, using any issued overrides.</summary>
     public bool SelectedCardsSameSuit { get; init; }
     public bool SelectedCardsDistinctSuits { get; init; }
+
+    /// <summary>The initial activation must select one card per target.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SelectedCardCountMatchesTargets { get; init; }
 
     private readonly IReadOnlyDictionary<int, Suit>? _selectableCardSuitOverrides;
     /// <summary>Owner-visible effective suits for an opted-in same-suit cost; never authoritative command input.</summary>

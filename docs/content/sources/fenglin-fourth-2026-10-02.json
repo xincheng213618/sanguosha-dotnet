@@ -166,7 +166,7 @@
       }
     }
   ],
-  "engineeringContract": "../skill-composition/FENG_LIN_FOURTH_CAPABILITIES.md",
+  "engineeringContract": "https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/skill-composition/FENG_LIN_FOURTH_CAPABILITIES.md",
   "engineeringBoundary": "Current ordinary OL primary text with explicit engineering contract; no current FAQ claim. Main Full and measured routine passed; offline WPF does not establish live client acceptance.",
   "dispatch": {
     "baselineHead": "ce9fc853501919c1ad707120860f0cb64d48bcbf",

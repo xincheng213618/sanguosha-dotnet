@@ -5,7 +5,7 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsRuntime
 {
     internal bool MoveProcessingCardUnlessDestroyed(Card card, CardLocation destination, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = null)
     {
-        if ((card.EquipmentOrigin is not null || card.IsGeneralWeapon || _characterDiaoChanLeOperations.IsDiouCarrier(card.Id) || _coreWushuangShopCardsOperations.IsWushuangShopEquipment(card.Id) || _coreShanheStartingResourcesOperations.IsShanheStartingResource(card.Id) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShanheStartingResourceDestroyedEvent>().Any(e => e.CardId == card.Id)) && _cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.OutsideGame)
+        if (_cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.OutsideGame)
             return false;
         _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Processing, destination, reason, beforeFact);
         return true;
@@ -90,7 +90,10 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsRuntime
 
     internal void CopyFirstReplacedWeapon(Card card, Card replaced)
     {
-        if (card.Kind != CardKind.RedBloodBlade || _coreFieldEquipmentOperations.FieldEquipmentSlot(replaced) != EquipmentSlot.Weapon || !_coreGameEngineAdvancedLifecycleCopiedWeaponAbilitiesInheritedWeaponAbilitiesWeaponCopyConsumedAccess._weaponCopyConsumed.Add(card.Id))
+        if (card.Kind != CardKind.RedBloodBlade ||
+            _coreFieldEquipmentOperations.GetFieldEquipmentRepresentation(card) is not null ||
+            !IsUnrepresentedWeapon(replaced) ||
+            !_coreGameEngineAdvancedLifecycleCopiedWeaponAbilitiesInheritedWeaponAbilitiesWeaponCopyConsumedAccess._weaponCopyConsumed.Add(card.Id))
             return;
         _coreGameEngineAdvancedLifecycleCopiedWeaponAbilitiesInheritedWeaponAbilitiesWeaponCopyConsumedAccess._copiedWeaponAbilities[card.Id] = GetWeaponAbilityKinds(replaced).ToArray();
         var skills = replaced.GrantedSkillIds.Concat(replaced.Kind == CardKind.XingtianAxe ? new[] { "special:xingtian-axe-effect" } : []).ToArray();
@@ -111,11 +114,28 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsRuntime
         return physical.Where(card => !card.IsGeneralWeapon).Concat(kinds.Where(kind => !physical.Any(card => card.Kind == kind)).Select((kind, index) => new Card(-500 - index, kind, Suit.None, 0))).ToArray();
     }
 
+    internal IEnumerable<Card> WeaponInheritanceCandidates(CharacterState owner) =>
+        _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive)
+            .SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment)
+            .Concat(_corePhysicalOwnedCardQueriesOperations.GetHand(owner))
+            .Where(card => CanInheritWeapon(owner.Seat, card, _cardZonesOperations._cardZones.GetLocation(card.Id)));
+
+    private bool CanInheritWeapon(int ownerSeat, Card card, CardLocation from) =>
+        (from == CardLocation.Hand(ownerSeat) ||
+            from is { Zone: CardZoneKind.Equipment, OwnerSeat: { } holder } &&
+            _coreMatchParticipantsPlayersAccess._players[holder].IsAlive) &&
+        IsUnrepresentedWeapon(card);
+
+    private bool IsUnrepresentedWeapon(Card card) =>
+        _coreEquipmentContentOperations.EquipmentRules.TryGet(card.Kind, out var definition) &&
+        definition is { Slot: EquipmentSlot.Weapon } &&
+        _coreFieldEquipmentOperations.GetFieldEquipmentRepresentation(card) is null;
+
     internal void CommitWeaponInheritance(ProgramSkillFrame frame, int cardId)
     {
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(cardId);
         var location = _cardZonesOperations._cardZones.GetLocation(cardId);
-        if (_coreFieldEquipmentOperations.FieldEquipmentSlot(card) != EquipmentSlot.Weapon || location.Zone != CardZoneKind.Equipment && location != CardLocation.Hand(frame.OwnerSeat))
+        if (!CanInheritWeapon(frame.OwnerSeat, card, location))
             throw new InvalidOperationException("Only an equipped weapon or owner's hand weapon can be inherited.");
         var range = location.OwnerSeat is { } seat ? _coreAdvancedLifecycleOperations.GetWeaponAttackRange(_coreMatchParticipantsPlayersAccess._players[seat], card) : _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).WeaponAttackRange ?? 1;
         _coreGameEngineAdvancedLifecycleCopiedWeaponAbilitiesInheritedWeaponAbilitiesWeaponCopyConsumedAccess._inheritedWeaponAbilities[frame.OwnerSeat] = (_coreGameEngineAdvancedLifecycleCopiedWeaponAbilitiesInheritedWeaponAbilitiesWeaponCopyConsumedAccess._inheritedWeaponAbilities.GetValueOrDefault(frame.OwnerSeat) ?? []).Concat(GetWeaponAbilityKinds(card)).Distinct().ToArray();

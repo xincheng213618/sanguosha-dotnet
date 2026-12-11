@@ -3,7 +3,6 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterSunChenMobileShiRuntime
 {
-    internal const string ShiScNigu = "mobile:shi-nigu", ShiScLulian = "mobile:shi-lulian";
     internal static CardMoveReason ShiScDiscardReason => new("skill.mobile-shi-sun-chen.nigu.discard");
     internal static CardMoveReason ShiScGiveReason => new("skill.mobile-shi-sun-chen.nigu.give");
 
@@ -33,12 +32,12 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
         return new(nativeId, a, targets.Distinct().Where(_coreTableSeatQueriesOperations.IsValidPlayerSeat).ToArray());
     }
 
-    internal bool ShiScSourceWindow(ProgramSkillFrame f) => f.SkillId == ShiScLulian && f.TriggerId == "completed-hand-category" && f.ActivationId == f.TriggerId && f.WindowContext is { } w && _resolutionStackOperations._resolutionStack.SingleOrDefault(x => x.Id == w.ParentFrameId)is ProgramCardTriggerWindowFrame p && p.CandidateIndex >= 0 && p.CandidateIndex < p.Candidates.Count && CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, CoreGameEngineCardActionsRuntime.ToSharedCandidate(p.Candidates[p.CandidateIndex]));
+    internal bool ShiScSourceWindow(ProgramSkillFrame f) => ShiSunChenComposition.IsLulian(f.SkillId) && f.TriggerId == "completed-hand-category" && f.ActivationId == f.TriggerId && f.WindowContext is { } w && _resolutionStackOperations._resolutionStack.SingleOrDefault(x => x.Id == w.ParentFrameId)is ProgramCardTriggerWindowFrame p && p.CandidateIndex >= 0 && p.CandidateIndex < p.Candidates.Count && CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(f, CoreGameEngineCardActionsRuntime.ToSharedCandidate(p.Candidates[p.CandidateIndex]));
     internal bool ShiScNoCategory(int owner, CardKind used) => !_corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[owner]).Any(c => ShiScCategory(c.Kind) == ShiScCategory(used));
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 49100)]
     internal bool CanOfferShiSc(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w)
     {
-        if (c.SkillId != ShiScLulian)
+        if (!ShiSunChenComposition.IsLulian(c.SkillId))
             return true;
         if (ShiScCompleted(w, c.OwnerSeat)is not { } use || !ShiScNoCategory(c.OwnerSeat, use.Action.EffectiveKind))
             return false;
@@ -56,7 +55,7 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
         };
         if (op == SkillProgramEffectOp.ResolveMobileShiSunChenNigu)
         {
-            if (f.SkillId != ShiScNigu || f.TriggerId is not null || f.WindowContext is not null || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat != f.OwnerSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase != TurnPhase.Play)
+            if (!ShiSunChenComposition.IsNigu(f.SkillId) || f.TriggerId is not null || f.WindowContext is not null || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat != f.OwnerSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase != TurnPhase.Play)
                 throw new InvalidOperationException("Nigu requires the owner's actual once-Play activation.");
         }
         else
@@ -92,10 +91,14 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
 
     internal IReadOnlyList<PromptChoice> ShiScOwnedChoices(ProgramSkillFrame f, int owner, bool discard) => _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, owner, owner, [CardZoneKind.Hand, CardZoneKind.Equipment], discard ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer, canSelect: (zone, card) => !_coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(owner, card, new(zone, owner), discard ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer));
     internal int ShiScChooser(ProgramSkillFrame f) => f.ShiSunChen is { } r && r.Stage is ShiScStage.Votes or ShiScStage.GiveCard ? r.Participants[r.Stage == ShiScStage.Votes ? r.Votes.Count : r.Cursor] : f.OwnerSeat;
-    internal IReadOnlyList<int> ShiScMomentumTargets()
+    internal IReadOnlyList<int> ShiScMomentumTargets(ProgramSkillFrame frame)
     {
         var live = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).ToArray();
-        return live.Length == 0 ? [] : live.Where(p => p.Hp > live.Min(x => x.Hp)).Select(p => p.Seat).ToArray();
+        if (live.Length == 0 || frame.SkillId == ShiSunChenComposition.OverseasLulian)
+            return live.Select(player => player.Seat).ToArray();
+
+        var minimumHp = live.Min(player => player.Hp);
+        return live.Where(player => player.Hp > minimumHp).Select(player => player.Seat).ToArray();
     }
 
     internal IReadOnlyList<PromptChoice> ShiScChoices(ProgramSkillFrame f)
@@ -117,7 +120,7 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
             : []).Concat([C("refuse", "不交牌")]).ToArray();
         if (r.Stage == ShiScStage.GiveCard)
             return ShiScOwnedChoices(f, ShiScChooser(f), false).Select(c => c with { Parameters = new Dictionary<string, string>(c.Parameters) { ["program-action"] = "shi-sun-chen", ["branch"] = "gift" } }).ToArray();
-        return r.Stage == ShiScStage.Momentum ? ShiScMomentumTargets().Select(s => C("fire", "乘势：对 " + _coreMatchParticipantsPlayersAccess._players[s].Name + " 造成1点火焰伤害", s)).ToArray() : [];
+        return r.Stage == ShiScStage.Momentum ? ShiScMomentumTargets(f).Select(s => C("fire", "乘势：对 " + _coreMatchParticipantsPlayersAccess._players[s].Name + " 造成1点火焰伤害", s)).ToArray() : [];
     }
 
     internal void PublishShiSc(ProgramSkillFrame f)
@@ -138,6 +141,7 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
             ShiScStage.Cards => "逆固：多选不同花色的手牌或装备牌后确认，可以零张。",
             ShiScStage.Votes => "逆固：独立私下承诺，全部答复后同时公开。",
             ShiScStage.GiveCard => "逆固：交给孙綝一张手牌或装备牌。",
+            ShiScStage.Momentum when f.SkillId == ShiSunChenComposition.OverseasLulian => "戮连乘势：选择一名存活角色，可选择自己。",
             _ => "戮连乘势：必须选择一名体力值不为最小的角色（可含自己）。"
         }, choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
@@ -275,7 +279,8 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
             {
                 if (r.Cursor >= r.Participants.Count)
                 {
-                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiScArmedEvent(id, r.Source, r.Hash, r.Turn, r.TurnOwner, r.Ungiven));
+                    if (r.Source.SkillId == ShiSunChenComposition.MobileNigu)
+                        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiScArmedEvent(id, r.Source, r.Hash, r.Turn, r.TurnOwner, r.Ungiven));
                     FinishShiSc(f);
                     return true;
                 }
@@ -323,7 +328,7 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
 
             if (r.Stage == ShiScStage.DrawChildren)
             {
-                if (r.Chain && r.Draw && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && ShiScMomentumTargets().Count > 0)
+                if (r.Chain && r.Draw && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && ShiScMomentumTargets(f).Count > 0)
                 {
                     _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiSunChen = r with { Stage = ShiScStage.Momentum } });
                     PublishShiSc(f);

@@ -7,7 +7,25 @@ internal sealed partial class CharacterHeQiOlRuntime
     {
         if (!CanContinueHeQi(root) || root.HeQi is not { } r || child is not CardsMovedTriggerWindowFrame moved)
             return false;
-        return moved.Batch.ParentFrameId == root.Id && moved.Batch.AwaitingProgramFrameId == root.Id && moved.ResumeProgramFrameId is null && moved.Batch.OriginOwnerSeat == root.OwnerSeat && moved.Batch.OriginSkillId == root.SkillId && moved.Batch.OriginSkillInstanceId == root.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > r.Before && m.Sequence <= r.After && (m.Reason.Value == HeQiReason(r.Stage) && r.Paid.Any(p => p.CardId == m.CardId && p.From == m.From) || r.Stage == HeQiStage.ObtainChildren && r.Paid.Any(p => p.PrintedKind == CardKind.WoodenOx && p.From == CardLocation.Equipment(r.TargetSeat)) && m.From == CardLocation.WoodenOxGrain(r.TargetSeat) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard));
+        var batch = moved.Batch;
+        if (batch.ParentFrameId != root.Id || batch.AwaitingProgramFrameId != root.Id || moved.ResumeProgramFrameId is not null ||
+            batch.OriginOwnerSeat != root.OwnerSeat || batch.OriginSkillId != root.SkillId || batch.OriginSkillInstanceId != root.SkillInstanceId ||
+            batch.Movements.Count == 0)
+            return false;
+
+        var journal = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements;
+        if (r.Stage != HeQiStage.ObtainChildren)
+            return batch.Movements.All(m => journal.Contains(m) && m.Sequence > r.Before && m.Sequence <= r.After &&
+                m.Reason.Value == HeQiReason(r.Stage) && r.Paid.Any(p => p.CardId == m.CardId && p.From == m.From));
+
+        if (r.ObtainSettlement is not { MovementBatchId: { } paidBatch, Movements: [var paid] })
+            return false;
+        return batch.Id == paidBatch
+            ? batch.Movements is [var move] && move == paid
+            : paid.CardKind == CardKind.WoodenOx && paid.From == CardLocation.Equipment(r.TargetSeat) &&
+                batch.ParentBatchId == paidBatch && batch.Movements.All(m => journal.Contains(m) && m.Sequence > paid.Sequence &&
+                    m.From == CardLocation.WoodenOxGrain(r.TargetSeat) && m.To == CardLocation.DiscardPile &&
+                    m.Reason == CardMoveReasons.WoodenOxGrainDiscard);
     }
 
     internal ProgramSkillFrame? HeQiObserverRoot() => _coreObserverSubtreesOperations.FindProgramObserverRoot((r, c) => this.HeQiFirstChild(r, c), (i) => _coreSameNameHandDiscardOrDamageObserversOperations.SameNameHandObserverSuffix(i));

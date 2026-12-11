@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhong-hui",
+  "skills": [
+    {
+      "registrationOrder": 920600,
+      "programBundle": "card-zhong-hui-jie-quanji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-quanji",
+        "name": "权计",
+        "description": "每造成或受到1点伤害后，你可以摸一张牌，然后由当前回合的角色将一张手牌置为你的「权」。若此后你的手牌数为场上最多，你再将一张手牌置为「权」。每张「权」使你的手牌上限增加1。",
+        "executionForms": "State, Trigger"
+      }
+    },
+    {
+      "registrationOrder": 920601,
+      "programBundle": "card-zhong-hui-jie-zili",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-zili",
+        "name": "自立",
+        "description": "觉醒技。一名角色进入准备阶段时，若你已有至少三张「权」，你选择回复1点体力或摸两张牌，然后获得【排异】。",
+        "tags": "Awakening",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 920602,
+      "programBundle": "card-zhong-hui-jie-paiyi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-paiyi",
+        "name": "排异",
+        "description": "出牌阶段限一次。你可以随机弃置一半「权」（向上取整），选择一名角色，令其摸两张牌或对其造成1点伤害。若结算后其手牌多于你，再执行另一项，并将此技能本阶段的次数上限改为两次。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920603,
+      "pools": { "current": 920603 },
+      "definition": {
+        "id": "card:jie-zhong-hui",
+        "name": "界钟会",
+        "portraitKey": "card-jie-zhong-hui",
+        "skillId": "card:jie-quanji",
+        "additionalSkillIds": ["card:jie-zili"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:zhong-hui",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

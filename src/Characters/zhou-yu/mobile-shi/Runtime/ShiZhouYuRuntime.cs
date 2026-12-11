@@ -4,7 +4,8 @@ namespace CardGame.Core;
 
 [ProgramRuntimeModule,ProgramCapability]
 internal sealed class ShiZhouYuRuntime(IProgramRuntimeFrames frames, IProgramRuntimeEvents events,
-    IProgramRuntimePrompts prompts, IShiZhouYuFacts facts, IShiZhouYuOperations operations) : IShiZhouYuHost
+    IProgramRuntimePrompts prompts, IProgramTriggerUsageQuery usage, IShiZhouYuFacts facts,
+    IShiZhouYuOperations operations) : IShiZhouYuHost
 {
     private const string ShiZhouYuChiyun = ShiZhouYuComposition.ChiyunSkill,ShiZhouYuYanhui = ShiZhouYuComposition.YanhuiSkill,        ShiZhouYuFentao = ShiZhouYuComposition.FentaoSkill,ShiZhouYuXiongzi = ShiZhouYuComposition.XiongziSkill;
 
@@ -18,9 +19,13 @@ internal sealed class ShiZhouYuRuntime(IProgramRuntimeFrames frames, IProgramRun
         facts.History<ShiZhouYuXiongziActivatedEvent>().LastOrDefault(entry => entry.OwnerSeat == ownerSeat &&
             entry.KeptOption is 1 or 2)?.KeptOption ?? 0;
 
-    private bool ShiZhouYuChiyunPhaseSeen(int ownerSeat) =>
-        facts.History<ShiZhouYuChiyunPhaseSeenEvent>().Any(entry =>
-            entry.TurnNumber == facts.TurnNumber && entry.Phase == facts.Phase && entry.OwnerSeat == ownerSeat);
+    private ActualDiscardRecoveryPhaseKey? ChiyunPhase(ProgramSkillWindowContext? context) =>
+        context is { Window: SkillProgramTriggerWindow.CardsGained, MovementBatch.DiscardRecoveryPhase: { } phase } &&
+        phase.TurnNumber == facts.TurnNumber ? phase : null;
+
+    // Keep the usage across a restored phase and clear it with the actual turn.
+    private static string ChiyunPhaseUsage(ActualDiscardRecoveryPhaseKey phase) =>
+        "first-gain:" + phase.Token.ToString(CultureInfo.InvariantCulture);
 
     private int ShiZhouYuYanhuiShownPlayers(int turnNumber) =>
         facts.History<ShiZhouYuYanhuiShownEvent>().Where(entry => entry.TurnNumber == turnNumber)
@@ -49,7 +54,9 @@ internal sealed class ShiZhouYuRuntime(IProgramRuntimeFrames frames, IProgramRun
     {
         if (facts.Winner != Winner.None || facts.TurnNumber <= 0 || !facts.Player(gate.OwnerSeat).IsAlive) return false;
         if (gate.SkillId == ShiZhouYuChiyun)
-            return !ShiZhouYuChiyunPhaseSeen(gate.OwnerSeat) && facts.Hand(gate.OwnerSeat).Count > 0 &&
+            return ChiyunPhase(gate.Context) is { } phase &&
+                usage.GetUsage(gate.OwnerSeat, ShiZhouYuChiyun, ChiyunPhaseUsage(phase), SkillUsageScope.Turn) == 0 &&
+                facts.Hand(gate.OwnerSeat).Count > 0 &&
                 facts.Players.Any(player => player.IsAlive && player.Seat != gate.OwnerSeat);
         if (gate.SkillId == ShiZhouYuYanhui && gate.Trigger.Id == ShiZhouYuComposition.YanhuiTargetTrigger)
             return gate.Context is { Window: SkillProgramTriggerWindow.CardUseTargetsFinalized, CardUse: { } use } &&
@@ -121,9 +128,11 @@ internal sealed class ShiZhouYuRuntime(IProgramRuntimeFrames frames, IProgramRun
 
     private ShiZhouYuReceipt StartShiZhouYuChiyun(ProgramSkillFrame f)
     {
-        _ = f.WindowContext ?? throw new InvalidOperationException("Chiyun lost its gained-cards window.");
-        events.AdvanceFact(new ShiZhouYuChiyunPhaseSeenEvent(facts.TurnNumber, facts.Phase, f.OwnerSeat));
-        return new("chiyun", facts.TurnNumber) { Source = ShiZhouYuSource(f), GameplayHash = f.GameplayHash };
+        if (ChiyunPhase(f.WindowContext) is not { } phase ||
+            !usage.TryConsumeUsage(f.OwnerSeat, ShiZhouYuChiyun, ChiyunPhaseUsage(phase), SkillUsageScope.Turn, 1))
+            throw new InvalidOperationException("Chiyun requires the first gain in the original actual phase.");
+        events.AdvanceFact(new ShiZhouYuChiyunPhaseSeenEvent(phase.TurnNumber, facts.Phase, f.OwnerSeat));
+        return new("chiyun", phase.TurnNumber) { Source = ShiZhouYuSource(f), GameplayHash = f.GameplayHash };
     }
 
     private ShiZhouYuReceipt StartShiZhouYuYanhuiShow(ProgramSkillFrame f)

@@ -3,20 +3,18 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterDongZhaoMouOlRuntime
 {
-    internal IEnumerable<PromptChoice> MouYishiFieldChoices(ProgramSkillFrame? f, int owner)
+    private static CardMoveReason YishiFieldReason => new("skill-program.mou-ol:yishi.field");
+
+    internal IEnumerable<PromptChoice> MouYishiFieldChoices(ProgramSkillFrame? f)
     {
         foreach (var source in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive))
-            foreach (var zone in new[]
+            foreach (var zone in new[] { CardZoneKind.Equipment, CardZoneKind.Judgment })
             {
-                CardZoneKind.Equipment,
-                CardZoneKind.Judgment
-            }
-
-            )
-                foreach (var card in _cardZonesOperations._cardZones.CardsAt(new(zone, source.Seat)))
+                var from = new CardLocation(zone, source.Seat);
+                foreach (var card in _cardZonesOperations._cardZones.CardsAt(from))
                     foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != source.Seat))
                     {
-                        if (!(zone == CardZoneKind.Equipment ? !card.IsGeneralWeapon && _coreProgramCardPaymentsOperations.CanEnterEquipmentSlot(target.Seat, card) : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat)))
+                        if (!CanMoveMouYishiFieldCard(card, from, target.Seat))
                             continue;
                         if (f is null)
                         {
@@ -24,15 +22,33 @@ internal sealed partial class CharacterDongZhaoMouOlRuntime
                             yield break;
                         }
 
-                        yield return MouDongZhaoChoice(f, "field", $"将{(source.Name)}的【{(card.DisplayName)}】移给{(target.Name)}", [card.Id], [target.Seat], new Dictionary<string, string> { ["source-zone"] = zone.ToString(), ["card-owner-seat"] = source.Seat.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+                        var name = _coreSnapshotValueProjectionOperations.ToSnapshot(card).DisplayName;
+                        yield return MouDongZhaoChoice(f, "field", $"将{source.Name}的【{name}】移给{target.Name}",
+                            [card.Id], [target.Seat], new Dictionary<string, string>
+                            {
+                                ["source-zone"] = zone.ToString(),
+                                ["card-owner-seat"] = source.Seat.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            });
                     }
+            }
     }
+
+    private bool CanMoveMouYishiFieldCard(Card card, CardLocation from, int recipient) =>
+        from.OwnerSeat is { } source && source != recipient && _cardZonesOperations._cardZones.GetLocation(card.Id) == from &&
+        _coreMatchParticipantsPlayersAccess._players[source].IsAlive &&
+        (from.Zone switch
+        {
+            CardZoneKind.Equipment => _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                card, from, recipient, YishiFieldReason),
+            CardZoneKind.Judgment => _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, from.Zone, recipient),
+            _ => false
+        });
 
     internal int MouYishiPhaseUses(int owner, ActualDiscardRecoveryPhaseKey phase) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MouDongZhaoYishiStartedEvent>().Count(e => e.Source.OwnerSeat == owner && e.Phase == phase);
     [ProgramPhaseUsedProjection(33500)]
     internal int MouYishiPublicPhaseUses(int owner, string skill, int previous) => skill == MouDongZhaoComposition.Yishi && _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is { Kind: ActualDiscardRecoveryPhaseKind.Play } phase && phase.ActorSeat == owner ? MouYishiPhaseUses(owner, phase) : previous;
     [ProgramActivationLegality(ProgramActivationLegalityPhase.AfterCommonStart, 33500, SkillProgramEffectOp.ResolveMouDongZhaoYishi)]
-    internal bool CanStartMouYishi(ProgramActivationLegalityContext c) => c.SkillId == MouDongZhaoComposition.Yishi && _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is { Kind: ActualDiscardRecoveryPhaseKind.Play } phase && phase.ActorSeat == c.OwnerSeat && MouYishiPhaseUses(c.OwnerSeat, phase) < 1 && MouYishiFieldChoices(null, c.OwnerSeat).Any();
+    internal bool CanStartMouYishi(ProgramActivationLegalityContext c) => c.SkillId == MouDongZhaoComposition.Yishi && _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is { Kind: ActualDiscardRecoveryPhaseKind.Play } phase && phase.ActorSeat == c.OwnerSeat && MouYishiPhaseUses(c.OwnerSeat, phase) < 1 && MouYishiFieldChoices(null).Any();
     internal SkillProgramStepOutcome BeginMouYishi(ProgramSkillFrame supplied)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
@@ -42,7 +58,7 @@ internal sealed partial class CharacterDongZhaoMouOlRuntime
             return SkillProgramStepOutcome.AwaitChild;
         }
 
-        if (f.SkillId != MouDongZhaoComposition.Yishi || f.ActivationId != "keep-suits-and-move" || f.TriggerId is not null || f.InstructionIndex != 1 || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is not { Kind: ActualDiscardRecoveryPhaseKind.Play } phase || phase.ActorSeat != f.OwnerSeat || MouYishiPhaseUses(f.OwnerSeat, phase) != 0 || !MouYishiFieldChoices(null, f.OwnerSeat).Any())
+        if (f.SkillId != MouDongZhaoComposition.Yishi || f.ActivationId != "keep-suits-and-move" || f.TriggerId is not null || f.InstructionIndex != 1 || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is not { Kind: ActualDiscardRecoveryPhaseKind.Play } phase || phase.ActorSeat != f.OwnerSeat || MouYishiPhaseUses(f.OwnerSeat, phase) != 0 || !MouYishiFieldChoices(null).Any())
             throw new InvalidOperationException("Yishi needs one actual Play and a currently legal native field move.");
         var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Select(c => new MouDongZhaoHandEntity(c.Id, c.Kind, _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], c))).ToArray();
         var receipt = new MouDongZhaoReceipt(MouDongZhaoSource(f), f.GameplayHash, SkillProgramEffectOp.ResolveMouDongZhaoYishi, MouDongZhaoStage.ChoosingKept, f.Id, _coreActualRoundProgressRoundNumberAccess._roundNumber, f.OwnerSeat, phase)
@@ -59,7 +75,7 @@ internal sealed partial class CharacterDongZhaoMouOlRuntime
     {
         var r = f.MouDongZhao!;
         if (r.Stage == MouDongZhaoStage.ChoosingMove)
-            return Array.AsReadOnly(MouYishiFieldChoices(f, f.OwnerSeat).ToArray());
+            return Array.AsReadOnly(MouYishiFieldChoices(f).ToArray());
         if (r.Stage != MouDongZhaoStage.ChoosingKept)
             return[];
         var choices = new List<PromptChoice>();
@@ -106,15 +122,22 @@ internal sealed partial class CharacterDongZhaoMouOlRuntime
             throw new InvalidOperationException("Yishi lost its field-move choice.");
         var moving = _coreAdvancedLifecycleOperations.GetAdvancedCard(selected.Cards.Single());
         var from = _cardZonesOperations._cardZones.GetLocation(moving.Id);
-        var destination = new CardLocation(from.Zone, selected.Targets.Single());
+        var recipient = selected.Targets.Single();
+        if (!CanMoveMouYishiFieldCard(moving, from, recipient))
+            throw new InvalidOperationException("Yishi's selected field card can no longer reach the original destination.");
+        var destination = new CardLocation(from.Zone, recipient);
         var suit = _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(_coreMatchParticipantsPlayersAccess._players[from.OwnerSeat!.Value], moving);
+        var disclosure = from.Zone == CardZoneKind.Equipment
+            ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(moving) : CardMovementDisclosure.FaceUp;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MouDongZhao = r with { MovedCardId = moving.Id, MovedSuit = suit } });
-        MutateMouDongZhao(f, MouDongZhaoStage.MoveChildren, () => _corePhysicalMovementFacadesOperations.MoveCard(moving, from, destination, new("skill-program.mou-ol:yishi.field"), movement =>
+        MutateMouDongZhao(f, MouDongZhaoStage.MoveChildren, () => _corePhysicalMovementFacadesOperations.MoveCard(moving, from, destination, YishiFieldReason, movement =>
         {
+            if (movement.CardId != moving.Id || movement.From != from || movement.To != destination || movement.Reason != YishiFieldReason)
+                return;
             var parent = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-            _coreRuntimeOperations.ReplaceRuntimeTop(parent with { MouDongZhao = parent.MouDongZhao!with { FieldMoved = movement.To == destination && movement.From != movement.To } });
+            _coreRuntimeOperations.ReplaceRuntimeTop(parent with { MouDongZhao = parent.MouDongZhao! with { FieldMoved = true } });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouDongZhaoFieldMovedEvent(f.Id, moving.Id, suit, movement.From, movement.To, movement.Sequence));
-        }, disclosure: CardMovementDisclosure.FaceUp));
+        }, disclosure: disclosure));
     }
 
     internal PromptChoice AiMouYishi(PendingDecision prompt, ProgramSkillFrame f)

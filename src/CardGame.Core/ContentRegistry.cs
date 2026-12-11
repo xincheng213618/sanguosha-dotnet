@@ -345,7 +345,8 @@ public sealed partial class ContentRegistry
                 initialTargetSetCount: activation.MaxTargets > 1 ? activation.MinTargets : 0,
                 initialTargetSetMaximum: activation.MaxTargets > 1 ? activation.MaxTargets : 0,
                 expandedCardDomain: true, activationTargetKind: activation.TargetKind, activationSourceZones: activation.SourceZones, activationMinimumCards: activation.MinCards, activationCardCategories: activation.CardCategories,
-                pindianHandReturn: activation.PindianHandReturn == true);
+                pindianHandReturn: activation.PindianHandReturn == true,
+                selectedCardCountMatchesTargets: activation.SelectedCardCountMatchesTargets);
         foreach (var trigger in program.Triggers)
             ProgramCompositionValidator.Validate($"registry.skills[{program.Id}].triggers[{trigger.Id}]", trigger.Effects,
                 initialSelectedTarget: trigger.DeferredTurnEndOnly, window: trigger.Window, drawPhaseMode: trigger.DrawPhaseMode, expandedCardDomain: true, cardActionRelation: trigger.OwnerRelation, cardKinds: trigger.CardKinds, turnOwnerScope: trigger.TurnOwnerScope);
@@ -519,10 +520,13 @@ public sealed partial class ContentRegistry
             if (mode.WenheActivity is { } wenhe)
                 fingerprint[nameof(mode.WenheActivity)] = wenhe;
             if (mode.GuanduActivity is { } guandu)
+            {
                 fingerprint[nameof(mode.GuanduActivity)] = new {
                     GeneralPools = guandu.GeneralPools.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray(),
                     Commanders = guandu.Commanders.OrderBy(p => p.Key, StringComparer.Ordinal).ToArray(),
                     guandu.Events, guandu.SeatLayouts, guandu.PlayerTier, guandu.CandidateCount };
+                if (guandu.RuleSet != GuanduRuleSet.Legacy) fingerprint["GuanduRuleSet"] = guandu.RuleSet;
+            }
             if (mode.DragonBoatActivity is { } dragonBoat)
                 fingerprint[nameof(mode.DragonBoatActivity)] = new
                 { PlayerPoolIds = OrderedPools(dragonBoat.PlayerPoolIds), dragonBoat.PlayerTier, dragonBoat.Rounds };
@@ -643,9 +647,9 @@ public sealed partial class ContentRegistry
                     if (!_skills.TryGetValue(schedule.SourceBind!, out var benefitSkill) || benefitSkill.Program is null ||
                         benefitSkill.Program.Triggers.SingleOrDefault(t => t.Id == schedule.StateId) is not
                         { Window: SkillProgramTriggerWindow.TurnEnding, Subject: SkillProgramTriggerSubject.Owner,
-                            TurnOwnerScope: SkillProgramTurnOwnerScope.EarnedActualEnding, Optional: false } benefit ||
+                            TurnOwnerScope: SkillProgramTurnOwnerScope.EarnedActualEnding } benefit ||
                         benefit.Effects is not [{ Op: SkillProgramEffectOp.DrawLostHpThenOfferOwnedCardsUpTo }])
-                        throw new InvalidOperationException("An earned actual Ending schedule requires its exact mandatory lost-HP gift binding.");
+                        throw new InvalidOperationException("An earned actual Ending schedule requires its exact lost-HP gift binding.");
                 }
                 foreach (var policy in skill.Program!.Triggers.SelectMany(t => t.Effects)
                     .Where(e => e.Op == SkillProgramEffectOp.DiscardOwnedCardToAdjustCurrentDamage).Select(e => e.PublicDeathDamageCost!))
@@ -1289,7 +1293,7 @@ public sealed partial class ContentRegistry
             if (mode.GuanduActivity is not { } a) return;
             var teams = new[] { "team:cao", "team:yuan" };
             if (mode.ModeKind != ContentModeKind.Team || mode.MinPlayers != 8 || mode.MaxPlayers != 8 ||
-                mode.DualGenerals || a.PlayerTier is < 1 or > 5 || a.CandidateCount is < 1 or > 6 ||
+                mode.DualGenerals || !Enum.IsDefined(a.RuleSet) || a.PlayerTier is < 1 or > 5 || a.CandidateCount is < 1 or > 6 ||
                 mode.GeneralCandidateCount != a.CandidateCount || mode.TeamCounts is not { Count: 2 } counts ||
                 teams.Any(t => counts.GetValueOrDefault(t) != 4) || a.GeneralPools.Count != 2 || a.Commanders.Count != 2 ||
                 teams.Any(t => !a.GeneralPools.TryGetValue(t, out var pool) || pool.Count < a.CandidateCount + 3 ||

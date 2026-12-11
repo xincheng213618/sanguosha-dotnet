@@ -7,6 +7,7 @@ internal static class ShiSunChenChecks
 {
     private const string Hero = "mobile:shi-sun-chen", Nigu = "mobile:shi-nigu", Lulian = "mobile:shi-lulian", Driver = "fixture:shi-sun-chen-driver", WatchSkill = "fixture:shi-sun-chen-watch",
         Quiet = "fixture:shi-sun-chen-quiet", Shield = "fixture:shi-sun-chen-shield", Spent = "fixture:shi-sun-chen-spent", Peer = "fixture:shi-sun-chen-peer", Deck = "fixture:shi-sun-chen-deck";
+    private const string OverseasHero = "card:overseas-shi-sun-chen", OverseasNigu = "card:overseas-shi-nigu", OverseasLulian = "card:overseas-shi-lulian";
 
     public static void DistinctCostPrivateCommitmentsNativeGiftsAndDamageQuotaCold()
     {
@@ -66,12 +67,118 @@ internal static class ShiSunChenChecks
         s.Cold();
         s.Continue("draw");
         s.Reach(() => s.Root is { ShiSunChen.Stage: ShiScStage.Momentum } resumed && resumed.Id == root.Id);
+        s.Need(s.V(3).Hp < s.V(0).Hp && s.P!.Choices.All(choice => !choice.Targets.Contains(3)),
+            "Mobile Lulian excludes the minimum-HP target from momentum.");
         var hp = s.V(0).Hp;
         s.Answer(choice => choice.Targets.SequenceEqual([0]));
         s.Play();
         s.Need(s.V(0).Hp == hp - 1 && s.E<ShiScMomentumIssuedEvent>().Length == 1 &&
             s.E<ShiScDrawPaidEvent>().Length == 1 && s.E<ShiScCompletedEvent>().Count(fact => fact.FrameId == root.Id) == 1,
             "The original Lulian resumes after its paid draw, resolves one momentum choice and completes once.");
+    }
+
+    public static void OverseasNiguKeepsPrivateGiftsWithoutDamageCharges()
+    {
+        var registry = StandardContentRegistry.CreateWithClassicGenerals();
+        if (registry.Generals[OverseasHero] is not { CharacterId: "character:sun-chen", FactionId: "wu", BaseHp: 4 } overseas ||
+            !overseas.SkillIds.SequenceEqual([OverseasNigu, OverseasLulian]) ||
+            registry.Modes["identity:classic-8"].GeneralSelectionPoolIds is not { } pool ||
+            !pool.Contains(OverseasHero) || !pool.Contains(Hero))
+            throw new InvalidOperationException("The two Sun Chen editions have separate entries in the classic identity pool.");
+
+        var s = Scene.Start(hero: OverseasHero);
+        s.Play();
+        var peach = s.V(0).Hand.Single(card => card.Kind == CardKind.Peach).Id;
+        var dodge = s.V(0).Hand.Single(card => card.Kind == CardKind.Dodge).Id;
+        var armor = s.V(0).Equipment.Single().Id;
+        var gift = s.V(1).Hand.Single().Id;
+        s.ActivateNigu(OverseasNigu);
+        s.Reach(() => s.Root?.ShiSunChen?.Stage == ShiScStage.Cards);
+        var root = s.Root!;
+        s.Need(root.ShiSunChen?.Source.SkillId == OverseasNigu, "The overseas activation owns the original cost selection.");
+        s.Answer(choice => Branch(choice) == "add" && choice.Cards.SequenceEqual([peach]));
+        s.Need(s.P!.Choices.All(choice => !choice.Cards.Contains(dodge)), "A second Heart cannot be added to the overseas cost.");
+        s.Answer(choice => Branch(choice) == "add" && choice.Cards.SequenceEqual([armor]));
+        s.Answer(choice => Branch(choice) == "pay");
+        s.Watch("cost");
+        s.Need(s.E<ShiScCostPaidEvent>().Single() is { Count: 2 } paid && paid.FrameId == root.Id &&
+            s.E<NativeLogicalDiscardInvocationRecordedEvent>().Count(fact => fact.ParentFrameId == root.Id && fact.ActualCount == 2) == 1 &&
+            s.Zone(peach) == CardLocation.DiscardPile && s.Zone(armor) == CardLocation.DiscardPile,
+            "The chosen Hand and Equipment entities are paid together before the first commitment.");
+        s.Cold();
+        s.Continue("cost");
+
+        foreach (var seat in new[] { 1, 2, 3 })
+        {
+            s.Reach(() => s.Root?.ShiSunChen?.Stage == ShiScStage.Votes && s.P?.PlayerSeat == seat);
+            s.Need(s.P is { IsPrivate: true } && Enumerable.Range(0, 4).Where(viewer => viewer != seat)
+                .All(viewer => s.G.CreateSnapshot(viewer).PendingDecision is null) &&
+                s.E<ShiScVoteRevealedEvent>().Length == 0 && s.E<ShiScGiftPaidEvent>().Length == 0,
+                "Every commitment stays private until all three players answer.");
+            s.Step();
+        }
+
+        s.Reach(() => s.Root?.ShiSunChen?.Stage == ShiScStage.GiveCard);
+        s.Need(s.E<ShiScVoteRevealedEvent>().Select(vote => (vote.Seat, vote.Give))
+                .SequenceEqual([(1, true), (2, false), (3, false)]) && s.Zone(gift) == CardLocation.Hand(1),
+            "After collective reveal one ally will give and two opponents refuse.");
+        s.Cold();
+        s.Play();
+        s.Need(s.E<ShiScGiftPaidEvent>().Single() is { Seat: 1 } moved && moved.FrameId == root.Id && moved.CardId == gift &&
+                moved.From == CardLocation.Hand(1) && moved.To == CardLocation.Hand(0) && s.Zone(gift) == moved.To &&
+                s.G.CardMovements.Count(move => move.CardId == gift && move.From == moved.From && move.To == moved.To) == 1 &&
+                s.E<ShiScArmedEvent>().Length == 0 && s.E<ShiScCompletedEvent>().Count(fact => fact.FrameId == root.Id) == 1,
+            "The original gift arrives once and the two refusals leave no damage charges.");
+
+        s.Use("damage", [3]);
+        s.Play();
+        s.Need(s.E<DamageAppliedEvent>().Single() is { SourceSeat: 0, TargetSeat: 3, Amount: 1 } &&
+            s.E<ShiScDamageIssuedEvent>().Length == 0 && s.E<ShiScDamageConsumedEvent>().Length == 0,
+            "The next actual outgoing damage remains one.");
+        s.Replay();
+    }
+
+    public static void OverseasLulianCanChooseEitherTiedMinimumIncludingSelf()
+    {
+        foreach (var target in new[] { 0, 3 })
+        {
+            var s = Scene.Start("duel", OverseasHero, duelTargetHp: 5);
+            s.Play();
+            var duel = s.V(0).Hand.Single().Id;
+            s.Native(CardKind.Duel, 3);
+            s.Watch("draw");
+            var root = s.Root!;
+            var use = root.ShiSunChen!;
+            s.Need(use.Source.SkillId == OverseasLulian &&
+                s.E<CardUseFinishedEvent>().Any(fact => fact.ResolutionId == use.UseId && fact.CardId == duel) &&
+                s.E<ShiScLulianBoundEvent>().Single() is { Chain: true, Draw: true, TargetCount: 1 } &&
+                s.Zone(duel) == CardLocation.DiscardPile && s.V(3).IsChained &&
+                s.E<NativeDrawInvocationRecordedEvent>().Count(fact => fact.ParentFrameId == root.Id) == 1 &&
+                s.G.CardMovements.Count(move => move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(0) &&
+                    move.Reason.Value == "skill.mobile-shi-sun-chen.lulian.draw") == 1,
+                "The finished physical Duel chains its target and pays one native draw on the original overseas skill frame.");
+
+            s.Cold();
+            s.Continue("draw");
+            s.Reach(() => s.Root is { ShiSunChen.Stage: ShiScStage.Momentum } resumed && resumed.Id == root.Id);
+            var living = Enumerable.Range(0, 4).Select(s.V).Where(player => player.IsAlive).ToArray();
+            var minimumHp = living.Min(player => player.Hp);
+            s.Need(living.Where(player => player.Hp == minimumHp).Select(player => player.Seat).SequenceEqual([0, 3]) &&
+                s.P!.Choices.Where(choice => Branch(choice) == "fire").SelectMany(choice => choice.Targets)
+                    .Order().SequenceEqual(living.Select(player => player.Seat)),
+                "Overseas momentum admits every living seat, including the owner and opponent tied for minimum HP.");
+
+            var hp = s.V(target).Hp;
+            s.Answer(choice => choice.Targets.SequenceEqual([target]));
+            s.Play();
+            s.Need(s.E<ShiScMomentumIssuedEvent>().Single() is { } issue && issue.FrameId == root.Id && issue.Target == target &&
+                s.E<DamageAppliedEvent>().Single(fact => fact.Nature == DamageNature.Fire) is { SourceSeat: 0, Amount: 1 } hit &&
+                hit.TargetSeat == target && s.V(target).Hp == hp - 1 &&
+                s.E<ShiScDrawPaidEvent>().Count(fact => fact.FrameId == root.Id) == 1 &&
+                s.E<ShiScCompletedEvent>().Count(fact => fact.FrameId == root.Id) == 1,
+                "The selected minimum-HP seat takes one real fire damage and the original skill completes once.");
+            s.Replay();
+        }
     }
 
     private static string? Branch(PromptChoice c) => c.Parameters.GetValueOrDefault("branch");
@@ -85,7 +192,7 @@ internal static class ShiSunChenChecks
         public CardLocation Zone(int id) => G.CreateCardZoneDiagnostics().Single(c => c.CardId == id).Location;
         public void Play() => Reach(() => P is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });
         public void End() => Accept(new EndPlayPhaseCommand(0, G.Revision, P!.PromptId));
-        public void ActivateNigu() => Accept(new UseProgramSkillCommand(0, Nigu, "distinct-suits-private-gifts", [], [], G.Revision, P!.PromptId));
+        public void ActivateNigu(string skillId = Nigu) => Accept(new UseProgramSkillCommand(0, skillId, "distinct-suits-private-gifts", [], [], G.Revision, P!.PromptId));
         public void Use(string id, int[]? targets = null) => Accept(new UseProgramSkillCommand(0, Driver, id, [], targets ?? [], G.Revision, P!.PromptId));
         public void Watch(string option) => Reach(() => P?.SkillPrompt?.SkillId == WatchSkill && P.Choices.Any(c => c.Parameters.GetValueOrDefault("option-id") == option));
         public void Continue(string option) => Answer(c => c.Parameters.GetValueOrDefault("option-id") == option);
@@ -119,24 +226,24 @@ internal static class ShiSunChenChecks
         private void Accept(GameCommand c) { var result = G.Submit(CommandJson.Deserialize(CommandJson.Serialize([c])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected Sun Chen native command."); }
         private string State() => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(i => SnapshotJson.Serialize(G.CreateSnapshot(i))).ToArray(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray(), G.CardMovements, Events = G.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(G.AcceptedCommands) });
         private string Dump() => JsonSerializer.Serialize(new { G.State.TurnNumber, P, Root?.ShiSunChen, Arm = E<ShiScArmedEvent>(), Hits = E<DamageAppliedEvent>(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
-        public static Scene Start(string scenario = "nigu")
+        public static Scene Start(string scenario = "nigu", string hero = Hero, int duelTargetHp = 4)
         {
-            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scenario));
+            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scenario, hero));
             ShanheStartingCard[] own = scenario == "draw-two" ? [new(CardKind.DrawTwo, Suit.Heart, 7)] : scenario == "duel" ? [new(CardKind.Duel, Suit.Heart, 7)] : [new(CardKind.Peach, Suit.Heart, 3), new(CardKind.Dodge, Suit.Heart, 4), new(CardKind.Slash, Suit.Spade, 7)];
-            var setup = new ShanheBattleSetup(660, 1, "shi-sun-chen-native", Hero, 4, 0, 0, 0, 0, [Driver, WatchSkill], own, scenario == "nigu" ? [new(CardKind.BaguaFormation, Suit.Club, 2)] : [],
-                [new(Peer, Hp: 10, ExtraSkillIds: scenario == "nigu" ? [Shield] : []) { StartingHand = [new(CardKind.Dodge, Suit.Spade, 2)] }, new(Peer, Hp: scenario == "duel" ? 4 : 8) { StartingHand = [new(CardKind.Peach, Suit.Club, 4)] }],
+            var setup = new ShanheBattleSetup(660, 1, "shi-sun-chen-native", hero, 4, 0, 0, 0, 0, [Driver, WatchSkill], own, scenario == "nigu" ? [new(CardKind.BaguaFormation, Suit.Club, 2)] : [],
+                [new(Peer, Hp: 10, ExtraSkillIds: scenario == "nigu" ? [Shield] : []) { StartingHand = [new(CardKind.Dodge, Suit.Spade, 2)] }, new(Peer, Hp: scenario == "duel" ? duelTargetHp : 8) { StartingHand = [new(CardKind.Peach, Suit.Club, 4)] }],
                 [new(Peer, Hp: 6) { StartingHand = [new(CardKind.Peach, Suit.Diamond, 4)] }], new string('c', 64));
             var g = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId,
                 ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 10 }, registry);
             var s = new Scene(g, registry); s.Accept(new StartGameCommand()); return s;
         }
     }
-    private sealed class Fixture(string scenario) : IGameContentPackage
+    private sealed class Fixture(string scenario, string hero) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-shi-sun-chen", new(1, 0, 0));
         public void Register(IContentRegistryBuilder b)
         {
-            CharacterFixtureContent.Register(b, Hero);
+            CharacterFixtureContent.Register(b, hero);
             var rules = $$"""
             {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[
               {"id":"{{Driver}}","revision":1,"modifiers":[{"id":"keep","query":"handLimit","operation":"add","value":30,"priority":0},{"id":"range","query":"attackRange","operation":"set","value":3,"priority":0}],
@@ -157,7 +264,7 @@ internal static class ShiSunChenChecks
             foreach (var (id, p) in catalog.Programs) b.AddSkill(new(id, catalog.Presentations[id].Name, catalog.Presentations[id].Description) { Program = p, ProgramPresentation = catalog.Presentations[id] });
             b.AddSkill(new(Spent, "逆固已失去", "原签发额度仍有效。")); b.AddGeneral(new(Peer, "真实同桌", "", Quiet, "wei", 10));
             b.AddDeck(new(Deck, "固定实际牌堆", 0, 0, []) { PhysicalCards = Enumerable.Range(0, 100).Select(_ => new ContentDeckPhysicalCard(scenario == "draw-two" ? "standard:draw_two" : "standard:peach", Suit.Heart, 7)).ToArray() });
-            b.AddMode(new(ShanheBattleSetup.BattleModeId, "势孙綝原生流程", 4, 4, new Dictionary<string, int>(), Deck, GeneralPoolIds: [Hero, Peer], ModeKind: ContentModeKind.Team,
+            b.AddMode(new(ShanheBattleSetup.BattleModeId, "势孙綝原生流程", 4, 4, new Dictionary<string, int>(), Deck, GeneralPoolIds: [hero, Peer], ModeKind: ContentModeKind.Team,
                 TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 2, [ShanheBattleSetup.EnemyTeamId] = 2 }));
         }
     }

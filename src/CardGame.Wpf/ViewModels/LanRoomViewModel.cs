@@ -91,6 +91,8 @@ public sealed class LanRoomViewModel : ObservableObject, IDisposable
         : "空位可以等待真人加入，或由房主添加 AI。真人准备后，房主开始对局。";
     public string SelectionHint => SelectedAction is { } action
         ? action.MaxCards == 0 && action.MaxTargets == 0 ? $"{action.Label}\n点击确认执行这项操作。"
+            : action.SelectedCardCountMatchesTargets
+                ? $"{action.Label}\n选择 {action.MinCards}–{action.MaxCards} 张牌及等量目标，然后确认。"
             : $"{action.Label}\n选择牌 {action.MinCards}–{action.MaxCards} 张，目标 {action.MinTargets}–{action.MaxTargets} 人，然后确认。"
         : "请选择当前可用的操作。出牌操作已包含牌和目标；技能需要选择材料时，下方会列出候选。";
     public string HandText => _view?.Game?.Players.FirstOrDefault(p => p.Seat == _view.ViewerSeat) is { } player
@@ -194,9 +196,15 @@ public sealed class LanRoomViewModel : ObservableObject, IDisposable
     }
     private async Task SubmitAsync()
     {
-        if (_connection is null || _view?.Game?.PendingDecision is not { } prompt || SelectedAction is null) return;
-        _uncertainInput = new(Guid.NewGuid(), _view.Game.Revision, prompt.PromptId.Value, SelectedAction.Id,
-            Cards.Where(c => c.IsSelected).Select(c => c.Id).ToArray(), Targets.Where(t => t.IsSelected).Select(t => t.Id).ToArray());
+        if (_connection is null || _view?.Game?.PendingDecision is not { } prompt || SelectedAction is not { } action) return;
+        var cards = Cards.Where(card => card.IsSelected).Select(card => card.Id).ToArray();
+        var targets = Targets.Where(target => target.IsSelected).Select(target => target.Id).ToArray();
+        if (action.SelectedCardCountMatchesTargets && cards.Length != targets.Length)
+        {
+            Status = "请选择与目标数量相同的牌。";
+            return;
+        }
+        _uncertainInput = new(Guid.NewGuid(), _view.Game.Revision, prompt.PromptId.Value, action.Id, cards, targets);
         await RetryAsync();
     }
     private async Task RetryAsync()

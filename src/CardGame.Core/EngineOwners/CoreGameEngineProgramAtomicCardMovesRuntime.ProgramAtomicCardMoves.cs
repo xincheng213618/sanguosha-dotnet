@@ -71,11 +71,12 @@ internal sealed partial class CoreGameEngineProgramAtomicCardMovesRuntime
                     afterRequestSettled(new(producerId!.Value, batch.Id, sequenceBefore, reason) { Movements = records, RetainedGains = retained });
                 else
                     afterPhysicalRecords!(batch.Id, records);
-                foreach (var item in entries)
+                for (var index = 0; index < entries.Length; index++)
                 {
+                    var item = entries[index];
                     _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(item.Card, item.Source, item.Target);
                     _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(item.Card, item.Source, item.Target);
-                    _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(item.Card, item.Source, reason);
+                    _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(records[index]);
                     _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(item.Card, item.Source, item.Target);
                     _coreActualDiscardPhaseLedgerOperations.CollectDiscardPhaseHandDiscard(item.Card, item.Source, item.Target);
                 }
@@ -83,10 +84,11 @@ internal sealed partial class CoreGameEngineProgramAtomicCardMovesRuntime
             else
                 foreach (var item in entries)
                 {
-                    movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(item.Card, item.Source, item.Target, reason, disclosure: disclosure, happyWeiYanGainDestination: item.GainDestination, happyZuoCiPhantomDestination: item.PhantomDestination, nativeDiscard: nativeMaterials?.GetValueOrDefault(item.Card.Id)));
+                    var movement = _corePhysicalMovementFacadesOperations.RecordMovement(item.Card, item.Source, item.Target, reason, disclosure: disclosure, happyWeiYanGainDestination: item.GainDestination, happyZuoCiPhantomDestination: item.PhantomDestination, nativeDiscard: nativeMaterials?.GetValueOrDefault(item.Card.Id));
+                    movements.Add(movement);
                     _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(item.Card, item.Source, item.Target);
                     _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(item.Card, item.Source, item.Target);
-                    _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(item.Card, item.Source, reason);
+                    _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
                     _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(item.Card, item.Source, item.Target);
                     _coreActualDiscardPhaseLedgerOperations.CollectDiscardPhaseHandDiscard(item.Card, item.Source, item.Target);
                 }

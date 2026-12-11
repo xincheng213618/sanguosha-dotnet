@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-huai",
+  "skills": [
+    {
+      "registrationOrder": 923400,
+      "programBundle": "card-anniversary-jie-guo-huai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jingce",
+        "name": "精策",
+        "description": "结束阶段开始时，若你本回合使用过的牌数不少于你的体力值，你可选择在此阶段结束后执行一个额外的摸牌阶段或出牌阶段。若这些牌的花色数也不少于你的体力值，改为依次执行额外的摸牌阶段和出牌阶段。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923401,
+      "pools": { "current": 923401 },
+      "definition": {
+        "id": "card:anniversary-jie-guo-huai",
+        "name": "界郭淮·一将成名",
+        "portraitKey": "boundary_guo_huai",
+        "skillId": "card:anniversary-jie-jingce",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:guo-huai",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

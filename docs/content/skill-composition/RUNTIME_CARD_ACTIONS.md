@@ -8,15 +8,25 @@
 
 `cardIdentities` 表达持续有效牌名，匹配时不保留原牌名的普通入口。`zones`、`inputKinds`、`inputSuits` 和 `outputKind` 显式配置；牌种与花色筛选同时存在时取交集。动作接受后即使实体离开手牌进入 `Processing`，该动作仍保留声明时冻结的身份。
 
+`cardIdentities` 的 `appliesToJudgmentResult` 将同一牌名规则应用于该技能持有者的判定结果。判定结果携带有效牌名，移动和实体校验继续使用印刷牌名。`afterDamageApplied` 的 `damageSinglePhysicalCardKind` 须和 `damageCardKinds` 配置在一起，分别核验该伤害的原始用牌唯一实体的印刷牌名和实际伤害牌名。
+
 [经典武神](../../../src/Characters/guan-yu/classic/Skills/classic-shen-guan-yu.rules.json)以红桃手牌作为普通杀，并用 `sourceCardIdentityId` 绑定对应距离修正。距离无限不会自动改变杀次数、目标数、可响应性、防具或伤害属性。牌名规则与数值策略分别声明。
 
 转换后的触发以精确 `conversionChain`/绑定来源判断，不能仅凭有效牌型猜测发动了哪个技能。参考 [SP 赵云龙胆/冲阵](../../../src/Characters/zhao-yun/sp/Skills/sp-zhao-yun.rules.json)。
 
+`grantTurnHandColorRestriction` 可将 `useFrozenSuit` 与 `matchAllMaterials` 同时设为 `true`，按一次使用或打出的完整实体牌组校验。牌组非空且全部属于目标手牌区、全部符合支付时的颜色才封禁。
+
+在本人的准备阶段触发中，两项均为 `true` 时可再声明 `oppositeColorAfterSlashDamage: true`。原回合的结束阶段开始时，若同一目标已受到发动者在该实际回合造成的【杀】伤害，则追加另一种颜色的手牌限制，立即生效到目标下一个实际回合结束。 [海外服界马岱配置](../../../src/Characters/ma-dai/card-overseas-jie/Skills/card-overseas-jie-ma-dai.rules.json)
+
+`grantDirectedTurnCardPolicy` 的 `armorColorSourceBind` 可将单独声明的 `ignoreArmor` 限定为支付时冻结的实际弃牌颜色。当前防具符合颜色时，该策略对指定使用者与目标生效。
+
+`viewAs.usesPerActualTurn` 除既有出牌路径外，支持单张实体、`extendedUse` / `useOnly`、牌堆顶费用的原生【闪】使用。实际响应付款与出牌付款共用限次账本；只是打出、代供和其他响应方向不因此获得使用许可。`usageGroup` 可让不同属性的【杀】共用牌名额度，实体同名牌的使用不消耗该转换额度。
+
 ## 原生动作与零实体牌
 
-普通实体、多实体转换、被请求用牌、供牌以及明确声明的零实体转换都必须保留真实使用者、提供者、原请求者和父流程。`CardActionAcceptedEvent` 及拥有帧的动作收据提供因果身份；一次移动或裸 `CardUsed` 通知不证明发生了一次原生使用。
+零实体动作由具体策略和生产入口授权，材料为空，仍走原生响应、效果和完成返回。真实使用者、材料提供者、请求者和父窗口见[用牌结算](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)。
 
-零实体能力须由对应可选策略和真实生产入口明确授权，材料集合为空，不制造牌 ID 或 `Processing` 移动。它仍遵守普通次数、距离、目标、防具、响应、无懈和完成返回。无懈的特殊反制父链必须使用其专门返回合同。
+`drawTurnOwnerThenDiscardMaximumHandForDodge` 可用 `zones` 指定手牌、装备或判定区域的非空子集。摸牌后按在场角色的手牌数确定最大值，再对并列最多的角色筛选可弃的牌。省略 `zones` 时沿用既有的三个区域。选中其他角色的手牌时仅显示暗置牌位。
 
 ## 目标与角色
 
@@ -24,7 +34,11 @@
 
 `selectTargets` 配合 `minimumTargets`、`maximumTargets` 及允许的 `numberExpression` 冻结选择范围；执行时仍处理死亡和失效。选中的集合不是任意后续动作都可消费的目标集合，每种操作有自己的校验。
 
+直接 `selectTargets` 可用 `maximumTargetsExpr` 引用已绑定的整数。候选提示和提交按同一个表达式校验，并受静态上限和可选角色数约束。
+
 用牌目标修改必须绑定当前动作和原拥有帧。`addCurrentCardUseTarget` 可在受支持的唯一杀目标窗口由该目标拥有者驱动；`replaceCurrentCardUseActor` 仍要求当前使用者身份。不能据此任意篡改牌的来源或增加不合法目标。
+
+`protectOtherSoleCardTarget` 用于 `cardUseTargetsFinalized` 的可选观察者触发。`allowEqualHp` 允许唯一目标与保护者当前体力相同。`requireDistinctActorAndTarget` 要求实际用牌者与唯一目标互异。两项均默认为 `false`。用牌者和唯一目标始终是保护者以外的角色。 [用牌准入](contracts/USE_LEGALITY.md#target-eligibility-and-action-restrictions)
 
 `selfOnly` 目标限制可显式绑定 `SubjectSeat`；未指定时作用于授予者。它与 `TargetSeat` 的指定目标策略分开，避免把“使他只能指定自己”错误授予给技能拥有者。
 
@@ -46,4 +60,62 @@
 
 `cardUseTargetsFinalized`、`cardResponseAccepted` 等窗口消费规范化动作与对抗主体。冲阵的“对方”来自原生请求上下文，供牌者、伤害来源和回合角色都不能直接替代它。
 
-牌材料申领仅取得该动作实际使用且仍位于允许来源的实体，并记录原动作收据。被申领后原牌继续结算，完成时不会再次弃置已经离开的材料。当前目标的不可抵消/无效化也各有范围；禁止闪抵消不等于无视全部防具。
+材料申领、回收及无效化分别见[材料所有权](contracts/MATERIALS_AND_MOVEMENT.md#claims-deliveries-and-retirement)和[响应及失效](contracts/RESPONSES_AND_VISIBILITY.md#card-action-invalidation)。
+
+## 已签发的用牌加伤
+
+```json
+{"op":"addCurrentCardDamage","target":"owner","targetScope":"currentTarget",
+ "amount":1,"cardKinds":["slash","fireSlash","thunderSlash"],"damageLayer":"cardDamage",
+ "condition":{"kind":"expression","expr":[">=",["windowHp","eventTarget"],["windowHp","owner"]]}}
+```
+
+`targetScope` 默认为 `use`，也可指定 `currentTarget`；后者按原窗口目标签发，不限制为杀。`amountExpr` 与 `amount` 互斥，复用既有整数求值和未知值处理。`cardKinds` 可限制实际伤害牌种，完整旧杀族的寒冰杀匹配仍用共同匹配函数；未指定则不限制。`damageLayer` 默认为 `additionalDamage`，`cardDamage` 同时参与牌伤害层计算。
+
+该动作接在真实用牌的 committed、finalized 或 Slash-before-response 窗口；当前目标范围要求后两者。数值在步骤执行时确定，归原用牌帧；具体伤害结算读取共同调整，连环传播继承已确定的伤害，不再加一次。修改当前伤害仍使用原伤害操作。技能的资格、成本和后续惩罚分别保留在它们的原窗口。
+
+## 本次用牌的响应规则
+
+`issueCurrentResponseRule` 在原 `CardUseCommitted`、`CardUseTargetsFinalized` 或 `SlashBeforeResponse` 窗口给真实用牌签发一行规则；不重新发动源技能、不模拟一个用牌帧。最低响应数按 max 合并，`forbid` 按 OR 合并。
+
+```json
+{ "op": "issueCurrentResponseRule", "target": "owner", "minimum": 2,
+  "actorRef": {"kind":"eventSource"}, "opponentRef": {"kind":"eventSource"},
+  "incomingKinds": ["duel"], "requiredKinds": ["slash"],
+  "condition": {"kind":"choiceIs","choiceBind":"response-kind","optionId":"duel"} }
+```
+
+`audience` 默认 `targets`，`all` 包含原使用者和非目标无懈候选。`actorRef`、`opponentRef`、`responderRef` 可冻结 owner/eventSource/eventTarget，后者只限制该角色；没有声明则不增加这项过滤。`incomingKinds`、`requiredKinds` 限制响应牌种对，`matchUseKind` 另要求本次原牌种类与 incoming 一致。`while` 复用响应规则公开事实的表达式子集，在实际查询时读逻辑响应者和原使用者，不把材料提供者当成响应者。
+
+`while` 的 `eventSource` 是原用牌者，`eventTarget` 是逻辑响应者。如 `["<=",["handCount","eventTarget"],["handCount","eventSource"]]` 比较实时手牌数量；`handPrintedSuitCount` 可比较印刷花色。该作用域只能读取受支持的角色事实。声明依赖原 `CardUse`，单独决斗、反无懈节点和濒死救援保留自己的协议。[原生响应契约](contracts/RESPONSES_AND_VISIBILITY.md#response-requirements-and-applied-relations)
+
+## 原杀转移的付款范围声明
+
+`selectAndMoveOwnedCard` 的 `slashRedirectPostCostRange: true` 声明这次本人手牌／装备弃置与原杀转移目标的范围约束。它用于 `slashTargetRedirecting` 窗口；绑定以 `selectTarget` 的 `slashRedirectable` 目标选择开始，下一步就是该付款，后面由 `redirectCurrentAttack` 消费同一选中目标：
+
+```json
+[
+  {"op":"selectTarget","target":"owner","targetKind":"slashRedirectable"},
+  {"op":"selectAndMoveOwnedCard","target":"owner",
+   "chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"owner"},
+   "zones":["hand","equipment"],"count":1,"destination":"discardPile",
+   "awaitMovementTriggers":true,"slashRedirectPostCostRange":true},
+  {"op":"redirectCurrentAttack","target":"selectedTarget"}
+]
+```
+
+加载器编译三项指令的关联，不要求整段程序恰好三步。付款可保留原有的 `resultBind`／`freezeMovedCardSuit`；付款与转移之间可放不改变选中目标、不插入独立阶段的真实效果，转移后也可继续其他效果。关联中的选择、付款和转移必须无条件，付款固定为一张本人手牌或装备并等待移动子结算；静态牌种、类别、花色过滤可复用，动态 `countExpr`、`exceptBind` 和 `suitFrom` 尚不支持；初始选择不附带区域、标记、actorRef 或 targetSetExpr 筛选，加载器明确拒绝这些未组合的形状。
+
+目标先要求有可配对的材料。支付装备时以移去该实体后的攻击范围复验；原目标在付费子窗后失效时恢复原杀，已支付材料不退还。[准入与范围](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)
+
+## 原指令的原生用牌结果
+
+`useVirtualSlash`、`useVirtualCard`、`offerUnlimitedVirtualSlash`、`offerVirtualSlashOrDraw` 可选 `resultBind`，命名空间与其他帧绑定互斥。后续 `["useResultTargets","bind"]`返回该次原生完成执行目标的角色集合；原结果另保存有序槽位，表达式集合按首次出现去重。没有发行或尚未完成为 unknown，已完成但所有目标取消为空集合。
+
+```json
+{"op":"useVirtualSlash","target":"selectedTarget","resultBind":"attack"}
+```
+
+后续条件可用 `["count",["useResultTargets","attack"],true]` 判断目标数，或用 `filter`、`intersect` 与存活角色集合组合。结果不隐式替换父 `selectedTarget`。需要后续选择实际目标时，由 JSON 显式 `selectTargets`／`targetSetExpr`／`replaceSelection` 表达；`anyLiving` 配合 `allTargets` 可自动消费已经由表达式限定的存活目标集合，`minimumTargets:1` / `maximumTargets:1` 保留单目标资源契约，超限不会任取第一名。
+
+同一次真实用牌只交付一个结果，循环的下一次发行清除旧绑定。[原生完成目标](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)

@@ -57,7 +57,9 @@ internal sealed partial class CoreActualTurnsRuntime
         {
             OwnerSeat = _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat,
             TurnNumber = _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber,
-            HpChangedSeats = null
+            HpChangedSeats = null,
+            DamageRecipientSeats = null,
+            OwnerSlashDamageRecipientSeats = null
         };
         _coreCardUseModulesOperations.ExpireOwnerTurnStartDamageModifiers(current.Seat);
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._slashCountThisTurn = 0;
@@ -162,9 +164,7 @@ internal sealed partial class CoreActualTurnsRuntime
 
     internal void BeginTurnStartAfterProgramLifecycle(CharacterState current)
     {
-        // The original Preparation child and its lifecycle have returned. A
-        // lethal native use can already have decided the game in that child.
-        if (_coreMatchOutcomeWinnerAccess._winner != Winner.None)
+        if (FinishInterruptedOpening(current))
             return;
         if (_coreProgramRuntimeHooksOperations.RuntimeHooks.TryAdvance(ProgramRuntimePhase.BeforeJudgmentPhase))
             return;
@@ -177,15 +177,20 @@ internal sealed partial class CoreActualTurnsRuntime
             CompleteTurnStart(current, _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects);
         }
         else
-        {
-            _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Judgment, current.Seat);
-            if (!_coreCharacterStateProgramsOperations.TryBeginJudgmentPhaseStartingPrograms(current))
-                BeginDelayedJudgmentOrTurnStart(current);
-        }
+            EnterJudgmentPhase(current);
+    }
+
+    internal void EnterJudgmentPhase(CharacterState current)
+    {
+        _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Judgment, current.Seat);
+        if (!_coreCharacterStateProgramsOperations.TryBeginJudgmentPhaseStartingPrograms(current))
+            BeginDelayedJudgmentOrTurnStart(current);
     }
 
     internal void BeginDelayedJudgmentOrTurnStart(CharacterState current, int? excludedCardId = null)
     {
+        if (FinishInterruptedOpening(current))
+            return;
         if (_coreOriginalUseLightningOperations.TryBeginHeldOriginalUseLightning(current, excludedCardId))
             return;
         var delayedCard = _corePhysicalOwnedCardQueriesOperations.GetJudgment(current).FirstOrDefault(card => _judgmentAttachments.Slot(card.Id) is null && CoreNativeCardClassificationsRuntime.IsDelayedCard(GetJudgmentEffectiveCardKind(card)) && card.Id != excludedCardId);
@@ -201,10 +206,11 @@ internal sealed partial class CoreActualTurnsRuntime
 
     internal void CompleteTurnStart(CharacterState current, GameEngine.DelayedTurnEffects delayedEffects, bool skippedActualJudgment = false)
     {
-        // Judgment-ending children can likewise finish the game before Draw.
-        if (_coreMatchOutcomeWinnerAccess._winner != Winner.None)
+        if (FinishInterruptedOpening(current))
             return;
         if (!skippedActualJudgment && _coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Judgment, ActualPhaseEndContinuation.Judgment, (int)delayedEffects))
+            return;
+        if (TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Judgment))
             return;
         var hasScheduledDrawSkip = NextDrawSkip.Consume(current);
         if (_characterKanZeOlOperations.ConsumeKuanshiDrawSkip(current.Seat) || hasScheduledDrawSkip)
@@ -238,6 +244,8 @@ internal sealed partial class CoreActualTurnsRuntime
     internal int GetTurnDrawCount(CharacterState current) => CoreGameEngineRuleQueriesRuntime.ConvertRuleValue(_coreRuleQueriesOperations.EvaluateDrawCount(current));
     internal void CompleteDrawPhaseAfterProgramWindow(CharacterState current, bool skipPlayPhaseAfterDraw, bool normalDrawReplaced, int normalDrawAdjustment, int? frozenBaseDrawCount = null, bool confirmedActualDrawSubstitution = false)
     {
+        if (FinishInterruptedOpening(current))
+            return;
         if (confirmedActualDrawSubstitution)
         {
             CompleteTurnStartAfterDraw(current, _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects | GameEngine.DelayedTurnEffects.SkipDrawPhase | (skipPlayPhaseAfterDraw ? GameEngine.DelayedTurnEffects.SkipPlayPhase : GameEngine.DelayedTurnEffects.None));
@@ -250,8 +258,30 @@ internal sealed partial class CoreActualTurnsRuntime
         CompleteTurnStartAfterDraw(current, skipPlayPhaseAfterDraw ? GameEngine.DelayedTurnEffects.SkipPlayPhase : GameEngine.DelayedTurnEffects.None);
     }
 
+    private bool FinishInterruptedOpening(CharacterState current)
+    {
+        var decided = _coreMatchOutcomeWinnerAccess._winner != Winner.None;
+        if ((decided || !current.IsAlive) && _programPhaseScheduleOperations._programPhaseSchedule?.IsPartOfEndingPhaseInsertion == true &&
+            _coreProgramLifecycleOperations.ResumeScheduledProgramPhase())
+            return true;
+        if (decided)
+            return true;
+        if (current.IsAlive)
+            return false;
+        _coreProgramLifecycleOperations.CancelScheduledProgramPhase();
+        _coreActualDiscardRecoveryPhasesOperations.ClearActualDiscardRecoveryPhase();
+        FinalizeEndTurn(current);
+        return true;
+    }
+
+    internal bool TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind kind) =>
+        _programPhaseScheduleOperations._programPhaseSchedule?.EndingReturn?.PhaseKind == kind &&
+        _coreProgramLifecycleOperations.ResumeScheduledProgramPhase();
+
     internal void CompleteTurnStartAfterDraw(CharacterState current, GameEngine.DelayedTurnEffects delayedEffects, bool afterNormalDrawProgramsCompleted = false, bool drawPhaseEndedProgramsCompleted = false, bool actualDrawCompletionCompleted = false)
     {
+        if (_programPhaseScheduleOperations._programPhaseSchedule?.IsPartOfEndingPhaseInsertion == true && FinishInterruptedOpening(current))
+            return;
         if (delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDrawPhase))
         {
             _coreActualDiscardRecoveryPhasesOperations.RecordActualPhaseSkipped(ActualDiscardRecoveryPhaseKind.Draw, current.Seat);
@@ -267,6 +297,8 @@ internal sealed partial class CoreActualTurnsRuntime
             if (!actualDrawCompletionCompleted && !delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDrawPhase) &&
                 _coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Draw, ActualPhaseEndContinuation.Draw,
                     (int)delayedEffects, afterNormalDrawProgramsCompleted, drawPhaseEndedProgramsCompleted, actualDrawCompletionCompleted))
+                return;
+            if (TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Draw))
                 return;
             if (!delayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipPlayPhase) && _coreProgramLifecycleOperations.TryBeginAfterNormalDrawProgramWindow(current))
                 return;
@@ -289,7 +321,7 @@ internal sealed partial class CoreActualTurnsRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
     }
 
-    internal void EnterPlayPhase(CharacterState current)
+    internal void EnterPlayPhase(CharacterState current, ProgramPhaseSchedule? scheduled = null)
     {
         // Play-phase limits are distinct from turn-wide effects. Dangxian can
         // create two Play phases in one turn, so Slash count and phase-limited
@@ -305,6 +337,16 @@ internal sealed partial class CoreActualTurnsRuntime
         _skillRuntimeStateOperations._skillRuntimeState.ResetPhase();
         _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase = TurnPhase.Play;
         _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Play, current.Seat);
+        if (scheduled is { Phase: TurnPhase.Play, Continuation: SkillProgramPhaseContinuation.BeforeNormalPreparation,
+                ParentFrame.Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow } &&
+            _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase() is { Kind: ActualDiscardRecoveryPhaseKind.Play } actualPlay)
+        {
+            if (!ReferenceEquals(_programPhaseScheduleOperations._programPhaseSchedule, scheduled) ||
+                scheduled.StartedOwnTurnPlayPhase is not null || scheduled.Frame.OwnerSeat != current.Seat ||
+                actualPlay.ActorSeat != current.Seat || actualPlay.ActualTurnOwnerSeat != current.Seat)
+                throw new InvalidOperationException("An own-turn scheduled Play lost its original native entry.");
+            _programPhaseScheduleOperations._programPhaseSchedule = scheduled with { StartedOwnTurnPlayPhase = actualPlay };
+        }
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._playPhaseKillCountByCurrentPlayer = 0;
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._playPhaseDamageDealtByCurrentPlayer = 0;
         _coreGrantedEntityPhasesOperations.IssueGrantedEntityPhaseBoundary(current);
@@ -332,6 +374,12 @@ internal sealed partial class CoreActualTurnsRuntime
             return;
         if (_characterLuBuOlMagicOperations.TryEndMoLuBuOpeningEarly())
             return;
+        if (_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase == TurnPhase.Play &&
+            _programPhaseScheduleOperations._programPhaseSchedule is { Phase: TurnPhase.Play, IsPartOfEndingPhaseInsertion: true })
+        {
+            _coreProgramLifecycleOperations.CompletePlayPhaseAfterProgramWindow();
+            return;
+        }
         if (_coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Play, ActualPhaseEndContinuation.Discard))
             return;
         if (_coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Discard, ActualPhaseEndContinuation.Discard))
@@ -341,22 +389,29 @@ internal sealed partial class CoreActualTurnsRuntime
             _coreProgramLifecycleOperations.CompletePlayPhaseAfterProgramWindow();
             return;
         }
+        if (_programPhaseScheduleOperations._programPhaseSchedule?.IsPartOfEndingPhaseInsertion == true &&
+            _coreProgramLifecycleOperations.ResumeScheduledProgramPhase())
+            return;
 
         var previous = _coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat];
         _coreProgramLifecycleOperations.CancelScheduledProgramPhase();
         _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Ending, previous.Seat);
+        _coreCardUseModulesOperations.IssueEndingHandColorRestrictions(previous);
         _characterHuaXiongMouMobileOperations.RecoverMouYangweiAtEnding(previous.Seat);
         if (_coreProgramLifecycleOperations.TryBeginTurnEndingBoundary(previous))
             return;
         FinalizeEndTurn(previous);
     }
 
-    internal void FinalizeEndTurn(CharacterState previous)
+    internal void FinalizeEndTurn(CharacterState previous, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalPhases = null)
     {
         if (previous.Seat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat)
             throw new InvalidOperationException("The end-turn owner changed before finalization.");
-        if (_coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Ending, ActualPhaseEndContinuation.Ending))
+        if (_coreActualPhaseEndsOperations.TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind.Ending,
+                ActualPhaseEndContinuation.Ending, additionalEndingPhases: additionalPhases))
             return;
+        if (additionalPhases is { Count: > 0 })
+            throw new InvalidOperationException("Additional phases require completion of their original Ending.");
         ExpireActualTurnEndEffects(previous);
         _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase = TurnPhase.Finished;
         _coreMatchLogOperations.AddLog("TurnEnded", $"{(previous.Name)} 的回合结束。", previous.Seat);

@@ -10,6 +10,9 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
     private readonly IModeBattleRulesHost _host;
     private readonly IGuanduEventFlowHost _flow;
     private bool Active => _mode.GuanduActivity is not null;
+    private bool UsesActivity2026Rules => _mode.GuanduActivity is { RuleSet: GuanduRuleSet.Activity2026 };
+    private const string BattleEventSkillId = "guandu:battle-event";
+    private const string HoldLineBindingId = "hold-line";
 
     internal GuanduBattleRulesFeature(ContentModeDefinition mode, IModeBattleRulesHost host, IGuanduEventFlowHost flow)
     {
@@ -77,6 +80,7 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
     {
         if (!Active || killerSeat is not { } killer || killer == victimSeat || !_host.CaptureFacts().Players[killer].IsAlive) return;
         if (!Allies(victimSeat, killer)) _host.TransferAllHandCards(victimSeat, killer, "guandu.enemy-kill-hand");
+        else if (UsesActivity2026Rules) _host.DiscardAllHandCards(killer, "guandu.friendly-kill");
         else _host.DiscardAllHandAndEquipment(killer, "guandu.friendly-kill");
     }
     public bool TryCompleteMatch(ModeCompletionBoundary boundary) => boundary == ModeCompletionBoundary.AfterTurnEnded && TryComplete();
@@ -147,6 +151,10 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
         .Count(fact => excludedToken is null || fact.ExcludedDiscardPhaseToken != excludedToken);
     private long? CurrentDiscardToken => _host.CaptureFacts().ActualPhase is { Kind: ActualDiscardRecoveryPhaseKind.Discard } phase &&
         !_host.History<ActualPhaseEndedEvent>().Any(fact => fact.Phase == phase) ? phase.Token : null;
+    private int HoldLimitPenalty(int seat, TurnPhase phase) => UsesActivity2026Rules
+        ? phase is TurnPhase.NotStarted or TurnPhase.Finished ? 0 : _host.CurrentTurnConversionCount(seat, BattleEventSkillId, HoldLineBindingId)
+        : HoldCredits(seat, CurrentDiscardToken);
+
     public IEnumerable<RuleQueryContribution> NumericContributions(int seat, SkillRuleQuery query)
     {
         if (_mode.GuanduActivity is not { } activity) yield break;
@@ -159,7 +167,7 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
             SkillRuleQuery.DrawCount when CurrentEvent == GuanduBattleEvent.GrainShortage => -1,
             SkillRuleQuery.DrawCount when CurrentEvent == GuanduBattleEvent.SlowAdvance => SlowEligibleCredits(seat) > 0 && !facts.IsExtraDrawPhase ? 1 : 0,
             SkillRuleQuery.HandLimit when CurrentEvent == GuanduBattleEvent.Standoff && facts.RoundNumber <= 4 => facts.RoundNumber,
-            SkillRuleQuery.HandLimit when CurrentEvent == GuanduBattleEvent.HoldTheLine => -HoldCredits(seat, CurrentDiscardToken),
+            SkillRuleQuery.HandLimit when CurrentEvent == GuanduBattleEvent.HoldTheLine => -HoldLimitPenalty(seat, facts.Phase),
             _ => 0
         };
         if (amount != 0) yield return new FiniteRuleQueryContribution($"guandu:event:{query}", SkillRuleOperation.Add, amount);
@@ -167,24 +175,40 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
     }
     private void ObserveEventPhases(IGameEvent fact)
     {
+        if (UsesActivity2026Rules && fact is CardActionAcceptedEvent { Action: { Type: CardActionType.Response, EffectiveKind: CardKind.Dodge } action })
+        {
+            var holdLine = action.ConversionChain.SingleOrDefault(source => IsHoldLineConversion(source.SkillId, source.BindingId));
+            if (holdLine is not null)
+            {
+                if (CurrentEvent != GuanduBattleEvent.HoldTheLine || holdLine.OwnerSeat != action.ProviderSeat)
+                    throw new InvalidOperationException("A Hold the Line debit requires the conversion's accepted Dodge provider.");
+                _host.RecordCurrentTurnConversion(holdLine);
+            }
+        }
         if (fact is ActualPhaseEndedEvent { Phase.Kind: ActualDiscardRecoveryPhaseKind.Play } ended && CurrentEvent == GuanduBattleEvent.SlowAdvance &&
             !_host.History<GuanduActualCardActionEvent>().Any(action => action.Phase == ended.Phase &&
                 action.ActorSeat == ended.Phase.ActualTurnOwnerSeat && _host.IsSlash(action.Kind))) _host.PublishFact(new GuanduSlowAdvanceEarnedEvent(ended.Phase));
         if (fact is ActualDrawPhaseCompletedEvent { IsExtra: false, Skipped: false } draw && SlowEligibleCredits(draw.OwnerSeat) > 0)
             _host.PublishFact(new GuanduSlowAdvanceConsumedEvent(draw.FrameId, draw.OwnerSeat, SlowEligibleCredits(draw.OwnerSeat)));
-        if (fact is ActualPhaseEndedEvent { Phase.Kind: ActualDiscardRecoveryPhaseKind.Discard } discarded &&
+        if (!UsesActivity2026Rules && fact is ActualPhaseEndedEvent { Phase.Kind: ActualDiscardRecoveryPhaseKind.Discard } discarded &&
             HoldCredits(discarded.Phase.ActualTurnOwnerSeat, discarded.Phase.Token) > 0) _host.PublishFact(new GuanduHoldLineConsumedEvent(
                 discarded.Phase, HoldCredits(discarded.Phase.ActualTurnOwnerSeat, discarded.Phase.Token)));
     }
-    public bool CanUseRoundConversion(string skillId, string bindingId, int ownerSeat) => skillId != "guandu:battle-event" || bindingId != "hold-line" ||
-        CurrentEvent == GuanduBattleEvent.HoldTheLine && !_host.History<GuanduHoldLineUsedEvent>().Any(fact => fact.OwnerSeat == ownerSeat && fact.RoundNumber == _host.CaptureFacts().RoundNumber);
+    private static bool IsHoldLineConversion(string skillId, string bindingId) =>
+        skillId == BattleEventSkillId && bindingId == HoldLineBindingId;
+
+    public bool CanUseRoundConversion(string skillId, string bindingId, int ownerSeat) => !IsHoldLineConversion(skillId, bindingId) ||
+        CurrentEvent == GuanduBattleEvent.HoldTheLine && (UsesActivity2026Rules ||
+            !_host.History<GuanduHoldLineUsedEvent>().Any(fact => fact.OwnerSeat == ownerSeat && fact.RoundNumber == _host.CaptureFacts().RoundNumber));
     public void ConsumeRoundConversion(CardConversionSource source)
     {
-        if (source.SkillId != "guandu:battle-event" || source.BindingId != "hold-line") return;
+        if (!IsHoldLineConversion(source.SkillId, source.BindingId)) return;
         var facts = _host.CaptureFacts();
-        if (CurrentEvent != GuanduBattleEvent.HoldTheLine || _host.History<GuanduHoldLineUsedEvent>().Any(fact => fact.OwnerSeat == source.OwnerSeat && fact.RoundNumber == facts.RoundNumber))
+        if (CurrentEvent != GuanduBattleEvent.HoldTheLine || !UsesActivity2026Rules &&
+            _host.History<GuanduHoldLineUsedEvent>().Any(fact => fact.OwnerSeat == source.OwnerSeat && fact.RoundNumber == facts.RoundNumber))
             throw new InvalidOperationException("The actual round's Slash-as-Dodge allowance was already paid.");
-        _host.PublishFact(new GuanduHoldLineUsedEvent(facts.RoundNumber, source.OwnerSeat, facts.TurnNumber) { ExcludedDiscardPhaseToken = CurrentDiscardToken });
+        if (!UsesActivity2026Rules)
+            _host.PublishFact(new GuanduHoldLineUsedEvent(facts.RoundNumber, source.OwnerSeat, facts.TurnNumber) { ExcludedDiscardPhaseToken = CurrentDiscardToken });
     }
     public bool IsTenthAction(long actionId) => _host.History<GuanduActualCardActionEvent>().Any(fact => fact.ActionId == actionId && fact.UseOrdinal % 10 == 0);
     public bool DamageRewardAvailable(long useFrameId) => !_host.History<GuanduDamageRewardedEvent>().Any(fact => fact.UseFrameId == useFrameId);

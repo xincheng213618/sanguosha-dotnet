@@ -21,6 +21,10 @@ internal sealed partial class CoreProgramPaidCardRuntimeRuntime
     bool IProgramPaidCardFacts.JudgmentAreaAbolished(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].JudgmentAreaAbolished;
     int IProgramPaidCardFacts.EquipmentSlotCapacity(int seat, EquipmentSlot slot) => _coreMatchParticipantsPlayersAccess._players[seat].EquipmentSlotCapacity(slot);
     EquipmentSlot IProgramPaidCardFacts.FieldEquipmentSlot(Card card) => _coreFieldEquipmentOperations.FieldEquipmentSlot(card);
+    CardMovementDisclosure IProgramPaidCardFacts.FieldEquipmentTransferDisclosure(Card card) =>
+        _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(card);
+    bool IProgramPaidCardFacts.CanTransferOwnedEquipmentToFreeSlot(Card card, CardLocation source, int recipient, CardMoveReason reason) =>
+        _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(card, source, recipient, reason);
     bool IProgramPaidCardFacts.CanInvokeProgramSkill(ProgramSkillFrame frame) => _coreProgramLifecycleOperations.CanInvokeProgramSkill(frame);
     ContentSkillDefinition IProgramPaidCardFacts.Skill(string skillId) => _contentRegistryOperations._contentRegistry!.GetSkill(skillId);
     PlayerSkillContext IProgramPaidCardFacts.SkillContext(int seat) => _coreNativeSkillContextQueriesOperations.CreateSkillContext(_coreMatchParticipantsPlayersAccess._players[seat]);

@@ -13,8 +13,24 @@ internal sealed partial class CharacterWuGuoTaiBoundaryMobileRuntime
 
     internal int? BoundaryWuGuoTaiBuyiDiscardActor(ProgramSkillFrame frame, string bind, IReadOnlyList<int> ids, IReadOnlyList<CardLocation> locations)
     {
-        if (frame.SkillId != BoundaryWuGuoTaiMobile.Buyi || bind != "nonbasic" || frame.SelectedTargetSeats is not [var holder] || frame.WindowContext is not { Window: SkillProgramTriggerWindow.DyingEntering, TargetSeat: var target } || target != holder || ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!).GetPausedInstruction(frame.InstructionIndex).Effect is not { Op: SkillProgramEffectOp.FilterBoundCards, SourceBind: "revealed", ResultBind: "nonbasic", CardCategories: [SkillProgramCardCategory.Trick, SkillProgramCardCategory.Equipment] } || frame.CardSetBindings.SingleOrDefault(b => b.Name == "revealed")is not { } reveal || ids.Count != locations.Count || ids.Count > 1 || ids.Where((id, index) => locations[index] != CardLocation.Hand(holder) || !reveal.CardIds.Contains(id) || !reveal.SourceLocations.Contains(locations[index]) || _cardZonesOperations._cardZones.GetLocation(id) != locations[index] || CardUseCategoryCatalog.Get(_coreAdvancedLifecycleOperations.GetAdvancedCard(id).Kind) == CardUseCategories.Basic).Any())
+        if (frame.SkillId is not (BoundaryWuGuoTaiMobile.Buyi or "card:anniversary-jie-buyi") ||
+            bind != "nonbasic" || frame.SelectedTargetSeats is not [var holder] ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.DyingEntering, TargetSeat: var target } ||
+            target != holder)
             return null;
+
+        var program = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!;
+        var filter = ProgramInstructionResolver.Default.Resolve(frame, program).GetPausedInstruction(frame.InstructionIndex).Effect;
+        if (filter is not { Op: SkillProgramEffectOp.FilterBoundCards, SourceBind: "revealed", ResultBind: "nonbasic",
+                CardCategories: [SkillProgramCardCategory.Trick, SkillProgramCardCategory.Equipment] } ||
+            frame.CardSetBindings.SingleOrDefault(binding => binding.Name == "revealed") is not { } reveal ||
+            ids.Count != locations.Count || ids.Count > 1)
+            return null;
+        if (ids.Count == 1 && (locations[0] != CardLocation.Hand(holder) || !reveal.CardIds.Contains(ids[0]) ||
+                !reveal.SourceLocations.Contains(locations[0]) || _cardZonesOperations._cardZones.GetLocation(ids[0]) != locations[0] ||
+                CardUseCategoryCatalog.Get(_coreAdvancedLifecycleOperations.GetAdvancedCard(ids[0]).Kind) == CardUseCategories.Basic))
+            return null;
+
         return holder;
     }
 }

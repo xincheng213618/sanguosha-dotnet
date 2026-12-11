@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:ol-jie-danshou": {
+      "name": "胆守",
+      "description": "出牌阶段，你有牌时可以选择一名其他角色并执行一项，每项限一次。①弃置其一张牌。②获得其一张牌。③对其造成1点伤害。④你与其各摸两张牌。随后你按所选项序号弃牌，不足则全部弃置。若本次弃牌使你失去最后的手牌，你可以令一名角色只执行一次刚才的选项。",
+      "activationLabels": {
+        "discard-target-card": "① 弃置目标一张牌",
+        "obtain-target-card": "② 获得目标一张牌",
+        "damage-target": "③ 对目标造成1点伤害",
+        "draw-two-each": "④ 与目标各摸两张牌"
+      }
+    }
+  }
+}

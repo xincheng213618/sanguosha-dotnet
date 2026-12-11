@@ -31,6 +31,6 @@ Checkpoints and command journals are trusted-host data and can reveal private in
 
 Checkpoint 与命令记录属于可信宿主数据，可能包含私有信息；玩家只接收 `CreateSnapshot(viewerSeat)`。示例不打印或保存 checkpoint JSON。恢复会校验格式、包签名、内容 hash 和命令，不能据此承诺未来任意规则版本都兼容旧存档。
 
-See the [bilingual quick start](../../docs/GETTING_STARTED.md) and [general extension guide](../../docs/EXTENDING.md) for host boundaries, source-level extension steps, and verification scope.
+See the [bilingual quick start](../../docs/GETTING_STARTED.md) for the host API and [character registration](../../docs/CHARACTER_MODULES.md#内容声明) for built-in content.
 
-宿主边界、源码扩展步骤与验证范围见 [双语开发入门](../../docs/GETTING_STARTED.md) 和 [新增武将指南](../../docs/EXTENDING.md)。
+宿主 API 见 [双语开发入门](../../docs/GETTING_STARTED.md)，内置内容见 [人物注册](../../docs/CHARACTER_MODULES.md#内容声明)。

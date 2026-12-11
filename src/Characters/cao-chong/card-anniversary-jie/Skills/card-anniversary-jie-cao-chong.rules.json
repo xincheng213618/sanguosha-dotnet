@@ -1,0 +1,76 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-chengxiang",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "after-damage-weigh",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "effects": [
+            {
+              "op": "revealTopCards",
+              "target": "owner",
+              "amount": 4,
+              "resultBind": "revealed",
+              "visibility": "public"
+            },
+            {
+              "op": "selectCardSubset",
+              "target": "owner",
+              "sourceBind": "revealed",
+              "resultBind": "selected",
+              "minimumCards": 1,
+              "maximumCards": 4,
+              "maximumRankSum": 13,
+              "aiOrder": "mostCardsThenRankSum"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "selected",
+              "destination": "ownerHand",
+              "awaitMovementTriggers": true,
+              "receivedRankSumBind": "received-rank"
+            },
+            {
+              "op": "setFaceState",
+              "target": "owner",
+              "faceDown": false,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "faceDown" },
+                  { "kind": "expression", "expr": ["==", ["number", "received-rank"], 13] }
+                ]
+              }
+            },
+            {
+              "op": "setChainedState",
+              "target": "owner",
+              "chained": false,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "chained" },
+                  { "kind": "expression", "expr": ["==", ["number", "received-rank"], 13] }
+                ]
+              }
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "revealed",
+              "exceptBind": "selected",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

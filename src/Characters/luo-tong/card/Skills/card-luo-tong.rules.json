@@ -1,0 +1,72 @@
+{
+  "skills": [
+    {
+      "id": "card:jinjian",
+      "revision": 1,
+      "states": [
+        {
+          "id": "outgoing-reversal",
+          "initialValue": false,
+          "visibility": "public",
+          "resetScope": "turn",
+          "reacquirePolicy": "preserveUntilGameEnd"
+        },
+        {
+          "id": "incoming-reversal",
+          "initialValue": false,
+          "visibility": "public",
+          "resetScope": "turn",
+          "reacquirePolicy": "preserveUntilGameEnd"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "increase-outgoing",
+          "window": "beforeDamageApplied",
+          "subject": "damageSource",
+          "optional": true,
+          "condition": { "kind": "booleanState", "stateId": "outgoing-reversal", "expectedValue": false },
+          "effects": [
+            { "op": "adjustCurrentDamage", "target": "owner", "amount": 1 },
+            { "op": "setBooleanState", "target": "owner", "stateId": "outgoing-reversal", "value": true }
+          ]
+        },
+        {
+          "id": "reduce-outgoing",
+          "window": "beforeDamageApplied",
+          "subject": "damageSource",
+          "optional": false,
+          "isSkillInvocation": false,
+          "condition": { "kind": "booleanState", "stateId": "outgoing-reversal", "expectedValue": true },
+          "effects": [
+            { "op": "adjustCurrentDamage", "target": "owner", "amount": -1 },
+            { "op": "setBooleanState", "target": "owner", "stateId": "outgoing-reversal", "value": false }
+          ]
+        },
+        {
+          "id": "reduce-incoming",
+          "window": "beforeDamageApplied",
+          "subject": "damageTarget",
+          "optional": true,
+          "condition": { "kind": "booleanState", "stateId": "incoming-reversal", "expectedValue": false },
+          "effects": [
+            { "op": "adjustCurrentDamage", "target": "owner", "amount": -1 },
+            { "op": "setBooleanState", "target": "owner", "stateId": "incoming-reversal", "value": true }
+          ]
+        },
+        {
+          "id": "increase-incoming",
+          "window": "beforeDamageApplied",
+          "subject": "damageTarget",
+          "optional": false,
+          "isSkillInvocation": false,
+          "condition": { "kind": "booleanState", "stateId": "incoming-reversal", "expectedValue": true },
+          "effects": [
+            { "op": "adjustCurrentDamage", "target": "owner", "amount": 1 },
+            { "op": "setBooleanState", "target": "owner", "stateId": "incoming-reversal", "value": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

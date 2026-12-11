@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:panxiang": {
+      "name": "蹒襄",
+      "description": "一名角色即将受到伤害时，你可选一项。减伤1点，若有伤害来源则该来源摸两张牌。增伤1点，受伤者摸三张牌。对同一受伤者再次发动时须换项。",
+      "triggerLabels": {
+        "adjust-incoming-damage": "选择减伤或增伤"
+      },
+      "optionLabels": {
+        "reduce": "减1点伤害，若有来源则其摸两张牌",
+        "add": "加1点伤害，受伤者摸三张牌"
+      }
+    }
+  }
+}

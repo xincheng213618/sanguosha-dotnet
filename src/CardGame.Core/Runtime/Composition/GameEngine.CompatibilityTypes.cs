@@ -11,7 +11,8 @@ internal sealed record AttackCompletionReceipt(long ResolutionId, bool DelayedTu
         ForeignTurnContestSlashReturn? ForeignTurnContestSlashReturn = null, PindianWinnerSlashReturn? PindianWinnerSlashReturn = null, ConditionalDiscardDuelOrigin? ConditionalDiscardDuelReturn = null, ShiQuanDuelOrigin? ShiQuanDuelReturn = null, EndingHistoricalUseReturn? EndingHistoricalUseReturn = null, InspectedHandSlashReturn? InspectedHandSlashReturn = null, KuangfuSlashReturn? KuangfuSlashReturn = null, ForeignSelectedCardSlashReturn? ForeignSelectedCardSlashReturn = null, FriendRecastDuelOrigin? FriendRecastDuelReturn = null, CaoChunNativeSlash? CaoChunSlash = null, WangCanNativeReceipt? DenglouNative = null, QigongNativeReceipt? Qigong = null, ZhenyingDuelOrigin? ZhenyingDuel = null, HeJinMouzhuUseOrigin? HeJinMouzhu = null, WuAnGuoLiyongDuelOrigin? WuAnGuoLiyong = null);
 internal interface ICardContinuationHandle { long OwnerFrameId { get; } }
     internal readonly record struct NuzhanModifiers(bool IgnoresSlashLimit, int DamageBonus, int PhysicalCardId);
-    internal sealed record ProgramCardIdentityMatch(SkillProgram Program, SkillProgramCardIdentity Identity, CardConversionSource Source);
+    internal sealed record ProgramCardIdentityMatch(SkillProgram? Program, SkillProgramCardIdentity Identity,
+        CardConversionSource Source, bool ActionOnly = false);
 internal sealed record ChainedStateBasicNeed(ChainedStateBasicIntent Intent, long? ParentFrameId,
         long? RequestFrameId, long? ParentActionId, int Cursor, int? FixedTargetSeat);
 internal sealed record DrawFundedBasicNeed(DrawFundedDistinctBasicIntent Intent, long? ParentFrameId,
@@ -21,7 +22,10 @@ internal sealed record FactionProviderRewardReceipt(long OwnerFrameId, int DrawC
     internal readonly record struct ProjectionDependency(long Revision, bool Alive, int Hp, Role Role, bool PrimarySelected, bool PrimaryRevealed, bool SecondarySelected, bool SecondaryRevealed);
     internal sealed record NativeFactionAvatar(PrivateGeneralLibrarySource Source, string GeneralId, string? SkillId, string? SelectedFactionId);
     internal sealed record NativeFactionObservation(string? FactionId, NativeFactionAvatar? Avatar);
-    internal sealed record NamedNextSlashReserve(int OwnerSeat, string SkillId, int TurnNumber, int TurnSeat, int Amount);
+    internal sealed record NamedNextSlashReserve(int OwnerSeat, string SkillId, int TurnNumber, int TurnSeat, int Amount)
+    {
+        internal CardUseEffectSource? DamageSource { get; init; }
+    }
     internal sealed record OriginalHandStateKey(int OwnerSeat, string SkillId, string StateId);
     internal sealed record OriginalHandEntity(int CardId, long DealSequence, long? FirstLossSequence);
     internal sealed record OriginalHandEntityState(long InitializationFrameId, CardConversionSource Source, string GameplayHash, IReadOnlyList<OriginalHandEntity> Entities);
@@ -77,7 +81,14 @@ internal sealed record ProgramOrdinaryTrickUseOption(
     {
         public bool NextActualUseAdjusted { get; init; }
     }
-    internal sealed record ProgramPlayDamageHandLimit(int OwnerSeat, string SkillId, string SkillInstanceId, int TurnNumber, int PhaseInstanceId, int DamageCount);
+    internal sealed record ProgramPlayDamageHandLimit(int OwnerSeat, string SkillId, string SkillInstanceId, int TurnNumber, int PhaseInstanceId, int DamageCount)
+    {
+        internal ActualDiscardRecoveryPhaseKey? Phase { get; init; }
+        internal IReadOnlyList<ProgramPlayDamageRecovery> Recoveries { get; init; } = [];
+    }
+
+    internal sealed record ProgramPlayDamageRecovery(long Order, ActualDiscardRecoveryPhaseKey Phase,
+        ProgramTriggerCandidate Candidate, int DrawCount, int DamageCount);
 
     internal readonly record struct ProgramBooleanStateKey(int OwnerSeat, string SkillId, string SkillInstanceId, string StateId);
 internal readonly record struct ProgramSkillChangeContext(ProgramSkillFrame Frame, CharacterState Owner);

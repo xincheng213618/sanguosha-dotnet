@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:jie-qianxi": {
+      "name": "潜袭",
+      "description": "准备阶段，你可以先摸一张牌，再弃置一张牌并选择距离为1的一名其他角色。本回合，该角色不能使用或打出与弃牌同色的手牌，你无视其装备区里与弃牌同色的防具，且每当其回复体力后，你摸两张牌。",
+      "triggerChoices": {
+        "preparation-draw-discard-qianxi": "摸一张并弃一张，选择距离为1的其他角色"
+      }
+    }
+  }
+}

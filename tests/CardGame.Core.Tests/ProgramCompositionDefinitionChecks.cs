@@ -155,7 +155,7 @@ internal static class ProgramCompositionDefinitionChecks
             """{"op":"selectTarget","target":"owner"}""",
             """{"op":"turnOver"}""",
             """{"op":"setFaceState","target":"owner"}""",
-            """{"op":"discardSelected","target":"owner"}"""
+            """{"op":"discardSelected","amount":1}"""
         };
         foreach (var node in missing) Reject(() => Parse(ProgramOperationCatalog.Default, node), "missing required property");
         Require(Parse(ProgramOperationCatalog.Default,
@@ -163,6 +163,11 @@ internal static class ProgramCompositionDefinitionChecks
             "Omitting giveSelected amount must mean the complete frozen selected-card set.");
         Reject(() => Parse(ProgramOperationCatalog.Default,
             """{"op":"giveSelected","target":"selectedTarget","amount":0}"""), "between 1 and 20");
+        Require(Parse(ProgramOperationCatalog.Default,
+                """{"op":"discardSelected","target":"owner"}""").Amount == 0,
+            "Omitting discardSelected amount must mean the complete frozen selected-card set.");
+        Reject(() => Parse(ProgramOperationCatalog.Default,
+            """{"op":"discardSelected","target":"owner","amount":0}"""), "between 1 and 20");
         Reject(() => Parse(ProgramOperationCatalog.Default,
             """{"op":"draw","target":"Owner","amount":1}"""), "unsupported");
         Reject(() => Parse(ProgramOperationCatalog.Default,

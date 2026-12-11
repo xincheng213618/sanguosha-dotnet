@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:mobile-jie-jiaozhao": {
+      "name": "矫诏",
+      "description": "出牌阶段，对每名距离不超过1的角色各限一次。你展示其一张手牌并为它声明一个基本牌或普通锦囊牌名。到你再次对其声明为止，其可按该牌名使用这张手牌。以此法用牌时，排除持牌者及本轮被矫诏牌指定过的目标。"
+    },
+    "card:mobile-jie-danxin": {
+      "name": "殚心",
+      "description": "你受到伤害后，或有人使用你声明的矫诏牌后，你摸一张牌。然后你可以指定一名角色，令其将仍在手里的矫诏牌当【无中生有】使用。",
+      "triggerLabels": { "after-receiving-damage": "受到伤害后", "after-jiaozhao-use": "矫诏用牌结算后" }
+    }
+  }
+}

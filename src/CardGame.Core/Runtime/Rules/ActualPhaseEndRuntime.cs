@@ -7,14 +7,56 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
     IProgramRuntimePrompts prompts, IProgramRuntimeEvents events, IProgramEventJournalQueries history,
     IMatchParticipantStateAccess participants, INativeFactDemand demand, IProgramTurnQueries turn,
     ICardMovementBatchQueue movementBatches, IProgramMovementWindows movementWindows,
-    IProgramWindowCandidateQueries candidates, IProgramWindowCursors cursors,
+    IProgramWindowCandidateQueries candidates, IProgramWindowCursors cursors, IProgramContentQueries content,
     IActualDiscardRecoveryPhaseQueries actualPhases, IActualDiscardRecoveryPhaseOperations phaseOperations,
     IProgramPhaseScheduleState schedule,
     IActualPhaseEndFacts facts, IActualPhaseEndIssuedItems issuedItems, IActualPhaseEndNativeReturns native,
-    IQuHuangPhaseEndQueries quHuang)
+    IQuHuangPhaseEndQueries quHuang, IPlayDamageHandLimitPhaseEnd damageHandLimits,
+    RuntimeEntries.DeferredRuntime<ProgramDrawDiscardWindowEntryRuntime> discardWindows,
+    RuntimeEntries.DeferredRuntime<ProgramPhaseSchedulingRuntime> endingPhases)
     : IActualPhaseEndQueries, IActualPhaseEndOperations
 {
+    private readonly Dictionary<ActualDiscardRecoveryPhaseKey, List<ActualPhaseEndItem>> _playGiftsWithoutDamage = [];
+
     public bool Tracks => demand.RequiresFact(ProgramTrackedFact.ActualPhaseEnd);
+
+    public void IssueAfterPhaseOwnerGift(ProgramSkillFrame frame, string endingBinding)
+    {
+        if (actualPhases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Play } phase ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting } context ||
+            context.SourceSeat != phase.ActorSeat || context.OwnerSeat != frame.OwnerSeat || frame.OwnerSeat == phase.ActorSeat ||
+            frames.ActiveProgram(frame.Id).InstructionIndex != frame.InstructionIndex ||
+            frames.ParentOf(frame.Id) is not PlayPhaseStartingBoundaryFrame parent || parent.Id != context.ParentFrameId ||
+            parent.OwnerSeat != phase.ActorSeat || parent.ScopedPlayPhase != phase)
+            throw new InvalidOperationException("A Play-end consequence requires the original phase owner's committed Give.");
+
+        if (facts.Winner != Winner.None || !participants.At(frame.OwnerSeat).IsAlive ||
+            candidates.Capture(participants.At(phase.ActorSeat)).PlayPhaseDamageDealtByTurnOwner > 0)
+            return;
+
+        foreach (var expired in _playGiftsWithoutDamage.Keys.Where(key => key.TurnNumber < phase.TurnNumber).ToArray())
+            _playGiftsWithoutDamage.Remove(expired);
+
+        var program = content.Skill(frame.SkillId).Program!;
+        var ending = program.Triggers.Single(trigger => trigger.Id == endingBinding);
+        var candidate = new ProgramTriggerCandidate(frame.OwnerSeat, frame.SkillId, endingBinding,
+            frame.SkillInstanceId, frame.GameplayHash, ending.Priority, 0);
+        if (!_playGiftsWithoutDamage.TryGetValue(phase, out var items))
+            _playGiftsWithoutDamage.Add(phase, items = []);
+        if (items.Any(item => item.EntitlementId == frame.Id))
+            throw new InvalidOperationException("A committed gift cannot issue the same Play-end consequence twice.");
+        items.Add(new(candidate, frame.Id) { RetainAfterSkillLoss = true });
+    }
+
+    internal bool HasUndamagedPlayGifts(ActualDiscardRecoveryPhaseKey phase) => _playGiftsWithoutDamage.ContainsKey(phase);
+
+    [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 18003)]
+    internal void ObservePhaseActorDamage(DamageAppliedEvent damage)
+    {
+        if (_playGiftsWithoutDamage.Count > 0 && damage is { SourceLess: false, Amount: > 0 } &&
+            actualPhases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Play } phase && damage.SourceSeat == phase.ActorSeat)
+            _playGiftsWithoutDamage.Remove(phase);
+    }
 
     public void ConfirmActualDiscardPhaseExecution()
     {
@@ -26,7 +68,28 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
     public bool TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind kind, ActualPhaseEndContinuation continuation,
         int delayedEffects = 0, bool afterNormalDrawProgramsCompleted = false,
         bool drawPhaseEndedProgramsCompleted = false, bool actualDrawCompletionCompleted = false,
-        long? parentFrameId = null)
+        long? parentFrameId = null, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalEndingPhases = null) =>
+        TryBegin(kind, continuation, delayedEffects, afterNormalDrawProgramsCompleted,
+            drawPhaseEndedProgramsCompleted, actualDrawCompletionCompleted, parentFrameId,
+            additionalEndingPhases: additionalEndingPhases);
+
+    internal bool TryBeginAfterAutomaticDiscard(int ownerSeat, IReadOnlyList<CardMovementBatchContext> paidBatches)
+    {
+        if (!Tracks || paidBatches.Count == 0 ||
+            actualPhases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Discard } phase ||
+            phase.ActorSeat != ownerSeat || phase.TurnNumber != turn.TurnNumber ||
+            phase.ActualTurnOwnerSeat != turn.TurnOwnerSeat)
+            return false;
+        ConfirmActualDiscardPhaseExecution();
+        return TryBegin(ActualDiscardRecoveryPhaseKind.Discard, ActualPhaseEndContinuation.Discard,
+            automaticDiscardBatches: Array.AsReadOnly(paidBatches.Select(batch => batch.Id).ToArray()));
+    }
+
+    private bool TryBegin(ActualDiscardRecoveryPhaseKind kind, ActualPhaseEndContinuation continuation,
+        int delayedEffects = 0, bool afterNormalDrawProgramsCompleted = false,
+        bool drawPhaseEndedProgramsCompleted = false, bool actualDrawCompletionCompleted = false,
+        long? parentFrameId = null, IReadOnlyList<long>? automaticDiscardBatches = null,
+        IReadOnlyList<ProgramAdditionalEndingPhase>? additionalEndingPhases = null)
     {
         if (!Tracks || actualPhases.Current() is not { } phase || phase.Kind != kind ||
             phase.TurnNumber != turn.TurnNumber || phase.ActualTurnOwnerSeat != turn.TurnOwnerSeat ||
@@ -37,15 +100,16 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
                 frames.Top is not DrawPhaseObligationFrame draw || draw.Id != parentFrameId ||
                 draw.Stage != DrawPhaseObligationStage.ConsumeMarker || draw.Skipped || draw.DiscardRecoveryPhase != phase))
             throw new InvalidOperationException("An actual phase end lost its clean native producer boundary.");
-        var inherited = Array.AsReadOnly(PendingBatches().Where(b => b.TurnNumber == turn.TurnNumber &&
-            b.AwaitingProgramFrameId is null && (b.ParentFrameId is null || b.ParentFrameId == parentFrameId ||
-                frames.Find(b.ParentFrameId.Value) is null))
-            .Select(b => b.Id).ToArray());
         var frame = new ActualPhaseEndFrame(frames.NextId(), phase, continuation,
-            Array.AsReadOnly(Array.Empty<ActualPhaseEndItem>()), inherited,
+            Array.AsReadOnly(Array.Empty<ActualPhaseEndItem>()), automaticDiscardBatches ??
+                Array.AsReadOnly(InheritableMovementBatchIds(parentFrameId).ToArray()),
             DelayedEffects: delayedEffects, AfterNormalDrawProgramsCompleted: afterNormalDrawProgramsCompleted,
             DrawPhaseEndedProgramsCompleted: drawPhaseEndedProgramsCompleted,
-            ActualDrawCompletionCompleted: actualDrawCompletionCompleted, ParentFrameId: parentFrameId);
+            ActualDrawCompletionCompleted: actualDrawCompletionCompleted, ParentFrameId: parentFrameId)
+        {
+            PendingDiscardPhaseEndedWindow = automaticDiscardBatches is not null,
+            AdditionalEndingPhases = additionalEndingPhases
+        };
         frames.Push(frame); frames.Advance(frame.Id); return true;
     }
 
@@ -59,8 +123,18 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
         if (!frame.ItemsCaptured)
         {
             if (movementWindows.Begin(frame.Id)) return;
+            if (frame.PendingDiscardPhaseEndedWindow)
+            {
+                frames.ReplaceTop(frame = frame with { PendingDiscardPhaseEndedWindow = false });
+                if (facts.Winner == Winner.None &&
+                    discardWindows.Value.TryBeginDiscardPhaseEnded(participants.At(frame.Phase.ActorSeat), frame.Id))
+                    return;
+                frames.ReplaceTop(frame = InheritRemainingDiscardMovements(frame));
+                if (movementWindows.Begin(frame.Id)) return;
+            }
             events.AdvanceFact(new ActualPhaseEndingEvent(frame.Id, frame.Phase));
-            var items = Array.AsReadOnly(issuedItems.Qingya(frame.Phase).Concat(quHuang.CollectNishouPhaseEndCandidates(frame.Phase))
+            var playGifts = _playGiftsWithoutDamage.Remove(frame.Phase, out var pending) ? pending : [];
+            var items = Array.AsReadOnly(damageHandLimits.CollectRecovery(frame.Phase).Concat(playGifts).Concat(issuedItems.Qingya(frame.Phase)).Concat(quHuang.CollectNishouPhaseEndCandidates(frame.Phase))
                 .Concat(issuedItems.MouSimaShi(frame.Phase)).Concat(issuedItems.ShiHuangZu(frame.Phase))
                 .Concat(issuedItems.ShiLuYuSheng(frame.Phase)).ToArray());
             frames.ReplaceTop(frame with { Items = items, ItemsCaptured = true });
@@ -80,6 +154,8 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             SkillProgramTriggerWindow.ActualPhaseEnded, Array.AsReadOnly(new[] { item.Candidate }),
             ProgramLifecycleContinuation.ResumeActualPhaseEnd, candidates.Capture(participants.Players[item.Candidate.OwnerSeat]))
         { ActualPhaseEnd = context };
+        if (item.RetainAfterSkillLoss)
+            window = window with { InvocationAuthorizations = [new(window.Id, frame.Id, window.Window, item.Candidate)] };
         frames.ReplaceTop(frame with { ActiveWindowFrameId = window.Id });
         frames.Push(window); frames.Advance(window.Id);
     }
@@ -95,7 +171,7 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             frames.OfType<ActualPhaseEndFrame>().LastOrDefault() is not { } parent ||
             parent.Id != issued.BoundaryFrameId || parent.ActiveWindowFrameId != window.Id || parent.Phase != issued.Phase ||
             !parent.ItemsCaptured || parent.ItemIndex < 0 || parent.ItemIndex >= parent.Items.Count ||
-            parent.Items[parent.ItemIndex] != new ActualPhaseEndItem(candidate, issued.EntitlementId) ||
+            parent.Items[parent.ItemIndex].Candidate != candidate || parent.Items[parent.ItemIndex].EntitlementId != issued.EntitlementId ||
             parent.Phase.TurnNumber != turn.TurnNumber || parent.Phase.ActualTurnOwnerSeat != turn.TurnOwnerSeat) return false;
         var wi = FindFrameIndex(window.Id);
         return wi > 0 && nativeFrames.FrameAt(wi - 1).Id == parent.Id;
@@ -107,11 +183,25 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             parent.ActiveWindowFrameId != window.Id || window.ActualPhaseEnd is not { } context ||
             context.BoundaryFrameId != parent.Id || context.Phase != parent.Phase ||
             window.CandidateIndex != 1 || window.Candidates.Count != 1 ||
-            parent.ItemIndex >= parent.Items.Count || parent.Items[parent.ItemIndex] != new ActualPhaseEndItem(window.Candidates[0], context.EntitlementId))
+            parent.ItemIndex >= parent.Items.Count || parent.Items[parent.ItemIndex].Candidate != window.Candidates[0] ||
+            parent.Items[parent.ItemIndex].EntitlementId != context.EntitlementId)
             throw new InvalidOperationException("An actual phase item lost its exact mother-frame return.");
         events.AdvanceFact(new ActualPhaseEndItemResolvedEvent(parent.Id, parent.Phase,
             context.EntitlementId, window.Candidates[0].OwnerSeat));
         frames.ReplaceTop(parent with { ItemIndex = parent.ItemIndex + 1, ActiveWindowFrameId = null });
+        frames.Advance(parent.Id);
+    }
+
+    public void ReturnDiscardPhaseEndedWindow(ProgramLifecycleTriggerWindowFrame window)
+    {
+        if (frames.Top is not ActualPhaseEndFrame parent || parent.Id != window.ResumeDiscardActualPhaseEndFrameId ||
+            parent.ActiveWindowFrameId != window.Id || parent.Phase.Kind != ActualDiscardRecoveryPhaseKind.Discard ||
+            parent.Phase.ActorSeat != window.OwnerSeat || parent.Phase != actualPhases.Current() ||
+            parent.ItemsCaptured || parent.PendingDiscardPhaseEndedWindow ||
+            window.Window != SkillProgramTriggerWindow.DiscardPhaseEnded ||
+            window.CandidateIndex != window.Candidates.Count)
+            throw new InvalidOperationException("Discard phase ended lost its original actual phase return.");
+        frames.ReplaceTop(InheritRemainingDiscardMovements(parent with { ActiveWindowFrameId = null }));
         frames.Advance(parent.Id);
     }
 
@@ -155,7 +245,9 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             case ActualPhaseEndContinuation.Discard:
                 native.EndTurn(); break;
             case ActualPhaseEndContinuation.Ending:
-                native.FinalizeEndTurn(frame.Phase.ActorSeat); break;
+                if (!endingPhases.Value.TryBeginAdditionalEndingPhases(frame))
+                    native.FinalizeEndTurn(frame.Phase.ActorSeat);
+                break;
             case ActualPhaseEndContinuation.OwnedDraw:
                 if (frames.Top is not DrawPhaseObligationFrame draw || draw.Id != frame.ParentFrameId ||
                     draw.DiscardRecoveryPhase != frame.Phase || draw.Stage != DrawPhaseObligationStage.ConsumeMarker)
@@ -184,4 +276,13 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
         for (var index = 0; index < movementBatches.PendingBatchCount; index++)
             yield return movementBatches.PendingBatchAt(index);
     }
+
+    private IEnumerable<long> InheritableMovementBatchIds(long? parentFrameId) =>
+        PendingBatches().Where(batch => batch.TurnNumber == turn.TurnNumber && batch.AwaitingProgramFrameId is null &&
+            (batch.ParentFrameId is not { } parent || parent == parentFrameId || frames.Find(parent) is null))
+            .Select(batch => batch.Id);
+
+    private ActualPhaseEndFrame InheritRemainingDiscardMovements(ActualPhaseEndFrame frame) =>
+        frame with { InheritedMovementBatchIds = Array.AsReadOnly(frame.InheritedMovementBatchIds
+            .Concat(InheritableMovementBatchIds(frame.Id)).Distinct().ToArray()) };
 }

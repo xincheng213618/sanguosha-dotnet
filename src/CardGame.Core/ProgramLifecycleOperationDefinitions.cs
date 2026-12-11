@@ -167,6 +167,8 @@ public sealed partial class SkillProgramEffect
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? AllTargets { get; internal init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CurrentPlayPhase { get; internal init; }
 }
 
 internal sealed class SelectTargetsProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -178,7 +180,7 @@ internal sealed class SelectTargetsProgramOperationDescriptor : ProgramOperation
         static (effect, context) => context.SelectTargets(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "targetKind", "minimumTargets", "maximumTargets", "numberExpression", "sourceBind", "targetAiOrder", "condition", "replaceSelection", "allTargets", "targetSetExpr");
+        r.AllowOnly("op", "target", "targetKind", "minimumTargets", "maximumTargets", "numberExpression", "maximumTargetsExpr", "sourceBind", "targetAiOrder", "condition", "replaceSelection", "allTargets", "targetSetExpr");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(r);
         var kind = r.RequiredEnum<SkillProgramTargetKind>("targetKind");
         var sourceBind = r.Has("sourceBind") ? r.RequiredIdentifier("sourceBind") : null;
@@ -242,9 +244,13 @@ internal sealed class SelectTargetsProgramOperationDescriptor : ProgramOperation
             targetAiOrder: aiOrder, sourceBind: sourceBind)
         {
             TargetSetExpression = r.ParticipantSetExpression("targetSetExpr"),
+            ValueExpression = r.Has("maximumTargetsExpr") ? r.RequiredIntExpression("maximumTargetsExpr") : null,
             ReplaceSelection = r.Has("replaceSelection") ? r.RequiredBool("replaceSelection") : null,
             AllTargets = r.Has("allTargets") ? r.RequiredBool("allTargets") : null
         };
+        if (effect.ValueExpression is not null && (numberExpression is not null || named ||
+            effect.ReplaceSelection is not null || effect.AllTargets is not null))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: maximumTargetsExpr requires a direct target selection without another count expression.");
         var automaticSingleton = IsAutomaticSingleton(effect);
         if (effect.AllTargets == true && !automaticSingleton && (kind != SkillProgramTargetKind.CurrentCardUseTargets ||
             minimum != 1 || maximum != 64 || numberExpression is not null || sourceBind is not null))
@@ -440,6 +446,8 @@ internal sealed class GrantTurnCardDamageModifierProgramOperationDescriptor : Tu
 
 internal sealed class GrantTurnCardActionProhibitionProgramOperationDescriptor : TurnEffectProgramOperationDescriptorBase
 {
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.CurrentPlayPhase ? new(Triggered: ProgramTrackedFact.ActualPlayPhase) : default;
     public override IReadOnlyList<SkillStateBoundarySpec> LifetimeBoundaries(SkillProgramEffect effect) => effect.CardActionProhibition?.Until ?? [];
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.GrantTurnCardActionProhibition;
     public override ISkillProgramEffectHandler Handler { get; } = new GrantTurnCardActionProhibitionSkillProgramEffectHandler();
@@ -447,7 +455,7 @@ internal sealed class GrantTurnCardActionProhibitionProgramOperationDescriptor :
         static (effect, context) => context.GrantTurnCardActionProhibition(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "cardKinds", "actionTypes", "suits", "physicalMaterialCount", "until", "condition");
+        r.AllowOnly("op", "target", "cardKinds", "actionTypes", "suits", "physicalMaterialCount", "until", "currentPlayPhase", "condition");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target is not (SkillProgramEffectTarget.Owner or SkillProgramEffectTarget.SelectedTarget))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.target: requires owner or selectedTarget.");
@@ -465,6 +473,9 @@ internal sealed class GrantTurnCardActionProhibitionProgramOperationDescriptor :
         int? materialCount = r.Has("physicalMaterialCount") ? r.RequiredInt("physicalMaterialCount") : null;
         if (materialCount is not null && (materialCount != 1 || suits.Count == 0 || !actions.SequenceEqual([CardActionType.Use])))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.physicalMaterialCount: supports one physical material of a declared actual-use suit.");
+        var playPhase = r.Has("currentPlayPhase") && r.RequiredBool("currentPlayPhase");
+        if (playPhase && (target != SkillProgramEffectTarget.Owner || r.Has("suits") || materialCount is not null || r.Has("until")))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.currentPlayPhase: requires an owner card-kind prohibition without another lifetime.");
         CardActionProhibitionOptions? options = null;
         if (r.Has("until") || r.Has("suits") || materialCount is not null || target != SkillProgramEffectTarget.Owner)
         {
@@ -475,9 +486,11 @@ internal sealed class GrantTurnCardActionProhibitionProgramOperationDescriptor :
             options = new(until, materialCount);
         }
         return new(Op, target, 0, r.Condition(), cardKinds: kinds, actionTypes: actions, suits: suits)
-            { CardActionProhibition = options };
+            { CardActionProhibition = options, CurrentPlayPhase = playPhase };
     }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => WithSelectedTarget(effect);
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => effect.CurrentPlayPhase
+        ? [new RequireTriggerWindow(SkillProgramTriggerWindow.PlayPhaseStarting), new RequireOwnTurnBoundary()]
+        : WithSelectedTarget(effect);
 }
 
 internal sealed class GrantTurnHandColorRestrictionProgramOperationDescriptor : TurnEffectProgramOperationDescriptorBase
@@ -488,19 +501,34 @@ internal sealed class GrantTurnHandColorRestrictionProgramOperationDescriptor : 
         static (effect, context) => context.GrantTurnHandColorRestriction(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "sourceBind", "useFrozenSuit", "condition");
+        r.AllowOnly("op", "target", "sourceBind", "useFrozenSuit", "matchAllMaterials", "oppositeColorAfterSlashDamage", "condition");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target != SkillProgramEffectTarget.SelectedTarget)
             throw new InvalidOperationException(
                 $"Invalid skill program at {r.Path}.target: hand-color restriction requires selectedTarget.");
         var effect = new SkillProgramEffect(Op, target, 0, r.Condition(),
             sourceBind: r.RequiredIdentifier("sourceBind"),
-            useFrozenSuit: r.Has("useFrozenSuit") && r.RequiredBool("useFrozenSuit"));
+            booleanValue: r.Has("matchAllMaterials") ? r.RequiredBool("matchAllMaterials") : null,
+            useFrozenSuit: r.Has("useFrozenSuit") && r.RequiredBool("useFrozenSuit"))
+        {
+            OppositeColorAfterSlashDamage = r.Has("oppositeColorAfterSlashDamage") && r.RequiredBool("oppositeColorAfterSlashDamage")
+        };
+        if (effect.BooleanValue == true && !effect.UseFrozenSuit)
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: whole-material hand-color restrictions require a frozen suit.");
+        if (effect.OppositeColorAfterSlashDamage && (!effect.UseFrozenSuit || effect.BooleanValue != true))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: an opposite-color follow-up requires a frozen whole-material restriction.");
         RequireAlways(effect, r.Path);
         return effect;
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        WithSelectedTarget(effect, [new ReadSingleCardSet(effect.SourceBind!)]);
+        WithSelectedTarget(effect, effect.OppositeColorAfterSlashDamage
+            ? [new ReadSingleCardSet(effect.SourceBind!), new RequireTriggerWindow(SkillProgramTriggerWindow.TurnStartBeforeNormalFlow), new RequireOwnTurnBoundary()]
+            : [new ReadSingleCardSet(effect.SourceBind!)]);
+
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.OppositeColorAfterSlashDamage
+            ? new(Triggered: ProgramTrackedFact.ActualTurnOwnerSlashDamage | ProgramTrackedFact.ActualDiscardRecoveryPhase)
+            : default;
 }
 
 internal sealed class PreventCurrentDamageProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -523,6 +551,8 @@ internal sealed class PreventCurrentDamageProgramOperationDescriptor : ProgramOp
 
 internal sealed class GrantTurnRuleModifierProgramOperationDescriptor : TurnEffectProgramOperationDescriptorBase
 {
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.CurrentPlayPhase ? new(Triggered: ProgramTrackedFact.ActualPlayPhase) : default;
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.GrantTurnRuleModifier;
     public override ISkillProgramEffectHandler Handler { get; } = new GrantTurnRuleModifierSkillProgramEffectHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GrantTurnRuleModifier,
@@ -531,6 +561,10 @@ internal sealed class GrantTurnRuleModifierProgramOperationDescriptor : TurnEffe
     {
         var query = r.RequiredEnum<SkillRuleQuery>("ruleQuery");
         var operation = r.RequiredEnum<SkillRuleOperation>("ruleOperation");
+        var playPhase = r.Has("currentPlayPhase") && r.RequiredBool("currentPlayPhase");
+        if (playPhase && (query, operation) is not ((SkillRuleQuery.SlashLimit, SkillRuleOperation.Add) or
+            (SkillRuleQuery.SlashDistanceLimit, SkillRuleOperation.Unlimited)))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.currentPlayPhase: supports additive Slash quota or unlimited Slash distance.");
         if (query == SkillRuleQuery.OutgoingDistance && operation == SkillRuleOperation.Add)
         {
             r.AllowOnly("op", "target", "ruleQuery", "ruleOperation", "amount", "condition");
@@ -551,7 +585,7 @@ internal sealed class GrantTurnRuleModifierProgramOperationDescriptor : TurnEffe
         if (query is (SkillRuleQuery.SlashLimit or SkillRuleQuery.HandLimit) &&
             operation == SkillRuleOperation.Add)
         {
-            r.AllowOnly("op", "target", "ruleQuery", "ruleOperation", "amount", "amountFromMarker", "condition");
+            r.AllowOnly("op", "target", "ruleQuery", "ruleOperation", "amount", "amountFromMarker", "currentPlayPhase", "condition");
             if (r.Has("amount") == r.Has("amountFromMarker"))
                 throw new InvalidOperationException(
                     $"Invalid skill program at {r.Path}: a rule modifier takes exactly one of amount or amountFromMarker.");
@@ -561,11 +595,12 @@ internal sealed class GrantTurnRuleModifierProgramOperationDescriptor : TurnEffe
             var amount = r.Has("amount") ? r.RequiredInt("amount") : 0;
             if (r.Has("amount") && (amount is < -20 or > 20 || amount == 0))
                 throw new InvalidOperationException($"Invalid skill program at {r.Path}.amount: unsupported rule modifier amount.");
-            return new(Op, Owner(r), amount, r.Condition(),
+            return new SkillProgramEffect(Op, Owner(r), amount, r.Condition(),
                 ruleQuery: query, ruleOperation: operation,
-                amountFromMarker: r.Has("amountFromMarker") ? r.RequiredEnum<PlayerMarkerKind>("amountFromMarker") : null);
+                amountFromMarker: r.Has("amountFromMarker") ? r.RequiredEnum<PlayerMarkerKind>("amountFromMarker") : null)
+                { CurrentPlayPhase = playPhase };
         }
-        r.AllowOnly("op", "target", "ruleQuery", "ruleOperation", "condition", "cardKinds");
+        r.AllowOnly("op", "target", "ruleQuery", "ruleOperation", "condition", "cardKinds", "currentPlayPhase");
         if (query is not (SkillRuleQuery.SlashLimit or SkillRuleQuery.CardUseDistanceLimit or SkillRuleQuery.SlashDistanceLimit or SkillRuleQuery.AttackRange) ||
             operation != SkillRuleOperation.Unlimited)
             throw new InvalidOperationException(
@@ -578,9 +613,12 @@ internal sealed class GrantTurnRuleModifierProgramOperationDescriptor : TurnEffe
                 $"Invalid skill program at {r.Path}.cardKinds: only cardUseDistanceLimit accepts kinds with unlimited.");
         if (unlimitedKinds.Distinct().Count() != unlimitedKinds.Count)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.cardKinds: requires distinct card kinds.");
-        return new(Op, Owner(r), 0, r.Condition(), ruleQuery: query, ruleOperation: operation, cardKinds: unlimitedKinds);
+        return new SkillProgramEffect(Op, Owner(r), 0, r.Condition(), ruleQuery: query, ruleOperation: operation, cardKinds: unlimitedKinds)
+            { CurrentPlayPhase = playPhase };
     }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => [];
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => effect.CurrentPlayPhase
+        ? [new RequireTriggerWindow(SkillProgramTriggerWindow.PlayPhaseStarting), new RequireOwnTurnBoundary()]
+        : [];
 }
 
 internal sealed class GrantTurnCardTargetRestrictionProgramOperationDescriptor : TurnEffectProgramOperationDescriptorBase

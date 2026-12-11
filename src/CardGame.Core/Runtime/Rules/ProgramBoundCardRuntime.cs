@@ -9,7 +9,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
     void IProgramBoundCardCleanup.Cleanup(ProgramSkillFrame frame, bool completed) => CleanupProgramBoundCards(frame, completed);
     SkillProgramStepOutcome IProgramBoundCardMovementResults.Execute(ProgramSkillFrame frame, SkillProgramEffect effect, CardMoveReason reason) =>
         MoveProgramBoundCards(frame.Id, frame.OwnerSeat, effect.SourceBind!, effect.ExceptBind,
-            effect.Destination!.Value, effect.DestinationZone, reason, resultBind: effect.ResultBind);
+            effect.Destination!.Value, effect.DestinationZone, reason, resultBind: effect.ResultBind,
+            receivedRankSumBind: effect.ReceivedRankSumBind);
     void IProgramAcceptedCardMovementHost.Accept(ProgramSkillFrame supplied, SkillProgramEffect effect)
     {
         var frame = _frames.ActiveProgram(supplied.Id);
@@ -162,7 +163,8 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         {
             foreach (var card in _facts.Equipment(sourceSeat.Value).Where(card => equipmentSlots.Count == 0 || equipmentSlots.Contains(_facts.FieldEquipmentSlot(card))))
             {
-                choices.Add(new PromptChoice(new ChoiceId($"program-source-card.frame-{frameId}.equipment-{card.Id}"), $"选择 {_facts.Name(sourceSeat.Value)} 的装备【{card.DisplayName}】。", [card.Id], [sourceSeat.Value], new Dictionary<string, string> { ["program-action"] = "select-source-card", ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture), ["result-bind"] = resultBind, ["source-zone"] = CardZoneKind.Equipment.ToString() }));
+                var equipmentName = _snapshots.EquipmentSnapshot(card, ownerSeat, revealAll: false).DisplayName;
+                choices.Add(new PromptChoice(new ChoiceId($"program-source-card.frame-{frameId}.equipment-{card.Id}"), $"选择 {_facts.Name(sourceSeat.Value)} 的装备【{equipmentName}】。", [card.Id], [sourceSeat.Value], new Dictionary<string, string> { ["program-action"] = "select-source-card", ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture), ["result-bind"] = resultBind, ["source-zone"] = CardZoneKind.Equipment.ToString() }));
             }
         }
 
@@ -279,7 +281,7 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             _movement.MoveCards(cards, CardLocation.Processing, CardLocation.DiscardPile, new CardMoveReason($"skill-program.{frame.SkillId}.{RuntimeRules_Core_ProgramLifecycle.GetProgramBindingId(frame)}." + (completed ? "complete-cleanup" : "cancel-cleanup")));
     }
 
-    internal SkillProgramStepOutcome MoveProgramBoundCards(long frameId, int ownerSeat, string sourceBind, string? exceptBind, SkillProgramCardDestination destination, CardZoneKind? destinationZone, CardMoveReason reason, IReadOnlyList<int>? bottomOrder = null, string? resultBind = null)
+    internal SkillProgramStepOutcome MoveProgramBoundCards(long frameId, int ownerSeat, string sourceBind, string? exceptBind, SkillProgramCardDestination destination, CardZoneKind? destinationZone, CardMoveReason reason, IReadOnlyList<int>? bottomOrder = null, string? resultBind = null, string? receivedRankSumBind = null)
     {
         var frame = _frames.ActiveProgram(frameId);
         frame = _payments.FreezeSequentialDiscardTop(frame, sourceBind, exceptBind, destination);
@@ -317,6 +319,7 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         if (selected.Length == 0)
         {
             CaptureMovementResult(frameId, resultBind, 0, selected, reason);
+            CaptureReceivedRankSum(frameId, receivedRankSumBind, 0);
             if (pindianAcquisitionBefore is { } emptyBefore)
                 _payments.CommitWholeHandAcquisition(frameId, sourceBind, emptyBefore);
             return SkillProgramStepOutcome.Continue;
@@ -380,12 +383,18 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         var moveEffect = ProgramInstructionResolver.Default.Resolve(frame, _instructions.Skill(frame.SkillId).Program!)
             .GetPausedInstruction(frame.InstructionIndex).Effect;
         var nativeBoundGiver = ProgramCardGiving.Giver(frame, moveEffect.GiveBy, selected.Select(x => x.Location).ToArray());
+        var receivedRankSum = 0;
+        var disclosure = destination == SkillProgramCardDestination.DiscardPile ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.Unspecified;
         foreach (var group in selected.GroupBy(item => item.Location))
         {
             if (group.Key == target)
                 continue;
             var cards = group.Select(item => _facts.CardsAt(group.Key).Single(card => card.Id == item.CardId)).ToArray();
-            _movement.MoveCards(cards, group.Key, target, reason, nativeBoundGiver is { } giver ? new ProgramBoundCardGive(frame.Id, giver, target.OwnerSeat!.Value, selected.Select(x => x.CardId).ToArray(), nativeBoundGiveBefore) : null, disclosure: destination == SkillProgramCardDestination.DiscardPile ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.Unspecified);
+            var give = nativeBoundGiver is { } giver ? new ProgramBoundCardGive(frame.Id, giver, target.OwnerSeat!.Value, selected.Select(x => x.CardId).ToArray(), nativeBoundGiveBefore) : null;
+            if (receivedRankSumBind is not null)
+                receivedRankSum += _movement.MoveCardsAndSumReceivedRanks(cards, group.Key, target, reason, give, disclosure);
+            else
+                _movement.MoveCards(cards, group.Key, target, reason, give, disclosure);
             switch (destination)
             {
                 case SkillProgramCardDestination.DrawPileBottom:
@@ -402,12 +411,19 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
         }
 
         CaptureMovementResult(frameId, resultBind, resultCursor, selected, reason);
+        CaptureReceivedRankSum(frameId, receivedRankSumBind, receivedRankSum);
         _logicalDiscards.Complete(logicalDiscard);
         if (pindianAcquisitionBefore is { } acquisitionBefore)
             _payments.CommitWholeHandAcquisition(frameId, sourceBind, acquisitionBefore);
         _payments.CommitLostHpChained(frameId);
         _payments.CommitPhaseAlcohol(frameId);
         return SkillProgramStepOutcome.Continue;
+    }
+
+    private void CaptureReceivedRankSum(long frameId, string? bind, int rankSum)
+    {
+        if (bind is not null)
+            _frames.ReplaceTop(ProgramExpressionCapturedNumbers.Bind(_frames.ActiveProgram(frameId), bind, rankSum));
     }
 
     private void CaptureMovementResult(long frameId, string? resultBind, int cursor,

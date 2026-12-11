@@ -326,10 +326,9 @@ internal sealed partial class CoreGameEngineConvertingGiftsRuntime
         var frame = _resolutionStackOperations._resolutionStack.OfType<TurnEndingBoundaryFrame>().SingleOrDefault(f => f.TurnNumber == due.CreatedTurn && f.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat);
         if (frame is null || frame.Items.Any(item => item.RetentionId == due.Id))
             return;
-        // Keep the running item and completed prefix stable while its child adds a new due.
-        var suffix = frame.Items.Skip(frame.ItemIndex + 1).Append(CreateGiftRetentionEndingItem(due)).OrderBy(item => _coreTableOrderOperations.RelativeTableOrder(frame.OwnerSeat, item.Candidate?.OwnerSeat ?? item.RetentionOwnerSeat!.Value)).ThenByDescending(item => item.Priority).ThenBy(item => item.StableIdentity, StringComparer.Ordinal);
-        var items = Array.AsReadOnly(frame.Items.Take(frame.ItemIndex + 1).Concat(suffix).ToArray());
-        _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { Items = items });
+        var updated = ProgramPhaseBoundaryRuntime.InsertPendingEndingItem(frame, CreateGiftRetentionEndingItem(due),
+            _coreTableOrderOperations.RelativeTableOrder);
+        _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, updated);
     }
 
     internal bool ConsumeGiftRetentionEndingItem(TurnEndingBoundaryFrame frame, TurnEndingBoundaryItem item)

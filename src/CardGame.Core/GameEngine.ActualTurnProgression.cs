@@ -7,4 +7,6 @@ public sealed partial record ActualTurnProgression(ActualTurnKind Kind, int Owne
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? NormalResumeSeat = null)
 {
     internal IReadOnlyList<int>? HpChangedSeats { get; init; }
+    internal IReadOnlyList<int>? DamageRecipientSeats { get; init; }
+    internal IReadOnlyList<int>? OwnerSlashDamageRecipientSeats { get; init; }
 }

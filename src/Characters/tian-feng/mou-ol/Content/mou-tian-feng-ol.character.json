@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "guandu-activity-2026",
+  "characterId": "character:tian-feng",
+  "skills": [
+    {
+      "registrationOrder": 1,
+      "programBundle": "mou-tian-feng-ol",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mou-ol:zhijian-advice",
+        "name": "执谏",
+        "description": "每个出牌阶段可选一名其他角色。先摸牌，再交给该角色一张牌并标记它。摸牌数从三张起，每次在同一回合发动后少一张。标记随受赠者的下个实际回合结束或其使用这张牌而清除。其下一次使用其他牌时，你可再向该角色发动一次。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 2,
+      "programBundle": "mou-tian-feng-ol",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mou-ol:xiaojie-resolve",
+        "name": "效竭",
+        "description": "被指定为【杀】的目标时，可以放弃响应这次攻击。等这张【杀】结算结束后，你可视为再使用自己此前最后使用的普通锦囊，或改为摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 3,
+      "pools": {},
+      "definition": {
+        "id": "mou:tian-feng-ol",
+        "name": "谋田丰",
+        "portraitKey": "mou-tian-feng-ol-card",
+        "skillId": "mou-ol:zhijian-advice",
+        "additionalSkillIds": ["mou-ol:xiaojie-resolve"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:tian-feng",
+        "variantId": "mou-ol",
+        "rulesetId": "guandu-2026"
+      }
+    }
+  ]
+}

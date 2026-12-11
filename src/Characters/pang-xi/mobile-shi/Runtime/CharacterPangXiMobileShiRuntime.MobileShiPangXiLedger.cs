@@ -9,19 +9,29 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
     internal IEnumerable<ProgramTriggerCandidate> CollectShiPxRiderCandidates(CardMovementBatchContext batch)
     {
         foreach (var owner in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive))
+        {
+            var collectedMobile = false;
             foreach (var candidate in _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
             {
                 var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
                 if (!IsShiPxRiderTrigger(trigger))
                     continue;
-                var swap = ShiPxActiveSwap(candidate.OwnerSeat);
-                if (swap is null || !_coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat], ShiPangXiComposition.KuangxiangSkill))
+                if (candidate.SkillId == ShiPangXiComposition.SpringAutumnKuangxiangSkill)
+                {
+                    foreach (var index in SpringAutumnHandLosses(candidate.OwnerSeat, candidate.SkillInstanceId, batch))
+                        yield return candidate with { OccurrenceIndex = index };
+                    continue;
+                }
+                if (collectedMobile || candidate.SkillId != ShiPangXiComposition.KuangxiangSkill ||
+                    ShiPxActiveSwap(candidate.OwnerSeat) is not { } swap ||
+                    !_coreNationalSkillsOperations.HasRuntimeSkill(owner, ShiPangXiComposition.KuangxiangSkill))
                     continue;
                 if (ShiPxRiderSide(swap, batch.Movements)is null)
                     continue;
+                collectedMobile = true;
                 yield return candidate;
-                break;
             }
+        }
     }
 
     [ProgramPipelineHook(ProgramPipelinePhase.CollectMovementCandidates, 100)]

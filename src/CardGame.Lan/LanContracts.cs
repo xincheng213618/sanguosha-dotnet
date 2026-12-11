@@ -26,7 +26,11 @@ public sealed record RoomView(RoomSummary Room, long Version, int ViewerSeat, bo
     IReadOnlyList<string> Messages);
 public sealed record LanAction(string Id, string Label, int MinCards = 0, int MaxCards = 0,
     int MinTargets = 0, int MaxTargets = 0, IReadOnlyList<int>? CardIds = null,
-    IReadOnlyList<int>? TargetSeats = null);
+    IReadOnlyList<int>? TargetSeats = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SelectedCardCountMatchesTargets { get; init; }
+}
 public sealed record CreateRoomRequest(string Name, string PlayerName, string ModeId, int ProtocolVersion = LanProtocol.Version);
 public sealed record JoinRoomRequest(string PlayerName, int? Seat = null, int ProtocolVersion = LanProtocol.Version);
 public sealed record RoomEditRequest(long ExpectedVersion, string Operation, int? Seat = null, bool? Ready = null);

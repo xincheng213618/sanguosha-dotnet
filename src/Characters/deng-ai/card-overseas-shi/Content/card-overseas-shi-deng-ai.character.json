@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:deng-ai",
+  "skills": [
+    {
+      "registrationOrder": 923000,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:overseas-shi-zaoxian",
+        "name": "凿险",
+        "description": "锁定技。你一次性消耗的蓄力点达到2、5、7点时，系统从弃牌堆分别为你选取一张【无中生有】、【无懈可击】、【五谷丰登】，你获得这些牌。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923003,
+      "pools": { "current": 923003 },
+      "definition": {
+        "id": "card:overseas-shi-deng-ai",
+        "characterId": "character:deng-ai",
+        "name": "势邓艾·海外服",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card",
+        "factionId": "wei",
+        "gender": "Male",
+        "baseHp": 4,
+        "skillId": "mobile:shi-tuntian",
+        "additionalSkillIds": ["card:overseas-shi-zaoxian", "mobile:shi-jixi"],
+        "portraitKey": "mobile-shi-deng-ai"
+      }
+    }
+  ]
+}

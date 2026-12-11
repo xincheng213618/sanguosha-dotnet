@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhu-huan",
+  "skills": [
+    {
+      "registrationOrder": 922400,
+      "programBundle": "card-ol-jie-zhu-huan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-fenli",
+        "name": "奋励",
+        "description": "手牌数为全场最多时，你可以跳过摸牌阶段。体力值为全场最高时，你可以跳过出牌阶段。装备区牌数为全场最多时，你可以跳过弃牌阶段。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922401,
+      "programBundle": "card-ol-jie-zhu-huan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-pingkou",
+        "name": "平寇",
+        "description": "结束阶段，你可以对至多X名其他角色各造成1点伤害，X为你本回合跳过的阶段数。随后你可以摸两张牌，并执行本回合跳过的一个阶段。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922402,
+      "pools": {
+        "current": 922403
+      },
+      "definition": {
+        "id": "card:ol-jie-zhu-huan",
+        "name": "界朱桓（OL）",
+        "portraitKey": "card-ol-jie-zhu-huan",
+        "skillId": "card:ol-jie-fenli",
+        "additionalSkillIds": ["card:ol-jie-pingkou"],
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhu-huan",
+        "variantId": "card-ol-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

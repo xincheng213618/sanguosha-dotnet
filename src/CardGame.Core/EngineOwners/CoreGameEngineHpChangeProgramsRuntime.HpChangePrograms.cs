@@ -12,7 +12,8 @@ internal sealed partial class CoreGameEngineHpChangeProgramsRuntime
         var change = new HpChangeContext(++_coreResolutionIdentityBoundaryOperations._resolutionSequence, parentFrameId, sourceSeat, targetSeat, kind, amount, before, after, kind == HpChangeKind.Loss && _coreTurnRedSlashBenefitsOperations.HasTurnRedSlashCapability ? new LossOccurrence(_coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase) : null, kind == HpChangeKind.Loss && _coreTurnRedSlashBenefitsOperations.HasTurnRedSlashCapability ? Array.AsReadOnly(new[] { SkillProgramTriggerWindow.AfterHpLost, SkillProgramTriggerWindow.AfterHealthChanged }.SelectMany(window => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(_coreMatchParticipantsPlayersAccess._players[targetSeat], window)).ToArray()) : null)
         {
             HappyQiaoPool = _characterDaQiaoXiaoQiaoHappyGodOperations.CurrentHappyQiaoPool(targetSeat, parentFrameId),
-            IsFirstActualHpChangeInTurn = _actualTurnHpChanges.Record(targetSeat, before, after)
+            IsFirstActualHpChangeInTurn = _actualTurnHpChanges.Record(targetSeat, before, after),
+            IssuedTurnTargetRecoveryCandidates = kind == HpChangeKind.Recovery ? _turnTargetRecoveryTriggers.Capture(targetSeat) : null
         };
         _coreGameEngineHpChangeProgramsPendingHpChangesAccess._pendingHpChanges.Add(change);
         _characterHuangGaiMouMobileOperations.CaptureMouKurouNativeLoss(change);
@@ -55,6 +56,8 @@ internal sealed partial class CoreGameEngineHpChangeProgramsRuntime
             };
             var ordinary = (change.FrozenLossCandidates ?? windows.SelectMany(window => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(owner, window)).ToArray()).Where(candidate => !CharacterZhaoZhongOlRuntime.IsYintianRecoveryTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !_characterHuanShuJunOlOperations.IsWenyiHpTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !_coreQimeiProgramsOperations.IsQimeiEqualityTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !_characterXiZhiCaiOlOperations.IsXianfuEchoTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !_characterHuangQuanOlOperations.IsDianhuDrawTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !CharacterSunShangxiangSpOlRuntime.IsSpSunShangxiangLiangzhuTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !CoreShenwuNpcProgramsRuntime.IsShenwuJicaiTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && !CoreNianActivityProgramsRuntime.IsNianRecoveryTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(candidate)) && candidate.SkillId != "wushuang:skill-3336").Concat(_characterZhaoZhongOlOperations.CollectYintianRecoveryCandidates(change)).Concat(_characterHuanShuJunOlOperations.CollectWenyiHpCandidates(change)).Concat(_coreQimeiProgramsOperations.CollectQimeiHpCandidates(change)).Concat(_characterXiZhiCaiOlOperations.CollectXianfuHpCandidates(change)).Concat(_characterHuangQuanOlOperations.CollectDianhuHpCandidates(change)).Concat(_characterSunShangxiangSpOlOperations.Value.CollectSpSunShangxiangRecoveryCandidates(change)).Concat(_coreShenwuNpcProgramsOperations.CollectShenwuRecoveryCandidates(change)).Concat(_coreNianActivityProgramsOperations.CollectNianRecoveryCandidates(change)).Concat(_coreWushuangSkillsBOperations.CollectWushuangBChunlaoLossCandidates(change)).ToArray();
             var registered = _programPipelineHooksOperations._programPipelineHooks.IncludeHealthChangeCandidates(change, owner.IsAlive ? ordinary : []);
+            if (change.IssuedTurnTargetRecoveryCandidates is { } issued)
+                registered = registered.Concat(issued).ToArray();
             if (registered.Count == 0)
                 continue;
             var facts = _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(owner)with
@@ -112,6 +115,21 @@ internal sealed partial class CoreGameEngineHpChangeProgramsRuntime
             return;
         switch (frame.Continuation)
         {
+            case PostEventContinuation.NativeRuleHpLoss:
+                if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not { } lossOwner ||
+                    lossOwner is not INativeRuleHpLossFrame || lossOwner.Id != frame.ResumeFrameId ||
+                    lossOwner.Id != frame.Change.ParentFrameId || lossOwner.NativeRuleHpLossTargetSeat != frame.Change.TargetSeat)
+                    throw new InvalidOperationException("Native HP loss lost its original observer return.");
+                _coreRuntimeOperations.ReplaceRuntimeTop(lossOwner with { NativeRuleHpLossTargetSeat = null });
+                _coreRuntimeOperations.AdvanceRuntimeFrame(lossOwner.Id);
+                break;
+            case PostEventContinuation.NativeRuleRecovery:
+                if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not { } producer ||
+                    producer is not INativeRuleRecoveryFrame || producer.Id != frame.ResumeFrameId ||
+                    frame.ResumeFrameId != frame.Change.ParentFrameId)
+                    throw new InvalidOperationException("Native recovery lost its original HP observer return.");
+                _coreRuntimeOperations.AdvanceRuntimeFrame(frame.ResumeFrameId!.Value);
+                break;
             case PostEventContinuation.WenyiDamageHealth:
                 _coreWenyiDamageHealthOperations.Value.ReturnWenyiDamageHealth(frame);
                 break;

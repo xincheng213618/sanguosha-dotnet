@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:jie-gongao": {
+      "name": "功獒",
+      "description": "锁定技，其他角色首次进入濒死状态时，你增加1点体力上限，然后回复1点体力。"
+    },
+    "card:jie-juyi": {
+      "name": "举义",
+      "description": "觉醒技，准备阶段，若你已受伤且体力上限大于存活角色数，你将手牌摸至体力上限，然后获得【崩坏】和【威重】。"
+    },
+    "card:jie-weizhong": {
+      "name": "威重",
+      "description": "锁定技，你的体力上限增加或减少后，你摸两张牌。"
+    }
+  }
+}

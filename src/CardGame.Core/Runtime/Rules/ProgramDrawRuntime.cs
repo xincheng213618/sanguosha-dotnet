@@ -4,7 +4,8 @@ namespace CardGame.Core;
 [ProgramRuntimeModule]
 internal sealed class ProgramDrawRuntime(IProgramRuntimeFrames frames, IProgramContentQueries content,
     ICardZoneQueries zones, IMatchRoleQueries roles, ISelectionParticipantQueries participants,
-    IProgramDrawFacts facts, IProgramDrawOperations operations, IProgramCardSetBindings bindings)
+    IProgramDrawFacts facts, IProgramDrawOperations operations, IProgramCardSetBindings bindings,
+    IAppliedCardActionRestrictions restrictions)
 {
     internal void DrawProgramCards(long frameId, int targetSeat, int amount,
         SkillProgramNumberExpression? numberExpression, string? resultBind,
@@ -40,6 +41,8 @@ internal sealed class ProgramDrawRuntime(IProgramRuntimeFrames frames, IProgramC
                     zones.Count(CardLocation.Hand(seat)) >= zones.Count(CardLocation.Hand(targetSeat))) ? 2 : 1,
             SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount => facts.CurrentTurnCategoryDrawCount(frame, targetSeat),
             SkillProgramNumberExpression.ActualTurnDeathBenefits => facts.ActualTurnDeathDrawCount(frame, targetSeat),
+            SkillProgramNumberExpression.OwnRoundProhibitedSuitCount =>
+                restrictions.CountOwnRoundUseSuits(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId),
             SkillProgramNumberExpression.CategoryTargetTurnUsage => facts.CategoryTargetTurnUsage(frame),
             SkillProgramNumberExpression.SelectedTargetsHandGreaterThanLord => CountSelectedTargetsHandGreaterThanLord(frame),
             SkillProgramNumberExpression.OwnerLostHp => facts.OwnerLostHp(frame),

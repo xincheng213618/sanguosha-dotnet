@@ -1,0 +1,229 @@
+{
+  "skills": [
+    {
+      "id": "card:ol-jie-danshou",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "discard-target-card",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "condition": {
+            "kind": "hasOwnedCardCategory",
+            "zones": [
+              "hand",
+              "equipment"
+            ],
+            "cardCategories": [
+              "basic",
+              "trick",
+              "equipment"
+            ]
+          },
+          "effects": [
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": {
+                "kind": "owner"
+              },
+              "cardOwnerRef": {
+                "kind": "selectedTarget"
+              },
+              "zones": [
+                "hand",
+                "equipment",
+                "judgment"
+              ],
+              "count": 1,
+              "targetRequiresMovableCard": true,
+              "skipIfNoCards": true,
+              "awaitMovementTriggers": true,
+              "destination": "discardPile"
+            },
+            {
+              "op": "selectOwnedCards",
+              "target": "owner",
+              "amount": 1,
+              "zones": [
+                "hand",
+                "equipment"
+              ],
+              "resultBind": "danshou-tail-payment"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "danshou-tail-payment",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "obtain-target-card",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "condition": {
+            "kind": "hasOwnedCardCategory",
+            "zones": [
+              "hand",
+              "equipment"
+            ],
+            "cardCategories": [
+              "basic",
+              "trick",
+              "equipment"
+            ]
+          },
+          "effects": [
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": {
+                "kind": "owner"
+              },
+              "cardOwnerRef": {
+                "kind": "selectedTarget"
+              },
+              "zones": [
+                "hand",
+                "equipment",
+                "judgment"
+              ],
+              "count": 1,
+              "targetRequiresMovableCard": true,
+              "skipIfNoCards": true,
+              "awaitMovementTriggers": true,
+              "destination": "ownerHand"
+            },
+            {
+              "op": "selectOwnedCards",
+              "target": "owner",
+              "amount": 2,
+              "zones": [
+                "hand",
+                "equipment"
+              ],
+              "resultBind": "danshou-tail-payment"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "danshou-tail-payment",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "damage-target",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "condition": {
+            "kind": "hasOwnedCardCategory",
+            "zones": [
+              "hand",
+              "equipment"
+            ],
+            "cardCategories": [
+              "basic",
+              "trick",
+              "equipment"
+            ]
+          },
+          "effects": [
+            {
+              "op": "damage",
+              "target": "selectedTarget",
+              "amount": 1
+            },
+            {
+              "op": "selectOwnedCards",
+              "target": "owner",
+              "amount": 3,
+              "zones": [
+                "hand",
+                "equipment"
+              ],
+              "resultBind": "danshou-tail-payment"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "danshou-tail-payment",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "draw-two-each",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "condition": {
+            "kind": "hasOwnedCardCategory",
+            "zones": [
+              "hand",
+              "equipment"
+            ],
+            "cardCategories": [
+              "basic",
+              "trick",
+              "equipment"
+            ]
+          },
+          "effects": [
+            {
+              "op": "draw",
+              "target": "owner",
+              "amount": 2
+            },
+            {
+              "op": "draw",
+              "target": "selectedTarget",
+              "amount": 2
+            },
+            {
+              "op": "selectOwnedCards",
+              "target": "owner",
+              "amount": 4,
+              "zones": [
+                "hand",
+                "equipment"
+              ],
+              "resultBind": "danshou-tail-payment"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "danshou-tail-payment",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

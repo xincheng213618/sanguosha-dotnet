@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-tu-feng-ji",
+  "skills": [
+    {
+      "registrationOrder": 922500,
+      "programBundle": "card-jie-guo-tu-feng-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-jigong",
+        "name": "急攻",
+        "description": "出牌阶段开始时，你可以摸一至三张牌。此回合你的手牌上限等于你在该阶段造成的伤害值。该阶段结束时，若此伤害值不小于你因本次急攻摸的牌数，你回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922501,
+      "programBundle": "card-jie-guo-tu-feng-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-shifei",
+        "name": "饰非",
+        "description": "需要使用或打出【闪】时，你可以令当前回合角色摸一张牌。若其手牌数并非全场唯一最多，你弃置手牌数全场最多的一名角色的一张手牌或装备牌，视为你使用或打出一张【闪】。"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922502,
+      "pools": { "current": 922503 },
+      "definition": {
+        "id": "card:jie-guo-tu-feng-ji",
+        "name": "界郭图逢纪",
+        "portraitKey": "card-jie-guo-tu-feng-ji",
+        "skillId": "card:jie-jigong",
+        "factionId": "qun",
+        "baseHp": 3,
+        "additionalSkillIds": ["card:jie-shifei"],
+        "gender": "Male",
+        "characterId": "character:guo-tu-feng-ji",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

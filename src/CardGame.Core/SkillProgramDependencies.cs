@@ -65,6 +65,8 @@ internal sealed class SkillProgramDependencies
             (triggers.Any(trigger => trigger.Window == SkillProgramTriggerWindow.CardsMoved &&
                 trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)
                 ? ProgramTrackedFact.NativeGive : ProgramTrackedFact.None) |
+            (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+                ? ProgramTrackedFact.OwnedCardAcquisition : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).SelectMany(expression => expression.Nodes())
                 .Any(expression => expression.Op is "gainCards" or "gainInitiallyAlive" or "gainFirstOutsideDraw" or "gainPhaseIs" or "gainActualTurn" or "gainRecipientAlive" or "gainHasSource")
                 ? ProgramTrackedFact.HandGainOccurrence : ProgramTrackedFact.None) |
@@ -79,6 +81,8 @@ internal sealed class SkillProgramDependencies
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression =>
                 expression.Reads("cardUses") || expression.Reads("currentUse"))
                 ? ProgramTrackedFact.ActualCardUseHistory : ProgramTrackedFact.None) |
+            (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("useSuitCount"))
+                ? ProgramTrackedFact.ActualCardUseSuit : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("publicRevealCards"))
                 ? ProgramTrackedFact.PublicCardRevealHistory : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("givenCards"))
@@ -204,7 +208,8 @@ internal sealed class SkillProgramDependencies
                 (trigger.CardKinds.Count == 0 || ProgramCardKindMatch.Contains(trigger.CardKinds, kind)) &&
                 (trigger.CardCategories.Count == 0 || trigger.CardCategories.Contains(category)))
             select (kind, category)).ToFrozenSet();
-        CapturesCompletedResponseSuit = HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse) ||
+        CapturesCompletedResponseSuit = RequiresFact(ProgramTrackedFact.ActualCardUseSuit) ||
+            HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse) ||
             HasTriggerOperation(SkillProgramEffectOp.ResolveGouXiangResponse) ||
             HasActivationOperation(SkillProgramEffectOp.ResolveMobileShiXiongtu) || triggers.Any(trigger =>
             trigger.Window == SkillProgramTriggerWindow.CardUseCompleted && trigger.IncludeResponseUses &&

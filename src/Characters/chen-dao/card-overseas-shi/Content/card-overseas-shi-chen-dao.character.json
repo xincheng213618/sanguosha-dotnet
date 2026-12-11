@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-dao",
+  "skills": [
+    {
+      "registrationOrder": 923100,
+      "programBundle": "card-overseas-shi-chen-dao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-hongyi",
+        "name": "弘毅",
+        "description": "锁定技。游戏开始时，你获得4枚“毅”，至多拥有5枚。你每造成或受到1点伤害后获得1枚“毅”。准备阶段，你选择摸X张牌或弃掉所有“毅”，并于结束阶段执行另一项。X为准备阶段选择时你拥有的“毅”数。",
+        "executionForms": "State, Trigger",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923101,
+      "pools": { "current": 923101 },
+      "definition": {
+        "id": "card:overseas-shi-chen-dao",
+        "name": "势陈到·海外服",
+        "portraitKey": "mobile-shi-chen-dao",
+        "skillId": "mobile:shi-wanglie",
+        "additionalSkillIds": ["card:overseas-shi-hongyi"],
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:chen-dao",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

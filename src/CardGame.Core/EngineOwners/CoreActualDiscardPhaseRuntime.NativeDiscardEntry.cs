@@ -81,6 +81,12 @@ internal sealed partial class CoreActualDiscardPhaseRuntime
         AssertNativeDiscardEntry(frame);
         _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.DiscardPhaseEntry);
         if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        {
+            _coreActualTurnsOperations.TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Discard);
+            return;
+        }
+        if (!_coreMatchParticipantsPlayersAccess._players[frame.Source.OwnerSeat].IsAlive &&
+            _coreActualTurnsOperations.TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Discard))
             return;
         if (frame.Stage == NativeDiscardEntryStage.Skipping)
             EndTurnAfterDiscardSkip(frame.Source.OwnerSeat);

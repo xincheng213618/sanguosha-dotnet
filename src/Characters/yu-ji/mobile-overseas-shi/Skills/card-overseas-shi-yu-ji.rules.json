@@ -1,0 +1,105 @@
+{
+  "skills": [
+    {
+      "id": "card:overseas-shi-fuji",
+      "revision": 1,
+      "states": [
+        {
+          "id": "fuji-empowered",
+          "initialValue": false,
+          "visibility": "public",
+          "resetScope": "game",
+          "reacquirePolicy": "preserveUntilGameEnd"
+        }
+      ],
+      "activations": [
+        {
+          "id": "gift",
+          "minCards": 1,
+          "maxCards": null,
+          "sourceZones": ["hand"],
+          "minTargets": 1,
+          "maxTargets": 7,
+          "targetKind": "otherLiving",
+          "selectedCardCountMatchesTargets": true,
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            {
+              "op": "captureSelectedCards",
+              "target": "owner",
+              "resultBind": "shown"
+            },
+            {
+              "op": "revealBoundCards",
+              "target": "owner",
+              "sourceBind": "shown"
+            },
+            {
+              "op": "distributeOwnedCards",
+              "target": "owner",
+              "sourceBind": "shown",
+              "zones": ["hand"],
+              "numberExpression": "boundCardCount",
+              "targetKind": "otherLiving",
+              "allowDeclineBeforeFirst": false,
+              "onePerSelectedTarget": true,
+              "resultBind": "delivered"
+            },
+            {
+              "op": "resolveMobileShiFujiGift",
+              "target": "owner",
+              "sourceBind": "delivered",
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "empowered-expire",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [
+            {
+              "op": "setBooleanState",
+              "target": "owner",
+              "stateId": "fuji-empowered",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": "fuji-use-effects",
+          "window": "cardUseCommitted",
+          "ownerRelation": "observer",
+          "optional": false,
+          "isSkillInvocation": false,
+          "includeResponseUses": true,
+          "singleActionInstance": true,
+          "effects": [
+            {
+              "op": "resolveMobileShiFujiUseEffects",
+              "target": "owner"
+            }
+          ]
+        },
+        {
+          "id": "fuji-dodge-draw",
+          "window": "cardResponseCompleted",
+          "ownerRelation": "observer",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [
+            {
+              "op": "resolveMobileShiFujiDodgeDraw",
+              "target": "owner"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -271,8 +271,8 @@ public static class BattleCueProjector
                     Name(prevented.OwnerSeat)),
                 ProgramPhaseScheduledEvent { Started: true } phase => new(envelope.Sequence,
                     BattleCueKind.Turn, phase.OwnerSeat, Seats([phase.OwnerSeat]),
-                    $"{SkillName(phase.OwnerSeat, phase.SkillId)} · 额外{PhaseName(phase.Phase)}阶段",
-                    Name(phase.OwnerSeat), Detail: "正常回合流程前"),
+                    $"{SkillName(phase.OwnerSeat, phase.SkillId)} · {ScheduledPhaseName(phase)}",
+                    Name(phase.OwnerSeat), Detail: phase.RepeatedPhase is null ? "正常回合流程前" : "结束阶段"),
                 ProgramBindingResolvedEvent { Activated: true, Completed: true } program => new(envelope.Sequence,
                     BattleCueKind.Response, program.OwnerSeat, Seats([program.OwnerSeat]),
                     $"{SkillName(program.OwnerSeat, program.SkillId)} · 已发动", Name(program.OwnerSeat)),
@@ -619,6 +619,13 @@ public static class BattleCueProjector
             : $"所需【{cardName}】已打齐";
     }
 
+    private static string ScheduledPhaseName(ProgramPhaseScheduledEvent phase) => phase.RepeatedPhase switch
+    {
+        ActualDiscardRecoveryPhaseKind.Judgment => "补行判定阶段",
+        not null => $"补行{PhaseName(phase.Phase)}阶段",
+        _ => $"额外{PhaseName(phase.Phase)}阶段"
+    };
+
     private static string PhaseName(TurnPhase phase) => phase switch
     {
         TurnPhase.Draw => "摸牌",
@@ -647,7 +654,7 @@ public static class BattleCueProjector
             judgment.Suit is not { } suit || judgment.Rank is not { } rank) return null;
         // The event supplies this judgment's public suit, including effective
         // suit changes. Never recover a printed face from a later player view.
-        var card = new Card(judgment.CardId.Value, kind, suit, rank);
+        var card = new Card(judgment.CardId.Value, judgment.EffectiveCardKind ?? kind, suit, rank);
         return new(card.Id, card.Kind, card.Suit, card.Rank, card.DisplayName, card.RankText);
     }
 

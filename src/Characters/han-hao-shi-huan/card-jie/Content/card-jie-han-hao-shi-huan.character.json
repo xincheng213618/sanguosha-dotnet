@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:han-hao-shi-huan",
+  "skills": [
+    {
+      "registrationOrder": 922200,
+      "programBundle": "card-jie-han-hao-shi-huan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-shenduan",
+        "name": "慎断",
+        "description": "当你的一张黑色非锦囊牌被弃置后，你可以将此牌当无距离限制的【兵粮寸断】使用。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922201,
+      "programBundle": "card-jie-han-hao-shi-huan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-yonglue",
+        "name": "勇略",
+        "description": "其他角色的阶段开始时，你可以弃置其区域内的一张牌。若其此时在你的攻击范围内，你摸一张牌，否则视为你对其使用一张【杀】。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922202,
+      "pools": {
+        "current": 922203
+      },
+      "definition": {
+        "id": "card:jie-han-hao-shi-huan",
+        "name": "界韩浩史涣",
+        "portraitKey": "card-jie-han-hao-shi-huan",
+        "skillId": "card:jie-shenduan",
+        "additionalSkillIds": [
+          "card:jie-yonglue"
+        ],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:han-hao-shi-huan",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

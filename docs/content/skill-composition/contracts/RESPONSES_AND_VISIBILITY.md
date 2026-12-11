@@ -16,14 +16,18 @@ Required when changing these mechanisms or their consumers. See the
 - The native Duel cursor records each physical response material entering the discard pile in its own response completion. The record keeps the responding seat and actual entry sequence before the cursor advances. A claim checks the original response entry and can only move entries that are still current.
 
 - A single-card conversion match can retain its authorized material location. The accepted response keeps that location only when the exact selected source matched. Duel pays from that location or uses the ordinary owned-card query with field-use authorization disabled. A Shouli field mount retains the original seat and zone through the physical payment and the native Duel return.
+- A mandatory Hand action identity may refer to a skill instance on a different participant. Keep that source distinct from the responder and material owner. Use the same exact match for private response choices and submission while preserving the original physical face for movement and public discard.
 
 - A native Slash keeps the actual discard-pile entries of its accepted physical Dodge responses when a completed-use offer needs them. The original Slash owns the response and its cleanup entries, including a Dodge supplied by another player. A gift of that response requires all its materials to remain in their original entries. The response still returns to the native Slash cursor when its materials are unavailable.
 
 - A target's native Dodge remains a use when the original Slash runs without a card action context. Its Processing entry and discard finish identify the same live Slash and defense target. Wujing uses that classification for the next-use allowance and checks the first non-hand discard for its draw independently.
 
+- The maximum-hand Dodge uses the original native response cursor. Sample living players after the current turn player's draw settles. A unique lead held by that player ends the attempt. The declared discard zones and live payment restrictions screen both eligible maximum-hand targets and their private card choices. The accepted discard precedes the zero-material Dodge.
+
 - When an operation requires native action appearance, a physical Nullification freezes its effective color before payment and carries it on the accepted action. Fenyin reads that color from the completed use and compares it with the preceding actual use during the owner's turn.
 
 - A completed-use gift records the entities that actually enter its chosen recipient's hand. A fully delivered red gift waits for the original gift's children, then checks live Slash options against the owner's current attack range. The original instruction issues a recipient request only when an option remains.
+- A combined completed-use gift keeps the original Slash materials and each intact Dodge response group together for one eligible recipient. Its native Give return determines the colors. A black receipt issues its draw and drains that draw's children before the red receipt offers a Slash. The range requirement applies to at least one chosen target of that native use.
 
 - Native Bagua starts at `CoreNativeJudgmentRuntime.ResolveBaguaJudgment` for Slash, Arrow Barrage and Qizheng. This owner applies an immediate outcome once. A suspended judgment returns through its original `JudgmentFrame`. A registered `ReturnBaguaResponse` handler may accept the outcome on its original use, as Qizheng does. Ordinary Slash and Arrow Barrage keep their native response continuation. An already-issued equipment invocation and a faction-defense provider keep their own return paths.
 
@@ -52,6 +56,7 @@ Required when changing these mechanisms or their consumers. See the
 - Each accepted counterspell after the first keeps the immediately answered action on its native node. The opponent condition reads that action's actor. Xizhen also reads its accepted phase. Public root action identity continues to identify the trick whose effect the chain will settle.
 - A live counterspell response prohibition reads the current native node's actor and the queried responder. Shishi uses this query to restrict a recorded damage source while the current incoming counterspell belongs to Lü Yi. Physical and zero-material producers consult the same prohibition.
 - Gangshu expires the counterspell actor's original increases from the native completion when the accepted node actually offsets the incoming card. An autonomous response using Haoshi material retains that material's provider separately.
+- A Haoshi hand-loan refill reads the exact grant that authorized the accepted physical borrowed card. The original movement must empty the provider's hand. The first two such movements per grant use that grant's skill definition to set the refill target, and the refill and its children return to the original movement.
 - A single physical counterspell names its user on the original Processing-to-discard movement after the native response binds. The movement keeps its original batch and sequence. Xunxian checks that entry when it offers the entity to a qualified recipient.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
@@ -74,7 +79,11 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Public reveal windows and history
 
+- Snatch and Dismantlement label equipment choices with the choosing seat's equipment view in both native and program menus. Snatch captures a bone's public name before moving the original card face down. The public transfer event keeps the visible entity ID and omits the printed kind. Dismantlement reveals the physical card when it pays the face-up discard.
+
 - Public Hand reveal producers use `IPublicHandRevealWindows` for issued candidates, suspension and returns. Keep source qualification outside that shared owner, consume issued candidates by the original frame cursor, and return to each producer's actual owner. Do not prove window progress by scanning character events; declare source-loss and owner-death invocation permissions separately.
+
+- Feijing keeps the accepted route on the original Slash trigger frame. The simultaneous-reveal edition freezes choices before opening a shared Hand reveal window. The sequential-discard edition samples each participant's current Hand after the preceding native discard and its children settle. Each choice is private until its ordinary discard, and the later color choice reads the original paid entries in both editions.
 
 - Public show sources use the existing canonical reveal events and `IPublicCardRevealQueries`; hand residency uses `ICurrentHandEntryQueries` over the physical movement journal. Keep reveal occurrences, remembered visibility during one hand entry and skill-specific quotas distinct. Character rules retain their actual sampling times and do not rebuild source switches or borrow another character's frame-proof helpers.
 

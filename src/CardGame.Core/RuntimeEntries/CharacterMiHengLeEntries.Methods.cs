@@ -30,7 +30,6 @@ internal sealed partial class CharacterMiHengLeEntries
     internal void IssueSiruiReceiptFact(SiruiUseReceipt r) => _resolve().IssueSiruiReceiptFact(r);
     internal void IssueSiruiUse(CardUseFrame use) => _resolve().IssueSiruiUse(use);
     internal bool JiguDrawMovement(ProgramSkillFrame f, CardMovementRecord movement) => _resolve().JiguDrawMovement(f, movement);
-    internal int JiguEmptySlotCount(CharacterState owner) => _resolve().JiguEmptySlotCount(owner);
     internal bool JiguFirstChild(ProgramSkillFrame f, ResolutionFrame child) => _resolve().JiguFirstChild(f, child);
     internal int JiguMarkedHandCount(int owner) => _resolve().JiguMarkedHandCount(owner);
     internal ProgramSkillFrame? JiguObserverRoot() => _resolve().JiguObserverRoot();

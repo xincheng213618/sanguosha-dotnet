@@ -1,0 +1,63 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-gongao",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "other-first-dying-grow-and-recover",
+          "window": "dyingEntering",
+          "subject": "any",
+          "optional": false,
+          "condition": { "kind": "firstOtherDyingEntry" },
+          "effects": [
+            { "op": "changeMaximumHp", "target": "owner", "amount": 1 },
+            { "op": "recover", "target": "owner", "amount": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:jie-juyi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "wounded-over-population-awaken",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": false,
+          "usageScope": "game",
+          "usageLimit": 1,
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "compare", "left": { "kind": "ownerLostHp" }, "operator": "greaterThan", "right": { "kind": "integerConstant", "value": 0 } },
+              { "kind": "compare", "left": { "kind": "currentMaxHp" }, "operator": "greaterThan", "right": { "kind": "livingPlayerCount" } }
+            ]
+          },
+          "effects": [
+            { "op": "draw", "target": "owner", "amountExpr": ["when", ["hasHp", "owner"], ["-", ["maxHp", "owner"], ["handCount", "owner"]]], "onUnknownAmount": "cancelBinding" },
+            { "op": "grantSkills", "target": "owner", "skillIds": ["classic:benghuai", "card:jie-weizhong"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:jie-weizhong",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "actual-maximum-hp-change-draw",
+          "window": "afterHealthChanged",
+          "subject": "owner",
+          "optional": false,
+          "hpChangeOccurrence": "perEvent",
+          "condition": { "kind": "healthChangeKindIs", "hpChangeKind": "maximumHp" },
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -22,6 +22,7 @@ public static class LanActions
                     ? new LanAction("play:" + index, action.Description,
                         action.MinCardCount, action.MaxCardCount, action.MinTargetCount, action.MaxTargetCount,
                         action.SelectableCardIds, action.SelectableTargetSeats)
+                    { SelectedCardCountMatchesTargets = action.SelectedCardCountMatchesTargets }
                     : new LanAction("play:" + index, action.Description)).ToArray();
         return prompt.Choices.Select(choice => new LanAction("choice:" + choice.Id.Value, choice.Description)).ToArray();
     }
@@ -36,6 +37,8 @@ public static class LanActions
             ?? throw new RoomException("这项操作已不可用。", 409);
         var cards = input.CardIds ?? [];
         var targets = input.TargetSeats ?? [];
+        if (action.SelectedCardCountMatchesTargets && cards.Length != targets.Length)
+            throw new RoomException("请选择与目标数量相同的牌。");
         if (cards.Length < action.MinCards || cards.Length > action.MaxCards || cards.Distinct().Count() != cards.Length ||
             targets.Length < action.MinTargets || targets.Length > action.MaxTargets || targets.Distinct().Count() != targets.Length ||
             cards.Any(id => action.CardIds?.Contains(id) != true) || targets.Any(id => action.TargetSeats?.Contains(id) != true))

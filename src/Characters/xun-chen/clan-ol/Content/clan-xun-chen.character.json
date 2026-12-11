@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "guandu-activity-2026",
+  "characterId": "character:xun-chen",
+  "skills": [
+    {
+      "registrationOrder": 10,
+      "programBundle": "clan-xun-chen",
+      "includeProgramPresentation": true,
+      "definition": { "id": "clan:xun-chen-sankuang", "name": "三恇", "description": "每轮第一次完成一种类别的用牌后，选一名其他角色。其场上有牌、已受伤、手牌数大于体力的每一项各增加一张交牌下限。该角色交出手牌或装备后，可获得本次使用的原实体。", "tags": "Locked" }
+    },
+    {
+      "registrationOrder": 11,
+      "programBundle": "clan-xun-chen",
+      "includeProgramPresentation": true,
+      "definition": { "id": "clan:xun-chen-beishi", "name": "卑势", "description": "第一次被你以三恇选定的角色，每次从有手牌变为失去最后的手牌时，你回复一点体力。", "tags": "Locked" }
+    },
+    {
+      "registrationOrder": 12,
+      "programBundle": "clan-xun-chen",
+      "includeProgramPresentation": true,
+      "definition": { "id": "clan:xun-chen-daojie", "name": "蹈节", "description": "每个实际回合第一次完成非伤害普通锦囊后，若原实体仍可取得，你支付一点体力或失去一个锁定技。选择一名颍川荀氏角色取得原实体。", "tags": "Locked" }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 13,
+      "pools": {},
+      "definition": {
+        "id": "clan:xun-chen", "name": "族荀谌", "portraitKey": "card-clan-xun-chen", "skillId": "clan:xun-chen-sankuang",
+        "factionId": "qun", "baseHp": 3, "additionalSkillIds": ["clan:xun-chen-beishi", "clan:xun-chen-daojie"],
+        "gender": "Male", "characterId": "character:xun-chen", "variantId": "clan-ol", "rulesetId": "guandu-activity-2026"
+      }
+    }
+  ]
+}

@@ -972,7 +972,7 @@ internal static class SkillProgramExecutorChecks
         public void GrantTurnHandColorRestriction(
         ProgramSkillFrame frame,
         string sourceBind,
-        int targetSeat, bool useFrozenSuit = false) =>
+        int targetSeat, bool useFrozenSuit = false, bool matchAllMaterials = false) =>
             throw new NotSupportedException("The executor fixture does not exercise GrantTurnHandColorRestriction.");
 
         public void GrantTurnHandCardProhibition(ProgramSkillFrame frame, int targetSeat) =>

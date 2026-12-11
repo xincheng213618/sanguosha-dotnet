@@ -13,7 +13,7 @@ internal sealed partial class CoreGameEngineProgramHoldCardsRuntime
         var candidates = zones.SelectMany(zone =>
         {
             var location = new CardLocation(zone, holderSeat);
-            return _cardZonesOperations._cardZones.CardsAt(location).Select((card, index) => (card.Id, Location: location, Slot: index));
+            return _cardZonesOperations._cardZones.CardsAt(location).Select(card => (card.Id, Location: location));
         }).ToArray();
         var holdLimit = maximumCards > 0 ? maximumCards : _coreMatchParticipantsPlayersAccess._players[holderSeat].Hp;
         var requiredCount = candidates.Length == 0 ? 0 : Math.Clamp(holdLimit, minimumCards, candidates.Length);
@@ -35,14 +35,21 @@ internal sealed partial class CoreGameEngineProgramHoldCardsRuntime
     internal void PublishProgramHoldCardSelection(ProgramSkillFrame frame)
     {
         var draft = frame.HoldCardSelection ?? throw new InvalidOperationException("Missing card-hold draft.");
-        var selected = draft.SelectedCardIds.ToHashSet();
-        var handSlotsSeen = 0;
-        var choices = draft.SelectedCardIds.Count >= draft.RequiredCount ? [] : draft.CandidateCardIds.Select((id, index) => (Id: id, Location: draft.CandidateLocations[index])).Where(item => !selected.Contains(item.Id)).Select(item =>
+        var picked = draft.SelectedCardIds.Count;
+        var choices = draft.RemainingCandidates().Select(candidate =>
         {
-            var card = _cardZonesOperations._cardZones.CardsAt(item.Location).Single(card => card.Id == item.Id);
-            var hidden = item.Location.Zone == CardZoneKind.Hand && draft.ChooserSeat != draft.HolderSeat;
-            var slot = item.Location.Zone == CardZoneKind.Hand ? ++handSlotsSeen : 0;
-            return new PromptChoice(new ChoiceId($"program-hold.frame-{(frame.Id)}.pick-{(selected.Count)}.card-{(item.Id)}"), hidden ? $"选择目标第 {(slot)} 张手牌" : $"选择【{(card.DisplayName)}】（{(card.RankText)}）", hidden ? [] : [item.Id], [], new Dictionary<string, string> { ["program-action"] = "select-owned-cards", ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["result-bind"] = draft.ResultBind, ["source-zone"] = item.Location.Zone.ToString(), ["slot-index"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture), ["selection-index"] = selected.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            var card = _cardZonesOperations._cardZones.CardsAt(candidate.Location).Single(card => card.Id == candidate.CardId);
+            return new PromptChoice(candidate.ChoiceId(frame.Id, picked),
+                candidate.Hidden ? $"选择目标第 {candidate.HandSlot} 张手牌" : $"选择【{card.DisplayName}】（{card.RankText}）",
+                candidate.Hidden ? [] : [candidate.CardId], [], new Dictionary<string, string>
+                {
+                    ["program-action"] = "select-owned-cards",
+                    ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["result-bind"] = draft.ResultBind,
+                    ["source-zone"] = candidate.Location.Zone.ToString(),
+                    ["slot-index"] = candidate.HandSlot.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["selection-index"] = picked.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                });
         }).ToList();
         if (draft.SelectedCardIds.Count >= draft.MinimumCount)
         {
@@ -64,26 +71,16 @@ internal sealed partial class CoreGameEngineProgramHoldCardsRuntime
     internal void ResolveProgramHoldCardSelection(ProgramSkillFrame frame, PromptChoice selected)
     {
         var draft = frame.HoldCardSelection ?? throw new InvalidOperationException("Missing card-hold draft.");
-        var finish = selected.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards";
-        int? chosenCard = null;
-        if (!finish)
-        {
-            // Visible candidates carry their card id in the choice; hidden hand slots
-            // only carry it inside the stable choice id.
-            if (selected.Cards.Count == 1)
-                chosenCard = selected.Cards[0];
-            else if (selected.Cards.Count == 0)
-            {
-                var value = selected.Id.Value;
-                var marker = value.LastIndexOf(".card-", StringComparison.Ordinal);
-                if (marker >= 0 && int.TryParse(value[(marker + 6)..], out var parsed))
-                    chosenCard = parsed;
-            }
-            else
-                chosenCard = -1;
-        }
-
-        if (draft.ResultBind != selected.Parameters.GetValueOrDefault("result-bind") || selected.Parameters.GetValueOrDefault("selection-index") != draft.SelectedCardIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) || (finish ? draft.SelectedCardIds.Count < draft.MinimumCount || selected.Cards.Count != 0 : chosenCard is not { } cardId || cardId < 0 || !draft.CandidateCardIds.Contains(cardId) || draft.SelectedCardIds.Contains(cardId)))
+        var action = selected.Parameters.GetValueOrDefault("program-action");
+        var finish = action == "finish-owned-cards";
+        var picked = draft.SelectedCardIds.Count;
+        var chosenCard = action == "select-owned-cards" ? draft.RemainingCandidates()
+            .Where(candidate => candidate.ChoiceId(frame.Id, picked) == selected.Id &&
+                (candidate.Hidden ? selected.Cards.Count == 0 : selected.Cards is [var id] && id == candidate.CardId))
+            .Select(candidate => (int?)candidate.CardId).SingleOrDefault() : null;
+        if (draft.ResultBind != selected.Parameters.GetValueOrDefault("result-bind") ||
+            selected.Parameters.GetValueOrDefault("selection-index") != picked.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
+            selected.Targets.Count != 0 || (finish ? picked < draft.MinimumCount || selected.Cards.Count != 0 : chosenCard is null))
             throw new InvalidOperationException("The card-hold choice does not match its suspended instruction.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         if (!_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[draft.HolderSeat].IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame) || draft.CandidateCardIds.Where((id, index) => _cardZonesOperations._cardZones.GetLocation(id) != draft.CandidateLocations[index]).Any())
@@ -108,12 +105,19 @@ internal sealed partial class CoreGameEngineProgramHoldCardsRuntime
         }
 
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { HoldCardSelection = null });
+        var destination = CardLocation.PojunHold(draft.HolderSeat);
+        var moves = ids.Select(id =>
+        {
+            var from = _cardZonesOperations._cardZones.GetLocation(id);
+            return (Card: _cardZonesOperations._cardZones.CardsAt(from).Single(card => card.Id == id), From: from);
+        }).ToArray();
+        foreach (var (card, from) in moves)
+            _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, CardMoveReasons.PojunHold);
+        _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, draft.ResultBind, ids, SkillProgramCardSetVisibility.Private,
+            Enumerable.Repeat(destination, ids.Length).ToArray());
+
         if (ids.Length > 0)
         {
-            var moves = ids.Select(id => (Card: _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id)).Single(card => card.Id == id), From: _cardZonesOperations._cardZones.GetLocation(id))).ToArray();
-            foreach (var(card, from)in moves)
-                _corePhysicalMovementFacadesOperations.MoveCard(card, from, CardLocation.PojunHold(draft.HolderSeat), CardMoveReasons.PojunHold);
-            _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, draft.ResultBind, ids, SkillProgramCardSetVisibility.Private, moves.Select(_ => CardLocation.PojunHold(draft.HolderSeat)).ToArray());
             _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].Name)} 将 {(ids.Length)} 张牌扣置于 {(_coreMatchParticipantsPlayersAccess._players[draft.HolderSeat].Name)} 的武将牌旁。", frame.OwnerSeat, draft.HolderSeat);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramHoldCardsPlacedEvent(frame.Id, frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, draft.HolderSeat, draft.ResultBind, Array.AsReadOnly(ids)));
         }

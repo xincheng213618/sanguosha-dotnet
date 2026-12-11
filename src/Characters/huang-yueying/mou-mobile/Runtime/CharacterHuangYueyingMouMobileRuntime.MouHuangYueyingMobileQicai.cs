@@ -50,7 +50,8 @@ internal sealed partial class CharacterHuangYueyingMouMobileRuntime
         var card = pair.Card;
         var from = pair.From;
         var slot = _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot;
-        var current = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[r.RecipientSeat]).Where(x => _coreEquipmentContentOperations.EquipmentRules.Get(x.Kind).Slot == slot).ToArray();
+        var current = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[r.RecipientSeat])
+            .Where(equipped => _coreFieldEquipmentOperations.FieldEquipmentSlot(equipped) == slot).ToArray();
         var replaced = current.Length >= _coreMatchParticipantsPlayersAccess._players[r.RecipientSeat].EquipmentSlotCapacity(slot) ? current[0] : null;
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MouHuangYueyingMobile = r = r with { Stage = MouHuangYueyingMobileStage.MovementChildren, Paid = true, CardId = card.Id, From = from, Before = before, After = before }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });

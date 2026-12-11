@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -25,7 +24,7 @@ internal static class EngineFaultChecks
     public static void InternalFailureStopsTheSessionAndPreservesTheLastPrefix()
     {
         var registry = StandardContentRegistry.Create();
-        var game = CreateGame(registry);
+        var game = CreateGame(registry, interactiveSetup: true);
         Check(game.Submit(new StartGameCommand(game.Revision)).Accepted, "The setup command must be accepted.");
         var committed = game.CreateCheckpoint();
         var committedJson = GameCheckpointJson.Serialize(committed);
@@ -33,12 +32,11 @@ internal static class EngineFaultChecks
         var trustedEvents = EventTrace(game);
         var trustedZones = game.CreateCardZoneDiagnostics().ToArray();
 
-        // Force the public-operation invariant to throw after command execution.
-        var field = global::FixtureRuntimeAccess.Engine.GetField("_initialCardCount",
-            BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("The card-inventory invariant field was not found.");
-        field.SetValue(game, (int)field.GetValue(game)! + 1);
-        Throws(() => game.Submit(new AdvanceOneStepCommand(game.Revision)));
+        var prompt = game.PendingDecision is { Kind: DecisionKind.SelectGeneral } selection
+            ? selection : throw new InvalidOperationException("The fixture must reach a human general selection.");
+        var failed = new SelectGeneralCommand(prompt.PlayerSeat, prompt.ValidContentIds[0], game.Revision, prompt.PromptId);
+        FixtureRuntimeAccess.ExhaustEventSequence(game);
+        Throws<OverflowException>(() => game.Submit(failed));
 
         Check(game.IsFaulted, "An internal failure must poison the mutable session.");
         Check(game.State.Status == EngineStatus.Faulted,
@@ -49,14 +47,15 @@ internal static class EngineFaultChecks
               recovery.Revision == committed.Revision &&
               GameCheckpointJson.Serialize(recovery) == committedJson,
             "The last complete command prefix must be available for reconstruction.");
-        Throws(() => game.Submit(new AdvanceOneStepCommand(game.Revision)));
-        Throws(() => game.CreateCheckpoint());
+        Throws<InvalidOperationException>(() => game.Submit(failed));
+        Throws<InvalidOperationException>(() => game.CreateCheckpoint());
         var restored = GameReplay.Restore(game.LastTrustedCheckpoint!, registry);
         Check(!restored.IsFaulted && restored.Revision == committed.Revision &&
               ViewerSnapshots(restored).SequenceEqual(trustedViews) &&
               EventTrace(restored).SequenceEqual(trustedEvents) &&
               restored.CreateCardZoneDiagnostics().SequenceEqual(trustedZones),
             "Replaying the trusted prefix must restore every viewer snapshot, ordered event and physical card zone.");
+        Check(restored.Submit(failed).Accepted, "The interrupted general selection can be retried after restoring the prefix.");
     }
 
     private static string[] ViewerSnapshots(GameEngine game) =>
@@ -77,12 +76,13 @@ internal static class EngineFaultChecks
             Payload = JsonSerializer.Serialize(item.Payload, item.Payload.GetType())
         })).ToArray();
 
-    private static GameEngine CreateGame(ContentRegistry? registry = null) =>
+    private static GameEngine CreateGame(ContentRegistry? registry = null, bool interactiveSetup = false) =>
         GameEngine.CreateStandard(new GameOptions
         {
             Seed = 337,
             HumanSeat = 0,
             HumanRole = Role.Lord,
+            UseInteractiveSetup = interactiveSetup,
             AdvanceAfterHumanCommands = false,
             UseInteractiveDiscard = false,
             MaxTurns = 100
@@ -93,13 +93,13 @@ internal static class EngineFaultChecks
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private static void Throws(Action action)
+    private static void Throws<TException>(Action action) where TException : Exception
     {
         try
         {
             action();
         }
-        catch (InvalidOperationException)
+        catch (TException)
         {
             return;
         }

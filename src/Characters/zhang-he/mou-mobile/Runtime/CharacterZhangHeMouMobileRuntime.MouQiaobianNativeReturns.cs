@@ -8,8 +8,18 @@ internal sealed partial class CharacterZhangHeMouMobileRuntime
         if (!MouQiaobian.Valid(f) || f.MouZhangHe is not { } r)
             return false;
         if (child is CardsMovedTriggerWindowFrame moved)
-            return CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) && moved.Batch.ParentFrameId == f.Id && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && m.Sequence > r.Before && m.Sequence <= r.After);
-        var removals = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.CardKind == CardKind.SilverLion && m.From.Zone == CardZoneKind.Equipment && m.Sequence > r.Before && m.Sequence <= r.After && (m.Reason.Value == MouQiaobianRuntime.CostReason || m.Reason.Value == MouQiaobianRuntime.FieldReason || m.Reason == CardMoveReasons.EquipmentReplace)).ToArray();
+        {
+            var batch = moved.Batch;
+            if (!CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) || batch.ParentFrameId != f.Id ||
+                batch.OriginOwnerSeat != f.OwnerSeat || batch.OriginSkillId != f.SkillId ||
+                batch.OriginSkillInstanceId != f.SkillInstanceId || batch.Movements.Count == 0 ||
+                !batch.Movements.All(_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains))
+                return false;
+            return r.Stage == MouZhangHeStage.FieldChildren && r.FieldMovement is { } entry
+                ? new EquipmentPlacementMovements(entry, null).IncludesBatch(batch)
+                : batch.Movements.All(move => move.Sequence > r.Before && move.Sequence <= r.After);
+        }
+        var removals = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Where(m => m.CardKind == CardKind.SilverLion && m.From.Zone == CardZoneKind.Equipment && m.Sequence > r.Before && m.Sequence <= r.After && (m.Reason.Value == MouQiaobianRuntime.CostReason || m.Reason.Value == MouQiaobianRuntime.FieldReason)).ToArray();
         if (child is RecoveryReplacementFrame recovery)
             return _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, f) && recovery.Return.Continuation == PostEventContinuation.AwaitedProgramMovement && recovery.Attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && recovery.Attempt.SourceSeat == recovery.Attempt.TargetSeat && recovery.Attempt.Amount == 1 && removals.Any(m => m.From.OwnerSeat == recovery.Attempt.TargetSeat && recovery.Attempt.Completion.MoveReason == m.Reason);
         if (child is HpChangedTriggerWindowFrame hp)

@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sima-fu",
+  "skills": [
+    {
+      "registrationOrder": 920200,
+      "programBundle": "card-sima-fu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:panxiang",
+        "name": "蹒襄",
+        "description": "一名角色即将受到伤害时，你可选一项。减伤1点，若有伤害来源则该来源摸两张牌。增伤1点，受伤者摸三张牌。对同一受伤者再次发动时须换项。"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920201,
+      "pools": { "current": 920201 },
+      "definition": {
+        "id": "card:sima-fu",
+        "name": "司马孚",
+        "portraitKey": "card-sima-fu",
+        "skillId": "card:panxiang",
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:sima-fu",
+        "variantId": "panxiang",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

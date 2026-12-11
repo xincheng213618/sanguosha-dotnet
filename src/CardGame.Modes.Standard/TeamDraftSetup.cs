@@ -62,11 +62,15 @@ internal sealed partial class StandardModeSetupFeature
         var layoutIndex = _random.Next(activity.SeatLayouts.Count);
         var layout = activity.SeatLayouts[layoutIndex];
         var playerTeam = _options.HumanTeamId ?? (_random.Next(2) == 0 ? "team:cao" : "team:yuan");
-        var humanRole = _options.HumanGuanduRole ?? GuanduSeatRole.General;
         var yuanCommander = Enumerable.Range(1, 7).First(i => layout[i] == "team:yuan");
-        var candidates = Enumerable.Range(0, 8).Where(i => layout[i] == playerTeam &&
-            ((i == 0 || i == yuanCommander) == (humanRole == GuanduSeatRole.Commander))).ToArray();
+        bool CanonicalCommander(int seat) => seat == 0 || seat == yuanCommander;
+        var requestedRole = _options.HumanGuanduRole;
+        if (activity.RuleSet != GuanduRuleSet.Activity2026)
+            requestedRole ??= GuanduSeatRole.General;
+        var candidates = Enumerable.Range(0, 8).Where(seat => layout[seat] == playerTeam &&
+            (requestedRole is null || CanonicalCommander(seat) == (requestedRole == GuanduSeatRole.Commander))).ToArray();
         var canonicalHuman = candidates[_random.Next(candidates.Length)];
+        var humanRole = CanonicalCommander(canonicalHuman) ? GuanduSeatRole.Commander : GuanduSeatRole.General;
         var rotation = _options.HumanSeat >= 0 ? (_options.HumanSeat - canonicalHuman + 8) % 8 : 0;
         var configured = new GuanduBattleConfiguredEvent(activity.Events[_random.Next(activity.Events.Count)], layoutIndex,
             rotation, (yuanCommander + rotation) % 8, playerTeam, humanRole);

@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ma-dai",
+  "skills": [
+    {
+      "registrationOrder": 922600,
+      "programBundle": "card-jie-ma-dai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-qianxi",
+        "name": "潜袭",
+        "description": "准备阶段，你可以先摸一张牌，再弃置一张牌并选择距离为1的一名其他角色。本回合，该角色不能使用或打出与弃牌同色的手牌，你无视其装备区里与弃牌同色的防具，且每当其回复体力后，你摸两张牌。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922601,
+      "pools": { "current": 922602 },
+      "definition": {
+        "id": "card:jie-ma-dai",
+        "name": "界马岱·一将成名",
+        "portraitKey": "card-jie-ma-dai",
+        "skillId": "classic:mashu",
+        "additionalSkillIds": ["card:jie-qianxi"],
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:ma-dai",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -5,6 +5,8 @@ public sealed record DirectedTurnCardPolicy(long GrantSequence, int TurnNumber, 
     public bool RequiresEffectiveSource { get; init; } = true;
     public bool CaptureOnUse { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CardColor? ArmorColor { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ProgramExpression? While { get; init; }
     private readonly IReadOnlyList<SkillStateBoundaryEnd> _until = Array.AsReadOnly(Array.Empty<SkillStateBoundaryEnd>());
     public IReadOnlyList<SkillStateBoundaryEnd> Until
@@ -15,6 +17,8 @@ public sealed record DirectedCardPolicyOptions
 {
     public bool RequiresEffectiveSource { get; init; } = true;
     public bool CaptureOnUse { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArmorColorSourceBind { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ProgramExpression? While { get; init; }
     private readonly IReadOnlyList<SkillStateBoundarySpec> _until = Array.AsReadOnly(new[]

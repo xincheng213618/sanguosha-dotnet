@@ -105,7 +105,12 @@ internal sealed partial class CoreGameEngineProgramOwnedCardsRuntime
         }
 
         var skill = _contentRegistryOperations._contentRegistry!.GetSkill(frame.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, draft.CardOwnerSeat, draft.MinimumCount > 0 ? $"请选择自己的区域牌（至少 {(draft.MinimumCount)} 张，已选 {(selected.Count)} 张，最多还可选 {(remaining)} 张；完成前不移动牌）。" : $"请选择自己的区域牌（还需选择 {(remaining)} 张，选定前不移动牌）。", choices.SelectMany(choice => choice.Cards).ToArray(), [], SourceSeat: frame.OwnerSeat)
+        var message = draft.AllowEarlyFinish && draft.MinimumCount == 0
+            ? $"请选择自己的区域牌（已选 {selected.Count} 张，最多还可选 {remaining} 张，可直接完成）。"
+            : draft.MinimumCount > 0
+                ? $"请选择自己的区域牌（至少 {draft.MinimumCount} 张，已选 {selected.Count} 张，最多还可选 {remaining} 张；完成前不移动牌）。"
+                : $"请选择自己的区域牌（还需选择 {remaining} 张，选定前不移动牌）。";
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, draft.CardOwnerSeat, message, choices.SelectMany(choice => choice.Cards).ToArray(), [], SourceSeat: frame.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,

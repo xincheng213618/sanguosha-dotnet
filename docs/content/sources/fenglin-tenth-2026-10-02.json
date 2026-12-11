@@ -139,8 +139,8 @@
       "originalBytesUnmodified": true
     }
   ],
-  "engineeringRulings": "docs/content/skill-composition/FENG_LIN_TENTH_RULINGS.md",
-  "capabilityContract": "docs/content/skill-composition/FENG_LIN_TENTH_CAPABILITIES.md",
+  "engineeringRulings": "https://github.com/xincheng213618/sanguosha-dotnet/blob/77ab25557053b2e6c1033af6c6f392484c5b71dd/docs/content/skill-composition/FENG_LIN_TENTH_RULINGS.md",
+  "capabilityContract": "https://github.com/xincheng213618/sanguosha-dotnet/blob/77ab25557053b2e6c1033af6c6f392484c5b71dd/docs/content/skill-composition/FENG_LIN_TENTH_CAPABILITIES.md",
   "implementationStatus": "frozenPlansPendingImplementationAndMainAcceptance",
   "sourceFreezeSha256": "729331e063787847aad499a5838a8ce9bd3cc03c4497c8b3abb27e4d2eeb540e",
   "implementedGeneralIds": [

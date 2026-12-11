@@ -27,7 +27,8 @@ internal sealed partial class CoreActualDiscardPhaseRuntime
         var current = _coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat];
         _coreMatchLogOperations.AddLog("PhaseChanged", $"{(current.Name)} 进入弃牌阶段。", _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PhaseChangedEvent(_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat));
-        if (_coreProgramLifecycleOperations.TryBeginDiscardPhaseProgramWindow(current))
+        if (!_coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDiscardPhase) &&
+            _coreProgramLifecycleOperations.TryBeginDiscardPhaseProgramWindow(current))
             return;
         CompleteDiscardPhaseAfterProgramWindow(current);
     }
@@ -37,6 +38,11 @@ internal sealed partial class CoreActualDiscardPhaseRuntime
         // A paid starting-window child may already have ended the game and
         // retired its actual phase. Its native parent only needs to close.
         if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        {
+            _coreActualTurnsOperations.TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Discard);
+            return;
+        }
+        if (!current.IsAlive && _coreActualTurnsOperations.TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind.Discard))
             return;
         if (_coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipDiscardPhase))
         {
@@ -96,19 +102,23 @@ internal sealed partial class CoreActualDiscardPhaseRuntime
             _characterDuFuRenOlOperations.ConsumeDuFuRenPhase(ActualDiscardRecoveryPhaseKind.Discard, current.Seat);
     }
 
-    internal void AutoDiscard(CharacterState player)
+    internal void AutoDiscardAndFinishPhase(CharacterState player)
     {
-        var hand = _coreTurnHandCategoryRestrictionsOperations.GetSelfDiscardableHand(player);
-        var handLimit = _coreNativeRuleQueriesOperations.GetHandLimit(player);
         var count = _coreTurnHandCategoryRestrictionsOperations.RequiredSelfHandLimitDiscard(player);
-        if (count == 0)
+        if (count > 0)
         {
-            return;
+            var discarded = _coreTurnHandCategoryRestrictionsOperations.GetSelfDiscardableHand(player)
+                .OrderBy(card => CoreNativeAiDecisionsRuntime.GetKeepValue(card, player)).ThenBy(card => card.Id).Take(count).ToArray();
+            var turnNumber = _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber;
+            var quotaMultiplier = _corePlannedPhaseQuantitiesOperations.Value.GetDiscardQuotaMultiplier(player);
+            var beforePayment = _coreResolutionIdentityBoundaryOperations._resolutionSequence;
+            _coreNativeLogicalDiscardsOperations.MoveLogicalDiscardCards(player.Seat, player.Seat, discarded, CardLocation.Hand(player.Seat), CardMoveReasons.HandLimitDiscard);
+            _coreMatchLogOperations.AddLog("CardsDiscarded", $"{player.Name} 自动弃置 {discarded.Length} 张手牌。", player.Seat);
+            if (_movementWindows.BeginAfterAutomaticDiscard(player.Seat, turnNumber, discarded.Length, quotaMultiplier, beforePayment))
+                return;
         }
 
-        var discarded = hand.OrderBy(card => CoreNativeAiDecisionsRuntime.GetKeepValue(card, player)).ThenBy(card => card.Id).Take(count).ToArray();
-        _coreNativeLogicalDiscardsOperations.MoveLogicalDiscardCards(player.Seat, player.Seat, discarded, CardLocation.Hand(player.Seat), CardMoveReasons.HandLimitDiscard);
-        _coreMatchLogOperations.AddLog("CardsDiscarded", $"{(player.Name)} 自动弃置 {(discarded.Length)} 张手牌。", player.Seat);
+        FinishDiscardPhase(player);
     }
 
     internal void FinishDiscardPhase(CharacterState phaseOwner)

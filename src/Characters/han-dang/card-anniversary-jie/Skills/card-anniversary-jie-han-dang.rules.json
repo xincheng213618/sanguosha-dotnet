@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-gongqi",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "discard-for-turn-benefits",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": 1, "zones": ["hand", "equipment"], "resultBind": "cost" },
+            { "op": "discardBoundCardForTurnSlashBenefits", "target": "owner", "sourceBind": "cost", "currentPlayPhase": true },
+            { "op": "chooseOtherOwnedCardDiscard", "target": "owner", "chooserRef": { "kind": "owner" }, "zones": ["hand", "equipment"],
+              "condition": { "kind": "boundCardsMatchCategories", "sourceBind": "cost", "cardCategories": ["equipment"] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

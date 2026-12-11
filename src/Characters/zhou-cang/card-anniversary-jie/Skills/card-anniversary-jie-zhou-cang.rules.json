@@ -1,0 +1,19 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-zhongyong",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "gift-completed-slash-and-dodges",
+          "window": "cardUseCompleted",
+          "ownerRelation": "actor",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": false,
+          "priority": 0,
+          "effects": [{ "op": "offerCompletedCardGift", "target": "owner", "combineSlashAndDodges": true }]
+        }
+      ]
+    }
+  ]
+}

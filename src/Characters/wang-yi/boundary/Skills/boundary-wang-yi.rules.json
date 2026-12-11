@@ -4,7 +4,10 @@
       "triggers": [{ "id": "paid-own-target", "window": "otherActualUseTargeted", "subject": "owner", "optional": true,
         "effects": [
           { "op": "payHpThenNullifyOwnActualUseTarget", "target": "owner" },
-          { "op": "chooseOption", "target": "owner", "resultBind": "benefit", "options": [{ "id": "obtain" }, { "id": "ending" }, { "id": "skip" }] },
+          { "op": "chooseOption", "target": "owner", "resultBind": "benefit", "options": [
+            { "id": "obtain", "condition": { "kind": "expression", "expr": [">", ["+", ["handCount", "eventSource"], ["equipmentCount", "eventSource"]], 0] } },
+            { "id": "ending" }, { "id": "skip" }
+          ] },
           { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventSource" },
             "zones": ["hand", "equipment"], "count": 1, "destination": "ownerHand", "skipIfNoCards": true, "awaitMovementTriggers": true,
             "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "obtain" } },
@@ -14,8 +17,12 @@
     { "id": "boundary:miji-current", "revision": 1, "minimumRulesVersion": 195,
       "triggers": [
         { "id": "natural-ending", "window": "turnEnding", "subject": "owner", "optional": true, "priority": 180,
+          "evaluateConditionAtResolution": true,
+          "condition": { "kind": "expression", "expr": [">", ["lostHp", "owner"], 0] },
           "effects": [{ "op": "drawLostHpThenOfferOwnedCardsUpTo", "target": "owner" }] },
-        { "id": "earned-ending", "window": "turnEnding", "subject": "owner", "optional": false, "priority": 180, "turnOwnerScope": "earnedActualEnding",
+        { "id": "earned-ending", "window": "turnEnding", "subject": "owner", "optional": true, "priority": 180, "turnOwnerScope": "earnedActualEnding",
+          "evaluateConditionAtResolution": true,
+          "condition": { "kind": "expression", "expr": [">", ["lostHp", "owner"], 0] },
           "effects": [{ "op": "drawLostHpThenOfferOwnedCardsUpTo", "target": "owner" }] }
       ] }
   ]

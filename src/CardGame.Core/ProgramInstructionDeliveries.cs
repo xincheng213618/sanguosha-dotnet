@@ -25,7 +25,8 @@ internal static class ProgramInstructionDeliveries
             delivered.Operation == SkillProgramEffectOp.SelectAndMoveOwnedCard && !HasSettledOwnedRequest(frame))
             return false;
         var plan = ProgramInstructionResolver.Default.Resolve(frame, program);
-        return delivered.InstructionIndex > 0 && delivered.InstructionIndex == plan.Instructions.Count &&
+        return delivered.InstructionIndex > 0 &&
+            delivered.InstructionIndex == ProgramBorrowedActivationRuntime.InstructionCount(frame, plan) &&
             plan.Instructions[delivered.InstructionIndex - 1].Op == delivered.Operation;
     }
 }

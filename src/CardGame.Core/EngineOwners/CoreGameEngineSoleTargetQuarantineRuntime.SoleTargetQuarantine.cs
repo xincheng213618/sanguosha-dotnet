@@ -5,7 +5,19 @@ internal sealed partial class CoreGameEngineSoleTargetQuarantineRuntime
 {
     internal bool IsValidSoleTargetProtectionPaidFact(SoleTargetProtectionReceipt r)
     {
-        if (r.Cost is not { } cost || r.InstructionIndex != 1 || r.ProgramFrameId <= r.WindowFrameId || r.WindowFrameId <= r.CardUseFrameId || r.ActionId <= 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.Source.OwnerSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ActorSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ProviderSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ProtectedSeat) || r.Source.OwnerSeat == r.ActorSeat || r.Source.OwnerSeat == r.ProtectedSeat || r.OwnerHp <= r.ProtectedHp || r.ActualTurnNumber <= 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ActualTurnOwnerSeat) || cost.From.OwnerSeat != r.Source.OwnerSeat || cost.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || r.CostSequenceAfter <= r.CostSequenceBefore || _contentRegistryOperations._contentRegistry.GetSkill(r.Source.SkillId).Program?.GameplayHash != r.GameplayHash || !_coreCompletedCategoryUseProofOperations.ActualHandGainMutationBinding(r.ProgramFrameId, r.Source.SkillId, r.Source.OwnerSeat, SkillProgramTriggerWindow.CardUseTargetsFinalized, SkillProgramEffectOp.ProtectOtherSoleCardTarget) || !_coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ProgramBindingStartedEvent>().Any(e => e.FrameId == r.ProgramFrameId && e.SkillId == r.Source.SkillId && e.BindingId == r.Source.BindingId && e.SkillInstanceId == r.Source.SkillInstanceId && e.OwnerSeat == r.Source.OwnerSeat))
+        if (r.Cost is not { } cost || r.InstructionIndex != 1 || r.ProgramFrameId <= r.WindowFrameId ||
+            r.WindowFrameId <= r.CardUseFrameId || r.ActionId <= 0 ||
+            !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.Source.OwnerSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ActorSeat) ||
+            !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ProviderSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ProtectedSeat) ||
+            r.ActualTurnNumber <= 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(r.ActualTurnOwnerSeat) ||
+            cost.From.OwnerSeat != r.Source.OwnerSeat || cost.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) ||
+            r.CostSequenceAfter <= r.CostSequenceBefore ||
+            !ProtectOtherSoleCardTargetDescriptor.MatchesFrozenParticipants(_contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(r.Source.SkillId)?.Program, r) ||
+            !_coreCompletedCategoryUseProofOperations.ActualHandGainMutationBinding(r.ProgramFrameId, r.Source.SkillId, r.Source.OwnerSeat,
+                SkillProgramTriggerWindow.CardUseTargetsFinalized, SkillProgramEffectOp.ProtectOtherSoleCardTarget) ||
+            !_coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ProgramBindingStartedEvent>().Any(e =>
+                e.FrameId == r.ProgramFrameId && e.SkillId == r.Source.SkillId && e.BindingId == r.Source.BindingId &&
+                e.SkillInstanceId == r.Source.SkillInstanceId && e.OwnerSeat == r.Source.OwnerSeat))
             return false;
         var destination = cost.Kind == CardKind.GeneralWeapon && cost.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile;
         return _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.TurnNumber == r.ActualTurnNumber && m.CardId == cost.CardId && m.CardKind == cost.Kind && m.From == cost.From && m.To == destination && m.Reason.Value == "skill-program.sole-target-protection.cost" && m.Sequence > r.CostSequenceBefore && m.Sequence <= r.CostSequenceAfter) == 1;

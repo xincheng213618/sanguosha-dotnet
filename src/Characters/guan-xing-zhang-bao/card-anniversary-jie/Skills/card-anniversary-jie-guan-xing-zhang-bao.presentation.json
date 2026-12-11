@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-fuhun": {
+      "name": "父魂",
+      "description": "你可以将两张手牌当普通【杀】使用或打出。你于自己的出牌阶段以此法使用【杀】造成伤害后，本回合获得界【武圣】和界【咆哮】。"
+    },
+    "card:anniversary-jie-tongxin": {
+      "name": "同心",
+      "description": "锁定技。你的攻击范围+2。"
+    },
+    "card:anniversary-jie-paoxiao": {
+      "name": "咆哮",
+      "description": "锁定技。你使用【杀】无次数限制。你使用的【杀】被【闪】抵消后，获得1枚“威”。你使用【杀】造成伤害时，移去所有“威”，每移去1枚令此伤害+1。回合结束时失去所有“威”。"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "skills": [
+    {
+      "id": "card:overseas-shi-shuanghuai",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "shuanghuai-guard",
+          "window": "beforeDamageApplied",
+          "subject": "any",
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "effects": [
+            {
+              "op": "resolveMobileShiShuanghuaiGuard",
+              "target": "owner"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

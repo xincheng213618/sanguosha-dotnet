@@ -1,0 +1,65 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-jingce",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "one-additional-phase",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "namedUsageGroup": "additional-ending-phases",
+          "condition": {
+            "kind": "expression",
+            "expr": ["and",
+              [">=", ["count", ["cardUses", "window", "actualUses"], ["same", ["useActor", "use"], "owner"]], ["windowHp", "owner"]],
+              ["<", ["useSuitCount", ["filter", ["cardUses", "window", "actualUses"], ["same", ["useActor", "use"], "owner"]]], ["windowHp", "owner"]]]
+          },
+          "effects": [
+            {
+              "op": "chooseOption",
+              "target": "owner",
+              "resultBind": "additional-phase",
+              "options": [{ "id": "draw" }, { "id": "play" }]
+            },
+            {
+              "op": "scheduleAdditionalEndingPhases",
+              "target": "owner",
+              "phases": ["draw"],
+              "condition": { "kind": "choiceIs", "sourceBind": "additional-phase", "optionId": "draw" }
+            },
+            {
+              "op": "scheduleAdditionalEndingPhases",
+              "target": "owner",
+              "phases": ["play"],
+              "condition": { "kind": "choiceIs", "sourceBind": "additional-phase", "optionId": "play" }
+            }
+          ]
+        },
+        {
+          "id": "both-additional-phases",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "namedUsageGroup": "additional-ending-phases",
+          "condition": {
+            "kind": "expression",
+            "expr": ["and",
+              [">=", ["count", ["cardUses", "window", "actualUses"], ["same", ["useActor", "use"], "owner"]], ["windowHp", "owner"]],
+              [">=", ["useSuitCount", ["filter", ["cardUses", "window", "actualUses"], ["same", ["useActor", "use"], "owner"]]], ["windowHp", "owner"]]]
+          },
+          "effects": [
+            { "op": "scheduleAdditionalEndingPhases", "target": "owner", "phases": ["draw", "play"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

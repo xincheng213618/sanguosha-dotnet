@@ -10,10 +10,97 @@ using CardGame.Core;
 using CardGame.Wpf;
 using CardGame.Wpf.Audio;
 using CardGame.Wpf.Persistence;
+using CardGame.Wpf.Presentation;
 using CardGame.Wpf.ViewModels;
 
 internal static class GuanduActivityUiChecks
 {
+    public static void RandomAssignmentsAndColdRestore2026()
+    {
+        var store = new MemorySaveStore();
+        using var vm = new MainViewModel(false, 17, true, store, useExpandedContent: true)
+        { IsMotionEnabled = false, IsSoundEnabled = false, IsMusicEnabled = false };
+        var window = new MainWindow(vm);
+        window.ApplyTemplate();
+        var root = (FrameworkElement)window.Content;
+        try
+        {
+            vm.OpenLobbyCategoryCommand.Execute("activity");
+            var group = vm.VisibleModeGroups.Single(item => item.Name == "官渡之战");
+            vm.OpenModeConfigurationCommand.Execute(group);
+            Layout(root);
+            var variants = (ListBox)window.FindName("TableModeChoices");
+            var teams = (ListBox)window.FindName("TeamChoices");
+            var roles = (ListBox)window.FindName("GuanduRoleChoices");
+            Program.Assert(variants.Visibility == Visibility.Visible && variants.Items.Count == 2,
+                "Both Guandu editions must be available in one activity room.");
+            Select(variants, group.Variants.Single(mode => mode.ModeId == StandardGuanduActivityPackage.ModeId));
+            Layout(root);
+            Program.Assert(teams.Visibility == Visibility.Visible && roles.Visibility == Visibility.Visible,
+                "The OL2023 variant must retain explicit army and role controls.");
+            Select(teams, vm.StartingTeams.Single(team => team.TeamId == "team:yuan"));
+            Select(roles, vm.GuanduRoles.Single(role => role.Role == GuanduSeatRole.Commander));
+            Select(variants, group.Variants.Single(mode => mode.ModeId == StandardGuandu2026ActivityPackage.ModeId));
+            Layout(root);
+            Program.Assert(teams.Visibility == Visibility.Collapsed && roles.Visibility == Visibility.Collapsed &&
+                vm.ShowModeSetupText && vm.TeamModeSetupText.Contains("随机分配阵营与身份") &&
+                vm.GuideIdentity.Contains("随机分配阵营与身份") && vm.CurrentGuideTitle.Contains("OL2026") &&
+                vm.GuanduBasicsText.Contains("弃置自己的手牌"),
+                "The OL2026 setup must hide manual assignment and explain the randomized opening and its own friendly-kill rule.");
+
+            vm.StartNewGameFromLobbyCommand.Execute(null);
+            vm.ContinueFromIdentityRevealCommand.Execute(null);
+            Until(vm, () => vm.IsGeneralSelectionPending);
+            var game = Program.Engine(vm);
+            var registry = game.ContentRegistry!;
+            var activity = registry.Modes[StandardGuandu2026ActivityPackage.ModeId].GuanduActivity!;
+            var options = game.CreateCheckpoint().Options;
+            var snapshot = View(game);
+            var state = snapshot.GuanduActivity!;
+            var team = state.PlayerTeamId == "team:cao" ? "曹操军" : "袁绍军";
+            var commander = state.HumanRole == GuanduSeatRole.Commander;
+            var caoSeat = state.PlayerTeamId == "team:cao" ? state.PlayerCommanderSeat : state.OpponentCommanderSeat;
+            var caoSide = state.PlayerTeamId == "team:cao" ? "己方" : "敌方";
+            var roleLabel = $"{team}·{(commander ? "主帅" : "部将")}";
+            Layout(root);
+            Program.Assert(options.HumanTeamId is null && options.HumanGuanduRole is null &&
+                vm.IdentityRevealRole == roleLabel && vm.GeneralSelectionContextTitle == roleLabel &&
+                vm.GeneralSelectionSubtitle.Contains(team) && vm.GeneralSelectionSubtitle.Contains("OL2026") &&
+                !vm.GeneralSelectionSubtitle.Contains("五阶") && activity.Events.Contains(state.Event) &&
+                vm.GuanduEventText.Length > 0 && ((FrameworkElement)window.FindName("GuanduEventBanner")).Visibility == Visibility.Visible,
+                "The OL2026 opening must show the assigned army and role from the engine, without honoring the last OL2023 choices.");
+            Program.Assert(!commander && caoSeat != snapshot.HumanSeat && snapshot.TableOrder?[0] == caoSeat &&
+                vm.Seats.Single(player => player.Seat == caoSeat).DisplaySeatNumber == 1 && vm.GuanduCommanderText.Contains($"{caoSide}主帅 1号位"),
+                "The rotated OL2026 table must show Cao Cao as seat one on the portrait and commander banner while retaining a separate local player seat.");
+            var summary = MatchSummary.Create(snapshot with { Status = EngineStatus.Completed }, [], useProjectedSeatNumbers: true);
+            var historySummary = JsonSerializer.Deserialize<MatchSummary>(JsonSerializer.Serialize(summary));
+            Program.Assert(historySummary?.Players[0] is { DisplaySeatNumber: 1 } first && first.Seat == caoSeat &&
+                historySummary.Players.Select(player => player.DisplaySeatNumber).SequenceEqual(Enumerable.Range(1, 8).Select(number => (int?)number)),
+                "OL2026 history must preserve the public seat numbering without replacing the engine's seat references.");
+            Program.Assert(vm.GeneralChoices.Count == (commander ? 1 : activity.CandidateCount) && vm.GeneralChoices.All(choice =>
+                activity.GeneralPools[state.PlayerTeamId].Contains(choice.GeneralId) && (choice.GeneralId == activity.Commanders[state.PlayerTeamId]) == commander &&
+                choice.HealthText == $"体力上限 {registry.Generals[choice.GeneralId].BaseHp + (commander ? 1 : 0)}") && !vm.CanExpandGeneralRoster,
+                "OL2026 must expose only the legal private draft for the assigned role and use the correct non-tier maximum health.");
+
+            LegacySaveFixtures.Save(vm);
+            using var restored = new MainViewModel(false, 17, true, store, contentRegistry: ComposedSkillContentRegistry.CreateShowcase())
+            { IsMotionEnabled = false, IsSoundEnabled = false, IsMusicEnabled = false };
+            LegacySaveFixtures.Load(restored);
+            Program.Assert(!restored.HasSaveError && restored.SelectedTableMode.ModeId == StandardGuandu2026ActivityPackage.ModeId &&
+                restored.IsGeneralSelectionPending && restored.IdentityRevealRole == roleLabel &&
+                SnapshotJson.Serialize(View(Program.Engine(restored))) == SnapshotJson.Serialize(snapshot),
+                "Cold restore must recover the OL2026 content, assigned role and privacy-preserving draft from the checkpoint.");
+            Program.AssertNoBindingErrors();
+        }
+        finally { window.Content = null; window.DataContext = null; window.Close(); }
+
+        static void Select(ListBox list, object value)
+        {
+            list.SetCurrentValue(Selector.SelectedItemProperty, value);
+            list.GetBindingExpression(Selector.SelectedItemProperty)!.UpdateSource();
+        }
+    }
+
     public static void TwoArmiesCommanderGeneralEventAndCrossConfigurationRestore(string output)
     {
         var registry = ComposedSkillContentRegistry.CreateShowcase(includeGuanduActivities: true);

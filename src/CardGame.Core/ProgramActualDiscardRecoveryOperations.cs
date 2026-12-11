@@ -9,7 +9,14 @@ public sealed record ActualDiscardRecoveryPhaseStartedEvent(ActualDiscardRecover
 }
 public sealed record ActualDiscardRecoveryBatchQualifiedEvent(long BatchId, ActualDiscardRecoveryPhaseKey Phase,
     int DiscardOwnerSeat, int OriginalCount) : IGameEvent;
-public sealed record DiscardRecoveryEntity(int CardId, long MovementSequence, CardLocation OriginalFrom);
+public sealed record DiscardRecoveryEntity(int CardId, long MovementSequence, CardLocation OriginalFrom)
+{
+    internal int? OriginalExecutorSeat { get; init; }
+
+    // Legacy classified movements can supply a source without an executor.
+    internal bool IsHandDiscardedBy(int seat) => OriginalFrom == CardLocation.Hand(seat) &&
+        (OriginalExecutorSeat is null || OriginalExecutorSeat == seat);
+}
 public enum ActualDiscardRecoveryStage { SelectingReturn, ReturnPaid, SelectingClaim, ClaimPaid }
 public sealed record ProgramActualDiscardRecoveryReceipt(int InstructionIndex, long WindowFrameId, long BatchId,
     CardConversionSource Source, string GameplayHash, string StateId, ActualDiscardRecoveryPhaseKey Phase,
@@ -25,6 +32,9 @@ public sealed record ProgramActualDiscardRecoveryReceipt(int InstructionIndex, l
 public sealed record ActualDiscardRecoveryReturnedEvent(long ProgramFrameId, CardConversionSource Source,
     string GameplayHash, string StateId, ActualDiscardRecoveryPhaseKey Phase, long BatchId, int DiscardOwnerSeat,
     int CardId, long MovementSequence) : IGameEvent;
+public sealed record ActualDiscardRecoveryReturnRedirectedEvent(long ProgramFrameId, CardConversionSource Source,
+    string GameplayHash, string StateId, ActualDiscardRecoveryPhaseKey Phase, long BatchId, int DiscardOwnerSeat,
+    int CardId, long MovementSequence, CardLocation ActualTo) : IGameEvent;
 public sealed record ActualDiscardRecoveryClaimedEvent(long ProgramFrameId, long BatchId,
     IReadOnlyList<int> CardIds, long SequenceBefore, long SequenceAfter) : IGameEvent
 {
@@ -36,7 +46,15 @@ public sealed record ProgramCapturedEquipmentDrawReceipt(int InstructionIndex, s
     CardConversionSource Source, string GameplayHash, int TurnNumber, int RecipientSeat, int CardId,
     CardLocation OriginalFrom, EquipmentSlot Slot, int? ReplacedCardId, bool ReplacedGeneralWeapon,
     long SequenceBefore, long SequenceAfter, long EntryMovementSequence, CapturedEquipmentDrawStage Stage,
-    long DrawSequenceBefore = 0, long DrawSequenceAfter = 0, int ActualDrawCount = 0);
+    long DrawSequenceBefore = 0, long DrawSequenceAfter = 0, int ActualDrawCount = 0)
+{
+    internal EquipmentPlacementMovements? PlacementMovements { get; init; }
+
+    internal bool HasRecordedPlacement(IReadOnlyList<CardMovementRecord> journal) =>
+        PlacementMovements is { } moves && moves.Entry.Sequence == EntryMovementSequence &&
+        moves.Matches(CardId, OriginalFrom, CardLocation.Equipment(RecipientSeat), CardMoveReasons.EquipmentEnter,
+            ReplacedCardId, SequenceBefore, SequenceAfter, journal);
+}
 public sealed record CapturedEquipmentPlacedEvent(long ProgramFrameId, CardConversionSource Source,
     string GameplayHash, int RecipientSeat, int CardId, CardLocation OriginalFrom, EquipmentSlot Slot,
     int? ReplacedCardId, bool ReplacedGeneralWeapon, long SequenceBefore, long SequenceAfter,
@@ -69,7 +87,8 @@ internal sealed class PlaceCapturedEquipmentAndDrawDescriptor : ProgramOperation
 }
 internal sealed class RestoreActualDiscardBatchDescriptor : ProgramOperationDescriptorBase
 {
-    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase);
+    public override ProgramFactRequirements FactRequirements => new(
+        Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase | ProgramTrackedFact.NativeProgramDiscardSource);
 
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.RestoreActualDiscardBatch;
     public override ISkillProgramEffectHandler Handler { get; } = new ActualDiscardRecoveryHandler(SkillProgramEffectOp.RestoreActualDiscardBatch);

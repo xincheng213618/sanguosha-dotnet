@@ -9,18 +9,54 @@ internal sealed partial class CoreGameEngineTriggeredCardProgramsRuntime
 
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 916, SkillProgramEffectOp.UseDiscardedCardAsDelayedTrick)]
     private bool CanOfferDiscardedCardAsDelayedTrick(ProgramTriggerLegalityContext context) =>
-        context.WindowContext is { Window: SkillProgramTriggerWindow.DiscardPileReceived, MovementBatch: { } batch, MovementIndex: { } index } &&
-        (uint)index < (uint)batch.Movements.Count && IsCurrentDiscardEntry(batch.Movements[index]);
+        DiscardedDelayedTrickMaterial(context.OwnerSeat, context.WindowContext) is not null;
 
-    internal bool IsProgramDiscardedDelayedTrickTarget(int ownerSeat, CharacterState target, ProgramSkillWindowContext? context)
+    private Card? DiscardedDelayedTrickMaterial(int ownerSeat, ProgramSkillWindowContext? context,
+        ProgramSkillFrame? active = null)
     {
-        if (context is not { Window: SkillProgramTriggerWindow.DiscardPileReceived, MovementBatch: { } batch, MovementIndex: { } index } || index < 0 || index >= batch.Movements.Count || !_coreMatchParticipantsPlayersAccess._players[ownerSeat].IsAlive || !target.IsAlive || target.Seat == ownerSeat || target.JudgmentAreaAbolished || _coreActualTurnsOperations.HasJudgmentEffectiveCard(target, CardKind.SupplyShortage) || _coreCardUseModulesOperations.IsCardUseForbidden(ownerSeat, CardKind.SupplyShortage, CardActionType.Use) || _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(ownerSeat, target.Seat, CardKind.SupplyShortage))
-            return false;
+        if (context is not { Window: SkillProgramTriggerWindow.DiscardPileReceived, MovementBatch: { } batch,
+                MovementIndex: { } index } || context.OwnerSeat != ownerSeat || (uint)index >= (uint)batch.Movements.Count ||
+            _resolutionStackOperations._resolutionStack.OfType<CardsMovedTriggerWindowFrame>()
+                .LastOrDefault(window => window.Id == context.ParentFrameId) is not { } parent ||
+            !ReferenceEquals(parent.Batch, batch) || (uint)parent.CandidateIndex >= (uint)parent.Candidates.Count)
+            return null;
+
+        var candidate = parent.Candidates[parent.CandidateIndex];
+        if (candidate.OwnerSeat != ownerSeat || candidate.OccurrenceIndex != index ||
+            active is not null && (active.SkillId != candidate.SkillId || active.TriggerId != candidate.BindingId ||
+                active.SkillInstanceId != candidate.SkillInstanceId || active.GameplayHash != candidate.GameplayHash))
+            return null;
+
         var movement = batch.Movements[index];
-        if (_coreProgramDiscardOriginsOperations.GetProgramDiscardSource(movement)?.OwnerSeat != ownerSeat || !IsCurrentDiscardEntry(movement))
-            return false;
+        if (!IsCurrentDiscardEntry(movement) ||
+            _coreProgramDiscardOriginsOperations.GetProgramDiscardSource(movement) is not { OwnerSeat: { } sourceSeat } source ||
+            sourceSeat != ownerSeat)
+            return null;
+
+        var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
+        if (!ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.UseDiscardedCardAsDelayedTrick) ||
+            trigger.SourceZones.Count > 0 && !trigger.SourceZones.Contains(source.Zone))
+            return null;
+
         var card = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).Single(item => item.Id == movement.CardId);
-        return card.Suit is Suit.Spade or Suit.Club && ProgramCardSetFilter.Matches(card.Kind, card.Suit, [], [SkillProgramCardCategory.Basic], [], []) && !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(target, CardKind.SupplyShortage, card.Suit, CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[ownerSeat], card)));
+        return (trigger.Suits.Count == 0 || trigger.Suits.Contains(card.Suit)) &&
+            (trigger.CardCategories.Count == 0 || RuntimeSkills.RuntimeRules_Core_ProgramCardPayments.MatchesProgramCardCategory(card.Kind, trigger.CardCategories)) &&
+            (trigger.CardKinds.Count == 0 || ProgramCardKindMatch.Contains(trigger.CardKinds, card.Kind)) ? card : null;
+    }
+
+    internal bool IsProgramDiscardedDelayedTrickTarget(int ownerSeat, CharacterState target, ProgramSkillWindowContext? context) =>
+        DiscardedDelayedTrickMaterial(ownerSeat, context) is { } card &&
+        CanTargetWithDiscardedSupplyShortage(ownerSeat, target, card);
+
+    private bool CanTargetWithDiscardedSupplyShortage(int ownerSeat, CharacterState target, Card card)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
+        return owner.IsAlive && target.IsAlive && target.Seat != ownerSeat && !target.JudgmentAreaAbolished &&
+            !_coreActualTurnsOperations.HasJudgmentEffectiveCard(target, CardKind.SupplyShortage) &&
+            !_coreCardUseModulesOperations.IsCardUseForbidden(ownerSeat, CardKind.SupplyShortage, CardActionType.Use) &&
+            !_coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(ownerSeat, target.Seat, CardKind.SupplyShortage) &&
+            !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(target, CardKind.SupplyShortage, card.Suit,
+                CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(owner, card)));
     }
 
     internal SkillProgramStepOutcome UseTriggeredProgramVirtualSlash(ProgramSkillFrame frame, int targetSeat, string? resultBind = null)
@@ -66,17 +102,11 @@ internal sealed partial class CoreGameEngineTriggeredCardProgramsRuntime
     internal SkillProgramStepOutcome UseProgramDiscardedCardAsDelayedTrick(ProgramSkillFrame frame, int targetSeat, CardKind kind)
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-        if (kind != CardKind.SupplyShortage || active.WindowContext is not { Window: SkillProgramTriggerWindow.DiscardPileReceived, MovementBatch: { } batch, MovementIndex: { } index } || index < 0 || index >= batch.Movements.Count)
+        if (kind != CardKind.SupplyShortage || active.WindowContext is not { Window: SkillProgramTriggerWindow.DiscardPileReceived })
             throw new InvalidOperationException("A discarded-card conversion lost its frozen discard occurrence.");
-        var movement = batch.Movements[index];
-        if (_coreProgramDiscardOriginsOperations.GetProgramDiscardSource(movement)?.OwnerSeat != active.OwnerSeat || movement.To != CardLocation.DiscardPile || movement.From == movement.To)
-            throw new InvalidOperationException("A discarded-card conversion requires the owner's actual discarded card.");
-        if (!IsCurrentDiscardEntry(movement) || !_coreMatchParticipantsPlayersAccess._players[active.OwnerSeat].IsAlive)
-            return SkillProgramStepOutcome.Continue;
-        var card = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).Single(item => item.Id == movement.CardId);
-        if (CoreNativeCardClassificationsRuntime.IsRedSuit(card.Suit) || card.Suit == Suit.None || !ProgramCardSetFilter.Matches(card.Kind, card.Suit, [], [SkillProgramCardCategory.Basic], [], []))
-            throw new InvalidOperationException("The frozen discarded card is not a black basic card.");
-        if (!_coreTableSeatQueriesOperations.IsValidPlayerSeat(targetSeat) || !_coreMatchParticipantsPlayersAccess._players[targetSeat].IsAlive || targetSeat == active.OwnerSeat || _coreMatchParticipantsPlayersAccess._players[targetSeat].JudgmentAreaAbolished || _coreActualTurnsOperations.HasJudgmentEffectiveCard(_coreMatchParticipantsPlayersAccess._players[targetSeat], kind) || _coreCardUseModulesOperations.IsCardUseForbidden(active.OwnerSeat, kind, CardActionType.Use) || _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(active.OwnerSeat, targetSeat, kind) || _coreNativeDamagePoliciesOperations.IsCardTargetProhibited(_coreMatchParticipantsPlayersAccess._players[targetSeat], kind, card.Suit, CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[active.OwnerSeat], card))))
+        if (DiscardedDelayedTrickMaterial(active.OwnerSeat, active.WindowContext, active) is not { } card ||
+            !_coreTableSeatQueriesOperations.IsValidPlayerSeat(targetSeat) ||
+            !CanTargetWithDiscardedSupplyShortage(active.OwnerSeat, _coreMatchParticipantsPlayersAccess._players[targetSeat], card))
             return SkillProgramStepOutcome.Continue;
         var source = new CardConversionSource(active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.OwnerSeat, active.SkillInstanceId);
         var resolutionId = _coreNativeCardUseOperations.BeginCardUse(card, active.OwnerSeat, [targetSeat], kind, conversionSource: source);

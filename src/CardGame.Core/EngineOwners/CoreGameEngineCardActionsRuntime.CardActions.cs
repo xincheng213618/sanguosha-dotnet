@@ -217,6 +217,20 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
             return true;
         if ((continuation is null) != (completedResponseReturn is not null) && !_characterSimaYiMouOperations.IsMouSmPlayedWindow(action, window) && !_characterLuSuMouOperations.Value.IsMouLuSuPlayedWindow(action, window))
             throw new InvalidOperationException("A card trigger window needs exactly one return continuation.");
+
+        var targetsAdded = false;
+        if (window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
+            continuation is ProgramCardContinuation.Slash or ProgramCardContinuation.FinalizedTrick)
+        {
+            var updated = _coreFinalizedCardTargetsOperations.ApplyFinalizedUseAdditions(action);
+            targetsAdded = updated != action;
+            if (targetsAdded)
+            {
+                action = updated;
+                opponents = updated.TargetSeats;
+            }
+        }
+
         _modeRuntimeOperations._modeRuntime.OnCardAction(action, window);
         if (window == SkillProgramTriggerWindow.CardUseCommitted && _characterLiuZanMobileOperations.TracksAlternateActualUseColor)
             _characterLiuZanMobileOperations.RecordAlternateActualUseColor(action);
@@ -262,7 +276,10 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
             candidates.Add(new(issued.OwnerSeat, -1, issued.SkillId, issued.BindingId, issued.GameplayHash, issued.SkillInstanceId, issued.Priority, _characterCaoChunOlOperations.CaoChunDebtContext(debt, 0)));
         candidates = candidates.OrderByDescending(candidate => candidate.Priority).ThenBy(candidate => _coreTableOrderOperations.RelativeTableOrder(_coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat, candidate.OwnerSeat)).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal).ThenBy(candidate => candidate.SkillInstanceId, StringComparer.Ordinal).ThenBy(candidate => candidate.TriggerId, StringComparer.Ordinal).ToList();
         _coreActorHandLimitTargetProgramsOperations.RecordActorHandLimitTargetAnnouncements(action, window);
-        if (candidates.Count == 0 && !_characterHuaTuoAnniversaryGodOperations.HasConvertedSkillInvocations(action, window))
+        var nativeTriggerOrders = action.Type == CardActionType.Use
+            ? _programPipelineHooksOperations._programPipelineHooks.CollectNativeCardWindowTriggers(window, action) : [];
+        if (!targetsAdded && candidates.Count == 0 && nativeTriggerOrders.Length == 0 &&
+            !_characterHuaTuoAnniversaryGodOperations.HasConvertedSkillInvocations(action, window))
             return false;
         _coreProgramFactionActionRewardOperations.RecordFactionRewardOffers(action, candidates);
         var frameId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
@@ -270,6 +287,8 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
         var frame = new ProgramCardTriggerWindowFrame(frameId, _resolutionStackOperations._resolutionStack[^1].Id, action, continuation, Array.AsReadOnly(candidates.ToArray()), TrickContinuation: trickContinuation, SimpleContinuation: simpleContinuation, CompletedResponseReturn: completedResponseReturn, AttackOwnerFrameId: attack?.ResolutionId)
         {
             CaoChunDebtBeforeEffects = caoChunDebtOnly ? true : null,
+            NativeCardUseCompletedTriggerOrders = window == SkillProgramTriggerWindow.CardUseCompleted && nativeTriggerOrders.Length > 0 ? nativeTriggerOrders : null,
+            NativeCardTargetsFinalizedTriggerOrders = window == SkillProgramTriggerWindow.CardUseTargetsFinalized && nativeTriggerOrders.Length > 0 ? nativeTriggerOrders : null,
             MouLuSuAnniversaryPlayed = _characterLuSuMouOperations.Value.MouLuSuPlayedWindowReturn(action, window),
             MouSimaYiPlayed = _characterSimaYiMouOperations.MouSmPlayedWindowReturn(action, window)
         };
@@ -485,6 +504,29 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
         frame = _characterYuanShaoMouMobileOperations.Value.AppendMouYuanShaoTargets(frame);
         frame = _characterPangTongMouMobileOperations.Value.AppendMouPtLateTargets(frame);
         frame = _coreFirstSlashDuelLegacyWindowsOperations.DeferFirstSlashDuelCandidates(frame);
+        var window = GetCardActionWindow(frame);
+        var finalized = window == SkillProgramTriggerWindow.CardUseTargetsFinalized;
+        var index = finalized ? frame.NativeCardTargetsFinalizedTriggerIndex : frame.NativeCardUseCompletedTriggerIndex;
+        if ((finalized ? frame.NativeCardTargetsFinalizedTriggerOrders : frame.NativeCardUseCompletedTriggerOrders) is { } orders)
+        {
+            if (!finalized && window != SkillProgramTriggerWindow.CardUseCompleted || frame.Action.Type != CardActionType.Use ||
+                (uint)index > (uint)orders.Count)
+                throw new InvalidOperationException("Native card window triggers require their original native use and cursor.");
+
+            var hooks = _programPipelineHooksOperations._programPipelineHooks;
+            while (index < orders.Count)
+            {
+                var open = hooks.FindNativeCardWindowOpening(window, orders[index], frame.Action);
+                index++;
+                frame = finalized ? frame with { NativeCardTargetsFinalizedTriggerIndex = index }
+                    : frame with { NativeCardUseCompletedTriggerIndex = index };
+                _coreRuntimeOperations.ReplaceRuntimeTop(frame);
+                if (open is null)
+                    continue;
+                open(frame);
+                return new(ProgramTriggerWindowFlow.Yield, frame);
+            }
+        }
         return new(ProgramTriggerWindowFlow.Ready, frame);
     }
 

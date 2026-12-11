@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-paiyi": {
+      "name": "排异",
+      "description": "出牌阶段，以下两项各限一次。移去一张“权”，然后令一名角色摸X张牌，或对至多X名角色各造成1点伤害。X为移去后剩余的“权”数，最少为1。",
+      "activationLabels": {
+        "draw-authority": "排异 · 摸牌",
+        "damage-authority": "排异 · 伤害"
+      }
+    }
+  }
+}

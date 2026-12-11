@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ma-su",
+  "skills": [
+    {
+      "registrationOrder": 921010,
+      "programBundle": "card-jie-ma-su",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-sanyao",
+        "name": "散谣",
+        "description": "出牌阶段限一次。你可以弃置任意张牌，选择等量名当前体力值并列全场最高的其他角色，对他们各造成1点伤害。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 921011,
+      "pools": { "current": 921011 },
+      "definition": {
+        "id": "card:jie-ma-su",
+        "name": "界马谡",
+        "portraitKey": "card-jie-ma-su",
+        "skillId": "card:jie-sanyao",
+        "additionalSkillIds": ["classic:zhiman"],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:ma-su",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -3,12 +3,25 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
 {
-    internal void GrantProgramDirectedTurnCardPolicy(ProgramSkillFrame frame, ProgramParticipantReference actorReference, ProgramParticipantReference targetReference, IReadOnlyList<CardKind> cardKinds, DirectedTurnCardPolicyEffect effects, DirectedCardPolicyOptions? options = null) =>
+    internal void GrantProgramDirectedTurnCardPolicy(ProgramSkillFrame frame, ProgramParticipantReference actorReference, ProgramParticipantReference targetReference, IReadOnlyList<CardKind> cardKinds, DirectedTurnCardPolicyEffect effects, DirectedCardPolicyOptions? options = null)
+    {
+        CardColor? armorColor = null;
+        if (options?.ArmorColorSourceBind is { } bind)
+        {
+            var payment = ProgramBoundCardRuntime.GetProgramCardSet(frame, bind);
+            if (payment.CardIds.Count != 1 || payment.SourceLocations.Count != 1 || payment.FrozenRevealedSuit is not { } suit)
+                throw new InvalidOperationException("An armor color requires its original frozen discard payment.");
+            if (CoreGameEnginePublicPileColorsRuntime.SuitColor(suit) is not { } isRed)
+                return;
+            armorColor = isRed ? CardColor.Red : CardColor.Black;
+        }
         GrantDirectedCardPolicy(frame, _coreProgramCardPaymentsOperations.ResolveProgramParticipant(frame, actorReference),
-            _coreProgramCardPaymentsOperations.ResolveProgramParticipant(frame, targetReference), cardKinds, effects, options);
+            _coreProgramCardPaymentsOperations.ResolveProgramParticipant(frame, targetReference), cardKinds, effects, options, armorColor: armorColor);
+    }
 
     internal void GrantDirectedCardPolicy(ProgramSkillFrame frame, int actorSeat, int targetSeat,
-        IReadOnlyList<CardKind> cardKinds, DirectedTurnCardPolicyEffect effects, DirectedCardPolicyOptions? options = null, int issuanceSlot = 0)
+        IReadOnlyList<CardKind> cardKinds, DirectedTurnCardPolicyEffect effects, DirectedCardPolicyOptions? options = null, int issuanceSlot = 0,
+        CardColor? armorColor = null)
     {
         _coreCardUseModulesOperations.ValidateProgramTurnEffectGrant(frame);
         if (actorSeat < 0 || actorSeat >= _coreMatchParticipantsPlayersAccess._players.Count ||
@@ -19,6 +32,9 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
         if (effects.HasFlag(DirectedTurnCardPolicyEffect.BypassUseLimit) && cardKinds.Count > 0)
             throw new InvalidOperationException("An all-use quota allowance requires all card kinds.");
         options ??= new();
+        if ((options.ArmorColorSourceBind is null) != (armorColor is null) || armorColor is { } color &&
+            (!Enum.IsDefined(color) || effects != DirectedTurnCardPolicyEffect.IgnoreArmor || options.CaptureOnUse))
+            throw new InvalidOperationException("A frozen armor color requires live ignoreArmor as the only policy effect.");
         if (effects.HasFlag(DirectedTurnCardPolicyEffect.InAttackRange) &&
             (effects != DirectedTurnCardPolicyEffect.InAttackRange || cardKinds.Count > 0 || options.CaptureOnUse) ||
             options.While is not null && effects != DirectedTurnCardPolicyEffect.InAttackRange)
@@ -30,7 +46,7 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
         if (existing is not null)
         {
             if (existing.Source != source || existing.ActorSeat != actorSeat || existing.TargetSeat != targetSeat || !existing.CardKinds.SequenceEqual(normalizedKinds) || existing.Effects != effects ||
-                existing.RequiresEffectiveSource != options.RequiresEffectiveSource || existing.CaptureOnUse != options.CaptureOnUse ||
+                existing.RequiresEffectiveSource != options.RequiresEffectiveSource || existing.CaptureOnUse != options.CaptureOnUse || existing.ArmorColor != armorColor ||
                 (existing.While is null ? options.While is not null : options.While is null || !existing.While.StructurallyEquals(options.While)))
                 throw new InvalidOperationException("A directed-policy grant key changed its meaning.");
             return;
@@ -40,7 +56,7 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
             new(frame.OwnerSeat, targetSeat, IssuedTurnNumber: _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber))
             ?? throw new InvalidOperationException("A directed policy requires a valid boundary lifetime.");
         var policy = new DirectedTurnCardPolicy(++_coreDirectedTurnCardPoliciesDirectedTurnCardPoliciesDirectedTurnCardPolicySequenceAccess._directedTurnCardPolicySequence, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, effectIndex, source, actorSeat, targetSeat, Array.AsReadOnly(normalizedKinds), effects)
-        { IssuanceSlot = issuanceSlot, Until = lifetime.Until, RequiresEffectiveSource = options.RequiresEffectiveSource, CaptureOnUse = options.CaptureOnUse, While = options.While };
+        { IssuanceSlot = issuanceSlot, Until = lifetime.Until, RequiresEffectiveSource = options.RequiresEffectiveSource, CaptureOnUse = options.CaptureOnUse, While = options.While, ArmorColor = armorColor };
         _coreDirectedTurnCardPoliciesDirectedTurnCardPoliciesDirectedTurnCardPolicySequenceAccess._directedTurnCardPolicies.Add(policy);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new DirectedTurnCardPolicyGrantedEvent(policy));
     }
@@ -61,10 +77,23 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
     {
         var flags = DirectedTurnCardPolicyEffect.None;
         foreach (var item in DirectedPoliciesForUse(actorSeat, cardUseFrameId))
-            if (item.TargetSeat == targetSeat && (item.CardKinds.Count == 0 || ProgramCardKindMatch.Contains(item.CardKinds, cardKind)))
+            if (item.TargetSeat == targetSeat && (item.CardKinds.Count == 0 || ProgramCardKindMatch.Contains(item.CardKinds, cardKind)) &&
+                (item.ArmorColor is not { } color || effect == DirectedTurnCardPolicyEffect.IgnoreArmor && CoversEquippedArmor(targetSeat, color)))
                 flags |= item.Effects;
         return flags.HasFlag(effect) && (effect == DirectedTurnCardPolicyEffect.ForbidTarget ||
             !flags.HasFlag(DirectedTurnCardPolicyEffect.ForbidTarget));
+    }
+
+    private bool CoversEquippedArmor(int targetSeat, CardColor color)
+    {
+        if (_pipelineHooks.ProgramVirtualEquipment(targetSeat, EquipmentSlot.Armor) is not null)
+            return false;
+        var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
+        var location = CardLocation.Equipment(targetSeat);
+        var armor = _fieldEquipment.GetEquipmentWithPrintedEffects(target)
+            .Where(card => _fieldEquipment.FieldEquipmentSlot(card) == EquipmentSlot.Armor).ToArray();
+        return armor.Length > 0 && armor.All(card =>
+            CoreGameEnginePublicPileColorsRuntime.SuitColor(_appearance.EffectiveSuit(target, card, location)) == (color == CardColor.Red));
     }
 
     internal IEnumerable<DirectedTurnCardPolicy> DirectedPoliciesForUse(int actorSeat, long? cardUseFrameId = null)

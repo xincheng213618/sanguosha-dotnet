@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-zhang",
+  "skills": [
+    {
+      "registrationOrder": 924105,
+      "programBundle": "card-anniversary-jie-cao-zhang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jiangchi",
+        "name": "将驰",
+        "description": "出牌阶段开始时，你可以选择一项：摸两张牌，本阶段不能使用或打出【杀】；摸一张牌；弃置一张牌，本阶段使用【杀】无距离限制且可以多使用一张。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924106,
+      "pools": { "current": 924106 },
+      "definition": {
+        "id": "card:anniversary-jie-cao-zhang",
+        "name": "界曹彰·一将成名",
+        "portraitKey": "boundary-cao-zhang-mobile",
+        "skillId": "card:anniversary-jie-jiangchi",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:cao-zhang",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

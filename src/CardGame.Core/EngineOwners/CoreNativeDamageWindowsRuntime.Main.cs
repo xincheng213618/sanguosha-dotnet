@@ -27,7 +27,9 @@ internal sealed partial class CoreNativeDamageWindowsRuntime
             throw new InvalidOperationException("The engine cannot resolve two damage trigger windows at once.");
         }
 
-        var frozenCandidates = Array.AsReadOnly(candidates.ToArray());
+        var frozenCandidates = Array.AsReadOnly(window == SkillProgramTriggerWindow.AfterDamageApplied
+            ? PackAfterDamageChoiceGroups(candidates)
+            : candidates.ToArray());
         var frameId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
         var issuedInvocations = frozenCandidates.Where(candidate => candidate.RetainsIssuedInvocation)
             .Select(candidate => new ProgramInvocationAuthorization(frameId, damageFrameId, window, candidate.ToProgramCandidate()))
@@ -56,9 +58,15 @@ internal sealed partial class CoreNativeDamageWindowsRuntime
         }
 
         var candidate = window.Candidates[window.CandidateIndex];
-        if (candidate.ToProgramCandidate()is { } programCandidate)
+        if (candidate.ToProgramCandidate() is { } programCandidate)
         {
             var programContext = _coreProgramLifecycleOperations.CreateAfterDamageProgramContext(window, programCandidate);
+            if (window.TriggerWindow == SkillProgramTriggerWindow.AfterDamageApplied && candidate.IsOptional &&
+                AfterDamageChoiceGroupKey(programCandidate) is { } group)
+            {
+                ExposeAfterDamageChoiceGroup(window, programCandidate, programContext, group);
+                return;
+            }
             if (!_coreProgramLifecycleOperations.CanRunProgramTrigger(programCandidate, programContext))
             {
                 AdvanceDamageTriggerCandidate(window);
@@ -78,7 +86,15 @@ internal sealed partial class CoreNativeDamageWindowsRuntime
         throw new InvalidOperationException("A damage trigger candidate has no configured program.");
     }
 
-    internal void AdvanceDamageTriggerCandidate(DamageTriggerWindowFrame window) => _coreDamageAdjacencyServicesOperations.Value.DamageAdjacency.AdvanceDamageTriggerCandidate(window);
+    internal void AdvanceDamageTriggerCandidate(DamageTriggerWindowFrame window)
+    {
+        var nextIndex = window.CandidateIndex + 1;
+        if (window.TriggerWindow == SkillProgramTriggerWindow.AfterDamageApplied &&
+            window.Candidates[window.CandidateIndex] is { IsOptional: true } candidate &&
+            AfterDamageChoiceGroupKey(candidate.ToProgramCandidate()) is { } group)
+            nextIndex = window.CandidateIndex + ReadAfterDamageChoiceGroup(window, group).Length;
+        _coreDamageAdjacencyServicesOperations.Value.DamageAdjacency.AdvanceDamageTriggerCandidate(window, nextIndex);
+    }
     internal void CompleteDamageTriggerWindow(DamageTriggerWindowFrame window) => _coreDamageAdjacencyServicesOperations.Value.DamageAdjacency.CompleteDamageTriggerWindow(window);
     internal IReadOnlyList<DamageTriggerCandidate> CollectDamageTriggerCandidates(GameEngine.IDamageAttempt attack, SkillProgramTriggerWindow window)
     {

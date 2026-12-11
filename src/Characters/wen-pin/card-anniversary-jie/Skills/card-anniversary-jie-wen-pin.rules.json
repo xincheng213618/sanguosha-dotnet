@@ -1,0 +1,24 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-zhenwei",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "protect-other-sole-target",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "observer",
+          "optional": true,
+          "effects": [
+            {
+              "op": "protectOtherSoleCardTarget",
+              "target": "owner",
+              "allowEqualHp": true,
+              "requireDistinctActorAndTarget": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

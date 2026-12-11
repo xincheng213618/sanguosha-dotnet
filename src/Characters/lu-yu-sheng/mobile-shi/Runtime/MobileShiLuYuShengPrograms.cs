@@ -49,6 +49,7 @@ internal static class MobileShiLuYuShengComposition
 {
     internal const string RunweiSkill = "mobile:shi-runwei";
     internal const string ShuanghuaiSkill = "mobile:shi-shuanghuai";
+    internal const string OverseasShuanghuaiSkill = "card:overseas-shi-shuanghuai";
     internal const string RunweiActivation = "reveal-grant";
     internal const string RunweiLossDebtTrigger = "loss-debt";
     internal const string RunweiPhaseEndTrigger = "phase-end-return";
@@ -59,6 +60,8 @@ internal static class MobileShiLuYuShengComposition
     internal const string RunweiPhaseEndMoveReason = "skill-program.mobile:shi-runwei.phase-end";
     internal const string ShuanghuaiPeachMoveReason = "skill-program.mobile:shi-shuanghuai.peach";
     internal const string ShuanghuaiDrawMoveReason = "skill-program.mobile:shi-shuanghuai.draw";
+
+    internal static bool IsShuanghuai(string skillId) => skillId is ShuanghuaiSkill or OverseasShuanghuaiSkill;
 
     [ProgramCatalogValidation(67400)]
     internal static void ValidateProgram(string path, SkillProgram program)
@@ -84,7 +87,7 @@ internal static class MobileShiLuYuShengComposition
                 throw new InvalidOperationException(path + ": Runwei requires exactly its reveal-grant activation plus the loss-debt and phase-end locked triggers.");
             return;
         }
-        if (program.Id != ShuanghuaiSkill) return;
+        if (!IsShuanghuai(program.Id)) return;
         if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
             program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
             program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Activations.Count != 0 ||

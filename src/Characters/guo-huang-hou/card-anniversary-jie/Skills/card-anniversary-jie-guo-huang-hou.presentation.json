@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-jiaozhao": {
+      "name": "矫诏",
+      "description": "出牌阶段限一次，你可以展示一张手牌，并由一名距离最近的其他角色声明基本牌或普通锦囊牌名。本回合你可以将原展示牌当声明的牌使用；起初不能指定自己。"
+    },
+    "card:anniversary-jie-danxin": {
+      "name": "殚心",
+      "description": "受到伤害后，你可以摸一张牌并依次修改【矫诏】。第一次改为你亲自声明；第二次允许指定自己，且出牌阶段改为基本牌和普通锦囊各限声明一次。",
+      "triggerChoices": { "after-receiving-damage": "摸一张牌，并在有剩余修改时修改【矫诏】" }
+    }
+  }
+}

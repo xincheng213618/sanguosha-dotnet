@@ -8,6 +8,8 @@ internal sealed partial class CoreGameEngineProgramSelectionSourcesRuntime
     IReadOnlyList<Card> IProgramSelectionSourceQuery.Equipment(int seat) => Array.AsReadOnly(_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[seat]).Select(ProgramSelectionProjection.Freeze).ToArray());
     CardLocation IProgramSelectionSourceQuery.Location(int cardId) => _cardZonesOperations._cardZones.GetLocation(cardId);
     bool IProgramSelectionSourceQuery.IsHandRestricted(int seat, Card card) => _coreCardUseModulesOperations.IsTurnHandCardRestricted(_coreMatchParticipantsPlayersAccess._players[seat], card);
+    bool IProgramSelectionSourceQuery.IsHandGroupRestricted(int seat, IReadOnlyList<Card> cards) =>
+        _coreCardUseModulesOperations.IsTurnHandCardGroupRestricted(_coreMatchParticipantsPlayersAccess._players[seat], cards);
     bool IProgramSelectionSourceQuery.HasCardIdentity(int seat, Card card) => _coreCardConversionsOperations.HasProgramCardIdentity(_coreMatchParticipantsPlayersAccess._players[seat], card);
     bool IProgramSelectionSourceQuery.IsUseForbidden(int seat, CardKind kind) => _coreCardUseModulesOperations.IsCardUseForbidden(seat, kind, CardActionType.Use);
     bool IProgramSelectionSourceQuery.IsPhysicalUseForbidden(int seat, int cardId) => _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(seat, [cardId]);

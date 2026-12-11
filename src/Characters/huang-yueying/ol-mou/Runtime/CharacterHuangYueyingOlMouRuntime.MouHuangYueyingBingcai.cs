@@ -8,7 +8,7 @@ internal sealed partial class CharacterHuangYueyingOlMouRuntime
     internal const string MouLixianSkill = "mou-ol:lixian", MouBingcaiSkill = "mou-ol:bingcai";
     internal static CardConversionSource MouHuangYueyingSource(ProgramSkillFrame f) => RuntimeSkills.RuntimeRules_huang_yueying_ol_mou_MouHuangYueyingBingcai.MouHuangYueyingSource(f);
     internal static bool IsMouHuangYueyingDamageCardKind(CardKind kind) => RuntimeSkills.RuntimeRules_huang_yueying_ol_mou_MouHuangYueyingBingcai.IsMouHuangYueyingDamageCardKind(kind);
-    internal CardKind MouHuangYueyingOwnedKind(CharacterState owner, Card card) => _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind;
+    internal CardKind MouHuangYueyingOwnedKind(CharacterState owner, Card card) => _coreActionQueriesOperations.GetContinuousCardIdentityMatches(owner, card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind;
     SkillProgramStepOutcome IMouHuangYueyingHost.ResolveMouHuangYueyingLixian(ProgramSkillFrame frame) => BeginMouLixian(frame);
     SkillProgramStepOutcome IMouHuangYueyingHost.ResolveMouHuangYueyingBingcai(ProgramSkillFrame frame) => BeginMouBingcai(frame);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 28961)]

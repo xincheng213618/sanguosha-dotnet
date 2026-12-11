@@ -17,6 +17,11 @@ Required when changing these mechanisms or their consumers. See the
 
 - Remaining source migrations include projected lord skills, private skill libraries and Guandu's printed-grant qualification. Guandu retains the printed grant and evaluates the recipient's current effective faction as a separate condition. Awakening and limited skills still include source-specific eligibility and once-only tracking. Reuse shared skill mutations for their effects and preserve their distinct consumption boundaries.
 
+- In the before-damage window, an owner `chooseOption` with `"rememberFor": { "kind": "eventTarget" }` excludes the last accepted option for the original damage recipient. The record belongs to the owner, exact skill instance, trigger, result binding and recipient. The initial offer and answer validation read the same record. Declining the trigger leaves it intact. Turn and round advancement retain it. Replacing an encounter participant clears both sides of that seat's records, and an explicit skill reset clears the owner's records for that skill. Ordinary command replay reconstructs the private state.
+
+- An activation completion hook can open a native follow-up after the original program’s instructions and movement children finish. A one-shot borrowed activation uses the issued actor and target to run the authorized prefix of that same program. The original and child frames keep the exact shared authorization. The child pays no ordinary activation quota and returns to its original frame after its native effects settle.
+- A trigger completion hook can open a native follow-up after a triggered program’s instructions and children finish. Keep any settlement receipt on the originating trigger frame. When the hook opens a child, the child returns to that frame before the trigger finishes.
+
 ## Applied state lifetimes
 
 - Applied states outlive their caster and original skill. After application, evaluate the recipient's declared conditions, lifetime and removal rules; do not revoke a state merely because its caster died or lost the skill. Source qualification controls new applications and future windows; it does not requalify an already applied state. Read HP through the existing match health query, including its mode conversions and selected health receipts.
@@ -30,6 +35,8 @@ Required when changing these mechanisms or their consumers. See the
 ## Physical marks and hand limits
 
 - Permanent physical card marks use `CardEntityMarkRuntime`, `markInitialHand` / `markCards`, and the shared `cardMarkCount` read; keep mark identity independent of holder, zone, source skill and presentation label. Holder-dependent benefits remain separate rules. Printed Lord qualification belongs to the actual grant as typed setup/program source data and uses the single `PrintedLordSkillQualifications` matcher.
+
+- The damage-derived hand limit uses actual applied damage from its original Play phase and contributes the latest assignment through the same turn. Recovery declared on that operation reads the paid native Draw result and retains its original actual phase token, including when a Play-ending insertion interrupts the phase. Each qualifying recovery returns through its own `ActualPhaseEndFrame` item and its issued invocation survives source loss while the owner remains alive.
 
 ### Hand-limit exemptions
 

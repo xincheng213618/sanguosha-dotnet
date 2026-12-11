@@ -8,6 +8,9 @@ internal static class FixtureRuntimeAccess
 {
     internal static Type Engine { get; } = new EngineType();
     internal static string OriginalName(MethodInfo method) => method is RoutedMethod routed ? routed.OriginalName : method.Name;
+    internal static void ExhaustEventSequence(GameEngine game) =>
+        Engine.GetField("_eventSequence", All)!.SetValue(game, long.MaxValue);
+
     private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
     private sealed record Route(string Name, string Kind, string Owner, string Target, string Proxy, string Entry, string Composition, string Signature, bool Static);
     private static readonly Route[] Routes = [
@@ -27,6 +30,7 @@ new Route("_currentSeat", "field", "CardGame.Core.EngineStates.CoreActualTurnPro
 new Route("_deferredHandAlignments", "field", "CardGame.Core.EngineStates.CoreGameEngineDeferredHandAlignmentsState", "_deferredHandAlignments", "", "", "_deferredHandAlignments2", "F:CardGame.Core.GameEngine._deferredHandAlignments", false),
 new Route("_deferredPublicPileDeposits", "field", "CardGame.Core.EngineStates.CoreGameEngineDeferredCardsState", "_deferredPublicPileDeposits", "", "", "_deferredCards", "F:CardGame.Core.GameEngine._deferredPublicPileDeposits", false),
 new Route("_directedTurnCardPolicies", "field", "CardGame.Core.EngineStates.CoreDirectedTurnCardPoliciesState", "_directedTurnCardPolicies", "", "", "_directedTurnCardPolicies2", "F:CardGame.Core.GameEngine._directedTurnCardPolicies", false),
+new Route("_eventSequence", "field", "CardGame.Core.EngineStates.CoreCommandJournalStorageState", "_eventSequence", "", "", "_commandJournalStorage", "F:CardGame.Core.GameEngine._eventSequence", false),
 new Route("_events", "field", "CardGame.Core.EngineStates.CoreCommandJournalStorageState", "_events", "", "", "_commandJournalStorage", "F:CardGame.Core.GameEngine._events", false),
 new Route("_generalPool", "field", "CardGame.Core.EngineStates.CoreMatchDefinitionState", "_generalPool", "", "", "_matchDefinition", "F:CardGame.Core.GameEngine._generalPool", false),
 new Route("_generatedPhysicalCardIds", "field", "CardGame.Core.EngineStates.CoreGameEngineAdvancedWeaponsState", "_generatedPhysicalCardIds", "", "", "_advancedWeapons", "F:CardGame.Core.GameEngine._generatedPhysicalCardIds", false),

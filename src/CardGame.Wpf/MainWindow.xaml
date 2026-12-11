@@ -1711,7 +1711,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <ListBox x:Name="TeamChoices" ItemsSource="{Binding StartingTeams}" SelectedItem="{Binding SelectedStartingTeam}" ItemContainerStyle="{StaticResource SetupChoiceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding IsTeamModeSelection, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="选择你的队伍" PreviewMouseLeftButtonDown="RequiredSetupChoice_PreviewMouseLeftButtonDown" PreviewKeyDown="RequiredSetupChoice_PreviewKeyDown">
+                        <ListBox x:Name="TeamChoices" ItemsSource="{Binding StartingTeams}" SelectedItem="{Binding SelectedStartingTeam}" ItemContainerStyle="{StaticResource SetupChoiceItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="{Binding ShowStartingTeamChoices, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="选择你的队伍" PreviewMouseLeftButtonDown="RequiredSetupChoice_PreviewMouseLeftButtonDown" PreviewKeyDown="RequiredSetupChoice_PreviewKeyDown">
                             <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -1722,7 +1722,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <ListBox x:Name="GuanduRoleChoices" ItemsSource="{Binding GuanduRoles}" SelectedItem="{Binding SelectedGuanduRole}" ItemContainerStyle="{StaticResource SetupChoiceItem}" Visibility="{Binding IsGuanduActivityModeSelection, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="官渡主帅或部将">
+                        <ListBox x:Name="GuanduRoleChoices" ItemsSource="{Binding GuanduRoles}" SelectedItem="{Binding SelectedGuanduRole}" ItemContainerStyle="{StaticResource SetupChoiceItem}" Visibility="{Binding ShowGuanduRoleChoices, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="官渡主帅或部将">
                             <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                             <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6,5"><TextBlock Text="{Binding Name}" FontFamily="KaiTi" FontSize="22" Foreground="#E6C58C" /><TextBlock Text="{Binding Description}" Foreground="#C5B69C" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" /></StackPanel></DataTemplate></ListBox.ItemTemplate>
                         </ListBox>

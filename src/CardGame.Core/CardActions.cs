@@ -144,8 +144,30 @@ public sealed partial record ProgramCardTriggerWindowFrame(
     : ResolutionFrame(Id, ResolutionFrameKind.ProgramCardTriggerWindow, ResolutionFrameStep.ResolvingEffect)
 {
     private readonly IReadOnlyList<ProgramCardTriggerUsage> _eventUsages = [];
+    private readonly IReadOnlyList<int>? _nativeCardUseCompletedTriggerOrders;
+    private readonly IReadOnlyList<int>? _nativeCardTargetsFinalizedTriggerOrders;
     public IReadOnlyList<ProgramCardTriggerUsage> EventUsages
     { get => _eventUsages; init => _eventUsages = Array.AsReadOnly(value.ToArray()); }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? NativeCardUseCompletedTriggerOrders
+    {
+        get => _nativeCardUseCompletedTriggerOrders;
+        init => _nativeCardUseCompletedTriggerOrders = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int NativeCardUseCompletedTriggerIndex { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? NativeCardTargetsFinalizedTriggerOrders
+    {
+        get => _nativeCardTargetsFinalizedTriggerOrders;
+        init => _nativeCardTargetsFinalizedTriggerOrders = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int NativeCardTargetsFinalizedTriggerIndex { get; init; }
 }
 
 public sealed record ProgramCardTriggerResolvedEvent(

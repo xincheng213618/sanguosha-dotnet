@@ -46,7 +46,11 @@ internal abstract class ParticipantReserveDescriptor : ProgramOperationDescripto
         effect.Op == SkillProgramEffectOp.DamageParticipants && effect.Target == SkillProgramEffectTarget.SelectedTargets
             ? [new ReadTargetSet(0)] : effect.TargetKind is null ? WithSelectedTarget(effect) : [];
 }
-internal sealed class DamageParticipantsDescriptor : ParticipantReserveDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.DamageParticipants;
+internal sealed class DamageParticipantsDescriptor : ParticipantReserveDescriptor
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.DamageParticipants;
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Damage,
+        static (effect, context) => context.PriceUniformSelectedDamage(effect));
     public override bool AllowsDeadTarget(in ProgramEffectContinuationContext context) => true;
 }
 internal sealed class LoseHpParticipantsDescriptor : ParticipantReserveDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.LoseHpParticipants;

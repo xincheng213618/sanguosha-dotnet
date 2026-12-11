@@ -92,8 +92,8 @@ internal sealed partial class CoreGameEngineRevealRecastProgramsRuntime
         var target = _coreMatchParticipantsPlayersAccess._players[frame.SelectedTargetSeats.Single()];
         var ownerCard = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Single(card => card.Id == frame.SelectedCardIds.Single());
         var targetCard = _corePhysicalOwnedCardQueriesOperations.GetHand(target).Single(card => card.Id == canonical.Cards.Single());
-        var ownerKind = _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, ownerCard).FirstOrDefault()?.Identity.OutputKind ?? ownerCard.Kind;
-        var targetKind = _coreActionQueriesOperations.GetProgramCardIdentityMatches(target, targetCard).FirstOrDefault()?.Identity.OutputKind ?? targetCard.Kind;
+        var ownerKind = _coreActionQueriesOperations.GetContinuousCardIdentityMatches(owner, ownerCard).FirstOrDefault()?.Identity.OutputKind ?? ownerCard.Kind;
+        var targetKind = _coreActionQueriesOperations.GetContinuousCardIdentityMatches(target, targetCard).FirstOrDefault()?.Identity.OutputKind ?? targetCard.Kind;
         var outcome = CoreNativeCardClassificationsRuntime.IsSlashCard(ownerKind) && targetKind != CardKind.Dodge ? "damage" : !CoreNativeCardClassificationsRuntime.IsSlashCard(ownerKind) && targetKind == CardKind.Dodge ? "obtain" : "none";
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramCardsRevealedEvent(frame.Id, frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), owner.Seat, effect.ResultBind!, [_coreSnapshotValueProjectionOperations.ToSnapshot(ownerCard), _coreSnapshotValueProjectionOperations.ToSnapshot(targetCard)]));

@@ -58,11 +58,13 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
         if (!Tracks || turn.TurnNumber < 1 || facts.Winner != Winner.None || !participants.IsAlive(actor)) return;
         var instruction = 0;
         if (nativeFrameId is null && schedules.Current is { } schedule &&
-            (kind == ActualDiscardRecoveryPhaseKind.Draw && schedule.Phase == TurnPhase.Draw ||
-             kind == ActualDiscardRecoveryPhaseKind.Play && schedule.Phase == TurnPhase.Play))
+            (schedule.EndingReturn is { } ending ? ending.PhaseKind == kind :
+                kind == ActualDiscardRecoveryPhaseKind.Draw && schedule.Phase == TurnPhase.Draw ||
+                kind == ActualDiscardRecoveryPhaseKind.Play && schedule.Phase == TurnPhase.Play))
         {
             nativeFrameId = schedule.Frame.Id;
             instruction = schedule.Frame.InstructionIndex;
+            isExtra |= schedule.IsPartOfEndingPhaseInsertion;
         }
         var skipped = new ActualPhaseSkippedEvent(turn.TurnNumber, turn.TurnOwnerSeat, actor, kind,
             nativeFrameId, instruction, isExtra);
@@ -83,9 +85,13 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
     public void Restore(ProgramPhaseSchedule schedule)
     {
         if (!Tracks || schedule.DiscardRecoveryReturnPhase is not { } key) return;
-        if (key.Kind != ActualDiscardRecoveryPhaseKind.Preparation ||
+        var returnKind = schedule.EndingReturn is not null ? ActualDiscardRecoveryPhaseKind.Ending :
+            schedule.ParentFrame?.Window == SkillProgramTriggerWindow.PlayEnding ? ActualDiscardRecoveryPhaseKind.Play :
+            ActualDiscardRecoveryPhaseKind.Preparation;
+        var returnOwner = schedule.EndingReturn?.Parent.OwnerSeat ?? schedule.ParentFrame?.OwnerSeat;
+        if (key.Kind != returnKind ||
             key.TurnNumber != turn.TurnNumber || key.ActualTurnOwnerSeat != turn.TurnOwnerSeat ||
-            !IsRecorded(key) || schedule.ParentFrame?.OwnerSeat != key.ActorSeat)
+            !IsRecorded(key) || returnOwner != key.ActorSeat)
             throw new InvalidOperationException("An inserted phase lost its exact original actual-phase return token.");
         events.AdvanceFact(new ActualDiscardRecoveryPhaseRestoredEvent(schedule.Frame.Id, key));
     }
@@ -103,9 +109,11 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
     }
 
     internal IReadOnlyList<DiscardRecoveryEntity> Entities(CardMovementBatchContext batch, int source) =>
-        Array.AsReadOnly(batch.Movements.Where(m => discards.DiscardSource(m) is { OwnerSeat: var owner } && owner == source)
-            .GroupBy(m => m.CardId).Select(g => g.OrderBy(m => m.Sequence).First())
-            .OrderBy(m => m.Sequence).Select(m => new DiscardRecoveryEntity(m.CardId, m.Sequence, discards.DiscardSource(m)!.Value)).ToArray());
+        Array.AsReadOnly(batch.Movements.Select(move => (Move: move, From: BatchDiscardSource(move)))
+            .Where(entry => entry.From?.OwnerSeat == source)
+            .GroupBy(entry => entry.Move.CardId).Select(group => group.OrderBy(entry => entry.Move.Sequence).First())
+            .OrderBy(entry => entry.Move.Sequence)
+            .Select(entry => new DiscardRecoveryEntity(entry.Move.CardId, entry.Move.Sequence, entry.From!.Value)).ToArray());
 
     public IReadOnlyList<DiscardRecoveryEntity> CurrentPhaseDiscards(ActualDiscardRecoveryPhaseKey key)
     {
@@ -114,6 +122,14 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
                 is not ActualDiscardRecoveryPhaseStartedEvent start)
             return [];
 
+        var executors = history.Read<NativeLogicalDiscardInvocationRecordedEvent>()
+            .Where(invocation => invocation.Phase == key)
+            .ToDictionary(invocation => invocation.InvocationId, invocation => invocation.ExecutorSeat);
+        var completedMaterials = history.Read<NativeLogicalDiscardMaterialCompletedEvent>()
+            .Where(material => material.CompletionSequence > start.MovementSequenceBefore &&
+                material.To == CardLocation.DiscardPile && executors.ContainsKey(material.InvocationId))
+            .ToLookup(material => (material.CompletionSequence, material.CardId));
+
         var discardsInPhase = new List<DiscardRecoveryEntity>();
         var seen = new HashSet<int>();
         var records = movements.Read();
@@ -121,7 +137,15 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
         {
             var record = records[i];
             if (record.Sequence <= start.MovementSequenceBefore) break;
-            if (seen.Add(record.CardId) && record.To == CardLocation.DiscardPile && discards.DiscardSource(record) is { } from)
+            if (!seen.Add(record.CardId) || record.To != CardLocation.DiscardPile) continue;
+
+            var material = completedMaterials[(record.Sequence, record.CardId)].LastOrDefault();
+            if (material is not null)
+                discardsInPhase.Add(new(record.CardId, record.Sequence, material.From)
+                {
+                    OriginalExecutorSeat = executors[material.InvocationId]
+                });
+            else if (discards.DiscardSource(record) is { } from)
                 discardsInPhase.Add(new(record.CardId, record.Sequence, from));
         }
         discardsInPhase.Reverse();
@@ -131,10 +155,15 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
     public bool StillAvailable(DiscardRecoveryEntity entity) =>
         entries.CurrentEntry(CardLocation.DiscardPile, entity.CardId) == entity.MovementSequence;
 
+    private CardLocation? BatchDiscardSource(CardMovementRecord movement) =>
+        movement.To == CardLocation.DiscardPile && movement.From != movement.To
+            ? movement.NativeDiscard?.From ?? discards.DiscardSource(movement)
+            : null;
+
     private void CaptureBatch(long batchId, ActualDiscardRecoveryPhaseKey? key, IReadOnlyList<CardMovementRecord> records)
     {
         if (!Tracks || key is null) return;
-        foreach (var group in records.Select(m => (Move: m, From: discards.DiscardSource(m)))
+        foreach (var group in records.Select(m => (Move: m, From: BatchDiscardSource(m)))
             .Where(x => x.From is { OwnerSeat: not null }).GroupBy(x => x.From!.Value.OwnerSeat!.Value))
         {
             var count = group.Select(x => x.Move.CardId).Distinct().Count();
@@ -146,16 +175,21 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
         journal.Complete().OfType<ActualDiscardRecoveryBatchQualifiedEvent>().SingleOrDefault(e =>
             e.BatchId == batch.Id && e.DiscardOwnerSeat == source && e.Phase == batch.DiscardRecoveryPhase);
 
-    internal bool PhaseUsed(int owner, string skill, string stateId, ActualDiscardRecoveryPhaseKey key) =>
-        journal.Complete().OfType<ActualDiscardRecoveryReturnedEvent>().Any(e => e.Source.OwnerSeat == owner &&
-            e.Source.SkillId == skill && e.StateId == stateId && e.Phase.Token == key.Token);
+    internal bool PhaseUsed(int owner, string skill, string stateId, ActualDiscardRecoveryPhaseKey key)
+    {
+        bool Matches(CardConversionSource source, string usedState, ActualDiscardRecoveryPhaseKey phase) =>
+            source.OwnerSeat == owner && source.SkillId == skill && usedState == stateId && phase == key;
+
+        return history.Read<ActualDiscardRecoveryReturnedEvent>().Any(e => Matches(e.Source, e.StateId, e.Phase)) ||
+            history.Read<ActualDiscardRecoveryReturnRedirectedEvent>().Any(e => Matches(e.Source, e.StateId, e.Phase));
+    }
 
     internal int[] MatchingIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate)
     {
         if (batch.DiscardRecoveryPhase is null) return [];
         var op = bindings.Trigger(candidate).Effects.Single(e => e.Op == SkillProgramEffectOp.RestoreActualDiscardBatch);
         if (PhaseUsed(candidate.OwnerSeat, candidate.SkillId, op.StateId!, batch.DiscardRecoveryPhase)) return [];
-        return batch.Movements.Select((m, i) => (Move: m, Index: i, From: discards.DiscardSource(m)))
+        return batch.Movements.Select((m, i) => (Move: m, Index: i, From: BatchDiscardSource(m)))
             .Where(x => x.From is { OwnerSeat: { } source } && source != candidate.OwnerSeat && participants.IsAlive(source))
             .GroupBy(x => x.From!.Value.OwnerSeat!.Value)
             .Where(g => Qualification(batch, g.Key) is { OriginalCount: >= 2 } && Entities(batch, g.Key).Any(StillAvailable))
@@ -164,7 +198,7 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
 
     private ProgramSkillWindowContext CreateContext(CardsMovedTriggerWindowFrame window, ProgramTriggerCandidate candidate)
     {
-        var source = discards.DiscardSource(window.Batch.Movements[candidate.OccurrenceIndex])!.Value.OwnerSeat!.Value;
+        var source = BatchDiscardSource(window.Batch.Movements[candidate.OccurrenceIndex])!.Value.OwnerSeat!.Value;
         var fact = Qualification(window.Batch, source) ?? throw new InvalidOperationException("Discard recovery lost its frozen batch qualification.");
         return new(SkillProgramTriggerWindow.DiscardPileReceived, window.Id, candidate.OwnerSeat, SourceSeat: source,
             TargetSeat: candidate.OwnerSeat, OccurrenceIndex: candidate.OccurrenceIndex,

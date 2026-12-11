@@ -103,4 +103,5 @@ internal sealed partial class CoreCardsMovedWindowRuntimePortsRuntime
     int[]? ICardsMovedWindowPipeline.SelectLegacyDiscardIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate, SkillProgramTrigger trigger) => _programPipelineHooksOperations._programPipelineHooks.SelectLegacyDiscardIndexes(batch, candidate, trigger);
     IEnumerable<ProgramTriggerCandidate> ICardsMovedWindowPipeline.CollectFirstDomainCandidates(CardMovementBatchContext batch) => _coreGameDomainsOperations.CollectFirstDomainCandidates(batch);
     bool ICardsMovedWindowPipeline.HasWenhePoisonDepartures(CardMovementBatchContext batch) => _coreWenhePoisonOperations.HasWenhePoisonDepartures(batch);
+    bool ICardsMovedWindowPipeline.HasMovementFollowUp(CardMovementBatchContext batch) => _programPipelineHooksOperations._programPipelineHooks.HasMovementFollowUp(batch);
 }

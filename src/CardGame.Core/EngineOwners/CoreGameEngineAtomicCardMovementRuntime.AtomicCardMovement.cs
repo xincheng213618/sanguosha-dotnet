@@ -29,7 +29,7 @@ internal sealed partial class CoreGameEngineAtomicCardMovementRuntime
     CardMovementRecord IAtomicCardMovementEffects.Record(Card card, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact, CardKind? adjacentDiscardIdentity, CardMovementDisclosure disclosure, HappyWeiYanGainDestinationPlan? happyWeiYanGainDestination, HappyZuoCiPhantomDestinationPlan? happyZuoCiPhantomDestination) => _corePhysicalMovementFacadesOperations.RecordMovement(card, from, to, reason, beforeFact, adjacentDiscardIdentity, disclosure, happyWeiYanGainDestination, happyZuoCiPhantomDestination);
     void IAtomicCardMovementEffects.ResolveEquipmentSkillGrant(Card card, CardLocation from, CardLocation to) => _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(card, from, to);
     void IAtomicCardMovementEffects.ClearJudgmentEffectiveKind(Card card, CardLocation from, CardLocation to) => _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(card, from, to);
-    void IAtomicCardMovementEffects.ResolveArmorRemoval(Card card, CardLocation from, CardMoveReason reason) => _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(card, from, reason);
+    void IAtomicCardMovementEffects.ResolveArmorRemoval(CardMovementRecord movement) => _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
     void IAtomicCardMovementEffects.ResolveStorageEquipmentMove(Card card, CardLocation from, CardLocation to) => _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(card, from, to);
     void IAtomicCardMovementEffects.CollectDiscardPhaseHandDiscard(Card card, CardLocation from, CardLocation to) => _coreActualDiscardPhaseLedgerOperations.CollectDiscardPhaseHandDiscard(card, from, to);
 }

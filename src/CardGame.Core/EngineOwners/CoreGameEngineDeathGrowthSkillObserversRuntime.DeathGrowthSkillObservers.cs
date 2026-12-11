@@ -47,6 +47,8 @@ internal sealed partial class CoreGameEngineDeathGrowthSkillObserversRuntime
         return dying.Continuation switch
         {
             DyingContinuationKind.ProgramSkill => parent is ProgramSkillFrame && receipt.OriginalDamageHash is null && dying.KillerSeat is null,
+            DyingContinuationKind.NativeRuleHpLoss => parent is INativeRuleHpLossFrame &&
+                parent.NativeRuleHpLossTargetSeat == dying.VictimSeat && receipt.OriginalDamageHash is null && dying.KillerSeat is null,
             DyingContinuationKind.Damage => parent is DamageFrame damage && damage.TargetSeat == dying.VictimSeat && DeathGrowthCursorHash(damage) == receipt.OriginalDamageHash,
             DyingContinuationKind.AttackHpLoss => parent is ProgramSkillFrame { AttackAttempt: { } attack, AttackReturn: not null } && attack.TargetSeat == dying.VictimSeat && dying.KillerSeat is null && receipt.OriginalDamageHash is null,
             _ => false

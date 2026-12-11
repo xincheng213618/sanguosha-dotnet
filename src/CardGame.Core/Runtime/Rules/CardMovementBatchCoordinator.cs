@@ -31,17 +31,19 @@ internal sealed class CardMovementBatchCoordinator(IProgramRuntimeFrames frames,
         // enumeration stays between the origin reads as in the native producer.
         var sources = sourceLocations.Distinct().ToDictionary(location => location,
             location => cards.CardsAt(location).Count);
+        var id = frames.NextId();
+        var owner = frames.Top;
         var batch = new CardMovementBatchBuilder(
-            frames.NextId(),
-            frames.Top?.Id,
+            id,
+            owner?.Id,
             batches.ActiveBatchId,
-            frames.Top is not (DrawFundedDistinctBasicFrame or SkillInvocationFrame or ColdDamageReplacementFrame) &&
+            owner is not (DrawFundedDistinctBasicFrame or SkillInvocationFrame or ColdDamageReplacementFrame or INativeMovementSettlementFrame) &&
             facts.LastProgram is { } awaited && RuntimeSkills.RuntimeRules_Core_SkillPrograms.IsAwaitingProgramMovement(awaited) ? awaited.Id : null,
             facts.TurnNumber,
             sources,
             destinationLocations.Distinct().ToDictionary(location => location,
                 location => cards.CardsAt(location).Count),
-            frames.Top is SkillInvocationFrame ? null : facts.LastProgram);
+            owner is SkillInvocationFrame or INativeMovementSettlementFrame ? null : facts.LastProgram);
         pipeline.Begin(batch);
         batch.EquipmentDepartures = equipment.Capture(sources.Keys);
         batch.SealStartMetadata();
@@ -85,7 +87,10 @@ internal sealed class CardMovementBatchCoordinator(IProgramRuntimeFrames frames,
             MovementTiming = batch.MovementTiming,
             DiscardRecoveryPhase = batch.DiscardRecoveryPhase,
             MouYishiSources = batch.MouYishiSources,
-            EquipmentDepartures = batch.EquipmentDepartures
+            EquipmentDepartures = batch.EquipmentDepartures,
+            OwnedAcquisition = batch.ParentFrameId is { } parentId &&
+                frames.Find(parentId)?.PendingOwnedAcquisition is { } acquisition &&
+                movements.Any(acquisition.Matches) ? acquisition : null
         };
         batches.AppendCompletedBatch(pipeline.Complete(batch, handGains.Capture(completed)));
     }

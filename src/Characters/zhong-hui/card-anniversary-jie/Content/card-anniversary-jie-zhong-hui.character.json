@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhong-hui",
+  "skills": [
+    {
+      "registrationOrder": 922700,
+      "programBundle": "card-anniversary-jie-zhong-hui-quanji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-quanji",
+        "name": "权计",
+        "description": "每受到1点伤害后，或其他角色获得你的牌后，你可以摸一张牌，然后将一张手牌置为「权」。每张「权」使你的手牌上限增加1。",
+        "executionForms": "State, Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922701,
+      "programBundle": "card-anniversary-jie-zhong-hui-zili",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-zili",
+        "name": "自立",
+        "description": "觉醒技。你的准备阶段，若已有至少三张「权」，你回复1点体力并摸两张牌，然后减1点体力上限，获得【排异】。",
+        "tags": "Awakening",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922702,
+      "programBundle": "card-anniversary-jie-zhong-hui-paiyi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-paiyi",
+        "name": "排异",
+        "description": "出牌阶段每项各限一次。你可以移去一张「权」，选择令一名角色摸X张牌，或对至多X名角色各造成1点伤害。X为移去后剩余的「权」数，且至少为1。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922703,
+      "pools": { "current": 922704 },
+      "definition": {
+        "id": "card:anniversary-jie-zhong-hui",
+        "name": "界钟会·一将成名",
+        "portraitKey": "card-anniversary-jie-zhong-hui",
+        "skillId": "card:anniversary-jie-quanji",
+        "additionalSkillIds": ["card:anniversary-jie-zili"],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhong-hui",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

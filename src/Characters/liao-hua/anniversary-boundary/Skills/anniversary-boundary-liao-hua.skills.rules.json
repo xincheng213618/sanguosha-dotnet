@@ -1,0 +1,60 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-dangxian",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "extra-play",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": false,
+          "effects": [{ "op": "insertPhase", "target": "owner", "phase": "play", "phaseContinuation": "beforeNormalPreparation" }]
+        },
+        {
+          "id": "pay",
+          "window": "playPhaseStarting",
+          "subject": "owner",
+          "optional": false,
+          "effects": [
+            { "op": "loseHp", "target": "owner", "amount": 1 },
+            { "op": "obtainFirstDiscardCard", "target": "owner", "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"] }
+          ]
+        },
+        {
+          "id": "pay-optional",
+          "window": "playPhaseStarting",
+          "subject": "owner",
+          "optional": true,
+          "effects": [
+            { "op": "loseHp", "target": "owner", "amount": 1 },
+            { "op": "obtainFirstDiscardCard", "target": "owner", "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-fuli",
+      "revision": 1,
+      "states": [
+        { "id": "cost-optional", "initialValue": false, "visibility": "public", "resetScope": "game", "reacquirePolicy": "preserveUntilGameEnd" }
+      ],
+      "triggers": [
+        {
+          "id": "dying",
+          "window": "selfDyingResponse",
+          "subject": "owner",
+          "optional": true,
+          "usageScope": "game",
+          "usageLimit": 1,
+          "effects": [
+            { "op": "freezeLivingFactionRecovery", "target": "owner", "captureDamagePoints": false },
+            { "op": "drawToFrozenFactionCount", "target": "owner" },
+            { "op": "setBooleanState", "target": "owner", "stateId": "cost-optional", "value": true },
+            { "op": "turnOver", "target": "owner", "condition": { "kind": "expression", "expr": [">=", ["number", "faction-count"], 3] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

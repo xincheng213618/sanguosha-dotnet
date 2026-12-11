@@ -10,7 +10,8 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
             throw new InvalidOperationException("An all-hand ordinary-trick use requires the current active program activation.");
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
         var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).OrderBy(card => card.Id).ToArray();
-        if (hand.Length == 0 || !active.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) || hand.Any(card => _coreCardUseModulesOperations.IsTurnHandCardRestricted(owner, card)))
+        if (hand.Length == 0 || !active.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) ||
+            _coreCardUseModulesOperations.IsTurnHandCardGroupRestricted(owner, hand))
             throw new InvalidOperationException("The all-hand ordinary-trick use no longer owns exactly its selected unrestricted hand cards.");
         var paused = ProgramInstructionResolver.Default.Resolve(active, _contentRegistryOperations._contentRegistry.GetSkill(active.SkillId).Program!).GetPausedInstruction(active.InstructionIndex).Effect;
         var options = BuildProgramOrdinaryTrickUseOptions(owner, paused.OutputKind, enforceUsePermission: true, physicalCardIds: active.SelectedCardIds, includeNextActualUseAdjustment: true);
@@ -37,7 +38,9 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
             throw new InvalidOperationException("The ordinary-trick choice does not match its suspended program instruction.");
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
         var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).OrderBy(card => card.Id).ToArray();
-        if (!owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame) || hand.Length == 0 || !frame.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) || hand.Any(card => _coreCardUseModulesOperations.IsTurnHandCardRestricted(owner, card)))
+        if (!owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame) || hand.Length == 0 ||
+            !frame.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) ||
+            _coreCardUseModulesOperations.IsTurnHandCardGroupRestricted(owner, hand))
             throw new InvalidOperationException("The ordinary-trick choice lost its owner, skill instance or exact all-hand cost.");
         var option = BuildProgramOrdinaryTrickUseOptions(owner, effect.OutputKind, enforceUsePermission: true, physicalCardIds: frame.SelectedCardIds, includeNextActualUseAdjustment: true).SingleOrDefault(candidate => candidate.Id == selected.Id) ?? throw new InvalidOperationException("The selected ordinary-trick use is no longer legal.");
         if (!selected.Targets.SequenceEqual(option.TargetSeats))
@@ -57,6 +60,22 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
 
     internal IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> BuildProgramOrdinaryTrickUseOptions(CharacterState source, CardKind? outputKind = null, Suit? physicalSuit = null, bool excludeOwner = false, bool enforceUsePermission = false, Suit? beneficiaryShieldSuit = null, bool? actualEffectiveColor = null, bool hasActualColor = false, IReadOnlyList<int>? physicalCardIds = null, bool includeNextActualUseAdjustment = false, CardConversionSource? conversionSource = null)
     {
+        CardKind? requiredHandActionKind = null;
+        if (physicalCardIds is not null)
+            foreach (var cardId in physicalCardIds)
+            {
+                if (!_cardZonesOperations._cardZones.TryGetLocation(cardId, out var location) ||
+                    location is not { Zone: CardZoneKind.Hand, OwnerSeat: int holderSeat })
+                    continue;
+                var material = _cardZonesOperations._cardZones.CardsAt(location).Single(card => card.Id == cardId);
+                var holder = _coreMatchParticipantsPlayersAccess._players[holderSeat];
+                if (_coreCardConversionsOperations.MandatoryHandActionKind(holder, material) is not { } requiredKind)
+                    continue;
+                if (requiredHandActionKind is { } existingKind && existingKind != requiredKind)
+                    return [];
+                requiredHandActionKind = requiredKind;
+            }
+
         var options = new List<GameEngine.ProgramOrdinaryTrickUseOption>();
         bool Wants(CardKind kind) => _modeRulesOperations._modeRules.Cards.AllowsOrdinaryTrickOption(kind, outputKind);
         var effectiveColor = hasActualColor ? actualEffectiveColor : _coreTurnRedSlashBenefitsOperations.PhysicalGroupColor(source, _corePhysicalOwnedCardQueriesOperations.GetHand(source));
@@ -80,6 +99,17 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         {
             var targets = targetSeats?.ToArray() ?? [];
             var declared = cardKind == CardKind.BorrowedSword ? targets.Take(1) : targets.AsEnumerable();
+            if (conversionSource is not null)
+            {
+                bool Denied(int seat) => _coreProgramTargetRulesOperations.TargetRules.IsConvertedTargetProhibited(source.Seat, seat, cardKind, conversionSource);
+                if (cardKind is CardKind.BarbarianAssault or CardKind.ArrowBarrage or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.AllianceFeast or CardKind.ReturnSoul or CardKind.StriveUpstream)
+                {
+                    targets = targets.Where(seat => !Denied(seat)).ToArray();
+                    if (targets.Length == 0) return;
+                }
+                else if (declared.Any(Denied) || cardKind == CardKind.DrawTwo && Denied(source.Seat))
+                    return;
+            }
             if (cardKind is CardKind.BarbarianAssault or CardKind.ArrowBarrage or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.AllianceFeast or CardKind.ReturnSoul or CardKind.StriveUpstream)
                 targets = targets.Where(t => !_coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(source.Seat, t, shieldSuit) && !_coreProgramTargetRulesOperations.TargetRules.IsDeclaredGlobalProhibited(new(source.Seat, t, cardKind))).ToArray();
             else if (declared.Any(t => _coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(source.Seat, t, shieldSuit)))
@@ -207,7 +237,11 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
             foreach (var weaponOwner in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != source.Seat && _coreNativeBorrowedSwordOperations.GetWeapon(player)is not null && !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(player, CardKind.BorrowedSword, virtualSuit, effectiveColor) && !_coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(source.Seat, player.Seat, CardKind.BorrowedSword)))
                 foreach (var slashTarget in _coreMatchParticipantsPlayersAccess._players.Where(player => _coreNativeBorrowedSwordOperations.IsLegalBorrowedSwordSlashTarget(weaponOwner, player)))
                     Add(CardKind.BorrowedSword, LegalActionKind.BorrowedSword, $"当【借刀杀人】使用：令 {(weaponOwner.Name)} 对 {(slashTarget.Name)} 使用【杀】，否则获得其武器", [weaponOwner.Seat, slashTarget.Seat]);
-        var legalOptions = Array.AsReadOnly(options.Where(option => (outputKind is null || option.EffectiveCardKind == outputKind) && (!excludeOwner || !option.TargetSeats.Contains(source.Seat)) && !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(source, option.EffectiveCardKind, option.TargetSeats) && (option.EffectiveCardKind is CardKind.BarbarianAssault or CardKind.ArrowBarrage or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.AllianceFeast or CardKind.ReturnSoul || (option.EffectiveCardKind == CardKind.BorrowedSword ? option.TargetSeats.Where((_, index) => index % 2 == 0) : option.TargetSeats).All(t => !_coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(source.Seat, t, shieldSuit))) && !_coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(source.Seat) && !_coreNextActualUseTargetAdjustmentsOperations.IsNextActualUseTrickForbidden(source.Seat, option.EffectiveCardKind) && (!enforceUsePermission || !_coreCardUseModulesOperations.IsCardUseForbidden(source.Seat, option.EffectiveCardKind, CardActionType.Use))).ToArray());
+        var legalOptions = Array.AsReadOnly(options.Where(option =>
+            (option.EffectiveCardKind is not (CardKind.Dismantlement or CardKind.Snatch) ||
+                !option.TargetSeats.Any(seat => _coreProgramTargetRulesOperations.TargetRules.IsConvertedTargetProhibited(source.Seat, seat, option.EffectiveCardKind, conversionSource))) &&
+            (requiredHandActionKind is null || option.EffectiveCardKind == requiredHandActionKind) &&
+            (outputKind is null || option.EffectiveCardKind == outputKind) && (!excludeOwner || !option.TargetSeats.Contains(source.Seat)) && !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(source, option.EffectiveCardKind, option.TargetSeats) && (option.EffectiveCardKind is CardKind.BarbarianAssault or CardKind.ArrowBarrage or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.AllianceFeast or CardKind.ReturnSoul || (option.EffectiveCardKind == CardKind.BorrowedSword ? option.TargetSeats.Where((_, index) => index % 2 == 0) : option.TargetSeats).All(t => !_coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(source.Seat, t, shieldSuit))) && !_coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(source.Seat) && !_coreNextActualUseTargetAdjustmentsOperations.IsNextActualUseTrickForbidden(source.Seat, option.EffectiveCardKind) && (!enforceUsePermission || !_coreCardUseModulesOperations.IsCardUseForbidden(source.Seat, option.EffectiveCardKind, CardActionType.Use))).ToArray());
         return includeNextActualUseAdjustment ? _coreNextActualUseTargetAdjustmentsOperations.NextActualUseOrdinaryTrickOptions(source, legalOptions, virtualSuit, effectiveColor, shieldSuit, excludeOwner) : legalOptions;
     }
 
@@ -222,7 +256,7 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         if (_corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0)
             AddTarget(null, "，选择其一张暗置手牌");
         foreach (var equipment in _corePhysicalOwnedCardQueriesOperations.GetEquipment(target))
-            AddTarget(equipment.Id, $"，选择其装备【{(equipment.DisplayName)}】");
+            AddTarget(equipment.Id, $"，选择其装备【{_cardSnapshots.EquipmentSnapshot(equipment, source.Seat, revealAll: false).DisplayName}】");
         foreach (var judgment in _corePhysicalOwnedCardQueriesOperations.GetJudgment(target))
             AddTarget(judgment.Id, $"，选择其判定区【{(judgment.DisplayName)}】");
     }

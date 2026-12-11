@@ -41,6 +41,9 @@ public enum SkillPolarity
     Yin
 }
 
+internal readonly record struct ProgramChoiceMemoryKey(
+    int OwnerSeat, string SkillId, string SkillInstanceId, string TriggerId, string ChoiceBind, int SubjectSeat);
+
 /// <summary>
 /// Trusted runtime records for named skills. Tags describe the skill; this
 /// store records actual use and conversion state. Neither is inferred from
@@ -53,6 +56,12 @@ public sealed class SkillRuntimeStateStore
     private readonly Dictionary<SkillUsageKey, int> _usage = [];
     private readonly Dictionary<SkillStateKey, SkillPolarity> _initialPolarities = [];
     private readonly Dictionary<SkillStateKey, SkillPolarity> _polarities = [];
+    private readonly Dictionary<ProgramChoiceMemoryKey, string> _lastParticipantChoices = [];
+
+    internal string? LastParticipantChoice(ProgramChoiceMemoryKey key) => _lastParticipantChoices.GetValueOrDefault(key);
+
+    internal void RememberParticipantChoice(ProgramChoiceMemoryKey key, string optionId) =>
+        _lastParticipantChoices[key] = optionId;
 
     public int GetUsage(int ownerSeat, string skillId, string usageId, SkillUsageScope scope)
     {
@@ -75,6 +84,12 @@ public sealed class SkillRuntimeStateStore
         if (current >= limit) return false;
         _usage[key] = current + 1;
         return true;
+    }
+
+    internal void RecordUsage(int ownerSeat, string skillId, string usageId, SkillUsageScope scope)
+    {
+        var key = CreateUsageKey(ownerSeat, skillId, usageId, scope);
+        _usage[key] = checked(_usage.GetValueOrDefault(key) + 1);
     }
 
     /// <summary>
@@ -120,6 +135,8 @@ public sealed class SkillRuntimeStateStore
         foreach (var key in _usage.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _usage.Remove(key);
         foreach (var key in _initialPolarities.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _initialPolarities.Remove(key);
         foreach (var key in _polarities.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _polarities.Remove(key);
+        foreach (var key in _lastParticipantChoices.Keys.Where(key => key.OwnerSeat == ownerSeat || key.SubjectSeat == ownerSeat).ToArray())
+            _lastParticipantChoices.Remove(key);
     }
 
     public void RegisterConversionSkill(
@@ -203,6 +220,9 @@ public sealed class SkillRuntimeStateStore
             _polarities[stateKey] = initialState;
         else
             _polarities.Remove(stateKey);
+        foreach (var key in _lastParticipantChoices.Keys
+                     .Where(key => key.OwnerSeat == ownerSeat && string.Equals(key.SkillId, skillId, StringComparison.Ordinal)).ToArray())
+            _lastParticipantChoices.Remove(key);
     }
 
     private void RemoveUsage(Func<SkillUsageScope, bool> scopePredicate)

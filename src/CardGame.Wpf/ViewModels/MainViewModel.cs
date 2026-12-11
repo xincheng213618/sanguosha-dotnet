@@ -102,7 +102,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _confirmOpeningHand = confirmOpeningHand;
         _contentRegistry = contentRegistry ??
             (useExpandedContent
-                ? ComposedSkillContentRegistry.CreateShowcase(includeActivities: true, includeBossActivities: true, includeHulaoActivities: true, includeShenwuActivities: true, includeNianActivities: true, includeHellActivities: true, includeWenheActivities: true, includeDragonBoatActivities: true, includeGuanduActivities: true)
+                ? ComposedSkillContentRegistry.CreateShowcase(includeActivities: true, includeBossActivities: true, includeHulaoActivities: true, includeShenwuActivities: true, includeNianActivities: true, includeHellActivities: true, includeWenheActivities: true, includeDragonBoatActivities: true, includeGuanduActivities: true, includeGuandu2026Activity: true)
                 : StandardContentRegistry.CreateWithTeamModes());
         InitializeCustomGenerals(customGeneralStore, contentRegistry is not null);
         TableModes = useExpandedContent
@@ -125,7 +125,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             .ThenBy(mode => mode.ShenwuActivity?.Edition ?? 0)
             .ThenBy(mode => mode.ShenwuActivity?.EnemyTier ?? 0)
             .Select(mode => new TableModeOption(mode.MaxPlayers, mode.Name,
-                mode.GuanduActivity is not null ? GuanduLobbyDescription : mode.DragonBoatActivity is not null ? DragonBoatActivityLobbyDescription : mode.WenheActivity is not null ? WenheActivityLobbyDescription : mode.HellActivity is not null ? HellActivityLobbyDescription(mode) : mode.NianActivity is not null ? NianActivityLobbyDescription : mode.ShenwuActivity is not null ? ShenwuActivityLobbyDescription(mode) : mode.BossActivity is not null
+                mode.GuanduActivity is not null ? GuanduLobbyDescription(mode) : mode.DragonBoatActivity is not null ? DragonBoatActivityLobbyDescription : mode.WenheActivity is not null ? WenheActivityLobbyDescription : mode.HellActivity is not null ? HellActivityLobbyDescription(mode) : mode.NianActivity is not null ? NianActivityLobbyDescription : mode.ShenwuActivity is not null ? ShenwuActivityLobbyDescription(mode) : mode.BossActivity is not null
                     ? BossActivityLobbyDescription(mode)
                     : TeamActivityLobbyDescription(mode.TeamActivity!), mode.Id))).ToArray();
         TableModes = TableModes.Append(new TableModeOption(2, "单骑无双", "单机 1v1 AI · 15 分钟\n回合成长 · 虎符商店 · 最多两个额外技能", WushuangMode.ModeId)).ToArray();
@@ -410,11 +410,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 Seed = seed,
                 HumanSeat = 0,
                 HumanRole = IsSelectedTeamMode || IsNationalModeSelection || IsWenheActivityModeSelection ? null : SelectedStartingRole.Role,
-                HumanTeamId = IsSelectedTeamMode ? SelectedStartingTeam.TeamId : null,
+                HumanTeamId = IsSelectedTeamMode && !IsGuandu2026ModeSelection ? SelectedStartingTeam.TeamId : null,
                 PlayerCount = SelectedTableMode.PlayerCount,
                 ModeId = SelectedTableMode.ModeId,
                 WenheAspirationRank = IsWenheAspirationSelection ? SelectedWenheAspiration.GoalRank : null,
-                HumanGuanduRole = IsGuanduActivityModeSelection ? SelectedGuanduRole.Role : null,
+                HumanGuanduRole = ShowGuanduRoleChoices ? SelectedGuanduRole.Role : null,
                 DeckId = IsClassicIdentityModeSelection ? SelectedDeck?.DeckId : null,
                 MaxTurns = 400,
                 UseInteractiveSetup = true,
@@ -1936,6 +1936,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
              _selectedActiveSkillTargetSeats.Count > action.MaxTargetCount))
         {
             SelectedCardText = $"至少选择 {action.MinTargetCount} 个目标。";
+            RefreshSelectionHint();
+            return;
+        }
+
+        if (!SelectedActiveSkillCountsMatch(action))
+        {
+            SelectedCardText = "请选择与目标数量相同的牌。";
             RefreshSelectionHint();
             return;
         }

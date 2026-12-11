@@ -8,7 +8,7 @@ public sealed partial class MainViewModel
 
     private void RefreshMatchSummary()
     {
-        CompletedMatch = MatchSummary.Create(_snapshot, _game.Events);
+        CompletedMatch = MatchSummary.Create(_snapshot, _game.Events, useProjectedSeatNumbers: IsGuandu2026Snapshot);
         RaisePropertyChanged(nameof(CompletedMatch));
     }
 }

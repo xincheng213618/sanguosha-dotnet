@@ -8,6 +8,7 @@ internal static class ShiHuangChongCujunClaimChecks
     private const string Hero = "mobile:shi-huang-chong", Cujun = "mobile:shi-cujun";
     private const string Watch = "fixture:cujun-first-claim-gain";
     private const string Claim = "skill-program.mobile:shi-cujun.claim";
+    private const string Gift = "skill-program.mobile:shi-cujun.gift";
     private const string IceSlash = "fixture:cujun-cold-slash";
     private const string Mode = "identity:classic-cujun-claim-child", Deck = "fixture:cujun-claim-child-deck";
     private static readonly string[] Generals = [Hero, "fixture:cujun-recipient", "fixture:cujun-peer-2", "fixture:cujun-peer-3"];
@@ -34,7 +35,10 @@ internal static class ShiHuangChongCujunClaimChecks
         Answer(game, choice => Branch(choice) == "slash-plus");
         Reach(game, prompt => prompt is { PlayerSeat: 2, SkillPrompt.SkillId: Cujun } &&
             prompt.Choices.Any(choice => Branch(choice) == "slash-plus"));
-        Answer(game, choice => Branch(choice) == "slash-plus");
+        if (includeColdSlash)
+            game = GiveThenRestore(game, content);
+        else
+            Answer(game, choice => Branch(choice) == "slash-plus");
         Reach(game, prompt => prompt is { PlayerSeat: 0, Kind: DecisionKind.DiscardCards });
 
         var discard = P(game)!;
@@ -42,7 +46,7 @@ internal static class ShiHuangChongCujunClaimChecks
         var started = Facts<ShiHcCujunStartedEvent>(game).Single();
         Require(discard.RequiredCardCount == 2 && issued is { OwnerSeat: 0, TargetSeat: 1 } &&
             issued.FrameId == started.FrameId && Facts<ShiHcCujunSlashGrantedEvent>(game)
-                .Select(grant => grant.ChooserSeat).SequenceEqual([0, 2]),
+                .Select(grant => grant.ChooserSeat).SequenceEqual(includeColdSlash ? [0] : [0, 2]),
             $"Cujun issues one claim for the recipient before the real discard obligation; found {discard.RequiredCardCount} required discards.");
         var cards = discard.ValidCardIds.Take(discard.RequiredCardCount).ToArray();
         if (includeColdSlash)
@@ -117,6 +121,33 @@ internal static class ShiHuangChongCujunClaimChecks
         RejectExhaustedSlash(game, materials[3]);
     }
 
+    private static GameEngine GiveThenRestore(GameEngine game, ContentRegistry content)
+    {
+        var gift = P(game)!.Choices.First(choice => choice.Cards.Count == 1);
+        var cardId = gift.Cards.Single();
+        Answer(game, choice => choice.Id == gift.Id);
+        Reach(game, prompt => prompt is { PlayerSeat: 1, SkillPrompt.SkillId: Watch });
+
+        var move = game.CardMovements.Single(item => item.Reason.Value == Gift);
+        var parent = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == Cujun);
+        var child = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single(window => window.Batch.Id == move.BatchId);
+        Require(move.CardId == cardId && move.From == CardLocation.Hand(2) && move.To == CardLocation.Hand(1) &&
+            child.Batch.ParentFrameId == parent.Id && parent.HuangChong is { Stage: ShiHcStage.CujunSettling, Cursor: 2 } &&
+            Facts<ShiHcCujunSlashGrantedEvent>(game).Select(grant => grant.ChooserSeat).SequenceEqual([0]) &&
+            !Facts<ShiHcCujunClaimIssuedEvent>(game).Any(),
+            "The original Cujun frame has processed both choices and waits on the physical gift's gain child before comparing hands.");
+
+        game = Cold(game, content);
+        Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
+        Reach(game, prompt => prompt is { PlayerSeat: 0, Kind: DecisionKind.DiscardCards });
+        Require(game.CardMovements.Where(item => item.Reason.Value == Gift).SequenceEqual([move]) &&
+            Facts<ShiHcCujunGiftMovedEvent>(game).Single() == new ShiHcCujunGiftMovedEvent(parent.Id, 2, 1, cardId, move.Sequence) &&
+            Facts<ShiHcCujunSlashGrantedEvent>(game).Select(grant => grant.ChooserSeat).SequenceEqual([0]) &&
+            Facts<ShiHcCujunClaimIssuedEvent>(game).Single().FrameId == parent.Id,
+            "Returning from the gift keeps one delivery and the one explicitly chosen Slash grant, then issues the claim once.");
+        return game;
+    }
+
     private static CardUseDebitIdentity[] SlashDebits(GameEngine game, int turn) => Facts<CardUseDebitRecordedEvent>(game)
         .Select(entry => entry.Debit).Where(debit => debit.ActorSeat == 1 && debit.Query == SkillRuleQuery.SlashLimit && debit.TurnNumber == turn).ToArray();
 
@@ -176,7 +207,7 @@ internal static class ShiHuangChongCujunClaimChecks
         var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), content);
         Require(restored.CardMovements.SequenceEqual(game.CardMovements) && Enumerable.Range(0, game.PlayerCount).All(seat =>
             SnapshotJson.Serialize(restored.CreateSnapshot(seat)) == SnapshotJson.Serialize(game.CreateSnapshot(seat))),
-            "Cold replay preserves the paid discard, first physical delivery and pending gain child in all seat views.");
+            "Cold replay preserves physical movements and the pending gain child in all seat views.");
         return restored;
     }
 
@@ -203,12 +234,17 @@ internal static class ShiHuangChongCujunClaimChecks
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
+            var giftWatch = includeColdSlash ? $$"""
+                ,{"id":"pause-after-gift","window":"cardsGained","subject":"owner","destinationZones":["hand"],
+                "movementReasons":["{{Gift}}"],"movementOccurrence":"perBatch","usageScope":"game","usageLimit":1,"optional":false,
+                "effects":[{"op":"chooseOption","target":"owner","resultBind":"gift-child","options":[{"id":"continue"}]}]}
+                """ : string.Empty;
             var rules = $$$"""
                 {"skills":[{"id":"{{{Watch}}}","revision":1,
                     "modifiers":[{"id":"recipient-opening","query":"initialHandSize","operation":"add","value":-2,"priority":0}],
                     "triggers":[{"id":"pause-before-next-claim","window":"cardsGained","subject":"owner","destinationZones":["hand"],
                     "movementReasons":["{{{Claim}}}"],"movementOccurrence":"perBatch","usageScope":"game","usageLimit":1,"optional":false,
-                    "effects":[{"op":"chooseOption","target":"owner","resultBind":"gain-child","options":[{"id":"continue"}]}]}]}]}
+                    "effects":[{"op":"chooseOption","target":"owner","resultBind":"gain-child","options":[{"id":"continue"}]}]}{{{giftWatch}}}]}]}
                 """;
             var presentation = JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion,
                 skills = new Dictionary<string, object> { [Watch] = new { name = "首次获得后确认", description = "首次因促军获得牌后确认继续。",

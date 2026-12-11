@@ -6,6 +6,7 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterHuangChongMobileShiRuntime
 {
     internal const string ShiHcCujun = ShiHuangChongComposition.CujunSkill, ShiHcSili = ShiHuangChongComposition.SiliSkill;
+    private const int CujunNoChoice = -1, CujunSlashPlus = 0;
     internal bool HasShiHcCapability => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShiHcCujun) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShiHcSili);
 
     SkillProgramStepOutcome IShiHuangChongHost.ResolveCujun(ProgramSkillFrame frame) => BeginShiHcCujun(frame);
@@ -39,7 +40,7 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
                 ?? throw new InvalidOperationException("Shi Huang Chong lost its pending CuJun claim.");
             DiscardRecoveryEntity[] entries = _discardPhases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Discard } phase &&
                 phase.ActorSeat == f.OwnerSeat && phase.TurnNumber == claim.TurnNumber
-                ? _discardPhases.CurrentPhaseDiscards(phase).Where(entry => entry.OriginalFrom == CardLocation.Hand(f.OwnerSeat) &&
+                ? _discardPhases.CurrentPhaseDiscards(phase).Where(entry => entry.IsHandDiscardedBy(f.OwnerSeat) &&
                     _discardPhases.StillAvailable(entry) &&
                     ShiHuangChongComposition.IsDamageKind(_coreAdvancedLifecycleOperations.GetAdvancedCard(entry.CardId).Kind)).ToArray()
                 : [];
@@ -71,7 +72,16 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
             throw new InvalidOperationException("Shi Huang Chong named a dead CuJun target.");
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunStartedEvent(f.Id, f.OwnerSeat, target));
         var choosers = ShiHcRangeSeats(target).ToArray();
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { HuangChong = r with { Stage = ShiHcStage.CujunChoosers, TargetSeat = target, Choosers = choosers, Cursor = 0, GiftCards = Enumerable.Repeat(0, choosers.Length).ToArray() } });
+        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id) with
+        {
+            HuangChong = r with
+            {
+                Stage = ShiHcStage.CujunChoosers,
+                TargetSeat = target,
+                Choosers = choosers,
+                GiftCards = Enumerable.Repeat(CujunNoChoice, choosers.Length).ToArray()
+            }
+        });
         ContinueShiHcChoosers(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
     }
 
@@ -98,6 +108,7 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
             return;
         }
 
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangChong = r with { Stage = ShiHcStage.CujunSettling } });
         SettleShiHcCujun(f);
     }
 
@@ -113,45 +124,47 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
 
     internal void SettleShiHcCujun(ProgramSkillFrame f)
     {
-        var r = f.HuangChong!with
-        {
-            Stage = ShiHcStage.CujunSettling,
-            Cursor = 0
-        };
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { HuangChong = r });
+        var r = f.HuangChong!;
+        var recipient = CardLocation.Hand(r.TargetSeat);
         while (r.Cursor < r.Choosers.Length)
         {
             var chooser = r.Choosers[r.Cursor];
-            var gift = r.GiftCards[r.Cursor];
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangChong = r with { Cursor = r.Cursor + 1 } });
-            r = f.HuangChong!;
-            if (!_coreMatchParticipantsPlayersAccess._players[chooser].IsAlive || !_coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+            var choice = r.GiftCards[r.Cursor];
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HuangChong = r = r with { Cursor = r.Cursor + 1 } });
+            if (choice == CujunNoChoice || !_coreMatchParticipantsPlayersAccess._players[chooser].IsAlive ||
+                !_coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
                 continue;
-            var moved = 0;
-            if (gift > 0 && _cardZonesOperations._cardZones.GetLocation(gift)is { Zone: CardZoneKind.Hand, OwnerSeat: var holder } && holder == chooser)
-            {
-                _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(gift), CardLocation.Hand(chooser), CardLocation.Hand(r.TargetSeat), new CardMoveReason(ShiHuangChongComposition.CujunGiftReason), disclosure: CardMovementDisclosure.FaceUp);
-                moved = gift;
-            }
 
-            if (moved > 0)
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunGiftMovedEvent(f.Id, chooser, r.TargetSeat, moved, _coreCardMovementJournalCardMovementsAccess._cardMovements.Count > 0 ? _coreCardMovementJournalCardMovementsAccess._cardMovements[^1].Sequence : 0));
+            if (choice == CujunSlashPlus)
+            {
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunSlashGrantedEvent(
+                    f.Id, chooser, r.TargetSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber,
+                    _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId));
+            }
+            else if (_cardZonesOperations._cardZones.GetLocation(choice) == CardLocation.Hand(chooser))
+            {
+                CardMovementRecord? movement = null;
+                _coreHappyWeiYanGainDestinationsOperations.MoveNativeGivenCards(f.Id, chooser, r.TargetSeat, [choice],
+                    new(ShiHuangChongComposition.CujunGiftReason), result => movement = result.Movements.SingleOrDefault(), CardMovementDisclosure.FaceUp);
+                if (movement is { } delivered && delivered.To == recipient)
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunGiftMovedEvent(
+                        f.Id, chooser, r.TargetSeat, delivered.CardId, delivered.Sequence));
+            }
             else
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunSlashGrantedEvent(f.Id, chooser, r.TargetSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId));
+                continue;
+
             if (DrainShiHc(f.Id))
                 return;
             f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
             r = f.HuangChong!;
         }
 
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with { HuangChong = r with { Stage = ShiHcStage.CujunFinishing } });
         if (_coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && ShiHcHandCount(r.TargetSeat) < ShiHcHandCount(f.OwnerSeat))
-        {
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHcCujunClaimIssuedEvent(f.Id, f.OwnerSeat, r.TargetSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber));
-            if (DrainShiHc(f.Id))
-                return;
-        }
 
-        FinishShiHcOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+        if (!DrainShiHc(f.Id))
+            FinishShiHcOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
     }
 
     internal int ShiHcHandCount(int seat) => _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[seat]).Count;
@@ -462,20 +475,11 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
             return;
         }
 
-        if (r.Operation == "cujun" && r.Stage == ShiHcStage.CujunChoosers && branch.StartsWith("gift-", StringComparison.Ordinal))
+        if (r.Operation == "cujun" && r.Stage == ShiHcStage.CujunChoosers)
         {
-            var separator = branch.IndexOf('-', "gift-".Length);
-            var cardId = int.Parse(branch[(separator + 1)..], CultureInfo.InvariantCulture);
             var gifts = r.GiftCards.ToArray();
-            gifts[r.Answered] = cardId;
+            gifts[r.Answered] = branch == "slash-plus" ? CujunSlashPlus : selected.Cards.Single();
             _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { HuangChong = r with { Answered = r.Answered + 1, GiftCards = gifts } });
-            ContinueShiHcChoosers(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-            return;
-        }
-
-        if (r.Operation == "cujun" && r.Stage == ShiHcStage.CujunChoosers && branch == "slash-plus")
-        {
-            _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { HuangChong = r with { Answered = r.Answered + 1 } });
             ContinueShiHcChoosers(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
             return;
         }
@@ -497,13 +501,18 @@ internal sealed partial class CharacterHuangChongMobileShiRuntime
         switch (r.Stage)
         {
             case ShiHcStage.CujunSettling:
-                SettleShiHcCujun(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+                if (!DrainShiHc(id))
+                    SettleShiHcCujun(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+                return true;
+            case ShiHcStage.CujunFinishing:
+                if (!DrainShiHc(id))
+                    FinishShiHcOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
                 return true;
             case ShiHcStage.CujunClaimSettling:
                 SettleShiHcClaim(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
                 return true;
             case ShiHcStage.CujunChoosers when r.Answered >= r.Choosers.Length:
-                SettleShiHcCujun(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+                ContinueShiHcChoosers(f);
                 return true;
             default:
                 if (DrainShiHc(id))

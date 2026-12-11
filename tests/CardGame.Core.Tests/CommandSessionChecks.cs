@@ -279,7 +279,8 @@ internal static class CommandSessionChecks
         var registry = StandardContentRegistry.Create();
         var game = Create(registry);
         Require(game.Submit(new StartGameCommand()).Accepted, "Setup must commit.");
-        var before = GameCheckpointJson.Serialize(game.CreateCheckpoint());
+        var checkpoint = game.CreateCheckpoint();
+        var before = GameCheckpointJson.Serialize(checkpoint);
         var revision = game.Revision;
         var events = game.Events.Count;
         var observed = 0;
@@ -293,12 +294,34 @@ internal static class CommandSessionChecks
         Require(game.IsFaulted && game.Revision == revision &&
                 game.AcceptedCommands.Count == revision && game.Events.Count == events && observed == 0,
             "Preparation failure must expose neither a command, revision, event nor notification.");
-        Require(game.LastTrustedCheckpoint is { } recovery &&
-                GameCheckpointJson.Serialize(recovery) == before,
+        var recovery = game.LastTrustedCheckpoint;
+        Require(recovery is not null && GameCheckpointJson.Serialize(recovery) == before,
             "Preparation failure must preserve exactly the preceding accepted prefix.");
+        foreach (var captured in new[] { checkpoint, recovery! })
+        {
+            var attempts = 0;
+            var rejected = 0;
+            AttemptCollectionMutation(captured.ContentPackages, new HashSet<object>(ReferenceEqualityComparer.Instance),
+                ref attempts, ref rejected);
+            Require(attempts == rejected, "An exposed package signature cannot be overwritten.");
+        }
         var restored = GameReplay.Restore(game.LastTrustedCheckpoint!, registry);
         Require(GameCheckpointJson.Serialize(restored.CreateCheckpoint()) == before,
             "The preceding prefix must still restore without replaying the failed advance.");
+
+        var corrupted = GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(checkpoint with
+        {
+            Commands = [.. checkpoint.Commands, null!],
+            Revision = checkpoint.Revision + 1
+        }));
+        try { GameReplay.Restore(corrupted, registry); }
+        catch (InvalidOperationException failure) when (
+            failure.Message.Contains("Replay command 1 (<null>)", StringComparison.Ordinal) &&
+            failure.Message.Contains(nameof(CommandErrorCode.NullCommand), StringComparison.Ordinal))
+        {
+            return;
+        }
+        throw new InvalidOperationException("Replay must identify the position and rejection code of a null journal entry.");
     }
 
     public static void DeliveryFailurePreservesVisibleCommit()

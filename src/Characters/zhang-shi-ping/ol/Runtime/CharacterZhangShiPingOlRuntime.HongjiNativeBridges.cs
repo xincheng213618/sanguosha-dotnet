@@ -10,9 +10,11 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
         var drawParents = _resolutionStackOperations._resolutionStack.Take(_resolutionStackOperations._resolutionStack.Count - 2).ToArray();
         if (drawParents.Length > 0 && (phase != TurnPhase.Draw || drawParents.Any(parentFrame => parentFrame is not DrawPhaseObligationFrame) || !_coreDrawPhaseObligationsOperations.Value.HasDrawPhaseObligationBoundaryFrame() || parent.ResumeDrawPhaseObligationFrameId != drawParents[^1].Id))
             return false;
+        var endingReplay = receipt.SuspendedSchedule is { IsPartOfEndingReplay: true } repeated ? repeated : null;
         receipt = receipt with
         {
-            DrawPhaseParents = drawParents.Cast<DrawPhaseObligationFrame>().ToArray()
+            DrawPhaseParents = drawParents.Cast<DrawPhaseObligationFrame>().ToArray(),
+            SuspendedSchedule = endingReplay is null ? receipt.SuspendedSchedule : null
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { ZhangShiPingHongji = receipt });
         _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.ProgramSkill);
@@ -22,7 +24,8 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
         _programPhaseScheduleOperations._programPhaseSchedule = new(frame, parent, phase, SkillProgramPhaseContinuation.BeforeNormalPreparation)
         {
             DiscardRecoveryReturnPhase = receipt.ReturnActualPhase,
-            AfterTurnEndedReturn = receipt.SuspendedSchedule?.AfterTurnEndedReturn
+            AfterTurnEndedReturn = receipt.SuspendedSchedule?.AfterTurnEndedReturn,
+            SuspendedEndingReplay = endingReplay
         };
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramPhaseScheduledEvent(frame.Id, frame.SkillId, frame.TriggerId!, frame.OwnerSeat, phase, Started: true));
         if (phase == TurnPhase.Play)
@@ -48,7 +51,7 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
         var frame = schedule.Frame;
         if (schedule.ParentFrame is not { } parent || receipt.ParentWindowId != parent.Id || receipt.ActualTurn != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber || receipt.RecipientSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat || receipt.RecipientSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat || schedule.Phase != receipt.Phase || _resolutionStackOperations._resolutionStack.Count != 0 || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || receipt.ReturnActualPhase is not { } original || !_coreActualDiscardRecoveryPhasesOperations.IsRecordedActualDiscardRecoveryPhase(original) || original.TurnNumber != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber || original.ActualTurnOwnerSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat || original.ActorSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat)
             throw new InvalidOperationException("Hongji lost its exact completed inserted phase and native parent return.");
-        _programPhaseScheduleOperations._programPhaseSchedule = receipt.SuspendedSchedule;
+        _programPhaseScheduleOperations._programPhaseSchedule = schedule.SuspendedEndingReplay ?? receipt.SuspendedSchedule;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramPhaseScheduledEvent(frame.Id, frame.SkillId, frame.TriggerId!, frame.OwnerSeat, schedule.Phase, Started: false));
         if (receipt.DrawPhaseParents.Count > 0)
         {
@@ -71,6 +74,13 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
         {
             _coreActualDiscardRecoveryPhasesOperations.ClearActualDiscardRecoveryPhase();
             _coreProgramLifecycleOperations.CompleteDetachedProgramBinding(frame, completed: false);
+            if (_programPhaseScheduleOperations._programPhaseSchedule?.IsPartOfEndingReplay == true)
+            {
+                _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase = receipt.ReturnPhase;
+                if (!_coreProgramLifecycleOperations.ResumeScheduledProgramPhase())
+                    throw new InvalidOperationException("Hongji lost the original repeated phase's Ending return.");
+                return true;
+            }
             if (_coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _programPhaseScheduleOperations._programPhaseSchedule?.AfterTurnEndedReturn is not null)
             {
                 _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase = receipt.ReturnPhase;
@@ -96,7 +106,7 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
     {
         if (_programPhaseScheduleOperations._programPhaseSchedule is not { Frame.ZhangShiPingHongji: { Stage: HongjiStage.ExtraPhase } receipt } schedule)
             return false;
-        _programPhaseScheduleOperations._programPhaseSchedule = receipt.SuspendedSchedule;
+        _programPhaseScheduleOperations._programPhaseSchedule = schedule.SuspendedEndingReplay ?? receipt.SuspendedSchedule;
         _coreActualDiscardRecoveryPhasesOperations.ClearActualDiscardRecoveryPhase();
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramPhaseScheduledEvent(schedule.Frame.Id, schedule.Frame.SkillId, schedule.Frame.TriggerId!, schedule.Frame.OwnerSeat, schedule.Phase, Started: false));
         _coreProgramLifecycleOperations.CompleteDetachedProgramBinding(schedule.Frame, completed: false);

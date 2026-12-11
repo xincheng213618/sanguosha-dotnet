@@ -9,6 +9,9 @@ internal static class ClassicSunLiangKuizhuDiscardBudgetChecks
     private const string Hold = "fixture:kuizhu-hold", Watch = "fixture:kuizhu-recovery-watch";
     private const string Peer = "fixture:kuizhu-peer", Deck = "fixture:kuizhu-deck";
     private const string BijingPayment = "skill-program.ol:bijing.bijing-punish";
+    private const string Zenrun = "ol:zenrun", KuizhuDraw = "skill-program.discard-budget.draw";
+    private const string DrawMode = "identity:kuizhu-draw-replacement", DrawDeck = "fixture:kuizhu-draw-replacement-deck";
+    private static readonly string[] DrawGenerals = ["fixture:kuizhu-drawer", "fixture:kuizhu-zenrun", "fixture:kuizhu-next", "fixture:kuizhu-victim"];
 
     internal static void KuizhuCountsActualBijingDiscardsInItsOwnPhaseCold()
     {
@@ -100,6 +103,104 @@ internal static class ClassicSunLiangKuizhuDiscardBudgetChecks
             "Both choices legally commit against the original discard budget.");
         var replay = GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, content);
         Require(State(replay) == State(game), "The accepted draw choices replay with the same visible state and card movements.");
+
+        KuizhuOffersNativeReplacementBeforeNextRecipientCold();
+    }
+
+    private static void KuizhuOffersNativeReplacementBeforeNextRecipientCold()
+    {
+        var content = ContentRegistry.Build(new StandardContentPackage(), new DrawReplacementFixture());
+        var game = GameEngine.CreateStandard(new GameOptions
+        {
+            Seed = 47, PlayerCount = 4, ModeId = DrawMode, HumanSeat = 0, HumanRole = Role.Lord,
+            HumanSeats = [0, 1, 2, 3], UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
+        }, content);
+
+        void Submit(GameCommand command)
+        {
+            var result = game.Submit(command);
+            Check(result.Accepted, result.Error?.Message ?? "Kuizhu draw command rejected.");
+        }
+
+        PendingDecision Next()
+        {
+            for (var step = 0; step < 100; step++)
+            {
+                for (var seat = 0; seat < game.PlayerCount; seat++)
+                    if (game.CreateSnapshot(seat).PendingDecision is { } prompt)
+                        return prompt;
+                Submit(new AdvanceOneStepCommand(game.Revision));
+            }
+
+            throw new InvalidOperationException("Kuizhu draw did not reach the next command boundary.");
+        }
+
+        void Answer(Func<PromptChoice, bool> matches)
+        {
+            var prompt = Next();
+            var choice = prompt.Choices.FirstOrDefault(matches) ?? throw new InvalidOperationException(
+                $"No matching Kuizhu draw test choice for seat {prompt.PlayerSeat} at {prompt.Kind} ({prompt.SkillPrompt?.SkillId}).");
+            Submit(new AnswerPromptCommand(prompt.PlayerSeat, prompt.PromptId, choice.Id, game.Revision));
+        }
+
+        T[] Facts<T>() => game.Events.Select(e => e.Payload).OfType<T>().ToArray();
+        CardMovementRecord[] Draws() => game.CardMovements.Where(move => move.Reason.Value == KuizhuDraw).ToArray();
+        static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        Submit(new StartGameCommand());
+        while (Next() is { Kind: DecisionKind.SelectGeneral } selection)
+            Submit(new SelectGeneralCommand(selection.PlayerSeat, DrawGenerals[selection.PlayerSeat], game.Revision, selection.PromptId));
+
+        var play = Next();
+        Check(play is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 }, "The Kuizhu owner starts the first turn.");
+        Submit(new EndPlayPhaseCommand(0, game.Revision, play.PromptId));
+        Check(Next() is { PlayerSeat: 0, SkillPrompt.SkillId: Kuizhu } &&
+            game.CardMovements.Count(move => move.Reason == CardMoveReasons.HandLimitDiscard && move.From == CardLocation.Hand(0)) >= 2,
+            "The real automatic hand-limit payment gives Kuizhu at least two recipients.");
+        var kuizhuId = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == Kuizhu).Id;
+        Answer(choice => choice.Parameters.GetValueOrDefault("mode") == "draw");
+        Answer(choice => choice.Targets.SequenceEqual([1]));
+        Answer(choice => choice.Targets.SequenceEqual([2]));
+        Answer(choice => choice.Parameters.GetValueOrDefault("mode") == "finish");
+
+        Check(Next() is { PlayerSeat: 1, SkillPrompt.SkillId: Zenrun } && Draws().Length == 0,
+            "Kuizhu must offer Zenrun for its first recipient before any later recipient draws.");
+        var attempt = game.ResolutionStack.OfType<NativeDrawAttemptFrame>().Single(frame => frame.Context.ParentFrameId == kuizhuId);
+        Check(attempt.Context is { RecipientSeat: 1, RequestedCount: 1, ActualPhase.Kind: ActualDiscardRecoveryPhaseKind.Discard } &&
+            attempt.Context.Reason.Value == KuizhuDraw, "Zenrun must replace the original Kuizhu request in the actual discard phase.");
+
+        Answer(choice => ActionIs(choice, "activate"));
+        Answer(choice => choice.Parameters.GetValueOrDefault("branch") == "target" && choice.Targets.SequenceEqual([3]));
+        Answer(choice => choice.Parameters.GetValueOrDefault("branch") == "pick" &&
+            choice.Parameters.GetValueOrDefault("source-zone") == nameof(CardZoneKind.Hand));
+        Answer(choice => choice.Parameters.GetValueOrDefault("branch") == "take");
+        var victim = Next();
+        var obtain = game.CardMovements.Single(move => move.Reason.Value == "skill-program.sun-hong.zenrun.obtain");
+        Check(victim is { PlayerSeat: 3, SkillPrompt.SkillId: Zenrun, IsPrivate: true } &&
+            obtain.From == CardLocation.Hand(3) && obtain.To == CardLocation.Hand(1) && Draws().Length == 0 &&
+            !Facts<NativeDrawAttemptDecidedEvent>().Any(decided => decided.AttemptFrameId == attempt.Id),
+            "The first recipient obtains the victim's card, and Kuizhu waits for the victim's reply before the next draw.");
+
+        var waiting = State(game);
+        game = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), content);
+        Check(State(game) == waiting, "The waiting victim's choice and both parent frames survive a cold restore.");
+        Answer(choice => choice.Parameters.GetValueOrDefault("branch") == "draw");
+        Check(Next() is { Kind: DecisionKind.PlayCard, PlayerSeat: 1 }, "Kuizhu finishes before the next turn's Play phase.");
+
+        var drawn = Draws();
+        var compensation = game.CardMovements.Single(move => move.Reason.Value == "skill-program.sun-hong.zenrun.compensation");
+        var completed = Facts<ProgramDrawCompletedEvent>().Where(draw => draw.FrameId == kuizhuId).ToArray();
+        Check(drawn is [{ From.Zone: CardZoneKind.DrawPile, To.OwnerSeat: 2, To.Zone: CardZoneKind.Hand }] &&
+            compensation.From == CardLocation.DrawPile && compensation.To == CardLocation.Hand(3) &&
+            obtain.Sequence < compensation.Sequence && compensation.Sequence < drawn[0].Sequence &&
+            Facts<NativeDrawAttemptDecidedEvent>().Single(decided => decided.AttemptFrameId == attempt.Id).Replaced &&
+            completed is [{ RecipientSeat: 1, RequestedCount: 1, ActualDrawCount: 0 }, { RecipientSeat: 2, RequestedCount: 1, ActualDrawCount: 1 }],
+            "Zenrun's compensation settles before the second recipient draws, and the replaced request reports zero physical draws.");
+        var replay = GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, content);
+        Check(State(replay) == State(game), "The replacement and following recipient replay with the same state and movement order.");
     }
 
     private static bool ActionIs(PromptChoice choice, string action) => choice.Parameters.GetValueOrDefault("program-action") == action;
@@ -126,6 +227,30 @@ internal static class ClassicSunLiangKuizhuDiscardBudgetChecks
             HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
             UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 16
         }, content);
+    }
+
+    private sealed class DrawReplacementFixture : IGameContentPackage
+    {
+        public PackageManifest Manifest { get; } = new("fixture:classic-kuizhu-draw-replacement", new(1, 0, 0));
+
+        public void Register(IContentRegistryBuilder builder)
+        {
+            CharacterFixtureContent.Register(builder, SunLiang);
+            var catalog = CharacterFixtureContent.EmbeddedProgramBundle("ol-sun-hong");
+            var zenrun = catalog.Presentations[Zenrun];
+            builder.AddSkill(new(Zenrun, zenrun.Name, zenrun.Description) { Program = catalog.Programs[Zenrun], ProgramPresentation = zenrun });
+            builder.AddGeneral(new(DrawGenerals[0], "溃诛角色", "supporter", Kuizhu, "wu", 3));
+            builder.AddGeneral(new(DrawGenerals[1], "谮润角色", "supporter", Zenrun, "wu", 4));
+            foreach (var peer in DrawGenerals.Skip(2))
+                builder.AddGeneral(new(peer, "同桌", "supporter", "standard:none", "wei", 4));
+            builder.AddDeck(new(DrawDeck, "固定闪实体牌堆", 8, 0, [])
+            {
+                PhysicalCards = Enumerable.Range(0, 64).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Heart, 9)).ToArray()
+            });
+            builder.AddMode(new(DrawMode, "溃诛替代摸牌", 4, 4, new Dictionary<string, int>
+                { [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2 }, DrawDeck,
+                GeneralCandidateCount: 4, GeneralPoolIds: DrawGenerals));
+        }
     }
 
     private sealed class Fixture : IGameContentPackage

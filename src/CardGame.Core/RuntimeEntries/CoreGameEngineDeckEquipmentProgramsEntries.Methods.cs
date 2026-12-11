@@ -2,7 +2,6 @@
 namespace CardGame.Core.RuntimeEntries;
 internal sealed partial class CoreGameEngineDeckEquipmentProgramsEntries
 {
-    internal void ContinueProgramAfterRandomEquipmentUse() => _resolve().ContinueProgramAfterRandomEquipmentUse();
     internal IReadOnlyList<LegalAction> FilterBeneficiarySuitShieldActions(CharacterState actor, IReadOnlyList<LegalAction> actions) => _resolve().FilterBeneficiarySuitShieldActions(actor, actions);
     internal void GrantProgramRandomSkillAndSuitShield(ProgramSkillFrame frame, int targetSeat, IReadOnlyList<string> skills, Suit suit) => _resolve().GrantProgramRandomSkillAndSuitShield(frame, targetSeat, skills, suit);
     internal bool HasBeneficiarySuitShield(int actor, int target, Suit? suit) => _resolve().HasBeneficiarySuitShield(actor, target, suit);

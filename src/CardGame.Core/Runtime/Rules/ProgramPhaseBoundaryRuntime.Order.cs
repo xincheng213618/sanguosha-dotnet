@@ -2,6 +2,21 @@ namespace CardGame.Core;
 
 internal sealed partial class ProgramPhaseBoundaryRuntime
 {
+    private static IOrderedEnumerable<TurnEndingBoundaryItem> OrderTurnEndingItems(
+        IEnumerable<TurnEndingBoundaryItem> items, int ownerSeat, Func<int, int, int> relativeTableOrder) => items
+        .OrderBy(item => relativeTableOrder(ownerSeat, item.Candidate?.OwnerSeat ?? item.RetentionOwnerSeat!.Value))
+        .ThenByDescending(item => item.Priority)
+        .ThenBy(item => item.StableIdentity, StringComparer.Ordinal);
+
+    internal static TurnEndingBoundaryFrame InsertPendingEndingItem(TurnEndingBoundaryFrame frame,
+        TurnEndingBoundaryItem item, Func<int, int, int> relativeTableOrder)
+    {
+        // A child may issue another item. Keep that child’s original item and the completed prefix in place.
+        var prefixLength = frame.ItemIndex + 1;
+        var suffix = OrderTurnEndingItems(frame.Items.Skip(prefixLength).Append(item), frame.OwnerSeat, relativeTableOrder);
+        return frame with { Items = Array.AsReadOnly(frame.Items.Take(prefixLength).Concat(suffix).ToArray()) };
+    }
+
     private IReadOnlyList<TurnEndingBoundaryItem> TurnEndingOrderMembers(TurnEndingBoundaryFrame frame)
     {
         var first = frame.Items[frame.ItemIndex].Candidate;

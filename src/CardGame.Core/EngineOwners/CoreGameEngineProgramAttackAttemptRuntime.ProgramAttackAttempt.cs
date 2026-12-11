@@ -44,7 +44,9 @@ internal sealed partial class CoreGameEngineProgramAttackAttemptRuntime
     {
         get
         {
-            var programIndex = _resolutionStackOperations._resolutionStack.FindLastIndex(frame => frame is ProgramSkillFrame { AttackAttempt: not null });
+            var programIndex = _resolutionStackOperations._resolutionStack.FindLastIndex(frame =>
+                frame is ProgramSkillFrame { AttackAttempt: not null } &&
+                !_nativeCursorSuspensions.HasIssuedSuspension(frame.Id, NativeCursorScope.AttackAndContinuations));
             var cardIndex = _coreActiveNativeAttackQueriesOperations.ActiveCardAttack is { } card ? _resolutionStackOperations._resolutionStack.FindLastIndex(frame => frame.Id == card.ResolutionId) : -1;
             return programIndex > cardIndex && _resolutionStackOperations._resolutionStack[programIndex] is ProgramSkillFrame program ? _kernelCoreGameEngineProgramAttackAttemptOperations.CreateProgramAttackHandle(program.Id) : _coreActiveNativeAttackQueriesOperations.ActiveCardAttack;
         }

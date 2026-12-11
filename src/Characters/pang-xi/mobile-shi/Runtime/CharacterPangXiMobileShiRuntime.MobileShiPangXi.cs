@@ -91,7 +91,7 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         if (f.PangXi is not null)
             throw new InvalidOperationException("Shi Pang Xi restarted a running operation.");
-        if (f.SkillId != ShiPxKuangxiang || f.TriggerId is not null || f.SelectedTargetSeats is not [var target] || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[target].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[target]).Count > _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count)
+        if (!ShiPangXiComposition.IsKuangxiang(f.SkillId) || f.TriggerId is not null || f.SelectedTargetSeats is not [var target] || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[target].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[target]).Count > _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count)
             return SkillProgramStepOutcome.Continue;
         ApplyShiPxKuangxiangSwap(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), target);
         return SkillProgramStepOutcome.AwaitChild;
@@ -102,19 +102,25 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
         var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
         var ownerHandIds = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Select(card => card.Id).ToArray();
         var targetHandIds = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[targetSeat]).Select(card => card.Id).ToArray();
-        foreach (var cardId in ownerHandIds)
+        if (f.SkillId == ShiPangXiComposition.SpringAutumnKuangxiangSkill)
+            ApplySpringAutumnKuangxiangSwap(f, targetSeat, ownerHandIds, targetHandIds);
+        else
         {
-            var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(cardId)).Single(item => item.Id == cardId);
-            _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.Hand(targetSeat), new CardMoveReason(ShiPangXiComposition.SwapGiveReason));
+            foreach (var cardId in ownerHandIds)
+            {
+                var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(cardId)).Single(item => item.Id == cardId);
+                _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.Hand(targetSeat), new CardMoveReason(ShiPangXiComposition.SwapGiveReason));
+            }
+
+            foreach (var cardId in targetHandIds)
+            {
+                var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(cardId)).Single(item => item.Id == cardId);
+                _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.Hand(f.OwnerSeat), new CardMoveReason(ShiPangXiComposition.SwapTakeReason));
+            }
+
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangSwappedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, targetSeat, targetHandIds, ownerHandIds));
         }
 
-        foreach (var cardId in targetHandIds)
-        {
-            var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(cardId)).Single(item => item.Id == cardId);
-            _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.Hand(f.OwnerSeat), new CardMoveReason(ShiPangXiComposition.SwapTakeReason));
-        }
-
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangSwappedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, targetSeat, targetHandIds, ownerHandIds));
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 与 {(_coreMatchParticipantsPlayersAccess._players[targetSeat].Name)} 交换了手牌（匡襄）。", f.OwnerSeat, targetSeat);
         FinishShiPxOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
     }
@@ -124,11 +130,11 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         if (f.PangXi is not null)
             throw new InvalidOperationException("Shi Pang Xi restarted a running operation.");
-        var swap = ShiPxActiveSwap(f.OwnerSeat);
-        var side = swap is null || f.WindowContext?.MovementBatch is not { } batch ? null : ShiPxRiderSide(swap, batch.Movements);
-        if (f.SkillId != ShiPxKuangxiang || f.TriggerId != ShiPangXiComposition.KuangxiangRiderTrigger || swap is null || side is null || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
+        if (!ShiPangXiComposition.IsKuangxiang(f.SkillId) || f.TriggerId != ShiPangXiComposition.KuangxiangRiderTrigger ||
+            !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None ||
+            ShiPxRiderHolder(f) is not { } holder)
             return SkillProgramStepOutcome.Continue;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PangXi = new("kuangxiang", _coreActualTurnProgressTurnNumberAccess._turnNumber, ShiPxStage.RiderAsk) { Side = side, VictimSeat = side == "self" ? f.OwnerSeat : swap.TargetSeat } });
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PangXi = new("kuangxiang", _coreActualTurnProgressTurnNumberAccess._turnNumber, ShiPxStage.RiderAsk) { Side = holder == f.OwnerSeat ? "self" : "target", VictimSeat = holder } });
         PublishShiPx(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
         return SkillProgramStepOutcome.AwaitChoice;
     }
@@ -136,7 +142,8 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
     internal void ApplyShiPxRiderArm(ProgramSkillFrame f)
     {
         var r = f.PangXi!;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangRiderEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, r.Side, 2));
+        if (f.SkillId == ShiPxKuangxiang)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangRiderEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, r.Side, 2));
         _coreProgramLifecycleOperations.DrawProgramCards(f.Id, f.OwnerSeat, 2, null, null, SkillProgramCardSetVisibility.Private, new CardMoveReason(ShiPangXiComposition.RiderDrawReason));
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 对自己发动“蓄业”，摸两张牌。", f.OwnerSeat);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
@@ -228,7 +235,8 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
                 ApplyShiPxRiderArm(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
                 return;
             case ("kuangxiang", "pass"):
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangClearedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber));
+                if (f.SkillId == ShiPxKuangxiang)
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiPxKuangxiangClearedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber));
                 FinishShiPxOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
                 return;
             case ("kuangxiang", "self-top")when int.TryParse(selected.Parameters["card-id"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var selfCardId):

@@ -5,6 +5,8 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterDuKuiAnniversaryRuntime
 {
+    private const string PeiqiFieldMoveReason = "anniversary.peiqi.move";
+
     internal static CardConversionSource DuKuiSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal static string DuKuiShownBind(DuKuiReceipt r) => "du-kui.shown-" + r.Iteration.ToString(CultureInfo.InvariantCulture);
     internal static bool IsDuKuiFanyinTargetGrant(CardConversionSource source) => source.SkillId == AnniversaryDuKuiComposition.Fanyin;
@@ -103,7 +105,7 @@ internal sealed partial class CharacterDuKuiAnniversaryRuntime
 
             if (r.Stage == DuKuiStage.MoveChildren)
             {
-                if (r.Moves >= 2 || !DuKuiAllMutualRanges())
+                if (r.MovementSequence <= r.Before || r.Moves >= 2 || !DuKuiAllMutualRanges())
                 {
                     FinishDuKui(f);
                     return true;
@@ -143,7 +145,10 @@ internal sealed partial class CharacterDuKuiAnniversaryRuntime
                 foreach (var card in _cardZonesOperations._cardZones.CardsAt(new(zone, source.Seat)))
                     foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != source.Seat))
                     {
-                        if (!(zone == CardZoneKind.Equipment ? !card.IsGeneralWeapon && _coreProgramCardPaymentsOperations.CanEnterEquipmentSlot(target.Seat, card) : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat)))
+                        if (!(zone == CardZoneKind.Equipment
+                            ? _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                                card, CardLocation.Equipment(source.Seat), target.Seat, new(PeiqiFieldMoveReason))
+                            : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat)))
                             continue;
                         if (f is null)
                         {
@@ -151,7 +156,11 @@ internal sealed partial class CharacterDuKuiAnniversaryRuntime
                             yield break;
                         }
 
-                        yield return DuKuiChoice(f, "field", $"{(card.Id)}.{(target.Seat)}", $"将{(source.Name)}{((zone == CardZoneKind.Equipment ? "装备区" : "判定区"))}的牌移至{(target.Name)}", [card.Id], [target.Seat]);
+                        var cardLabel = zone == CardZoneKind.Equipment
+                            ? $"装备区的【{_coreSnapshotValueProjectionOperations.ToSnapshot(card).DisplayName}】"
+                            : "判定区的牌";
+                        yield return DuKuiChoice(f, "field", $"{card.Id}.{target.Seat}",
+                            $"将{source.Name}{cardLabel}移至{target.Name}", [card.Id], [target.Seat]);
                     }
 
         if (f?.DuKui is { Moves: > 0 })
@@ -218,8 +227,7 @@ internal sealed partial class CharacterDuKuiAnniversaryRuntime
                 var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single());
                 var from = _cardZonesOperations._cardZones.GetLocation(card.Id);
                 var to = new CardLocation(from.Zone, choice.Targets.Single());
-                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { DuKui = r with { Moves = r.Moves + 1, CardId = card.Id } });
-                MutateDuKui(f, DuKuiStage.MoveChildren, card, from, to, new("anniversary.peiqi.move"));
+                MutateDuKui(f, DuKuiStage.MoveChildren, card, from, to, new(PeiqiFieldMoveReason));
                 return;
             default:
                 throw new InvalidOperationException("Du Kui cannot invent a choice branch.");
@@ -231,20 +239,33 @@ internal sealed partial class CharacterDuKuiAnniversaryRuntime
         var r = f.DuKui!with
         {
             Stage = stage,
+            CardId = card.Id,
             Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             MovementSequence = 0,
             From = from,
             To = to
         };
+        var disclosure = stage == DuKuiStage.MoveChildren && from.Zone == CardZoneKind.Equipment
+            ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(card) : CardMovementDisclosure.FaceUp;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { DuKui = r, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         _corePhysicalMovementFacadesOperations.MoveCard(card, from, to, reason, moved =>
         {
             var p = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-            _coreRuntimeOperations.ReplaceRuntimeTop(p with { DuKui = p.DuKui!with { After = moved.Sequence, MovementSequence = moved.Sequence, To = moved.To } });
-            if (stage == DuKuiStage.MoveChildren)
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new DuKuiFieldMovedEvent(f.Id, r.Moves, card.Id, moved.From, moved.To, moved.Sequence));
-        }, disclosure: CardMovementDisclosure.FaceUp);
+            var fieldMove = stage == DuKuiStage.MoveChildren;
+            var delivered = fieldMove && moved.CardId == r.CardId && moved.From == from && moved.To == to &&
+                moved.Reason == reason && moved.BatchId > 0 && moved.Sequence > r.Before;
+            var receipt = p.DuKui! with
+            {
+                After = moved.Sequence,
+                MovementSequence = fieldMove && !delivered ? 0 : moved.Sequence,
+                To = fieldMove ? to : moved.To,
+                Moves = r.Moves + (delivered ? 1 : 0)
+            };
+            _coreRuntimeOperations.ReplaceRuntimeTop(p with { DuKui = receipt });
+            if (delivered)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new DuKuiFieldMovedEvent(f.Id, receipt.Moves, moved.CardId, moved.From, moved.To, moved.Sequence));
+        }, disclosure: disclosure);
         ContinueDuKui(f.Id);
     }
 

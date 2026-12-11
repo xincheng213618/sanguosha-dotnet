@@ -3,12 +3,14 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterHuanJieMobileShiRuntime
 {
-    internal const string ShiHjGongmou = "mobile:shi-gongmou", ShiHjZhengshuo = "mobile:shi-zhengshuo";
+    internal const string ShiHjGongmou = "mobile:shi-gongmou", OverseasShiHjGongmou = "card:overseas-shi-gongmou",
+        ShiHjZhengshuo = "mobile:shi-zhengshuo";
     internal const string ShiHjExchange = "skill-program.mobile-shi-huan-jie.exchange", ShiHjDiscard = "skill.mobile-shi-huan-jie.discard", ShiHjDraw = "skill-program.mobile-shi-huan-jie.draw";
     internal static CardConversionSource ShiHjSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IMobileShiHuanJieHost.Begin(ProgramSkillFrame frame, SkillProgramEffectOp op) => BeginShiHj(frame, op);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48300)]
-    internal bool CanOfferShiHj(ProgramTriggerLegalityContext q) => q.SkillId != ShiHjGongmou || _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != q.OwnerSeat);
+    internal bool CanOfferShiHj(ProgramTriggerLegalityContext q) =>
+        q.SkillId is not (ShiHjGongmou or OverseasShiHjGongmou) || ShiHjTargets(q.OwnerSeat, q.SkillId).Any();
     internal SkillProgramStepOutcome BeginShiHj(ProgramSkillFrame input, SkillProgramEffectOp op)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
@@ -41,7 +43,19 @@ internal sealed partial class CharacterHuanJieMobileShiRuntime
         return SkillProgramStepOutcome.AwaitChild;
     }
 
-    internal IReadOnlyList<PromptChoice> ShiHjChoices(ProgramSkillFrame f) => Array.AsReadOnly(_coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != f.OwnerSeat).Select(p => new PromptChoice(new($"shi-huan-jie.{(f.Id)}.target.{(p.Seat)}"), $"与 {(p.Name)} 交换全部手牌（其有{(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count)}张）", [], [p.Seat], new Dictionary<string, string> { ["program-action"] = "mobile-shi-huan-jie", ["branch"] = "target" })).ToArray());
+    private IEnumerable<CharacterState> ShiHjTargets(int ownerSeat, string skillId)
+    {
+        var targetMustHaveHand = skillId == OverseasShiHjGongmou &&
+            _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[ownerSeat]).Count == 0;
+        return _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != ownerSeat &&
+            (!targetMustHaveHand || _corePhysicalOwnedCardQueriesOperations.GetHand(player).Count > 0));
+    }
+
+    internal IReadOnlyList<PromptChoice> ShiHjChoices(ProgramSkillFrame f) => Array.AsReadOnly(ShiHjTargets(f.OwnerSeat, f.SkillId)
+        .Select(player => new PromptChoice(new($"shi-huan-jie.{f.Id}.target.{player.Seat}"),
+            $"与 {player.Name} 交换全部手牌（其有{_corePhysicalOwnedCardQueriesOperations.GetHand(player).Count}张）", [],
+            [player.Seat], new Dictionary<string, string> { ["program-action"] = "mobile-shi-huan-jie", ["branch"] = "target" }))
+        .ToArray());
     internal void PublishShiHj(ProgramSkillFrame f)
     {
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
@@ -104,7 +118,8 @@ internal sealed partial class CharacterHuanJieMobileShiRuntime
             throw new InvalidOperationException("Gongmou cannot grant before its exact complete real-hand exchange or repeat its paid grants.");
         var expiry = new SkillGrantTurnExpiry(r.ActualTurn, r.ActualTurnOwner);
         _coreProgramSkillChangesOperations.GrantIssuedProgramTurnSkills(f, f.OwnerSeat, ["classic:qice"], expiry);
-        _coreProgramSkillChangesOperations.GrantIssuedProgramTurnSkills(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), r.Target, ["classic:kanpo"], expiry);
+        if (r.Source.SkillId != OverseasShiHjGongmou)
+            _coreProgramSkillChangesOperations.GrantIssuedProgramTurnSkills(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), r.Target, ["classic:kanpo"], expiry);
     }
 
     internal bool DrainShiHj(long id) => _coreProgramContinuationsOperations.TryBeginProgramChildWindows(id, PostEventContinuation.AwaitedProgramMovement);
@@ -127,7 +142,7 @@ internal sealed partial class CharacterHuanJieMobileShiRuntime
         r = f.MobileShiHuanJie!;
         if (r.Stage == MobileShiHuanJieStage.ExchangeChildren)
         {
-            // The exchange already issued both grants. Losing Gongmou during
+            // The exchange already issued the edition's grants. Losing Gongmou during
             // its paid child does not revoke that original turn obligation.
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiHuanJie = r with { Stage = MobileShiHuanJieStage.GrantChildren } });
             GrantShiHjPaidTurnSkills(f);

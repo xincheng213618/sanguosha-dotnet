@@ -99,6 +99,7 @@ public sealed class FileMatchHistoryStore : IMatchHistoryStore
             entry.Summary.Players.Where(player => player.SurvivalRank is not null).Select(player => player.SurvivalRank).Distinct().Count() !=
                 entry.Summary.Players.Count(player => player.SurvivalRank is not null) ||
             entry.Summary.Players.Any(player => player.Seat < 0 || string.IsNullOrWhiteSpace(player.GeneralName) || player.GeneralName.Length > 80 ||
+                player.DisplaySeatNumber is { } number && (number < 1 || number > entry.Summary.Players.Count) ||
                 player.SecondaryGeneralName is { Length: > 80 } ||
                 player.SurvivalRank is { } rank && (rank < 1 || rank > entry.Summary.Players.Count) ||
                 string.IsNullOrWhiteSpace(player.Camp) || player.Camp.Length > 30 ||

@@ -39,9 +39,11 @@ internal sealed partial class ResponseCompletionRuntime
                 .SelectMany(w => _facts.CollectProgramTriggerCandidates(owner, w)).Where(c => _facts.GetProgramTrigger(c).Condition.Evaluate(facts, c.SkillId, c.SkillInstanceId))
                 .SelectMany(c => Enumerable.Range(0, _facts.GetProgramTrigger(c).HpChangeOccurrence == SkillProgramHpChangeOccurrence.PerPoint ? change.Amount : 1)
                     .Select(i => c with { OccurrenceIndex = i })).ToArray() : [];
+            if (change.IssuedTurnTargetRecoveryCandidates is { } issued)
+                candidates = [.. candidates, .. issued];
             if (candidates.Length == 0)
             { r = r with { CostHealthCursor = r.CostHealthCursor + 1 }; _frames.ReplaceTop(window = window with { ResponseCompletion = r }); continue; }
-            var contexts = candidates.Select(c => new ProgramSkillWindowContext(_facts.GetProgramTrigger(c).Window, change.Id, _facts.PlayerSeat(owner),
+            var contexts = candidates.Select(c => new ProgramSkillWindowContext(_facts.GetProgramTrigger(c).Window, change.Id, c.OwnerSeat,
                 SourceSeat: change.SourceSeat, TargetSeat: _facts.PlayerSeat(owner), Amount: change.Amount, OccurrenceIndex: c.OccurrenceIndex, Facts: facts, HpChange: change)).ToArray();
             _frames.ReplaceTop(window with { ResponseCompletion = r with { ActiveHealthChildFrameId = change.Id } });
             _frames.Push(new HpChangedTriggerWindowFrame(change.Id, change, Array.AsReadOnly(candidates), Array.AsReadOnly(contexts),

@@ -34,6 +34,7 @@ internal static class ShiPangXiComposition
 {
     internal const string XuyeSkill = "mobile:shi-xuye";
     internal const string KuangxiangSkill = "mobile:shi-kuangxiang";
+    internal const string SpringAutumnKuangxiangSkill = "card:spring-autumn-shi-kuangxiang";
     internal const string XuyeTrigger = "xuye-damage";
     internal const string KuangxiangActivation = "kuangxiang-swap";
     internal const string KuangxiangRiderTrigger = "kuangxiang-loss";
@@ -43,6 +44,8 @@ internal static class ShiPangXiComposition
     internal const string SwapTakeReason = "skill-program.mobile:shi-kuangxiang.swap-take";
     internal const string XuyeDrawReason = "skill-program.mobile:shi-xuye.draw";
     internal const string RiderDrawReason = "skill-program.mobile:shi-xuye.rider-draw";
+
+    internal static bool IsKuangxiang(string skillId) => skillId is KuangxiangSkill or SpringAutumnKuangxiangSkill;
 
     [ProgramCatalogValidation(68500)]
     internal static void ValidateProgram(string path, SkillProgram program)
@@ -62,24 +65,32 @@ internal static class ShiPangXiComposition
                     ": XuYe requires exactly its once-per-turn any-subject damage trigger resolving the owner operation.");
             return;
         }
-        if (program.Id != KuangxiangSkill) return;
+        if (!IsKuangxiang(program.Id)) return;
+        var hasRider = program.Triggers.FirstOrDefault() is
+        {
+            Id: KuangxiangRiderTrigger, Window: SkillProgramTriggerWindow.CardsMoved, Subject: SkillProgramTriggerSubject.Owner,
+            Optional: false, IsSkillInvocation: false,
+            Effects: [{ Op: SkillProgramEffectOp.ResolveShiPxRider, Target: SkillProgramEffectTarget.Owner }]
+        };
+        var correctLifetime = program.Id == SpringAutumnKuangxiangSkill
+            ? program.Triggers.Count == 1
+            : program.Triggers.Count == 2 && program.Triggers[1] is
+            {
+                Id: KuangxiangSweepTrigger, Window: SkillProgramTriggerWindow.PlayPhaseStarting, Subject: SkillProgramTriggerSubject.Owner,
+                Optional: false, IsSkillInvocation: false,
+                Effects: [{ Op: SkillProgramEffectOp.ResolveShiPxSweep, Target: SkillProgramEffectTarget.Owner }]
+            };
         if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
             program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
             program.Contributions.Count != 0 || program.BooleanStates.Count != 0 ||
             program.Activations is not [{ Id: KuangxiangActivation, MinCards: 0, MaxCards: 0, MinTargets: 1, MaxTargets: 1,
-                TargetKind: SkillProgramTargetKind.OtherLiving, UsesPerTurn: null, UsesPerPhase: 1, UsesPerGame: null,
+                TargetKind: var targetKind, UsesPerTurn: null, UsesPerPhase: 1, UsesPerGame: null,
                 Effects: [{ Op: SkillProgramEffectOp.ResolveShiPxKuangxiang, Target: SkillProgramEffectTarget.Owner }] }] ||
-            program.Triggers is not
-            [
-                { Id: KuangxiangRiderTrigger, Window: SkillProgramTriggerWindow.CardsMoved, Subject: SkillProgramTriggerSubject.Owner,
-                    Optional: false, IsSkillInvocation: false,
-                    Effects: [{ Op: SkillProgramEffectOp.ResolveShiPxRider, Target: SkillProgramEffectTarget.Owner }] },
-                { Id: KuangxiangSweepTrigger, Window: SkillProgramTriggerWindow.PlayPhaseStarting, Subject: SkillProgramTriggerSubject.Owner,
-                    Optional: false, IsSkillInvocation: false,
-                    Effects: [{ Op: SkillProgramEffectOp.ResolveShiPxSweep, Target: SkillProgramEffectTarget.Owner }] }
-            ])
+            targetKind != (program.Id == SpringAutumnKuangxiangSkill
+                ? SkillProgramTargetKind.OtherLivingHandAtMostOwner : SkillProgramTargetKind.OtherLiving) ||
+            !hasRider || !correctLifetime)
             throw new InvalidOperationException(path +
-                ": KuangXiang requires exactly its once-per-phase swap activation, its hand-loss rider and its own play-start sweep.");
+                ": Kuangxiang requires its once-per-phase swap, hand-loss rider and edition-specific expiration.");
     }
 }
 

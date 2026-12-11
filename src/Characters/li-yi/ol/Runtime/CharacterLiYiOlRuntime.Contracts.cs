@@ -6,8 +6,3 @@ internal interface ICharacterLiYiOlCorePlayerViewProjectionOperations : IProgram
 {
     GameSnapshot CreateSnapshot(int viewerSeat, bool revealAll = false);
 }
-
-internal interface ICharacterLiYiOlCoreEquipmentContentOperations : IProgramRuntimeOperations
-{
-    EquipmentContentRegistry EquipmentRules { get; }
-}

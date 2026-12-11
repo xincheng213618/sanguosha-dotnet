@@ -76,7 +76,7 @@ internal sealed partial class CoreNativeBorrowedSwordRuntime
             return _coreNativeTargetLegalityOperations.GetSlashUseKinds(weaponOwner, baseEffectiveKind).Concat(_characterMiHengLeOperations.SiruiPhysicalSlashVariants(weaponOwner, card).Concat(_characterGuanYuWumiaoOperations.JuewuPhysicalSlashVariants(weaponOwner, card)).Concat(_characterCaoZhiLeOperations.FulePhysicalSlashVariants(weaponOwner, card).Concat(_coreProgramCardLegalityOperations.CardLegality.NativeSlashVariants(new(weaponOwner, card)))).Select(v => v.EffectiveKind)).Distinct().Where(effectiveKind => effectiveKind == baseEffectiveKind || CoreNativeCardClassificationsRuntime.IsNativeResponseCard(card, CardKind.Slash) || _coreOwnPublicPileConversionsOperations.IsOwnPublicPileSlashMaterial(weaponOwner, card) || (_characterMiHengLeOperations.IsSiruiPhysicalSlashKind(weaponOwner, card, effectiveKind) || _characterCaoZhiLeOperations.IsFulePhysicalSlashKind(weaponOwner, card, effectiveKind))).SelectMany(effectiveKind =>
             {
                 var usesZhuqueFan = effectiveKind != baseEffectiveKind && !(_characterMiHengLeOperations.IsSiruiPhysicalSlashKind(weaponOwner, card, effectiveKind) || _characterCaoZhiLeOperations.IsFulePhysicalSlashKind(weaponOwner, card, effectiveKind));
-                var cardDescription = usesZhuqueFan ? $"发动【朱雀羽扇】，将【杀】改为【火杀】使用" : CoreNativeCardClassificationsRuntime.IsNativeResponseCard(card, CardKind.Slash) ? $"使用【{(CardCatalog.Get(effectiveKind).DisplayName)}】" : $"将【{(card.DisplayName)}】当作【杀】使用";
+                var cardDescription = usesZhuqueFan ? $"发动【朱雀羽扇】，将【杀】改为【火杀】使用" : CoreNativeCardClassificationsRuntime.IsNativeResponseCard(card, CardKind.Slash) ? $"使用【{CardCatalog.Get(effectiveKind).DisplayName}】" : $"将【{_coreCardConversionsOperations.ConversionMaterialName(card)}】当作【杀】使用";
                 var suffix = usesZhuqueFan ? ".as-FireSlash" : string.Empty;
                 return _coreCardConversionsOperations.CreateConversionChoiceVariants(weaponOwner, card, usesZhuqueFan ? baseEffectiveKind : effectiveKind, forResponse: false, $"borrowed-sword.slash.card-{(card.Id)}{(suffix)}", $"{(cardDescription)}攻击 {(slashTarget.Name)}。", [card.Id], [slashTarget.Seat], new Dictionary<string, string> { ["response"] = "borrowed-sword-slash", ["response-card-kind"] = effectiveKind.ToString(), ["target-seat"] = slashTarget.Seat.ToString(System.Globalization.CultureInfo.InvariantCulture) }).Where(choice => _characterMiHengLeOperations.SiruiBorrowedChoiceAllowed(weaponOwner, slashTarget, card, choice));
             });
@@ -210,13 +210,28 @@ internal sealed partial class CoreNativeBorrowedSwordRuntime
         var transferred = new List<Card>();
         if (weapons.Length > 0)
         {
+            var destination = CardLocation.Hand(source.Seat);
             foreach (var weapon in weapons)
             {
                 _corePhysicalMovementFacadesOperations.MoveCard(weapon, CardLocation.Equipment(weaponOwner.Seat), CardLocation.Processing, CardMoveReasons.BorrowedSwordGive, movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, source.Seat, pending.ResolutionId));
-                var obtained = _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(weapon, CardLocation.Hand(source.Seat), CardMoveReasons.BorrowedSwordGive, _nativeGivenCards.Completion(pending.ResolutionId, weaponOwner.Seat, source.Seat, [weapon.Id], _coreCardMovementJournalMovementSequenceAccess._movementSequence, null));
-                if (obtained)
+                CardMovementRecord? arrival = null;
+                var continued = _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(weapon, destination,
+                    CardMoveReasons.BorrowedSwordGive, _nativeGivenCards.Completion(pending.ResolutionId, weaponOwner.Seat,
+                        source.Seat, [weapon.Id], _coreCardMovementJournalMovementSequenceAccess._movementSequence,
+                        movement => arrival = movement));
+                if (arrival is { } delivered && delivered.CardId == weapon.Id && delivered.From == CardLocation.Processing &&
+                    delivered.To == destination && delivered.Reason == CardMoveReasons.BorrowedSwordGive)
+                {
                     transferred.Add(weapon);
-                _coreMatchLogOperations.AddLog("CardEffect", obtained ? $"{(weaponOwner.Name)} 未使用【杀】，将【{(weapon.DisplayName)}】交给 {(source.Name)}。" : $"{(weaponOwner.Name)} 未使用【杀】，【{(weapon.DisplayName)}】离开装备区后销毁。", weaponOwner.Seat, source.Seat);
+                    _coreMatchLogOperations.AddLog("CardEffect", $"{weaponOwner.Name} 未使用【杀】，将【{weapon.DisplayName}】交给 {source.Name}。", weaponOwner.Seat, source.Seat);
+                }
+                else if (!continued)
+                    _coreMatchLogOperations.AddLog("CardEffect", $"{weaponOwner.Name} 未使用【杀】，【{weapon.DisplayName}】离开装备区后销毁。", weaponOwner.Seat, source.Seat);
+                else if (arrival?.To is { Zone: CardZoneKind.Hand, OwnerSeat: { } recipientSeat })
+                {
+                    var recipient = _coreMatchParticipantsPlayersAccess._players[recipientSeat];
+                    _coreMatchLogOperations.AddLog("CardEffect", $"{weaponOwner.Name} 未使用【杀】，【{weapon.DisplayName}】改由 {recipient.Name} 获得。", weaponOwner.Seat, recipientSeat);
+                }
             }
         }
         else

@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yu-ji",
+  "skills": [
+    {
+      "registrationOrder": 924107,
+      "programBundle": "card-overseas-shi-yu-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-fuji",
+        "name": "符济",
+        "description": "出牌阶段限一次。你可以展示若干张手牌，数量至多等于其他存活角色数，然后交给等量名其他角色，每人一张。这些牌称为“符济”牌。使用“符济”牌的角色获得一张同花色牌。若该牌为【杀】，基础伤害加一。若该牌为【闪】，结算结束后使用者再摸一张。交牌后，若你的手牌数为全场最少，你摸两张牌，且在你的下回合开始前，你使用的首张【杀】和首张【闪】分别视为“符济”牌。",
+        "actionForms": "Active",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924108,
+      "pools": { "current": 924108 },
+      "definition": {
+        "id": "card:overseas-shi-yu-ji",
+        "name": "势于吉·海外服",
+        "portraitKey": "mobile-shi-yu-ji",
+        "skillId": "card:overseas-shi-fuji",
+        "additionalSkillIds": ["mobile:shi-daozhuan"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:yu-ji",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

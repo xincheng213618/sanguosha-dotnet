@@ -76,36 +76,29 @@ internal sealed partial class CoreGameEnginePlayCardHistoryRuntime
     [ProgramCardAction(ProgramCardActionPhase.BeforeProgram, 10)]
     internal void AddPhaseLimitedBasicCardActions(List<LegalAction> actions, CharacterState actor, IReadOnlyList<Card> playableCards, int? selectedPhysicalCardId = null)
     {
-        if (!_coreNationalSkillsOperations.GetSkillBindingShard(actor).ViewAsPrograms.Any(program => program.ViewAs.Any(rule => rule.UsesPerPhase is not null || rule.UseOnly)))
-            return;
+        var hasOwnedBasicRules = _coreNationalSkillsOperations.GetSkillBindingShard(actor).ViewAsPrograms
+            .Any(program => program.ViewAs.Any(rule => rule.UsesPerPhase is not null || rule.UseOnly));
+        CardKind[] basicKinds = [CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash, CardKind.ColdSlash, CardKind.Peach, CardKind.Alcohol];
         foreach (var card in playableCards.Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).DistinctBy(card => card.Id).Where(card => selectedPhysicalCardId is null || card.Id == selectedPhysicalCardId).Where(card => !_coreCardUseModulesOperations.IsTurnHandCardRestricted(actor, card)))
-            foreach (var kind in new[]
-            {
-                CardKind.Slash,
-                CardKind.FireSlash,
-                CardKind.ThunderSlash,
-                CardKind.ColdSlash,
-                CardKind.Peach,
-                CardKind.Alcohol
-            }
-
-            )
+            foreach (var kind in hasOwnedBasicRules ? basicKinds : _coreCardConversionsOperations
+                .GetIssuedSingleCardPlayOutputs(actor, card, ordinaryTricksOnly: false).Where(basicKinds.Contains).Distinct())
                 foreach (var source in _coreActionQueriesOperations.GetProgramViewAsConversions(actor, card, kind, forResponse: false).Where(source => ViewAsRule(source)is { } rule && (rule.UsesPerPhase is not null || rule.UseOnly) && (!(rule.EqualNameLengthUse || rule.RankTwoDamageUse) || rule.OutputKind == kind)))
                 {
                     if (actions.Any(action => action.CardId == card.Id && action.ConversionSource == source && action.PlayedCardKind == kind))
                         continue;
                     var usedCard = ApplyProgramUseAppearance(actor, card, source);
                     var name = CardCatalog.Get(kind).DisplayName;
+                    var materialName = _coreCardConversionsOperations.ConversionMaterialName(card);
                     if (CoreNativeCardClassificationsRuntime.IsSlashCard(kind))
                     {
                         var targets = _coreNativeMultiTargetActionsOperations.GetFangtianOrderedSlashTargets(actor, usedCard, source, effectiveKind: kind);
                         foreach (var target in targets)
-                            actions.Add(new LegalAction(LegalActionKind.Slash, card.Id, target.Seat, _coreCardConversionsOperations.DescribeConversion(source, $"将【{(card.DisplayName)}】当作【{(name)}】对 {(target.Name)} 使用"), PlayedCardKind: kind) { ConversionSource = source });
+                            actions.Add(new LegalAction(LegalActionKind.Slash, card.Id, target.Seat, _coreCardConversionsOperations.DescribeConversion(source, $"将【{materialName}】当作【{name}】对 {target.Name} 使用"), PlayedCardKind: kind) { ConversionSource = source });
                         _coreNativeMultiTargetActionsOperations.AddFangtianHalberdSlashActions(actions, actor, usedCard, targets, name, kind, source);
                         _coreProgramCardUseRulesOperations.AddProgramTargetCountSlashActions(actions, actor, usedCard, targets, name, kind, source);
                     }
                     else if (kind == CardKind.Peach && _coreTreatedWoundedOperations.IsRuleWounded(actor) || kind == CardKind.Alcohol && !actor.HasAlcoholEffect && (_coreBoundDiscardSlashBenefitsOperations.HasTurnAlcoholSuitAllowance(actor, card, source) || _characterHuangfuSongWumiaoOperations.HasWuHfOrDixianMaterialPrivilege(actor, kind, [card.Id], source) || _characterMiHengLeOperations.SiruiIgnoresAlcoholLimit(actor, source) || _characterSunQuanAnniversaryGodOperations.IsAnniversaryChouxiSource(actor, source) || !actor.UsedPlayPhaseAlcoholThisTurn || _characterWeiYanMobileShiOperations.HasMobileShiZhuangshiQuota(actor.Seat) || _targetQuotaQueries.HasTargetCardQuotaAllowance(actor.Seat, actor.Seat) || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.UnlimitedAlcoholUse, CardKind.Alcohol) || _coreRoundGainedSourceUsesOperations.HasRoundGainedBasicBonus(actor, CardKind.Alcohol, [card.Id])))
-                        actions.Add(new LegalAction(kind == CardKind.Peach ? LegalActionKind.Peach : LegalActionKind.Alcohol, card.Id, kind == CardKind.Peach ? actor.Seat : null, _coreCardConversionsOperations.DescribeConversion(source, $"将【{(card.DisplayName)}】当作【{(name)}】使用"), PlayedCardKind: kind) { ConversionSource = source });
+                        actions.Add(new LegalAction(kind == CardKind.Peach ? LegalActionKind.Peach : LegalActionKind.Alcohol, card.Id, kind == CardKind.Peach ? actor.Seat : null, _coreCardConversionsOperations.DescribeConversion(source, $"将【{materialName}】当作【{name}】使用"), PlayedCardKind: kind) { ConversionSource = source });
                 }
     }
 

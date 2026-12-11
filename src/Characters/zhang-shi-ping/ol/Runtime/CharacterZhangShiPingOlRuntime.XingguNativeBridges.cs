@@ -9,7 +9,8 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
         if (_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id) != frame || frame.ZhangShiPingXingGu is not { Stage: XingGuStage.PlacementChildren } receipt || receipt.CardId != card.Id || receipt.RecipientSeat != target || receipt.PileLocation != from || !CanPlaceZhangShiPingMount(frame.OwnerSeat, target, card, from))
             throw new InvalidOperationException("Xinggu lost its exact public mount, native equipment slot or accepted placement.");
         var slot = _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot;
-        var equipped = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[target]).Where(item => _coreEquipmentContentOperations.EquipmentRules.Get(item.Kind).Slot == slot).ToArray();
+        var equipped = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[target])
+            .Where(item => _coreFieldEquipmentOperations.FieldEquipmentSlot(item) == slot).ToArray();
         var replaced = equipped.Length >= _coreMatchParticipantsPlayersAccess._players[target].EquipmentSlotCapacity(slot) ? equipped[0] : null;
         if (replaced is not null)
         {

@@ -23,6 +23,19 @@ internal static class ProgramChoiceAi
         foreach (var effect in effects.TakeWhile(effect => effect.Op != SkillProgramEffectOp.ChooseOption))
         {
             if (!ProgramCompositionAi.EvaluateCondition(effect.Condition, owner, context)) continue;
+            if (context.PendingDamage is { } damage)
+            {
+                if (effect.Op == SkillProgramEffectOp.AdjustCurrentDamage)
+                {
+                    score += damage.ScoreAdjustment(effect.Amount);
+                    continue;
+                }
+                if (effect.Op == SkillProgramEffectOp.Draw && damage.TryScoreDraw(effect, effect.Amount, out _, out var award))
+                {
+                    score += award;
+                    continue;
+                }
+            }
             if (effect.Op == SkillProgramEffectOp.MoveBoundCards &&
                 effect.Destination == SkillProgramCardDestination.DiscardPile &&
                 effect.SourceBind is { } bind && chooserOwnedBoundCardCount?.Invoke(bind) is { } cardCount)

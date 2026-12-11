@@ -13,4 +13,4 @@
 
 私密观看只给技能拥有者，公开展示只暴露最终选中的一张。献图可以选择原有牌；选牌草稿不移动实体，确认后使用真实绑定与移动发票，原生子链完成后才继续。濒死桃/酒的父流程等待相应使用和回复窗口结束。
 
-公共使用/打出与窗口边界见[卡牌生命周期合同](../CARD_LIFECYCLE_CONTRACT.md)，字段见[技能运行时](skill-composition/RUNTIME.md)。
+公共使用/打出与窗口边界见[用牌历史与结算](skill-composition/contracts/USE_RESOLUTION.md)，字段见[技能运行时](skill-composition/RUNTIME.md)。

@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterZhangYanMobileShiRuntime
 {
-    internal const string ShiZyFeijing = "mobile:shi-feijing", ShiZyXiaoge = "mobile:shi-xiaoge";
+    internal const string ShiZyXiaoge = "mobile:shi-xiaoge";
     internal const string ShiZyDiscard = "skill.mobile-shi-zhang-yan.feijing.discard", ShiZyObtain = "skill.mobile-shi-zhang-yan.xiaoge.obtain";
     internal static CardConversionSource ShiZySource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IShiZhangYanHost.Resolve(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShiZy(f, op);
@@ -13,7 +13,12 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
     {
         if (w.Window != window || w.CardUse is not { } info || info.ActorSeat != c.OwnerSeat || _resolutionStackOperations._resolutionStack.SingleOrDefault(x => x.Id == w.ParentFrameId)is not ProgramCardTriggerWindowFrame p || CoreGameEngineCardActionsRuntime.GetCardActionWindow(p) != window || p.CandidateIndex < 0 || p.CandidateIndex >= p.Candidates.Count || CoreGameEngineCardActionsRuntime.ToSharedCandidate(p.Candidates[p.CandidateIndex]) != c || _coreCardUseLifecycleOperations.LifecycleCardUse(info.ParentCardUseFrameId)is not { Action: { Type: CardActionType.Use } a } use || a.ActionId != info.CardActionId || p.ParentFrameId != use.Id || p.Action.ActionId != a.ActionId || use.SourceSeat != c.OwnerSeat || a.ActorSeat != c.OwnerSeat || !CoreNativeCardClassificationsRuntime.IsSlashCard(use.CardKind) || a.EffectiveDesignatedTargetSeats is not [var target] || target == c.OwnerSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(target))
             return null;
-        return window == SkillProgramTriggerWindow.CardUseCompleted && use.Step != ResolutionFrameStep.Completed ? null : use;
+        return window switch
+        {
+            SkillProgramTriggerWindow.CardUseTargetsFinalized when use.ShiZhangYanPath is not null => null,
+            SkillProgramTriggerWindow.CardUseCompleted when use.Step != ResolutionFrameStep.Completed => null,
+            _ => use
+        };
     }
 
     internal CardUseFrame? ShiZyDamageUse(int owner, ProgramSkillWindowContext w)
@@ -26,7 +31,7 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 50500)]
     internal bool AllowsShiZy(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w)
     {
-        if (c.SkillId == ShiZyFeijing && t.Id == "sole-slash-path")
+        if (ShiZhangYanComposition.IsFeijing(c.SkillId) && t.Id == "sole-slash-path")
             return ShiZyCardWindow(c, w, SkillProgramTriggerWindow.CardUseTargetsFinalized)is not null;
         if (c.SkillId != ShiZyXiaoge)
             return true;
@@ -52,6 +57,8 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
     }
 
     internal IReadOnlyList<PromptChoice> ShiZyHandChoices(ProgramSkillFrame f, ShiZyHandPlan plan) => _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, plan.Seat, plan.Seat, [CardZoneKind.Hand], OwnedCardMoveIntent.Discard, canSelect: (_, card) => plan.Hand.Contains(card.Id) && !_coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(plan.Seat, card, CardLocation.Hand(plan.Seat), OwnedCardMoveIntent.Discard));
+    private int[] CaptureShiZyHand(int seat) => _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[seat]).Select(card => card.Id).ToArray();
+    private static bool UsesSequentialFeijing(ProgramSkillFrame frame) => frame.SkillId == ShiZhangYanComposition.SpringAutumnFeijing;
     internal int ShiZyChooser(ProgramSkillFrame f) => f.ShiZhangYan is { Stage: ShiZyStage.Commit } r ? r.Plans[r.Cursor].Seat : f.OwnerSeat;
     internal SkillProgramStepOutcome BeginShiZy(ProgramSkillFrame input, SkillProgramEffectOp op)
     {
@@ -135,7 +142,14 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
         var chooser = ShiZyChooser(f);
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, r.Stage == ShiZyStage.Path ? "飞径：选择你与原目标之间的一条路径，首尾不参与。" : r.Stage == ShiZyStage.Commit ? "飞径：私下选择一张自己的手牌；全部承诺完成前不公开也不弃置。" : "飞径：可选择一种实际弃牌颜色增加额外目标。", choices.SelectMany(c => c.Cards).Distinct().ToArray(), [], f.OwnerSeat)
+        var prompt = r.Stage switch
+        {
+            ShiZyStage.Path => "飞径：选择你与原目标之间的一条路径，首尾不参与。",
+            ShiZyStage.Commit when UsesSequentialFeijing(f) => "飞径：轮到你弃置一张手牌。",
+            ShiZyStage.Commit => "飞径：私下选择一张自己的手牌；全部承诺完成前不公开也不弃置。",
+            _ => "飞径：可选择一种实际弃牌颜色增加额外目标。"
+        };
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, prompt, choices.SelectMany(c => c.Cards).Distinct().ToArray(), [], f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = r.Stage == ShiZyStage.Commit,
@@ -156,7 +170,11 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
         if (r.Stage == ShiZyStage.Path)
         {
             var direction = int.Parse(choice.Parameters["token"], CultureInfo.InvariantCulture);
-            var plans = ShiZyPath(f.OwnerSeat, r.Target, direction).Select(seat => new ShiZyHandPlan(seat) { Hand = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[seat]).Select(c => c.Id).ToArray() }).ToArray();
+            var sequential = UsesSequentialFeijing(f);
+            var plans = ShiZyPath(f.OwnerSeat, r.Target, direction).Select(seat => new ShiZyHandPlan(seat)
+            {
+                Hand = sequential ? [] : CaptureShiZyHand(seat)
+            }).ToArray();
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangYan = r with { Direction = direction, Plans = plans, Stage = ShiZyStage.Commit, Cursor = 0 } });
             for (var i = 0; i < plans.Length; i++)
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZyPathSeatEvent(f.Id, i, plans[i].Seat));
@@ -167,13 +185,22 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
         if (r.Stage == ShiZyStage.Commit)
         {
             var plan = r.Plans[r.Cursor];
-            if (!_corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[plan.Seat]).Select(c => c.Id).SequenceEqual(plan.Hand))
-                throw new InvalidOperationException("Feijing lost the exact pre-reveal original Hand commitment.");
+            if (!CaptureShiZyHand(plan.Seat).SequenceEqual(plan.Hand))
+                throw new InvalidOperationException("Feijing lost the Hand snapshot for the current selection.");
             var id = choice.Cards.Single();
             var plans = r.Plans.Select((p, i) => i == r.Cursor ? p with { Selected = id, Suit = _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[p.Seat], _coreAdvancedLifecycleOperations.GetAdvancedCard(id)), Committed = true } : p).ToArray();
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangYan = r with { Plans = plans, Cursor = r.Cursor + 1 } });
+            var sequential = UsesSequentialFeijing(f);
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+            {
+                ShiZhangYan = sequential
+                    ? r with { Plans = plans, Stage = ShiZyStage.DiscardChildren }
+                    : r with { Plans = plans, Cursor = r.Cursor + 1 }
+            });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZyHandCommittedEvent(f.Id, r.Cursor, plan.Seat));
-            AdvanceShiZyCommit(f);
+            if (sequential)
+                PayShiZyNextHand(f);
+            else
+                AdvanceShiZyCommit(f);
             return;
         }
 
@@ -186,22 +213,38 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         var r = f.ShiZhangYan!;
-        while (r.Cursor < r.Plans.Count && (!_coreMatchParticipantsPlayersAccess._players[r.Plans[r.Cursor].Seat].IsAlive || ShiZyHandChoices(f, r.Plans[r.Cursor]).Count == 0))
+        var sequential = UsesSequentialFeijing(f);
+        while (r.Cursor < r.Plans.Count)
         {
             var index = r.Cursor;
-            var p = r.Plans[index];
+            var plan = r.Plans[index];
+            if (_coreMatchParticipantsPlayersAccess._players[plan.Seat].IsAlive)
+            {
+                if (sequential)
+                    plan = plan with { Hand = CaptureShiZyHand(plan.Seat) };
+                if (ShiZyHandChoices(f, plan).Count > 0)
+                {
+                    if (sequential)
+                        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+                        {
+                            ShiZhangYan = r with { Plans = r.Plans.Select((current, i) => i == index ? plan : current).ToArray() }
+                        });
+                    PublishShiZy(f);
+                    return;
+                }
+            }
             r = r with
             {
-                Plans = r.Plans.Select((plan, i) => i == index ? plan with { Committed = true } : plan).ToArray(),
+                Plans = r.Plans.Select((current, i) => i == index ? current with { Committed = true } : current).ToArray(),
                 Cursor = index + 1
             };
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangYan = r });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZyHandCommittedEvent(f.Id, index, p.Seat));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZyHandCommittedEvent(f.Id, index, plan.Seat));
         }
 
-        if (r.Cursor < r.Plans.Count)
+        if (sequential)
         {
-            PublishShiZy(f);
+            PublishShiZyColor(f);
             return;
         }
 
@@ -232,8 +275,7 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
         var r = f.ShiZhangYan!;
         if (r.Cursor >= r.Plans.Count)
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangYan = r with { Stage = ShiZyStage.Color }, PendingMovementContinuation = null });
-            PublishShiZy(f);
+            PublishShiZyColor(f);
             return;
         }
 
@@ -253,6 +295,16 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
             });
         SealShiZy(f.Id);
         ContinueShiZy(f.Id);
+    }
+
+    private void PublishShiZyColor(ProgramSkillFrame frame)
+    {
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with
+        {
+            ShiZhangYan = frame.ShiZhangYan! with { Stage = ShiZyStage.Color },
+            PendingMovementContinuation = null
+        });
+        PublishShiZy(frame);
     }
 
     internal void CompleteShiZyTargets(ProgramSkillFrame f, string? color)
@@ -305,7 +357,15 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
         r = f.ShiZhangYan!;
         if (r.Stage == ShiZyStage.DiscardChildren)
         {
-            PayShiZyNextHand(f);
+            if (UsesSequentialFeijing(f))
+            {
+                // The previous payment and its children have settled. The next
+                // participant's Hand is sampled only when their choice opens.
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiZhangYan = r with { Stage = ShiZyStage.Commit } });
+                AdvanceShiZyCommit(f);
+            }
+            else
+                PayShiZyNextHand(f);
             return;
         }
 
@@ -355,5 +415,5 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
     internal PromptChoice ChooseShiZy(PendingDecision p) => p.Choices[0];
     internal PendingDecision? ProjectShiZyCardSelection(PendingDecision decision, ProgramSkillFrame f) => f.ShiZhangYan is { Stage: ShiZyStage.Commit } r && decision.PlayerSeat == r.Plans[r.Cursor].Seat ? _corePlayerViewNativeCardSelectionsOperations.NativeOwnedSelection(decision, f, "shi-zhang-yan:commit:" + r.Cursor, "branch", ["commit"], [], [], 1, 1) : null;
     [ProgramViewContributor(ProgramViewContribution.ProgramPublicCards, 50500)]
-    internal IEnumerable<CardSnapshot> ShiZyPublicCommittedHands() => _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Where(f => f.ShiZhangYan is { Stage: ShiZyStage.RevealChildren or ShiZyStage.DiscardChildren or ShiZyStage.Color }).SelectMany(f => f.ShiZhangYan!.Plans.Where(p => p.Selected > 0 && _cardZonesOperations._cardZones.GetLocation(p.Selected) == CardLocation.Hand(p.Seat)).Select(p => _coreSnapshotValueProjectionOperations.ToSnapshot(_coreAdvancedLifecycleOperations.GetAdvancedCard(p.Selected))with { Suit = p.Suit }));
+    internal IEnumerable<CardSnapshot> ShiZyPublicCommittedHands() => _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Where(f => !UsesSequentialFeijing(f) && f.ShiZhangYan is { Stage: ShiZyStage.RevealChildren or ShiZyStage.DiscardChildren or ShiZyStage.Color }).SelectMany(f => f.ShiZhangYan!.Plans.Where(p => p.Selected > 0 && _cardZonesOperations._cardZones.GetLocation(p.Selected) == CardLocation.Hand(p.Seat)).Select(p => _coreSnapshotValueProjectionOperations.ToSnapshot(_coreAdvancedLifecycleOperations.GetAdvancedCard(p.Selected))with { Suit = p.Suit }));
 }

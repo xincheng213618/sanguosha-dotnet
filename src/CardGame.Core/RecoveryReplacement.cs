@@ -4,7 +4,8 @@ public enum RecoveryAttemptProducer
 {
     Program, ProgramMaximum, SilverLion, CardUse, GroupCard, VirtualBasic,
     DyingBoundAlcohol, DyingVirtualAlcohol, Hengye,
-    SkillInvocation = 38700
+    SkillInvocation = 38700,
+    NativeFrame = 82020
 }
 
 public sealed record RecoveryAttemptCompletion(RecoveryAttemptProducer Producer,

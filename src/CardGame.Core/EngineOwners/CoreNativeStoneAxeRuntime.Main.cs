@@ -47,8 +47,9 @@ internal sealed partial class CoreNativeStoneAxeRuntime
     internal IReadOnlyList<Card> GetStoneAxeDiscardCards(CharacterState source) => _corePhysicalOwnedCardQueriesOperations.GetHand(source).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(source)).Where(card => !_coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(source.Seat, card, _cardZonesOperations._cardZones.GetLocation(card.Id), OwnedCardMoveIntent.Discard)).ToArray();
     internal string DescribeStoneAxeCost(CharacterState source, Card card)
     {
-        var zone = _cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.Equipment(source.Seat) ? "装备区" : "手牌";
-        return $"【{(card.DisplayName)}】（{(zone)}）";
+        var equipped = _cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.Equipment(source.Seat);
+        var name = equipped ? _snapshots.Snapshot(card).DisplayName : card.DisplayName;
+        return $"【{name}】（{(equipped ? "装备区" : "手牌")}）";
     }
 
     internal void ResolveStoneAxeChoice(IReadOnlyList<int> discardedCardIds)

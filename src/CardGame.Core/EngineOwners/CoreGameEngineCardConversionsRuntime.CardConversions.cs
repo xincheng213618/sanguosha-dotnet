@@ -3,6 +3,8 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineCardConversionsRuntime
 {
+    internal string ConversionMaterialName(Card card) => _snapshots.Snapshot(card).DisplayName;
+
     internal const string SpGuanYuWushengSkillId = "sp:guan-yu-wusheng";
     internal const string NuzhanSkillId = "sp:nuzhan";
     internal bool IgnoresSpGuanYuWushengDistance(CharacterState player, Card card) => _coreNationalSkillsOperations.HasRuntimeSkill(player, SpGuanYuWushengSkillId) && card.Suit == Suit.Diamond;
@@ -54,7 +56,8 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
         return $"【{(_contentRegistryOperations._contentRegistry!.Skills[source.SkillId].Name)}】{(description)}";
     }
 
-    internal IReadOnlyList<GameEngine.ProgramCardIdentityMatch> FindProgramCardIdentityMatches(CharacterState owner, Card card)
+    internal IReadOnlyList<GameEngine.ProgramCardIdentityMatch> FindProgramCardIdentityMatches(CharacterState owner, Card card,
+        bool includeActionOnly = true)
     {
         var identityLocation = _cardZonesOperations._cardZones.GetLocation(card.Id);
         var identityHand = identityLocation == CardLocation.Hand(owner.Seat);
@@ -62,6 +65,8 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
         var identityHu = _characterGongsunZanMouMobileOperations.IsMouGszHuCard(owner, card.Id);
         if (!identityHand && !identityGrain && !identityHu && !_coreAlcoholIdentityPoliciesOperations.IsAlcoholIdentityOwnedLocation(owner, card))
             return[];
+        if (includeActionOnly && identityHand && _coreProgramCardLegalityOperations.CardLegality.MandatoryHandActionIdentity(new(owner, card)) is { } actionIdentity)
+            return [actionIdentity];
         if (identityHand && _characterPangTongAnniversaryGodOperations.ShenPangTongLuansuoIdentity(owner, card)is { } luansuo)
             return[luansuo];
         if (identityHand && _characterGuanYuWumiaoOperations.WuyouIdentity(owner, card)is { } wuyou)
@@ -81,20 +86,31 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
             return[];
         var inputKind = _coreWenhePoisonOperations.EffectiveConversionInputKind(owner, card);
         var context = _coreNativeSkillContextQueriesOperations.CreateSkillContext(owner);
-        return bindings.ProgramInstances.Where(instance => instance.Program.CardIdentities.Count != 0 && instance.SkillId != "anniversary:luansuo").SelectMany(instance => instance.Program.CardIdentities.Where(identity => ((identityHand || identityGrain) && identity.Zones.Contains(identityLocation.Zone) || identityHu && identity.Zones.Contains(CardZoneKind.Hand) || instance.Program.CardPolicies.Any(p => p.Kind == SkillProgramCardPolicyKind.AlcoholKingIdentityRank) && identity.InputKinds.SequenceEqual([CardKind.Alcohol]) && identity.OutputKind == CardKind.Slash && identity.Zones.Contains(CardZoneKind.Hand)) && identity.Condition.Evaluate(context) && (identity.InputKinds.Count == 0 || ProgramCardKindMatch.Contains(identity.InputKinds, inputKind)) && (identity.InputSuits.Count == 0 || identity.InputSuits.Contains(card.Suit))).Select(identity => new GameEngine.ProgramCardIdentityMatch(instance.Program, identity, new CardConversionSource(instance.SkillId, identity.Id, owner.Seat, instance.SkillInstanceId)))).OrderBy(match => match.Source.SkillId, StringComparer.Ordinal).ThenBy(match => match.Source.BindingId, StringComparer.Ordinal).ThenBy(match => match.Source.SkillInstanceId, StringComparer.Ordinal).ToArray();
+        return bindings.ProgramInstances.Where(instance => instance.Program.CardIdentities.Count != 0 && instance.SkillId != "anniversary:luansuo").SelectMany(instance => instance.Program.CardIdentities.Where(identity => ((identityHand || identityGrain) && identity.Zones.Contains(identityLocation.Zone) || identityHu && identity.Zones.Contains(CardZoneKind.Hand) || instance.Program.CardPolicies.Any(p => p.Kind == SkillProgramCardPolicyKind.AlcoholKingIdentityRank) && identity.InputKinds.SequenceEqual([CardKind.Alcohol]) && identity.OutputKind == CardKind.Slash && identity.Zones.Contains(CardZoneKind.Hand)) && identity.Condition.Evaluate(context) && identity.MatchesMaterial(inputKind, card.Suit)).Select(identity => new GameEngine.ProgramCardIdentityMatch(instance.Program, identity, new CardConversionSource(instance.SkillId, identity.Id, owner.Seat, instance.SkillInstanceId)))).OrderBy(match => match.Source.SkillId, StringComparer.Ordinal).ThenBy(match => match.Source.BindingId, StringComparer.Ordinal).ThenBy(match => match.Source.SkillInstanceId, StringComparer.Ordinal).ToArray();
     }
 
     internal IReadOnlyList<CardConversionSource> GetProgramCardIdentitySources(CharacterState owner, Card card, CardKind effectiveKind, bool forResponse)
     {
+        var matches = _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card);
+        if (matches is [{ ActionOnly: true } forced])
+            return forced.Identity.OutputKind == effectiveKind ? [forced.Source] : [];
         if (effectiveKind == CardKind.Alcohol && _characterHouChengAnniversaryOperations.IsAnniversaryHouChengWineCard(card.Id))
             return _characterHouChengAnniversaryOperations.AnniversaryHouChengWineSources(owner, card, effectiveKind, forResponse, dyingUse: forResponse && _coreDyingCursorRuntimeOperations.Value.ActiveDying?.VictimSeat == owner.Seat);
-        var matches = _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card);
         if (matches.Count == 0)
             return[];
         return matches.Where(match => match.Identity.OutputKind == effectiveKind || forResponse && CoreNativeCardClassificationsRuntime.MatchesRequiredCard(match.Identity.OutputKind, effectiveKind) || !forResponse && match.Identity.OutputKind == CardKind.Slash && CoreNativeCardClassificationsRuntime.IsSlashCard(effectiveKind)).Select(match => match.Source).ToArray();
     }
 
     internal bool HasProgramCardIdentity(CharacterState owner, Card card) => _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card).Count != 0;
+    internal bool IsMandatoryHandActionSource(CharacterState owner, Card card, CardConversionSource source) =>
+        _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card) is [{ ActionOnly: true } identity] &&
+        identity.Source == source;
+    internal bool AllowsMandatoryHandActionKind(CharacterState owner, Card card, CardKind kind) =>
+        MandatoryHandActionKind(owner, card) is not { } requiredKind || requiredKind == kind;
+    internal CardKind? MandatoryHandActionKind(CharacterState owner, Card card) =>
+        _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card) is [{ ActionOnly: true } identity]
+            ? identity.Identity.OutputKind
+            : null;
     internal bool IgnoresProgramSlashDistance(CharacterState owner, CardConversionSource? source)
     {
         if (source is null || source.OwnerSeat != owner.Seat)
@@ -108,12 +124,62 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
     internal bool IgnoresProgramSlashLimit(CharacterState owner, CardConversionSource? source) => _characterMaChaoAnniversaryGodOperations.ShouliIgnoresSlashLimit(owner, source) || _characterMiHengLeOperations.SiruiIgnoresSlashLimit(owner, source) || _characterSunQuanAnniversaryGodOperations.IsAnniversaryChouxiSource(owner, source) || source is not null && source.OwnerSeat == owner.Seat && _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetNumericModifiers(SkillRuleQuery.SlashLimit).Any(binding => binding.Source.SkillId == source.SkillId && binding.Source.SkillInstanceId == source.SkillInstanceId && binding.Modifier.Operation == SkillRuleOperation.Unlimited && binding.Modifier.SourceCardIdentityId == source.BindingId && binding.Modifier.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(owner)));
     internal bool HasUnlimitedStaticSlashDistance(CharacterState owner) => _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetNumericModifiers(SkillRuleQuery.SlashDistanceLimit).Any(binding => binding.Modifier is { } modifier && modifier.SourceCardIdentityId is null && modifier.Query == SkillRuleQuery.SlashDistanceLimit && modifier.Operation == SkillRuleOperation.Unlimited && modifier.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(owner)));
     internal bool IgnoresSlashUseDistance(CharacterState actor) => _coreCardUseModulesOperations.HasUnlimitedTurnRuleModifier(actor.Seat, SkillRuleQuery.SlashDistanceLimit) || HasUnlimitedStaticSlashDistance(actor);
-    internal SingleCardConversionMatches FindProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false, int? requestedUseTarget = null)
+
+    internal IEnumerable<CardKind> GetIssuedSingleCardPlayOutputs(CharacterState holder, Card card, bool ordinaryTricksOnly) =>
+        FindIssuedSingleCardViewAs(new(holder, card, null, false, false, null))
+            .Where(match => !ordinaryTricksOnly || _corePlayCardHistoryOperations.ViewAsRule(match.Source)?.SingleCardTrickUse == true)
+            .Select(match => match.OutputKind);
+
+    private IEnumerable<ProgramIssuedSingleCardViewAsMatch> FindIssuedSingleCardViewAs(ProgramIssuedSingleCardViewAsQuery query)
+    {
+        if (!query.Holder.IsAlive || !_cardZonesOperations._cardZones.TryGetLocation(query.Card.Id, out var location) ||
+            location != CardLocation.Hand(query.Holder.Seat))
+            yield break;
+        if (_coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest is { AwaitingProviders: true } request &&
+            request.OwnerSeat != query.Holder.Seat)
+            yield break;
+
+        var legality = _coreProgramCardLegalityOperations.CardLegality;
+        foreach (var match in legality.FindIssuedSingleCardViewAs(query))
+        {
+            if (query.RequestedKind is { } requested && match.OutputKind != requested ||
+                _corePlayCardHistoryOperations.ViewAsRule(match.Source) is not { InputCount: 1 } rule ||
+                !rule.UseOnly && rule.OutputKind != CardKind.Nullification ||
+                match.OutputKind != rule.OutputKind || !rule.SourceZones.Contains(CardZoneKind.Hand) ||
+                !AllowsIssuedSingleCardUse(query, rule))
+                continue;
+
+            var source = new ProgramViewAsSourceQuery(query.Holder, query.Card, match.Source, query.ForResponse, query.DyingUse);
+            if (!legality.IsConversionSourceForbidden(ProgramCardLegalityStage.DyingConversionBan, source) &&
+                !legality.IsConversionSourceForbidden(ProgramCardLegalityStage.ConversionSourceBan, source))
+                yield return match;
+        }
+    }
+
+    private bool AllowsIssuedSingleCardUse(ProgramIssuedSingleCardViewAsQuery query, SkillProgramViewAs rule)
+    {
+        if (rule.ExcludeOwnerEffects && (query.RequestedUseTarget is { } target ? target == query.Holder.Seat :
+            query.DyingUse ? _coreDyingCursorRuntimeOperations.Value.ActiveDying?.VictimSeat == query.Holder.Seat :
+            rule.OutputKind is CardKind.Peach or CardKind.Alcohol))
+            return false;
+        if (!query.ForResponse)
+            return rule.ForPlay;
+        if (query.DyingUse)
+            return rule.OutputKind is CardKind.Peach or CardKind.Alcohol && (rule.ForResponse || rule.ForPlay);
+        return rule.ForResponse && (rule.OutputKind == CardKind.Nullification
+            ? _coreNativeCardContinuationCursorsOperations.ActiveNullificationWindow is not null
+            : _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(query.Holder, rule.OutputKind));
+    }
+
+    internal SingleCardConversionMatches FindProgramViewAsConversions(CharacterState owner, Card card, CardKind outputKind, bool forResponse, bool dyingUse = false, int? requestedUseTarget = null, bool forRecast = false)
     {
         if (requestedUseTarget is { } requested && (forResponse || dyingUse || outputKind != CardKind.Peach || !_coreWenyiPeachSuppliesOperations.IsWenyiPeachSupplyQuery(owner, requested)))
             return new([]);
         if (_coreCardDeclarationsOperations.UnclaimedDeclarationPayment(owner.Seat, card.Id)is { } paid && (paid.DeclaredKind == outputKind || forResponse && outputKind == CardKind.Slash && CoreNativeCardClassificationsRuntime.IsSlashCard(paid.DeclaredKind)))
             return new([paid.Source]);
+        if (!forRecast && _cardZonesOperations._cardZones.TryGetLocation(card.Id, out var actionLocation) && actionLocation == CardLocation.Hand(owner.Seat) &&
+            _coreProgramCardLegalityOperations.CardLegality.MandatoryHandActionIdentity(new(owner, card)) is not null)
+            return new([]);
         var houChengWine = _characterHouChengAnniversaryOperations.AnniversaryHouChengWineSources(owner, card, outputKind, forResponse, dyingUse);
         if (houChengWine.Count != 0)
             return new(houChengWine);
@@ -122,12 +188,16 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
             return new(fieldMounts, fieldLocation);
         var registered = _coreNationalSkillsOperations.GetSkillBindingShard(owner).GetSingleCardConversions(outputKind);
         var hasTurnConversions = _turnCardUseEffectsOperations._turnCardUseEffects.Conversions.Count > 0;
-        if (registered.Count == 0 && !hasTurnConversions)
+        var issued = forRecast ? [] : FindIssuedSingleCardViewAs(new(owner, card, outputKind, forResponse, dyingUse, requestedUseTarget))
+            .Select(match => match.Source).ToArray();
+        if (registered.Count == 0 && !hasTurnConversions && issued.Length == 0)
             return new([]);
         if (_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(owner.Seat, card.Id))
             return new([]);
         var wuyouJuewuIdentity = _characterGuanYuWumiaoOperations.HasWuGuanYuJuewuCapability && _characterGuanYuWumiaoOperations.WuyouIdentity(owner, card)is not null;
-        if (HasProgramCardIdentity(owner, card) && !wuyouJuewuIdentity)
+        var identities = forRecast ? _coreActionQueriesOperations.GetContinuousCardIdentityMatches(owner, card) :
+            _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card);
+        if (identities.Count != 0 && !wuyouJuewuIdentity)
         {
             return new([]);
         }
@@ -147,9 +217,9 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
         }).Select(item => new CardConversionSource(item.Source.SkillId, item.Rule.Id, owner.Seat, item.Source.SkillInstanceId)).Where(source => !_coreProgramCardLegalityOperations.CardLegality.IsConversionSourceForbidden(ProgramCardLegalityStage.DyingConversionBan, new(owner, card, source, forResponse, dyingUse))).Where(source => !_coreProgramCardLegalityOperations.CardLegality.IsConversionSourceForbidden(ProgramCardLegalityStage.ConversionSourceBan, new(owner, card, source, forResponse, dyingUse))).ToArray();
         var turnScoped = wuyouJuewuIdentity || !hasTurnConversions || forResponse || zone != CardZoneKind.Hand ? Array.Empty<CardConversionSource>() : _turnCardUseEffectsOperations._turnCardUseEffects.GetConversions(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, owner.Seat, outputKind, CoreNativeCardClassificationsRuntime.IsRedSuit(_coreNativeCardAppearanceOperations.EffectiveSuit(owner, card))).Select(item => new CardConversionSource(item.Source.SkillId, $"{(item.Source.BindingId)}.turn-{(item.EffectIndex)}", item.Source.OwnerSeat, item.Source.SkillInstanceId)).ToArray();
         var paidColor = hasTurnConversions && !wuyouJuewuIdentity ? _corePaidColorConversionsOperations.GetPaidColorTurnDuelConversions(owner, card, outputKind, forResponse, zone.Value) : Array.Empty<CardConversionSource>();
-        if (configured.Length == 0 && turnScoped.Length == 0 && paidColor.Count == 0)
+        if (configured.Length == 0 && turnScoped.Length == 0 && paidColor.Count == 0 && issued.Length == 0)
             return new([]);
-        var sources = configured.Concat(turnScoped).Concat(paidColor)
+        var sources = configured.Concat(turnScoped).Concat(paidColor).Concat(wuyouJuewuIdentity ? [] : issued)
             .Where(source => _coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind, [card.Id], source, forResponse, dyingUse, requestedUseTarget))
             .Distinct().OrderBy(source => source.SkillId, StringComparer.Ordinal).ThenBy(source => source.BindingId, StringComparer.Ordinal)
             .ThenBy(source => source.SkillInstanceId, StringComparer.Ordinal).ToArray();
@@ -176,7 +246,7 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
             .Concat(_characterGongsunZanMouMobileOperations.MouGszHuCards(owner))
             .Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(owner))
             .Concat(grain)
-            .Where(card => !_coreCardUseModulesOperations.IsTurnHandCardRestricted(owner, card) && !HasProgramCardIdentity(owner, card))
+            .Where(card => !_coreCardUseModulesOperations.IsTurnHandCardRestrictedForMultiMaterial(owner, card) && !HasProgramCardIdentity(owner, card))
             .OrderBy(card => card.Id).ToArray();
         var selections = new List<ProgramMultiCardViewAsSelection>();
         foreach (var instance in bindings.Where(instance => instance.Program.ViewAs.Count != 0))
@@ -192,7 +262,25 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
                         selections.Add(new(cards, source, rule.RoundDistinctBasicUse is null ? outputKind : rule.OutputKind));
             }
 
-        return selections.Concat(leiluan).Concat(jinzhi).Where(item => _coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind, item.Cards.Select(c => c.Id).ToArray(), item.Source, forResponse, dyingUse, requestedUseTarget)).Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || !forResponse || _coreRecordedSuitSlashOperations.IsRecordedSuitResponseAllowed(owner, item.Cards, outputKind)).Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || !_coreProgramCardLegalityOperations.IsProgramMaterialUseForbidden(owner.Seat, outputKind, item.Cards.Select(c => c.Id), forResponse && !dyingUse)).Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || !forResponse || !((outputKind == CardKind.Nullification || outputKind == CardKind.Dodge && _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(owner, outputKind)) && _appliedCardActionRestrictions.IsMaterialUseForbidden(owner.Seat, item.Cards.Select(card => card.Id).ToArray(), item.Cards.Count == 1 ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, item.Cards[0]) : null))).Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || forResponse || ignoreSuitUseProhibition || !_coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(owner.Seat, item.Cards.Select(c => c.Id).ToArray())).OrderBy(item => item.Source.SkillId, StringComparer.Ordinal).ThenBy(item => item.Source.BindingId, StringComparer.Ordinal).ThenBy(item => string.Join(',', item.Cards.Select(card => card.Id)), StringComparer.Ordinal).ToArray();
+        var materialSets = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(owner,
+            _corePhysicalOwnedCardQueriesOperations.GetHand(owner));
+        return selections.Concat(leiluan).Concat(jinzhi)
+            .Where(item => !materialSets.Any(set => item.Cards.Count > 0 && item.Cards.All(card => set.Contains(card.Id))))
+            .Where(item => _coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind,
+                item.Cards.Select(card => card.Id).ToArray(), item.Source, forResponse, dyingUse, requestedUseTarget))
+            .Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || !forResponse ||
+                _coreRecordedSuitSlashOperations.IsRecordedSuitResponseAllowed(owner, item.Cards, outputKind))
+            .Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) ||
+                !_coreProgramCardLegalityOperations.IsProgramMaterialUseForbidden(owner.Seat, outputKind,
+                    item.Cards.Select(card => card.Id), forResponse && !dyingUse))
+            .Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || !forResponse ||
+                !IsProgramConvertedResponseSuitForbidden(owner, item, outputKind))
+            .Where(item => _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(item) || forResponse || ignoreSuitUseProhibition ||
+                !_coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(owner.Seat, item.Cards.Select(card => card.Id).ToArray()))
+            .OrderBy(item => item.Source.SkillId, StringComparer.Ordinal)
+            .ThenBy(item => item.Source.BindingId, StringComparer.Ordinal)
+            .ThenBy(item => string.Join(',', item.Cards.Select(card => card.Id)), StringComparer.Ordinal)
+            .ToArray();
     }
 
     internal static IReadOnlyList<IReadOnlyList<Card>> EnumerateCardCombinations(IReadOnlyList<Card> cards, int count) => RuntimeSkills.RuntimeRules_Core_CardConversions.EnumerateCardCombinations(cards, count);
@@ -224,19 +312,32 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
             if (location.OwnerSeat != owner.Seat && !_characterLuSuMobileShiOperations.IsShiLsHandAccess2(owner.Seat, cardId))
                 return null;
             var card = _cardZonesOperations._cardZones.CardsAt(location).SingleOrDefault(item => item.Id == cardId);
-            if (card is null || !(rule.SourceZones.Contains(location.Zone) || _characterGongsunZanMouMobileOperations.MouGszHuHandSource(owner, card, rule.SourceZones) || _characterChengJiChengCuiOlOperations.IsTousuiVariableSource(owner, rule, card, location)) || _coreCardUseModulesOperations.IsTurnHandCardRestricted(owner, card) || HasProgramCardIdentity(owner, card) || rule.InputKinds.Count != 0 && !ProgramCardKindMatch.Contains(rule.InputKinds, _coreWenhePoisonOperations.EffectiveConversionInputKind(owner, card)) || rule.InputSuits.Count != 0 && !rule.InputSuits.Contains(rule.UseEffectiveInputSuit == true ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card) : card.Suit))
+            if (card is null || !(rule.SourceZones.Contains(location.Zone) || _characterGongsunZanMouMobileOperations.MouGszHuHandSource(owner, card, rule.SourceZones) || _characterChengJiChengCuiOlOperations.IsTousuiVariableSource(owner, rule, card, location)) || _coreCardUseModulesOperations.IsTurnHandCardRestrictedForMultiMaterial(owner, card) || HasProgramCardIdentity(owner, card) || rule.InputKinds.Count != 0 && !ProgramCardKindMatch.Contains(rule.InputKinds, _coreWenhePoisonOperations.EffectiveConversionInputKind(owner, card)) || rule.InputSuits.Count != 0 && !rule.InputSuits.Contains(rule.UseEffectiveInputSuit == true ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card) : card.Suit))
                 return null;
             cards.Add(card);
         }
 
-        if (forResponse ? _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbiddenByExistingPolicies(owner.Seat, orderedCardIds) || ((outputKind == CardKind.Nullification || outputKind == CardKind.Dodge && _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(owner, outputKind)) && _appliedCardActionRestrictions.IsMaterialUseForbidden(owner.Seat, orderedCardIds, cards.Count == 1 ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, cards[0]) : null)) : _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(owner.Seat, orderedCardIds))
+        var selection = new ProgramMultiCardViewAsSelection(cards, source, outputKind);
+        var materialForbidden = forResponse
+            ? _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbiddenByExistingPolicies(owner.Seat, orderedCardIds) ||
+                IsProgramConvertedResponseSuitForbidden(owner, selection, outputKind)
+            : _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(owner.Seat, orderedCardIds);
+        if (materialForbidden || _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(owner, cards)
+            .Any(set => cards.Count > 0 && set.Count == cards.Count))
             return null;
         if (_coreProgramCardLegalityOperations.IsProgramMaterialUseForbidden(owner.Seat, outputKind, orderedCardIds, forResponse) || !_coreProgramCardLegalityOperations.IsProgramViewAsAllowed(owner, outputKind, orderedCardIds, source, forResponse, forResponse && outputKind is CardKind.Peach or CardKind.Alcohol && _coreDyingCursorRuntimeOperations.Value.ActiveDying?.ResponderSeat == owner.Seat))
             return null;
         if (rule.AllHandCardsOfSelectedSuit && !_coreFriendTrioOperations.ValidWholeHandSuitConversion(owner, cards, source))
             return null;
-        return new(cards, source, outputKind);
+        return selection;
     }
+
+    private bool IsProgramConvertedResponseSuitForbidden(CharacterState owner, ProgramMultiCardViewAsSelection selection,
+        CardKind requiredKind) =>
+        (requiredKind == CardKind.Nullification || requiredKind == CardKind.Dodge &&
+            _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(owner, requiredKind)) &&
+        _appliedCardActionRestrictions.IsMaterialUseForbidden(owner.Seat, selection.Cards.Select(card => card.Id).ToArray(),
+            _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection));
 
     internal string ProgramConversionName(CardConversionSource source) => _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(source.SkillId)?.Name ?? source.SkillId;
     internal void ResolveProgramMultiCardSlash(CharacterState source, CharacterState target, ProgramMultiCardViewAsSelection selection, NativeOwners.BorrowedSwordHandle? borrowedSword = null, bool enforceOwnTurnSlashLimit = true)
@@ -434,7 +535,7 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
             var choiceDescription = sourceKind == effectiveKind ? description : description.Replace("【杀】", "【" + CardCatalog.Get(sourceKind).DisplayName + "】", StringComparison.Ordinal);
             if (source is not null && _characterMiHengLeOperations.IsSiruiSource(source) && CoreNativeCardClassificationsRuntime.IsSlashCard(sourceKind) && _characterMiHengLeOperations.SiruiExplicitForcedSlashFrontier(owner) && targets is [var targetSeat])
             {
-                var convertedCardDescription = $"将【{(card.DisplayName)}】当作【{(CardCatalog.Get(sourceKind).DisplayName)}】使用";
+                var convertedCardDescription = $"将【{ConversionMaterialName(card)}】当作【{CardCatalog.Get(sourceKind).DisplayName}】使用";
                 if (baseParameters.GetValueOrDefault("action") == "qinglong-slash")
                     choiceDescription = $"{(convertedCardDescription)}，继续攻击 {(_coreMatchParticipantsPlayersAccess._players[targetSeat].Name)}。";
                 else if (baseParameters.GetValueOrDefault("response") == "borrowed-sword-slash")

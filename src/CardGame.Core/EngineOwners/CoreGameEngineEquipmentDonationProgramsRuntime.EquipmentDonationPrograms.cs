@@ -50,21 +50,62 @@ internal sealed partial class CoreGameEngineEquipmentDonationProgramsRuntime
                 throw new InvalidOperationException("All-equipment donation requires one current unpaid source and recipient.");
             var cards = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).OrderBy(c => c.Id).ToArray();
             var before = EquipmentDonationSequence;
-            // One actual source batch, and one actual recipient batch. All entities are paid before any observer resumes.
-            _corePhysicalMovementFacadesOperations.MoveCards(cards, CardLocation.Equipment(frame.OwnerSeat), CardLocation.Processing, new(EquipmentDonationMoveReason), movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, recipient, frame.Id));
-            _corePhysicalMovementFacadesOperations.MoveCards(cards, CardLocation.Processing, CardLocation.Hand(recipient), new(EquipmentDonationMoveReason), _nativeGivenCards.Completion(frame.Id, frame.OwnerSeat, recipient, cards.Select(c => c.Id).ToArray(), _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, null));
+            var reason = new CardMoveReason(EquipmentDonationMoveReason);
+            var destination = CardLocation.Hand(recipient);
+            var departures = new Dictionary<int, CardMovementRecord>();
+            _corePhysicalMovementFacadesOperations.MoveCards(cards, CardLocation.Equipment(frame.OwnerSeat),
+                CardLocation.Processing, reason, move =>
+                {
+                    departures.Add(move.CardId, move);
+                    _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(move, recipient, frame.Id);
+                });
+
+            // Native destruction can settle a card on departure. Only the actual Processing entries can be given.
+            var transferable = cards.Where(card => departures[card.Id].To == CardLocation.Processing).ToArray();
+            var transfers = new Dictionary<int, CardMovementRecord>();
+            if (transferable.Length > 0)
+            {
+                var completion = _nativeGivenCards.Completion(frame.Id, frame.OwnerSeat, recipient,
+                    transferable.Select(card => card.Id).ToArray(), _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
+                    move => transfers.Add(move.CardId, move));
+                _corePhysicalMovementFacadesOperations.MoveCards(transferable, CardLocation.Processing, destination, reason, completion);
+            }
+
+            var payments = cards.Select(card => new EquipmentDonationCardPayment(departures[card.Id],
+                transfers.GetValueOrDefault(card.Id))).ToArray();
+            var delivered = payments.Count(payment => payment.Transfer?.To == destination);
             var after = EquipmentDonationSequence;
-            var delivered = cards.Count(c => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(m => m.Sequence > before && m.Sequence <= after && m.CardId == c.Id && m.From == CardLocation.Processing && m.To == CardLocation.Hand(recipient) && m.Reason.Value == EquipmentDonationMoveReason));
+            var batches = new List<CardMovementBatchContext>();
+            for (var index = 0; index < _pendingMovementBatches.PendingBatchCount; index++)
+            {
+                var batch = _pendingMovementBatches.PendingBatchAt(index);
+                if (batch.ParentFrameId == frame.Id && batch.Movements.Count > 0 &&
+                    batch.Movements.All(move => move.Sequence > before && move.Sequence <= after))
+                    batches.Add(batch);
+            }
+
             var source = new CardConversionSource(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId);
             if (!_skillRuntimeStateOperations._skillRuntimeState.TryConsumeUsage(frame.OwnerSeat, frame.SkillId, EquipmentDonationUsage(usageId), SkillUsageScope.Game, 1))
                 throw new InvalidOperationException("The paid donation lost its exact unconsumed game-wide opportunity.");
             frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-            _coreRuntimeOperations.ReplaceRuntimeTop(frame with { ReexecuteParticipantInstruction = true, EquipmentDonation = new(0, source, frame.GameplayHash, usageId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, recipient, cards.Select(c => c.Id).ToArray(), delivered, before, after, EquipmentDonationStage.PaidMovement, []) });
-            foreach (var(card, index)in cards.Select((card, index) => (card, index)))
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame with
             {
-                var movement = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Single(m => m.Sequence > before && m.Sequence <= after && m.CardId == card.Id && m.From == CardLocation.Equipment(frame.OwnerSeat) && m.To == CardLocation.Processing && m.Reason.Value == EquipmentDonationMoveReason);
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentDonationEntityPaidEvent(frame.Id, source, recipient, card.Id, index, movement.Sequence, _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(m => m.Sequence > before && m.Sequence <= after && m.CardId == card.Id && m.From == CardLocation.Processing && m.To == CardLocation.Hand(recipient) && m.Reason.Value == EquipmentDonationMoveReason)));
+                ReexecuteParticipantInstruction = true,
+                EquipmentDonation = new(0, source, frame.GameplayHash, usageId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+                    _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, recipient, cards.Select(card => card.Id).ToArray(),
+                    delivered, before, after, EquipmentDonationStage.PaidMovement, [])
+                {
+                    CardPayments = Array.AsReadOnly(payments),
+                    MovementBatches = batches.AsReadOnly()
+                }
+            });
+            for (var index = 0; index < payments.Length; index++)
+            {
+                var payment = payments[index];
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentDonationEntityPaidEvent(
+                    frame.Id, source, recipient, payment.Departure.CardId, index, payment.Departure.Sequence, payment.Transfer?.To == destination));
             }
+
 
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new SkillUsageConsumedEvent(frame.OwnerSeat, frame.SkillId, EquipmentDonationUsage(usageId), SkillUsageScope.Game, 1));
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentDonationPaidEvent(frame.Id, source, frame.GameplayHash, usageId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, recipient, cards.Length, delivered, before, after));

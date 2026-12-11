@@ -16,7 +16,9 @@ internal sealed partial class CoreProgramActivationWindowRuntimePortsRuntime
     ProgramSkillWindowContext IProgramActivationWindowFacts.CreateAfterDamageProgramContext(DamageTriggerWindowFrame frame, ProgramTriggerCandidate candidate) => _coreProgramLifecycleOperations.CreateAfterDamageProgramContext(frame, candidate);
     ProgramSkillWindowContext IProgramActivationWindowFacts.PindianRevealContext(PindianRevealWindowFrame frame, ProgramTriggerCandidate candidate) => _corePindianRevealWindowsOperations.PindianRevealContext(frame, candidate);
     bool IProgramActivationWindowReturns.TryResolveTurnEndingOrder(PromptChoice selected) => _coreTurnEndingOrderOperations.Value.TryResolveTurnEndingOrder(selected);
-    bool IProgramActivationWindowReturns.TryResolveDrivenProgramTriggerGroupChoice(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, PromptChoice selected, string? action) => _coreProgramTriggerWindowsOperations.Value.TryResolveDrivenProgramTriggerGroupChoice(candidate, context, selected, action);
+    bool IProgramActivationWindowReturns.TryResolveDrivenProgramTriggerGroupChoice(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, PromptChoice selected, string? action) =>
+        _coreNativeDamageWindowsOperations.TryResolveAfterDamageChoiceGroup(candidate, context, selected, action) ||
+        _coreProgramTriggerWindowsOperations.Value.TryResolveDrivenProgramTriggerGroupChoice(candidate, context, selected, action);
     bool IProgramActivationWindowReturns.TrySkipMobileZhitiContestTrigger(ProgramTriggerCandidate candidate) => _characterZhangLiaoMobileGodOperations.TrySkipMobileZhitiContestTrigger(candidate);
     bool IProgramActivationWindowReturns.TrySkipDrivenProgramCandidate(ProgramTriggerCandidate candidate) => _coreProgramTriggerWindowsOperations.Value.TrySkipDrivenProgramCandidate(candidate);
     void IProgramActivationWindowReturns.CompletePindianRevealBinding(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context) => _corePindianRevealWindowsOperations.CompletePindianRevealBinding2(candidate, context);

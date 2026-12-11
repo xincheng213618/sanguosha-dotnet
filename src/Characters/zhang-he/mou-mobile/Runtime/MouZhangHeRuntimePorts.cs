@@ -16,7 +16,7 @@ internal interface IMouZhangHeFacts:IProgramSelectionQuery
     bool NativeParent(ProgramSkillFrame frame);
     IReadOnlyList<MouZhangHeCard> Discardable(int owner);
     IReadOnlyList<MouZhangHeCard> FieldCards {get;}
-    bool CanMoveField(int cardId,int destination);
+    bool CanMoveField(int cardId, CardLocation source, int destination);
     IReadOnlyList<PromptChoice> HandChoices(ProgramSkillFrame frame,int target);
     int ResolveHandChoice(PromptChoice choice,int subject);
     int KeepValue(int owner,int cardId);

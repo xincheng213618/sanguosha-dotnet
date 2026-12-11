@@ -101,7 +101,8 @@ internal sealed partial class CoreGameEngineAdvancedLifecycleRuntime
             case SkillProgramEffectOp.ReclaimNamedWeapon:
                 return _coreAdvancedWeaponsOperations.BeginWeaponReclaim(frame, effect);
             case SkillProgramEffectOp.InheritWeapon:
-                var weapons = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).Concat(_corePhysicalOwnedCardQueriesOperations.GetHand(owner)).Where(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == EquipmentSlot.Weapon).DistinctBy(card => card.Id).Select(card => card.Id.ToString()).ToArray();
+                var weapons = _coreAdvancedWeaponsOperations.WeaponInheritanceCandidates(owner)
+                    .Select(card => card.Id.ToString()).ToArray();
                 return BeginAdvancedSelection(frame, effect, weapons);
             default:
                 throw new InvalidOperationException("Unsupported advanced lifecycle operation.");
@@ -109,7 +110,7 @@ internal sealed partial class CoreGameEngineAdvancedLifecycleRuntime
     }
 
     internal Card GetAdvancedCard(int id) => _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id)).Single(card => card.Id == id);
-    internal CardKind AdvancedEffectiveHandKind(CharacterState owner, Card card) => _coreActionQueriesOperations.GetProgramCardIdentityMatches(owner, card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind;
+    internal CardKind AdvancedEffectiveHandKind(CharacterState owner, Card card) => _coreActionQueriesOperations.GetContinuousCardIdentityMatches(owner, card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind;
     internal static bool AdvancedIsOrdinaryTrick(CardKind kind) => RuntimeSkills.RuntimeRules_Core_AdvancedLifecycle.AdvancedIsOrdinaryTrick(kind);
     internal void SetEquipmentSlotCapacity(CharacterState player, EquipmentSlot slot, int capacity)
     {

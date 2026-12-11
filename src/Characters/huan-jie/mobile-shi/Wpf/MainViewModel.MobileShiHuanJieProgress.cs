@@ -8,6 +8,8 @@ public sealed partial class MainViewModel
     {
         if (skill.ContentId == "mobile:shi-gongmou") return skill with { ProgressText = "准备阶段换手牌",
             StateText = "准备阶段选择一名其他角色，交换全部手牌；交换及其移动结算完成后，本回合你获得奇策、对方获得看破。回合结束时临时技能失效。" };
+        if (skill.ContentId == "card:overseas-shi-gongmou") return skill with { ProgressText = "准备阶段换手牌",
+            StateText = "准备阶段与一名其他角色交换全部手牌。若你没有手牌，只能选择有手牌的角色。交换后，你获得奇策直到本回合结束。" };
         if (skill.ContentId != "mobile:shi-zhengshuo" || _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?
                 .SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var used = runtime.PublicRuleStates?.FirstOrDefault(s => s.StateId == "reset-all-hands" && s.Scope == SkillUsageScope.Game)?.Used ??

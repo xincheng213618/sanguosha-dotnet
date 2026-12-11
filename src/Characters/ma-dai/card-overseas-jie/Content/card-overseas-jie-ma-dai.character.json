@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ma-dai",
+  "skills": [
+    {
+      "registrationOrder": 923300,
+      "programBundle": "card-overseas-jie-ma-dai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-jie-qianxi",
+        "name": "潜袭",
+        "description": "准备阶段开始时，你可以摸一张牌，再弃置一张牌并选择距离为1的一名其他角色。本回合，该角色不能使用或打出实体均为同色手牌的牌。结束阶段开始时，若你本回合曾对其造成【杀】伤害，该角色也不能使用或打出实体均为异色手牌的牌，直到其下个回合结束。同色和异色均以你弃置的牌为准。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923301,
+      "pools": { "current": 923301 },
+      "definition": {
+        "id": "card:overseas-jie-ma-dai",
+        "name": "界马岱·海外服",
+        "portraitKey": "ma_dai",
+        "skillId": "classic:mashu",
+        "additionalSkillIds": ["card:overseas-jie-qianxi"],
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:ma-dai",
+        "variantId": "card-overseas-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

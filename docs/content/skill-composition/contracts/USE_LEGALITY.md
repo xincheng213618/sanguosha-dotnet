@@ -5,6 +5,12 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Target eligibility and action restrictions
 
+- An activation with `selectedCardCountMatchesTargets` requires a positive and equal count of selected physical cards and target seats. The engine caps both counts by the available candidates and the declared ranges. The local and network draft show the same rule, and submission validates the original selections before paying the cost.
+- Sole-target protection samples the actual user, the single live main target and current HP when offering the protection and rechecks eligibility before payment. The original protection frame freezes those seats and HP. Validation after payment and on restore uses the frozen values with the same binding and gameplay hash. A binding can admit equal HP and require the actual user and target to be different seats. Both options default to false.
+- `otherLivingTiedHighestHp` includes the acting character when finding the highest comparable current HP, then offers the other living characters tied at that value. If distinct health pools yield multiple projections, one projection must support the entire submitted selection.
+- `hasOwnedCardCategory` can gate an activation on current cards in declared hand/equipment zones while leaving material selection to later instructions. A first `selectAndMoveOwnedCard` marked `targetRequiresMovableCard` admits only another living target with at least one material accepted by the original movement picker. The activation uses a single other-living target and retains the picker’s awaited empty-source handling after acceptance.
+- An own Play-start optional branch can use that same field on its first unfiltered owner hand/equipment discard. The offer checks the owner's live payment eligibility. A missing or invalidated payment returns through the original picker, where later steps can read the actual result binding before issuing a grant.
+
 - Virtual Slash target eligibility uses `CoreNativeTargetLegalityRuntime.CanUseVirtualSlashTarget`; complete candidate sets use `GetVirtualSlashTargetSeats` over the same private decision. Preserve candidate order and repeated occurrences. Each candidate retains alive/self and source-target qualification before the first eligible candidate samples target-independent material and final-appearance admission once for that call. Quota, distance and target restrictions still run per target; this local result is neither a cross-query cache nor payment permission. Callers do not repeat common SelfOnly, directed, effective-kind target bans or beneficiary-suit shields. Preserve source, material, distance, quota and rule-specific target requirements, including extra candidate gates. Known suitless uses pass `Suit.None`; unknown suits remain null. Keep actual sequential effects, supplied responses, varying actors and accepted-use continuations on their real sampling boundaries.
 
 - Chiyuan offers recipients only if their incoming attack-range relation leaves a legal virtual Slash target. Before and after the gift, use that relation for candidate selection and let the virtual Slash owner apply hard target and use restrictions. A paid gift remains settled if its children leave no Slash target. The return Slash checks the original attacker and target in reverse with current use legality.
@@ -14,14 +20,27 @@ Required when changing these mechanisms or their consumers. See the
 - Program Alcohol rescues read effective-kind admission for the dying card user at the offer and unpaid dispatch, including cases where another seat provides a pile card. The exact issued foreign-turn permission applies only to the foreign-turn Alcohol ban. Other current use restrictions are evaluated before dispatch.
 
 - Applied card-action restrictions use the shared prohibition store and AppliedCardActionRestrictionsRuntime with declared recipients, material facts and lifetimes. Actual-use expiry consumes shared native declaration and self-response facts independently of source survival; do not rebuild character grant/consume ledgers or treat payment, ordinary play or supplied responses as another actual use.
+- `MandatoryHandActionIdentity` reads a physical entity's real Hand location. A reported action identity has priority for native use and ordinary responses, publishes the exact source to the acting seat and revalidates it on submission. Printed recast, representation and non-action material queries continue to read their existing identities independently.
+- Round suit selection opens on the actual round prelude. A nonempty choice issues one `Use` prohibition against the selected effective suits. It extends through extra turns and expires before the next round opens. An empty choice issues no prohibition. A reward for completed use reads the suits from that same applied restriction and uses the original material provenance of the completed action.
 
 - An optional use of a gifted equipment card binds the named choice to the original public card set and its recipient. Display, submission and native use read the same equipment eligibility, including current hand ownership, slot availability and use restrictions. The choice supplies the timing for the authorized use.
 
 - Skill context conditions such as `noWeapon` read current effective equipment through the field owner. Armor, mount and treasure presence conditions read actual occupied slots.
 
+- Whole-material hand-color restrictions use the paid frozen color and the subject's current physical Hand entries. A nonempty use or response is restricted when one declared color matches every material. Multi-card enumeration and submission share this check. A directed armor-ignore color reads the target's effective field armor when the native effect is queried.
+
+- An optional opposite-color follow-up inherits the preparation grant's source, exact target and frozen payment color. The original actual turn's Ending checks positive Slash damage from that source to that target. An issued opposite-color restriction is active immediately and expires after the target's next actual turn. Both restrictions use the shared whole-material Hand check.
+
+- An issued Jiaozhao conversion keeps the shown card's exact Hand entry, its declared name, and the applicable owner-target restriction. The anniversary issuer's actual turn bounds use of this permission. An inserted Play does not end the turn, and the declaration quota belongs to each actual Play. Native use and response admission continue to distinguish actual use from playing a card.
+
 ## Quotas, directed rights and attack range
 
+- A group Slash request can waive the requesting actor's distance for additional native targets while still requiring one chosen target inside another participant's attack range. The original instruction accepts that live in-range target as its anchor. The native Slash keeps the complete selected target set and checks that the accepted anchor belongs to its declaration. The waiver follows this actual use and never grants another use or an additional target slot.
+
+- `IActualTurnDamageRecipients` reads positive applied damage from the original actual turn progression. Prevented or zero damage and direct HP loss leave the membership unchanged. A new actual turn starts with an empty membership, including extra turns. Eligibility for a per-target quota allowance reads this fact in the current turn. The native debit uses the admitted use's original targets and preserves outer distance, use and targeting guards.
+
 - `MatchTurnNumericQueries` combines finite Slash-limit terms from declared turn modifiers and registered runtime contributors. OL Jiangchi grants a finite `+1` for the current turn separately from its unrestricted distance. Cao Xi's Gangshu adds a finite term while its own grant remains eligible. Mobile Shi Huang Chong's Cujun contributes during the recipient's first actual Play phase after the original grant. Mobile Shi Wei Yan's upgraded Kuanggu contributes once per completed backwater payment in the payer's current actual Play phase. Zhuangshi's issued no-count permission has its own qualification and debit rules. Directed quota exemptions qualify against the original target and use their own actual-debit rules.
+- An explicit Play-scoped prohibition, Slash quota or Slash distance grant belongs to the phase key frozen by the original Play-start boundary. The rule and viewer projection compare that key with the current actual Play, including when the same turn contains a second Play phase. A card-action prohibition declares its own use and response channels and checks the effective card kind.
 
 - Mobile Shi Zhong Hui's Xiezhi registers the same permanent issued count for the Slash limit and hand limit. Each genuine health change that overflows charge issues one unit. The charge amount and the independently paid Sizi effect have their own rules.
 
@@ -43,6 +62,9 @@ Required when changing these mechanisms or their consumers. See the
 
 - Native weapon abilities start with the same effective physical equipment. Equipment rule queries apply the occupied-slot exclusion before expanding copied abilities from those entities, and then combine the existing inherited and virtual abilities. The Slash limit applies its separate physical card ID exclusion.
 
+- OL Li Yi's Zhanjin uses actual weapon-slot occupancy for the virtual Stone Axe. The attack-range preview excludes the specified equipment entity or slot before checking the same occupancy. Stone Axe discard choices show equipped cards by their public names. See the [OL skill text](https://www.sanguosha.com/hero/607).
+- Anniversary Xiahou En's Chijian uses the shared occupancy query for its virtual Qinggang Sword. The virtual sword supplies the native armor bypass, and its range term requires the Weapon slot to remain included in the query. The Slash allowance belongs to the currently held skill regardless of slot occupancy. See the [Anniversary skill text](https://x.sanguosha.com/hero/957.html).
+
 - Mobile Shi Xiahou Ba's Libing contributes its existing finite increase through `ProgramDistanceStage.AttackRangeContributions`. The shared range query retains the equipped weapon base and exclusions. Libing owns its accepted count and the original damage-card completion resets it. Poxi retains its separately issued distance permission.
 
 ## Native Slash requests
@@ -57,9 +79,12 @@ Required when changing these mechanisms or their consumers. See the
 
 - Borrowed Sword checks for a currently effective physical weapon when admitting its weapon holder and again before requesting the Slash. The paired victim retains its own target and distance checks. Once the original response branch authorizes delivery, the transfer selects from the actual occupied weapon slot and settles the resulting movement.
 
+- Le Mi Heng's Sirui matches the length of the physical material's printed name. Play and forced Slash choices use the projected material name, including `骨` for a bone. Borrowed Sword's range preview uses the occupied slot to decide whether to exclude the selected material as a weapon. The native use records and pays the original physical card. [Official skill text](https://x.sanguosha.com/hero/1334.html)
+
 ## Response materials and action-query snapshots
 
 - `CoreNativePromptBoundaryRuntime.CreateResponseChoices` publishes the original required card kind after checking each eligible response material. Retain the chosen identity or view-as source and its private parameters on the choice. Command admission and payment recheck the current material and its exact selected source.
+- `IssuedSingleCardViewAs` matches an issued permission against its holder and exact physical hand card. The issuing skill owns the lifetime and original hand-entry check. Its source supplies view-as metadata while the holder remains the native actor. Output discovery and submission requery the same permission, apply normal material and card-use restrictions, and exclude recast and responses that are only played out.
 
 - Native armor qualification reads effective physical cards from the field equipment owner. An individual armor query still applies its original response and virtual armor conditions. A requirement for an empty armor slot reads actual equipment occupancy. Yizhong therefore sees an armor card whose printed effects Kongwu has suppressed. The departure effect for Silver Lion qualifies the original departing entity and its owner on the movement path.
 

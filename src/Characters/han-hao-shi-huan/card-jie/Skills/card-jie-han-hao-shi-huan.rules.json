@@ -1,0 +1,101 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-shenduan", "revision": 1, "minimumRulesVersion": 190,
+      "triggers": [{
+        "id": "reuse-black-nontrick-discard", "window": "discardPileReceived", "subject": "owner",
+        "movementOccurrence": "perCard", "discardOwnerScope": "own", "movementDiscardOnly": true,
+        "sourceZones": ["hand", "equipment"], "suits": ["spade", "club"], "cardCategories": ["basic", "equipment"],
+        "optional": true,
+        "effects": [
+          { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingDelayedTrickTarget" },
+          { "op": "useDiscardedCardAsDelayedTrick", "target": "selectedTarget", "outputKind": "supplyShortage" }
+        ]
+      }]
+    },
+    {
+      "id": "card:jie-yonglue", "revision": 1, "minimumRulesVersion": 190,
+      "triggers": [
+        {
+          "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        },
+        {
+          "id": "judgment", "window": "judgmentPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        },
+        {
+          "id": "draw", "window": "drawPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "drawPhaseMode": "additive",
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        },
+        {
+          "id": "play", "window": "playPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        },
+        {
+          "id": "discard", "window": "discardPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        },
+        {
+          "id": "ending", "window": "turnEnding", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+              "zones": ["hand", "equipment", "judgment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "captureNumber", "target": "owner", "resultBind": "inside-range",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "eventTarget"], ["withinAttackRange", "owner", "it"]]] },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 1] } },
+            { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventTarget" },
+              "condition": { "kind": "expression", "expr": ["==", ["number", "inside-range"], 0] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

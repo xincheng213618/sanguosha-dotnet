@@ -2,11 +2,6 @@
 
 namespace CardGame.Core.EngineOwners;
 
-internal interface ICharacterCaoAngMouCoreEquipmentContentOperations : IProgramRuntimeOperations
-{
-    EquipmentContentRegistry EquipmentRules { get; }
-}
-
 internal interface ICharacterCaoAngMouMouCaoAngOperations : IProgramRuntimeOperations
 {
     MouCaoAngRuntime Get();

@@ -6,16 +6,21 @@ public sealed partial class MainViewModel
 {
     private HumanSkillViewModel ApplyMobileShiChenDaoProgress(HumanSkillViewModel skill)
     {
-        if (skill.ContentId is not ("mobile:shi-wanglie" or "mobile:shi-hongyi") ||
+        if (skill.ContentId is not ("mobile:shi-wanglie" or "mobile:shi-hongyi" or "card:overseas-shi-hongyi") ||
             _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?.SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var states = runtime.PublicRuleStates ?? [];
-        if (skill.ContentId == "mobile:shi-hongyi")
+        if (skill.ContentId is "mobile:shi-hongyi" or "card:overseas-shi-hongyi")
         {
             var count = states.FirstOrDefault(s => s.StateId == "hongyi-marks")?.Value ?? 0;
+            var cap = states.FirstOrDefault(s => s.StateId == "hongyi-cap")?.Value ?? 4;
             var frozen = states.FirstOrDefault(s => s.StateId == "hongyi-frozen-x");
             var drew = states.FirstOrDefault(s => s.StateId == "hongyi-draw-first")?.Value == 1;
-            return skill with { ProgressText = $"毅 {count}/4", StateText = $"当前“毅”标记：{count}/4。每次造成或受到伤害后获得1个。\n" +
-                (frozen is null ? "准备阶段选择先摸牌或先清空；X在准备阶段固定。" : $"本回合 X={frozen.Value} 已固定；结束阶段" + (drew ? "清空现有毅标记。" : $"摸{frozen.Value}张牌。")) };
+            var gain = skill.ContentId == "card:overseas-shi-hongyi"
+                ? "每造成或受到1点伤害，获得1个“毅”。"
+                : "每次造成或受到伤害后获得1个“毅”。";
+            var next = frozen is null ? "准备阶段选择先摸牌或先清空，并固定摸牌数。" :
+                $"本回合 X={frozen.Value} 已固定。结束阶段" + (drew ? "清空现有“毅”。" : $"摸{frozen.Value}张牌。");
+            return skill with { ProgressText = $"毅 {count}/{cap}", StateText = gain + "\n" + next };
         }
         var stage = states.FirstOrDefault(s => s.StateId == "wanglie-phase")?.Value ?? 0;
         return skill with { ProgressText = stage switch { 2 => "仅限自身", 1 => "已选手牌", _ => "待选择" }, StateText = stage switch

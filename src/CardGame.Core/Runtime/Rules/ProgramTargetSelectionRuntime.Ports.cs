@@ -22,6 +22,7 @@ internal interface IProgramTargetFacts : IProgramSelectionQuery
     int GetMarkerSourceCount(CharacterState player, PlayerMarkerKind marker, int sourceSeat);
     bool PublicTeamEnemy(int ownerSeat, CharacterState target);
     bool SamePublicTeam(CharacterState owner, CharacterState target);
+    int? UnambiguousHp(CharacterState target);
     bool IsRuleWounded(CharacterState target);
     bool OtherRevealedPublicTeamAlly(CharacterState owner, CharacterState target);
     bool IsShanheS5JixianTarget(int ownerSeat, CharacterState target);

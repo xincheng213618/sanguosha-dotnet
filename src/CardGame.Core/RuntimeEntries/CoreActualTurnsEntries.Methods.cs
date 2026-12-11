@@ -17,9 +17,11 @@ internal sealed partial class CoreActualTurnsEntries
     internal void ContinueTurnAfterHengye(CharacterState current) => _resolve().ContinueTurnAfterHengye(current);
     internal void ContinueTurnAfterRoundPrograms(CharacterState current) => _resolve().ContinueTurnAfterRoundPrograms(current);
     internal void EndTurn() => _resolve().EndTurn();
-    internal void EnterPlayPhase(CharacterState current) => _resolve().EnterPlayPhase(current);
+    internal void EnterJudgmentPhase(CharacterState current) => _resolve().EnterJudgmentPhase(current);
+    internal void EnterPlayPhase(CharacterState current, ProgramPhaseSchedule? scheduled = null) => _resolve().EnterPlayPhase(current, scheduled);
     internal void ExpireActualTurnEndEffects(CharacterState previous) => _resolve().ExpireActualTurnEndEffects(previous);
-    internal void FinalizeEndTurn(CharacterState previous) => _resolve().FinalizeEndTurn(previous);
+    internal void FinalizeEndTurn(CharacterState previous, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalPhases = null) =>
+        _resolve().FinalizeEndTurn(previous, additionalPhases);
     internal CardKind GetJudgmentEffectiveCardKind(Card card) => _resolve().GetJudgmentEffectiveCardKind(card);
     internal int GetTurnDrawCount(CharacterState current) => _resolve().GetTurnDrawCount(current);
     internal bool HasJudgmentEffectiveCard(CharacterState player, CardKind kind) => _resolve().HasJudgmentEffectiveCard(player, kind);
@@ -28,6 +30,7 @@ internal sealed partial class CoreActualTurnsEntries
         where TEntered : IProgramExtraTurnPreludeEnteredEvent =>
         _resolve().PendingExtraTurnPreludeGrant<TGrant, TEntered>(recipientSeat, skillId);
     internal void ReturnBeforeTurnPreludeWindow(ProgramLifecycleTriggerWindowFrame window) => _resolve().ReturnBeforeTurnPreludeWindow(window);
+    internal bool TryReturnRepeatedEndingPhase(ActualDiscardRecoveryPhaseKind kind) => _resolve().TryReturnRepeatedEndingPhase(kind);
     internal bool ValidBeforeTurnPrelude(BeiMiHuBeforeTurnProof proof) => _resolve().ValidBeforeTurnPrelude(proof);
     internal bool ValidBeforeTurnPreludeWindow(ProgramLifecycleTriggerWindowFrame frame) => _resolve().ValidBeforeTurnPreludeWindow(frame);
 }

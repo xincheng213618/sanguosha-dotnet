@@ -32,6 +32,8 @@ internal sealed partial class CoreGameEngineSequentialTrickTargetsRuntime
             return;
         if (_coreTieredRoundZeroReturnsOperations.SkipTieredRoundZeroFinishedMovement(frameId, card))
             return;
+        if (card.Id == 0 && _coreCardUseLifecycleOperations.LifecycleCardUse(frameId)?.NativeProgramDuel is not null)
+            return;
         if (card.Id == 0 && (_coreOriginalUseLightningOperations.IsOriginalUseLightning(frameId) || _characterZhugeLiangMouOperations.IsZeroEntityUse(frameId) || _coreVirtualOrdinaryTrickUsesOperations.IsProgramVirtualOrdinaryTrickUse(frameId) || _characterFanJiangZhangDaOlOperations.IsJueshengDuelUse(frameId)))
             return;
         if (_nativeMaterialClaims.PreservesMaterialAtCompletion(frameId, card.Id) || HasRemainingSequentialTrickTargets(frameId) || _coreNextCardTargetAdjustmentsOperations.HasRemainingAdjustedBorrowedSwordTargets(frameId))

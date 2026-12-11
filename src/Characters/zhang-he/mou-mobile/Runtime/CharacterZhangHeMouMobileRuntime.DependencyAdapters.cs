@@ -15,10 +15,3 @@ internal sealed class CharacterZhangHeMouMobileMouQiaobianAdapter(Func<MouQiaobi
     private readonly Func<MouQiaobianRuntime> _targetFactory = targetFactory;
     public MouQiaobianRuntime Get() => this._targetFactory();
 }
-
-[Core.ProgramCapability(typeof(CoreGameEngineEquipmentContentRuntime))]
-internal sealed class CharacterZhangHeMouMobileCoreEquipmentContentAdapter(Func<CoreGameEngineEquipmentContentRuntime> targetFactory) : ICharacterZhangHeMouMobileCoreEquipmentContentOperations
-{
-    private readonly Func<CoreGameEngineEquipmentContentRuntime> _targetFactory = targetFactory;
-    public EquipmentContentRegistry EquipmentRules { get => this._targetFactory().EquipmentRules; }
-}

@@ -18,7 +18,7 @@ internal sealed partial class CharacterPanShuOlRuntime
             foreach (var candidate in _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
             {
                 var trigger = _coreProgramLifecycleOperations.GetProgramTrigger2(candidate);
-                if (!IsOtherLastHandLossTrigger(trigger))
+                if (candidate.SkillId != "ol:yaner" || !IsOtherLastHandLossTrigger(trigger))
                     continue;
                 var facts = _coreCardMovementProgramsOperations.CaptureCardsMovedTriggerFacts(owner, 1,
                     sourceCount ?? new CardMovementSourceCount(hand, 0, 1), SkillProgramTriggerWindow.CardsMoved, batch.MovementTiming);
@@ -80,9 +80,9 @@ internal sealed partial class CharacterPanShuOlRuntime
     [ProgramPipelineHook(ProgramPipelinePhase.ExcludeOrdinaryMovementCandidate, 2900)]
     internal bool ExcludeOrdinaryMovement_IsOtherLastHandLossTrigger(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger) => IsOtherLastHandLossTrigger(trigger);
     [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 260, ProgramTriggerProofMatch.Decision)]
-    internal bool? ProveOtherLastHandMovement(SkillProgramTrigger trigger, ProgramSkillWindowContext context, CardMovementBatchContext batch, CharacterState owner)
+    internal bool? ProveOtherLastHandMovement(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context, CardMovementBatchContext batch, CharacterState owner)
     {
-        if (!IsOtherLastHandLossTrigger(trigger))
+        if (candidate.SkillId != "ol:yaner" || !IsOtherLastHandLossTrigger(trigger))
             return null;
         return context.SourceSeat is { } seat && seat != owner.Seat && YanerLastHandDepartureIndex(batch, seat) is { } index &&
             context.MovementIndex == index && context.OccurrenceIndex == index;

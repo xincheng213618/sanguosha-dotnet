@@ -1,0 +1,103 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-paiyi",
+      "revision": 1,
+      "states": [
+        {
+          "id": "exile-extra-use",
+          "initialValue": false,
+          "visibility": "private",
+          "resetScope": "playPhase",
+          "reacquirePolicy": "preserveUntilGameEnd"
+        }
+      ],
+      "activations": [
+        {
+          "id": "exile-authority",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            {
+              "op": "bindRandomOwnedZoneCards",
+              "target": "owner",
+              "zone": "authority",
+              "sampleDivisor": 2,
+              "resultBind": "exile-payment"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "exile-payment",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            },
+            { "op": "selectTarget", "target": "owner", "targetKind": "anyLiving" },
+            {
+              "op": "chooseOption",
+              "target": "owner",
+              "resultBind": "exile-first-effect",
+              "options": [{ "id": "draw" }, { "id": "damage" }]
+            },
+            {
+              "op": "draw",
+              "target": "selectedTarget",
+              "amount": 2,
+              "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "exile-first-effect", "optionId": "draw" }
+            },
+            {
+              "op": "damage",
+              "target": "selectedTarget",
+              "amount": 1,
+              "condition": { "kind": "choiceIs", "sourceBind": "exile-first-effect", "optionId": "damage" }
+            },
+            {
+              "op": "captureNumber",
+              "target": "owner",
+              "resultBind": "exile-follow-up",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "selectedTarget"], [">", ["handCount", "it"], ["handCount", "owner"]]]]
+            },
+            {
+              "op": "damage",
+              "target": "selectedTarget",
+              "amount": 1,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "choiceIs", "sourceBind": "exile-first-effect", "optionId": "draw" },
+                  { "kind": "expression", "expr": ["==", ["number", "exile-follow-up"], 1] }
+                ]
+              }
+            },
+            {
+              "op": "draw",
+              "target": "selectedTarget",
+              "amount": 2,
+              "awaitMovementTriggers": true,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "choiceIs", "sourceBind": "exile-first-effect", "optionId": "damage" },
+                  { "kind": "expression", "expr": ["==", ["number", "exile-follow-up"], 1] }
+                ]
+              }
+            },
+            {
+              "op": "setBooleanState",
+              "target": "owner",
+              "stateId": "exile-extra-use",
+              "value": true,
+              "condition": { "kind": "expression", "expr": ["==", ["number", "exile-follow-up"], 1] }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,7 @@ public sealed record MouZhangHeReceipt(CardConversionSource Source, string Gamep
     public int TargetFieldBefore { get; init; }
     public long Before { get; init; }
     public long After { get; init; }
+    internal CardMovementRecord? FieldMovement { get; init; }
     public NativeDrawOutcome? Draw { get; init; }
     public MouZhangHeSkipEntitlement? Entitlement { get; init; }
     public MouZhangHeExtraPlayReturn? ExtraReturn { get; init; }

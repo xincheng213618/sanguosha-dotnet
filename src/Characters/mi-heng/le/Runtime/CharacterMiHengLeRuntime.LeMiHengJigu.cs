@@ -12,7 +12,6 @@ internal sealed partial class CharacterMiHengLeRuntime
     internal int JiguMarkedHandCount(int owner) => _cardEntityMarks.CountMarked(owner, "jigu", CardZoneKind.Hand);
     internal int JiguStartedSeatCount => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ActualDiscardRecoveryPhaseStartedEvent>().Where(e => e.Phase.Kind == ActualDiscardRecoveryPhaseKind.Preparation && e.Phase.ActorSeat == e.Phase.ActualTurnOwnerSeat).Select(e => e.Phase.ActorSeat).Distinct().Count();
 
-    internal int JiguEmptySlotCount(CharacterState owner) => Enum.GetValues<EquipmentSlot>().Sum(slot => Math.Max(0, owner.EquipmentSlotCapacity(slot) - _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner).Count(c => _coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot == slot)));
     internal int JiguUseCount(int owner, int round) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<JiguActivationPaidEvent>().Count(e => e.Source.OwnerSeat == owner && e.Source.SkillId == "le:jigu" && e.RoundNumber == round);
     internal bool JiguRoundDisabled(int owner, int round) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<JiguActivationPaidEvent>().Any(e => e.Source.OwnerSeat == owner && e.Source.SkillId == "le:jigu" && e.RoundNumber == round && e.DisabledForRound);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 28210, SkillProgramEffectOp.ResolveJiguDamageEquipmentDraw)]
@@ -34,7 +33,12 @@ internal sealed partial class CharacterMiHengLeRuntime
             throw new InvalidOperationException("Jigu requires one unspent native source-or-target damage occurrence.");
         var threshold = JiguStartedSeatCount;
         var use = JiguUseCount(f.OwnerSeat, _coreActualRoundProgressRoundNumberAccess._roundNumber) + 1;
-        var r = new JiguReceipt(JiguSource(f), f.GameplayHash, c.DamageFrameId!.Value, c.ParentFrameId, _coreActualRoundProgressRoundNumberAccess._roundNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, JiguMarkedHandCount(f.OwnerSeat), _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count, JiguEmptySlotCount(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]), threshold, use, use >= threshold, JiguStage.Drawing)
+        var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+        var r = new JiguReceipt(JiguSource(f), f.GameplayHash, c.DamageFrameId!.Value, c.ParentFrameId,
+            _coreActualRoundProgressRoundNumberAccess._roundNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, JiguMarkedHandCount(f.OwnerSeat),
+            _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner).Count, _coreFieldEquipmentOperations.CountUnoccupiedEquipmentSlots(owner),
+            threshold, use, use >= threshold, JiguStage.Drawing)
         {
             Paid = true
         };

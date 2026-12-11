@@ -9,7 +9,7 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
     internal SkillProgramStepOutcome BeginShiCaoZ(ProgramSkillFrame supplied, SkillProgramEffectOp operation)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
-        if (f.SkillId != ShiCaoZSifeng || f.ShiCaoZhen is not null || f.InstructionIndex != 1 || f.WindowContext is not { } context || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0)
+        if (!ShiCaoZComposition.IsSifeng(f.SkillId) || f.ShiCaoZhen is not null || f.InstructionIndex != 1 || f.WindowContext is not { } context || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0)
             throw new InvalidOperationException("Sifeng requires its original issued native trigger.");
         var candidate = new ProgramTriggerCandidate(f.OwnerSeat, f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.SkillInstanceId, f.GameplayHash, _coreProgramLifecycleOperations.GetProgramTrigger(f).Priority, context.OccurrenceIndex);
         if (operation == SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengPlace && (f.TriggerId != "place-forecast" || context.Window != SkillProgramTriggerWindow.TurnEnding || f.OwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._currentSeat || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive) || operation == SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse && !IsIssuedShiCaoZUseCandidate(candidate, context) || operation == SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengEnd && !IsIssuedShiCaoZEndCandidate(candidate, context))
@@ -38,16 +38,16 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
         {
             if (!TryShiCaoZCompletedUse(context, out var action, out var origin))
                 throw new InvalidOperationException("Sifeng cannot replace its completed native use.");
-            var first = LiveShiCaoZMaterials().First(m => m.Holder == action.ActorSeat && ShiCaoZSameSource(m, f.OwnerSeat, f.SkillInstanceId, f.GameplayHash));
-            var different = ShiCaoZColor(first.Suit) != ShiCaoZColor(action.EffectiveSuit ?? Suit.None);
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiCaoZhen = r with { Paid = true, Holder = action.ActorSeat, UseId = origin, ActionId = action.ActionId, UsedSuit = action.EffectiveSuit ?? Suit.None, Materials = [first] }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiCaoZUseIssuedEvent(f.Id, r.Source, origin, action.ActionId, action.ActorSeat, first.PlacementId, action.EffectiveSuit ?? Suit.None, different));
+            var first = LiveShiCaoZMaterials().First(m => m.Holder == action.ActorSeat && ShiCaoZSameSource(m, candidate));
+            var usedSuit = action.EffectiveSuit ?? Suit.None;
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiCaoZhen = r with { Paid = true, Holder = action.ActorSeat, UseId = origin, ActionId = action.ActionId, UsedSuit = usedSuit, Materials = [first] }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiCaoZUseIssuedEvent(f.Id, r.Source, origin, action.ActionId, action.ActorSeat, first.PlacementId, usedSuit, ShiCaoZColor(first.Suit) != ShiCaoZColor(usedSuit)));
             MoveShiCaoZMaterial(f, first, CardLocation.DiscardPile, ShiCaoZRemoveReason);
         }
         else
         {
             var holder = context.SourceSeat!.Value;
-            var materials = LiveShiCaoZMaterials().Where(m => m.Holder == holder && m.Source.OwnerSeat == f.OwnerSeat).ToArray();
+            var materials = LiveShiCaoZMaterials().Where(m => m.Holder == holder && m.Source.OwnerSeat == f.OwnerSeat && m.Source.SkillId == f.SkillId).ToArray();
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiCaoZhen = r with { Holder = holder, Materials = materials } });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiCaoZEndIssuedEvent(f.Id, r.Source, r.Turn, holder, materials.Length));
         }
@@ -97,7 +97,7 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, f.ShiCaoZhen!.Stage switch
         {
             ShiCaoZStage.Assign => "伺锋：依序选择真实顶牌和其他角色；同一角色按放置顺序移去首张。",
-            ShiCaoZStage.Discard => "伺锋颜色不同：弃置一张手牌。",
+            ShiCaoZStage.Discard => f.SkillId == ShiCaoZComposition.OverseasSifeng ? "伺锋花色不同：弃置一张手牌。" : "伺锋颜色不同：弃置一张手牌。",
             _ => "伺锋：选择获得剩余牌，或移去后造成1点伤害。"
         }, choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
@@ -221,8 +221,11 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
 
         if (r.Stage == ShiCaoZStage.UseRemovalChildren)
         {
-            var issued = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZUseIssuedEvent>().Single(e => e.FrameId == id);
-            if (issued.DifferentColor && _coreMatchParticipantsPlayersAccess._players[r.Holder].IsAlive)
+            var forecast = r.Materials.Single();
+            var mismatch = r.Source.SkillId == ShiCaoZComposition.OverseasSifeng
+                ? forecast.Suit != r.UsedSuit
+                : ShiCaoZColor(forecast.Suit) != ShiCaoZColor(r.UsedSuit);
+            if (mismatch && _coreMatchParticipantsPlayersAccess._players[r.Holder].IsAlive)
             {
                 _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiCaoZhen = r with { Stage = ShiCaoZStage.Discard } });
                 r = f.ShiCaoZhen!;

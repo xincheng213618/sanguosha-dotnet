@@ -90,7 +90,16 @@ internal sealed partial class SpPangTongRuntime(IProgramRuntimeFrames frames, IP
   var moves=new[]{(Card:own,From:from,To:facts.NormalizeEphemeralDestination(own,from,CardLocation.Hand(r.Target))),(Card:foreign,From:CardLocation.Hand(r.Target),To:CardLocation.Hand(f.OwnerSeat))};var batch=batches.Begin(moves.Select(m=>m.From),moves.Select(m=>m.To));var records=new List<CardMovementRecord>();var committed=false;
   try{
    foreach(var m in moves)physicalZones.Move(m.Card.Id,m.From,m.To);
-   foreach(var m in moves){records.Add(effects.Record(m.Card,m.From,m.To,new(GuolunExchangeReason)));effects.ResolveEquipmentSkillGrant(m.Card,m.From,m.To);effects.ClearJudgmentEffectiveKind(m.Card,m.From,m.To);effects.ResolveArmorRemoval(m.Card,m.From,new(GuolunExchangeReason));effects.ResolveStorageEquipmentMove(m.Card,m.From,m.To);}committed=true;
+   foreach (var move in moves)
+   {
+    var movement = effects.Record(move.Card, move.From, move.To, new(GuolunExchangeReason));
+    records.Add(movement);
+    effects.ResolveEquipmentSkillGrant(move.Card, move.From, move.To);
+    effects.ClearJudgmentEffectiveKind(move.Card, move.From, move.To);
+    effects.ResolveArmorRemoval(movement);
+    effects.ResolveStorageEquipmentMove(move.Card, move.From, move.To);
+   }
+   committed = true;
   }finally{batches.Complete(batch,records,committed);}
   f=frames.ActiveProgram(f.Id);frames.ReplaceTop(f=f with{SpPangTong=f.SpPangTong!with{After=movement.Sequence,ActualCount=2,BatchId=batch.Id}});IssueSpPangTongSegment(f);frames.AdvanceProgram(f.Id);
  }

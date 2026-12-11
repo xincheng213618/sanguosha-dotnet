@@ -7,9 +7,13 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
     internal bool ShiSjSuitSeen(int actor, Suit suit) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiSunJunHandUseEvent>().Any(e => e.Turn == _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber && e.Actor == actor && e.Suit == suit);
     internal bool ShiSjHandSource(int actor, CardLocation from) => from.Zone == CardZoneKind.Hand && from.OwnerSeat is { } owner && (owner == actor || _characterLuSuMobileShiOperations.HasShiLsHandView(actor, owner));
     internal bool ShiSjOwnTurn(int actor) => _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber > 0 && _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat == actor && _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._currentSeat == actor && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ActualTurnCursorReturnedEvent>().Any(e => e.ActualTurn == _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber && e.OwnerSeat == actor);
+    private bool HasShiSjXianshuai(CharacterState actor) =>
+        _coreNationalSkillsOperations.HasRuntimeSkill(actor, ShiSjXianshuai) ||
+        _coreNationalSkillsOperations.HasRuntimeSkill(actor, OverseasShiSjXianshuai);
+
     internal bool HasShiSunJunFirstSuitAllowance(CharacterState actor, Card? material = null, CardConversionSource? conversion = null)
     {
-        if (!actor.IsAlive || !ShiSjOwnTurn(actor.Seat) || !_coreNationalSkillsOperations.HasRuntimeSkill(actor, ShiSjXianshuai))
+        if (!actor.IsAlive || !ShiSjOwnTurn(actor.Seat) || !HasShiSjXianshuai(actor))
             return false;
         if (material is null)
             return new[]
@@ -31,7 +35,7 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
             return false;
         var cards = ids.Select(_coreAdvancedLifecycleOperations.GetAdvancedCard).ToArray();
         Suit[] suits = effectiveSuit is { } frozen ? [frozen] : appearance is not null && ids is [var id] && appearance.Id == id ? [_coreNativeCardAppearanceOperations.EffectiveSuit(actor, appearance)] : cards.Select(c => _coreNativeCardAppearanceOperations.EffectiveSuit(actor, c)).Distinct().ToArray();
-        return suits is [var suit] && ShiSjRealSuit(suit) && ShiSjOwnTurn(actor.Seat) && _coreNationalSkillsOperations.HasRuntimeSkill(actor, ShiSjXianshuai) && !ShiSjSuitSeen(actor.Seat, suit);
+        return suits is [var suit] && ShiSjRealSuit(suit) && ShiSjOwnTurn(actor.Seat) && HasShiSjXianshuai(actor) && !ShiSjSuitSeen(actor.Seat, suit);
     }
 
     [ProgramTargetRule(ProgramTargetRulePoint.SlashQuotaBeforeLimit, 49200)]
@@ -50,7 +54,7 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
         if (!ShiSjOwnTurn(a.ActorSeat) || !ShiSjRealSuit(suit) || a.PhysicalCards.Count == 0 || a.PhysicalCards.Any(c => !ShiSjHandSource(a.ActorSeat, c.From)) || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiSunJunHandUseEvent>().Any(e => e.ActionId == a.ActionId))
             return;
         var first = !ShiSjSuitSeen(a.ActorSeat, suit);
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSunJunHandUseEvent(useId, a.ActionId, a.ActorSeat, a.ProviderSeat, _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber, suit, first, first && _coreNationalSkillsOperations.HasRuntimeSkill(_coreMatchParticipantsPlayersAccess._players[a.ActorSeat], ShiSjXianshuai)));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSunJunHandUseEvent(useId, a.ActionId, a.ActorSeat, a.ProviderSeat, _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber, suit, first, first && HasShiSjXianshuai(_coreMatchParticipantsPlayersAccess._players[a.ActorSeat])));
     }
 
     [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 49201)]

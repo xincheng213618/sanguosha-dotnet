@@ -71,13 +71,33 @@ internal sealed partial class CoreGameEngineActualDiscardRecoveriesRuntime
             var entity = r.OriginalEntities.Single(e => e.CardId == id);
             if (!_coreActualDiscardRecoveryPhasesOperations.ActualDiscardEntityStillAvailable(entity))
                 throw new InvalidOperationException("The original discarded entity left its exact discard provenance.");
-            _coreRuntimeOperations.ReplaceRuntimeTop(f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null), ActualDiscardRecovery = r with { Stage = ActualDiscardRecoveryStage.ReturnPaid, ReturnedCardId = id } });
-            _movement.Move(_coreAdvancedLifecycleOperations.GetAdvancedCard(id), CardLocation.DiscardPile,
-                CardLocation.Hand(r.DiscardOwnerSeat), new($"skill-program.{f.SkillId}.actual-discard-return"), move =>
+            _coreRuntimeOperations.ReplaceRuntimeTop(f with
             {
+                PendingMovementContinuation = new(f.OwnerSeat, 0, null),
+                ActualDiscardRecovery = r with { Stage = ActualDiscardRecoveryStage.ReturnPaid }
+            });
+            var recipient = CardLocation.Hand(r.DiscardOwnerSeat);
+            _movement.Move(_coreAdvancedLifecycleOperations.GetAdvancedCard(id), CardLocation.DiscardPile,
+                recipient, new($"skill-program.{f.SkillId}.actual-discard-return"), move =>
+            {
+                var delivered = move.To == recipient;
                 var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-                _coreRuntimeOperations.ReplaceRuntimeTop(active with { ActualDiscardRecovery = active.ActualDiscardRecovery!with { ReturnMovementSequence = move.Sequence } });
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ActualDiscardRecoveryReturnedEvent(f.Id, r.Source, r.GameplayHash, r.StateId, r.Phase, r.BatchId, r.DiscardOwnerSeat, id, move.Sequence));
+                _coreRuntimeOperations.ReplaceRuntimeTop(active with
+                {
+                    ActualDiscardRecovery = active.ActualDiscardRecovery! with
+                    {
+                        ReturnedCardId = delivered ? id : null,
+                        ReturnMovementSequence = move.Sequence
+                    }
+                });
+                if (delivered)
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                        new ActualDiscardRecoveryReturnedEvent(f.Id, r.Source, r.GameplayHash, r.StateId, r.Phase, r.BatchId,
+                            r.DiscardOwnerSeat, move.CardId, move.Sequence));
+                else
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                        new ActualDiscardRecoveryReturnRedirectedEvent(f.Id, r.Source, r.GameplayHash, r.StateId, r.Phase,
+                            r.BatchId, r.DiscardOwnerSeat, move.CardId, move.Sequence, move.To));
             });
         }
         else if (r.Stage == ActualDiscardRecoveryStage.SelectingClaim)
@@ -112,7 +132,10 @@ internal sealed partial class CoreGameEngineActualDiscardRecoveriesRuntime
         r = f.ActualDiscardRecovery!;
         if (f.PendingMovementContinuation is not null)
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = null });
-        if (r.Stage == ActualDiscardRecoveryStage.ReturnPaid && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && r.OriginalEntities.Any(e => e.CardId != r.ReturnedCardId && _coreActualDiscardRecoveryPhasesOperations.ActualDiscardEntityStillAvailable(e)))
+        if (r is { Stage: ActualDiscardRecoveryStage.ReturnPaid, ReturnedCardId: { } returned } &&
+            _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None &&
+            _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive &&
+            r.OriginalEntities.Any(e => e.CardId != returned && _coreActualDiscardRecoveryPhasesOperations.ActualDiscardEntityStillAvailable(e)))
         {
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ActualDiscardRecovery = r with { Stage = ActualDiscardRecoveryStage.SelectingClaim } });
             PublishActualDiscardRecoveryPrompt(f);

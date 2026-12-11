@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:jie-zili": {
+      "name": "自立",
+      "description": "觉醒技。一名角色进入准备阶段时，若你已有至少三张「权」，你选择回复1点体力或摸两张牌，然后获得【排异】。",
+      "triggerLabels": { "authority-awakening": "已有三张「权」，发动自立" },
+      "optionLabels": { "recover": "回复1点体力", "draw": "摸两张牌" }
+    }
+  }
+}

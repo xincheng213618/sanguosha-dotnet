@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-huang-hou",
+  "skills": [
+    {
+      "registrationOrder": 922800,
+      "programBundle": "card-anniversary-jie-guo-huang-hou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jiaozhao",
+        "name": "矫诏",
+        "description": "出牌阶段限一次，你可以展示一张手牌，并由一名距离最近的其他角色声明基本牌或普通锦囊牌名。本回合你可以将原展示牌当声明的牌使用；起初不能指定自己。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 922801,
+      "programBundle": "card-anniversary-jie-guo-huang-hou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-danxin",
+        "name": "殚心",
+        "description": "受到伤害后，你可以摸一张牌并依次修改【矫诏】。第一次改为你亲自声明；第二次允许指定自己，且出牌阶段改为基本牌和普通锦囊各限声明一次。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922802,
+      "pools": { "current": 922803 },
+      "definition": {
+        "id": "card:anniversary-jie-guo-huang-hou",
+        "name": "界郭皇后·一将成名",
+        "portraitKey": "card-anniversary-jie-guo-huang-hou",
+        "skillId": "card:anniversary-jie-jiaozhao",
+        "additionalSkillIds": ["card:anniversary-jie-danxin"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:guo-huang-hou",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

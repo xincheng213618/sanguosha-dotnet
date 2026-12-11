@@ -2,6 +2,10 @@ namespace CardGame.Core;
 
 internal static class ShiZhangYanComposition
 {
+    internal const string MobileFeijing = "mobile:shi-feijing";
+    internal const string SpringAutumnFeijing = "card:spring-autumn-shi-feijing";
+    internal static bool IsFeijing(string id) => id is MobileFeijing or SpringAutumnFeijing;
+
     [ProgramCatalogValidation(50500)] internal static void Validate(string path, SkillProgram p)
     {
         var operations = new[] { SkillProgramEffectOp.ResolveMobileShiZhangYanFeijing, SkillProgramEffectOp.ResolveMobileShiZhangYanXiaogePrevent, SkillProgramEffectOp.ResolveMobileShiZhangYanXiaogeDuel };
@@ -11,7 +15,7 @@ internal static class ShiZhangYanComposition
         static bool SlashFamily(SkillProgramTrigger t) => t.CardKinds.Count == 3 && ProgramCardKindMatch.IsFullSlashFamily(t.CardKinds);
         CardKind[] damageTricks = [CardKind.Duel, CardKind.FireAttack, CardKind.BarbarianAssault, CardKind.ArrowBarrage, CardKind.Lightning,
             CardKind.QizhengXiangsheng, CardKind.WumiaoFlood, CardKind.UnexpectedAssault];
-        var valid = p.Id == "mobile:shi-feijing" ? p.ViewAs is [{ Id: "damage-trick-slash", OutputKind: CardKind.Slash, ForPlay: true, ForResponse: true } view] &&
+        var valid = IsFeijing(p.Id) ? p.ViewAs is [{ Id: "damage-trick-slash", OutputKind: CardKind.Slash, ForPlay: true, ForResponse: true } view] &&
             view.InputKinds.Count == damageTricks.Length && view.InputKinds.ToHashSet().SetEquals(damageTricks) && view.InputSuits.Count == 0 &&
             view.SourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
             p.Triggers is [{ Id: "sole-slash-path", Window: SkillProgramTriggerWindow.CardUseTargetsFinalized, Optional: true, UsageScope: SkillUsageScope.Turn, UsageLimit: 2 } t] && One(t, operations[0]) && SlashFamily(t) :

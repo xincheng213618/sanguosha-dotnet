@@ -121,4 +121,5 @@ internal interface ICardsMovedWindowPipeline : IProgramRuntimeOperations
     int[]? SelectLegacyDiscardIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate, SkillProgramTrigger trigger);
     IEnumerable<ProgramTriggerCandidate> CollectFirstDomainCandidates(CardMovementBatchContext batch);
     bool HasWenhePoisonDepartures(CardMovementBatchContext batch);
+    bool HasMovementFollowUp(CardMovementBatchContext batch);
 }

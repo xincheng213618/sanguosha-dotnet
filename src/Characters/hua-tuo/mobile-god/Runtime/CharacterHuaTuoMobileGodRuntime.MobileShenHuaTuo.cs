@@ -17,16 +17,7 @@ internal sealed partial class CharacterHuaTuoMobileGodRuntime
         if (_actualDiscardPhases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Discard } phase || phase.ActorSeat != owner)
             return [];
 
-        var history = _coreProgramEventHistoryOperations.Value;
-        var invocations = history.ProgramEventHistory<NativeLogicalDiscardInvocationRecordedEvent>()
-            .Where(e => e.Phase == phase).Select(e => e.InvocationId).ToHashSet();
-        // Some native discard producers have an explicit payment receipt that the physical movement classifier does not recognize.
-        var logical = history.ProgramEventHistory<NativeLogicalDiscardMaterialCompletedEvent>()
-            .Where(e => e.To == CardLocation.DiscardPile && invocations.Contains(e.InvocationId))
-            .Select(e => new DiscardRecoveryEntity(e.CardId, e.CompletionSequence, e.From));
-        return _actualDiscardPhases.CurrentPhaseDiscards(phase).Concat(logical)
-            .Where(_actualDiscardPhases.StillAvailable).DistinctBy(e => e.CardId)
-            .OrderBy(e => e.MovementSequence).ToArray();
+        return _actualDiscardPhases.CurrentPhaseDiscards(phase).Where(_actualDiscardPhases.StillAvailable).ToArray();
     }
 
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeOwnerFacts, 39100)]

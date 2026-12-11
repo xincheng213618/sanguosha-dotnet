@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:duan-qiao-xiao",
+  "skills": [
+    {
+      "registrationOrder": 920400,
+      "programBundle": "card-duan-qiao-xiao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:huayi",
+        "name": "华衣",
+        "description": "结束阶段，你可以判定。红判后，每有其他角色结束回合，你摸一张牌。黑判后，你每次受到伤害后摸两张牌。两种效果都持续到你的下个回合开始。"
+      }
+    },
+    {
+      "registrationOrder": 920401,
+      "programBundle": "card-duan-qiao-xiao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:huayi-red",
+        "name": "华衣（红）",
+        "description": "其他角色的回合结束后，你摸一张牌。持续到你的下个回合开始。"
+      }
+    },
+    {
+      "registrationOrder": 920402,
+      "programBundle": "card-duan-qiao-xiao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:huayi-black",
+        "name": "华衣（黑）",
+        "description": "你每次受到伤害后摸两张牌。持续到你的下个回合开始。"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920403,
+      "pools": { "current": 920403 },
+      "definition": {
+        "id": "card:duan-qiao-xiao",
+        "name": "段巧笑",
+        "portraitKey": "card-duan-qiao-xiao",
+        "skillId": "card:huayi",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Female",
+        "characterId": "character:duan-qiao-xiao",
+        "variantId": "huayi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

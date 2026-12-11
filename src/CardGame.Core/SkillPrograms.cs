@@ -64,6 +64,7 @@ public enum SkillProgramTriggerConditionKind
     DamageSourceGenderIs = 801,
     DamageNatureIs = 804,
     HealthChangeKindIs = 20321,
+    FirstOtherDyingEntry = 20322,
     HasUnfulfilledPlayPhaseColorRestriction = 803,
     CardActionSuitIs = 901,
     OwnerKilledThisTurn = 550,
@@ -199,6 +200,7 @@ public enum SkillProgramTargetKind
     EventTargetWithHand = 661,
     AnyLivingHighestHp = 730,
     AnyLivingHighestHand = 731,
+    OtherLivingTiedHighestHp = 732,
     OtherLivingEmptyHand = 742,
     OtherLivingHandAtMostOwner = 5700,
     BoundaryLiRuLostCardsThisTurn = 55700,
@@ -284,6 +286,7 @@ public enum SkillProgramRandomTransferRevealPolicy { RecipientAfterGain = 0 }
 
 public enum SkillProgramEffectOp
 {
+    ScheduleAdditionalEndingPhases = 923400,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,
@@ -293,6 +296,7 @@ public enum SkillProgramEffectOp
     ApplyResponseRelation = 2104,
     IssueCurrentCardEffectEpisode = 2105,
     GrantHandLimitExemption = 2106,
+    GrantTurnTargetRecoveryTrigger = 82201,
     AddCurrentCardDamage = 2102,
     CauseOwnerDeath = 62215,
     ScheduleNextDrawSkip = 62216,
@@ -786,7 +790,7 @@ public enum SkillProgramEffectOp
     PrepareMouZhangHeQiaobian = 34200, ResolveMouZhangHeSkippedPhase = 34201, ResolveMouZhangHeEnding = 34202,
     ResolveMouZhuRanZhenwei = 34400, ResolveMouZhuRanHeyuan = 34401,
     ObtainWushuangDeckCards = 62000,
-    ObtainDeckCards = 62010,
+    ObtainDeckCards = 62010, ObtainFirstDiscardCard = 62011,
     ResolveWushuangOriginalYiji = 61010,
     ResolveWushuangYashi = 61011,
     ResolveWushuangShenfu = 61012,
@@ -804,6 +808,8 @@ public enum SkillProgramEffectOp
     ResolveWushuangWeiyi = 61200, DrawWushuangZhendan = 61201, ArmWushuangYinglue = 61202,
     ResolveWushuangLiantao = 61203, ResolveWushuangBianyu = 61204, ArmWushuangXiaojie = 61205,
     ResolveWushuangXiaojie = 61206, ResolveWushuangDingan = 61207, RecoverWushuangChunlao = 61208, ResolveWushuangGuzheng = 61209, ResolveWushuangZengou = 61220,
+    SuppressOwnIncomingResponse = 78210, OfferLastTrickOrDraw = 78211,
+    DrawForAdvisedGift = 78212, MarkAdvisedGift = 78213, BindAdviceRenewal = 78214,
     ResolveWushuangCombatTactic = 61400,
     ClaimWushuangEndedCampHand = 63200,
     CaptureWushuangWangongUse = 63201,
@@ -931,6 +937,9 @@ public enum SkillProgramEffectOp
     DepositBoundPrivateCardOffer = 7700, ResolveDeferredPrivateCardOffer = 7701, ResolveGameTargetHandHpChoice = 7702,
     DiscardTargetHpCardsAndDamage = 7601,
     DiscardOwnedCardToAdjustCurrentDamage = 7100,
+    AdjustCurrentDamage = 7101,
+    ChooseRoundSuitUseProhibition = 7102,
+    BindRandomOwnedZoneCards = 7111,
     DiscardHandOrUseEquipment = 7150, MoveFieldEquipment = 7151,
     GiveDrawPileBottomCard = 7160, GivePindianCard = 7161,
     GiveSelectedTargetHand = 7162,
@@ -1894,11 +1903,13 @@ public enum SkillProgramEffectOp
     InspectMobileYuhuaTop = 81801,
     ResolveMobileDuanfa = 82300,
     PublishMobileYoudiBait = 82301,
+    ResolveClanXunChenCompletion = 78230,
     SelectPublicPile = 900001,
     DistributeBoundCards = 900002,
     CaptureNumber = 900003,
     CaptureCards = 900007,
     AcceptBoundCardMovement = 900008,
+    ResolveOlJiePingkou = 922400,
     SkillState = 900004,
     MarkInitialHand = 900005,
     MarkCards = 900006
@@ -1973,8 +1984,13 @@ public enum SkillProgramTriggerWindow
     DuelResponseFailed = 39950
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
-public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032 }
-public enum SkillProgramCardCountExpression { NextPhaseActivationOrdinal = 760, OwnerHpAtLeastOne = 40650 }
+public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033 }
+public enum SkillProgramCardCountExpression
+{
+    NextPhaseActivationOrdinal = 760,
+    OwnerHpAtLeastOne = 40650,
+    PreviousPhaseActivationsUpToMaxCards = 40651
+}
 public enum SkillProgramHpChangeOccurrence { PerEvent, PerPoint }
 public enum SkillProgramDamageOccurrence { PerDamage, PerDamagePoint }
 public enum SkillProgramDrawPhaseMode { Additive, Replacement }
@@ -2006,7 +2022,8 @@ public enum SkillProgramNumberExpression
     HandCountMinusFour = 47001,
     AfterDamageAmount = 56100,
     BoundaryWangYiMijiCount = 57400,
-    TargetLostHp = 77200
+    TargetLostHp = 77200,
+    OwnRoundProhibitedSuitCount = 77201
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination
@@ -2019,7 +2036,7 @@ public enum SkillProgramCardDestination
 public enum SkillProgramCardSource { DamageSource, Owner, EventTarget = 2 }
 public enum SkillProgramSubsetAiOrder { MostCardsThenRankSum }
 public enum SkillProgramTargetAiOrder { Stable, HostileThenHandCount, SupportFirstThenOpposeSecond, SupportDraw, CardEffectIntervention = 4, SupportRecovery = 5 }
-public enum SkillProgramPhaseContinuation { BeforeNormalPreparation, AfterActualTurnEnd = 26400 }
+public enum SkillProgramPhaseContinuation { BeforeNormalPreparation, AfterActualTurnEnd = 26400, DuringActualTurnEnding = 922400 }
 public enum SkillProgramCardTargetRestriction { SelfOnly, DistanceUnlimitedAgainstTarget, SlashCountUnlimitedAgainstTarget, IgnoreArmorAgainstTarget, ArmorIneffectiveForTurn = 400, NormalSlashTarget = 500, CannotUseOrPlayForTurn = 59300 }
 public enum SkillProgramCardColorRelation { OppositeBoundCard }
 public enum SkillProgramStateVisibility { Public, Private }
@@ -2392,6 +2409,8 @@ public sealed record SkillProgramTriggerFacts(
     public bool? DamageTargetIsPublicTeamEnemy { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? DamageFromOwnerTrickUse { get; init; }
+    [JsonIgnore]
+    internal bool FirstOtherDyingEntry { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? CurrentTurnUsedCardCategoryCount { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2689,6 +2708,7 @@ public sealed class SkillProgramTriggerCondition
         SkillProgramTriggerConditionKind.DamageSourceGenderIs => facts.DamageSourceGender is { } gender && gender == Gender,
         SkillProgramTriggerConditionKind.DamageNatureIs => facts.DamageNature is { } nature && nature == DamageNature,
         SkillProgramTriggerConditionKind.HealthChangeKindIs => facts.HealthChangeKind is { } healthKind && healthKind == HealthChangeKind,
+        SkillProgramTriggerConditionKind.FirstOtherDyingEntry => facts.FirstOtherDyingEntry == true,
         SkillProgramTriggerConditionKind.DamageCardIsSlash => facts.DamageCardIsSlash == true,
         SkillProgramTriggerConditionKind.DeathKillerIsOwner => facts.DeathKillerIsOwner == true,
         SkillProgramTriggerConditionKind.DeathExtinguishedFaction => facts.DeathExtinguishedFaction == true,
@@ -2870,6 +2890,12 @@ public sealed class SkillProgramCardIdentity
     public IReadOnlyList<Suit> InputSuits { get; }
     public CardKind OutputKind { get; }
     public SkillProgramCondition Condition { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AppliesToJudgmentResult { get; internal init; }
+
+    internal bool MatchesMaterial(CardKind kind, Suit suit) =>
+        (InputKinds.Count == 0 || ProgramCardKindMatch.Contains(InputKinds, kind)) &&
+        (InputSuits.Count == 0 || InputSuits.Contains(suit));
 }
 
 public sealed record SkillProgramDeclarationValidation(string ChallengeGrantSkillId);
@@ -2965,6 +2991,12 @@ public sealed class SkillProgramViewAs
 
 public sealed partial class SkillProgramEffect
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OppositeColorAfterSlashDamage { get; internal init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TurnPhase>? AdditionalEndingPhases { get; internal init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CapAtTargetMaxHp { get; internal init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -3097,6 +3129,8 @@ public sealed partial class SkillProgramEffect
     public SkillProgramClaimHandLimitExemption? ClaimHandLimitExemption { get; internal init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AvailableAtSourceOnly { get; internal init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReceivedRankSumBind { get; internal init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? SlashRedirectPostCostRange { get; internal init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -3276,6 +3310,8 @@ public sealed partial class SkillProgramActivation
     [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContinueAfterSkillLossAfter { get; internal init; }
     public bool SelectedCardsDistinctSuits { get; internal init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SelectedCardCountMatchesTargets { get; internal init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkillProgramCardCountExpression? CardCountExpression { get; internal init; }
     public IReadOnlyList<CardKind> CardKinds { get; internal init; } = [];
@@ -3358,6 +3394,8 @@ public sealed partial class SkillProgramTrigger
     public SkillProgramTriggerSubject? JudgmentSource { get; }
     public IReadOnlyList<CardKind> CardKinds { get; }
     public IReadOnlyList<CardKind> DamageCardKinds { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardKind? DamageSinglePhysicalCardKind { get; internal init; }
     public IReadOnlyList<SkillProgramCardCategory> CardCategories { get; }
     public IReadOnlyList<CardZoneKind> SourceZones { get; }
     public IReadOnlyList<CardZoneKind> DestinationZones { get; internal init; } = [];
@@ -3629,6 +3667,9 @@ public sealed class SkillProgramCatalog
                         $"usageGroup '{group.Key}' must use identical turn, phase and game limits");
             }
             EnsureUniqueIds(triggers.Select(item => item.Id), skillPath + ".triggers");
+            SetTurnHandLimitFromPlayDamageDescriptor.ValidateBindings(skillPath, triggers);
+            MoveBoundCardsProgramOperationDescriptor.ValidatePhaseEndBindings(skillPath, triggers);
+            GrantTurnTargetRecoveryTriggerDescriptor.ValidateBindings(skillPath, activations, triggers);
             PrivateOfferComposition.ValidateBindings(skillPath, triggers);
             PhaseHandSeizureComposition.ValidateBindings(skillPath, activations, triggers);
             JudgedRankSlashComposition.ValidateBindings(skillPath, activations, triggers);
@@ -4667,7 +4708,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
     private static SkillProgramCardIdentity ParseCardIdentity(JsonElement node, string path)
     {
         RequireObject(node, path);
-        CheckProperties(node, path, "id", "zones", "inputKinds", "inputSuits", "outputKind", "condition");
+        CheckProperties(node, path, "id", "zones", "inputKinds", "inputSuits", "outputKind", "condition", "appliesToJudgmentResult");
         var id = Identifier(node, "id", path);
         var zones = EnumArray<CardZoneKind>(node, "zones", path);
         if (!zones.Contains(CardZoneKind.Hand) || zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.WoodenOxGrain)))
@@ -4679,8 +4720,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         var output = EnumValue<CardKind>(node, "outputKind", path);
         if (output is not (CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.Dodge or CardKind.IronChain))
             Fail(path + ".outputKind", "card identities support only slash, dodge or iron chain");
-        return new SkillProgramCardIdentity(id, zones, inputs, suits, output,
-            OptionalCondition(node, path));
+        return new SkillProgramCardIdentity(id, zones, inputs, suits, output, OptionalCondition(node, path))
+        {
+            AppliesToJudgmentResult = node.TryGetProperty("appliesToJudgmentResult", out _) &&
+                RequiredBool(node, "appliesToJudgmentResult", path)
+        };
     }
 
     private static void ValidateCardIdentityModifiers(
@@ -4765,6 +4809,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                             inputCountNode.ValueKind == JsonValueKind.Null;
         SkillProgramCardCountExpression? inputCountExpression = node.TryGetProperty("inputCountExpression", out _)
             ? EnumValue<SkillProgramCardCountExpression>(node, "inputCountExpression", path) : null;
+        if (inputCountExpression == SkillProgramCardCountExpression.PreviousPhaseActivationsUpToMaxCards)
+            Fail(path + ".inputCountExpression", "previousPhaseActivationsUpToMaxCards requires an activation discard payment");
         var allHandSuit = node.TryGetProperty("allHandCardsOfSelectedSuit", out _) && RequiredBool(node, "allHandCardsOfSelectedSuit", path);
         if (allHandSuit && !variableInput) Fail(path, "allHandCardsOfSelectedSuit requires variable hand-card input");
         var inputCount = variableInput ? 1
@@ -4967,6 +5013,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         RequireObject(node, path);
         CheckProperties(node, path, "id", "minCards", "maxCards", "sourceZones", "minTargets", "maxTargets",
             "targetKind", "usesPerTurn", "usesPerPhase", "usesPerGame", "condition", "effects",
+            "selectedCardCountMatchesTargets",
             "selectedCardsSameSuit", "equipmentSlots", "usageGroup", "targetRequiresEmptyEquipmentSlot", "markerCost", "continueAfterOwnerDeath", "continueAfterSkillLossAfter", "selectedCardsDistinctSuits", "cardCountExpression", "cardKinds", "cardSuits", "cardCategories", "categoryTargetLedgerId", "targetPhaseLedgerId", "otherCharactersOnly", "pindianHandReturn", "usesPerPhaseExpression");
         var id = Identifier(node, "id", path);
         var minCards = NonNegativeInt(node, "minCards", path);
@@ -4979,6 +5026,12 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         if (!allAvailableCards && maxCards > 64) Fail(path + ".maxCards", "must not exceed 64; null accepts all available cards");
         if (minTargets > maxTargets) Fail(path, "minTargets cannot exceed maxTargets");
         var targetKind = EnumValue<SkillProgramTargetKind>(node, "targetKind", path);
+        var selectedCardCountMatchesTargets = node.TryGetProperty("selectedCardCountMatchesTargets", out _) &&
+                                             RequiredBool(node, "selectedCardCountMatchesTargets", path);
+        if (selectedCardCountMatchesTargets &&
+            (Math.Max(1, Math.Max(minCards, minTargets)) > Math.Min(maxCards, maxTargets) ||
+             targetKind == SkillProgramTargetKind.EventTarget))
+            Fail(path + ".selectedCardCountMatchesTargets", "requires overlapping positive card and selectable target bounds");
         if (maxTargets > 16)
             Fail(path + ".maxTargets", "must not exceed the bounded player selection limit of 16");
         if (maxTargets > 1 && targetKind == SkillProgramTargetKind.EventTarget)
@@ -5068,8 +5121,9 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                  : usesPerPhase is not null || targetKind != SkillProgramTargetKind.OtherLiving) ||
              node.TryGetProperty("continueAfterOwnerDeath", out var allHandDeath) && allHandDeath.GetBoolean()))
             Fail(path, "an all-hand challenge requires its original other target, no card cost and its exact phase or two-round allowance");
-        if (targetKind == SkillProgramTargetKind.OtherLivingHandAtMostOwner)
-            Fail(path, "at-most-owner hand targeting is only supported by its Ending selection composition");
+        if (targetKind == SkillProgramTargetKind.OtherLivingHandAtMostOwner &&
+            effects is not [{ Op: SkillProgramEffectOp.ResolveShiPxKuangxiang }])
+            Fail(path, "at-most-owner hand targeting requires its Ending selection or hand exchange");
         if (effects.Any(e => e.Op == SkillProgramEffectOp.ExchangeHandsAndArmPhaseDebt) &&
             (minCards != 0 || maxCards != 0 || minTargets != 2 || maxTargets != 2 || targetKind != SkillProgramTargetKind.OtherLivingPair ||
              usesPerPhase != 1 || uses is not null || usesPerGame is not null ||
@@ -5089,12 +5143,17 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path, "Paid HP loss requires a limited one-use zero-card zero-target activation.");
         SkillProgramCardCountExpression? cardCountExpression = node.TryGetProperty("cardCountExpression", out _)
             ? EnumValue<SkillProgramCardCountExpression>(node, "cardCountExpression", path) : null;
-        if (cardCountExpression is not null && (minCards != 1 || maxCards != int.MaxValue ||
+        var priorPhaseCost = cardCountExpression == SkillProgramCardCountExpression.PreviousPhaseActivationsUpToMaxCards;
+        if (priorPhaseCost && (minCards != 0 || maxCards == 0 || allAvailableCards ||
+            selectedCardCountMatchesTargets || effects[0] is not
+                { Op: SkillProgramEffectOp.DiscardSelected, Amount: 0, Condition.Kind: SkillProgramConditionKind.Always }))
+            Fail(path + ".cardCountExpression", "requires a finite positive cap, zero minimum and an initial unconditional whole-selection discard");
+        if (cardCountExpression is not null && ((!priorPhaseCost && (minCards != 1 || maxCards != int.MaxValue)) ||
             selectedCardsSameSuit || node.TryGetProperty("selectedCardsDistinctSuits", out var distinctNode) && distinctNode.GetBoolean() ||
             node.TryGetProperty("markerCost", out _) || effects.Any(effect => effect.Op is SkillProgramEffectOp.Pindian or
                 SkillProgramEffectOp.StartPindian or SkillProgramEffectOp.UseAllHandCardsAsOrdinaryTrick ||
                 effect.Op == SkillProgramEffectOp.UseSelectedCardsAs && cardCountExpression != SkillProgramCardCountExpression.OwnerHpAtLeastOne)))
-            Fail(path + ".cardCountExpression", "requires open card bounds from one and no fixed suit, marker or Pindian cost");
+            Fail(path + ".cardCountExpression", "has incompatible card bounds, suit filters, marker cost or input-consuming effect");
         if (node.TryGetProperty("categoryTargetLedgerId", out _) &&
             (minCards != 1 || maxCards != 1 || minTargets != 1 || maxTargets != 1 ||
              !sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) ||
@@ -5102,8 +5161,10 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
              ledgerEffect.StateId != Identifier(node, "categoryTargetLedgerId", path) ||
              Identifier(node, "categoryTargetLedgerId", path) != id))
             Fail(path + ".categoryTargetLedgerId", "requires one owned card, one other target and a matching first ledger instruction");
+        var ledgerHasSelectedDiscard = minCards == 1 && maxCards == 1 && effects.Count >= 2 && effects[1] is
+            { Op: SkillProgramEffectOp.DiscardSelected, Condition.Kind: SkillProgramConditionKind.Always };
         if (node.TryGetProperty("targetPhaseLedgerId", out _) && !effects.Any(e => e.Op == SkillProgramEffectOp.RecastMatchingCardsThenPeerChoice) &&
-            ((minCards != 0 || maxCards != 0) && !effects.Any(e => e.Op == SkillProgramEffectOp.AccumulatePaidPhaseGift) || minTargets != 1 || maxTargets != 1 ||
+            ((minCards != 0 || maxCards != 0) && !ledgerHasSelectedDiscard && !effects.Any(e => e.Op == SkillProgramEffectOp.AccumulatePaidPhaseGift) || minTargets != 1 || maxTargets != 1 ||
              effects.FirstOrDefault() is not { Op: SkillProgramEffectOp.ConsumeTargetPhaseLedger } targetLedgerEffect ||
              targetLedgerEffect.StateId != Identifier(node,"targetPhaseLedgerId",path) || Identifier(node,"targetPhaseLedgerId",path) != id))
             Fail(path + ".targetPhaseLedgerId", "requires one target and a matching first ledger instruction");
@@ -5154,7 +5215,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             ProgramCompositionValidator.Validate(path, effects, minTargets == 1 && maxTargets == 1,
                 maxCards, initialTargetSetCount: maxTargets > 1 ? minTargets : 0,
                 initialTargetSetMaximum: maxTargets > 1 ? maxTargets : 0, activationTargetKind: targetKind, activationSourceZones: sourceZones, activationMinimumCards: minCards, activationCardCategories: cardCategories,
-                pindianHandReturn: node.TryGetProperty("pindianHandReturn", out _) && RequiredBool(node, "pindianHandReturn", path));
+                pindianHandReturn: node.TryGetProperty("pindianHandReturn", out _) && RequiredBool(node, "pindianHandReturn", path),
+                selectedCardCountMatchesTargets: selectedCardCountMatchesTargets);
             var pindianIndexes = effects.Select((effect, index) => (effect, index))
                 .Where(item => item.effect.Op == SkillProgramEffectOp.Pindian).Select(item => item.index).ToArray();
             if (pindianIndexes.Length > 1 ||
@@ -5184,13 +5246,14 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 Fail(path, "deck-end exchange requires one standalone unconditional effect, one HE card, no target/filter or owner-only gate/cost, and one use per provider play phase");
         }
         var activation = new SkillProgramActivation(id, minCards, maxCards, minTargets, maxTargets, targetKind, uses,
-            OptionalCondition(node, path), effects, sourceZones, usesPerPhase, usesPerGame,
+            OptionalCondition(node, path, allowOwnedCardCategory: true), effects, sourceZones, usesPerPhase, usesPerGame,
             selectedCardsSameSuit, equipmentSlots,
             node.TryGetProperty("usageGroup", out _) ? Identifier(node, "usageGroup", path) : null,
             targetRequiresEmptyEquipmentSlot) { TargetPhaseLedgerId = node.TryGetProperty("targetPhaseLedgerId", out _) ? Identifier(node, "targetPhaseLedgerId", path) : null, CategoryTargetLedgerId = node.TryGetProperty("categoryTargetLedgerId", out _) ? Identifier(node, "categoryTargetLedgerId", path) : null, MarkerCost = ParseMarkerCost(node, path),
                 ContinueAfterOwnerDeath = node.TryGetProperty("continueAfterOwnerDeath", out _) && RequiredBool(node, "continueAfterOwnerDeath", path),
                 ContinueAfterSkillLossAfter = node.TryGetProperty("continueAfterSkillLossAfter", out _) ? Identifier(node, "continueAfterSkillLossAfter", path) : null,
                 SelectedCardsDistinctSuits = node.TryGetProperty("selectedCardsDistinctSuits", out _) && RequiredBool(node, "selectedCardsDistinctSuits", path),
+                SelectedCardCountMatchesTargets = selectedCardCountMatchesTargets,
                 CardCountExpression = cardCountExpression, CardKinds = cardKinds, CardSuits = cardSuits, CardCategories = cardCategories,
                 OtherCharactersOnly = node.TryGetProperty("otherCharactersOnly", out _) && RequiredBool(node, "otherCharactersOnly", path),
                 PindianHandReturn = node.TryGetProperty("pindianHandReturn", out _) ? RequiredBool(node, "pindianHandReturn", path) : null,
@@ -5336,7 +5399,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
     {
         RequireObject(node, path);
         CheckProperties(node, path, "id", "window", "sourceSkillId", "sourceViewAsId", "cardKinds", "isSkillInvocation", "ownEquipmentOnly", "invocation",
-            "cardCategories", "damageCardKinds", "sourceZones", "movementOccurrence", "damageOccurrence",
+            "cardCategories", "damageCardKinds", "damageSinglePhysicalCardKind", "sourceZones", "movementOccurrence", "damageOccurrence",
             "subject", "suits", "minimumRank", "maximumRank", "excludedReasons", "judgmentReasons",
             "judgmentSource", "optional", "condition", "priority", "usageScope", "usageLimit",
             "drawPhaseMode", "choiceGroup", "orderGroup", "ownerRelation", "turnOwnerScope", "effects",
@@ -5611,6 +5674,13 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             if (damageCardKinds.Count == 0 || damageCardKinds.Distinct().Count() != damageCardKinds.Count)
                 Fail(path + ".damageCardKinds", "must contain distinct effective card kinds");
         }
+        CardKind? damageSinglePhysicalCardKind = null;
+        if (node.TryGetProperty("damageSinglePhysicalCardKind", out _))
+        {
+            if (window != SkillProgramTriggerWindow.AfterDamageApplied || damageCardKinds.Count == 0)
+                Fail(path + ".damageSinglePhysicalCardKind", "requires an afterDamageApplied trigger with effective damage card kinds");
+            damageSinglePhysicalCardKind = EnumValue<CardKind>(node, "damageSinglePhysicalCardKind", path);
+        }
         if (node.TryGetProperty("cardCategories", out _))
         {
             if ((!isCardActionWindow || window == SkillProgramTriggerWindow.CardResponseAccepted) &&
@@ -5666,9 +5736,10 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         if (window is not (SkillProgramTriggerWindow.DrawPhaseStarting or
                 SkillProgramTriggerWindow.DrawPhaseEnded or
                 SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or
-                SkillProgramTriggerWindow.PlayPhaseStarting) &&
+                SkillProgramTriggerWindow.PlayPhaseStarting or
+                SkillProgramTriggerWindow.AfterDamageApplied) &&
             node.TryGetProperty("choiceGroup", out _))
-            Fail(path, "choiceGroup requires drawPhaseStarting, drawPhaseEnded, turnStartBeforeNormalFlow or playPhaseStarting");
+            Fail(path, "choiceGroup requires drawPhaseStarting, drawPhaseEnded, turnStartBeforeNormalFlow, playPhaseStarting or afterDamageApplied");
         if (node.TryGetProperty("ownerRelation", out _) &&
             window is not (SkillProgramTriggerWindow.CardUseCommitted or
                 SkillProgramTriggerWindow.CardEffectBeforeApply or SkillProgramTriggerWindow.CardUseBeforeTargetEffects or
@@ -5794,7 +5865,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                     ? sourceZones.Count != 0 || movementOccurrence != SkillProgramMovementOccurrence.PerBatch ||
                         subject != (isWuZishengMovement ? SkillProgramTriggerSubject.Owner : SkillProgramTriggerSubject.Any)
                     : sourceZones.Count == 0 || sourceZones.Distinct().Count() != sourceZones.Count ||
-                    movementOccurrence != SkillProgramMovementOccurrence.PerOwnerBatch && sourceZones.Count != 1 &&
+                    movementOccurrence is not (SkillProgramMovementOccurrence.PerOwnerBatch or SkillProgramMovementOccurrence.PerOwnerCardsObtained) && sourceZones.Count != 1 &&
                         !(movementOccurrence == SkillProgramMovementOccurrence.PerCard &&
                           sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
                           node.TryGetProperty("effects", out var ownedLossEffects) && ownedLossEffects.ValueKind == JsonValueKind.Array &&
@@ -5969,6 +6040,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         if (window == SkillProgramTriggerWindow.DamageAppliedBeforeDying && optional)
             Fail(path + ".optional", "damageAppliedBeforeDying cannot request a choice");
         var condition = OptionalTriggerCondition(node, path);
+        if (EnumerateTriggerConditions(condition).Any(item => item.Kind == SkillProgramTriggerConditionKind.FirstOtherDyingEntry) &&
+            (window != SkillProgramTriggerWindow.DyingEntering || subject != SkillProgramTriggerSubject.Any ||
+             !RequiresPositiveTriggerCondition(condition, SkillProgramTriggerConditionKind.FirstOtherDyingEntry) ||
+             node.TryGetProperty("evaluateConditionAtResolution", out var evaluateDyingCondition) && evaluateDyingCondition.ValueKind == JsonValueKind.True))
+            Fail(path + ".condition", "firstOtherDyingEntry requires an any-subject dyingEntering trigger with the first entry required");
         if (EnumerateTriggerValues(condition).Any(value => value.Kind == SkillProgramTriggerValueKind.TurnOwnerDamageDealtThisTurn) &&
             window is not (SkillProgramTriggerWindow.TurnEnding or SkillProgramTriggerWindow.DiscardPhaseStarting))
             Fail(path + ".condition", "turn-owner damage history requires turnEnding or discardPhaseStarting");
@@ -6306,7 +6382,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             !(window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
                 effects.Any(effect => effect.Op is SkillProgramEffectOp.ClaimCurrentUsePhysicalCards or SkillProgramEffectOp.PreventCurrentTargetSlashCancellationByRule or SkillProgramEffectOp.StartCardActionPindian)) &&
             window is not (SkillProgramTriggerWindow.SlashFullyDodged or SkillProgramTriggerWindow.SlashBeforeResponse or
-                SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.PlayEnding or SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or
+                SkillProgramTriggerWindow.DrawPhaseStarting or SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.PlayEnding or
+                SkillProgramTriggerWindow.DiscardPhaseStarting or SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or
                 SkillProgramTriggerWindow.JudgmentPhaseStarting or SkillProgramTriggerWindow.CharacterTurnedOver or SkillProgramTriggerWindow.CharacterTurnedFaceUp or
                 SkillProgramTriggerWindow.CharacterEnteredChain or SkillProgramTriggerWindow.CardUseCompleted or
                 SkillProgramTriggerWindow.DiscardPhaseEnded or SkillProgramTriggerWindow.TurnEnding or
@@ -6399,6 +6476,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".movementOccurrence", "perThirdPartyHandGain requires a cardsGained boundary");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerSourceHandGain && window != SkillProgramTriggerWindow.CardsMoved)
             Fail(path + ".movementOccurrence", "perOwnerSourceHandGain requires a cardsMoved boundary");
+        if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained &&
+            (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
+             sourceZones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
+             movementDiscardOnly || node.TryGetProperty("destinationZones", out _)))
+            Fail(path + ".movementOccurrence", "perOwnerCardsObtained requires an owner cardsMoved boundary for hand or equipment sources");
         if (effects.Any(e => e.Op == SkillProgramEffectOp.ClaimDiscardedEntityWithProvenance) &&
             (movementOccurrence != SkillProgramMovementOccurrence.PerCard || subject != SkillProgramTriggerSubject.Owner ||
              node.TryGetProperty("discardOwnerScope", out var provenanceScope) && !string.Equals(provenanceScope.GetString(), "other", StringComparison.OrdinalIgnoreCase) ||
@@ -6475,7 +6557,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         PaidTargetEndingComposition.Validate(path, effects, window, subject, turnOwnerScope, optional);
         GrantedEntityPhaseComposition.Validate(path, effects, window, subject, turnOwnerScope);
         FrozenFactionRecoveryComposition.Validate(path, effects, window, subject, usageScope, usageLimit);
-        AlternativePhaseCostCompositionContract.Validate(path, effects, window, subject, turnOwnerScope);
+        AlternativePhaseCostCompositionContract.Validate(path, effects, window, subject, turnOwnerScope, optional, drawPhaseMode);
         TurnDrawDebtComposition.Validate(path, effects, window, subject, optional, drawPhaseMode, turnOwnerScope);
         if (effects.Any(e => e.TargetKind == SkillProgramTargetKind.OtherLivingHandAtMostOwner) &&
             (window != SkillProgramTriggerWindow.TurnEnding || subject != SkillProgramTriggerSubject.Owner ||
@@ -6597,6 +6679,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             OwnerZoneLoss = ownerZoneLoss,
             IsSkillInvocation = !node.TryGetProperty("isSkillInvocation", out _) || RequiredBool(node, "isSkillInvocation", path),
             RequireNoCardConversion = requireNoCardConversion,
+            DamageSinglePhysicalCardKind = damageSinglePhysicalCardKind,
             RequiredPolarity = requiredPolarity,
             OrderGroup = orderGroup,
             DestinationZones = destinationZones,
@@ -6682,10 +6765,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             !isXiugengRecordedDraw &&
             (turnOwnerScope != SkillProgramTurnOwnerScope.OtherLiving || subject != SkillProgramTriggerSubject.Owner || !optional ||
              drawPhaseMode != SkillProgramDrawPhaseMode.Additive || condition.Kind != SkillProgramTriggerConditionKind.Always ||
-             usageScope is not null || usageLimit is not null || choiceGroup is not null ||
-             effects is not [{ Op: SkillProgramEffectOp.ResolveGuanduJieliang, Target: SkillProgramEffectTarget.Owner,
-                 TargetReference: null, ActorReference: null, Condition.Kind: SkillProgramConditionKind.Always }]))
-            Fail(path + ".turnOwnerScope", "other draw-phase starts require the exact optional additive Guandu interception instruction");
+             usageScope is not null || usageLimit is not null || choiceGroup is not null))
+            Fail(path + ".turnOwnerScope", "other draw-phase starts require an optional additive owner trigger without a usage scope or choice group");
         var isHongjiIssuedDraw = skillId == "ol:hongji" && turnOwnerScope == SkillProgramTurnOwnerScope.AnyLiving && !optional &&
             subject == SkillProgramTriggerSubject.Owner && condition.Kind == SkillProgramTriggerConditionKind.Always &&
             effects is [{ Op: SkillProgramEffectOp.ResolveHongjiGrantedPhase, Target: SkillProgramEffectTarget.Owner,
@@ -6828,6 +6909,16 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                     Fail(path + ".triggers",
                         $"turn-start choice group '{group.Key}' requires one shared game or turn usage limit");
             }
+            else if (window == SkillProgramTriggerWindow.AfterDamageApplied)
+            {
+                var subject = members[0].Subject;
+                if (members.Any(trigger => !trigger.Optional || trigger.Subject != subject ||
+                    trigger.DamageOccurrence != SkillProgramDamageOccurrence.PerDamage ||
+                    trigger.UsageScope != SkillUsageScope.Turn || trigger.UsageLimit != 1 ||
+                    trigger.NamedUsageGroup is not null || trigger.DynamicUsageLimit is not null))
+                    Fail(path + ".triggers",
+                        $"after-damage choice group '{group.Key}' requires optional per-damage branches with one subject and an independent once-per-turn limit per branch");
+            }
             else if (window is not (SkillProgramTriggerWindow.DrawPhaseStarting or
                 SkillProgramTriggerWindow.DrawPhaseEnded or
                 SkillProgramTriggerWindow.PlayPhaseStarting))
@@ -6961,8 +7052,9 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
-    private static SkillProgramCondition OptionalCondition(JsonElement owner, string path) =>
-        owner.TryGetProperty("condition", out var condition) ? ParseCondition(condition, path + ".condition", 0) : Always;
+    private static SkillProgramCondition OptionalCondition(JsonElement owner, string path, bool allowOwnedCardCategory = false) =>
+        owner.TryGetProperty("condition", out var condition)
+            ? ParseCondition(condition, path + ".condition", 0, allowOwnedCardCategory: allowOwnedCardCategory) : Always;
 
     private static SkillProgramTriggerCondition OptionalTriggerCondition(JsonElement owner, string path) =>
         owner.TryGetProperty("condition", out var condition)
@@ -7209,7 +7301,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         if (kind == SkillProgramConditionKind.BoundCardCountAtLeast && !allowBoundCardCount)
             Fail(path, "boundCardCountAtLeast requires a bound-card option condition");
         if (kind == SkillProgramConditionKind.HasOwnedCardCategory && !allowOwnedCardCategory)
-            Fail(path, "hasOwnedCardCategory requires an owner-card option condition");
+            Fail(path, "hasOwnedCardCategory requires an activation gate or an owner-card option condition");
         if (kind == SkillProgramConditionKind.RequestedSlashDamagedOwner)
         {
             if (!allowRequestedSlashDamage)

@@ -18,6 +18,8 @@ public static class JudgmentReasons
 
 public enum ResolutionFrameKind
 {
+    JieFumanReward = 922105,
+    CardShiHuirui = 84210,
     ShanheMarketPurchase = 62030,
     HuxinMirrorPlacement = 20746,
     DiscardPhaseEntry = 84700,
@@ -77,7 +79,11 @@ public enum ResolutionFrameKind
     QiaoZhouPreparation = 26220,
     LeCaoZhiWenlanDirectDuelWindow = 29081,
     MoDiaoChanDirectDuelWindow = 31400,
-    MouLuZhiOlDirectWindow = 32900
+    MouLuZhiOlDirectWindow = 32900,
+    CardShiLunzhan = 82010,
+    MobileJiaozhaoSelection = 82100,
+    MobileDanxinOffer = 82101,
+    CardShiKuangji = 82200
 }
 
 public enum ResolutionFrameStep
@@ -806,6 +812,9 @@ public sealed partial record JudgmentFrame(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? FinalRank { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardKind? EffectiveCardKind { get; init; }
+
     public CardResolutionContinuations Continuations { get; init; } = new();
     public CardAttackState? CardAttack { get; init; }
     public int SourceSeat { get; init; }
@@ -824,7 +833,8 @@ public sealed partial record JudgmentFrame(
     internal JudgmentFinalizedContext FinalizedContext() =>
         Step == ResolutionFrameStep.Completed && CardId is { } cardId && CardKind is { } cardKind &&
         Suit is { } suit && FinalRank is { } rank && Succeeded is { } succeeded
-            ? new(Id, TargetSeat, Reason, cardId, cardKind, suit, rank, succeeded, SourceSeat)
+            ? new JudgmentFinalizedContext(Id, TargetSeat, Reason, cardId, cardKind, suit, rank, succeeded, SourceSeat)
+                { EffectiveCardKind = EffectiveCardKind }
             : throw new InvalidOperationException("A finalized judgment lost the original card or result.");
 }
 
@@ -891,7 +901,8 @@ public enum DyingContinuationKind
     ProgramSkill,
     AttackHpLoss,
     WenhePoison = 555,
-    SkillInvocation = 38700
+    SkillInvocation = 38700,
+    NativeRuleHpLoss = 82200
 }
 
 public sealed partial record DyingFrame(
@@ -905,6 +916,8 @@ public sealed partial record DyingFrame(
     ResolutionFrameStep Step = ResolutionFrameStep.AwaitingResponse)
     : ResolutionFrame(Id, ResolutionFrameKind.Dying, Step)
 {
+    [JsonIgnore]
+    internal bool? IsFirstEntry { get; init; }
     public IReadOnlyList<string> AttemptedSelfDyingBindings { get; init; } = [];
     // A completed responder cursor remains on the stack while its death children
     // run. Serialize the owning list and cursor, without evaluating this accessor.

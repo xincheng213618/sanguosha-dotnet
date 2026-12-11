@@ -14,66 +14,88 @@ internal sealed partial class CoreGameEngineEquipmentDonationObserversRuntime
 
     internal bool IsValidAllEquipmentDonation(ProgramSkillFrame f)
     {
-        if (f.EquipmentDonation is not { } r || f.TriggerId is not null || r.InstructionIndex != 0 || f.InstructionIndex != 1 || r.Source != new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId) || r.GameplayHash != f.GameplayHash || r.TurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || r.TurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || f.SelectedTargetSeats is not [var recipient] || recipient != r.RecipientSeat || recipient == f.OwnerSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(recipient) || r.PaidCardIds.Count == 0 || r.PaidCardIds.Distinct().Count() != r.PaidCardIds.Count || r.ActualDeliveredCount < 0 || r.ActualDeliveredCount > r.PaidCardIds.Count || r.SequenceBefore < 0 || r.SequenceAfter <= r.SequenceBefore || r.DamageCursor < 0 || r.DamageCursor > r.DamageTargets.Count || r.DamageTargets.Count > r.ActualDeliveredCount || r.DamageTargets.Distinct().Count() != r.DamageTargets.Count || r.DamageTargets.Any(s => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(s) || s == recipient) || _skillRuntimeStateOperations._skillRuntimeState.GetUsage(f.OwnerSeat, f.SkillId, CoreGameEngineEquipmentDonationProgramsRuntime.EquipmentDonationUsage(r.UsageId), SkillUsageScope.Game) != 1)
+        if (f.EquipmentDonation is not { } r || f.TriggerId is not null || f.SelectedCardIds.Count != 0 || r.InstructionIndex != 0 || f.InstructionIndex != 1 || r.Source != new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId) || r.GameplayHash != f.GameplayHash || r.TurnNumber != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || r.TurnOwnerSeat != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || f.SelectedTargetSeats is not [var recipient] || recipient != r.RecipientSeat || recipient == f.OwnerSeat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(recipient) || r.PaidCardIds.Count == 0 || r.PaidCardIds.Distinct().Count() != r.PaidCardIds.Count || r.ActualDeliveredCount < 0 || r.ActualDeliveredCount > r.PaidCardIds.Count || r.SequenceBefore < 0 || r.SequenceAfter <= r.SequenceBefore || r.DamageCursor < 0 || r.DamageCursor > r.DamageTargets.Count || r.DamageTargets.Count > r.ActualDeliveredCount || r.DamageTargets.Distinct().Count() != r.DamageTargets.Count || r.DamageTargets.Any(s => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(s) || s == recipient) || _skillRuntimeStateOperations._skillRuntimeState.GetUsage(f.OwnerSeat, f.SkillId, CoreGameEngineEquipmentDonationProgramsRuntime.EquipmentDonationUsage(r.UsageId), SkillUsageScope.Game) != 1)
             return false;
-        var instructions = ProgramInstructionResolver.Default.Resolve(f, _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!).Instructions;
+        var definition = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!;
+        if (definition.GameplayHash != f.GameplayHash)
+            return false;
+        var instructions = ProgramInstructionResolver.Default.Resolve(f, definition).Instructions;
         if (instructions.Count != 1 || instructions[0].Op is not (SkillProgramEffectOp.DonateAllEquipmentAndOfferRecipientBenefits or SkillProgramEffectOp.ResolveOrdinaryCaiFuRenXianzhou) || instructions[0].StateId != r.UsageId)
             return false;
-        var history = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().ToArray();
-        if (history.OfType<EquipmentDonationPaidEvent>().Count(e => e.ProgramFrameId == f.Id && e.Source == r.Source && e.GameplayHash == r.GameplayHash && e.UsageId == r.UsageId && e.TurnNumber == r.TurnNumber && e.TurnOwnerSeat == r.TurnOwnerSeat && e.RecipientSeat == recipient && e.PaidCount == r.PaidCardIds.Count && e.ActualDeliveredCount == r.ActualDeliveredCount && e.SequenceBefore == r.SequenceBefore && e.SequenceAfter == r.SequenceAfter) != 1)
+
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+        if (r.SequenceAfter > (journal.LastOrDefault()?.Sequence ?? 0) ||
+            !r.CardPayments.Select(payment => payment.Departure.CardId).SequenceEqual(r.PaidCardIds))
             return false;
-        var facts = history.OfType<EquipmentDonationEntityPaidEvent>().Where(e => e.ProgramFrameId == f.Id).ToArray();
-        if (!facts.Select(e => e.CardId).SequenceEqual(r.PaidCardIds) || facts.Where((e, i) => e.PaidIndex != i || e.Source != r.Source || e.RecipientSeat != recipient || e.MovementSequence <= r.SequenceBefore || e.MovementSequence > r.SequenceAfter).Any())
-            return false;
-        var movement = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter).ToArray();
-        foreach (var fact in facts)
+
+        var source = CardLocation.Equipment(f.OwnerSeat);
+        var destination = CardLocation.Hand(recipient);
+        var reason = new CardMoveReason(CoreGameEngineEquipmentDonationProgramsRuntime.EquipmentDonationMoveReason);
+        bool IsRecorded(CardMovementRecord move) => move.BatchId > 0 && move.Sequence > r.SequenceBefore &&
+            move.Sequence <= r.SequenceAfter && move.Reason == reason && journal.Contains(move);
+        foreach (var payment in r.CardPayments)
         {
-            if (movement.Count(m => m.Sequence == fact.MovementSequence && m.CardId == fact.CardId && m.From == CardLocation.Equipment(f.OwnerSeat) && m.To == CardLocation.Processing && _coreEquipmentContentOperations.EquipmentRules.IsEquipment(m.CardKind) && m.Reason.Value == "program.all-equipment-donation.give") != 1)
+            var departure = payment.Departure;
+            if (departure.From != source || !IsRecorded(departure))
                 return false;
-            if (fact.Delivered != (movement.Count(m => m.CardId == fact.CardId && m.From == CardLocation.Processing && m.To == CardLocation.Hand(recipient) && m.Reason.Value == "program.all-equipment-donation.give") == 1))
+            if (departure.To == CardLocation.OutsideGame)
+            {
+                if (payment.Transfer is not null)
+                    return false;
+                continue;
+            }
+
+            if (departure.To != CardLocation.Processing || payment.Transfer is not { } transfer ||
+                transfer.From != departure.To || transfer.To == transfer.From || transfer.CardId != departure.CardId ||
+                transfer.CardKind != departure.CardKind || transfer.Sequence <= departure.Sequence || !IsRecorded(transfer))
                 return false;
         }
-
-        var paidOx = movement.Any(m => r.PaidCardIds.Contains(m.CardId) && m.CardKind == CardKind.WoodenOx && m.From == CardLocation.Equipment(f.OwnerSeat) && m.To == CardLocation.Processing && m.Reason.Value == "program.all-equipment-donation.give");
-        return facts.Count(e => e.Delivered) == r.ActualDeliveredCount && movement.All(m => paidOx && m.From == CardLocation.WoodenOxGrain(f.OwnerSeat) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard || r.PaidCardIds.Contains(m.CardId) && m.Reason.Value == "program.all-equipment-donation.give" && (m.From == CardLocation.Equipment(f.OwnerSeat) && m.To == CardLocation.Processing || m.From == CardLocation.Processing && m.To == CardLocation.Hand(recipient)));
+        return r.ActualDeliveredCount == r.CardPayments.Count(payment => payment.Transfer?.To == destination);
     }
 
     internal bool IsValidActualEndedEquipment(ProgramSkillFrame f)
     {
         if (f.ActualEndedEquipment is not { } r || !_coreActualEndedTurnEquipmentOperations.MatchesActualEndedEquipmentRoot(f) || r.InstructionIndex != 0 || f.InstructionIndex != 1 || r.Source != new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId) || r.GameplayHash != f.GameplayHash || r.ParentFrameId != f.WindowContext!.ParentFrameId || r.OccurrenceIndex != f.WindowContext.OccurrenceIndex || r.Qualification != f.WindowContext.ActualEndedEquipment || r.Qualification.MaximumDistinctOptions is < 1 or > 2 || (r.EquipmentIssued ? 1 : 0) + (r.DrawIssued ? 1 : 0) > r.Qualification.MaximumDistinctOptions)
             return false;
-        var facts = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ActualEndedTurnEquipmentOptionIssuedEvent>().Where(e => e.ProgramFrameId == f.Id).ToArray();
-        if (facts.Length != (r.EquipmentIssued ? 1 : 0) + (r.DrawIssued ? 1 : 0) || facts.Select(e => e.Option).Distinct().Count() != facts.Length || facts.Any(e => e.Source != r.Source || e.GameplayHash != r.GameplayHash || e.TurnNumber != r.Qualification.TurnNumber || e.TurnOwnerSeat != r.Qualification.TurnOwnerSeat || e.MaximumDistinctOptions != r.Qualification.MaximumDistinctOptions || e.SequenceBefore < 0 || e.SequenceAfter < e.SequenceBefore))
+        if (r.EquipmentIssued != (r.EquipmentPayment is not null) || r.EquipmentIssued != (r.EquipmentMovements is not null) ||
+            r.DrawIssued != (r.DrawPayment is not null))
             return false;
-        foreach (var fact in facts)
+
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+        if (r.EquipmentPayment is { } equipment)
         {
-            var ledger = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > fact.SequenceBefore && m.Sequence <= fact.SequenceAfter).ToArray();
-            if (fact.Option == "draw")
-            {
-                if (!r.DrawIssued || fact.EquipmentCardId is not null || fact.ReplacedEquipmentCardId is not null || fact.ReplacedGeneralWeapon || fact.ActualDrawCount is < 0 or > 1 || ledger.Count(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == "program.actual-ended-turn.draw") != fact.ActualDrawCount || ledger.Any(m => !(m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == "program.actual-ended-turn.draw") && !(m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle)))
-                    return false;
-            }
-            else if (fact.Option == "equipment")
-            {
-                var replacements = ledger.Where(m => m.From == CardLocation.Equipment(f.OwnerSeat) && m.Reason == CardMoveReasons.EquipmentReplace).ToArray();
-                if (fact.ReplacedEquipmentCardId is { } replaced)
-                {
-                    if (replaced == fact.EquipmentCardId || replacements is not [var replacement] || replacement.CardId != replaced || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(replacement.CardKind) || _coreAdvancedLifecycleOperations.GetAdvancedCard(replaced).IsGeneralWeapon != fact.ReplacedGeneralWeapon || replacement.To != (fact.ReplacedGeneralWeapon ? CardLocation.OutsideGame : CardLocation.DiscardPile))
-                        return false;
-                }
-                else if (fact.ReplacedGeneralWeapon || replacements.Length != 0)
-                    return false;
-                if (!r.EquipmentIssued || fact.EquipmentCardId is not { } id || fact.ActualDrawCount != 0 || ledger.Count(m => m.CardId == id && m.From == CardLocation.Equipment(r.Qualification.TurnOwnerSeat) && m.To == CardLocation.Equipment(f.OwnerSeat) && m.Reason.Value == "program.actual-ended-turn.equipment") != 1 || ledger.Any(m => !(m.CardId == id && m.From == CardLocation.Equipment(r.Qualification.TurnOwnerSeat) && m.To == CardLocation.Equipment(f.OwnerSeat) && m.Reason.Value == "program.actual-ended-turn.equipment") && !(fact.ReplacedEquipmentCardId == m.CardId && m.From == CardLocation.Equipment(f.OwnerSeat) && m.To == (fact.ReplacedGeneralWeapon ? CardLocation.OutsideGame : CardLocation.DiscardPile) && m.Reason == CardMoveReasons.EquipmentReplace) && !(ledger.Any(ox => ox.CardId == id && ox.CardKind == CardKind.WoodenOx && ox.From == CardLocation.Equipment(r.Qualification.TurnOwnerSeat) && ox.To == CardLocation.Equipment(f.OwnerSeat)) && m.From == CardLocation.WoodenOxGrain(r.Qualification.TurnOwnerSeat) && m.To == CardLocation.WoodenOxGrain(f.OwnerSeat) && m.Reason == CardMoveReasons.WoodenOxTransfer) && !(ledger.Any(ox => ox.CardKind == CardKind.WoodenOx && ox.From == CardLocation.Equipment(f.OwnerSeat) && ox.To == CardLocation.DiscardPile) && m.From == CardLocation.WoodenOxGrain(f.OwnerSeat) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard)))
-                    return false;
-            }
-            else
+            var moves = r.EquipmentMovements!;
+            // Placement was checked against the occupied slot at commit. The journal
+            // records the physical faces, which can differ from the occupied slots.
+            if (equipment.Option != "equipment" || equipment.EquipmentCardId is not > 0 || equipment.ActualDrawCount != 0 ||
+                equipment.SequenceBefore < 0 || equipment.SequenceAfter <= equipment.SequenceBefore ||
+                !moves.Matches(equipment.EquipmentCardId.Value, CardLocation.Equipment(r.Qualification.TurnOwnerSeat),
+                    CardLocation.Equipment(f.OwnerSeat), new(CoreGameEngineActualEndedTurnEquipmentRuntime.ActualEndedEquipmentMoveReason),
+                    equipment.ReplacedEquipmentCardId, equipment.SequenceBefore, equipment.SequenceAfter, journal) ||
+                (moves.Replacement is { } replacement && _coreAdvancedLifecycleOperations.GetAdvancedCard(replacement.CardId).IsGeneralWeapon) !=
+                    equipment.ReplacedGeneralWeapon ||
+                journal.Where(m => m.Sequence > equipment.SequenceBefore && m.Sequence <= equipment.SequenceAfter)
+                    .Any(m => !moves.IncludesMovement(m)))
                 return false;
         }
 
-        if (facts.Length == 0)
-            return r.LastPayment is null;
-        var last = facts[^1];
-        return r.LastPayment is { } payment && payment.Option == last.Option && payment.EquipmentCardId == last.EquipmentCardId && payment.SequenceBefore == last.SequenceBefore && payment.SequenceAfter == last.SequenceAfter && payment.ActualDrawCount == last.ActualDrawCount && payment.ReplacedEquipmentCardId == last.ReplacedEquipmentCardId && payment.ReplacedGeneralWeapon == last.ReplacedGeneralWeapon;
+        if (r.DrawPayment is { } draw)
+        {
+            bool IsDraw(CardMovementRecord m) => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(f.OwnerSeat) &&
+                m.Reason.Value == CoreGameEngineActualEndedTurnEquipmentRuntime.ActualEndedEquipmentDrawReason;
+            var ledger = journal.Where(m => m.Sequence > draw.SequenceBefore && m.Sequence <= draw.SequenceAfter).ToArray();
+            if (draw.Option != "draw" || draw.EquipmentCardId is not null || draw.ReplacedEquipmentCardId is not null ||
+                draw.ReplacedGeneralWeapon || draw.SequenceBefore < 0 || draw.SequenceAfter < draw.SequenceBefore ||
+                draw.ActualDrawCount is < 0 or > 1 || ledger.Count(IsDraw) != draw.ActualDrawCount ||
+                ledger.Any(m => !IsDraw(m) && !(m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle)))
+                return false;
+        }
+
+        if (r.LastPayment is not { } last)
+            return !r.EquipmentIssued && !r.DrawIssued;
+        if (last == r.EquipmentPayment)
+            return r.DrawPayment is null || r.DrawPayment.SequenceAfter <= last.SequenceBefore;
+        return last == r.DrawPayment && (r.EquipmentPayment is null || r.EquipmentPayment.SequenceAfter <= last.SequenceBefore);
     }
 
     internal bool IsEquipmentDonationAttack(ProgramSkillFrame f)
@@ -93,15 +115,20 @@ internal sealed partial class CoreGameEngineEquipmentDonationObserversRuntime
     {
         var child = _resolutionStackOperations._resolutionStack[rootIndex + 1];
         long before, after;
+        ProgramEquipmentDonationReceipt? paidDonation = null;
+        EquipmentPlacementMovements? equipment = null;
         if (root.EquipmentDonation is { Stage: EquipmentDonationStage.PaidMovement } donation)
         {
             before = donation.SequenceBefore;
             after = donation.SequenceAfter;
+            paidDonation = donation;
         }
-        else if (root.ActualEndedEquipment is { Stage: ActualEndedTurnEquipmentStage.Moving, LastPayment: { } payment })
+        else if (root.ActualEndedEquipment is { Stage: ActualEndedTurnEquipmentStage.Moving, LastPayment: { } payment } ended)
         {
             before = payment.SequenceBefore;
             after = payment.SequenceAfter;
+            if (payment.Option == "equipment")
+                equipment = ended.EquipmentMovements;
         }
         else if (root.EquipmentDonation is { Stage: EquipmentDonationStage.RecoveryIssued } recovery)
         {
@@ -114,8 +141,28 @@ internal sealed partial class CoreGameEngineEquipmentDonationObserversRuntime
         if (root.PendingMovementContinuation is not { SubjectSeat: var subject } || subject != root.OwnerSeat)
             return false;
         if (child is CardsMovedTriggerWindowFrame moved)
+        {
+            var batch = moved.Batch;
+            var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+            if (paidDonation is not null)
+                return RuntimeSkills.RuntimeRules_Core_CommonRules.ProgramMovementReturnMatches(root, moved) &&
+                    paidDonation.MovementBatches.Any(paid => paid.Id == batch.Id && paid.ParentBatchId == batch.ParentBatchId &&
+                        paid.Movements.SequenceEqual(batch.Movements)) &&
+                    batch.Movements.All(m => journal.Contains(m) && m.Sequence > before && m.Sequence <= after);
+            if (equipment is not null)
+                return RuntimeSkills.RuntimeRules_Core_CommonRules.ProgramMovementReturnMatches(root, moved) &&
+                    equipment.IncludesBatch(batch) &&
+                    batch.Movements.All(m => journal.Contains(m) && m.Sequence > before && m.Sequence <= after);
             return moved.Batch.ParentFrameId == root.Id && (moved.Batch.AwaitingProgramFrameId is null || moved.Batch.AwaitingProgramFrameId == root.Id) && moved.Batch.OriginSkillId == root.SkillId && moved.Batch.OriginSkillInstanceId == root.SkillInstanceId && moved.Batch.OriginOwnerSeat == root.OwnerSeat && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(m) && m.Sequence > before && m.Sequence <= after);
-        var removals = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= after && m.CardKind == CardKind.SilverLion && m.From.Zone == CardZoneKind.Equipment && m.From.OwnerSeat is not null && m.To != m.From).ToArray();
+        }
+
+        IEnumerable<CardMovementRecord> possibleRemovals = paidDonation is { } donationPayment
+            ? donationPayment.CardPayments.Select(payment => payment.Departure)
+            : equipment is { } movedEquipment
+                ? new[] { movedEquipment.Entry, movedEquipment.Replacement }.OfType<CardMovementRecord>()
+                : _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= after);
+        var removals = possibleRemovals.Where(m => m.CardKind == CardKind.SilverLion &&
+            m.From.Zone == CardZoneKind.Equipment && m.From.OwnerSeat is not null && m.To != m.From).ToArray();
         if (child is HpChangedTriggerWindowFrame lion)
             return lion.Change.ParentFrameId == root.Id && lion.ResumeFrameId == root.Id && lion.Continuation == PostEventContinuation.AwaitedProgramMovement && lion.Change.Kind == HpChangeKind.Recovery && lion.Change.Amount == 1 && lion.Change.SourceSeat == lion.Change.TargetSeat && removals.Any(m => m.From.OwnerSeat == lion.Change.TargetSeat);
         return child is RecoveryReplacementFrame silver && _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(silver, root) && silver.Return.Continuation == PostEventContinuation.AwaitedProgramMovement && silver.Attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && silver.Attempt.Amount == 1 && silver.Attempt.SourceSeat == silver.Attempt.TargetSeat && removals.Any(m => m.From.OwnerSeat == silver.Attempt.TargetSeat && silver.Attempt.Completion.MoveReason == m.Reason);

@@ -32,6 +32,7 @@ internal interface ICoreProgramLifecycleCorePublicDamagePredictionOperations : I
     PlayerSkillContext CreateAiSkillContext(CharacterState player, int viewerSeat, GameSnapshot? snapshot = default);
     Func<int, int, int>? CreatePublicSourceOccurrenceDamageBonus(int viewerSeat);
     PublicDamagePrediction PredictPublicActionDamage(int viewerSeat, LegalAction action, int targetSeat);
+    PublicDamagePrediction PredictPublicIncomingDamage(GameEngine.IDamageAttempt attack, int viewerSeat, int damageAmount);
 }
 
 internal interface ICoreProgramLifecycleProgramTriggerOperations : IProgramRuntimeOperations

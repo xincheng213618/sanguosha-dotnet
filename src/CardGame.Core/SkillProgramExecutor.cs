@@ -67,6 +67,9 @@ public interface ISkillProgramEffectHost
     SkillProgramStepOutcome TakeSelectedTargetCards(ProgramSkillFrame frame, int sourceSeat, int count) => throw new NotSupportedException();
     SkillProgramStepOutcome ExchangeSelectedTargetEquipment(ProgramSkillFrame frame) =>
         throw new NotSupportedException("Equipment exchange requires the rules host.");
+    SkillProgramStepOutcome ExchangeSelectedTargetEquipment(ProgramSkillFrame frame, SkillProgramTargetKind? targetKind) =>
+        targetKind is null ? ExchangeSelectedTargetEquipment(frame) :
+        throw new NotSupportedException("Distinct living equipment exchanges require the rules host.");
     SkillProgramStepOutcome OfferVirtualSlashOrDraw(SkillProgramEffect effect, ProgramSkillFrame frame, int actorSeat) =>
         throw new NotSupportedException("Assisted virtual card use requires the rules host.");
     void GrantTurnCardEffectImmunity(ProgramSkillFrame frame, int targetSeat, IReadOnlyList<CardKind> cardKinds) =>
@@ -299,6 +302,14 @@ public interface ISkillProgramEffectHost
         SkillProgramTargetKind targetKind,
         bool allowDeclineBeforeFirst,
         CardMoveReason reason);
+    SkillProgramStepOutcome DistributeOwnedCards(
+        ProgramSkillFrame frame, IReadOnlyList<CardZoneKind> zones, string sourceBind,
+        SkillProgramTargetKind targetKind, bool allowDeclineBeforeFirst, CardMoveReason reason, string? resultBind)
+    {
+        if (resultBind is not null)
+            throw new NotSupportedException("This host does not provide paired owned-card distribution.");
+        return DistributeOwnedCards(frame, zones, sourceBind, targetKind, allowDeclineBeforeFirst, reason);
+    }
     SkillProgramStepOutcome RequestAttackRangeAid(
         ProgramSkillFrame frame,
         CardMoveReason reason);
@@ -326,10 +337,24 @@ public interface ISkillProgramEffectHost
         ProgramSkillFrame frame,
         IReadOnlyList<CardKind> cardKinds,
         IReadOnlyList<CardActionType> actionTypes);
+    void GrantTurnCardActionProhibition(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds,
+        IReadOnlyList<CardActionType> actionTypes, bool currentPlayPhase)
+    {
+        if (currentPlayPhase)
+            throw new NotSupportedException("This host does not issue actual Play-phase action prohibitions.");
+        GrantTurnCardActionProhibition(frame, cardKinds, actionTypes);
+    }
     void GrantTurnHandColorRestriction(
         ProgramSkillFrame frame,
         string sourceBind,
-        int targetSeat, bool useFrozenSuit = false);
+        int targetSeat, bool useFrozenSuit = false, bool matchAllMaterials = false);
+    void GrantTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat,
+        bool useFrozenSuit, bool matchAllMaterials, bool oppositeColorAfterSlashDamage)
+    {
+        if (oppositeColorAfterSlashDamage)
+            throw new NotSupportedException("This host does not issue opposite-color turn-ending restrictions.");
+        GrantTurnHandColorRestriction(frame, sourceBind, targetSeat, useFrozenSuit, matchAllMaterials);
+    }
     void GrantTurnHandCardProhibition(ProgramSkillFrame frame, int targetSeat);
     void AbolishOwnerAreas(ProgramSkillFrame frame, IReadOnlyList<CardZoneKind> zones);
     void PreventCurrentDamage(ProgramSkillFrame frame);
@@ -344,6 +369,13 @@ public interface ISkillProgramEffectHost
         int amount,
         IReadOnlyList<CardKind> cardKinds,
         PlayerMarkerKind? amountFromMarker = null);
+    void GrantTurnRuleModifier(ProgramSkillFrame frame, SkillRuleQuery query, SkillRuleOperation operation,
+        int amount, IReadOnlyList<CardKind> cardKinds, PlayerMarkerKind? amountFromMarker, bool currentPlayPhase)
+    {
+        if (currentPlayPhase)
+            throw new NotSupportedException("This host does not issue actual Play-phase rule modifiers.");
+        GrantTurnRuleModifier(frame, query, operation, amount, cardKinds, amountFromMarker);
+    }
     void GrantTurnCardTargetRestriction(
         ProgramSkillFrame frame,
         SkillProgramCardTargetRestriction restriction,
@@ -595,6 +627,11 @@ public sealed class ClaimDamageCardsSkillProgramEffectHandler : ISkillProgramEff
     }
 }
 
+internal interface IRecoverProgramResultHost
+{
+    SkillProgramStepOutcome RecoverWithResult(ProgramSkillFrame frame, int targetSeat, int amount);
+}
+
 public sealed class RecoverSkillProgramEffectHandler : ISkillProgramEffectHandler
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.Recover;
@@ -607,6 +644,12 @@ public sealed class RecoverSkillProgramEffectHandler : ISkillProgramEffectHandle
     {
         if (effect.CompiledInstruction is not RecoverProgramInstruction instruction)
             throw new InvalidOperationException("Recover has no compiled operation instruction.");
+        if (instruction.ResultBind is not null)
+        {
+            if (instruction.Amount is not FixedProgramAmount boundAmount)
+                throw new InvalidOperationException("A bound recovery requires a fixed amount.");
+            return host.GetCapability<IRecoverProgramResultHost>().RecoverWithResult(frame, targetSeat, boundAmount.Value);
+        }
         if (effect.AmountExpression is { } expression)
         {
             var amount = host.EvaluateAmountExpression(frame, expression, effect.OnUnknownAmount);
@@ -678,7 +721,8 @@ public sealed class DistributeOwnedCardsSkillProgramEffectHandler : ISkillProgra
             effect.SourceBind ?? throw new InvalidOperationException("distributeOwnedCards has no source bind."),
             effect.TargetKind ?? throw new InvalidOperationException("distributeOwnedCards has no target kind."),
             effect.AllowDeclineBeforeFirst,
-            new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}"));
+            new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}"),
+            effect.ResultBind);
 }
 
 public sealed class RequestAttackRangeAidSkillProgramEffectHandler : ISkillProgramEffectHandler
@@ -822,6 +866,8 @@ public sealed class DiscardSelectedSkillProgramEffectHandler : ISkillProgramEffe
         int targetSeat,
         ISkillProgramEffectHost host)
     {
+        if (effect.Amount == 0 && frame.SelectedCardIds.Count == 0)
+            return SkillProgramStepOutcome.Continue;
         return host.MoveSelected(
             frame,
             targetSeat,
@@ -1010,7 +1056,7 @@ public sealed class MoveBoundCardsSkillProgramEffectHandler : ISkillProgramEffec
         int targetSeat, ISkillProgramEffectHost host)
     {
         var reason = new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}");
-        var outcome = effect.ResultBind is not null
+        var outcome = effect.ResultBind is not null || effect.ReceivedRankSumBind is not null
             ? host.GetCapability<IProgramBoundCardMovementResults>().Execute(frame, effect, reason)
             : host.MoveBoundCards(frame.Id, frame.OwnerSeat,
             effect.SourceBind ?? throw new InvalidOperationException("moveBoundCards has no source bind."),
@@ -1018,6 +1064,8 @@ public sealed class MoveBoundCardsSkillProgramEffectHandler : ISkillProgramEffec
             effect.Destination ?? throw new InvalidOperationException("moveBoundCards has no destination."),
             effect.DestinationZone,
             reason);
+        if (outcome == SkillProgramStepOutcome.Continue && effect.PhaseEndIfNoDamage is { } ending)
+            host.GetCapability<IActualPhaseEndOperations>().IssueAfterPhaseOwnerGift(frame, ending);
         return effect.AwaitMovementTriggers && outcome == SkillProgramStepOutcome.Continue
             ? host.GetCapability<IBoundCardMovementContinuationHost>().AwaitBoundCardMovements(frame.Id, frame.OwnerSeat)
             : outcome;
@@ -1072,7 +1120,7 @@ public sealed class GrantTurnCardActionProhibitionSkillProgramEffectHandler : IS
         ISkillProgramEffectHost host)
     {
         if (effect.CardActionProhibition is null)
-            host.GrantTurnCardActionProhibition(frame, effect.CardKinds, effect.ActionTypes);
+            host.GrantTurnCardActionProhibition(frame, effect.CardKinds, effect.ActionTypes, effect.CurrentPlayPhase);
         else
             host.GetCapability<IAppliedCardActionRestrictions>().Grant(frame, targetSeat, effect);
         return SkillProgramStepOutcome.Continue;
@@ -1092,7 +1140,7 @@ public sealed class GrantTurnHandColorRestrictionSkillProgramEffectHandler : ISk
         host.GrantTurnHandColorRestriction(
             frame,
             effect.SourceBind ?? throw new InvalidOperationException("A hand-color restriction lost its source bind."),
-            targetSeat, effect.UseFrozenSuit);
+            targetSeat, effect.UseFrozenSuit, effect.BooleanValue == true, effect.OppositeColorAfterSlashDamage);
         return SkillProgramStepOutcome.Continue;
     }
 }
@@ -1113,7 +1161,8 @@ public sealed class GrantTurnRuleModifierSkillProgramEffectHandler : ISkillProgr
             effect.RuleOperation ?? throw new InvalidOperationException("A turn rule modifier lost its operation."),
             effect.Amount,
             effect.CardKinds,
-            effect.AmountFromMarker);
+            effect.AmountFromMarker,
+            effect.CurrentPlayPhase);
         return SkillProgramStepOutcome.Continue;
     }
 }
@@ -1513,8 +1562,8 @@ public sealed class SkillProgramExecutor
                 frame = frame with { InstructionIndex = frame.InstructionIndex - 1, ReexecuteParticipantInstruction = false };
                 state.UpdateFrame(frame);
             }
-            var instructions = plan.Instructions;
-            if (frame.InstructionIndex < 0 || frame.InstructionIndex > instructions.Count)
+            var instructionCount = ProgramBorrowedActivationRuntime.InstructionCount(frame, plan);
+            if (frame.InstructionIndex < 0 || frame.InstructionIndex > instructionCount)
                 throw new InvalidOperationException(
                     $"Running skill program '{frame.SkillId}' has an invalid instruction cursor.");
 
@@ -1527,12 +1576,12 @@ public sealed class SkillProgramExecutor
             }
 
             if ((!actor.IsAlive && !allowsDeadOwner) || state.IsGameOver ||
-                frame.InstructionIndex >= instructions.Count)
+                frame.InstructionIndex >= instructionCount)
             {
                 state.Complete(
                     frame,
                     completed: (actor.IsAlive || allowsDeadOwner) &&
-                        frame.InstructionIndex >= instructions.Count);
+                        frame.InstructionIndex >= instructionCount);
                 return;
             }
 
@@ -1619,7 +1668,8 @@ public sealed class SkillProgramExecutor
                     "所选牌或接收者在结算中已失效，技能剩余步骤取消。");
                 return;
             }
-            if (!target.IsAlive && !(allowsDeadOwner && ProgramOperationCatalog.Default
+            if (!target.IsAlive && effect is not { Op: SkillProgramEffectOp.Recover, ResultBind: not null } &&
+                !(allowsDeadOwner && ProgramOperationCatalog.Default
                     .AllowsDeadTarget(new(effect, frame, state, paidImmediatePrepMayReturn))))
             {
                 if (effect.Op is SkillProgramEffectOp.ChooseOption or SkillProgramEffectOp.SelectOwnedCards or SkillProgramEffectOp.SelectOwnedHandRankSum)

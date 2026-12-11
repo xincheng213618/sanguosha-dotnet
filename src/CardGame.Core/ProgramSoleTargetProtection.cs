@@ -2,6 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
+public sealed partial class SkillProgramEffect
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AllowEqualHp { get; internal init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RequireDistinctActorAndTarget { get; internal init; }
+}
+
 public enum SoleTargetProtectionStage { ChoosingCost, CostChildren, ChoosingBranch, DrawChildren, QuarantineChildren, Finished }
 public sealed record SoleTargetProtectionMaterial(int CardId, CardKind Kind, CardLocation From);
 public sealed record SoleTargetProtectionReceipt(CardConversionSource Source, string GameplayHash,
@@ -77,10 +86,25 @@ internal sealed class ProtectOtherSoleCardTargetDescriptor : ProgramOperationDes
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.NullifySelectedCardEffects, static (_, c) => c.PublicControlValue(12d));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "condition");
-        var e = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0, r.Condition());
+        r.AllowOnly("op", "target", "condition", "allowEqualHp", "requireDistinctActorAndTarget");
+        var e = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0, r.Condition())
+        {
+            AllowEqualHp = r.Has("allowEqualHp") && r.RequiredBool("allowEqualHp"),
+            RequireDistinctActorAndTarget = r.Has("requireDistinctActorAndTarget") && r.RequiredBool("requireDistinctActorAndTarget")
+        };
         RequireAlways(e, r.Path); return e;
     }
+
+    internal static bool MatchesParticipants(SkillProgramEffect effect, int owner, int actor, int target, int ownerHp, int targetHp) =>
+        owner != actor && owner != target && (!effect.RequireDistinctActorAndTarget || actor != target) &&
+        (targetHp < ownerHp || effect.AllowEqualHp && targetHp == ownerHp);
+
+    internal static bool MatchesFrozenParticipants(SkillProgram? program, SoleTargetProtectionReceipt receipt) =>
+        program is not null && program.GameplayHash == receipt.GameplayHash &&
+        program.Triggers.SingleOrDefault(trigger => trigger.Id == receipt.Source.BindingId) is
+            { Window: SkillProgramTriggerWindow.CardUseTargetsFinalized,
+              Effects: [{ Op: SkillProgramEffectOp.ProtectOtherSoleCardTarget } effect] } &&
+        MatchesParticipants(effect, receipt.Source.OwnerSeat, receipt.ActorSeat, receipt.ProtectedSeat, receipt.OwnerHp, receipt.ProtectedHp);
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireTriggerWindow(SkillProgramTriggerWindow.CardUseTargetsFinalized), new RequireContext(ProgramContextCapability.CardAction)];
     internal static void ValidateTrigger(string path, SkillProgramTrigger t)

@@ -6,11 +6,9 @@ internal sealed partial class CoreGameEngineSingleCardTrickConversionsRuntime
     [ProgramCardAction(ProgramCardActionPhase.BeforeProgram, 20)]
     internal void AddSingleCardTrickConversionActions(List<LegalAction> actions, CharacterState actor, IReadOnlyList<Card> playable, int? selectedPhysicalCardId = null)
     {
-        var kinds = _coreNationalSkillsOperations.GetSkillBindingShard(actor).ProgramInstances.SelectMany(instance => instance.Program.ViewAs).Where(rule => rule.SingleCardTrickUse).Select(rule => rule.OutputKind).Distinct().ToArray();
-        if (kinds.Length == 0)
-            return;
+        var ownedKinds = _coreNationalSkillsOperations.GetSkillBindingShard(actor).ProgramInstances.SelectMany(instance => instance.Program.ViewAs).Where(rule => rule.SingleCardTrickUse).Select(rule => rule.OutputKind).Distinct().ToArray();
         foreach (var card in playable.Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).DistinctBy(card => card.Id).Where(card => selectedPhysicalCardId is null || card.Id == selectedPhysicalCardId).Where(card => !_coreCardUseModulesOperations.IsTurnHandCardRestricted(actor, card)))
-            foreach (var kind in kinds)
+            foreach (var kind in ownedKinds.Concat(_coreCardConversionsOperations.GetIssuedSingleCardPlayOutputs(actor, card, ordinaryTricksOnly: true)).Distinct())
                 foreach (var source in _coreActionQueriesOperations.GetProgramViewAsConversions(actor, card, kind, false).Where(source => _corePlayCardHistoryOperations.ViewAsRule(source)?.SingleCardTrickUse == true))
                 {
                     // These opt-in rules always use the shared ordinary-trick pipeline,

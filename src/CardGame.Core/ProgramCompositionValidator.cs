@@ -17,11 +17,13 @@ internal static class ProgramCompositionValidator
         SkillProgramTurnOwnerScope? turnOwnerScope = null,
         SkillProgramTargetKind? activationTargetKind = null,
         IReadOnlyList<CardZoneKind>? activationSourceZones = null, int? activationMinimumCards = null,
-        IReadOnlyList<SkillProgramCardCategory>? activationCardCategories = null, bool pindianHandReturn = false)
+        IReadOnlyList<SkillProgramCardCategory>? activationCardCategories = null, bool pindianHandReturn = false,
+        bool selectedCardCountMatchesTargets = false)
     {
         ShanheS5JixianComposition.Validate(path, effects, window);
         ProgramTargetPaymentPlans.Validate(path, effects, window);
         ShanheS5LuoyiComposition.Validate(path, effects, window, drawPhaseMode);
+        AdjustCurrentDamageDescriptor.ValidateComposition(path, effects);
         if (pindianHandReturn && (window is not null || !PindianHandReturnContract.Matches(effects)))
             throw Error(path, "Pindian hand return requires its exact five native instructions.");
         NianRevivalComposition.Validate(path, effects, window, initialSelectedTarget, selectedCardCount,
@@ -77,6 +79,7 @@ internal static class ProgramCompositionValidator
         var capturedPlacementBindings = new HashSet<string>(StringComparer.Ordinal);
         var derivedPlacementRoots = new HashSet<Root>();
         var cardsConsumed = false;
+        var selectedHandCardObserved = false;
         var targetSetAvailable = initialTargetSetCount > 0;
         var targetSetConsumed = false;
         var pindianResults = new HashSet<string>(StringComparer.Ordinal);
@@ -94,6 +97,17 @@ internal static class ProgramCompositionValidator
             if(effect is {Op:SkillProgramEffectOp.SelectAndMoveOwnedCard,Destination:SkillProgramCardDestination.DrawPileTop,ResultBind:{ } payment,Condition.Kind:SkillProgramConditionKind.Always,AwaitMovementTriggers:true,Zones:[CardZoneKind.Hand],ChooserRef.Kind:ProgramParticipantRef.Owner,CardOwnerRef.Kind:ProgramParticipantRef.Owner}) topPayments.Add(payment);
             var nodePath = $"{path}.effects[{index}]";
             var descriptor = ProgramOperationCatalog.Default.Resolve(effect.Op);
+            if (effect is { Op: SkillProgramEffectOp.MoveBoundCards, Condition.Expression: { } discardGuard } &&
+                (index == 0 || effects[index - 1] is not { Op: SkillProgramEffectOp.SelectOwnedCards,
+                    Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Expression: { } selectionGuard } priorSelection ||
+                    priorSelection.ResultBind != effect.SourceBind || !discardGuard.StructurallyEquals(selectionGuard)))
+                throw Error(nodePath, "An expression-guarded discard requires its immediately preceding owner selection with the same condition.");
+            if (effect.TargetRequiresMovableCard == true &&
+                (index != 0 || (effect.CardOwnerRef?.Kind == ProgramParticipantRef.Owner
+                    ? window != SkillProgramTriggerWindow.PlayPhaseStarting ||
+                      (turnOwnerScope ?? SkillProgramTurnOwnerScope.Own) != SkillProgramTurnOwnerScope.Own
+                    : window is not null || !initialSelectedTarget || activationTargetKind != SkillProgramTargetKind.OtherLiving)))
+                throw Error(nodePath, "Movable-card target qualification requires a first owner Play-start payment or a first activation move with one other living target.");
             if (hpPairProduced && effect.Op is not (SkillProgramEffectOp.Draw or SkillProgramEffectOp.Recover))
                 throw Error(nodePath, "A frozen HP pair permits only a Draw/Recover tail after its producer.");
             if (effect.Target is SkillProgramEffectTarget.HpPairHigher or SkillProgramEffectTarget.HpPairLower &&
@@ -230,7 +244,8 @@ internal static class ProgramCompositionValidator
                             typedCardAtoms, expandedCardDomain, create.AlreadyMoved);
                         roots.Add(root);
                         if (effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs &&
-                            (effect.Op == SkillProgramEffectOp.UseRandomDeckEquipment || effect.Op == SkillProgramEffectOp.SelectAndMoveOwnedCard && effect.FreezeMovedCardSuit && effect.CardCategories is [SkillProgramCardCategory.Equipment]))
+                            (effect.Op is SkillProgramEffectOp.UseRandomDeckEquipment or SkillProgramEffectOp.Draw ||
+                             effect.Op == SkillProgramEffectOp.SelectAndMoveOwnedCard && effect.FreezeMovedCardSuit && effect.CardCategories is [SkillProgramCardCategory.Equipment]))
                             choiceGuardedBindings.Add(create.Name, effect.Condition);
                         if (effect.Condition.Kind == SkillProgramConditionKind.JudgmentOutcomeMatchesSuits)
                             choiceGuardedBindings.Add(create.Name, effect.Condition);
@@ -250,7 +265,7 @@ internal static class ProgramCompositionValidator
                         roots.Add(root);
                         Add(sourceCard.Name, new(root, root.Atoms.Keys.ToHashSet(), sourceCard.MaximumCount,
                             sourceCard.CardOwner));
-                        if (effect.Condition.Kind == SkillProgramConditionKind.JudgmentOutcomeMatchesSuits)
+                        if (effect.Condition.Kind is SkillProgramConditionKind.JudgmentOutcomeMatchesSuits or SkillProgramConditionKind.Expression)
                             choiceGuardedBindings.Add(sourceCard.Name, effect.Condition);
                         break;
                     }
@@ -323,6 +338,14 @@ internal static class ProgramCompositionValidator
                             Fail("the operation requires a previously frozen single-card metadata binding");
                         break;
                     }
+                    case RequireFrozenDiscardSuit paid:
+                        if (!effects.Take(index).Any(source => source is
+                            { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, Destination: SkillProgramCardDestination.DiscardPile,
+                                Amount: 1, CountExpression: null, FreezeMovedCardSuit: true, AwaitMovementTriggers: true,
+                                ResultBind: { } result, Condition.Kind: SkillProgramConditionKind.Always,
+                                ChooserRef.Kind: ProgramParticipantRef.Owner, CardOwnerRef.Kind: ProgramParticipantRef.Owner } && result == paid.Name))
+                            Fail("an armor color source requires one previous awaited discard by its owner with its effective suit frozen");
+                        break;
                     case DeriveCardSet derive:
                     {
                         if (derive.MatchSuitOfBind is { } frozen && !frozenSuitBindings.Contains(frozen))
@@ -387,8 +410,16 @@ internal static class ProgramCompositionValidator
                         var exactPindianHalfReturn = pindianHandReturn && index == 4 &&
                             PindianHandReturnContract.Matches(effects) && ReferenceEquals(producer, effects[3]) &&
                             owned.Name == effects[3].ResultBind;
+                        var optionalRecast = effect.Op == SkillProgramEffectOp.RecastBoundCards &&
+                            RecastBoundCardsDescriptor.IsOptionalUnlimited(effect);
+                        if (optionalRecast && (producer is not
+                                { Op: SkillProgramEffectOp.SelectOwnedCards, MinimumCards: 0, MaximumCards: int.MaxValue } ||
+                            index == 0 || !ReferenceEquals(producer, effects[index - 1]) ||
+                            !SameCondition(producer.Condition, effect.Condition)))
+                            Fail("an optional unlimited recast requires the immediately preceding zero-to-unlimited selection with the same condition");
                         if (producer is null || producer.Target != owned.Owner || producer.TargetReference is not null ||
-                            !exactPindianHalfReturn && (producer.Condition.Kind != SkillProgramConditionKind.Always || producer.NumberExpression is not null) ||
+                            !exactPindianHalfReturn && (producer.NumberExpression is not null ||
+                                !optionalRecast && producer.Condition.Kind != SkillProgramConditionKind.Always) ||
                             source.CardOwner != owned.Owner || owned.MaximumCount is { } cap && source.MaximumCount > cap ||
                             owned.MinimumCount > 0 && (producer.MaximumCards > 0 ? producer.MinimumCards : producer.Amount) < owned.MinimumCount ||
                             producer.Zones.Count == 0 || producer.Zones.Any(zone => !owned.Zones.Contains(zone)) ||
@@ -405,6 +436,17 @@ internal static class ProgramCompositionValidator
                             Fail("a shown gift requires a nonempty owned selection, its unconditional reveal and one receipt per program frame");
                         break;
                     }
+                    case RequirePairedActivationDistribution paired:
+                        if (window is not null || !selectedCardCountMatchesTargets || activationMinimumCards is not > 0 ||
+                            activationTargetKind != SkillProgramTargetKind.OtherLiving || activationSourceZones is null ||
+                            !activationSourceZones.SequenceEqual(effect.Zones) ||
+                            index is not (1 or 2) || effects[0] is not
+                                { Op: SkillProgramEffectOp.CaptureSelectedCards, Condition.Kind: SkillProgramConditionKind.Always } capture ||
+                            capture.ResultBind != paired.SourceBind || index == 2 && (effects[1] is not
+                                { Op: SkillProgramEffectOp.RevealBoundCards, Condition.Kind: SkillProgramConditionKind.Always } reveal ||
+                                reveal.SourceBind != paired.SourceBind))
+                            Fail("paired distribution requires the original positive equal activation inputs, captured first and optionally revealed");
+                        break;
                     case RetainOwnedCardSet retained:
                     {
                         var source = Get(retained.Name);
@@ -579,6 +621,12 @@ internal static class ProgramCompositionValidator
                     case RequireActivationHandComparison:
                         if (window is not null || selectedCardCount != 1 || activationMinimumCards != 1 || cardsConsumed || !initialSelectedTarget || activationTargetKind != SkillProgramTargetKind.OtherLiving || activationSourceZones is null || !activationSourceZones.SequenceEqual([CardZoneKind.Hand])) Fail("hand comparison needs exactly one unconsumed activation input");
                         cardsConsumed = true; // The instruction claims its selected input for reveal, without moving it.
+                        break;
+                    case ObserveSelectedHandCard:
+                        if (window is not null || selectedCardCount != 1 || activationMinimumCards != 1 || cardsConsumed ||
+                            activationSourceZones?.SequenceEqual([CardZoneKind.Hand]) != true)
+                            Fail("observing a selected card requires one original, unspent activation hand card");
+                        selectedHandCardObserved = true;
                         break;
                     case RequireEquipmentSlotActivation:
                         if (window is not null || selectedCardCount != 0 || initialSelectedTarget ||
@@ -823,12 +871,27 @@ internal static class ProgramCompositionValidator
                 condition.Kind == SkillProgramConditionKind.ChoiceIs && condition.SourceBind == guard.SourceBind && condition.OptionId == guard.OptionId ||
                 condition.Kind == SkillProgramConditionKind.All && condition.Children.FirstOrDefault() is { } first && ImpliesChoiceBranch(first, guard);
 
+            static bool SameCondition(SkillProgramCondition left, SkillProgramCondition right) =>
+                left.Kind == right.Kind && left.Value == right.Value && left.ExpectedValue == right.ExpectedValue &&
+                left.SourceBind == right.SourceBind && left.StateId == right.StateId && left.OptionId == right.OptionId &&
+                left.ChoiceBind == right.ChoiceBind && left.Gender == right.Gender &&
+                left.CardCategories.SequenceEqual(right.CardCategories) && left.CardKinds.SequenceEqual(right.CardKinds) &&
+                left.Suits.SequenceEqual(right.Suits) && left.Zones.SequenceEqual(right.Zones) &&
+                left.Children.Count == right.Children.Count && left.Children.Zip(right.Children)
+                    .All(pair => SameCondition(pair.First, pair.Second)) &&
+                (left.Expression is { } expression ? right.Expression is { } other && expression.StructurallyEquals(other) : right.Expression is null);
+
             Binding Get(string name)
             {
-                if (choiceGuardedBindings.TryGetValue(name, out var guard) && !ImpliesChoiceBranch(effect.Condition, guard))
-                    throw Error(nodePath, guard.Kind == SkillProgramConditionKind.JudgmentOutcomeMatchesSuits
-                        ? $"conditional card binding '{name}' requires its matching judgment outcome branch"
-                        : $"conditional card binding '{name}' requires its matching choice branch");
+                if (choiceGuardedBindings.TryGetValue(name, out var guard) && !ImpliesChoiceBranch(effect.Condition, guard) &&
+                    !(guard.Expression is { } expressionGuard && effect.Condition.Expression is { } expression &&
+                      expression.StructurallyEquals(expressionGuard)))
+                    throw Error(nodePath, $"conditional card binding '{name}' requires its matching {guard.Kind switch
+                    {
+                        SkillProgramConditionKind.JudgmentOutcomeMatchesSuits => "judgment outcome",
+                        SkillProgramConditionKind.Expression => "expression",
+                        _ => "choice"
+                    }} branch");
                 return bindings.TryGetValue(name, out var value) ? value : throw Error(nodePath, $"unknown card binding '{name}'");
             }
             void Add(string name, Binding value)
@@ -852,8 +915,8 @@ internal static class ProgramCompositionValidator
             if (!root.Consumed.SetEquals(root.Atoms.Keys))
                 throw Error(path + ".effects", $"revealed card binding '{root.Name}' is not fully consumed");
         }
-        if (selectedCardCount > 0 && !cardsConsumed)
-            throw Error(path + ".effects", "activation input cards are never consumed");
+        if (selectedCardCount > 0 && !cardsConsumed && !selectedHandCardObserved)
+            throw Error(path + ".effects", "activation input cards are never used");
         return;
 
         static IEnumerable<SkillProgramCondition> Conditions(SkillProgramCondition condition)

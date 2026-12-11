@@ -6,11 +6,16 @@ internal sealed partial class CoreGameEngineActualDiscardRecoveryObserversRuntim
     internal bool ActualEquipmentOrDiscardFirstObserver(int index, ProgramSkillFrame root)
     {
         var child = _resolutionStackOperations._resolutionStack[index + 1];
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+        EquipmentPlacementMovements? placement = null;
         long before, after;
         if (root.CapturedEquipmentDraw is { } equipment)
         {
+            if (!equipment.HasRecordedPlacement(journal))
+                return false;
             if (equipment.Stage == CapturedEquipmentDrawStage.Placed)
             {
+                placement = equipment.PlacementMovements;
                 before = equipment.SequenceBefore;
                 after = equipment.SequenceAfter;
             }
@@ -37,13 +42,30 @@ internal sealed partial class CoreGameEngineActualDiscardRecoveryObserversRuntim
         if (root.PendingMovementContinuation is not { SubjectSeat: var subject, BeforeCount: 0, CoverageResultBind: null } || subject != root.OwnerSeat)
             return false;
         if (child is CardsMovedTriggerWindowFrame movement)
+        {
+            if (placement is not null)
+                return RuntimeSkills.RuntimeRules_Core_CommonRules.ProgramMovementReturnMatches(root, movement) &&
+                    placement.IncludesBatch(movement.Batch) &&
+                    movement.Batch.Movements.All(m => journal.Contains(m) && m.Sequence > before && m.Sequence <= after);
             return movement.Batch.ParentFrameId == root.Id && (movement.Batch.AwaitingProgramFrameId is null || movement.Batch.AwaitingProgramFrameId == root.Id) && movement.Batch.OriginSkillId == root.SkillId && movement.Batch.OriginSkillInstanceId == root.SkillInstanceId && movement.Batch.OriginOwnerSeat == root.OwnerSeat && movement.Batch.Movements.Count > 0 && movement.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(m) && m.Sequence > before && m.Sequence <= after);
-        if (root.CapturedEquipmentDraw is not { Stage: CapturedEquipmentDrawStage.Placed })
+        }
+
+        if (placement is null)
             return false;
-        var removals = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= after && m.CardKind == CardKind.SilverLion && m.From.Zone == CardZoneKind.Equipment && m.From.OwnerSeat is not null && m.To != m.From).ToArray();
         if (child is RecoveryReplacementFrame recovery)
-            return _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, root) && recovery.Return.Continuation == PostEventContinuation.AwaitedProgramMovement && recovery.Attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && recovery.Attempt.Amount == 1 && recovery.Attempt.SourceSeat == recovery.Attempt.TargetSeat && removals.Any(m => m.From.OwnerSeat == recovery.Attempt.TargetSeat && recovery.Attempt.Completion.MoveReason == m.Reason);
-        return child is HpChangedTriggerWindowFrame hp && hp.Change.ParentFrameId == root.Id && hp.ResumeFrameId == root.Id && hp.Continuation == PostEventContinuation.AwaitedProgramMovement && hp.Change.Kind == HpChangeKind.Recovery && hp.Change.Amount == 1 && hp.Change.SourceSeat == hp.Change.TargetSeat && removals.Any(m => m.From.OwnerSeat == hp.Change.TargetSeat);
+        {
+            var attempt = recovery.Attempt;
+            return _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, root) &&
+                recovery.Return.Continuation == PostEventContinuation.AwaitedProgramMovement &&
+                attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && attempt.Amount == 1 &&
+                attempt.SourceSeat == attempt.TargetSeat && attempt.Completion.MoveReason is { } reason &&
+                placement.HasSilverLionDeparture(attempt.SourceSeat, attempt.Completion.CardId, reason);
+        }
+
+        return child is HpChangedTriggerWindowFrame hp && hp.Change.ParentFrameId == root.Id && hp.ResumeFrameId == root.Id &&
+            hp.Continuation == PostEventContinuation.AwaitedProgramMovement && hp.Change.Kind == HpChangeKind.Recovery &&
+            hp.Change.Amount == 1 && hp.Change.SourceSeat == hp.Change.TargetSeat &&
+            placement.HasSilverLionDeparture(hp.Change.TargetSeat);
     }
 
     internal ProgramSkillFrame? ActualEquipmentOrDiscardObserverRoot(long id)

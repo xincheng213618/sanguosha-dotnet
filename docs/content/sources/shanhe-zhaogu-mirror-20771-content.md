@@ -20,6 +20,6 @@
 
 同份官方 `saijitianfu` 没有引用4060、20335或20771，当前S5山河册也没有照骨镜节点。沿用无固定节点货品的本地默认供货，未编造研究节点或解锁费用。
 
-[公开卡牌目录](https://s.xiaochao.org/data/cards.json)冻结 SHA256 为 `d699fc9524136ff4129a324187933fcec09cd1690f85481c51f2fa0a1f47e6cf`，4060行同时给出600/品质4、`suit=2,number=1`。市场4060引用普通装备20335，牌面沿该目录独立花色编码为方块A；NPC来源20771按用户既有的敌装本地编码 `g=2,f=1` 为红桃A。两者使用同一照骨镜规则，但保存各自实体花色点数，不拿市场牌面覆盖NPC固定装备；[江东老兵2497](shanhe-source-jiangdong-veteran-2497.md)的21档固定牌就是红桃A。
+[公开卡牌目录](https://s.xiaochao.org/data/cards.json)冻结 SHA256 为 `d699fc9524136ff4129a324187933fcec09cd1690f85481c51f2fa0a1f47e6cf`，4060行同时给出600/品质4、`suit=2,number=1`。市场4060引用普通装备20335，牌面沿该目录独立花色编码为方块A；NPC来源20771按用户既有的敌装本地编码 `g=2,f=1` 为红桃A。两者使用同一照骨镜规则，但保存各自实体花色点数，不拿市场牌面覆盖NPC固定装备；[江东老兵2497](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-jiangdong-veteran-2497.md)的21档固定牌就是红桃A。
 
 目录图片候选为 `data/images/8f22c35214a956b2eddbdf5b.png`（186×260），该地址本身不证明官方原图。本次未核到可用本地照骨镜原图，因此牌面和装备小图沿既有缺图文字回退，显示名称“照骨镜”及实际花色点数，不借用印着其他宝物名称的牌面。

@@ -67,7 +67,10 @@ public sealed record ProgramRepeatedJudgment(
     public ProgramRepeatedJudgmentClaimReceipt? LastClaimReceipt { get; init; }
 }
 public sealed record ProgramAttackRangeCoverageBinding(string Name, int SubjectSeat, int BeforeCount, int AfterCount);
-public sealed record ProgramMovementContinuation(int SubjectSeat, int BeforeCount, string? CoverageResultBind);
+public sealed record ProgramMovementContinuation(int SubjectSeat, int BeforeCount, string? CoverageResultBind)
+{
+    internal RandomDeckEquipmentMovementReturn? RandomDeckEquipmentReturn { get; init; }
+}
 
 /// <summary>Private draft: no cards move until selection completes and a later node consumes the binding.</summary>
 public sealed record ProgramOwnedCardSelection(
@@ -94,7 +97,39 @@ public sealed record ProgramHoldCardSelection(
     IReadOnlyList<CardLocation> CandidateLocations,
     IReadOnlyList<int> SelectedCardIds,
     int MinimumCount = 0,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool AllowEarlyFinish = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool AllowEarlyFinish = false)
+{
+    internal const string ChoicePrefix = "program-hold.frame-";
+
+    internal IEnumerable<ProgramHoldCandidate> RemainingCandidates()
+    {
+        if (SelectedCardIds.Count >= RequiredCount)
+            yield break;
+
+        var selected = SelectedCardIds.ToHashSet();
+        var handSlot = 0;
+        for (var index = 0; index < CandidateCardIds.Count; index++)
+        {
+            var cardId = CandidateCardIds[index];
+            if (selected.Contains(cardId))
+                continue;
+
+            var location = CandidateLocations[index];
+            var inHand = location.Zone == CardZoneKind.Hand;
+            yield return new(cardId, location, inHand ? ++handSlot : 0, inHand && ChooserSeat != HolderSeat);
+        }
+    }
+}
+
+internal readonly record struct ProgramHoldCandidate(int CardId, CardLocation Location, int HandSlot, bool Hidden)
+{
+    internal ChoiceId ChoiceId(long frameId, int picked) => Hidden
+        ? new(FormattableString.Invariant($"{ProgramHoldCardSelection.ChoicePrefix}{frameId}.pick-{picked}.hand-slot-{HandSlot}"))
+        : RecordedCardChoiceId(frameId, picked);
+
+    internal ChoiceId RecordedCardChoiceId(long frameId, int picked) =>
+        new(FormattableString.Invariant($"{ProgramHoldCardSelection.ChoicePrefix}{frameId}.pick-{picked}.card-{CardId}"));
+}
 
 /// <summary>
 /// Private draft for revealing one of another character's hand cards after the
@@ -123,7 +158,11 @@ public sealed record ProgramOwnedCardDistribution(
     SkillProgramTargetKind TargetKind,
     bool AllowDeclineBeforeFirst,
     IReadOnlyList<int> GivenCardIds,
-    IReadOnlyList<int> TargetSeats);
+    IReadOnlyList<int> TargetSeats)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ResultBind { get; init; }
+}
 
 /// <summary>Frozen sequential responders for one attack-range aid instruction.</summary>
 public sealed partial record ProgramAttackRangeAid(
@@ -354,7 +393,26 @@ public sealed record ProgramPhaseSchedule(
     public ActualDiscardRecoveryPhaseKey? DiscardRecoveryReturnPhase { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DeferredTurnEndFrame? AfterTurnEndedReturn { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ProgramEndingPhaseReturn? EndingReturn { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ProgramPhaseSchedule? SuspendedEndingReplay { get; init; }
+
+    internal ProgramAdditionalEndingPhaseReturn? AdditionalEndingReturn { get; init; }
+    internal ActualDiscardRecoveryPhaseKey? StartedOwnTurnPlayPhase { get; init; }
+
+    internal bool IsPartOfEndingReplay => EndingReturn is not null || SuspendedEndingReplay is not null;
+
+    internal bool IsPartOfEndingPhaseInsertion => AdditionalEndingReturn is not null || IsPartOfEndingReplay;
 }
+
+public sealed record ProgramEndingPhaseReturn(TurnEndingBoundaryFrame Parent, TurnPhase PreviousPhase,
+    ActualDiscardRecoveryPhaseKind PhaseKind, int DelayedEffects);
+
+internal sealed record ProgramAdditionalEndingPhase(ProgramSkillFrame Source, TurnPhase Phase);
+internal sealed record ProgramAdditionalEndingPhaseReturn(ActualDiscardRecoveryPhaseKey Ending,
+    IReadOnlyList<ProgramAdditionalEndingPhase> Phases, int Index, long OccurrenceId,
+    TurnPhase PreviousPhase, int DelayedEffects);
 
 public enum ProgramLifecycleContinuation
 {
@@ -412,7 +470,10 @@ public sealed record TurnEndingBoundaryFrame(
     SkillProgramTriggerFacts Facts,
     int ItemIndex = 0,
     ResolutionFrameStep Step = ResolutionFrameStep.ResolvingEffect)
-    : ResolutionFrame(Id, ResolutionFrameKind.TurnEndingBoundary, Step);
+    : ResolutionFrame(Id, ResolutionFrameKind.TurnEndingBoundary, Step)
+{
+    internal IReadOnlyList<ProgramAdditionalEndingPhase>? AdditionalPhases { get; init; }
+}
 
 /// <summary>
 /// Serializable play-phase-start cursor over frozen ordered program
@@ -426,7 +487,11 @@ public sealed partial record PlayPhaseStartingBoundaryFrame(
     SkillProgramTriggerFacts Facts,
     int ItemIndex = 0,
     ResolutionFrameStep Step = ResolutionFrameStep.ResolvingEffect)
-    : ResolutionFrame(Id, ResolutionFrameKind.PlayPhaseStartingBoundary, Step);
+    : ResolutionFrame(Id, ResolutionFrameKind.PlayPhaseStartingBoundary, Step)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ActualDiscardRecoveryPhaseKey? ScopedPlayPhase { get; init; }
+}
 
 public sealed partial record ProgramLifecycleTriggerWindowFrame(
     long Id,
@@ -592,7 +657,13 @@ public sealed record ProgramPhaseScheduledEvent(
     string BindingId,
     int OwnerSeat,
     TurnPhase Phase,
-    bool Started) : IGameEvent;
+    bool Started) : IGameEvent
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ActualDiscardRecoveryPhaseKind? RepeatedPhase { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AdditionalEndingPhase { get; init; }
+}
 
 public sealed record ProgramNormalDrawAdjustedEvent(
     long FrameId,

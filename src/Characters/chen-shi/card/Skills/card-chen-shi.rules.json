@@ -1,0 +1,45 @@
+{
+  "skills": [
+    {
+      "id": "card:qingbei",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "choose-round-suits",
+          "window": "roundStarting",
+          "subject": "owner",
+          "optional": false,
+          "effects": [{ "op": "chooseRoundSuitUseProhibition", "target": "owner" }]
+        },
+        {
+          "id": "draw-after-suited-hand-use",
+          "window": "cardUseCompleted",
+          "ownerRelation": "actor",
+          "includeResponseUses": true,
+          "optional": false,
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "cardActionFromOwnerHand" },
+              { "kind": "cardActionSuitIs", "suits": ["spade", "heart", "club", "diamond"] },
+              {
+                "kind": "compare",
+                "left": { "kind": "cardActionPhysicalCardCount" },
+                "operator": "equal",
+                "right": { "kind": "integerConstant", "value": 1 }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "op": "draw",
+              "target": "owner",
+              "numberExpression": "ownRoundProhibitedSuitCount",
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

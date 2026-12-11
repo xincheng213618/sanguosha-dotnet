@@ -1,0 +1,12 @@
+{
+  "skills": [
+    {
+      "id": "card:peak-doudizhu-shi-qingdao",
+      "revision": 1,
+      "triggers": [
+        { "id": "damage-use-completed", "window": "cardUseCompleted", "ownerRelation": "target", "optional": true,
+          "effects": [{ "op": "resolveMobileShiGuoYuanQingdao", "target": "owner" }] }
+      ]
+    }
+  ]
+}

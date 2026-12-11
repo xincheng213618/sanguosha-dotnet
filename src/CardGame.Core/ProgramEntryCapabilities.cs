@@ -20,7 +20,8 @@ internal enum ProgramContextCapability
     MovementSource = 4096,
     ActualUseSource = 8192,
     VirtualSlashUse = 16384,
-    HealthChange = 32768
+    HealthChange = 32768,
+    PendingDamage = 65536
 }
 
 internal static class ProgramEntryCapabilities
@@ -126,8 +127,10 @@ internal static class ProgramEntryCapabilities
             Common | ProgramContextCapability.Judgment | ProgramContextCapability.PhaseOwner | ProgramContextCapability.PhaseSubstitution | ProgramContextCapability.Pindian,
         SkillProgramTriggerWindow.JudgmentPhaseStarting => Common | ProgramContextCapability.Judgment | ProgramContextCapability.PhaseOwner | ProgramContextCapability.PhaseSubstitution,
         SkillProgramTriggerWindow.CharacterTurnedOver or SkillProgramTriggerWindow.CharacterTurnedFaceUp or SkillProgramTriggerWindow.CharacterEnteredChain => Common | ProgramContextCapability.PhaseOwner,
-        SkillProgramTriggerWindow.BeforeDamageApplied or
-            SkillProgramTriggerWindow.DamageAppliedBeforeDying or
+        SkillProgramTriggerWindow.BeforeDamageApplied =>
+            Common | ProgramContextCapability.Damage | ProgramContextCapability.PendingDamage |
+            ProgramContextCapability.Pindian | ProgramContextCapability.Judgment,
+        SkillProgramTriggerWindow.DamageAppliedBeforeDying or
             SkillProgramTriggerWindow.AfterDamageApplied =>
             Common | ProgramContextCapability.Damage | ProgramContextCapability.Pindian |
             ProgramContextCapability.Judgment,

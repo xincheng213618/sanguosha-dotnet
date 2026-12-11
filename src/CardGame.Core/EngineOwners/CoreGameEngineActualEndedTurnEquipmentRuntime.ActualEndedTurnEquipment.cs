@@ -84,8 +84,14 @@ internal sealed partial class CoreGameEngineActualEndedTurnEquipmentRuntime
         if (!r.DrawIssued)
             choices.Add(new(new($"actual-ended-equipment.{(f.Id)}.draw"), "摸一张牌。", [], [], _coreEquipmentDonationProgramsOperations.EquipmentDonationParameters(f, "actual-ended-equipment", "draw")));
         if (!r.EquipmentIssued)
-            foreach (var card in _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[r.Qualification.TurnOwnerSeat]).Where(c => !c.IsGeneralWeapon && _coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(r.Qualification.TurnOwnerSeat, f.OwnerSeat, c, CardLocation.Equipment(r.Qualification.TurnOwnerSeat))).OrderBy(c => c.Id))
-                choices.Add(new(new($"actual-ended-equipment.{(f.Id)}.equipment.{(card.Id)}"), $"将【{(card.DisplayName)}】置入自己的装备区。", [card.Id], [f.OwnerSeat], _coreEquipmentDonationProgramsOperations.EquipmentDonationParameters(f, "actual-ended-equipment", "equipment")));
+        {
+            var from = CardLocation.Equipment(r.Qualification.TurnOwnerSeat);
+            var reason = new CardMoveReason(ActualEndedEquipmentMoveReason);
+            foreach (var card in _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[r.Qualification.TurnOwnerSeat])
+                .Where(c => _coreEquipmentPlacementAndHpPairOperations.CanTransferFieldCardToEquipmentSlot(c, from, f.OwnerSeat, reason))
+                .OrderBy(c => c.Id))
+                choices.Add(new(new($"actual-ended-equipment.{f.Id}.equipment.{card.Id}"), $"将【{_snapshots.Snapshot(card).DisplayName}】置入自己的装备区。", [card.Id], [f.OwnerSeat], _coreEquipmentDonationProgramsOperations.EquipmentDonationParameters(f, "actual-ended-equipment", "equipment")));
+        }
         return choices;
     }
 
@@ -103,6 +109,7 @@ internal sealed partial class CoreGameEngineActualEndedTurnEquipmentRuntime
         }
 
         var before = _coreEquipmentDonationProgramsOperations.EquipmentDonationSequence;
+        EquipmentPlacementMovements? equipmentMovements = null;
         int? id = null, replacedId = null;
         var replacedGeneral = false;
         var draw = 0;
@@ -125,21 +132,32 @@ internal sealed partial class CoreGameEngineActualEndedTurnEquipmentRuntime
                 throw new InvalidOperationException("An equipment option requires one original turn owner's current actual equipment.");
             var from = CardLocation.Equipment(r.Qualification.TurnOwnerSeat);
             var card = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == cardId);
-            if (card.IsGeneralWeapon || !_coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(r.Qualification.TurnOwnerSeat, f.OwnerSeat, card, from))
+            var reason = new CardMoveReason(ActualEndedEquipmentMoveReason);
+            if (!_coreEquipmentPlacementAndHpPairOperations.CanTransferFieldCardToEquipmentSlot(card, from, f.OwnerSeat, reason))
                 throw new InvalidOperationException("The current equipment cannot survive actual placement.");
             var slot = _coreFieldEquipmentOperations.FieldEquipmentSlot(card);
+            var concealed = _coreEquipmentPlacementAndHpPairOperations.FieldEquipmentTransferDisclosure(card) == CardMovementDisclosure.FaceDown;
             var equipped = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Where(c => _coreFieldEquipmentOperations.FieldEquipmentSlot(c) == slot).ToArray();
             var replaced = equipped.Length >= _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].EquipmentSlotCapacity(slot) ? equipped[0] : null;
             replacedId = replaced?.Id;
             replacedGeneral = replaced?.IsGeneralWeapon == true;
+            var destination = CardLocation.Equipment(f.OwnerSeat);
+            CardMovementRecord? entry = null;
+            CardMovementRecord? replacement = null;
             if (replaced is not null)
             {
                 _coreAdvancedWeaponsOperations.CopyFirstReplacedWeapon(card, replaced);
-                _corePhysicalMovementFacadesOperations.MoveCard(replaced, CardLocation.Equipment(f.OwnerSeat), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace);
+                _corePhysicalMovementFacadesOperations.MoveCard(replaced, destination, CardLocation.DiscardPile,
+                    CardMoveReasons.EquipmentReplace, beforeFact: move => replacement = move);
             }
 
-            _corePhysicalMovementFacadesOperations.MoveCard(card, from, CardLocation.Equipment(f.OwnerSeat), new(ActualEndedEquipmentMoveReason));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(f.Id, f.OwnerSeat, slot, card.Id, card.Kind, replaced?.Id));
+            _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, reason, beforeFact: move => entry = move,
+                disclosure: concealed ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.Unspecified);
+            if (entry is not { } placed || placed.To != destination || (replaced is null) != (replacement is null))
+                throw new InvalidOperationException("The selected equipment option lost its actual placement or replacement.");
+            equipmentMovements = new(placed, replacement);
+            if (!concealed)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(f.Id, f.OwnerSeat, slot, card.Id, card.Kind, replaced?.Id));
             id = card.Id;
             r = r with
             {
@@ -148,10 +166,14 @@ internal sealed partial class CoreGameEngineActualEndedTurnEquipmentRuntime
         }
 
         var after = _coreEquipmentDonationProgramsOperations.EquipmentDonationSequence;
+        var payment = new ActualEndedTurnEquipmentPayment(option, id, before, after, draw, replacedId, replacedGeneral);
         r = r with
         {
             Stage = ActualEndedTurnEquipmentStage.Moving,
-            LastPayment = new(option, id, before, after, draw, replacedId, replacedGeneral)
+            LastPayment = payment,
+            EquipmentPayment = option == "equipment" ? payment : r.EquipmentPayment,
+            DrawPayment = option == "draw" ? payment : r.DrawPayment,
+            EquipmentMovements = equipmentMovements ?? r.EquipmentMovements
         };
         _coreRuntimeOperations.ReplaceRuntimeTop(f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { ActualEndedEquipment = r, ReexecuteParticipantInstruction = true });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ActualEndedTurnEquipmentOptionIssuedEvent(f.Id, r.Source, r.GameplayHash, r.Qualification.TurnNumber, r.Qualification.TurnOwnerSeat, r.Qualification.MaximumDistinctOptions, option, id, before, after, draw, replacedId, replacedGeneral));
@@ -160,5 +182,15 @@ internal sealed partial class CoreGameEngineActualEndedTurnEquipmentRuntime
     }
 
     [ProgramAiChoice(SkillProgramEffectOp.ChooseEquipmentOrDrawAfterOtherActualTurn)]
-    internal PromptChoice SelectAiActualEndedEquipment(PendingDecision decision, ProgramSkillFrame f) => decision.Choices.OrderByDescending(c => c.Parameters["option"] == "equipment" ? CoreNativeAiDecisionsRuntime.GetKeepValue(_coreAdvancedLifecycleOperations.GetAdvancedCard(c.Cards.Single()), _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]) : 5d).ThenBy(c => c.Cards.FirstOrDefault()).First();
+    internal PromptChoice SelectAiActualEndedEquipment(PendingDecision decision, ProgramSkillFrame f) =>
+        decision.Choices.OrderByDescending(choice => ScoreActualEndedEquipment(f, choice)).ThenBy(choice => choice.Cards.FirstOrDefault()).First();
+
+    private int ScoreActualEndedEquipment(ProgramSkillFrame frame, PromptChoice choice)
+    {
+        if (choice.Parameters["option"] != "equipment")
+            return 5;
+        var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single());
+        return _snapshots.Snapshot(card).IsBone ? 5 :
+            CoreNativeAiDecisionsRuntime.GetKeepValue(card, _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]);
+    }
 }

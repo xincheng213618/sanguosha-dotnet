@@ -111,6 +111,7 @@ public sealed partial class CharacterState
         set { if (!TryWriteHappyQiaoHp(value)) _hp = value; }
     }
     internal int AppliedDamageParticipationCount { get; set; }
+    internal bool HasEnteredDying { get; set; }
     public GeneralGender? GenderOverride { get; set; }
     internal Func<CharacterState,GeneralGender?>? GeneralLibraryGenderQuery {get;set;}
     public GeneralGender Gender => IdentityConcealed ? GeneralGender.Male : GeneralLibraryGenderQuery?.Invoke(this) ?? GenderOverride ?? General.Gender;

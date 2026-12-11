@@ -6,6 +6,9 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterDengAiMobileShiRuntime
 {
     internal const string ShiDaTuntian = "mobile:shi-tuntian", ShiDaZaoxian = "mobile:shi-zaoxian", ShiDaJixi = "mobile:shi-jixi";
+    internal const string OverseasShiDaZaoxian = "card:overseas-shi-zaoxian";
+    internal const string PeakShiDaZaoxian = "card:peak-doudizhu-shi-zaoxian";
+    private const string ShiDaRewardBinding = "charge-thresholds";
     internal const string ShiDaHeartReason = "skill.mobile-shi-deng-ai.tuntian.obtain", ShiDaRewardReason = "skill.mobile-shi-deng-ai.zaoxian.obtain", ShiDaCostReason = "skill.mobile-shi-deng-ai.jixi.discard";
     internal static CardConversionSource ShiDaSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal (int Current, int Capacity) ShiDaCharge(int owner)
@@ -17,7 +20,7 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
     internal void ChangeShiDaCharge(ProgramSkillFrame f, int amount, int capacity, long batch = 0) => ChangeShiDaCharge(f.Id, ShiDaSource(f), f.GameplayHash, amount, capacity, batch);
     internal void ChangeShiDaCharge(long frameId, CardConversionSource source, string hash, int amount, int capacity, long batch)
     {
-        if (source.SkillId != ShiDaTuntian || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(source.OwnerSeat) || _contentRegistryOperations._contentRegistry.GetSkill(ShiDaTuntian).Program?.GameplayHash != hash)
+        if (!ShiDengAiComposition.IsTuntian(source.SkillId) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(source.OwnerSeat) || _contentRegistryOperations._contentRegistry.GetSkill(source.SkillId).Program?.GameplayHash != hash)
             throw new InvalidOperationException("Tuntian progression requires its frozen actual source and current content hash.");
         var before = ShiDaCharge(source.OwnerSeat);
         var cap = checked(before.Capacity + capacity);
@@ -30,7 +33,7 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
 
     internal static bool ShiDaOwns(CardLocation location, int owner) => location.OwnerSeat == owner && location.Zone is CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment;
     internal static bool ShiDaDamageCard(CardKind kind) => CoreGameEngineMouLuMengRuntime.IsDamageCardKind(kind) || CoreGameEngineCompletedUndamagedTargetRevealRuntime.IsCompletedUndamagedDamageUse(kind) || kind == CardKind.Lightning;
-    internal IReadOnlyList<CardMovementRecord> ShiDaLosses(int owner, CardMovementBatchContext? batch) => batch is null ? [] : batch.Movements.Where(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && ShiDaOwns(m.From, owner) && !ShiDaOwns(m.To, owner) && !ShiDaDamageCard(m.CardKind) && !IsShiDaDeferredEquipmentEntry(batch, m)).GroupBy(m => m.CardId).Select(group => group.OrderBy(m => m.Sequence).First()).ToArray();
+    private IReadOnlyList<CardMovementRecord> ShiDaLosses(string skillId, int owner, CardMovementBatchContext? batch) => batch is null ? [] : batch.Movements.Where(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) && ShiDaOwns(m.From, owner) && !ShiDaOwns(m.To, owner) && !ShiDaDamageCard(m.CardKind) && !IsShiDaExcludedEquipmentLoss(skillId, batch, m)).GroupBy(m => m.CardId).Select(group => group.OrderBy(m => m.Sequence).First()).ToArray();
     private bool ShiDaHasJixiTarget(int owner, IReadOnlyList<int> targets) => !_coreCardUseModulesOperations.IsCardUseForbidden(owner, CardKind.Snatch, CardActionType.Use) && targets.Any(seat => _coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) && _coreMatchParticipantsPlayersAccess._players[seat].IsAlive && _corePhysicalOwnedCardQueriesOperations.HasTargetCard(_coreMatchParticipantsPlayersAccess._players[seat]) && !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(_coreMatchParticipantsPlayersAccess._players[seat], CardKind.Snatch, Suit.None, null) && !_coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(owner, seat, CardKind.Snatch));
     internal IReadOnlyList<PromptChoice> ShiDaCostChoices(long id, int owner, int payer) => _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(id, owner, payer, [CardZoneKind.Hand, CardZoneKind.Equipment, CardZoneKind.Judgment], OwnedCardMoveIntent.Discard);
     internal bool ShiDaHasJixiDiscard(ProgramTriggerCandidate candidate, int payer) => _coreTableSeatQueriesOperations.IsValidPlayerSeat(payer) && new[]
@@ -40,13 +43,16 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         CardZoneKind.Judgment
     }.Any(zone => _cardZonesOperations._cardZones.CardsAt(new(zone, payer)).Any(card => !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(candidate.OwnerSeat, card, new(zone, payer), OwnedCardMoveIntent.Discard) && !(zone == CardZoneKind.Equipment && payer == candidate.OwnerSeat && _coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(payer, candidate.SkillId, candidate.SkillInstanceId, card))));
     SkillProgramStepOutcome IShiDengAiHost.Resolve(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShiDa(f, op);
+    [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCardCount, 50300, SkillProgramEffectOp.ResolveMobileShiDengAiTuntian)]
+    internal bool CanActivatePeakTuntian(ProgramActivationLegalityContext context) => context.SkillId != ShiDengAiComposition.PeakTuntian || ShiDaCharge(context.OwnerSeat).Current > 0;
+
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 50300)]
     internal bool CanOfferShiDa(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context)
     {
-        if (candidate.SkillId == ShiDaTuntian)
+        if (ShiDengAiComposition.IsTuntian(candidate.SkillId))
         {
             var charge = ShiDaCharge(candidate.OwnerSeat);
-            return trigger.Id == "full-charge" ? charge.Current == charge.Capacity : trigger.Id != "non-damage-loss" || charge.Current < charge.Capacity && ShiDaLosses(candidate.OwnerSeat, context.MovementBatch).Count > 0;
+            return trigger.Id == "full-charge" ? charge.Current == charge.Capacity : trigger.Id != "non-damage-loss" || charge.Current < charge.Capacity && ShiDaLosses(candidate.SkillId, candidate.OwnerSeat, context.MovementBatch).Count > 0;
         }
 
         return candidate.SkillId != ShiDaJixi || trigger.Id != "ending-jixi" || _coreTableSeatQueriesOperations.IsValidPlayerSeat(_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat) && trigger.Effects[0].TargetSetExpression is { } expression && ProgramExpressions.EvaluateParticipantSet(expression, _expressionWorlds.CreateTriggerExpressionWorld(candidate, context, context.Facts)) is { } targets && ShiDaHasJixiTarget(candidate.OwnerSeat, targets) && ShiDaHasJixiDiscard(candidate, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat);
@@ -59,14 +65,14 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
             throw new InvalidOperationException("Shi Deng Ai requires its original unstarted instruction.");
         if (op == SkillProgramEffectOp.ResolveMobileShiDengAiGain)
         {
-            if (f.SkillId != ShiDaTuntian || f.TriggerId != "non-damage-loss" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.CardsMoved) || f.WindowContext?.MovementBatch is not { } b)
+            if (!ShiDengAiComposition.IsTuntian(f.SkillId) || f.TriggerId != "non-damage-loss" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.CardsMoved) || f.WindowContext?.MovementBatch is not { } b)
                 throw new InvalidOperationException("Tuntian gain needs its exact real owner loss batch.");
-            ChangeShiDaCharge(f, ShiDaLosses(f.OwnerSeat, b).Count, 0, b.Id);
+            ChangeShiDaCharge(f, ShiDaLosses(f.SkillId, f.OwnerSeat, b).Count, 0, b.Id);
             return SkillProgramStepOutcome.Continue;
         }
 
         var stage = op == SkillProgramEffectOp.ResolveMobileShiDengAiFull ? ShiDaStage.Drawing : op == SkillProgramEffectOp.ResolveMobileShiDengAiTuntian ? ShiDaStage.Amount : ShiDaStage.Cost;
-        if (op == SkillProgramEffectOp.ResolveMobileShiDengAiFull ? f.SkillId != ShiDaTuntian || f.TriggerId != "full-charge" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.TurnStartBeforeNormalFlow) || ShiDaCharge(f.OwnerSeat)is var charge && charge.Current != charge.Capacity : op == SkillProgramEffectOp.ResolveMobileShiDengAiTuntian ? f.SkillId != ShiDaTuntian || f.TriggerId is not null || f.ActivationId != "spend-charge" || f.WindowContext is not null || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase != TurnPhase.Play || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat != f.OwnerSeat : op != SkillProgramEffectOp.ResolveMobileShiDengAiJixi || f.SkillId != ShiDaJixi || f.TriggerId != "ending-jixi" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.AfterTurnEnded))
+        if (op == SkillProgramEffectOp.ResolveMobileShiDengAiFull ? !ShiDengAiComposition.IsTuntian(f.SkillId) || f.TriggerId != "full-charge" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.TurnStartBeforeNormalFlow) || ShiDaCharge(f.OwnerSeat)is var charge && charge.Current != charge.Capacity : op == SkillProgramEffectOp.ResolveMobileShiDengAiTuntian ? !ShiDengAiComposition.IsTuntian(f.SkillId) || f.TriggerId is not null || f.ActivationId != "spend-charge" || f.WindowContext is not null || f.SkillId == ShiDengAiComposition.PeakTuntian && ShiDaCharge(f.OwnerSeat).Current == 0 || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase != TurnPhase.Play || _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat != f.OwnerSeat : op != SkillProgramEffectOp.ResolveMobileShiDengAiJixi || f.SkillId != ShiDaJixi || f.TriggerId != "ending-jixi" || !ShiDaWindowMatches(f, SkillProgramTriggerWindow.AfterTurnEnded))
             throw new InvalidOperationException("Shi Deng Ai lost its actual Play or turn boundary.");
         var r = new ShiDaReceipt(ShiDaSource(f), f.GameplayHash, op, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber, _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat, f.WindowContext?.ParentFrameId ?? 0, stage)
         {
@@ -87,20 +93,19 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         var r = f.ShiDengAi!;
         var choices = new List<PromptChoice>();
         if (r.Stage == ShiDaStage.Amount)
-            for (var n = 0; n <= ShiDaCharge(f.OwnerSeat).Current; n++)
+            for (var n = f.SkillId == ShiDengAiComposition.PeakTuntian ? 1 : 0; n <= ShiDaCharge(f.OwnerSeat).Current; n++)
                 choices.Add(ShiDaChoice(f, "amount", $"消耗{(n)}点蓄力", n));
         if (r.Stage == ShiDaStage.Recipients)
         {
             foreach (var p in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && (r.Targets.Contains(p.Seat) || r.Targets.Count < r.Amount)))
                 choices.Add(ShiDaChoice(f, "target", (r.Targets.Contains(p.Seat) ? "取消：" : "选择：") + p.Name, target: p.Seat));
-            choices.Add(ShiDaChoice(f, "spend", $"确认消耗{(r.Amount)}点，令{(r.Targets.Count)}人随机获得红桃牌"));
+            choices.Add(ShiDaChoice(f, "spend", r.Paid
+                ? $"确认令{r.Targets.Count}名角色各摸一张牌"
+                : $"确认消耗{r.Amount}点，令{r.Targets.Count}人随机获得红桃牌"));
         }
 
-        if (r.Stage == ShiDaStage.Rewards && r.Zaoxian is not null)
-        {
-            var kind = ShiDaRewardKind(r.RewardCursor);
-            choices.AddRange(_cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).Where(c => c.Kind == kind).Select(c => ShiDaChoice(f, "reward", "凿险：获得【" + c.DisplayName + "】（" + c.Suit + c.RankText + "）", card: c.Id)));
-        }
+        if (r.Stage == ShiDaStage.Rewards && r.Zaoxian?.SkillId == ShiDaZaoxian)
+            choices.AddRange(ShiDaRewardCards(r).Select(c => ShiDaChoice(f, "reward", "凿险：获得【" + c.DisplayName + "】（" + c.Suit + c.RankText + "）", card: c.Id)));
 
         if (r.Stage == ShiDaStage.Cost)
             choices.AddRange(ShiDaCostChoices(f.Id, f.OwnerSeat, r.TurnOwner).Select(c => c with { Parameters = new Dictionary<string, string>(c.Parameters) { ["program-action"] = "mobile-shi-deng-ai", ["branch"] = "cost" } }));
@@ -130,7 +135,7 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, r.Stage switch
         {
             ShiDaStage.Amount => "屯田：选择消耗的蓄力点数。",
-            ShiDaStage.Recipients => "屯田：选择至多等量角色；确认前不消耗。",
+            ShiDaStage.Recipients => r.Paid ? $"屯田：选择至多{r.Amount}名角色各摸一张牌。" : "屯田：选择至多等量角色；确认前不消耗。",
             ShiDaStage.Rewards => "凿险：从弃牌堆获得对应牌。",
             ShiDaStage.Cost => "急袭：弃置当前回合角色的一张牌。",
             _ => "急袭：选择本回合成为过你牌目标的其他角色。"
@@ -149,14 +154,20 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
     internal void AnswerShiDa(PromptChoice selected)
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ShiDengAi: { } r } f || !ValidShiDa(f) || _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat != f.OwnerSeat || !ShiDaChoices(f).Any(c => CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([c], [selected])))
-            throw new InvalidOperationException("Shi Deng Ai requires the exact current chooser, original cost slot and unpaid selection.");
+            throw new InvalidOperationException("Shi Deng Ai requires the exact current chooser and original selection.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Step = ResolutionFrameStep.ResolvingEffect });
         var branch = selected.Parameters["branch"];
         if (branch == "amount")
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r with { Amount = int.Parse(selected.Parameters["number"], CultureInfo.InvariantCulture), Stage = ShiDaStage.Recipients } });
-            PublishShiDa(f);
+            var amount = int.Parse(selected.Parameters["number"], CultureInfo.InvariantCulture);
+            if (f.SkillId == ShiDengAiComposition.PeakTuntian)
+                SpendShiDaCharge(f, r with { Amount = amount });
+            else
+            {
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r with { Amount = amount, Stage = ShiDaStage.Recipients } });
+                PublishShiDa(f);
+            }
             return;
         }
 
@@ -170,26 +181,16 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
 
         if (branch == "spend")
         {
-            if (r.Paid || r.Amount < 0 || r.Amount > ShiDaCharge(f.OwnerSeat).Current || r.Targets.Count > r.Amount)
-                throw new InvalidOperationException("Tuntian cannot spend missing or already paid charge.");
-            var zaoxian = _coreNationalSkillsOperations.EnabledRuntimeSkillGrants(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Where(grant => grant.SkillId == ShiDaZaoxian).OrderBy(grant => grant.SkillInstanceId, StringComparer.Ordinal).FirstOrDefault();
-            var source = zaoxian is null ? null : new CardConversionSource(ShiDaZaoxian, "charge-thresholds", f.OwnerSeat, zaoxian.SkillInstanceId);
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r with { Paid = true, Zaoxian = source, Stage = ShiDaStage.Rewards } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaSpentEvent(f.Id, r.Source, r.Amount, r.Targets.Count, source));
-            foreach (var pair in r.Targets.Select((seat, index) => (seat, index)))
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaRecipientEvent(f.Id, pair.index, pair.seat));
-            ChangeShiDaCharge(f, -r.Amount, 0);
-            ContinueShiDa(f.Id);
+            if (f.SkillId == ShiDengAiComposition.PeakTuntian)
+                FinishPeakTuntianSelection(f, r);
+            else
+                SpendShiDaCharge(f, r);
             return;
         }
 
         if (branch == "reward")
         {
-            var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(selected.Cards.Single());
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r with { Stage = ShiDaStage.RewardChildren, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, CardId = card.Id, CardFrom = CardLocation.DiscardPile }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaThresholdObtainedEvent(f.Id, r.Zaoxian!, 3 + 2 * r.RewardCursor, card.Kind, card.Id));
-            _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.DiscardPile, CardLocation.Hand(f.OwnerSeat), new(ShiDaRewardReason), move => SealShiDaMove(f.Id, move));
-            ContinueShiDa(f.Id);
+            ObtainShiDaReward(f, _coreAdvancedLifecycleOperations.GetAdvancedCard(selected.Cards.Single()));
             return;
         }
 
@@ -218,6 +219,62 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         throw new InvalidOperationException("Unknown Shi Deng Ai choice.");
     }
 
+    private void SpendShiDaCharge(ProgramSkillFrame frame, ShiDaReceipt receipt)
+    {
+        var peak = frame.SkillId == ShiDengAiComposition.PeakTuntian;
+        if (receipt.Paid || receipt.Amount < (peak ? 1 : 0) || receipt.Amount > ShiDaCharge(frame.OwnerSeat).Current || receipt.Targets.Count > receipt.Amount)
+            throw new InvalidOperationException("Tuntian cannot spend missing or already paid charge.");
+        var zaoxian = _coreNationalSkillsOperations.EnabledRuntimeSkillGrants(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat])
+            .Where(grant => peak ? grant.SkillId == PeakShiDaZaoxian : grant.SkillId is ShiDaZaoxian or OverseasShiDaZaoxian)
+            .OrderByDescending(grant => grant.SkillId == OverseasShiDaZaoxian)
+            .ThenBy(grant => grant.SkillInstanceId, StringComparer.Ordinal)
+            .FirstOrDefault();
+        var source = zaoxian is null ? null : new CardConversionSource(zaoxian.SkillId, ShiDaRewardBinding, frame.OwnerSeat, zaoxian.SkillInstanceId);
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { ShiDengAi = receipt with { Paid = true, Zaoxian = source, Stage = ShiDaStage.Rewards } });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaSpentEvent(frame.Id, receipt.Source, receipt.Amount, receipt.Targets.Count, source));
+        RecordShiDaRecipients(frame.Id, receipt.Targets);
+        ChangeShiDaCharge(frame, -receipt.Amount, 0);
+        ContinueShiDa(frame.Id);
+    }
+
+    private void RecordShiDaRecipients(long frameId, IReadOnlyList<int> targets)
+    {
+        for (var index = 0; index < targets.Count; index++)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaRecipientEvent(frameId, index, targets[index]));
+    }
+
+    private static int? ShiDaRewardThreshold(ShiDaReceipt receipt) => (receipt.Zaoxian?.SkillId, receipt.RewardCursor) switch
+    {
+        (ShiDaZaoxian or PeakShiDaZaoxian, 0) => 3,
+        (OverseasShiDaZaoxian, 0) => 2,
+        (ShiDaZaoxian or OverseasShiDaZaoxian or PeakShiDaZaoxian, 1) => 5,
+        (ShiDaZaoxian or OverseasShiDaZaoxian or PeakShiDaZaoxian, 2) => 7,
+        _ => null
+    };
+
+    private IEnumerable<Card> ShiDaRewardCards(ShiDaReceipt receipt)
+    {
+        if (ShiDaRewardThreshold(receipt) is not int threshold || receipt.Amount < threshold)
+            return [];
+        var kind = ShiDaRewardKind(receipt.RewardCursor);
+        return _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).Where(card => card.Kind == kind);
+    }
+
+    private void ObtainShiDaReward(ProgramSkillFrame frame, Card card)
+    {
+        var receipt = frame.ShiDengAi!;
+        var threshold = ShiDaRewardThreshold(receipt) ?? throw new InvalidOperationException("Zaoxian requires an eligible reward threshold.");
+        var sequence = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+        {
+            ShiDengAi = receipt with { Stage = ShiDaStage.RewardChildren, Before = sequence, After = sequence, CardId = card.Id, CardFrom = CardLocation.DiscardPile },
+            PendingMovementContinuation = new(frame.OwnerSeat, 0, null)
+        });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaThresholdObtainedEvent(frame.Id, receipt.Zaoxian!, threshold, card.Kind, card.Id));
+        _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.DiscardPile, CardLocation.Hand(frame.OwnerSeat), new(ShiDaRewardReason), move => SealShiDaMove(frame.Id, move));
+        ContinueShiDa(frame.Id);
+    }
+
     internal static CardKind ShiDaRewardKind(int index) => index switch
     {
         0 => CardKind.DrawTwo,
@@ -238,6 +295,8 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = null });
             if (r.Stage == ShiDaStage.DrawChildren)
             {
+                if (TryContinuePeakShiDaDraw(f))
+                    return;
                 ChangeShiDaCharge(f, 0, 1);
                 FinishShiDa(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
                 return;
@@ -254,7 +313,7 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
                 ShiDaStage.RewardChildren => r with
                 {
                     Stage = ShiDaStage.Rewards,
-                    RewardCursor = r.RewardCursor + 1
+                    RewardCursor = r.Zaoxian?.SkillId == PeakShiDaZaoxian ? r.RewardCursor : r.RewardCursor + 1
                 },
                 ShiDaStage.HeartChildren => r with
                 {
@@ -273,25 +332,47 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
 
         if (r.Stage == ShiDaStage.Drawing)
         {
-            _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, f.OwnerSeat, 1, new("skill.mobile-shi-deng-ai.tuntian.full"));
+            BeginShiDaDraw(f);
             return;
         }
 
         if (r.Stage == ShiDaStage.Rewards)
         {
-            while (r.RewardCursor < 3 && (r.Zaoxian is null || r.Amount < 3 + 2 * r.RewardCursor || !_cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).Any(c => c.Kind == ShiDaRewardKind(r.RewardCursor))))
-                r = r with
-                {
-                    RewardCursor = r.RewardCursor + 1
-                };
-            if (r.RewardCursor < 3)
+            if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
             {
-                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r });
-                PublishShiDa(f);
+                FinishShiDa(f);
                 return;
             }
 
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r = r with { Stage = ShiDaStage.Hearts } });
+            if (r.Zaoxian?.SkillId == PeakShiDaZaoxian && r.RewardCursor == 0 && r.Amount >= 3)
+            {
+                ResolvePeakZaoxian(f, r);
+                return;
+            }
+
+            while (r.RewardCursor < 3)
+            {
+                if (ShiDaRewardCards(r).FirstOrDefault() is { } card)
+                {
+                    _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r });
+                    if (r.Zaoxian?.SkillId == OverseasShiDaZaoxian)
+                        ObtainShiDaReward(f, card);
+                    else
+                        PublishShiDa(f);
+                    return;
+                }
+
+                r = r with { RewardCursor = r.RewardCursor + 1 };
+            }
+
+            var stage = f.SkillId == ShiDengAiComposition.PeakTuntian ? ShiDaStage.Recipients : ShiDaStage.Hearts;
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r = r with { Stage = stage } });
+        }
+
+        if (r.Stage == ShiDaStage.RecipientDraws)
+        {
+            ContinuePeakTuntianRecipients(f, r);
+            return;
         }
 
         if (r.Stage == ShiDaStage.Hearts)
@@ -333,11 +414,19 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaCardMovedEvent(id, r.Stage, r.Cursor, move.CardId, move.From, move.To, move.Sequence));
     }
 
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiDengAiFull)]
+    private void BeginShiDaDraw(ProgramSkillFrame frame)
+    {
+        var recipient = ShiDaDrawRecipient(frame) ?? throw new InvalidOperationException("Tuntian requires its original native draw recipient.");
+        var reason = frame.ShiDengAi!.Op == SkillProgramEffectOp.ResolveMobileShiDengAiFull
+            ? "skill.mobile-shi-deng-ai.tuntian.full" : "skill.card-peak-doudizhu-shi-deng-ai.tuntian.draw";
+        _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, recipient, 1, new(reason));
+    }
+
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiDengAiFull, SkillProgramEffectOp.ResolveMobileShiDengAiTuntian)]
     internal void ReturnShiDaDraw(ProgramSkillFrame f, NativeDrawOutcome outcome)
     {
-        if (f.ShiDengAi is not { Stage: ShiDaStage.Drawing, Draw: null } r || outcome.RecipientSeat != f.OwnerSeat || outcome.RequestedCount != 1)
-            throw new InvalidOperationException("Tuntian lost its original full-charge native draw.");
+        if (f.ShiDengAi is not { } r || outcome.RecipientSeat != ShiDaDrawRecipient(f) || outcome.RequestedCount != 1)
+            throw new InvalidOperationException("Tuntian lost its original native draw.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiDengAi = r with { Stage = ShiDaStage.DrawChildren, Draw = outcome, Before = outcome.SequenceBefore, After = outcome.SequenceAfter }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiDaDrawPaidEvent(f.Id, outcome.AttemptFrameId, outcome.ActualDrawIds.Count, outcome.SequenceBefore, outcome.SequenceAfter));
         ContinueShiDa(f.Id);
@@ -376,12 +465,12 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiDengAiPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId is not (ShiDaTuntian or ShiDaJixi))
+        if (!ShiDengAiComposition.IsTuntian(skillId) && skillId != ShiDaJixi)
             return[];
         var charge = ShiDaCharge(owner.Seat);
         return _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId).SelectMany(i =>
         {
-            if (skillId == ShiDaTuntian)
+            if (ShiDengAiComposition.IsTuntian(skillId))
                 return new[] { new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "charge", ProgramPublicRuleStateKind.GameActivationProgress, charge.Current), new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "capacity", ProgramPublicRuleStateKind.GameActivationProgress, charge.Capacity) };
             var program = _contentRegistryOperations._contentRegistry.GetSkill(skillId).Program!;
             var trigger = program.Triggers.Single(t => t.Id == "ending-jixi");

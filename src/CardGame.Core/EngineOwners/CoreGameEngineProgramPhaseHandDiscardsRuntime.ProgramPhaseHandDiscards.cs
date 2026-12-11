@@ -39,7 +39,7 @@ namespace CardGame.Core.EngineOwners
         internal bool CanRestore(ProgramTriggerLegalityContext context) =>
             context.WindowContext is { Window: SkillProgramTriggerWindow.DiscardPhaseEnded, SourceSeat: { } source } &&
             CurrentDiscardPhase(source) is { } phase &&
-            phases.CurrentPhaseDiscards(phase).Any(entry => entry.OriginalFrom == CardLocation.Hand(source));
+            phases.CurrentPhaseDiscards(phase).Any(entry => entry.IsHandDiscardedBy(source));
 
         internal SkillProgramStepOutcome RestoreProgramPhaseHandDiscards(ProgramSkillFrame frame,
             ProgramParticipantReference chooser, ProgramParticipantReference phaseOwner)
@@ -50,7 +50,7 @@ namespace CardGame.Core.EngineOwners
                 return SkillProgramStepOutcome.Continue;
 
             var selection = new PhaseHandDiscardSelection(chooserSeat, phase, phases.CurrentPhaseDiscards(phase));
-            if (!selection.Entries.Any(e => e.OriginalFrom == CardLocation.Hand(phaseOwnerSeat)))
+            if (!selection.Entries.Any(e => e.IsHandDiscardedBy(phaseOwnerSeat)))
                 return SkillProgramStepOutcome.Continue;
             frames.ReplaceTop(frame = frame with { PhaseHandDiscard = selection });
             Publish(frame, selection);
@@ -73,7 +73,7 @@ namespace CardGame.Core.EngineOwners
                 new($"{prefix}.{suffix}"), label, id is { } cardId ? [cardId] : [], [],
                 new Dictionary<string, string> { ["program-action"] = action });
             PromptChoice[] choices = returning
-                ? [.. selection.Entries.Where(e => e.OriginalFrom == CardLocation.Hand(actor.Seat)).OrderBy(e => e.CardId)
+                ? [.. selection.Entries.Where(e => e.IsHandDiscardedBy(actor.Seat)).OrderBy(e => e.CardId)
                     .Select(e => Choice($"card-{e.CardId}", Return, $"将【{cards.GetAdvancedCard(e.CardId).DisplayName}】交还给 {actor.Name}", e.CardId)),
                     Choice("decline", Skip, "不交还")]
                 : [Choice("claim", Claim, "获得本阶段其余仍在弃牌堆的弃牌"), Choice("leave", Leave, "放弃获得")];
@@ -111,7 +111,7 @@ namespace CardGame.Core.EngineOwners
                 }
 
                 if (action != Return || choice.Cards is not [var cardId] ||
-                    !selection.Entries.Any(e => e.CardId == cardId && e.OriginalFrom == CardLocation.Hand(selection.Phase.ActorSeat) && phases.StillAvailable(e)))
+                    !selection.Entries.Any(e => e.CardId == cardId && e.IsHandDiscardedBy(selection.Phase.ActorSeat) && phases.StillAvailable(e)))
                     throw new InvalidOperationException("The selected hand discard is no longer available to return.");
 
                 var recipient = CardLocation.Hand(selection.Phase.ActorSeat);

@@ -9,6 +9,8 @@ internal sealed partial class ProgramPaidCardRuntime
             ProgramParticipantRef.Owner => frame.OwnerSeat,
             ProgramParticipantRef.Actor when frame.WindowContext?.CardUse is { } context => context.ActorSeat,
             ProgramParticipantRef.CardProvider => _facts.ProviderSeat(frame),
+            ProgramParticipantRef.TurnOwner => DamageTurnOwner(frame) ??
+                throw new InvalidOperationException("The pending card selection lost its actual turn owner."),
             ProgramParticipantRef.EventTarget when frame.WindowContext?.TargetSeat is { } seat => seat,
             ProgramParticipantRef.EventSource when frame.WindowContext?.SourceSeat is { } seat => seat,
             ProgramParticipantRef.SelectedTarget when frame.SelectedTargetSeats is [var seat] => seat,
@@ -20,6 +22,16 @@ internal sealed partial class ProgramPaidCardRuntime
                 .Single(item => item.Name == reference.ResultBind).OpponentSeat,
             _ => throw new InvalidOperationException("The requested program participant is unavailable.")
         };
+    }
+
+    private int? DamageTurnOwner(ProgramSkillFrame frame)
+    {
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, DamageFrameId: { } damageId } context ||
+            _frames.ParentOf(frame.Id) is not DamageTriggerWindowFrame parent || parent.Id != context.ParentFrameId ||
+            parent.ParentFrameId != damageId || parent.TriggerWindow != context.Window)
+            throw new InvalidOperationException("The turn owner requires its original after-damage window.");
+        return _turn.TurnNumber > 0 && _turn.TurnOwnerTurn == _turn.TurnNumber && _facts.IsValidSeat(_turn.TurnOwnerSeat)
+            ? _turn.TurnOwnerSeat : null;
     }
 
     internal SkillProgramStepOutcome SelectAndMoveProgramOwnedCard(
@@ -42,10 +54,15 @@ internal sealed partial class ProgramPaidCardRuntime
         IReadOnlyList<Suit>? suits = null)
     {
         var active = _frames.ActiveProgram(frame.Id);
-        var chooserSeat = ResolveProgramParticipant(active, chooser);
-        var cardOwnerSeat = ResolveProgramParticipant(active, cardOwner);
+        var turnOwner = chooser.Kind == ProgramParticipantRef.TurnOwner ? DamageTurnOwner(active) : null;
+        if (chooser.Kind == ProgramParticipantRef.TurnOwner && (turnOwner is not { } actual || !_facts.IsAlive(actual)))
+            return SkillProgramStepOutcome.Continue;
+        var chooserSeat = turnOwner ?? ResolveProgramParticipant(active, chooser);
+        var cardOwnerSeat = turnOwner ?? ResolveProgramParticipant(active, cardOwner);
         var destinationSeat = destinationRef is null ? (int?)null : ResolveProgramParticipant(active, destinationRef);
         var requestEffect = _facts.OwnedSelectionEffect(active);
+        if (requestEffect.TargetRequiresMovableCard == true && !_facts.IsAlive(cardOwnerSeat))
+            return SkillProgramStepOutcome.Continue;
         if (destination == SkillProgramCardDestination.SelectedTargetHand &&
             (destinationSeat is not { } seat || !_facts.IsAlive(seat) ||
              seat == cardOwnerSeat && !allowSameOwnerHandReturn))
@@ -62,17 +79,22 @@ internal sealed partial class ProgramPaidCardRuntime
             (destination != SkillProgramCardDestination.SelectedTargetCorrespondingZone ||
              destinationSeat is not { } recipient || !_facts.IsAlive(recipient)))
             throw new InvalidOperationException("A no-replace corresponding-zone transfer requires a living selected target.");
-        var choices = BuildOwnedCardPaymentChoices(active.Id, chooserSeat, cardOwnerSeat, zones, destination == SkillProgramCardDestination.DiscardPile ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer,
-            cardCategories, cardKinds, suits,
-            destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone
-                ? (zone, card) => destinationSeat is { } seat &&
-                    CanMoveProgramCardToCorrespondingZone(card, zone, seat)
-                : null,
-            destination, destinationSeat, prohibitReplacingEquipment,
-            correspondingZoneSeat: prohibitReplacingEquipment && zones.Contains(CardZoneKind.Equipment)
-                ? destinationSeat : null);
+        var choices = BuildOwnedCardPaymentChoices(active.Id, chooserSeat, cardOwnerSeat, zones, OwnedMoveIntent(destination),
+            cardCategories, cardKinds, suits, destination: destination, destinationSeat: destinationSeat,
+            prohibitReplacingEquipment: prohibitReplacingEquipment);
         return BeginOwnedCardRequest(active, requestEffect, chooserSeat, cardOwnerSeat, choices, skipIfNoCards);
     }
+
+    internal bool CanSelectMovableActivationTargetCard(int actorSeat, SkillProgramEffect effect, int targetSeat) =>
+        effect is { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, TargetRequiresMovableCard: true, Destination: { } destination } &&
+        destination is SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.OwnerHand &&
+        actorSeat != targetSeat && _facts.IsValidSeat(actorSeat) && _facts.IsValidSeat(targetSeat) &&
+        _facts.IsAlive(actorSeat) && _facts.IsAlive(targetSeat) &&
+        MovableOwnedCardCandidates(actorSeat, targetSeat, effect.Zones, OwnedMoveIntent(destination),
+            effect.CardCategories, effect.CardKinds, effect.Suits).Any();
+
+    private static OwnedCardMoveIntent OwnedMoveIntent(SkillProgramCardDestination destination) =>
+        destination == SkillProgramCardDestination.DiscardPile ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer;
 
     internal bool HasOwnedProgramCardCategory(int ownerSeat,
         IReadOnlyList<CardZoneKind> zones, IReadOnlyList<SkillProgramCardCategory> categories,
@@ -88,15 +110,14 @@ internal sealed partial class ProgramPaidCardRuntime
         Func<CardZoneKind, Card, bool>? canSelect = null,
         SkillProgramCardDestination destination = SkillProgramCardDestination.DiscardPile,
         int? destinationSeat = null,
-        bool prohibitReplacingEquipment = false, int? correspondingZoneSeat = null)
+        bool prohibitReplacingEquipment = false)
     {
         var frame = _frames.ActiveProgram(frameId);
         var result = new List<PromptChoice>();
         var targetPayment = TargetPaymentFor(frame);
         foreach (var (card, zone, slot) in OwnedCardPaymentCandidates(frame.OwnerSeat, frame.SkillId,
             frame.SkillInstanceId, chooserSeat, cardOwnerSeat, zones, intent, cardCategories, cardKinds,
-            suits, canSelect, destination, destinationSeat, prohibitReplacingEquipment,
-            correspondingZoneSeat, targetPayment))
+            suits, canSelect, destination, destinationSeat, prohibitReplacingEquipment, targetPayment))
         {
             var hidden = zone == CardZoneKind.Hand && chooserSeat != cardOwnerSeat;
             var parameters = new Dictionary<string, string>
@@ -119,11 +140,38 @@ internal sealed partial class ProgramPaidCardRuntime
         int programOwnerSeat, string skillId, string skillInstanceId, int chooserSeat, int cardOwnerSeat,
         IReadOnlyList<CardZoneKind> zones, OwnedCardMoveIntent intent,
         IReadOnlyList<SkillProgramCardCategory>? cardCategories = null,
-        IReadOnlyList<CardKind>? cardKinds = null, IReadOnlyList<Suit>? suits = null,
+        IReadOnlyList<CardKind>? cardKinds = null,
+        IReadOnlyList<Suit>? suits = null,
         Func<CardZoneKind, Card, bool>? canSelect = null,
         SkillProgramCardDestination destination = SkillProgramCardDestination.DiscardPile,
-        int? destinationSeat = null, bool prohibitReplacingEquipment = false,
-        int? correspondingZoneSeat = null, TargetPayment? targetPayment = null)
+        int? destinationSeat = null, bool prohibitReplacingEquipment = false, TargetPayment? targetPayment = null)
+    {
+        foreach (var (card, zone, slot) in MovableOwnedCardCandidates(
+            chooserSeat, cardOwnerSeat, zones, intent, cardCategories, cardKinds, suits))
+        {
+            var source = new CardLocation(zone, cardOwnerSeat);
+            if (targetPayment is { } pair && !AllowsTargetPayment(programOwnerSeat, pair, source, card))
+                continue;
+            if (canSelect is not null && !canSelect(zone, card))
+                continue;
+            if (destination == SkillProgramCardDestination.SelectedTargetEquipment &&
+                (destinationSeat is not { } recipient || !CanEnterEquipmentSlot(recipient, card)))
+                continue;
+            if (destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone &&
+                (destinationSeat is not { } correspondingSeat ||
+                 !CanPayIntoCorrespondingZone(card, source, correspondingSeat, prohibitReplacingEquipment, skillId)))
+                continue;
+            if (zone == CardZoneKind.Equipment && cardOwnerSeat == programOwnerSeat &&
+                _facts.IsActiveSourceEquipment(cardOwnerSeat, skillId, skillInstanceId, card))
+                continue;
+            yield return (card, zone, slot);
+        }
+    }
+
+    private IEnumerable<(Card Card, CardZoneKind Zone, int Slot)> MovableOwnedCardCandidates(
+        int chooserSeat, int cardOwnerSeat, IReadOnlyList<CardZoneKind> zones, OwnedCardMoveIntent intent,
+        IReadOnlyList<SkillProgramCardCategory>? cardCategories, IReadOnlyList<CardKind>? cardKinds,
+        IReadOnlyList<Suit>? suits)
     {
         foreach (var zone in zones)
         {
@@ -139,24 +187,11 @@ internal sealed partial class ProgramPaidCardRuntime
                 var card = cards[slot];
                 var source = new CardLocation(zone, cardOwnerSeat);
                 if (_facts.ForeignDiscardPrevented(chooserSeat, card, source, intent)) continue;
-                if (targetPayment is { } pair && !AllowsTargetPayment(programOwnerSeat, pair, source, card)) continue;
                 if (cardCategories is { Count: > 0 } && !MatchesProgramCardCategory(card.Kind, cardCategories))
                     continue;
                 if (cardKinds is { Count: > 0 } && !ProgramCardKindMatch.Contains(cardKinds, card.Kind))
                     continue;
                 if (suits is { Count: > 0 } && !suits.Contains(card.Suit))
-                    continue;
-                if (canSelect is not null && !canSelect(zone, card))
-                    continue;
-                if (destination == SkillProgramCardDestination.SelectedTargetEquipment &&
-                    (destinationSeat is not { } recipient || !CanEnterEquipmentSlot(recipient, card)))
-                    continue;
-                if (zone == CardZoneKind.Equipment && cardOwnerSeat == programOwnerSeat &&
-                    _facts.IsActiveSourceEquipment(cardOwnerSeat, skillId, skillInstanceId, card))
-                    continue;
-                if (prohibitReplacingEquipment && correspondingZoneSeat is { } recipientSeat &&
-                    EquipmentCatalog.IsEquipment(card.Kind) && _facts.Equipment(recipientSeat).Any(item =>
-                        _facts.FieldEquipmentSlot(item) == _facts.FieldEquipmentSlot(card)))
                     continue;
                 yield return (card, zone, slot);
             }
@@ -231,8 +266,9 @@ internal sealed partial class ProgramPaidCardRuntime
         }
         var destinationSeat = effect.Destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone
             ? ResolveProgramParticipant(frame, effect.TargetReference!) : (int?)null;
+        var source = new CardLocation(zone, ownerSeat);
         if (destinationSeat is { } correspondingSeat &&
-            !CanMoveProgramCardToCorrespondingZone(card, zone, correspondingSeat))
+            !CanPayIntoCorrespondingZone(card, source, correspondingSeat, effect.ProhibitReplacingEquipment, frame.SkillId))
         {
             _prompts.Clear();
             _operations.Cancel(frame, "对应区域已无法接收所选牌，技能剩余结算已取消。");
@@ -241,13 +277,6 @@ internal sealed partial class ProgramPaidCardRuntime
         if (!(zone == CardZoneKind.Hand && chooserSeat != ownerSeat) &&
             (selected.Cards.Count != 1 || selected.Cards[0] != card.Id))
             throw new InvalidOperationException("The visible payment card identity changed.");
-        var source = zone switch
-        {
-            CardZoneKind.Hand => CardLocation.Hand(ownerSeat),
-            CardZoneKind.Equipment => CardLocation.Equipment(ownerSeat),
-            CardZoneKind.Judgment => CardLocation.Judgment(ownerSeat),
-            _ => throw new InvalidOperationException()
-        };
         var destination = effect.Destination switch
         {
             SkillProgramCardDestination.OwnerHand => CardLocation.Hand(frame.OwnerSeat),
@@ -255,10 +284,13 @@ internal sealed partial class ProgramPaidCardRuntime
                 ResolveProgramParticipant(frame, effect.TargetReference!)),
             SkillProgramCardDestination.SelectedTargetEquipment => CardLocation.Equipment(
                 ResolveProgramParticipant(frame, effect.TargetReference!)),
+            SkillProgramCardDestination.SelectedTargetCorrespondingZone when effect.ProhibitReplacingEquipment &&
+                zone is CardZoneKind.Hand or CardZoneKind.Equipment => CardLocation.Equipment(destinationSeat!.Value),
             SkillProgramCardDestination.SelectedTargetCorrespondingZone => ProgramCorrespondingZoneLocation(
                 card, zone, destinationSeat!.Value),
             SkillProgramCardDestination.DiscardPile => CardLocation.DiscardPile,
             SkillProgramCardDestination.DrawPileTop => CardLocation.DrawPile,
+            SkillProgramCardDestination.OwnerPersistentZone => new CardLocation(effect.DestinationZone!.Value, frame.OwnerSeat),
             _ => throw new InvalidOperationException("Unsupported selected-card destination.")
         };
         if (destination.OwnerSeat is { } recipientSeat && !_facts.IsAlive(recipientSeat))
@@ -304,7 +336,7 @@ internal sealed partial class ProgramPaidCardRuntime
         if (effect.CoverageResultBind is not null && zone != CardZoneKind.Equipment)
             throw new InvalidOperationException("Attack-range coverage requires a public equipment movement.");
         if (effect.Destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone &&
-            destination.Zone == CardZoneKind.Equipment)
+            destination.Zone == CardZoneKind.Equipment && !effect.ProhibitReplacingEquipment)
         {
             var recipient = destination.OwnerSeat!.Value;
             var replacedSlot = _facts.FieldEquipmentSlot(card);
@@ -312,12 +344,6 @@ internal sealed partial class ProgramPaidCardRuntime
                 .SingleOrDefault(item => _facts.FieldEquipmentSlot(item) == replacedSlot);
             if (replaced is not null && replaced.Id != card.Id)
             {
-                if (effect.ProhibitReplacingEquipment)
-                {
-                    _prompts.Clear();
-                    _operations.Cancel(frame, "目标装备栏已有牌，不能替换原有装备，技能结算已取消。");
-                    return;
-                }
                 _operations.Move(replaced, CardLocation.Equipment(recipient), CardLocation.DiscardPile,
                     CardMoveReasons.EquipmentReplace);
             }
@@ -335,7 +361,7 @@ internal sealed partial class ProgramPaidCardRuntime
                     ownerSeat, beforeCoverage, effect.CoverageResultBind)
             });
         }
-        var reason = new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}");
+        var reason = SelectedOwnedCardMoveReason(frame.SkillId);
         var discardInvocation = destination == CardLocation.DiscardPile
             ? _logicalDiscards.Capture(frame.OwnerSeat, chooserSeat, [card.Id], reason, frame.Id) : null;
         if (effect.RevealBeforeMove)
@@ -350,8 +376,13 @@ internal sealed partial class ProgramPaidCardRuntime
         }
         if (TryCompleteRetainedSelectedCard(frame, effect, card, source, destination, reason,
             ownerSeat, beforeCoverage, frozenMovedSuit)) return;
-        var disclosure = effect.RevealBeforeMove || destination.Zone is CardZoneKind.DiscardPile or CardZoneKind.Equipment or CardZoneKind.Judgment
-            ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.FaceDown;
+        var disclosure = (source.Zone, destination.Zone) switch
+        {
+            (CardZoneKind.Equipment, CardZoneKind.Equipment) => _facts.FieldEquipmentTransferDisclosure(card),
+            (_, CardZoneKind.DiscardPile or CardZoneKind.Equipment or CardZoneKind.Judgment or
+                CardZoneKind.Authority or CardZoneKind.BuquWound or CardZoneKind.Chunlao) => CardMovementDisclosure.FaceUp,
+            _ => CardMovementDisclosure.FaceDown
+        };
         if (ProgramCardGiving.Giver(frame, effect.GiveBy, [source]) is { } giver)
             _operations.Give(frame, giver, card, source, destination, reason, effect.Destination == SkillProgramCardDestination.SelectedTargetHand, disclosure, recordMovement);
         else if (effect.Destination == SkillProgramCardDestination.SelectedTargetHand)
@@ -388,6 +419,15 @@ internal sealed partial class ProgramPaidCardRuntime
                 _facts.CountLivingInAttackRange(ownerSeat));
         _frames.AdvanceProgram(frame.Id);
     }
+
+    internal static CardMoveReason SelectedOwnedCardMoveReason(string skillId) =>
+        new($"skill-program.{skillId}.{SkillProgramEffectOp.SelectAndMoveOwnedCard}");
+
+    private bool CanPayIntoCorrespondingZone(Card card, CardLocation source, int recipient,
+        bool prohibitReplacingEquipment, string skillId) =>
+        prohibitReplacingEquipment && source.Zone is CardZoneKind.Hand or CardZoneKind.Equipment
+            ? _facts.CanTransferOwnedEquipmentToFreeSlot(card, source, recipient, SelectedOwnedCardMoveReason(skillId))
+            : CanMoveProgramCardToCorrespondingZone(card, source.Zone, recipient);
 
     internal bool CanMoveProgramCardToCorrespondingZone(Card card, CardZoneKind sourceZone,
         int destinationSeat)

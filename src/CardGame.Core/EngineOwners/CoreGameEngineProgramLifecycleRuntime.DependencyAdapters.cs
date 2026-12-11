@@ -44,6 +44,8 @@ internal sealed class CoreProgramLifecycleCorePublicDamagePredictionAdapter(Func
     public PlayerSkillContext CreateAiSkillContext(CharacterState player, int viewerSeat, GameSnapshot? snapshot = default) => this._targetFactory().CreateAiSkillContext(player, viewerSeat, snapshot);
     public Func<int, int, int>? CreatePublicSourceOccurrenceDamageBonus(int viewerSeat) => this._targetFactory().CreatePublicSourceOccurrenceDamageBonus(viewerSeat);
     public PublicDamagePrediction PredictPublicActionDamage(int viewerSeat, LegalAction action, int targetSeat) => this._targetFactory().PredictPublicActionDamage(viewerSeat, action, targetSeat);
+    public PublicDamagePrediction PredictPublicIncomingDamage(GameEngine.IDamageAttempt attack, int viewerSeat, int damageAmount) =>
+        _targetFactory().PredictPublicIncomingDamage(attack, viewerSeat, damageAmount: damageAmount);
 }
 
 [Core.ProgramCapability(typeof(ProgramTriggerRuntime))]

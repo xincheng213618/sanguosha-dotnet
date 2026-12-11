@@ -119,11 +119,15 @@ internal sealed partial class CoreAlternativePhaseCostProgramsRuntime
     {
         var plan = ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!);
         var paidSubstitution = plan.Instructions.Any(effect => effect.Op == SkillProgramEffectOp.PayOwnedCardOrMarker);
-        // A choice made after a public reveal can skip the current Draw without
-        // a separate card/marker cost. It still owes the original lifecycle
-        // parent an actual substitution receipt; a future-phase flag is too late.
-        var currentDraw = frame.WindowContext?.Window == SkillProgramTriggerWindow.DrawPhaseStarting && phases.SequenceEqual([SkillProgramTurnPhase.Draw]);
-        if (!paidSubstitution && !currentDraw)
+        // An accepted skip of an opening phase closes its original lifecycle
+        // window even when the skill did not pay a separate card or marker.
+        var currentPhase = frame.WindowContext?.Window switch
+        {
+            SkillProgramTriggerWindow.DrawPhaseStarting => phases.SequenceEqual([SkillProgramTurnPhase.Draw]),
+            SkillProgramTriggerWindow.DiscardPhaseStarting => phases.SequenceEqual([SkillProgramTurnPhase.Discard]),
+            _ => false
+        };
+        if (!paidSubstitution && !currentPhase)
             return;
         if (frame.WindowContext is not { } context || _resolutionStackOperations._resolutionStack.Count < 2 || _resolutionStackOperations._resolutionStack[^2] is not ProgramLifecycleTriggerWindowFrame parent || parent.Id != context.ParentFrameId || parent.Window != context.Window || phases.Count != 1)
             throw new InvalidOperationException("An actual phase skip lost its starting parent.");
@@ -144,7 +148,16 @@ internal sealed partial class CoreAlternativePhaseCostProgramsRuntime
             _coreActualTurnsOperations.BeginDelayedJudgmentOrTurnStart(current);
     }
 
-    internal bool IsConfirmedActualStartingSubstitution(ProgramSkillWindowContext context) => _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Any(frame => frame.Id == context.ParentFrameId && frame.Window == context.Window && frame.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && frame.ActualPhaseSubstitution is { } receipt && receipt.ParentFrameId == frame.Id && receipt.OwnerSeat == frame.OwnerSeat && receipt.ActualTurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && (frame.Window == SkillProgramTriggerWindow.JudgmentPhaseStarting && receipt.SkippedPhase == SkillProgramTurnPhase.Judgment || frame.Window == SkillProgramTriggerWindow.DrawPhaseStarting && receipt.SkippedPhase == SkillProgramTurnPhase.Draw));
+    internal bool IsConfirmedActualStartingSubstitution(ProgramSkillWindowContext context) =>
+        _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Any(frame =>
+            frame.Id == context.ParentFrameId && frame.Window == context.Window &&
+            frame.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat &&
+            frame.ActualPhaseSubstitution is { } receipt && receipt.ParentFrameId == frame.Id &&
+            receipt.OwnerSeat == frame.OwnerSeat && receipt.ActualTurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber &&
+            (frame.Window, receipt.SkippedPhase) is
+                (SkillProgramTriggerWindow.JudgmentPhaseStarting, SkillProgramTurnPhase.Judgment) or
+                (SkillProgramTriggerWindow.DrawPhaseStarting, SkillProgramTurnPhase.Draw) or
+                (SkillProgramTriggerWindow.DiscardPhaseStarting, SkillProgramTurnPhase.Discard));
     [ProgramAnswer("decline-owned-field-move")]
     internal void ResolveDeclinedOwnedFieldMove(PromptChoice choice)
     {

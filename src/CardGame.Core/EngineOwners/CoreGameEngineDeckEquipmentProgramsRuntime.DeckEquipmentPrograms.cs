@@ -57,13 +57,39 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
     }
 
     [NativeUseReturn(130)]
-    internal void ContinueProgramAfterRandomEquipmentUse()
+    internal void ContinueProgramAfterRandomEquipmentUse(CardUseFrame use)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame frame || frame.PendingMovementContinuation is null)
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame { PendingMovementContinuation: { } pending } frame ||
+            !RandomEquipmentUseMatches(frame, use))
             return;
-        var plan = ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!);
-        if (frame.InstructionIndex == 0 || plan.Instructions[frame.InstructionIndex - 1].Op != SkillProgramEffectOp.UseRandomDeckEquipment)
-            return;
+
+        // Hand off the native child's committed batches before its first movement window opens.
+        var batches = new List<CardMovementBatchContext>();
+        for (var index = 0; index < _pendingMovementBatches.PendingBatchCount; index++)
+        {
+            var batch = _pendingMovementBatches.PendingBatchAt(index);
+            if (IsRandomEquipmentUseBatch(frame, use.Id, batch))
+                batches.Add(batch);
+        }
+
+        var equipment = CardLocation.Equipment(use.SourceSeat);
+        var replacement = batches.SingleOrDefault(batch => batch.Movements is [var move] &&
+            move.From == equipment && move.To != move.From && move.Reason == CardMoveReasons.EquipmentReplace);
+        var settled = batches.Where(batch =>
+            batch == replacement ||
+            batch.Movements is [var entry] && entry.CardId == use.CardId && entry.From == CardLocation.Processing &&
+                entry.To == equipment && entry.Reason == CardMoveReasons.EquipmentEnter ||
+            replacement is { Movements: [{ CardKind: CardKind.WoodenOx }] } && batch.ParentBatchId == replacement.Id &&
+                batch.Movements.All(move => move.From == CardLocation.WoodenOxGrain(use.SourceSeat) &&
+                    move.To == CardLocation.DiscardPile && move.Reason == CardMoveReasons.WoodenOxGrainDiscard)).ToArray();
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+        {
+            PendingMovementContinuation = pending with
+            {
+                RandomDeckEquipmentReturn = new(use.Id, Array.AsReadOnly(settled))
+            }
+        });
+
         if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
             _coreRuntimeOperations.ReturnRuntimeProgramMovement(frame.Id);
     }
@@ -99,43 +125,50 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
             return context.ParentFrameId == window.Id && context.CardUse?.ParentCardUseFrameId == window.ParentFrameId && _coreEquipmentContentOperations.EquipmentRules.IsEquipment(window.Action.EffectiveKind);
         if (ride is ProgramCardTriggerWindowFrame cardWindow && beneath is CardUseFrame use)
             return cardWindow.ParentFrameId == use.Id && cardWindow.Action.ActionId == use.Action?.ActionId && _coreEquipmentContentOperations.EquipmentRules.IsEquipment(use.CardKind);
-        if (ride is not CardUseFrame equipment || beneath is not ProgramSkillFrame parent || parent.PendingMovementContinuation is not { } pending || equipment.Action is not { } action)
-            return false;
-        var plan = ProgramInstructionResolver.Default.Resolve(parent, _contentRegistryOperations._contentRegistry.GetSkill(parent.SkillId).Program!);
-        if (parent.InstructionIndex == 0 || plan.Instructions[parent.InstructionIndex - 1] is not { Op: SkillProgramEffectOp.UseRandomDeckEquipment, ResultBind: { } bind } effect)
-            return false;
-        var target = effect.TargetReference?.Kind == ProgramParticipantRef.Owner ? parent.OwnerSeat : parent.SelectedTargetSeats.Count == 1 ? parent.SelectedTargetSeats[0] : -1;
-        if (target < 0 || pending.SubjectSeat != target || action.ActorSeat != target || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(action.EffectiveKind) || parent.CardSetBindings.SingleOrDefault(b => b.Name == bind)is not { CardIds: [var cardId] } || cardId != equipment.CardId)
-            return false;
-        return action.ConversionChain.Any(source => source.OwnerSeat == parent.OwnerSeat && source.SkillId == parent.SkillId && source.BindingId == CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(parent) && source.SkillInstanceId == parent.SkillInstanceId);
+        return ride is CardUseFrame equipment && beneath is ProgramSkillFrame parent &&
+            RandomEquipmentUseMatches(parent, equipment);
     }
 
-    internal bool ReturnedRandomEquipmentMovementMatches(ProgramSkillFrame parent, CardsMovedTriggerWindowFrame moved)
+    private bool RandomEquipmentUseMatches(ProgramSkillFrame parent, CardUseFrame equipment)
     {
-        var batch = moved.Batch;
-        if (parent.PendingMovementContinuation is not { BeforeCount: 0, CoverageResultBind: null } pending || parent.InstructionIndex < 1 || moved.Id != batch.Id || batch.ParentFrameId is not { } useId || useId <= parent.Id || _coreCardUseLifecycleOperations.LifecycleCardUse(useId)is not null || batch.AwaitingProgramFrameId != parent.Id || moved.ResumeProgramFrameId is { } resume && resume != parent.Id || RuntimeSkills.RuntimeRules_Core_CommonRules.HasAlternateProgramMovementReturn(moved) || batch.OriginOwnerSeat != parent.OwnerSeat || batch.OriginSkillId != parent.SkillId || batch.OriginSkillInstanceId != parent.SkillInstanceId || batch.TurnNumber != _coreActualTurnProgressTurnNumberAccess._turnNumber || batch.Movements.Count == 0 || batch.Movements.Any(m => !_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(m)))
+        if (parent.PendingMovementContinuation is not { BeforeCount: 0, CoverageResultBind: null, RandomDeckEquipmentReturn: null } pending ||
+            equipment.Id <= parent.Id || equipment.Action is not { Type: CardActionType.Use, PhysicalCards: [var cost] } action ||
+            !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(action.EffectiveKind))
             return false;
         var definition = _contentRegistryOperations._contentRegistry.GetSkill(parent.SkillId).Program!;
         if (definition.GameplayHash != parent.GameplayHash)
             return false;
         var plan = ProgramInstructionResolver.Default.Resolve(parent, definition);
-        if (plan.Instructions[parent.InstructionIndex - 1] is not { Op: SkillProgramEffectOp.UseRandomDeckEquipment, ResultBind: { } bind } effect || !_kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().EvaluateCondition(parent, effect.Condition, _coreNativeSkillContextQueriesOperations.CreateSkillContext(_coreMatchParticipantsPlayersAccess._players[parent.OwnerSeat])))
+        if (parent.InstructionIndex == 0 ||
+            plan.Instructions[parent.InstructionIndex - 1] is not { Op: SkillProgramEffectOp.UseRandomDeckEquipment, ResultBind: { } bind } effect)
             return false;
-        var target = effect.TargetReference?.Kind == ProgramParticipantRef.Owner ? parent.OwnerSeat : parent.SelectedTargetSeats is [var selected] ? selected : -1;
-        if (target < 0 || pending.SubjectSeat != target || parent.CardSetBindings.SingleOrDefault(b => b.Name == bind)is not { CardIds: [var cardId], SourceLocations: [var source] } || source != CardLocation.DrawPile)
+        var target = effect.TargetReference?.Kind == ProgramParticipantRef.Owner
+            ? parent.OwnerSeat
+            : parent.SelectedTargetSeats is [var selected] ? selected : -1;
+        if (target < 0 || pending.SubjectSeat != target || equipment.SourceSeat != target || action.ActorSeat != target ||
+            parent.CardSetBindings.SingleOrDefault(b => b.Name == bind) is not { CardIds: [var cardId], SourceLocations: [var source] } ||
+            source != CardLocation.DrawPile || cardId != equipment.CardId || cost.CardId != cardId || cost.From != source)
             return false;
-        var history = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().ToArray();
-        var declarations = history.OfType<CardUseDeclaredEvent>().Where(e => e.ResolutionId == useId).ToArray();
-        var completions = history.OfType<CardUseFinishedEvent>().Where(e => e.ResolutionId == useId).ToArray();
-        var equipmentChanges = history.OfType<EquipmentChangedEvent>().Where(e => e.ResolutionId == useId).ToArray();
-        if (declarations is not [var declared] || declared.CardId != cardId || declared.SourceSeat != target || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(declared.CardKind) || completions is not [var completed] || completed.CardId != cardId || completed.CardKind != declared.CardKind || equipmentChanges is not [var changed] || changed.PlayerSeat != target || changed.CardId != cardId || changed.CardKind != declared.CardKind)
-            return false;
-        var declarationIndex = Array.IndexOf(history, declared);
-        var completionIndex = Array.IndexOf(history, completed);
-        if (completionIndex <= declarationIndex || history.Skip(declarationIndex + 1).Take(completionIndex - declarationIndex - 1).OfType<CardMovedEvent>().Count(e => e.CardId == cardId && e.From == CardLocation.DrawPile && e.To == CardLocation.Processing && e.Reason == CardMoveReasons.EquipmentUse) != 1)
-            return false;
-        // The native use has left the stack; only its exact paid entry/replacement batch may return to this instruction.
-        return batch.Movements.All(m => m.CardId == cardId && m.From == CardLocation.Processing && m.To == CardLocation.Equipment(target) && m.Reason == CardMoveReasons.EquipmentEnter || m.CardId == changed.ReplacedCardId && m.From == CardLocation.Equipment(target) && m.Reason == CardMoveReasons.EquipmentReplace && (m.To == _coreEphemeralCardMaterialsOperations.NormalizeEphemeralCardDestination(_coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId), m.From, _coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId).IsGeneralWeapon ? CardLocation.OutsideGame : CardLocation.DiscardPile) || _coreProgramAtomicCardMovesOperations.IsRedirectedPaidDiscardMovement(m, m.From, CardMoveReasons.EquipmentReplace)) || changed.ReplacedCardId is { } replaced && _coreAdvancedLifecycleOperations.GetAdvancedCard(replaced).Kind == CardKind.WoodenOx && m.From == CardLocation.WoodenOxGrain(target) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard);
+        return action.ConversionChain.Contains(new CardConversionSource(parent.SkillId,
+            CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(parent), parent.OwnerSeat, parent.SkillInstanceId));
+    }
+
+    private static bool IsRandomEquipmentUseBatch(ProgramSkillFrame parent, long useId, CardMovementBatchContext batch) =>
+        batch.ParentFrameId == useId && batch.AwaitingProgramFrameId == parent.Id &&
+        batch.OriginOwnerSeat == parent.OwnerSeat && batch.OriginSkillId == parent.SkillId &&
+        batch.OriginSkillInstanceId == parent.SkillInstanceId;
+
+    internal bool ReturnedRandomEquipmentMovementMatches(ProgramSkillFrame parent, CardsMovedTriggerWindowFrame moved)
+    {
+        var batch = moved.Batch;
+        return parent.PendingMovementContinuation is { BeforeCount: 0, CoverageResultBind: null, RandomDeckEquipmentReturn: { } receipt } &&
+            moved.Id == batch.Id && (moved.ResumeProgramFrameId is null || moved.ResumeProgramFrameId == parent.Id) &&
+            !RuntimeSkills.RuntimeRules_Core_CommonRules.HasAlternateProgramMovementReturn(moved) &&
+            IsRandomEquipmentUseBatch(parent, receipt.UseFrameId, batch) &&
+            batch.TurnNumber == _coreActualTurnProgressTurnNumberAccess._turnNumber &&
+            receipt.Batches.Any(paid => paid.Id == batch.Id && paid.ParentBatchId == batch.ParentBatchId &&
+                paid.Movements.SequenceEqual(batch.Movements)) &&
+            batch.Movements.All(_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains);
     }
 
     internal void GrantProgramRandomSkillAndSuitShield(ProgramSkillFrame frame, int targetSeat, IReadOnlyList<string> skills, Suit suit)

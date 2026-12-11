@@ -9,7 +9,7 @@ internal sealed partial class CoreGameEngineAdjacentDiscardStorageRuntime
     {
         if (!TracksAdjacentDiscardStorage || from.OwnerSeat is not { } source || !_coreMatchParticipantsPlayersAccess._players[source].IsAlive || from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment) || to != CardLocation.DiscardPile && to != CardLocation.Processing || !CoreGameEngineProgramDiscardOriginsRuntime.IsProgramDiscardOriginReason(reason))
             return null;
-        var kind = from.Zone == CardZoneKind.Hand ? _coreActionQueriesOperations.GetProgramCardIdentityMatches(_coreMatchParticipantsPlayersAccess._players[source], card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind : card.Kind;
+        var kind = from.Zone == CardZoneKind.Hand ? _coreActionQueriesOperations.GetContinuousCardIdentityMatches(_coreMatchParticipantsPlayersAccess._players[source], card).FirstOrDefault()?.Identity.OutputKind ?? card.Kind : card.Kind;
         return CoreGameEngineDirectedCardPolicyQueriesDefinitions.SlashKinds.Contains(kind) ? kind : null;
     }
 

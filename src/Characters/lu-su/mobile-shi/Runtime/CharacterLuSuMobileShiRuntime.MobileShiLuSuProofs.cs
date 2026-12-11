@@ -33,8 +33,28 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
     internal bool AdvanceShiLsChildren() => _corePendingDecisionPolicyPipelineOperations._pendingDecision is null && ShiLsObserverRoot()is not null && _coreObserverSubtreesOperations.TryAdvanceObserverSubtree(true);
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiLuSuPublicStates(CharacterState owner, string id)
     {
-        if (id != ShiLsHaoshi)
-            return[];
-        return LiveShiLsGrants().Where(g => g.Source.OwnerSeat == owner.Seat).SelectMany(g => new[] { new ProgramPublicRuleStateSnapshot(g.Source.SkillInstanceId, "haoshi-beneficiary", ProgramPublicRuleStateKind.GameActivationProgress, g.Beneficiary), new ProgramPublicRuleStateSnapshot(g.Source.SkillInstanceId, "haoshi-refill", ProgramPublicRuleStateKind.ActivationLimit, 2, _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Count(e => e.GrantId == g.GrantId), SkillUsageScope.Game) }).ToArray();
+        if (!ShiLuSuComposition.IsHaoshi(id))
+            return [];
+        var grants = LiveShiLsGrants().Where(g => g.Source.OwnerSeat == owner.Seat && g.Source.SkillId == id).ToArray();
+        var states = new List<ProgramPublicRuleStateSnapshot>();
+        foreach (var grant in grants)
+        {
+            var instance = grant.Source.SkillInstanceId;
+            states.Add(new(instance, "haoshi-beneficiary", ProgramPublicRuleStateKind.GameActivationProgress, grant.Beneficiary));
+            states.Add(new(instance, "haoshi-refill", ProgramPublicRuleStateKind.ActivationLimit, 2,
+                _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>()
+                    .Count(e => e.GrantId == grant.GrantId), SkillUsageScope.Game));
+        }
+
+        var refillTarget = ShiLuSuComposition.RefillTarget(id);
+        if (refillTarget != 3)
+        {
+            var instances = _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances
+                .Where(instance => instance.SkillId == id).Select(instance => instance.SkillInstanceId)
+                .Concat(grants.Select(grant => grant.Source.SkillInstanceId)).Distinct(StringComparer.Ordinal);
+            states.AddRange(instances.Select(instance => new ProgramPublicRuleStateSnapshot(instance,
+                "haoshi-refill-target", ProgramPublicRuleStateKind.GameActivationProgress, refillTarget)));
+        }
+        return states.ToArray();
     }
 }

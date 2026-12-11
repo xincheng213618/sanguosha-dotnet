@@ -53,7 +53,7 @@ internal interface IAtomicCardMovementEffects : IProgramRuntimeOperations
         HappyZuoCiPhantomDestinationPlan? happyZuoCiPhantomDestination = null);
     void ResolveEquipmentSkillGrant(Card card, CardLocation from, CardLocation to);
     void ClearJudgmentEffectiveKind(Card card, CardLocation from, CardLocation to);
-    void ResolveArmorRemoval(Card card, CardLocation from, CardMoveReason reason);
+    void ResolveArmorRemoval(CardMovementRecord movement);
     void ResolveStorageEquipmentMove(Card card, CardLocation from, CardLocation to);
     void CollectDiscardPhaseHandDiscard(Card card, CardLocation from, CardLocation to);
 }

@@ -14,19 +14,45 @@ internal sealed partial class CharacterZhongHuiMobileShiRuntime
             SkillRuleQuery.HandLimit => "hand-limit",
             _ => null
         };
-        if (sourceSuffix is not null)
+        if (sourceSuffix is null)
+            return;
+
+        CoreGameEngineRuleQueriesRuntime.AddFiniteContribution(contributions,
+            $"issued:{seat}:mobile:shi-xiezhi:{sourceSuffix}", ShiZhHuiOverflowCount(seat));
+        var springAutumnBonus = _coreMatchParticipantsPlayersAccess._players[seat].SpringAutumnShiZhHuiXiezhiLimitBonus;
+        if (springAutumnBonus > 0)
             CoreGameEngineRuleQueriesRuntime.AddFiniteContribution(contributions,
-                $"issued:{seat}:mobile:shi-xiezhi:{sourceSuffix}", ShiZhHuiOverflowCount(seat));
+                $"issued:{seat}:{ShiZhHuiComposition.SpringAutumnXiezhiSkill}:{sourceSuffix}", springAutumnBonus);
     }
 
     private int ShiZhHuiOverflowCount(int seat) => !HasShiZhHuiCapability ? 0 : _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiZhHuiXiezhiOverflowEvent>().Count(entry => entry.OwnerSeat == seat);
 
-    internal int ChangeShiZhHuiCharge(long frameId, int owner, int amount, string reason, out int excess)
+    private int IncreaseShiZhHuiChargeForHealth(ProgramSkillFrame frame, CharacterState owner, int amount, bool weighted)
+    {
+        if (!weighted)
+        {
+            ChangeShiZhHuiCharge(frame.Id, owner.Seat, amount, ShiZhHuiComposition.XiezhiChargeReason, out var legacyExcess);
+            return legacyExcess;
+        }
+
+        var hasSizi = _coreNationalSkillsOperations.HasRuntimeSkill(owner, ShiZhHuiComposition.SpringAutumnSiziSkill) ||
+            _coreNationalSkillsOperations.HasRuntimeSkill(owner, ShiZhHuiComposition.SiziSkill);
+        var capacity = hasSizi ? ShiZhHuiComposition.ChargeCapacity : 0;
+        var remainingCapacity = Math.Max(0, capacity - ShiZhHuiCharge(owner.Seat));
+        ChangeShiZhHuiCharge(frame.Id, owner.Seat, amount, ShiZhHuiComposition.SpringAutumnXiezhiChargeReason,
+            capacity, out _);
+        return Math.Max(0, amount - remainingCapacity);
+    }
+
+    internal int ChangeShiZhHuiCharge(long frameId, int owner, int amount, string reason, out int excess) =>
+        ChangeShiZhHuiCharge(frameId, owner, amount, reason, ShiZhHuiComposition.ChargeCapacity, out excess);
+
+    private int ChangeShiZhHuiCharge(long frameId, int owner, int amount, string reason, int capacity, out int excess)
     {
         var before = ShiZhHuiCharge(owner);
         var raw = checked(before + amount);
-        excess = Math.Max(0, raw - ShiZhHuiComposition.ChargeCapacity);
-        var after = Math.Clamp(raw, 0, ShiZhHuiComposition.ChargeCapacity);
+        excess = Math.Max(0, raw - capacity);
+        var after = Math.Clamp(raw, 0, capacity);
         if (before != after)
         {
             var player = _coreMatchParticipantsPlayersAccess._players[owner];
@@ -62,12 +88,14 @@ internal sealed partial class CharacterZhongHuiMobileShiRuntime
                 break;
             case PlayerDiedEvent { VictimSeat: var victim }:
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZhHuiDeathRecordedEvent(_coreActualRoundProgressRoundNumberAccess._roundNumber, victim));
+                ExpireSpringAutumnSizi(_coreMatchParticipantsPlayersAccess._players[victim], "owner-death");
                 break;
             case TurnStartedEvent { ActorSeat: var seat, TurnNumber: var turn }when _coreMatchParticipantsPlayersAccess._players[seat].IsAlive:
                 var expiring = ActiveSizi(seat).Where(activation => activation.ActualTurn < turn)
                     .Select(activation => activation.Ordinal).ToArray();
                 foreach (var ordinal in expiring)
                     _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiZhHuiSiziExpiredEvent(ordinal, "owner-turn-start"));
+                ExpireSpringAutumnSizi(_coreMatchParticipantsPlayersAccess._players[seat], "owner-turn-start");
                 break;
         }
     }

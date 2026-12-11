@@ -11,7 +11,13 @@ public sealed record ShiHzColorsBoundEvent(long UseId, long ActionId, long Payme
 public sealed record ShiHzRecastPaidEvent(long FrameId, int TargetSeat, int CardId, CardLocation From, int Sequence) : IGameEvent;
 public sealed record ShiHzRewardIssuedEvent(long FrameId, int OwnerSeat, int ActualCount) : IGameEvent;
 
-public enum ShiHzStage { StoreChildren, UseChoice, IssuingUse, NativeUse, ReturnedUse, RecastChoice, RecastCostChildren, RecastDrawing, RecastDrawChildren, RewardDrawing, RewardChildren, CleanupChildren, Finished }
+public enum ShiHzStage { StoreChildren, UseChoice, IssuingUse, NativeUse, ReturnedUse, RecastChoice, RecastCostChildren, RecastDrawing, RecastDrawChildren, RewardDrawing, RewardChildren, CleanupChildren, Finished, StoreChoice }
+public sealed record ShiHzDiscardEntry(int CardId, int Sequence);
+public sealed record ShiHzStoreOffer(ActualDiscardRecoveryPhaseKey Phase, long BatchId)
+{
+    private readonly IReadOnlyList<ShiHzDiscardEntry> _entries = [];
+    public IReadOnlyList<ShiHzDiscardEntry> Entries { get => _entries; init => _entries = Array.AsReadOnly(value.ToArray()); }
+}
 public sealed record ShiHzReceipt(CardConversionSource Source, string GameplayHash, int ActualTurn, long WindowId, ShiHzStage Stage)
 {
     public long GrantId { get; init; }
@@ -23,6 +29,7 @@ public sealed record ShiHzReceipt(CardConversionSource Source, string GameplayHa
     public int After { get; init; }
     public int ActualDraw { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public NativeDrawOutcome? Draw { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ShiHzStoreOffer? StoreOffer { get; init; }
     private readonly IReadOnlyList<NativeRecastMaterial> _selected = [];
     public IReadOnlyList<NativeRecastMaterial> Selected { get => _selected; init => _selected = Array.AsReadOnly(value.ToArray()); }
 }
@@ -43,7 +50,7 @@ internal abstract class ShiHuangZuDescriptor(SkillProgramEffectOp op) : ProgramO
     public override SkillProgramEffectOp Op => op;
     public override SkillProgramEffect Parse(ProgramOperationNodeReader reader) => ParseOwnerAlways(reader);
     public override ISkillProgramEffectHandler Handler => new ShiHuangZuHandler(op);
-    public override ProgramOperationInteraction Interaction => op is SkillProgramEffectOp.ResolveMobileShiHuangZuChizhang or SkillProgramEffectOp.ResolveMobileShiHuangZuStore ? ProgramOperationInteraction.Automatic : ProgramOperationInteraction.Choice;
+    public override ProgramOperationInteraction Interaction => op == SkillProgramEffectOp.ResolveMobileShiHuangZuChizhang ? ProgramOperationInteraction.Automatic : ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards, static (_, c) => c.PublicControlValue(4));
     public override ProgramFactRequirements FactRequirements => new(Triggered:
         (op == SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse ? ProgramTrackedFact.ActualPhaseEnd : ProgramTrackedFact.ActualDiscardRecoveryPhase) |
@@ -68,6 +75,10 @@ internal sealed class ShiHuangZuHandler(SkillProgramEffectOp op) : ISkillProgram
 
 internal static class ShiHuangZuComposition
 {
+    internal const string MobileDuanyang = "mobile:shi-duanyang";
+    internal const string SpringAutumnDuanyang = "card:spring-autumn-shi-duanyang";
+    internal static bool IsDuanyang(string skillId) => skillId is MobileDuanyang or SpringAutumnDuanyang;
+
     [ProgramCatalogValidation(47900)]
     internal static void Validate(string path, SkillProgram p)
     {
@@ -79,7 +90,7 @@ internal static class ShiHuangZuComposition
             t.Effects.Count == 3 && t.Effects[0].Op == SkillProgramEffectOp.SelectOwnedCards && t.Effects[0].Zones.SequenceEqual([CardZoneKind.Hand]) &&
             t.Effects[0].ResultBind == "chizhang-payment" && t.Effects[1].Op == SkillProgramEffectOp.ResolveMobileShiHuangZuChizhang &&
             t.Effects[2] is { Op: SkillProgramEffectOp.MoveBoundCards, SourceBind: "chizhang-payment", Destination: SkillProgramCardDestination.DiscardPile, AwaitMovementTriggers: true } :
-            p.Id == "mobile:shi-duanyang" && p.Triggers.Count == 3 &&
+            IsDuanyang(p.Id) && p.Triggers.Count == 3 &&
             p.Triggers.Any(t => t.Id == "store-non-use-slash" && t.Window == SkillProgramTriggerWindow.DiscardPileReceived && t.Optional && t.UsageScope == SkillUsageScope.Turn && t.UsageLimit == 1 && Plain(t, SkillProgramEffectOp.ResolveMobileShiHuangZuStore)) &&
             p.Triggers.Any(t => t.Id == "use-current-phase-end" && t.Window == SkillProgramTriggerWindow.ActualPhaseEnded && !t.Optional && Plain(t, SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse)) &&
             p.Triggers.Any(t => t.Id == "damage-recast" && t.Window == SkillProgramTriggerWindow.AfterDamageApplied && t.Subject == SkillProgramTriggerSubject.DamageSource && t.Optional && Plain(t, SkillProgramEffectOp.ResolveMobileShiHuangZuRecast));

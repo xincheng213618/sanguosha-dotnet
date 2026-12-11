@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-quanji": {
+      "name": "权计",
+      "description": "每受到1点伤害后，或你的手牌、装备牌被其他角色获得后，你可以摸一张牌，然后将一张手牌置为“权”。每有一张“权”，你的手牌上限增加1。",
+      "authorityName": "权",
+      "triggerChoices": {
+        "received-damage-authority": "摸一张牌，然后将一张手牌置为权",
+        "taken-card-authority": "摸一张牌，然后将一张手牌置为权"
+      }
+    }
+  }
+}

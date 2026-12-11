@@ -8,6 +8,7 @@ Required when changing these mechanisms or their consumers. See the
 - Actual card-use history is derived from shared acceptance, native declaration, target-confirmation, finalization, role-update and completion facts through `IActualCardUseHistoryQueries`. Compose rule predicates and target sets with shared fact expressions; do not add per-character history predicates, collectors or proof ledgers. Preserve accepted versus confirmed/finalized/completed order, accepted declarer versus current actor, provider/responder identity, and the turn scope at each real sample. Keep latest targets, established-ever relations and window cutoffs distinct; real native uses without an Action must not acquire a fake ActionId. Freeze the history point and accepted qualification on the original frame for continuations instead of refreshing them from later nested history. Sequence rules compose accepted and immutable first-finalization views at the real window cutoff, without another pair ledger or a refreshed completion point.
 
 - Actual-use occurrence reads preserve the original native declarer and declaration order, including their real response identity. Choose a completed-turn boundary explicitly when required; candidate-window and current-time cutoffs remain separate. Do not count accepted-only attempts as declared uses or silently widen self-supplied responses to other response origins.
+- `FindPreviousActualUseTargets` follows the original declaration across actual turn boundaries. It selects the immediately preceding real use by that declarer and reads its latest accepted or confirmed primary targets at the original completion window. An intervening use without targets still occupies its place in the sequence.
 
 - Shenyu uses the same native weapon query both when offering the original Ending choice and when executing it. The query reads the skill owner's damage and qualifying use declarations in that actual turn, including Unexpected Assault even when its reveal causes no damage. The blade must still be equipped by another living participant at each check.
 
@@ -15,27 +16,38 @@ Required when changing these mechanisms or their consumers. See the
 
 - Actual phase history uses the original phase-start facts and shared actual-skip facts through `IActualPhaseHistoryQueries` and `phaseCount`. Restoring a phase is not a new entry; skip requests, substitutions and skill payments are not actual skips. Preserve natural, inserted and extra-draw occurrences, actor/turn scope and journal cutoffs; keep distinct cost facts where a rule counts payment rather than outcomes.
 
+- Repeating an actual skipped phase during Ending detaches the original Ending cursor and its accepted program using the shared phase schedule. The selected Judgment, Draw, Play or Discard uses the original native phase producer under the same turn and player. Return through the original Ending token and candidate after the repeated phase, keeping the original turn's delayed flags scoped to that return. A completed replay never opens another Ending or issues another turn.
+
 ## Native execution and typed returns
 
 - Follow a real card-use resolution chain to identify reusable facts, conditions, trigger windows and effects. Keep actual use/response facts separate from quota accounting, and keep nested resolution on owning frames; a Slash example is a path through common rules, not a separate family of skill implementations.
 
 - Native zero-entity attacks with the standard completion protocol declare that role on their original `CardUseFrame` at issuance; `CoreNativeSlashCompletionRuntime` owns their completion window and existing typed return. Do not add per-character completion hooks for that same protocol. Keep group-card iteration, material retirement and rule-specific post-use progression in their actual owners.
+- `INativeProgramDuelUses` issues one zero-entity Duel with the producer's exact designated seats. Native trick resolution advances through the targets and returns one `NativeProgramDuelResult` to the producer after any attack cleanup. A nested producer suspends the completed incoming card's cursors until the return. A standalone activation supplies its exact skill source and selected targets and receives the same return without a suspension. A committed movement batch belongs to the live Duel through its frame ancestry. Last-hand loss uses the batch's positive-to-zero hand count and remains recorded on that Duel through completion. A producer that reacts during resolution can read the matching batch through `FindLastHandLoss`.
+- `INativeHandDrawTwoUses` freezes an offered material's exact hand entry for its actual user. The producer rechecks this entry when issuing the converted use, which spends the same material and enters the native DrawTwo resolution. The issued use returns to its producer after completion and restores any suspended original attack cursor, including an active program damage attempt.
 - Luelve's counter-Slash allocates a native card action ID independently of its use frame ID. The accepted action and original use frame keep their respective identities through targeting and completion.
 
 - A `RequiresVirtualSlashAction` callback can request an original use action for the virtual Slash actor before its frame is issued. Mobile Sidi registers the live prediction check here and observes the first actual non-delayed use at the shared committed-use window. Full native windows independently determine alcohol and armor handling.
+- A program that selected multiple targets for one zero-entity Slash can issue their ordered list through `BeginProgramVirtualSlash`. The native legality query screens those targets without charging a Slash use. Each target uses the original card-use identity, and the final attack cleanup returns to the program once.
+
+- A typed rule on an actual `CardUseCompleted` or `CardUseTargetsFinalized` window registers its qualification and opening in the same runtime module with the same order. The qualification reads the boundary's accepted action without mutation. The window freezes eligible orders and rechecks each before opening its child. It advances its cursor before the child opens, then the child returns to the original window to settle the remaining candidates.
 
 - Native completions with distinct semantics still include Boundary Liu Feng's next-target progression, God Xun Yu's Qizheng, and producers that return an exact ending entity or a fixed kind. Preserve these outcomes when migrating common completion. Delayed placement, producer-specific qualification and paid child returns have their own owners.
 - OL Yisuan recognizes native Trick cleanup from Processing to the discard pile, including Iron Chain's dedicated finish reason. The original use and the current discard entry of each material authorize the offer and the later claim.
 - Lianju attributes the physical material of a native response use to its actual user, including autonomous responses that pay with an authorized foreign hand card. The original recipient's next Ending reads its own turn's use records and the cards' current discard entries and printed colors.
 - Sijian keeps the issued discard obligation for the selected seat and the action sequence at issuance. The first subsequent actual use by that seat claims it at the original native completion, including a qualifying response use. Suppression of the living issuer leaves this already-issued obligation in place. The debtor pays on the original completion's program frame.
+- Xiaojie issues the response prohibition on the incoming Slash frame for the affected seat. The original Slash completion owns the later reward. A reproduced trick uses current legal targets and returns from its own native resolution before the Slash continuation resumes.
 
 - Native card-use returns preserve the parent program's chosen inputs. Declare named use results on the original instruction and read their completed execution targets explicitly; do not rewrite parent selections or reconstruct primary returns through character adapters. Keep declaration, designated and executed targets distinct, and preserve real typed producer returns.
+
+- A random deck equipment use hands its committed placement and replacement batches to the original program's movement continuation when the native use finishes. The return keeps the old equipment's actual destination and links any Wooden Ox grain batch to that replacement. The program checks the same batches when its movement observers run.
 
 - Native trick continuations use `INativeTrickContinuations` over the original window's parent use, ActionId, stage and typed return. Do not rebuild character Matches/proof chains or add another identity ticket. Committed windows keep their earlier lifecycle position; legitimate actor/target changes read the original use's current state, while material residency, delayed placement and producer-specific returns retain their actual owners.
 
 - Native execution targets are ordered occurrences on their owning frame and may repeat a seat. Mutate the actual cursor slot at one shared boundary; keep declaration/designated targets distinct from live execution targets. Shared continuations consume their original typed return and cursor facts, not character target-tail whitelists or private redirect ledgers. Completion trusts accepted native mutations instead of replaying character proof histories; public notifications are not internal execution proofs.
 
 - Bingzhong's committed additional targets get their target-designation candidates from the same original use. The native target window returns to that use after settling the newly eligible observers.
+- Compulsory finalized-use additions read the accepted action and its original material locations before the finalized target window collects candidates. The original use keeps its existing targets followed by the additions. The action update and typed continuation carry the expanded target list into Slash or ordinary trick resolution.
 - Before offering Yiju, read the original live use and check that its only designated seat is still the skill owner. The accepted owned-card selection follows its original payment and movement path.
 
 - Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
@@ -79,6 +91,10 @@ issuance. Those rules and their receipts stay with their producers.
 
 - Fixed effects already issued for a card use use `CardUseFrame.CardDamageAdjustments` and `CoreGameEngineCardUseLifecycleRuntime`; current-occurrence damage changes stay on the actual damage attempt. Preserve whole-use versus target scope and card-damage versus additional-damage layers. Do not rebuild character boost ledgers or requalify paid effects when their source disappears.
 
+- The `adjustCurrentDamage` step changes the exact live recipient in the before-damage window. When a binding declares both directions, each must follow a distinct option of the same choice. A reduction to zero prevents that recipient's damage while the original binding finishes its remaining steps. An elemental chain can use the signed adjustment for each recipient, with the propagation base restored between recipients.
+
+- A follow-up Draw referencing the event source can require `eventSourceExists`. That guard leaves the adjustment in effect when the attack has no source. For signed adjustments, AI compares the original and adjusted amounts using the native public damage prediction, values fixed-count Draw compensation for its actual recipient, and excludes the remembered branch when estimating an optional activation. Option selection ranks the already published choices with the same damage and fixed-count compensation valuation.
+
 - Yizheng returns each paid maximum-HP cost to the original damage attempt. It rechecks that attempt's actual target before charging another donor. If the target dies during a paid cost's children, previously paid support remains accounted for and the native attempt resolves the unavailable target.
 
 - Jielie retains its chosen suit and Kangge recipient on the original prevented damage. Once the HP loss is paid, suppression during that payment's children leaves the original gift due while the owner and recipient remain eligible.
@@ -93,7 +109,15 @@ issuance. Those rules and their receipts stay with their producers.
 
 - Chained damage takes its source eligibility from the original damage source when the continuation advances to its next recipient. After that source dies, propagation retains the original use and proceeds without a damage source or credited killer. The source-less flag travels with the continuing damage attempt, including across nested dying and death windows.
 
+- The actual-turn owner Slash recipient fact is captured by native applied damage when requested by the match. It uses the damage's effective Slash channel and actual source. It includes damage earlier in the same actual turn and starts empty on each new normal or extra turn.
+
 ## Recovery applications
+
+- An issued actual-turn target recovery binding freezes the owner, target, turn and declared trigger. A positive native recovery of that target captures the original binding on its HP-change context and returns it through the native recovery window once per recovery. A living owner keeps that issued benefit through source loss. The binding expires at the issuing turn's ending boundary.
+
+- A native rule's direct HP loss records the actual loss on its owning rule frame. If the participant enters dying, the original frame and recipient identify the rescue continuation. HP-change observers return to that same frame after rescue or death. The loss has no damage source and does not produce damage facts.
+
+- `INativeRuleRecovery.Drain` processes the equipment recovery and HP observations queued on the original native payment frame before that payment continues. A replaced Silver Lion recovery returns to the same frame with its equipment movement reason and original recipient.
 
 - `CoreNativeRecoveryFramesRuntime.ApplyRecovery` applies capped HP recovery from the current original `RecoveryFrame`. Ordinary Peach and the program `Recover` step use the returned before and after HP. Request amounts, replacement admission, dual-health selection, and the typed continuation stay with their native or program producers.
 

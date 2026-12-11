@@ -63,7 +63,12 @@ public sealed record ShanheBattleMarketTransfer
             TacticIds = ShanheCampaignContent.Freeze(value.TacticIds),
             StartingCards = ShanheCampaignContent.Freeze(value.StartingCards),
             StartingEquipment = ShanheCampaignContent.Freeze(value.StartingEquipment),
-            ShopStock = ShanheCampaignContent.Freeze(value.ShopStock.Select(choice => choice with { })),
+            ShopStock = ShanheCampaignContent.Freeze(value.ShopStock.Select(choice => choice with
+            {
+                Companion = choice.Companion is { ExtraSkillIds: { } skills } companion
+                    ? companion with { ExtraSkillIds = ShanheCampaignContent.Freeze(skills) }
+                    : choice.Companion
+            })),
             PurchasedChoiceIds = ShanheCampaignContent.Freeze(value.PurchasedChoiceIds)
         };
     }

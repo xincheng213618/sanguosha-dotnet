@@ -133,7 +133,7 @@
     "bytes": 1319990,
     "sameHtmlAsAcceptedEighthIndex": true
   },
-  "engineeringContract": "docs/content/skill-composition/FENG_LIN_NINTH_CAPABILITIES.md",
+  "engineeringContract": "https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/skill-composition/FENG_LIN_NINTH_CAPABILITIES.md",
   "implementationStatus": "mainAcceptedFullAndMeasuredRoutine",
   "explicitEngineeringChoices": {
     "multiTargetPaoxiao": "Default engineering interpretation: every actual cancellation contributes one to next actual Use; optional user clarification remains unanswered.",
@@ -198,7 +198,7 @@
       "originalBytesUnmodified": true
     }
   ],
-  "engineeringRulings": "docs/content/skill-composition/FENG_LIN_NINTH_RULINGS.md",
+  "engineeringRulings": "https://github.com/xincheng213618/sanguosha-dotnet/blob/77ab25557053b2e6c1033af6c6f392484c5b71dd/docs/content/skill-composition/FENG_LIN_NINTH_RULINGS.md",
   "existingPortraitRepair": {
     "assetPath": "src/CardGame.Wpf/Assets/Skins/zhou-yu/201203.png",
     "sourcePage": "https://x.sanguosha.com/hero/12.html",

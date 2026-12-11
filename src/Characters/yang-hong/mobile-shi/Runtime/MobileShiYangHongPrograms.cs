@@ -11,7 +11,7 @@ public sealed record ShiYhYuanmoMovedEvent(long FrameId, int OwnerSeat, int Card
     CardLocation From, CardLocation To, int Drawn) : IGameEvent;
 public sealed record ShiYhYuanmoUsedEvent(long FrameId, int OwnerSeat, int Turn) : IGameEvent;
 
-public enum ShiYhStage { SwapFirst = 0, SwapSecond = 1, Contest = 2, Slash = 3, Retaliate = 4, MoveChoice = 5, DrawChoice = 6 }
+public enum ShiYhStage { SwapFirst = 0, SwapSecond = 1, Contest = 2, Slash = 3, Retaliate = 4, MoveChoice = 5, DrawChoice = 6, MoveChildren = 7 }
 
 public sealed record ShiYhReceipt(string Operation, ShiYhStage Stage)
 {

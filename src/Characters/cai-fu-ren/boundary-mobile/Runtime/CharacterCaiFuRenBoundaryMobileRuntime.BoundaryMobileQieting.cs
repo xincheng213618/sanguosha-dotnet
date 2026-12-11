@@ -71,31 +71,8 @@ internal sealed partial class CharacterCaiFuRenBoundaryMobileRuntime
             return;
         }
 
-        var equipment = _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single());
-        if (!_characterCaiFuRenOlOperations.CanMoveOrdinaryQietingEquipment(frame, equipment))
-            throw new InvalidOperationException("Mobile Qieting lost its real current equipment.");
-        var slot = _coreFieldEquipmentOperations.FieldEquipmentSlot(equipment);
-        var current = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Where(card => _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == slot).ToArray();
-        var replaced = current.Length >= _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].EquipmentSlotCapacity(slot) ? current[0] : null;
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { Step = ResolutionFrameStep.ResolvingEffect, OrdinaryQieting = receipt with { Paid = true, Option = "equipment", Stage = OrdinaryQietingStage.MovementChildren, CardId = equipment.Id, PrintedKind = equipment.Kind, Before = before, After = before, MobileSelection = new(0, 0) { ReplacedCardId = replaced?.Id, ReplacedKind = replaced?.Kind }, GrainIds = equipment.Kind == CardKind.WoodenOx ? _corePhysicalOwnedCardQueriesOperations.GetWoodenOxGrain(_coreMatchParticipantsPlayersAccess._players[receipt.Qualification.TurnOwnerSeat]).Select(card => card.Id).ToArray() : [] }, PendingMovementContinuation = new(frame.OwnerSeat, 0, null) });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new OrdinaryQietingOptionIssuedEvent(frame.Id, "equipment", equipment.Id, equipment.Kind, before));
-        if (replaced is not null)
-        {
-            _coreAdvancedWeaponsOperations.CopyFirstReplacedWeapon(equipment, replaced);
-            _corePhysicalMovementFacadesOperations.MoveCard(replaced, CardLocation.Equipment(frame.OwnerSeat), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace);
-        }
-
-        var from = CardLocation.Equipment(receipt.Qualification.TurnOwnerSeat);
-        _corePhysicalMovementFacadesOperations.MoveCard(equipment, from, CardLocation.Equipment(frame.OwnerSeat), new("skill-program.cai-fu-ren.qieting.move"), movement =>
-        {
-            var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-            _coreRuntimeOperations.ReplaceRuntimeTop(active with { OrdinaryQieting = active.OrdinaryQieting!with { After = movement.Sequence } });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new OrdinaryQietingEquipmentMovedEvent(frame.Id, equipment.Id, equipment.Kind, from, movement.To, movement.Sequence));
-        });
-        frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { OrdinaryQieting = frame.OrdinaryQieting!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence } });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(frame.Id, frame.OwnerSeat, slot, equipment.Id, equipment.Kind, replaced?.Id));
-        _characterCaiFuRenOlOperations.ContinueOrdinaryQieting(frame.Id);
+        _characterCaiFuRenOlOperations.CommitOrdinaryQietingEquipment(frame,
+            _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single()));
     }
 
     [ProgramViewContributor(ProgramViewContribution.PrivateCards, 56600)]

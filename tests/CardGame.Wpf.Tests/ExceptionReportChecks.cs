@@ -29,8 +29,8 @@ internal static class ExceptionReportChecks
         Program.Assert(game.IsFaulted && !vm.CanStepAi && !vm.IsAutoAdvance &&
             vm.ActionHint.Contains(directory) && Directory.Exists(directory), "An actual failed Submit must stop and name its diagnostic directory.");
         var stack = File.ReadAllText(Path.Combine(directory, "exception.txt"));
-        Program.Assert(stack.Contains("InvalidOperationException") && stack.Contains("AssertCoreInvariants") &&
-            stack.Contains("SubmitCommand"), "The report must retain the original rules stack, not just the recovery message.");
+        Program.Assert(stack.Contains("OverflowException") && stack.Contains("PendingGameEventOutput.Queue") &&
+            stack.Contains("SubmitCommand"), "The report must retain the original event sequence failure and submission stack.");
         var checkpoint = GameCheckpointJson.Deserialize(File.ReadAllText(Path.Combine(directory, "checkpoint.json")));
         using (var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json"))))
         {
@@ -51,8 +51,10 @@ internal static class ExceptionReportChecks
             File.Exists(Path.Combine(directory, "player-snapshot.json")) &&
             !File.Exists(Path.Combine(directory, "capture-errors.txt")), "A normal fault must capture all diagnostic components.");
 
-        LegacySaveFixtures.Save(vm);
-        Program.Assert(saves.WriteCount == writes && ReferenceEquals(saved, saves.Read(CardGame.Wpf.Persistence.GameSaveSlot.Manual)) &&
+        var saveRejected = false;
+        try { LegacySaveFixtures.Save(vm); }
+        catch (InvalidOperationException failure) when (failure.InnerException is OverflowException) { saveRejected = true; }
+        Program.Assert(saveRejected && saves.WriteCount == writes && ReferenceEquals(saved, saves.Read(CardGame.Wpf.Persistence.GameSaveSlot.Manual)) &&
             Directory.GetDirectories(logs).Length == 1, "A failed save or outer UI catch must not overwrite saves or duplicate the incident.");
         var originalFiles = Directory.GetFiles(directory).ToDictionary(file => Path.GetFileName(file)!, File.ReadAllText);
         Program.StartLordFixture(vm);
@@ -88,8 +90,9 @@ internal static class ExceptionReportChecks
         Program.StartLordFixture(vm);
         FailNextSelection(vm);
         var game = Program.Engine(vm);
+        Program.Assert(game.LastTrustedCheckpoint is not null, "The fixture must fault with a recoverable prefix before removing it.");
         var session = typeof(GameEngine).GetField("_commandSession", PrivateInstance)!.GetValue(game)!;
-        session.GetType().GetField("LastTrustedCheckpoint")!.SetValue(session, null);
+        session.GetType().GetProperty("LastTrustedCheckpoint", PrivateInstance)!.SetValue(session, null);
         var exception = new InvalidOperationException("original fixture failure", new IOException("inner fixture failure"));
         var result = new FileGameExceptionReportStore(root).Write(exception, "Missing trusted prefix", game);
         Program.Assert(result.Saved && result.Error?.Contains("checkpoint.json") == true &&
@@ -104,10 +107,8 @@ internal static class ExceptionReportChecks
 
     private static void FailNextSelection(MainViewModel vm)
     {
-        var game = Program.Engine(vm);
-        var count = global::FixtureRuntimeAccess.Engine.GetField("_initialCardCount", PrivateInstance)!;
-        count.SetValue(game, (int)count.GetValue(game)! + 1);
         Program.Assert(vm.IsGeneralSelectionPending && vm.GeneralChoices.Count > 0, "Fixture needs a real human general selection.");
+        FixtureRuntimeAccess.ExhaustEventSequence(Program.Engine(vm));
         vm.SelectGeneralChoiceCommand.Execute(vm.GeneralChoices[0]);
     }
 

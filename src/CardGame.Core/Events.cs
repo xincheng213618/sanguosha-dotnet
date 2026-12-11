@@ -119,9 +119,9 @@ public sealed record TargetCardDiscardedEvent(
     CardKind? PublicCardKind = null) : IGameEvent;
 
 /// <summary>
-/// Public effect notification for a target-card transfer. Hand selections remain
-/// redacted; public equipment and judgment selections carry their already-public
-/// identity.
+/// Public effect notification for a target-card transfer. Hand selections redact
+/// both identity fields. Field selections carry the visible card ID and any
+/// public kind. A bone taken face down retains the ID and leaves the kind null.
 /// </summary>
 public sealed record TargetCardTakenEvent(
     long ResolutionId,
@@ -565,7 +565,11 @@ public sealed record JudgmentResolvedEvent(
     CardKind? CardKind,
     Suit? Suit,
     int? Rank,
-    bool Succeeded) : IGameEvent;
+    bool Succeeded) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardKind? EffectiveCardKind { get; init; }
+}
 
 /// <summary>
 /// Publicly announces a private Guicai opportunity. The owner hand remains

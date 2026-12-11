@@ -16,6 +16,7 @@ internal sealed partial class CoreGameEngineRecoveryReplacementDamageRidesRuntim
         PostEventContinuation.RecoveryPaidCardUse => beneath is CardUseFrame { RecoveryPaidContinuation: not null },
         PostEventContinuation.FactionRequestCost => beneath.PaidFactionRequestCostRecovery is not null,
         PostEventContinuation.RecoveryReplacement => beneath is RecoveryReplacementFrame,
+        PostEventContinuation.NativeRuleRecovery => NativeRuleRecovery.OwnsReplacementReturn(beneath, recovery),
         _ => false
     };
     internal static bool PaidCardUseHpFrameRidesOn(ResolutionFrame ride, ResolutionFrame beneath) => RuntimeSkills.RuntimeRules_Core_RecoveryReplacementDamageRides.PaidCardUseHpFrameRidesOn(ride, beneath);

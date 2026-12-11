@@ -158,7 +158,7 @@ internal sealed class DamageAdjacencyRuntime(
         _ => false
     };
 
-    internal void AdvanceDamageTriggerCandidate(DamageTriggerWindowFrame window)
+    internal void AdvanceDamageTriggerCandidate(DamageTriggerWindowFrame window, int nextIndex)
     {
         if (facts.ActiveDamageTrigger is not { } current || current.Id != window.Id)
         {
@@ -166,7 +166,8 @@ internal sealed class DamageAdjacencyRuntime(
         }
         window = current;
 
-        var nextIndex = window.CandidateIndex + 1;
+        if (nextIndex <= window.CandidateIndex || nextIndex > window.Candidates.Count)
+            throw new InvalidOperationException("The damage trigger resume index is outside the remaining candidates.");
         // A nested program damage death can determine the winner before the final
         // trigger candidate. Close this window now so the host never stops at
         // Winner != None with live frames, Processing cards or a new prompt.

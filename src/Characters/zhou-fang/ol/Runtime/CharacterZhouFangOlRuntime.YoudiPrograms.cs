@@ -83,8 +83,12 @@ internal sealed partial class CharacterZhouFangOlRuntime
             if (chooserHand.Count > 0)
             {
                 var taken = chooserHand[_randomOperations._random.Next(chooserHand.Count)];
-                _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Hand(chooserSeat), CardLocation.Processing, new($"skill-program.{(frame.SkillId)}.youdi-take"), movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, owner.Seat, frame.Id));
-                _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Processing, CardLocation.Hand(owner.Seat), new($"skill-program.{(frame.SkillId)}.youdi-take"));
+                var source = CardLocation.Hand(chooserSeat);
+                var reason = new CardMoveReason($"skill-program.{frame.SkillId}.youdi-take");
+                _corePhysicalMovementFacadesOperations.MoveCard(taken, source, CardLocation.Processing, reason,
+                    movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, owner.Seat, frame.Id));
+                _ownedCardAcquisitions.Deliver(frame.Id, taken, source, owner.Seat, reason,
+                    () => _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Processing, CardLocation.Hand(owner.Seat), reason));
                 took = true;
             }
         }

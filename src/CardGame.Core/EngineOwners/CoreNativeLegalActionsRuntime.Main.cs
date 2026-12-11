@@ -109,13 +109,14 @@ internal sealed partial class CoreNativeLegalActionsRuntime
                         IReadOnlyList<CardConversionSource>? additionalConversions = variant.AdditionalConversionSource is { } additional ? [additional] : null;
                         var targets = _coreNativeMultiTargetActionsOperations.GetFangtianOrderedSlashTargets(actor, converted, conversionSource, effectiveKind: variant.EffectiveKind);
                         var effectiveName = CardCatalog.Get(variant.EffectiveKind).DisplayName;
+                        var materialName = _coreCardConversionsOperations.ConversionMaterialName(converted);
                         foreach (var target in targets)
                         {
                             var description = variant.AdditionalConversionSource is { } chained
-                                ? $"将【{converted.DisplayName}】转换后，再发动【{_coreProgramCardUseRulesOperations.DescribeAdditionalConversion(chained)}】改为【{effectiveName}】对 {target.Name} 使用"
+                                ? $"将【{materialName}】转换后，再发动【{_coreProgramCardUseRulesOperations.DescribeAdditionalConversion(chained)}】改为【{effectiveName}】对 {target.Name} 使用"
                                 : variant.UsesZhuqueFan
-                                    ? $"将【{converted.DisplayName}】当作【杀】，再以【朱雀羽扇】改为【火杀】对 {target.Name} 使用"
-                                    : $"将【{converted.DisplayName}】当作【{effectiveName}】对 {target.Name} 使用";
+                                    ? $"将【{materialName}】当作【杀】，再以【朱雀羽扇】改为【火杀】对 {target.Name} 使用"
+                                    : $"将【{materialName}】当作【{effectiveName}】对 {target.Name} 使用";
                             actions.Add(new LegalAction(LegalActionKind.Slash, converted.Id, target.Seat,
                                 _coreCardConversionsOperations.DescribeConversion(conversionSource, description), PlayedCardKind: variant.EffectiveKind)
                                 { ConversionSource = conversionSource, AdditionalConversionSources = additionalConversions });
@@ -166,7 +167,7 @@ internal sealed partial class CoreNativeLegalActionsRuntime
             {
                 foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != actor.Seat && !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(player, CardKind.Duel, converted.Suit, CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(actor, _corePlayCardHistoryOperations.ApplyProgramUseAppearance(actor, converted, conversionSource))))))
                 {
-                    actions.Add(new LegalAction(LegalActionKind.Duel, converted.Id, target.Seat, _coreCardConversionsOperations.DescribeConversion(conversionSource, $"将【{(converted.DisplayName)}】当作【决斗】对 {(target.Name)} 使用"), PlayedCardKind: CardKind.Duel) { ConversionSource = conversionSource });
+                    actions.Add(new LegalAction(LegalActionKind.Duel, converted.Id, target.Seat, _coreCardConversionsOperations.DescribeConversion(conversionSource, $"将【{_coreCardConversionsOperations.ConversionMaterialName(converted)}】当作【决斗】对 {target.Name} 使用"), PlayedCardKind: CardKind.Duel) { ConversionSource = conversionSource });
                 }
             }
         }
@@ -262,7 +263,7 @@ internal sealed partial class CoreNativeLegalActionsRuntime
 
         var ironChainTargets = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).OrderBy(player => player.Seat).ToArray();
         {
-            foreach (var ironChain in allPhysicalCardCandidates.Where(card => !_coreCardConversionsOperations.HasProgramCardIdentity(actor, card) && (card.Kind == CardKind.IronChain || _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Any(h => h.Id == card.Id) && (_coreModeCardRecastsOperations.Value.CanModeHandEquipmentRecast(card) || _coreHellDizangProgramsOperations.CanHellDitingMountRecast(actor, card)))))
+            foreach (var ironChain in allPhysicalCardCandidates.Where(card => _coreActionQueriesOperations.GetContinuousCardIdentityMatches(actor, card).Count == 0 && (card.Kind == CardKind.IronChain || _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Any(h => h.Id == card.Id) && (_coreModeCardRecastsOperations.Value.CanModeHandEquipmentRecast(card) || _coreHellDizangProgramsOperations.CanHellDitingMountRecast(actor, card)))))
             {
                 actions.Add(new LegalAction(LegalActionKind.Recast, ironChain.Id, null, $"重铸【{(ironChain.DisplayName)}】，摸一张牌"));
             }
@@ -270,12 +271,25 @@ internal sealed partial class CoreNativeLegalActionsRuntime
 
         foreach (var ironChain in playableCards.Where(card => card.Kind == CardKind.IronChain))
             _coreProgramIronChainTargetsOperations.AddProgramIronChainUseActions(actions, actor, ironChain, ironChainTargets);
-        foreach (var converted in allPhysicalCardCandidates.Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).DistinctBy(card => card.Id).Where(IncludesPhysicalCard).Where(card => !_coreCardConversionsOperations.HasProgramCardIdentity(actor, card) && card.Kind != CardKind.IronChain))
+        foreach (var converted in allPhysicalCardCandidates.Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).DistinctBy(card => card.Id).Where(IncludesPhysicalCard).Where(card => card.Kind != CardKind.IronChain))
         {
-            foreach (var source in _coreActionQueriesOperations.GetProgramViewAsConversions(actor, converted, CardKind.IronChain, forResponse: false))
+            var identities = _coreActionQueriesOperations.GetProgramCardIdentityMatches(actor, converted);
+            var recastOnly = identities is [{ ActionOnly: true }];
+            if (identities.Count != 0 && !recastOnly)
+                continue;
+
+            var conversions = recastOnly
+                ? _coreCardConversionsOperations.FindProgramViewAsConversions(actor, converted, CardKind.IronChain, forResponse: false, forRecast: true).Sources
+                : _coreActionQueriesOperations.GetProgramViewAsConversions(actor, converted, CardKind.IronChain, forResponse: false);
+            if (conversions.Count == 0)
+                continue;
+            var recastConversions = recastOnly ? conversions : _coreCardConversionsOperations
+                .FindProgramViewAsConversions(actor, converted, CardKind.IronChain, forResponse: false, forRecast: true).Sources;
+            foreach (var source in conversions)
             {
-                actions.Add(new LegalAction(LegalActionKind.Recast, converted.Id, null, $"将【{(converted.DisplayName)}】当【铁索连环】重铸并摸一张牌", PlayedCardKind: CardKind.IronChain) { ConversionSource = source });
-                if (_coreCardUseModulesOperations.IsTurnHandCardRestricted(actor, converted))
+                if (recastConversions.Contains(source))
+                    actions.Add(new LegalAction(LegalActionKind.Recast, converted.Id, null, $"将【{_coreCardConversionsOperations.ConversionMaterialName(converted)}】当【铁索连环】重铸并摸一张牌", PlayedCardKind: CardKind.IronChain) { ConversionSource = source });
+                if (recastOnly || _coreCardUseModulesOperations.IsTurnHandCardRestricted(actor, converted))
                     continue;
                 _coreProgramIronChainTargetsOperations.AddProgramIronChainUseActions(actions, actor, converted, ironChainTargets, CardKind.IronChain, source);
             }
@@ -290,7 +304,7 @@ internal sealed partial class CoreNativeLegalActionsRuntime
 
             foreach (var card in playableCards.Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(actor)).DistinctBy(card => card.Id).Where(IncludesPhysicalCard).Where(card => _coreBoundDiscardSlashBenefitsOperations.HasTurnAlcoholSuitAllowance(actor) || _characterHuangfuSongWumiaoOperations.HasWuHfOrDixianMaterialPrivilege(actor, CardKind.Alcohol, [card.Id]) || _characterDaQiaoXiaoQiaoHappyGodOperations.IsHappyQiaoShutuCardQuery(actor, selectedPhysicalCardId) || _characterHuangQuanOlOperations.CanUseJianjiOrdinaryAlcohol(actor, selectedPhysicalCardId) || _targetQuotaQueries.HasTargetCardQuotaAllowance(actor.Seat, actor.Seat) || (_coreAdvancedPoliciesOperations.Value.HasNextUnlimitedCard(actor) || _characterZhugeLiangMouOperations.HasMouWujingAllowance(actor) || _coreAdvancedPoliciesOperations.Value.HasFriendQihuiAllowance(actor)) || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.UnlimitedAlcoholUse, CardKind.Alcohol) || _coreRoundGainedSourceUsesOperations.HasRoundGainedBasicBonus(actor, CardKind.Alcohol, [card.Id])))
                 foreach (var conversion in _coreActionQueriesOperations.GetProgramViewAsConversions(actor, card, CardKind.Alcohol, forResponse: false).Where(conversion => _coreBoundDiscardSlashBenefitsOperations.HasTurnAlcoholSuitAllowance(actor, card, conversion) || _characterDaQiaoXiaoQiaoHappyGodOperations.IsHappyQiaoShutuCardQuery(actor, selectedPhysicalCardId) || _characterHuangQuanOlOperations.CanUseJianjiOrdinaryAlcohol(actor, selectedPhysicalCardId) || _targetQuotaQueries.HasTargetCardQuotaAllowance(actor.Seat, actor.Seat) || _coreAdvancedPoliciesOperations.Value.HasNextUnlimitedCard(actor) || _characterZhugeLiangMouOperations.HasMouWujingAllowance(actor) || _coreAdvancedPoliciesOperations.Value.HasFriendQihuiAllowance(actor) || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.UnlimitedAlcoholUse, CardKind.Alcohol) || _coreRoundGainedSourceUsesOperations.HasRoundGainedBasicBonus(actor, CardKind.Alcohol, [card.Id]) || _characterHuangfuSongWumiaoOperations.HasWuHfOrDixianMaterialPrivilege(actor, CardKind.Alcohol, [card.Id], conversion)))
-                    actions.Add(new LegalAction(LegalActionKind.Alcohol, card.Id, null, _coreCardConversionsOperations.DescribeConversion(conversion, $"将【{(card.DisplayName)}】当作【酒】使用"), PlayedCardKind: CardKind.Alcohol) { ConversionSource = conversion });
+                    actions.Add(new LegalAction(LegalActionKind.Alcohol, card.Id, null, _coreCardConversionsOperations.DescribeConversion(conversion, $"将【{_coreCardConversionsOperations.ConversionMaterialName(card)}】当作【酒】使用"), PlayedCardKind: CardKind.Alcohol) { ConversionSource = conversion });
         }
 
         foreach (var equipment in playableCards.Where(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && actor.EquipmentSlotCapacity(_coreFieldEquipmentOperations.FieldEquipmentSlot(card)) > 0))
@@ -375,9 +389,20 @@ internal sealed partial class CoreNativeLegalActionsRuntime
             }
         }
 
-        if (selectedPhysicalCardId is null && _coreNativeDamageHandlesOperations.Value.UsesFormalWoodenOx && !_coreCurrentTurnStatisticsSlashCountThisTurnWoodenOxUsedThisTurnAccess._woodenOxUsedThisTurn && _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Count > 0 && _coreFieldEquipmentOperations.GetEquipmentWithPrintedEffects(actor).Any(card => card.Kind == CardKind.WoodenOx))
+        if (selectedPhysicalCardId is null && _coreNativeDamageHandlesOperations.Value.UsesFormalWoodenOx &&
+            !_coreCurrentTurnStatisticsSlashCountThisTurnWoodenOxUsedThisTurnAccess._woodenOxUsedThisTurn &&
+            _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Count > 0 &&
+            _coreFieldEquipmentOperations.GetEquipmentWithPrintedEffects(actor)
+                .FirstOrDefault(card => card.Kind == CardKind.WoodenOx) is { } woodenOx)
         {
-            actions.Add(new LegalAction(LegalActionKind.UseEquipmentEffect, null, null, "发动【木牛流马】，将一张手牌扣置为“粮”，并可移动此装备", MinCardCount: 1, MaxCardCount: 1, MinTargetCount: 0, MaxTargetCount: 1, EquipmentKind: CardKind.WoodenOx) { SelectableCardIds = _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Select(card => card.Id).Order().ToArray(), SelectableTargetSeats = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != actor.Seat && !player.EquipmentAreaAbolished && _corePhysicalOwnedCardQueriesOperations.GetEquipment(player).All(card => _coreFieldEquipmentOperations.FieldEquipmentSlot(card) != EquipmentSlot.Treasure)).Select(player => player.Seat).Order().ToArray() });
+            actions.Add(new LegalAction(LegalActionKind.UseEquipmentEffect, null, null, "发动【木牛流马】，将一张手牌扣置为“粮”，并可移动此装备",
+                MinCardCount: 1, MaxCardCount: 1, MinTargetCount: 0, MaxTargetCount: 1, EquipmentKind: CardKind.WoodenOx)
+            {
+                SelectableCardIds = _corePhysicalOwnedCardQueriesOperations.GetHand(actor).Select(card => card.Id).Order().ToArray(),
+                SelectableTargetSeats = _coreMatchParticipantsPlayersAccess._players
+                    .Where(player => _coreNativeWoodenOxOperations.CanTransferWoodenOx(actor, woodenOx, player))
+                    .Select(player => player.Seat).Order().ToArray()
+            });
         }
 
         _coreProgramActionModulesOperations.ProgramActions.Augment(ProgramCardActionPhase.BeforeProgram, actions, actor, allPhysicalCardCandidates, selectedPhysicalCardId);

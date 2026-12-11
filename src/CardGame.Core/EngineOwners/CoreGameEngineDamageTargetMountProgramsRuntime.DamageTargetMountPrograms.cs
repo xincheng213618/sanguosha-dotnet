@@ -95,14 +95,15 @@ internal sealed partial class CoreGameEngineDamageTargetMountProgramsRuntime
         try
         {
             _cardZonesOperations._cardZones.Move(card.Id, source, destination);
-            records.Add(_corePhysicalMovementFacadesOperations.RecordMovement(card, source, destination, reason, record =>
+            var movement = _corePhysicalMovementFacadesOperations.RecordMovement(card, source, destination, reason, record =>
             {
                 var current = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
                 _coreRuntimeOperations.ReplaceRuntimeTop(current with { DamageTargetMount = draft with { Receipt = new(record.Sequence, record.CardId, record.CardKind, record.From, record.To, record.Reason.Value, IsPrintedMount(card.Kind)) } });
-            }));
+            });
+            records.Add(movement);
             _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(card, source, destination);
             _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(card, source, destination);
-            _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(card, source, reason);
+            _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
             _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(card, source, destination);
             _coreActualDiscardPhaseLedgerOperations.CollectDiscardPhaseHandDiscard(card, source, destination);
             committed = true;

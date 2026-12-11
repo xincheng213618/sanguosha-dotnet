@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:qingbei": {
+      "name": "擎北",
+      "description": "轮开始时，你可挑选任意数量的花色。本轮你不能使用所选花色的牌。你用完一张有花色的手牌后，按所选花色的数量摸牌。",
+      "triggerLabels": {
+        "choose-round-suits": "选择本轮禁用的花色",
+        "draw-after-suited-hand-use": "按本轮选择的花色数摸牌"
+      }
+    }
+  }
+}

@@ -128,7 +128,7 @@ public static class ComposedSkillContentRegistry
         bool includeShenwuActivities = false, bool historicalGeneralSelectionPools = false, bool includeNianActivities = false,
         bool includeHellActivities = false, bool includeWenheActivities = false, bool includeDragonBoatActivities = false,
         bool includeGuanduActivities = false,
-        IEnumerable<IGameContentPackage>? additionalPackages = null)
+        IEnumerable<IGameContentPackage>? additionalPackages = null, bool includeGuandu2026Activity = false)
     {
         var packages = new List<IGameContentPackage>
         {
@@ -155,7 +155,8 @@ public static class ComposedSkillContentRegistry
         if (includeHellActivities) packages.Add(new StandardHellActivityPackage());
         if (includeWenheActivities) packages.Add(new StandardWenheActivityPackage());
         if (includeDragonBoatActivities) packages.Add(new StandardDragonBoatActivityPackage());
-        if (includeGuanduActivities) packages.Add(new StandardGuanduActivityPackage());
+        if (includeGuanduActivities || includeGuandu2026Activity) packages.Add(new StandardGuanduActivityPackage());
+        if (includeGuandu2026Activity) packages.Add(new StandardGuandu2026ActivityPackage());
         if (additionalPackages is not null) packages.AddRange(additionalPackages);
         return ContentRegistry.Build((historicalSelectionWeights
             ? packages.Select(HistoricalGeneralSelectionContent.Wrap)
@@ -184,14 +185,20 @@ public static class ComposedSkillContentRegistry
         var wenhe = Includes(new StandardWenheActivityPackage());
         var dragonBoat = Includes(new StandardDragonBoatActivityPackage());
         var guandu = Includes(new StandardGuanduActivityPackage());
-        var current = CreateShowcase(national, activities, bosses, includeHulaoActivities: hulao, includeShenwuActivities: shenwu, includeNianActivities: nian, includeHellActivities: hell, includeWenheActivities: wenhe, includeDragonBoatActivities: dragonBoat, includeGuanduActivities: guandu);
+        var guandu2026 = Includes(new StandardGuandu2026ActivityPackage());
+        var current = BuildShowcase();
         if (current.ContentHash == checkpoint.ContentHash) return current;
-        var previousPools = CreateShowcase(national, activities, bosses, includeHulaoActivities: hulao,
-            includeShenwuActivities: shenwu, historicalGeneralSelectionPools: true, includeNianActivities: nian, includeHellActivities: hell, includeWenheActivities: wenhe, includeDragonBoatActivities: dragonBoat, includeGuanduActivities: guandu);
+        var previousPools = BuildShowcase(historicalPools: true);
         if (previousPools.ContentHash == checkpoint.ContentHash) return previousPools;
         if (checkpoint.Options.AiPolicyVersion >= AiDecisionPolicy.RuleBasedGeneralSelectionVersion) return current;
-        var historical = CreateShowcase(national, activities, bosses, historicalSelectionWeights: true, includeHulaoActivities: hulao, includeShenwuActivities: shenwu, includeNianActivities: nian, includeHellActivities: hell, includeWenheActivities: wenhe, includeDragonBoatActivities: dragonBoat, includeGuanduActivities: guandu);
+        var historical = BuildShowcase(historicalWeights: true);
         return historical.ContentHash == checkpoint.ContentHash ? historical : current;
+
+        ContentRegistry BuildShowcase(bool historicalPools = false, bool historicalWeights = false) =>
+            CreateShowcase(national, activities, bosses, historicalSelectionWeights: historicalWeights,
+                includeHulaoActivities: hulao, includeShenwuActivities: shenwu, historicalGeneralSelectionPools: historicalPools,
+                includeNianActivities: nian, includeHellActivities: hell, includeWenheActivities: wenhe,
+                includeDragonBoatActivities: dragonBoat, includeGuanduActivities: guandu, includeGuandu2026Activity: guandu2026);
     }
 
 }

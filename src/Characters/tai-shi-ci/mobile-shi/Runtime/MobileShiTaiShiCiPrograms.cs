@@ -11,7 +11,11 @@ public sealed record ShiTzSlashIssuedEvent(long FrameId, CardConversionSource So
     int ActualTurn, int[] TargetSeats, int Options) : IGameEvent;
 public sealed record ShiTzRespondGatePaidEvent(long FrameId, long AttackResolutionId, int TargetSeat, bool Paid) : IGameEvent;
 public sealed record ShiTzZhenfengFixedEvent(long FrameId, CardConversionSource Source, string GameplayHash,
-    int ActualTurn, string Kind, int Value) : IGameEvent;
+    int ActualTurn, string Kind, int Value) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardConversionSource? ModifiedSkill { get; init; }
+}
 
 public sealed record ShiTaiShiCiReceipt(string Operation, int ActualTurn, int Stage = 0,
     int CounterpartSeat = -1, int TargetSeat = -1, int DrawCursor = 0, long Before = 0)
@@ -19,6 +23,8 @@ public sealed record ShiTaiShiCiReceipt(string Operation, int ActualTurn, int St
     public CardConversionSource? Source { get; init; }
     public string GameplayHash { get; init; } = "";
     public int Options { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PaidLieCount { get; init; }
     public IReadOnlyList<int>? TargetSeats { get; init; }
     public int SlashCursor { get; init; }
     public long AttackResolutionId { get; init; }
@@ -36,6 +42,9 @@ internal static class ShiTaiShiCiComposition
     internal const string HanzhanSkill = "mobile:shi-hanzhan";
     internal const string ZhanlieSkill = "mobile:shi-zhanlie";
     internal const string ZhenfengSkill = "mobile:shi-zhenfeng";
+    internal const string OverseasHanzhanSkill = "card:overseas-shi-hanzhan";
+    internal const string OverseasZhanlieSkill = "card:overseas-shi-zhanlie";
+    internal const string OverseasZhenfengSkill = "card:overseas-shi-zhenfeng";
     internal const string HanzhanActivation = "rally";
     internal const string ZhanlieRangeTrigger = "range-record";
     internal const string ZhanlieEndingTrigger = "zhanlie-ending";
@@ -54,42 +63,52 @@ internal static class ShiTaiShiCiComposition
     internal static bool IsSlashKind(CardKind kind) =>
         kind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash;
 
+    internal static bool IsHanzhan(string skillId) => skillId is HanzhanSkill or OverseasHanzhanSkill;
+    internal static bool IsZhanlie(string skillId) => skillId is ZhanlieSkill or OverseasZhanlieSkill;
+    internal static bool IsZhenfeng(string skillId) => skillId is ZhenfengSkill or OverseasZhenfengSkill;
+    internal static int ZhanlieOptionLimit(string skillId, int marks) => marks / (skillId == OverseasZhanlieSkill ? 2 : 3);
+    internal static int ZhanlieRewardCards(string skillId) => skillId == OverseasZhanlieSkill ? 3 : 2;
+
     [ProgramCatalogValidation(67600)]
     internal static void ValidateProgram(string path, SkillProgram program)
     {
-        if (program.Id == HanzhanSkill)
+        if (IsHanzhan(program.Id))
         {
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
                 program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Triggers.Count != 0 ||
-                program.Activations is not [{ Id: HanzhanActivation, MinCards: 0, MaxCards: 0, MinTargets: 2, MaxTargets: 2,
-                    TargetKind: SkillProgramTargetKind.AnyLiving, UsesPerPhase: 1, UsesPerTurn: null, UsesPerGame: null }] ||
-                program.Activations[0].Effects is not
-                [
-                    { Op: SkillProgramEffectOp.ResolveShiTzHanzhan, Target: SkillProgramEffectTarget.Owner },
-                    { Op: SkillProgramEffectOp.StartVirtualDuel, Target: SkillProgramEffectTarget.Owner }
-                ])
-                throw new InvalidOperationException(path + ": Hanzhan requires exactly its rally activation and the virtual Duel instruction.");
+                program.Activations is not [{ Id: HanzhanActivation, MinCards: 0, MaxCards: 0,
+                    MinTargets: 1, MaxTargets: 1, TargetKind: SkillProgramTargetKind.OtherLiving,
+                    UsesPerPhase: 1, UsesPerTurn: null, UsesPerGame: null,
+                    Effects: [{ Op: SkillProgramEffectOp.ResolveShiTzHanzhan, Target: SkillProgramEffectTarget.Owner }] }])
+                throw new InvalidOperationException(path + ": Hanzhan requires one counterpart and its native rally operation.");
             return;
         }
-        if (program.Id == ZhanlieSkill)
+        if (IsZhanlie(program.Id))
         {
+            var overseas = program.Id == OverseasZhanlieSkill;
+            var endingIndex = overseas ? 0 : 1;
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
                 program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Activations.Count != 0 ||
-                program.Triggers.Count != 3 ||
-                program.Triggers[0] is not { Id: ZhanlieRangeTrigger, Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow,
-                    Subject: SkillProgramTriggerSubject.Owner, TurnOwnerScope: SkillProgramTurnOwnerScope.AnyLiving,
-                    Optional: false, IsSkillInvocation: false } ||
-                program.Triggers[1] is not { Id: ZhanlieEndingTrigger, Window: SkillProgramTriggerWindow.PlayEnding,
-                    Subject: SkillProgramTriggerSubject.Owner, Optional: true } ||
-                program.Triggers[2] is not { Id: ZhanlieGateTrigger, Window: SkillProgramTriggerWindow.SlashBeforeResponse,
-                    OwnerRelation: SkillProgramCardActionOwnerRelation.Actor,
-                    Optional: false, IsSkillInvocation: false })
-                throw new InvalidOperationException(path + ": Zhanlie requires its range record, play-ending option and slash response gate triggers.");
+                program.Triggers.Count != endingIndex + 2 ||
+                !overseas && program.Triggers[0] is not
+                    { Id: ZhanlieRangeTrigger, Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow,
+                        Subject: SkillProgramTriggerSubject.Owner, TurnOwnerScope: SkillProgramTurnOwnerScope.AnyLiving,
+                        Optional: false, IsSkillInvocation: false,
+                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiTzRangeRecord, Target: SkillProgramEffectTarget.Owner }] } ||
+                program.Triggers[endingIndex] is not
+                    { Id: ZhanlieEndingTrigger, Window: SkillProgramTriggerWindow.PlayEnding,
+                        Subject: SkillProgramTriggerSubject.Owner, Optional: true,
+                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiTzZhanlie, Target: SkillProgramEffectTarget.Owner }] } ||
+                program.Triggers[endingIndex + 1] is not
+                    { Id: ZhanlieGateTrigger, Window: SkillProgramTriggerWindow.SlashBeforeResponse,
+                        OwnerRelation: SkillProgramCardActionOwnerRelation.Actor, Optional: false, IsSkillInvocation: false,
+                        Effects: [{ Op: SkillProgramEffectOp.ResolveShiTzRespondGate, Target: SkillProgramEffectTarget.Owner }] })
+                throw new InvalidOperationException(path + ": Zhanlie requires the exact play-ending and Slash gate triggers for its edition.");
             return;
         }
-        if (program.Id != ZhenfengSkill) return;
+        if (!IsZhenfeng(program.Id)) return;
         if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
             program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
             program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Triggers.Count != 0 ||

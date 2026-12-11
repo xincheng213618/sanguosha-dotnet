@@ -147,7 +147,10 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                 foreach (var card in _cardZonesOperations._cardZones.CardsAt(new CardLocation(zone, source.Seat)))
                     foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && player.Seat != source.Seat))
                     {
-                        var legal = zone == CardZoneKind.Equipment ? !card.IsGeneralWeapon && _coreProgramCardPaymentsOperations.CanEnterEquipmentSlot(target.Seat, card) : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat);
+                        var legal = zone == CardZoneKind.Equipment
+                            ? _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                                card, CardLocation.Equipment(source.Seat), target.Seat, new(ShiYangHongComposition.YuanmoMoveReason))
+                            : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, target.Seat);
                         if (!legal)
                             continue;
                         if (f is null)
@@ -156,7 +159,10 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                             yield break;
                         }
 
-                        yield return MakeShiYhChoice(f, $"move-{(card.Id)}-{(target.Seat)}", $"将 {(source.Name)}{((zone == CardZoneKind.Equipment ? "装备区" : "判定区"))} 的一张牌移至 {(target.Name)}", [card.Id], [target.Seat]);
+                        var cardLabel = zone == CardZoneKind.Equipment
+                            ? $"装备区的【{_snapshots.Snapshot(card).DisplayName}】" : "判定区 的一张牌";
+                        yield return MakeShiYhChoice(f, $"move-{card.Id}-{target.Seat}",
+                            $"将 {source.Name}{cardLabel}移至 {target.Name}", [card.Id], [target.Seat]);
                     }
     }
 
@@ -167,15 +173,37 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
         var targetSeat = choice.Targets.Single();
         var from = _cardZonesOperations._cardZones.GetLocation(cardId);
         var moverSeat = from.OwnerSeat ?? throw new InvalidOperationException("YuanMo moved an unowned card.");
+        var destination = new CardLocation(from.Zone, targetSeat);
+        var reason = new CardMoveReason(ShiYangHongComposition.YuanmoMoveReason);
+        var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(cardId);
+        var disclosure = from.Zone == CardZoneKind.Equipment
+            ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(card) : CardMovementDisclosure.FaceUp;
         var rangeBefore = ShiYhRangeCoverage(moverSeat);
-        _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(cardId), from, new CardLocation(from.Zone, targetSeat), new CardMoveReason(ShiYangHongComposition.YuanmoMoveReason), disclosure: CardMovementDisclosure.FaceUp);
-        var rangeAfter = ShiYhRangeCoverage(moverSeat);
-        var drawn = Math.Min(5, rangeBefore.Count(covered => !rangeAfter.Contains(covered)));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiYhYuanmoMovedEvent(f.Id, f.OwnerSeat, cardId, from, new CardLocation(from.Zone, targetSeat), 0));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiYhYuanmoUsedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber));
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 的“远谟”移动了场上的一张牌。", f.OwnerSeat, targetSeat);
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { YangHong = r with { Stage = ShiYhStage.DrawChoice, MoverSeat = moverSeat, Drawn = drawn } });
-        ContinueShiYh(f.Id);
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with
+        {
+            YangHong = r with { Stage = ShiYhStage.MoveChildren },
+            PendingMovementContinuation = new(f.OwnerSeat, 0, null)
+        });
+        CardMovementRecord? movement = null;
+        _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, reason,
+            moved => movement = moved, disclosure: disclosure);
+        if (movement is { BatchId: > 0 } delivered && delivered.CardId == cardId &&
+            delivered.From == from && delivered.To == destination && delivered.Reason == reason)
+        {
+            var rangeAfter = ShiYhRangeCoverage(moverSeat);
+            var drawn = Math.Min(5, rangeBefore.Count(covered => !rangeAfter.Contains(covered)));
+            var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+            _coreRuntimeOperations.ReplaceRuntimeTop(active with
+            {
+                YangHong = active.YangHong! with { CardId = delivered.CardId, MoverSeat = moverSeat, Drawn = drawn }
+            });
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new ShiYhYuanmoMovedEvent(f.Id, f.OwnerSeat, delivered.CardId, delivered.From, delivered.To, 0));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new ShiYhYuanmoUsedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber));
+            _coreMatchLogOperations.AddLog("SkillTriggered", $"{_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name} 的“远谟”移动了场上的一张牌。", f.OwnerSeat, targetSeat);
+        }
+        ResumeShiYh(f.Id);
     }
 
     internal HashSet<int> ShiYhRangeCoverage(int seat)
@@ -285,7 +313,6 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
         }
     }
 
-    internal void ContinueShiYh(long id) => PublishShiYh(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
     internal void FinishShiYhOperation(ProgramSkillFrame f)
     {
         _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { YangHong = null });
@@ -308,6 +335,20 @@ internal sealed partial class CharacterYangHongMobileShiRuntime
                 return true;
             case ("jijian", ShiYhStage.Retaliate):
                 AdvanceShiYhRetaliation(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+                return true;
+            case ("yuanmo", ShiYhStage.MoveChildren):
+                if (DrainShiYh(f))
+                    return true;
+                f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
+                r = f.YangHong!;
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PendingMovementContinuation = null });
+                if (r.CardId == 0)
+                {
+                    FinishShiYhOperation(f);
+                    return true;
+                }
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { YangHong = r with { Stage = ShiYhStage.DrawChoice } });
+                PublishShiYh(f);
                 return true;
             default:
                 if (DrainShiYh(_coreProgramLifecycleOperations.GetActiveProgramFrame(id)))

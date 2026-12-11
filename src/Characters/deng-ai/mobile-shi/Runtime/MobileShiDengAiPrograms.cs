@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 namespace CardGame.Core;
 
-public enum ShiDaStage { Amount, Recipients, Drawing, DrawChildren, Rewards, RewardChildren, Hearts, HeartChildren, Cost, CostChildren, Targets, NativeUse, NativeChildren, Finished }
+public enum ShiDaStage { Amount, Recipients, Drawing, DrawChildren, Rewards, RewardChildren, Hearts, HeartChildren, Cost, CostChildren, Targets, NativeUse, NativeChildren, Finished, RecipientDraws }
 public sealed record ShiDaReceipt(CardConversionSource Source, string Hash, SkillProgramEffectOp Op, int Turn, int TurnOwner, long WindowId, ShiDaStage Stage)
 {
     public int Amount { get; init; } = -1;
@@ -91,12 +91,16 @@ internal sealed class ShiDengAiHandler(SkillProgramEffectOp op) : ISkillProgramE
 }
 internal static class ShiDengAiComposition
 {
+    internal const string PeakTuntian = "card:peak-doudizhu-shi-tuntian";
+
+    internal static bool IsTuntian(string skillId) => skillId is "mobile:shi-tuntian" or PeakTuntian;
+
     [ProgramCatalogValidation(50300)] internal static void Validate(string path, SkillProgram program)
     {
         static bool Plain(IReadOnlyList<SkillProgramEffect> effects, SkillProgramEffectOp op) => effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } effect] && effect.Op == op;
         var operations = program.Activations.SelectMany(a => a.Effects).Concat(program.Triggers.SelectMany(t => t.Effects));
         if (!operations.Any(e => e.Op is SkillProgramEffectOp.ResolveMobileShiDengAiGain or SkillProgramEffectOp.ResolveMobileShiDengAiFull or SkillProgramEffectOp.ResolveMobileShiDengAiTuntian or SkillProgramEffectOp.ResolveMobileShiDengAiJixi)) return;
-        var valid = program.Id == "mobile:shi-tuntian" ? program.Activations is [{ Id: "spend-charge", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0, UsesPerTurn: null, UsesPerPhase: 1 } a] && Plain(a.Effects, SkillProgramEffectOp.ResolveMobileShiDengAiTuntian) &&
+        var valid = IsTuntian(program.Id) ? program.Activations is [{ Id: "spend-charge", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0, UsesPerTurn: null, UsesPerPhase: 1 } a] && Plain(a.Effects, SkillProgramEffectOp.ResolveMobileShiDengAiTuntian) &&
             program.Triggers.Count == 2 && program.Triggers.Any(t => t is { Id: "non-damage-loss", Window: SkillProgramTriggerWindow.CardsMoved, Subject: SkillProgramTriggerSubject.Owner, Optional: false, MovementOccurrence: SkillProgramMovementOccurrence.PerOwnerBatch } &&
                 t.SourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment, CardZoneKind.Judgment]) && Plain(t.Effects, SkillProgramEffectOp.ResolveMobileShiDengAiGain)) &&
             program.Triggers.Any(t => t is { Id: "full-charge", Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, Subject: SkillProgramTriggerSubject.Owner, TurnOwnerScope: SkillProgramTurnOwnerScope.AnyLiving, Optional: false } && Plain(t.Effects, SkillProgramEffectOp.ResolveMobileShiDengAiFull)) :

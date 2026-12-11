@@ -12,6 +12,7 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardEntries
     internal bool ExactOutsidePhaseParent(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, scoped out CardsMovedTriggerWindowFrame parent) => _resolve().ExactOutsidePhaseParent(candidate, context, out parent);
     internal int[] MatchingOutsideDiscardIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate) => _resolve().MatchingOutsideDiscardIndexes(batch, candidate);
     internal int[] MatchingOutsideDrawIndexes(CardMovementBatchContext batch, ProgramTriggerCandidate candidate) => _resolve().MatchingOutsideDrawIndexes(batch, candidate);
+    internal DiscardRecoveryEntity[] OutsideDiscardEntries(CardMovementBatchContext batch, IReadOnlyList<int> indexes) => _resolve().OutsideDiscardEntries(batch, indexes);
     internal OutsidePhaseDiscardMaterial[] OutsidePhaseDiscardMaterials(int owner) => _resolve().OutsidePhaseDiscardMaterials(owner);
     internal IReadOnlyList<PromptChoice> OutsidePhaseDrawDiscardChoices(ProgramSkillFrame f) => _resolve().OutsidePhaseDrawDiscardChoices(f);
     internal void PublishOutsidePhaseDrawDiscardChoice(ProgramSkillFrame f) => _resolve().PublishOutsidePhaseDrawDiscardChoice(f);

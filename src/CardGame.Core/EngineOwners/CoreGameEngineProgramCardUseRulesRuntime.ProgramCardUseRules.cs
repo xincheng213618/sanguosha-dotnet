@@ -19,6 +19,9 @@ internal sealed partial class CoreGameEngineProgramCardUseRulesRuntime
 
     internal IReadOnlyList<SlashUseVariant> GetSlashUseVariants(CharacterState actor, Card physicalCard, CardKind baseEffectiveKind, CardConversionSource? primaryConversionSource)
     {
+        if (primaryConversionSource is not null &&
+            _coreCardConversionsOperations.IsMandatoryHandActionSource(actor, physicalCard, primaryConversionSource))
+            return [new(baseEffectiveKind, AdditionalConversionSource: null, UsesZhuqueFan: false)];
         // A declared Slash identity is the input to any subsequent conversion.
         if (primaryConversionSource is not null && _corePlayCardHistoryOperations.ViewAsRule(primaryConversionSource) is { } rule &&
             CoreNativeCardClassificationsRuntime.IsSlashCard(rule.OutputKind))

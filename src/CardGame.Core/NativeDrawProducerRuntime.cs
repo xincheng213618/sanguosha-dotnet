@@ -54,8 +54,11 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
           MinimumTargets: 0, TargetKind: SkillProgramTargetKind.AnyLivingChained, SourceBind: null, ReplaceSelection: true } ||
         effect is { Op: SkillProgramEffectOp.SelectTargets, Target: SkillProgramEffectTarget.Owner,
           MinimumTargets: 0, MaximumTargets: > 0 and <= 8, TargetKind: SkillProgramTargetKind.AnyLiving,
-          SourceBind: null, ReplaceSelection: null, NumberExpression: SkillProgramNumberExpression.CurrentHandCount,
-          TargetAiOrder: SkillProgramTargetAiOrder.SupportDraw } &&
+          ReplaceSelection: null } &&
+        (effect is { SourceBind: null, NumberExpression: SkillProgramNumberExpression.CurrentHandCount,
+             TargetAiOrder: SkillProgramTargetAiOrder.SupportDraw } ||
+         effect is { SourceBind.Length: > 0, NumberExpression: SkillProgramNumberExpression.BoundCardCount,
+             TargetAiOrder: SkillProgramTargetAiOrder.Stable, TargetSetExpression: null }) &&
         (effect.Condition.Kind == SkillProgramConditionKind.Always ||
          effect.Condition.Kind == drawCondition.Kind &&
          (effect.Condition.Kind == SkillProgramConditionKind.BoundCardsSameColor &&
@@ -66,7 +69,7 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
     internal static bool IsCommittedEmptyTargetDraw(ProgramSkillFrame frame, ProgramExecutionPlan plan, int amount) =>
         BoundaryGuYongComposition.IsCommittedEmptyRecipientDraw(frame, plan, amount) ||
         MobileZhugeJinComposition.IsCommittedEmptyHongyuanDraw(frame, plan, amount) ||
-        frame.SelectedTargetSeats.Count == 0 && frame.NativeDraw is null && amount > 0 &&
+        frame.SelectedTargetSeats.Count == 0 && frame.NativeDraw is null && frame.NamedBoundTargetSelection is null && amount > 0 &&
         frame.InstructionIndex >= 2 && frame.InstructionIndex <= plan.Instructions.Count &&
         plan.BindingId == (frame.TriggerId ?? frame.ActivationId) &&
         plan.Instructions[frame.InstructionIndex - 1] is

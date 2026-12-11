@@ -18,13 +18,31 @@ internal interface IProgramPhaseSchedulingFacts : IProgramSelectionQuery
 internal interface IProgramPhaseScheduleState : IProgramRuntimeOperations
 {
     ProgramPhaseSchedule? Current { get; set; }
+    int DelayedEffects { get; set; }
     void RestorePhase(TurnPhase phase);
+}
+
+internal interface IProgramEndingPhaseReplay : IProgramRuntimeOperations
+{
+    bool Start(ProgramSkillFrame frame, ActualDiscardRecoveryPhaseKind kind);
+}
+
+internal interface IProgramAdditionalEndingPhaseSchedule : IProgramRuntimeOperations
+{
+    void Queue(ProgramSkillFrame frame, IReadOnlyList<TurnPhase> phases);
+}
+
+internal interface IProgramScheduledPlayStartQueries : IProgramSelectionQuery
+{
+    bool IsOwnTurnStartPlayStarting(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context);
 }
 
 // The scheduler controls insertion and return. The Draw owner settles phase data.
 internal interface IProgramPhaseNativeEntries : IProgramRuntimeOperations
 {
     void EnterPlayPhase(int seat);
+    void EnterRepeatedJudgmentPhase(int seat);
+    void EnterRepeatedDiscardPhase(int seat);
     bool TryBeginDrawPhaseProgramWindow(int seat);
     void CompleteTurnStartAfterDraw(int seat);
 }
@@ -41,6 +59,8 @@ internal interface IProgramPhaseNativeReturns : IProgramRuntimeOperations
     void ExpireActualTurnEndEffects(int seat);
     void ExpirePlayPhaseSkillGrantsForEndedTurn(int turnNumber);
     void ExpireActualTurnSkillGrants(int turnNumber, int seat);
+    void FinalizeEndTurn(int seat);
+    void PublishState();
 }
 
 internal interface IProgramPhasePipelineHooks : IProgramRuntimeOperations

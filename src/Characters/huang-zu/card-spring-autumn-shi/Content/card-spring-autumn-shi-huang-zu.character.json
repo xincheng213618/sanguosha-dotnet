@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:huang-zu",
+  "skills": [
+    {
+      "registrationOrder": 924125,
+      "programBundle": "card-spring-autumn-shi-huang-zu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:spring-autumn-shi-duanyang",
+        "name": "断鞅",
+        "description": "每回合限一次。你的手牌因使用以外的原因进入弃牌堆后，你可以从这些牌中选择一张【杀】置于你的武将牌上。本阶段结束时，你使用该牌，免除使用次数限制。此【杀】造成伤害后，你可以重铸受伤角色区域内至多两张牌，然后摸四张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924126,
+      "pools": { "current": 924126 },
+      "definition": {
+        "id": "card:spring-autumn-shi-huang-zu",
+        "name": "势黄祖·春秋演墨",
+        "portraitKey": "mobile-shi-huang-zu",
+        "skillId": "mobile:shi-chizhang",
+        "additionalSkillIds": ["card:spring-autumn-shi-duanyang"],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:huang-zu",
+        "variantId": "card-spring-autumn-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -31,11 +31,26 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
                 SkillProgramEffectOp.DrawTurnOwnerThenDiscardMaximumHandForDodge => "response-draw",
                 _ => throw new InvalidOperationException("Unsupported hand-control operation.")};
             var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).ToArray();
-            if (stage == "color" && hand.Length == 0)
-                return SkillProgramStepOutcome.Continue;
+            var revealColorCount = stage == "color" ? effect.ResultBind : null;
+            var revealedColors = revealColorCount is null ? null : hand
+                .Select(card => (card.Id, Color: CoreGameEnginePublicPileColorsRuntime.SuitColor(
+                    _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, card))))
+                .Where(card => card.Color.HasValue)
+                .Select(card => new ProgramRevealedHandColor(card.Id, card.Color == true ? CardColor.Red : CardColor.Black)).ToArray();
             if (stage == "color")
             {
+                if (hand.Length == 0)
+                {
+                    if (revealColorCount is not null)
+                        _programExpressions.CaptureProgramExpressionNumber(frame.Id, revealColorCount, 0);
+                    return SkillProgramStepOutcome.Continue;
+                }
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramCardsRevealedEvent(frame.Id, frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), owner.Seat, "hand-color-cost", hand.Select(_coreSnapshotValueProjectionOperations.ToSnapshot).ToArray()));
+                if (revealColorCount is not null)
+                {
+                    var colors = revealedColors!.Select(card => card.Color).Distinct().Count();
+                    _programExpressions.CaptureProgramExpressionNumber(frame.Id, revealColorCount, colors);
+                }
                 frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
             }
 
@@ -45,6 +60,7 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
             frame = frame with
             {
                 HandControlDraft = new(effect.Op, stage, maximum, [], RevealedCardIds: stage == "color" ? hand.Select(card => card.Id).ToArray() : null)
+                { RevealedColors = revealedColors }
             };
             _coreRuntimeOperations.ReplaceRuntimeTop(frame);
             if (stage == "color" && _publicHandRevealWindows.Begin(frame.Id, "hand-color-whole-hand"))
@@ -153,6 +169,14 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
     internal IReadOnlyList<PromptChoice> BuildProgramHandControlChoices(ProgramSkillFrame frame)
     {
         var draft = frame.HandControlDraft ?? throw new InvalidOperationException("Missing hand-control draft.");
+        IReadOnlyList<CardZoneKind> responseZones = [];
+        if (draft.Stage is "response-targets" or "response-card")
+        {
+            var program = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!;
+            responseZones = ProgramInstructionResolver.Default.Resolve(frame, program)
+                .GetPausedInstruction(frame.InstructionIndex).Effect.Zones;
+        }
+
         var result = new List<PromptChoice>();
         void Add(string action, string label, IReadOnlyList<int>? cards = null, IReadOnlyList<int>? seats = null, string? zone = null, string? slot = null) => result.Add(new(new ChoiceId($"hand-control.{(frame.Id)}.{(draft.Stage)}.{(result.Count)}"), label, cards ?? [], seats ?? [], new Dictionary<string, string> { ["program-action"] = "hand-control", ["hand-control-action"] = action, ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["stage"] = draft.Stage, ["source-zone"] = zone ?? "", ["slot"] = slot ?? "" }));
         if (draft.Stage == "intervention")
@@ -169,18 +193,14 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         }
         else if (draft.Stage == "color")
         {
+            if (draft.RevealedColors is { } shown && shown.Select(card => card.Color).Distinct().Count() != 2)
+                return result;
             if (_corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(frame)?.StateId == "two-colors" && draft.RevealedCardIds!.Select(id => HandControlIsRed(frame.OwnerSeat, _coreAdvancedLifecycleOperations.GetAdvancedCard(id))).Distinct().Count() != 2)
                 return result;
-            var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]);
-            foreach (var red in new[]
-            {
-                false,
-                true
-            }
-
-            )
-                if (hand.Any(card => HandControlIsRed(frame.OwnerSeat, card) == red) && !hand.Any(card => HandControlIsRed(frame.OwnerSeat, card) == red && _coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(frame.OwnerSeat, card, CardLocation.Hand(frame.OwnerSeat), OwnedCardMoveIntent.Discard)))
-                    Add(red ? "red" : "black", $"弃置全部{((red ? "红色" : "黑色"))}手牌");
+            var revealed = draft.RevealedColors is null ? "" : "所展示的";
+            foreach (var red in new[] { false, true })
+                if (HandControlColorPayment(frame, red).Length > 0)
+                    Add(red ? "red" : "black", $"弃置{revealed}全部{(red ? "红色" : "黑色")}手牌");
         }
         else if (draft.Stage == "participants")
         {
@@ -197,29 +217,28 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         }
         else if (draft.Stage == "response-targets")
         {
-            var maximum = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).Max(player => _corePhysicalOwnedCardQueriesOperations.GetHand(player).Count);
-            foreach (var player in _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive && _corePhysicalOwnedCardQueriesOperations.GetHand(player).Count == maximum && (_coreForeignEquipmentDiscardPoliciesOperations.HasDiscardableHeBy(frame.OwnerSeat, player.Seat) || _corePhysicalOwnedCardQueriesOperations.GetJudgment(player).Count > 0)))
-                Add("response-target", $"弃置 {(player.Name)} 一张牌", seats: [player.Seat]);
+            var players = _coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).ToArray();
+            var maximum = players.Max(player => _corePhysicalOwnedCardQueriesOperations.GetHand(player).Count);
+            foreach (var player in players.Where(player => _corePhysicalOwnedCardQueriesOperations.GetHand(player).Count == maximum))
+            {
+                var canDiscard = responseZones.Count > 0
+                    ? responseZones.Select(zone => new CardLocation(zone, player.Seat)).Any(location =>
+                        _cardZonesOperations._cardZones.CardsAt(location).Any(card => CanDiscardForMaximumHandDodge(frame.OwnerSeat, card, location)))
+                    : _coreForeignEquipmentDiscardPoliciesOperations.HasDiscardableHeBy(frame.OwnerSeat, player.Seat) ||
+                        _corePhysicalOwnedCardQueriesOperations.GetJudgment(player).Count > 0;
+                if (canDiscard)
+                    Add("response-target", $"弃置 {(player.Name)} 一张牌", seats: [player.Seat]);
+            }
         }
         else if (draft.Stage is "take-card" or "intervention-card" or "participant-top" or "response-card")
         {
             var seat = draft.CardOwnerSeat!.Value;
-            var zones = draft.Stage == "intervention-card" ? new[]
+            IReadOnlyList<CardZoneKind> zones = draft.Stage switch
             {
-                CardZoneKind.Hand
-            }
-
-            : draft.Stage == "response-card" ? new[]
-            {
-                CardZoneKind.Hand,
-                CardZoneKind.Equipment,
-                CardZoneKind.Judgment
-            }
-
-            : new[]
-            {
-                CardZoneKind.Hand,
-                CardZoneKind.Equipment
+                "intervention-card" => [CardZoneKind.Hand],
+                "response-card" when responseZones.Count > 0 => responseZones,
+                "response-card" => [CardZoneKind.Hand, CardZoneKind.Equipment, CardZoneKind.Judgment],
+                _ => [CardZoneKind.Hand, CardZoneKind.Equipment]
             };
             foreach (var zone in zones)
             {
@@ -227,8 +246,15 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
                 for (var slot = 0; slot < cards.Count; slot++)
                 {
                     var card = cards[slot];
-                    if (draft.Stage == "response-card" && _coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(frame.OwnerSeat, card, new(zone, seat), OwnedCardMoveIntent.Discard))
-                        continue;
+                    if (draft.Stage == "response-card")
+                    {
+                        var location = new CardLocation(zone, seat);
+                        var canDiscard = responseZones.Count > 0
+                            ? CanDiscardForMaximumHandDodge(frame.OwnerSeat, card, location)
+                            : !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(frame.OwnerSeat, card, location, OwnedCardMoveIntent.Discard);
+                        if (!canDiscard)
+                            continue;
+                    }
                     var opaque = zone == CardZoneKind.Hand && seat != frame.OwnerSeat && draft.Stage != "participant-top";
                     Add("card", opaque ? $"选择 {(_coreMatchParticipantsPlayersAccess._players[seat].Name)} 的第{(slot + 1)}个暗置手牌牌位" : $"选择【{(card.DisplayName)}】", opaque ? [] : [card.Id], [seat], zone.ToString(), slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
@@ -238,7 +264,32 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         return result;
     }
 
+    private bool CanDiscardForMaximumHandDodge(int actorSeat, Card card, CardLocation source) =>
+        !_coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(actorSeat, card, source, OwnedCardMoveIntent.Discard) &&
+        !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(actorSeat, card, source, OwnedCardMoveIntent.Discard);
+
     internal bool HandControlIsRed(int seat, Card card) => _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(_coreMatchParticipantsPlayersAccess._players[seat], card)is Suit.Heart or Suit.Diamond;
+
+    private Card[] HandControlColorPayment(ProgramSkillFrame frame, bool red)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner);
+        var draft = frame.HandControlDraft!;
+        Card[] selected;
+        if (draft.RevealedColors is { } shown)
+        {
+            var color = red ? CardColor.Red : CardColor.Black;
+            var revealedColor = shown.Where(card => card.Color == color).Select(card => card.CardId).ToHashSet();
+            selected = hand.Where(card => revealedColor.Contains(card.Id)).ToArray();
+            if (selected.Length != revealedColor.Count)
+                return [];
+        }
+        else
+            selected = hand.Where(card => HandControlIsRed(frame.OwnerSeat, card) == red).ToArray();
+
+        return selected.Any(card => _coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(
+            frame.OwnerSeat, card, CardLocation.Hand(frame.OwnerSeat), OwnedCardMoveIntent.Discard)) ? [] : selected;
+    }
     internal void PublishProgramHandControlChoice(ProgramSkillFrame frame)
     {
         var draft = frame.HandControlDraft!;
@@ -270,7 +321,8 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.ProgramTrigger } decision || choice.Parameters.GetValueOrDefault("frame-id") != frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) || choice.Parameters.GetValueOrDefault("stage") != draft.Stage || !decision.Choices.Any(item => item.Id == choice.Id) || !BuildProgramHandControlChoices(frame).Any(item => item.Id == choice.Id && item.Cards.SequenceEqual(choice.Cards) && item.Targets.SequenceEqual(choice.Targets) && item.Parameters.Count == choice.Parameters.Count && item.Parameters.All(parameter => choice.Parameters.GetValueOrDefault(parameter.Key) == parameter.Value)))
             throw new InvalidOperationException("Hand-control choice lost its physical sources or fresh public condition.");
         var action = choice.Parameters["hand-control-action"];
-        if (draft.Stage == "color" && !_corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Select(card => card.Id).SequenceEqual(draft.RevealedCardIds!))
+        if (draft.Stage == "color" && draft.RevealedColors is null &&
+            !_corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Select(card => card.Id).SequenceEqual(draft.RevealedCardIds!))
             throw new InvalidOperationException("The revealed hand changed before color payment.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         if (!_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame))
@@ -299,18 +351,35 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         if (draft.Stage == "color")
         {
             var red = action == "red";
-            var cards = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Where(card => HandControlIsRed(frame.OwnerSeat, card) == red).ToArray();
+            var cards = HandControlColorPayment(frame, red);
             if (cards.Length == 0)
-                throw new InvalidOperationException("Color cost cannot be empty.");
-            if (cards.Any(card => _coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(frame.OwnerSeat, card, CardLocation.Hand(frame.OwnerSeat), OwnedCardMoveIntent.Discard)))
             {
                 _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(frame, "完整颜色费用包含不可自弃手牌，未支付。");
                 return;
             }
 
-            _coreRuntimeOperations.ReplaceRuntimeTop(frame with { HandControlDraft = draft with { Stage = "take-targets", Maximum = cards.Length }, ReexecuteParticipantInstruction = true });
-            _coreNativeLogicalDiscardsOperations.MoveLogicalDiscardCards(frame.OwnerSeat, frame.OwnerSeat, cards, CardLocation.Hand(frame.OwnerSeat), new CardMoveReason("program.hand-color.discard"));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramHandColorDiscardEvent(frame.Id, frame.SkillId, frame.OwnerSeat, red, cards.Select(card => card.Id).ToArray()));
+            var ids = cards.Select(card => card.Id).ToArray();
+            var sourceHand = CardLocation.Hand(frame.OwnerSeat);
+            var discardReason = new CardMoveReason("program.hand-color.discard");
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with
+            {
+                HandControlDraft = draft with { Stage = "take-targets", Maximum = cards.Length },
+                ReexecuteParticipantInstruction = true
+            });
+            if (draft.RevealedColors is null)
+                _coreNativeLogicalDiscardsOperations.MoveLogicalDiscardCards(frame.OwnerSeat, frame.OwnerSeat, cards, sourceHand, discardReason);
+            else
+                _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(frame, frame.OwnerSeat, ids, discardReason, (_, movements) =>
+                {
+                    ids = movements.Where(movement => movement.From == sourceHand &&
+                            (movement.To == CardLocation.DiscardPile ||
+                             _programAtomicMoves.IsRedirectedPaidDiscardMovement(movement, sourceHand, discardReason)))
+                        .Select(movement => movement.CardId).ToArray();
+                    var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
+                    _coreRuntimeOperations.ReplaceRuntimeTop(active with { HandControlDraft = active.HandControlDraft! with { Maximum = ids.Length } });
+                });
+            if (ids.Length > 0)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramHandColorDiscardEvent(frame.Id, frame.SkillId, frame.OwnerSeat, red, ids));
             _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
             return;
         }
@@ -366,8 +435,32 @@ internal sealed partial class CoreGameEngineProgramHandControlRuntime
         }
         else if (draft.Stage == "take-card")
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(frame with { HandControlDraft = draft with { Stage = "take-targets", ParticipantSeats = [..draft.ParticipantSeats, cardOwner], CardOwnerSeat = null, ObtainedCount = draft.ObtainedCount + 1 }, ReexecuteParticipantInstruction = true });
-            _corePhysicalMovementFacadesOperations.MoveCard(card, source, CardLocation.Hand(frame.OwnerSeat), reason);
+            var recipient = CardLocation.Hand(frame.OwnerSeat);
+            var take = draft with { Stage = "take-targets", ParticipantSeats = [..draft.ParticipantSeats, cardOwner], CardOwnerSeat = null };
+            if (draft.RevealedColors is null)
+            {
+                _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+                {
+                    HandControlDraft = take with { ObtainedCount = take.ObtainedCount + 1 },
+                    ReexecuteParticipantInstruction = true
+                });
+                _corePhysicalMovementFacadesOperations.MoveCard(card, source, recipient, reason);
+            }
+            else
+            {
+                _coreRuntimeOperations.ReplaceRuntimeTop(frame with { HandControlDraft = take, ReexecuteParticipantInstruction = true });
+                _programAtomicMoves.MoveProgramCardsFromMultipleSources([card.Id], recipient, reason,
+                    afterRequestSettled: settlement =>
+                    {
+                        if (!settlement.Movements.Any(movement => movement.CardId == card.Id && movement.From == source && movement.To == recipient))
+                            return;
+                        var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
+                        _coreRuntimeOperations.ReplaceRuntimeTop(active with
+                        {
+                            HandControlDraft = take with { ObtainedCount = take.ObtainedCount + 1 }
+                        });
+                    }, producerFrameId: frame.Id);
+            }
         }
         else if (draft.Stage == "response-card")
         {

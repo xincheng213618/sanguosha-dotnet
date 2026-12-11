@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wu-guo-tai",
+  "skills": [
+    {
+      "registrationOrder": 924109,
+      "programBundle": "card-anniversary-jie-wu-guo-tai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-ganlu",
+        "name": "甘露",
+        "description": "出牌阶段限一次，你可以令两名角色交换装备区里的牌。交换后，若两人装备区的牌数之差大于你已损失的体力值，你弃置两张手牌。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924110,
+      "programBundle": "card-anniversary-jie-wu-guo-tai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-buyi",
+        "name": "补益",
+        "description": "一名角色进入濒死状态时，你可以展示其一张手牌。若为非基本牌，其弃置此牌并回复1点体力。若因此弃置了最后一张手牌，其再摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924111,
+      "pools": { "current": 924111 },
+      "definition": {
+        "id": "card:anniversary-jie-wu-guo-tai",
+        "name": "界吴国太·一将成名",
+        "portraitKey": "boundary-wu-guo-tai",
+        "skillId": "card:anniversary-jie-ganlu",
+        "additionalSkillIds": ["card:anniversary-jie-buyi"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:wu-guo-tai",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

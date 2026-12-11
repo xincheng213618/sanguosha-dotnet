@@ -13,7 +13,7 @@
 | `mobile:shen-zhou-yu`、`ol:shen-zhou-yu` | `classic:shen-zhou-yu` | 琴音条件及全场回复／失去体力、业炎分配与大业炎支付相同；仅绑定变量命名不同。 |
 | `ol:shen-lu-bu` | `classic:shen-lu-bu` | 狂暴、无谋、无前、神愤相同；内部触发标识与显式恒真条件不构成区别。 |
 | `ol:shen-zhuge-liang` | `mobile:shen-zhuge-liang` | 七星私有星堆与换牌、狂风／大雾的支付、效果和到下回合开始的期限相同；保留移动版开局换星续效不重复计发动的修正，内部排序组名不构成区别。 |
-| `anniversary:shen-dian-wei` | `ol:shen-dian-wei` | 三技能操作相同；当前标签集合下，挈挟的技能排除条件等价，见 [十周年来源说明](sources/anniversary-shen-dian-wei.md)。 |
+| `anniversary:shen-dian-wei` | `ol:shen-dian-wei` | 三技能操作相同；当前标签集合下，挈挟的技能排除条件等价，见 [十周年来源说明](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/anniversary-shen-dian-wei.md)。 |
 
 立绘仍从原 `general-art-catalog.json` 和独立立绘绑定读取，保留来源与校验值。`GeneralArt.GetSkins` 在保留武将下汇集被合并版本的皮肤，用来源键命名皮肤 ID 防止冲突；同一路径不重复加入。切换皮肤复用已有偏好保存和共享头像，不切换技能。
 
@@ -41,7 +41,7 @@
 | 神甄姬 | OL 四体力神赋／七弦，神赋按手牌奇偶结算；欢乐版三体力神赋／七弦／飞凫，神赋选择雷伤、摸牌或弃牌，七弦暂存手牌，飞凫将黑牌作闪后暂存。见 [欢乐版来源](sources/happy-shen-zhen-ji.md)。 |
 | 神陆逊 | OL 偶数摧克先弃牌再横置；移动版先横置再弃牌，均以军略超过七为群伤条件。周年绽火先弃完所选装备，再对每名所选角色各造成一点火伤。欢乐版摧克改为军略超过场上人数、任选其他角色受伤，绽火仍仅伤所选中的一名。见 [移动版核对](sources/mobile-shen-lu-xun.md)、[周年来源](sources/anniversary-shen-lu-xun.md)、[欢乐版修订](sources/happy-shen-lu-xun.md)。 |
 | 神许褚 | 周年版自己得擎即按数量摸牌（最多五张），壮魄指定有擎目标额外摸一张并增伤；欢乐版自得擎还须数量达到历次最高纪录才按数量摸牌，壮魄对有擎目标只增加伤害。见 [欢乐版核对](sources/happy-shen-xu-chu.md)。 |
-| 神典韦 | OL／周年捐甲、挈挟、摧决等价并合并为一个条目；欢乐版五体力神卫、恶来、狂袭，授予卫、移卫转移伤害，并在移卫后回复或伤害，整套玩法不同。见 [周年合并依据](sources/anniversary-shen-dian-wei.md)、[欢乐版核对](sources/happy-shen-dian-wei.md)。 |
+| 神典韦 | OL／周年捐甲、挈挟、摧决等价并合并为一个条目；欢乐版五体力神卫、恶来、狂袭，授予卫、移卫转移伤害，并在移卫后回复或伤害，整套玩法不同。见 [周年合并依据](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/anniversary-shen-dian-wei.md)、[欢乐版核对](sources/happy-shen-dian-wei.md)。 |
 | 神钟会 | 周年独仗每回合一次；欢乐版每回合两次，立世无凛时为自己造成的雷电伤害，类别使用限制覆盖所有牌。见 [欢乐版核对](sources/happy-shen-zhong-hui.md)。 |
 | 神邓艾 | 周年险进在手牌最多时改摸一张，拓域分配未分区手牌，摧心只再次使用手牌；欢乐版险进按开发数足额摸牌，拓域可重新分配手牌，摧心不限于手牌来源。见 [欢乐版核对](sources/happy-shen-deng-ai.md)。 |
 | 神庞统 | 周年一点体力鸾锁、凤燎、鹍浴；欢乐版三体力论策、览害，采用2026年8月官方加强版，整套机制不同。见 [欢乐版正式修订](sources/happy-shen-pang-tong.md)。 |

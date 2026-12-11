@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhu-zhi",
+  "skills": [
+    {
+      "registrationOrder": 924120,
+      "programBundle": "card-anniversary-jie-zhu-zhi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-anguo",
+        "name": "安国",
+        "description": "出牌阶段限一次，你可以选择一名其他角色。依次检查其手牌数、体力值和装备区牌数，若对应数值为全场最低，其分别摸一张牌、回复1点体力、从牌堆随机使用一张装备牌。然后依次检查其尚未完成的项目，若你的对应数值为全场最低，你执行该项效果。若三项效果均已完成，你可以一并重铸任意张牌。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924121,
+      "pools": { "current": 924121 },
+      "definition": {
+        "id": "card:anniversary-jie-zhu-zhi",
+        "name": "界朱治·一将成名",
+        "portraitKey": "boundary-zhu-zhi-mobile",
+        "skillId": "card:anniversary-jie-anguo",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhu-zhi",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

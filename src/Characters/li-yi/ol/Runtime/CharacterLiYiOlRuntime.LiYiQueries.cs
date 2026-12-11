@@ -6,7 +6,10 @@ internal sealed partial class CharacterLiYiOlRuntime
     internal const string ChanshuangDiscardReason = "skill-program.li-yi.chanshuang.discard";
     internal bool HasLiYiCapability => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.ResolveChanshuangSimultaneousChoices) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveChanshuangEnding);
 
-    internal bool HasLiYiVirtualStoneAxe(CharacterState player, int? excludedEquipmentId = null, EquipmentSlot? excludedEquipmentSlot = null) => player.IsAlive && _coreProgramCardPoliciesOperations.HasCardPolicy(player, SkillProgramCardPolicyKind.EmptyWeaponStoneAxe) && !_corePhysicalOwnedCardQueriesOperations.GetEquipment(player).Any(c => c.Id != excludedEquipmentId && (excludedEquipmentSlot is null || _coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot != excludedEquipmentSlot) && _coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot == EquipmentSlot.Weapon);
+    internal bool HasLiYiVirtualStoneAxe(CharacterState player, int? excludedEquipmentId = null, EquipmentSlot? excludedEquipmentSlot = null) =>
+        player.IsAlive && _coreProgramCardPoliciesOperations.HasCardPolicy(player, SkillProgramCardPolicyKind.EmptyWeaponStoneAxe) &&
+        (excludedEquipmentSlot == EquipmentSlot.Weapon ||
+            !_coreFieldEquipmentOperations.IsEquipmentSlotOccupied(player.Seat, EquipmentSlot.Weapon, excludedEquipmentId));
     internal CardConversionSource ChanshuangSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal static string ChanshuangHash<T>(T value) => RuntimeSkills.RuntimeRules_li_yi_ol_LiYiQueries.ChanshuangHash<T>(value);
     internal IGameEvent[] ChanshuangActualTurnHistory()

@@ -39,6 +39,7 @@ internal sealed partial class CoreActualTurnsRuntime
 
     private static bool HasRoundPreludeOpeningOperation(ProgramInstructionFeatures features) =>
         features.HasOperation(SkillProgramEffectOp.MarkLowestHpUnmarkedOtherAtRoundStart) ||
+        features.HasOperation(SkillProgramEffectOp.ChooseRoundSuitUseProhibition) ||
         features.HasOperation(SkillProgramEffectOp.ResolveAnniversaryLiuLiDehua);
 
     private static bool HasOrdinaryBeforeTurnPreludeOperation(ProgramInstructionFeatures features) =>

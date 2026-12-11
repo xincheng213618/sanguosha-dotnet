@@ -45,6 +45,13 @@ internal static class FeedbackChecks
         var view = Engine(vm).CreateSnapshot(0);
         var sequence = 0L;
         EventEnvelope Envelope(IGameEvent payload) => new(new EventId(++sequence), null, sequence, 1, "feedback-check", payload);
+        var repeatedJudgment = new ProgramPhaseScheduledEvent(100, "card:ol-jie-pingkou", "repeat", 0,
+            TurnPhase.Draw, Started: true) { RepeatedPhase = ActualDiscardRecoveryPhaseKind.Judgment };
+        var repeatedCues = BattleCueProjector.Project(
+            [Envelope(repeatedJudgment), Envelope(repeatedJudgment with { Started = false })], view);
+        Assert(repeatedCues is [{ Kind: BattleCueKind.Turn, Detail: "结束阶段" }] &&
+            repeatedCues[0].Label.EndsWith(" · 补行判定阶段", StringComparison.Ordinal),
+            "The Ending battle cue uses the native Judgment identity even though the coarse turn phase is Draw.");
         var privateEvents = new[]
         {
             Envelope(new GeneralSelectionRequestedEvent(1, ["private-general"])),

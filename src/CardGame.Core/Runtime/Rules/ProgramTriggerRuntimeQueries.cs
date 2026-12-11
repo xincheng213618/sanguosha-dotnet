@@ -116,5 +116,6 @@ internal interface IProgramTriggerDamageQuery : IProgramSelectionQuery
     bool IsDamageSourceLess(DamageTriggerWindowFrame frame);
     bool IsDamageDelayedJudgment(DamageTriggerWindowFrame frame);
     CardKind? EffectiveDamageCardKind(DamageTriggerWindowFrame frame);
+    CardKind? SinglePhysicalDamageUseCardKind(DamageTriggerWindowFrame frame);
     IReadOnlyList<Card> PhysicalDamageCards(DamageTriggerWindowFrame frame);
 }

@@ -5,13 +5,14 @@ internal sealed partial class CharacterZhangYanMobileShiRuntime
 {
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiZhangYanPublicStates(CharacterState owner, string id)
     {
-        if (id is not (ShiZyFeijing or ShiZyXiaoge))
+        var feijing = ShiZhangYanComposition.IsFeijing(id);
+        if (!feijing && id != ShiZyXiaoge)
             return[];
         var result = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == id))
         {
             void Add(string key, int value) => result.Add(new(instance.SkillInstanceId, key, ProgramPublicRuleStateKind.GameActivationProgress, value));
-            if (id == ShiZyFeijing)
+            if (feijing)
             {
                 Add("feijing-used", _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, id, "sole-slash-path@" + instance.SkillInstanceId, SkillUsageScope.Turn));
                 var pending = _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault(f => f.OwnerSeat == owner.Seat && f.SkillId == id && f.ShiZhangYan is not null)?.ShiZhangYan;

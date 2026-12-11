@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhong-hui",
+  "skills": [
+    {
+      "registrationOrder": 924112,
+      "programBundle": "card-spring-autumn-shi-zhong-hui",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:spring-autumn-shi-sizi",
+        "name": "肆恣",
+        "description": "蓄力技（4/4）。出牌阶段限一次，你可消耗任意点蓄力。接下来的等量回合（含本回合），所有角色使用【杀】造成的伤害加1。每个回合结束时，你摸两张牌，本回合用过【杀】的角色各失去1点体力。若消耗量大于发动时的体力值且本回合无人用【杀】，当前回合角色失去1点体力。效果最迟于你的下个回合开始时结束。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924113,
+      "programBundle": "card-spring-autumn-shi-zhong-hui",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:spring-autumn-shi-xiezhi",
+        "name": "挟志",
+        "description": "锁定技。你的体力值变化后，获得与变化值等量的蓄力。若此次获得的点数超过蓄力剩余容量，你的手牌上限和每回合使用【杀】的次数上限各永久增加本次体力变化值。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924114,
+      "programBundle": "card-spring-autumn-shi-zhong-hui",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:spring-autumn-shi-yunan",
+        "name": "迂难",
+        "description": "觉醒技。本轮已有角色死亡时，若你造成的伤害令一名角色进入濒死，你将势力改为群。你获得【克昌】，已有此技能则改为升级。",
+        "tags": "Awakening",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924115,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:spring-autumn-shi-kechang",
+        "name": "克昌",
+        "description": "主公技，锁定技。群势力角色使用【杀】不受距离限制。",
+        "tags": "Lord, Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924116,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:spring-autumn-shi-kechang-upgraded",
+        "name": "克昌",
+        "description": "主公技，锁定技。群势力角色使用【杀】不受距离限制。你的【杀】不可被响应。",
+        "tags": "Lord, Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924117,
+      "pools": { "current": 924117 },
+      "definition": {
+        "id": "card:spring-autumn-shi-zhong-hui",
+        "name": "势钟会·春秋演墨",
+        "portraitKey": "mobile-shi-zhong-hui",
+        "skillId": "card:spring-autumn-shi-sizi",
+        "additionalSkillIds": [
+          "card:spring-autumn-shi-xiezhi",
+          "card:spring-autumn-shi-yunan",
+          "card:spring-autumn-shi-kechang"
+        ],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhong-hui",
+        "variantId": "card-spring-autumn-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

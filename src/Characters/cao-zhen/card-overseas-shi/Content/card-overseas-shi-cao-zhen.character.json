@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-zhen",
+  "skills": [
+    {
+      "registrationOrder": 923700,
+      "programBundle": "card-overseas-shi-cao-zhen",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-sifeng",
+        "name": "伺锋",
+        "description": "结束阶段，你可以将牌堆顶的三张牌按任意顺序扣置给任意名其他角色，称为“伺锋”。这些角色在自己的回合内每使用一张牌后，你移去其首张“伺锋”。若两张牌的花色不同，其弃置一张手牌。其回合结束时，若仍有“伺锋”，你选择获得其剩余的“伺锋”，或移去这些牌并对其造成1点伤害。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923701,
+      "pools": { "current": 923701 },
+      "definition": {
+        "id": "card:overseas-shi-cao-zhen",
+        "name": "势曹真·海外服",
+        "portraitKey": "mobile-shi-cao-zhen",
+        "skillId": "card:overseas-shi-sifeng",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:cao-zhen",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

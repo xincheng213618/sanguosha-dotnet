@@ -17,9 +17,28 @@ internal sealed class ProgramCompletionRuntime(IProgramRuntimeFrames frames, IPr
 {
     public void Finish(ProgramSkillFrame frame, bool completed)
     {
-        if (protocols.CompleteKeming(frame, completed)) return;
+        if (completed && frame.TriggerId is null && !frame.IsBorrowedActivation && protocols.TryOpenActivationCompletion(frame))
+            return;
+        if (completed && frame.TriggerId is { Length: > 0 } && !frame.IsBorrowedActivation &&
+            frames.Top is ProgramSkillFrame { WindowContext: not null, IsBorrowedActivation: false } trigger &&
+            trigger.Id == frame.Id && trigger.TriggerId == frame.TriggerId)
+        {
+            if (protocols.TryOpenTriggerCompletion(trigger)) return;
+            frame = frames.ActiveProgram(trigger.Id);
+        }
+        if (!frame.IsBorrowedActivation && protocols.CompleteKeming(frame, completed)) return;
         frame = logicalDiscards.CompleteFrame(frame);
         cleanup.Cleanup(frame, completed);
+        if (frame.IsBorrowedActivation)
+        {
+            if (frames.ParentOf(frame.Id) is not ProgramSkillFrame issuer ||
+                !ProgramBorrowedActivationRuntime.Allows(frame, issuer))
+                throw new InvalidOperationException("The borrowed activation lost its original issuing frame.");
+            frames.Pop(frame.Id, ResolutionFrameKind.ProgramSkill);
+            frames.ReplaceTop(issuer with { BorrowedActivation = null });
+            frames.AdvanceProgram(issuer.Id);
+            return;
+        }
         if (protocols.CompleteMantianGift(frame, completed)) return;
         if (protocols.CompleteShenwuTransplant(frame, completed)) return;
         if (protocols.CompleteHellSoul(frame, completed)) return;
@@ -70,8 +89,15 @@ internal sealed class ProgramCompletionRuntime(IProgramRuntimeFrames frames, IPr
             if (frame.PendingMovementContinuation is not null || !payment.MovementCommitted ||
                 payment.ActiveChildFrameId is not null)
                 throw new InvalidOperationException("A selected-card payment cannot return before its movement children finish.");
-            var valid = ProgramInstructionDeliveries.HasSettledOwnedRequest(frame) ||
-                (payment.Operation != SkillProgramEffectOp.SelectAndMoveOwnedCard || payment.Movement is { Delivered: true }) &&
+            var paymentDelivered = payment.Operation switch
+            {
+                SkillProgramEffectOp.SelectAndMoveOwnedCard => payment.Movement is { Delivered: true },
+                SkillProgramEffectOp.PlaceSelectedEquipment => payment.PlacementMovements is { Entry: var entry } &&
+                    payment.CardIds is [var cardId] && entry.CardId == cardId && entry.From == payment.PlacementSourceLocation &&
+                    entry.To == CardLocation.Equipment(payment.RecipientSeat),
+                _ => true
+            };
+            var valid = ProgramInstructionDeliveries.HasSettledOwnedRequest(frame) || paymentDelivered &&
                 facts.Alive(frame.OwnerSeat) &&
                 (facts.CanInvokeProgramSkill(frame) ||
                  facts.CanContinueConditionalGrant(frame) || facts.CanContinuePhaseAlcohol(frame) ||
@@ -149,6 +175,8 @@ internal interface IProgramCompletionFacts : IProgramSelectionQuery
 
 internal interface IProgramCompletionProtocols : IProgramRuntimeOperations
 {
+    bool TryOpenActivationCompletion(ProgramSkillFrame frame);
+    bool TryOpenTriggerCompletion(ProgramSkillFrame frame);
     bool CompleteKeming(ProgramSkillFrame frame, bool completed);
     bool CompleteMantianGift(ProgramSkillFrame frame, bool completed);
     bool CompleteShenwuTransplant(ProgramSkillFrame frame, bool completed);

@@ -32,6 +32,10 @@ internal sealed partial class CoreProgramBoundCardRuntimePortsRuntime
     Card? IProgramBoundCardMovementOperations.DrawToProcessing(CardMoveReason reason) => _corePhysicalDrawFacadesOperations.DrawOneToProcessing(reason);
     void IProgramBoundCardMovementOperations.Move(Card card, CardLocation source, CardLocation destination, CardMoveReason reason, ProgramBoundCardGive? give, CardMovementDisclosure disclosure) => _corePhysicalMovementFacadesOperations.MoveCard(card, source, destination, reason, give is { } bill ? _nativeGivenCards.Completion(bill.FrameId, bill.Giver, bill.Recipient, bill.CardIds, bill.SequenceBefore) : null, disclosure: disclosure);
     void IProgramBoundCardMovementOperations.MoveCards(IReadOnlyList<Card> cards, CardLocation source, CardLocation destination, CardMoveReason reason, ProgramBoundCardGive? give, CardMovementDisclosure disclosure) => _corePhysicalMovementFacadesOperations.MoveCards(cards, source, destination, reason, give is { } bill ? _nativeGivenCards.Completion(bill.FrameId, bill.Giver, bill.Recipient, bill.CardIds, bill.SequenceBefore) : null, disclosure: disclosure);
+    int IProgramBoundCardMovementOperations.MoveCardsAndSumReceivedRanks(IReadOnlyList<Card> cards, CardLocation source,
+        CardLocation destination, CardMoveReason reason, ProgramBoundCardGive? give, CardMovementDisclosure disclosure) =>
+        _corePhysicalMovementFacadesOperations.MoveCardsAndSumReceivedRanks(cards, source, destination, reason,
+            give is { } bill ? _nativeGivenCards.Completion(bill.FrameId, bill.Giver, bill.Recipient, bill.CardIds, bill.SequenceBefore) : null, disclosure);
     void IProgramBoundCardMovementOperations.MoveMultipleSources(IReadOnlyList<int> ids, CardLocation destination,
         CardMoveReason reason, CardMovementDisclosure disclosure, Action<long, IReadOnlyList<CardMovementRecord>>? afterPhysicalRecords,
         NativeProgramDiscardPreparation? nativeDiscard) => _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(

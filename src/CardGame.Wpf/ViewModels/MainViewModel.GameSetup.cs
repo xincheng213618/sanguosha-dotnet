@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CardGame.Content.Standard;
 using CardGame.Core;
 
 namespace CardGame.Wpf.ViewModels;
@@ -43,7 +44,7 @@ public sealed partial class MainViewModel
             if (value && SelectedModeGroup is { } group)
             {
                 _configuredModeVariants[group.Id] = SelectedTableMode;
-                if (IsTeamModeSelection && StartingTeams.Contains(SelectedStartingTeam))
+                if (ShowStartingTeamChoices && StartingTeams.Contains(SelectedStartingTeam))
                     _configuredStartingTeams[group.Id] = SelectedStartingTeam;
             }
             RaisePropertyChanged(nameof(IsModeSelectionOpen));
@@ -80,7 +81,7 @@ public sealed partial class MainViewModel
         set
         {
             if (value is null || !SetProperty(ref _selectedStartingTeam, value)) return;
-            if (IsModeConfigurationOpen && IsTeamModeSelection && SelectedModeGroup is { } group && StartingTeams.Contains(value))
+            if (IsModeConfigurationOpen && ShowStartingTeamChoices && SelectedModeGroup is { } group && StartingTeams.Contains(value))
                 _configuredStartingTeams[group.Id] = value;
             RaisePropertyChanged(nameof(TeamModeSetupText));
             RefreshPlayerGuide();
@@ -143,6 +144,7 @@ public sealed partial class MainViewModel
             if (!StartingTeams.Contains(SelectedStartingTeam)) SelectedStartingTeam = StartingTeams[0];
             RaisePropertyChanged(nameof(IsActivityModeSelection));
             RaisePropertyChanged(nameof(IsTeamModeSelection));
+            RaisePropertyChanged(nameof(ShowStartingTeamChoices));
             RaisePropertyChanged(nameof(IsWushuangModeSelection));
             RaisePropertyChanged(nameof(IsIdentityModeSelection));
             RaisePropertyChanged(nameof(IsNationalModeSelection));
@@ -151,6 +153,7 @@ public sealed partial class MainViewModel
             RaisePropertyChanged(nameof(IsWenheAspirationSelection));
             RaisePropertyChanged(nameof(IsDragonBoatActivityModeSelection));
             RaisePropertyChanged(nameof(IsGuanduActivityModeSelection));
+            RaisePropertyChanged(nameof(ShowGuanduRoleChoices));
             RaisePropertyChanged(nameof(ShowModeSetupText));
             RaisePropertyChanged(nameof(SetupIdentityLabel));
             RaisePropertyChanged(nameof(TeamModeSetupText));
@@ -161,6 +164,7 @@ public sealed partial class MainViewModel
     }
 
     public bool IsTeamModeSelection => IsSelectedTeamMode && !IsWushuangModeSelection;
+    public bool ShowStartingTeamChoices => IsTeamModeSelection && !IsGuandu2026ModeSelection;
     public bool IsActivityModeSelection => SelectedModeDefinition is { } selected && IsActivityDefinition(selected);
     private bool IsActivitySnapshot => CurrentModeDefinition is { } current && IsActivityDefinition(current);
     private string ActivityDisplayName => CurrentModeDefinition!.Name;
@@ -169,7 +173,7 @@ public sealed partial class MainViewModel
     public bool IsIdentityModeSelection => !IsWushuangModeSelection && !IsTeamModeSelection && !IsNationalModeSelection && !IsWenheActivityModeSelection;
     public bool IsClassicIdentityModeSelection =>
         SelectedTableMode?.ModeId.StartsWith("identity:classic-", StringComparison.Ordinal) == true;
-    public string SetupIdentityLabel => IsWushuangModeSelection ? "对局规则" : IsWenheActivityModeSelection ? IsWenheAspirationSelection ? "本局志向 · 免费选择" : "独立求生" : IsNationalModeSelection ? "暗置与明置" : IsTeamModeSelection ? "你的阵营" : "你的身份";
+    public string SetupIdentityLabel => IsWushuangModeSelection || IsGuandu2026ModeSelection ? "对局规则" : IsWenheActivityModeSelection ? IsWenheAspirationSelection ? "本局志向 · 免费选择" : "独立求生" : IsNationalModeSelection ? "暗置与明置" : IsTeamModeSelection ? "你的阵营" : "你的身份";
     public string DeckSetupText => SelectedDeck is null
         ? string.Empty
         : $"{SelectedDeck.Name}：{SelectedDeck.Description}";
@@ -224,7 +228,7 @@ public sealed partial class MainViewModel
         ? "新手演练 · 四步基础操作"
         : IsWushuangTable ? "单骑无双 · 单机 1v1 AI · 15 分钟"
         : IsShanheBattleSession ? $"山河图 · {ShanheBattleNodeName} · 单人征程"
-        : IsGuanduActivitySnapshot ? $"{ActivityDisplayName} · {GuanduRoundText} · 本地五阶"
+        : IsGuanduActivitySnapshot ? $"{ActivityDisplayName} · {GuanduRoundText}{(IsGuandu2026Snapshot ? string.Empty : " · 本地五阶")}"
         : IsDragonBoatActivitySnapshot ? $"{ActivityDisplayName} · {DragonBoatRoundText} · 五阶"
         : IsWenheActivitySnapshot ? $"{ActivityDisplayName} · {WenheRoundText} · 五阶"
         : IsHellActivitySnapshot ? $"{ActivityDisplayName} · {HellActivityStageText} · 玩家五阶"
@@ -258,6 +262,7 @@ public sealed partial class MainViewModel
             if (GeneralSelectionViewer is not { } viewer) return string.Empty;
             if (IsWushuangTable) return "单骑无双 · 选择你的武将";
             if (IsShanheBattleSession) return $"山河图 · {ShanheBattleNodeName}";
+            if (IsGuandu2026Snapshot) return GuanduSeatLabel(viewer);
             if (IsWenheActivitySnapshot) return "独立求生 · 选择你的武将";
             if (IsNationalSnapshot) return $"你的势力 · {FactionName(viewer.FactionId)}";
             var role = viewer.TeamId is { } team ? PublicTeamName(team) : viewer.Role is { } visibleRole ? GetRoleName(visibleRole) : "未揭示";
@@ -308,6 +313,7 @@ public sealed partial class MainViewModel
             if (IsNationalSnapshot) return NationalSelectionSubtitle;
             if (IsDualIdentitySnapshot)
                 return $"你是{HumanPlayer?.RoleLabel} · 全员双将 · 两将体力平均向下取整，主公 +1";
+            if (IsGuandu2026Snapshot && _snapshot?.GuanduActivity is { } guandu) return $"{ActivityDisplayName} · {PublicTeamName(guandu.PlayerTeamId)} · 三名AI队友，四名AI对手";
             if (IsGuanduActivitySnapshot) return $"{ActivityDisplayName} · {PublicTeamName(HumanPlayer?.TeamId ?? SelectedStartingTeam.TeamId)} · 三名AI队友，四名AI对手 · 本地五阶";
             if (IsWenheActivitySnapshot) return $"{ActivityDisplayName} · 七名AI对手 · 按阵亡顺序排名 · 本地五阶";
             if (IsDragonBoatActivitySnapshot) return $"{ActivityDisplayName} · {PublicTeamName(HumanPlayer?.TeamId ?? SelectedStartingTeam.TeamId)} · 一名AI队友，六名AI对手 · 本地五阶";
@@ -387,7 +393,7 @@ public sealed partial class MainViewModel
             else if (!group.Variants.Contains(SelectedTableMode)) SelectedTableMode = group.Variants[0];
             // Browsing other categories can change the available teams. Restore only
             // a still-legal choice from this group's configuration in this UI session.
-            if (rememberedTeam is not null && StartingTeams.Contains(rememberedTeam))
+            if (rememberedTeam is not null && ShowStartingTeamChoices && StartingTeams.Contains(rememberedTeam))
                 SelectedStartingTeam = rememberedTeam;
             IsModeConfigurationOpen = true;
         });
@@ -470,7 +476,8 @@ public sealed record TableModeOption(int PlayerCount, string Name, string Descri
     public string GroupId => ModeId.StartsWith("activity:", StringComparison.Ordinal) ? $"activity:{Name.Split('·')[0]}" : ModeId;
     public string DifficultyName => Name[(Name.IndexOf('·') + 1)..];
     public string PlayerCountText => $"{PlayerCount} 人";
-    public string ModeBadge => ModeId == WushuangMode.ModeId ? "限时单挑" : ModeId == "activity:guandu-2023" ? "五阶军争"
+    public string ModeBadge => ModeId == WushuangMode.ModeId ? "限时单挑" : ModeId == StandardGuanduActivityPackage.ModeId ? "五阶军争"
+        : ModeId == StandardGuandu2026ActivityPackage.ModeId ? "官渡军争"
         : ModeId == "activity:wenhe-2019" ? "五阶生存"
         : ModeId == "activity:dragon-boat-2018" ? "五阶竞舟"
         : ModeId.StartsWith("activity:", StringComparison.Ordinal) ? "五阶 PVE"
@@ -485,10 +492,12 @@ public sealed record TableModeOption(int PlayerCount, string Name, string Descri
 public sealed record TableModeGroupOption(string Id, IReadOnlyList<TableModeOption> Variants)
 {
     public string Name => Id.StartsWith("activity:", StringComparison.Ordinal) ? Variants[0].Name.Split('·')[0] : Variants[0].Name;
-    public string Description => Name == "十殿阎罗" ? "玩家固定五阶 · 两名人机队友\n四殿与孟婆 · 隐藏地藏王" : Variants[0].Description;
+    public string Description => Name == "十殿阎罗" ? "玩家固定五阶 · 两名人机队友\n四殿与孟婆 · 隐藏地藏王"
+        : HasGuanduEditions ? "曹袁各四席 · 固定主帅对抗\n可选 OL2023 或 OL2026" : Variants[0].Description;
     public string PlayerCountText => Variants[0].PlayerCountText;
-    public string ModeBadge => Variants[0].ModeBadge;
+    public string ModeBadge => HasGuanduEditions ? "主帅对抗" : Variants[0].ModeBadge;
     public string SelectionHint => Variants.Count > 1 ? $"进入房间 · {Variants.Count} 项难度 / 版本 ›" : "进入房间 · 安排 AI ›";
+    private bool HasGuanduEditions => Variants.Count > 1 && Variants.Any(mode => mode.ModeId == StandardGuandu2026ActivityPackage.ModeId);
 }
 
 public sealed record ModeCategoryOption(string Id, string Name, string Description);

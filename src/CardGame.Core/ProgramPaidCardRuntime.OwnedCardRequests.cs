@@ -63,12 +63,8 @@ internal sealed partial class ProgramPaidCardRuntime
             ? new[] { frame.WindowContext!.Facts!.DamageCardSuit!.Value } : effect.Suits;
         return ExcludeOwnedRequestCards(frame, effect, BuildOwnedCardPaymentChoices(frame.Id, chooser, owner,
             effect.Zones, effect.Destination == SkillProgramCardDestination.DiscardPile ? OwnedCardMoveIntent.Discard : OwnedCardMoveIntent.Transfer,
-            effect.CardCategories, effect.CardKinds, suits,
-            effect.Destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone
-                ? (zone, card) => destinationSeat is { } seat && CanMoveProgramCardToCorrespondingZone(card, zone, seat) : null,
-            effect.Destination!.Value, destinationSeat, effect.ProhibitReplacingEquipment,
-            correspondingZoneSeat: effect.ProhibitReplacingEquipment && effect.Zones.Contains(CardZoneKind.Equipment)
-                ? destinationSeat : null));
+            effect.CardCategories, effect.CardKinds, suits, destination: effect.Destination!.Value,
+            destinationSeat: destinationSeat, prohibitReplacingEquipment: effect.ProhibitReplacingEquipment));
     }
 
     private (Card Card, CardLocation From) OwnedRequestEntity(ProgramSkillFrame frame,
@@ -99,14 +95,17 @@ internal sealed partial class ProgramPaidCardRuntime
                 { ["program-action"] = "decline-owned-field-move", ["frame-id"] = frame.Id.ToString(CultureInfo.InvariantCulture) })));
         var skill = _facts.Skill(frame.SkillId);
         var handGift = effect.Destination == SkillProgramCardDestination.SelectedTargetHand;
+        var pileDeposit = effect.Destination == SkillProgramCardDestination.OwnerPersistentZone;
         _prompts.Set(new(DecisionKind.ProgramTrigger, chooser,
+            pileDeposit ? "请选择一张手牌置于技能拥有者的武将牌上。" :
             draft.RequiredCount == 1 ? handGift ? "请选择一张区域牌交给目标。" : "请选择一张区域牌支付。" :
                 $"请选择{draft.RequiredCount}张区域牌（已选{draft.SelectedCardIds.Count}张，选齐前不移动牌）。",
             choices.SelectMany(choice => choice.Cards).Distinct().Order().ToArray(), [], chooser)
         {
             PromptId = _prompts.NextId(), IsPrivate = true,
-            TargetSeat = frame.WindowContext?.TargetSeat ?? draft.CardOwnerSeat,
-            SkillPrompt = new(frame.SkillId, skill.Name, handGift ? $"{skill.Name} · 选择转交牌" : $"{skill.Name} · 选择支付牌", skill.Description),
+            TargetSeat = pileDeposit ? frame.OwnerSeat : frame.WindowContext?.TargetSeat ?? draft.CardOwnerSeat,
+            SkillPrompt = new(frame.SkillId, skill.Name, pileDeposit ? $"{skill.Name} · 选择置入牌" :
+                handGift ? $"{skill.Name} · 选择转交牌" : $"{skill.Name} · 选择支付牌", skill.Description),
             Choices = Array.AsReadOnly(choices.ToArray())
         }, _facts.IsHuman(chooser));
     }

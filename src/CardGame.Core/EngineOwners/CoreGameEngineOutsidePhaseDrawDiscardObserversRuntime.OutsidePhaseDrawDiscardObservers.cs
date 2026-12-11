@@ -25,7 +25,7 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardObserversRunt
         else
         {
             var indexes = _coreOutsidePhaseDrawDiscardOperations.MatchingOutsideDiscardIndexes(batch, candidate);
-            var expected = indexes.Select(i => new DiscardRecoveryEntity(batch.Movements[i].CardId, batch.Movements[i].Sequence, _coreProgramDiscardOriginsOperations.GetProgramDiscardSource(batch.Movements[i])!.Value));
+            var expected = _coreOutsidePhaseDrawDiscardOperations.OutsideDiscardEntries(batch, indexes);
             if (context.Window != SkillProgramTriggerWindow.DiscardPileReceived || context.MovementIndex != r.OriginalMovementIndex || context.SourceSeat != f.OwnerSeat || context.TargetSeat != f.OwnerSeat || r.OriginalDraw is not null || batch.DiscardRecoveryPhase != r.OriginalPhase || indexes.Length == 0 || indexes[0] != r.OriginalMovementIndex || !r.OriginalDiscards.SequenceEqual(expected) || r.EligibleTargets.Count != 0 || r.EligibleMaterials.Count == 0 || r.EligibleMaterials.Select(m => m.CardId).Distinct().Count() != r.EligibleMaterials.Count || r.EligibleMaterials.Any(m => m.CardId <= 0 || !Enum.IsDefined(m.PrintedKind) || m.Slot < 0 || m.From.OwnerSeat is not { } seat || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) || seat == f.OwnerSeat || m.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment)))
                 return false;
         }
@@ -36,13 +36,13 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardObserversRunt
         var issues = history.OfType<OutsidePhaseDrawDiscardMovementIssuedEvent>().Where(e => e.FrameId == f.Id).ToArray();
         var completions = history.OfType<OutsidePhaseDrawDiscardCompletedEvent>().Where(e => e.FrameId == f.Id).ToArray();
         if (r.Stage == OutsidePhaseDrawDiscardStage.Choosing)
-            return !r.MovementIssued && r.ParticipantSeat is null && r.PaidMaterial is null && r.ActualCount == 0 && r.SequenceBefore == 0 && r.SequenceAfter == 0 && r.BatchId is null && f.PendingMovementContinuation is null && issues.Length == 0 && completions.Length == 0;
+            return !r.MovementIssued && r.ParticipantSeat is null && r.PaidMaterial is null && r.PaidDiscardMovement is null && r.ActualCount == 0 && r.SequenceBefore == 0 && r.SequenceAfter == 0 && r.BatchId is null && f.PendingMovementContinuation is null && issues.Length == 0 && completions.Length == 0;
         if (!r.MovementIssued || r.ParticipantSeat is not { } participant || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(participant) || r.SequenceBefore < 0 || r.SequenceAfter < r.SequenceBefore || r.SequenceAfter > _coreOutsidePhaseDrawDiscardOperations.OutsidePhaseMovementSequence || issues is not [var issue] || issue.Op != r.Op || issue.ParticipantSeat != participant || issue.ActualCount != r.ActualCount || issue.SequenceBefore != r.SequenceBefore || issue.SequenceAfter != r.SequenceAfter || issue.BatchId != r.BatchId || issue.PaidMaterial != r.PaidMaterial)
             return false;
-        var movements = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter).ToArray();
         if (draw)
         {
-            if (r.PaidMaterial is not null || r.BatchId is not null || !r.EligibleTargets.Contains(participant) || r.ActualCount is < 0 or > 1 || movements.Count(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true)) != r.ActualCount || movements.Any(m => !(m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true) || m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle)))
+            var movements = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter).ToArray();
+            if (r.PaidMaterial is not null || r.PaidDiscardMovement is not null || r.BatchId is not null || !r.EligibleTargets.Contains(participant) || r.ActualCount is < 0 or > 1 || movements.Count(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true)) != r.ActualCount || movements.Any(m => !(m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true) || m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle)))
                 return false;
             var native = history.OfType<NativeDrawInvocationRecordedEvent>().Where(e => e.ParentFrameId == f.Id && e.SequenceBefore == r.SequenceBefore && e.SequenceAfter == r.SequenceAfter && e.OwnerSeat == participant && e.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true) && e.DirectProducer == r.Source).ToArray();
             if (r.ActualCount == 1 ? native is not [{ ActualCount: 1, Requested: 1 }] : native.Length != 0)
@@ -50,7 +50,13 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardObserversRunt
         }
         else
         {
-            if (participant == f.OwnerSeat || r.PaidMaterial is not { } material || !r.EligibleMaterials.Contains(material) || material.From.OwnerSeat != participant || r.ActualCount != 1 || r.BatchId is null || movements is not [var paid] || paid.CardId != material.CardId || paid.CardKind != material.PrintedKind || paid.From != material.From || paid.To != _coreEphemeralCardMaterialsOperations.NormalizeEphemeralCardDestination(_coreAdvancedLifecycleOperations.GetAdvancedCard(material.CardId), material.From, (material.IsGeneralWeapon && material.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile)) && !_coreProgramAtomicCardMovesOperations.IsRedirectedPaidDiscardMovement(paid, material.From, new(CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, false))) || paid.Reason.Value != CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, false))
+            if (participant == f.OwnerSeat || r.PaidMaterial is not { } material || !r.EligibleMaterials.Contains(material) ||
+                material.From.OwnerSeat != participant || r.ActualCount != 1 || r.BatchId is not { } batchId ||
+                r.PaidDiscardMovement is not { } paid || paid.Sequence != r.SequenceAfter ||
+                !_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(paid) ||
+                !CoreGameEngineOutsidePhaseDrawDiscardRuntime.MatchesOutsideDiscardPayment(
+                    paid, material, new(CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, false)),
+                    batchId, r.SequenceBefore))
                 return false;
         }
 
@@ -62,12 +68,30 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardObserversRunt
         if (!ValidOutsidePhaseDrawDiscardReceipt(f) || f.OutsidePhaseDrawDiscard is not { MovementIssued: true, Stage: OutsidePhaseDrawDiscardStage.MovementChildren, ParticipantSeat: { } participant } r)
             return false;
         var draw = r.Op == SkillProgramEffectOp.DrawAfterActualOutsideDraw;
-        bool PaidEquipment(CardKind kind) => !draw && r.PaidMaterial is { From.Zone: CardZoneKind.Equipment } material && material.PrintedKind == kind && _coreCardMovementJournalCardMovementsAccess._cardMovements.Any(m => m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter && m.CardId == material.CardId && m.From == material.From && m.To == CardLocation.DiscardPile && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, false));
+        var paidEquipment = r.PaidDiscardMovement is { From.Zone: CardZoneKind.Equipment } equipment ? equipment : null;
         if (child is CardsMovedTriggerWindowFrame moved)
-            return moved.ResumeProgramFrameId is null && moved.Batch.Id == moved.Id && moved.Batch.ParentFrameId == f.Id && moved.Batch.AwaitingProgramFrameId == f.Id && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(m) && (m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter && (draw ? m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true) || m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle : moved.Batch.Id == r.BatchId && r.PaidMaterial is { } material && m.CardId == material.CardId && m.CardKind == material.PrintedKind && m.From == material.From && m.To == _coreEphemeralCardMaterialsOperations.NormalizeEphemeralCardDestination(_coreAdvancedLifecycleOperations.GetAdvancedCard(material.CardId), material.From, (material.IsGeneralWeapon && material.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile)) && m.Reason.Value == CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, false)) || !draw && PaidEquipment(CardKind.WoodenOx) && moved.Batch.ParentBatchId == r.BatchId && m.Reason == CardMoveReasons.WoodenOxGrainDiscard && m.From == CardLocation.WoodenOxGrain(participant) && m.To == CardLocation.DiscardPile));
-        if (!draw && r.PaidMaterial?.From.Zone == CardZoneKind.Equipment && child is ProgramLifecycleTriggerWindowFrame skills && skills.Window == SkillProgramTriggerWindow.SkillsChanged)
+        {
+            if (moved.ResumeProgramFrameId is not null || moved.Batch.Id != moved.Id || moved.Batch.ParentFrameId != f.Id ||
+                moved.Batch.AwaitingProgramFrameId != f.Id || moved.Batch.OriginOwnerSeat != f.OwnerSeat ||
+                moved.Batch.OriginSkillId != f.SkillId || moved.Batch.OriginSkillInstanceId != f.SkillInstanceId ||
+                moved.Batch.Movements.Count == 0 ||
+                !moved.Batch.Movements.All(_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains))
+                return false;
+            if (draw)
+            {
+                var reason = CoreGameEngineOutsidePhaseDrawDiscardRuntime.OutsidePhaseMovementReason(f, true);
+                return moved.Batch.Movements.All(m => m.Sequence > r.SequenceBefore && m.Sequence <= r.SequenceAfter &&
+                    (m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(participant) && m.Reason.Value == reason ||
+                     m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle));
+            }
+            return (moved.Batch.Id == r.BatchId && moved.Batch.Movements is [var payment] && payment == r.PaidDiscardMovement) ||
+                (paidEquipment?.CardKind == CardKind.WoodenOx && moved.Batch.ParentBatchId == r.BatchId &&
+                 moved.Batch.Movements.All(m => m.Reason == CardMoveReasons.WoodenOxGrainDiscard &&
+                     m.From == CardLocation.WoodenOxGrain(participant) && m.To == CardLocation.DiscardPile));
+        }
+        if (paidEquipment is not null && child is ProgramLifecycleTriggerWindowFrame skills && skills.Window == SkillProgramTriggerWindow.SkillsChanged)
             return skills.ResumeProgramFrameId == f.Id && skills.Continuation == ProgramLifecycleContinuation.ResumeParentProgram && skills.CandidateIndex >= 0 && skills.CandidateIndex <= skills.Candidates.Count;
-        if (!PaidEquipment(CardKind.SilverLion))
+        if (paidEquipment?.CardKind != CardKind.SilverLion)
             return false;
         if (child is HpChangedTriggerWindowFrame hp)
             return hp.ResumeFrameId == f.Id && hp.Continuation == PostEventContinuation.AwaitedProgramMovement && hp.Change.ParentFrameId == f.Id && hp.Change.Kind == HpChangeKind.Recovery && hp.Change.SourceSeat == participant && hp.Change.TargetSeat == participant && hp.Change.Amount == 1;

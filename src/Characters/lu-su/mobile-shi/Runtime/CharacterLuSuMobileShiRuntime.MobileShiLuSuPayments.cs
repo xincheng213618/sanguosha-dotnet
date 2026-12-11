@@ -26,7 +26,10 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
     [ProgramCardUsePayment(ProgramCardUsePaymentStage.CaptureMovement, 48900)]
     internal void CaptureShiLsUsePayment(CardMovementBatchContext b)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not CardUseFrame use || !ShiLsUseMaterialsMatch(use, b) || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !LiveShiLsGrants().Any(g => ShiLsRefillGrant(g.Source.OwnerSeat, g.Source.SkillInstanceId, b)?.GrantId == g.GrantId))
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not CardUseFrame use ||
+            !ShiLsUseMaterialsMatch(use, b) || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None ||
+            !LiveShiLsGrants().Any(g =>
+                ShiLsRefillGrant(g.Source.OwnerSeat, g.Source.SkillId, g.Source.SkillInstanceId, b)?.GrantId == g.GrantId))
             return;
         if (use.ShiLuSuPayment is not null || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsUsePaymentCapturedEvent>().Any(e => e.UseId == use.Id))
             throw new InvalidOperationException("One Haoshi-observed native use cannot pay its original physical materials twice.");

@@ -18,9 +18,13 @@ internal sealed class ActualCardUseHistoryCaptureRuntime(IProgramContentQueries 
         if (!IsRequired || turn._turnNumber < 1 || history.FindNativeUse(declared.ResolutionId) is not null ||
             frames.Find(declared.ResolutionId) is not CardUseFrame use || !admission.IsDeclaredUse(use, declared))
             return;
-        events.AdvanceFact(new NativeCardUseHistoryRecordedEvent(new(use.Id, turn._turnNumber,
+        var snapshot = new NativeCardUseHistorySnapshot(use.Id, turn._turnNumber,
             turn._turnProgression.OwnerSeat, use.SourceSeat, use.CardKind, use.Action?.ActionId,
-            use.Action?.EffectiveDesignatedTargetSeats ?? use.TargetSeats)));
+            use.Action?.EffectiveDesignatedTargetSeats ?? use.TargetSeats);
+        if (content.RequiresFact(ProgramTrackedFact.ActualCardUseSuit))
+            snapshot = snapshot with { DeclaredSuit = use.Action is { } action
+                ? action.EffectiveSuit ?? Suit.None : use.NativeRepresentation?.Suit ?? Suit.None };
+        events.AdvanceFact(new NativeCardUseHistoryRecordedEvent(snapshot));
     }
 
     [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 248)]

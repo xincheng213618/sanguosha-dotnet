@@ -27,6 +27,7 @@ public sealed record DeckCardsObtainedEvent(long ProgramFrameId, int Instruction
 internal interface IDeckCardsHost
 {
     SkillProgramStepOutcome ObtainDeckCards(ProgramSkillFrame frame, SkillProgramEffect effect);
+    SkillProgramStepOutcome ObtainFirstDiscardCard(ProgramSkillFrame frame, SkillProgramEffect effect);
 }
 
 internal sealed class ObtainDeckCardsDescriptor : ProgramOperationDescriptorBase
@@ -57,4 +58,30 @@ public sealed class ObtainDeckCardsHandler : ISkillProgramEffectHandler
     public SkillProgramEffectOp Op => SkillProgramEffectOp.ObtainDeckCards;
     public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat, ISkillProgramEffectHost host) =>
         host.GetCapability<IDeckCardsHost>().ObtainDeckCards(frame, effect);
+}
+
+internal sealed class ObtainFirstDiscardCardDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.ObtainFirstDiscardCard;
+    public override ISkillProgramEffectHandler Handler => this;
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase);
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
+        static (_, context) => context.Draw(new(SkillProgramEffectOp.Draw, SkillProgramEffectTarget.Owner, 1,
+            new(SkillProgramConditionKind.Always, 0, []))));
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "cardKinds");
+        var kinds = reader.RequiredEnumArray<CardKind>("cardKinds");
+        if (kinds.Count == 0)
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}.cardKinds: requires a nonempty kind list.");
+        return new(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 1,
+            new(SkillProgramConditionKind.Always, 0, []), cardKinds: kinds);
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.PlayPhaseStarting)];
+
+    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,
+        ISkillProgramEffectHost host) => host.GetCapability<IDeckCardsHost>().ObtainFirstDiscardCard(frame, effect);
 }

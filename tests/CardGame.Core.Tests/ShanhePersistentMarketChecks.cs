@@ -58,7 +58,8 @@ internal static class ShanhePersistentMarketChecks
         Accept(campaign, new MoveShanheNodeCommand("event-three", campaign.Revision));
         Accept(campaign, new ChooseShanheNodeOptionCommand("continue", null, campaign.Revision));
         Accept(campaign, new MoveShanheNodeCommand("battle", campaign.Revision));
-        var setup = campaign.PendingBattleSetup?.MarketSetup ?? throw new InvalidOperationException("Missing actual battle market setup.");
+        var battleSetup = campaign.PendingBattleSetup ?? throw new InvalidOperationException("Missing actual battle setup.");
+        var setup = battleSetup.MarketSetup ?? throw new InvalidOperationException("Missing actual battle market setup.");
         Need(setup.Definition.Nodes.Count == 2 && setup.State.Gold == 900 &&
             setup.State.StartingCards.Count == 1 && setup.Options.EquippedTacticIds.Count == 0,
             "The actual battle owns only a frozen two-node market catalogue and the already-paid wallet/build seed, without embedding historical commands.");
@@ -95,6 +96,25 @@ internal static class ShanhePersistentMarketChecks
         try { ShanheCampaignSession.CreateBattleMarketSession(setup with { State = setup.State with { Gold = -1 } }, ShanheCampaignChecks.Registry); }
         catch (ArgumentException) { rejected = true; }
         Need(rejected, "A forged invalid wallet cannot seed a battle transaction session.");
+
+        // Older host-supplied market seeds can carry a companion on a stock choice.
+        string[] skills = ["standard:none"];
+        var stock = setup.State.ShopStock.ToArray();
+        stock[0] = stock[0] with { Companion = new(ShanheCampaignChecks.Enemy, ExtraSkillIds: skills) };
+        var battle = ShanheCampaignChecks.CreateBattle(battleSetup with
+        {
+            MarketSetup = setup with { State = setup.State with { ShopStock = stock } }
+        });
+        Need(battle.Submit(new StartGameCommand()).Accepted, "The imported market seed must start through the public command boundary.");
+        var checkpoint = battle.CreateCheckpoint();
+        var serialized = GameCheckpointJson.Serialize(checkpoint);
+        skills[0] = "fixture:changed";
+        Need(GameCheckpointJson.Serialize(checkpoint) == serialized &&
+            GameCheckpointJson.Serialize(battle.CreateCheckpoint()) == serialized,
+            "Changing a caller-owned companion skill list cannot affect the captured checkpoint or the engine's setup.");
+        var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(serialized), battle.ContentRegistry);
+        Need(GameCheckpointJson.Serialize(restored.CreateCheckpoint()) == serialized,
+            "The imported market choice and its frozen companion survive checkpoint JSON and replay.");
     }
 
     private static ShanheCampaignSession Create()

@@ -64,6 +64,64 @@ internal sealed partial class ProgramEventHistoryIndex
         return Array.AsReadOnly(result.OrderBy(fact => fact.DeclarationCursor).ToArray());
     }
 
+    public CardKind? FindLatestActualUseKind(int declarerSeat, Predicate<CardKind> acceptsKind)
+    {
+        SynchronizeNativeHistory();
+        var cutoff = Cursor;
+        var latestCursor = 0L;
+        CardKind? latest = null;
+        foreach (var (turn, uses) in _factActualUses)
+        {
+            var minimumCursor = Math.Max(latestCursor, _actualTurnStartCursors.GetValueOrDefault(turn));
+            for (var index = uses.Count - 1; index >= 0 && uses[index].Cursor > minimumCursor; index--)
+            {
+                var (cursor, fact) = uses[index];
+                if (cursor > cutoff || fact.DeclarerSeat != declarerSeat ||
+                    ActualUseEffectiveKind(fact, cutoff) is not { } kind || !acceptsKind(kind)) continue;
+                latestCursor = cursor;
+                latest = kind;
+                break;
+            }
+        }
+        return latest;
+    }
+
+    public IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat)
+    {
+        SynchronizeNativeHistory();
+        if (!_nativeUses.TryGetValue(nativeUseId, out var current) ||
+            !_factActualUses.TryGetValue((current.ActualTurn, current.TurnOwnerSeat), out var currentTurn) ||
+            currentTurn.Find(item => item.Fact.NativeUseId == nativeUseId) is not { Fact: not null } declaration)
+            return null;
+
+        CardUseHistoryFact? previous = null;
+        long previousCursor = 0;
+        foreach (var (turn, uses) in _factActualUses)
+        {
+            var minimumCursor = Math.Max(previousCursor, _actualTurnStartCursors.GetValueOrDefault(turn));
+            for (var index = uses.Count - 1; index >= 0 && uses[index].Cursor > minimumCursor; index--)
+            {
+                var (cursor, fact) = uses[index];
+                if (cursor >= declaration.Cursor || fact.DeclarerSeat != declarerSeat)
+                    continue;
+                (previousCursor, previous) = (cursor, fact);
+                break;
+            }
+        }
+
+        // Use membership comes from declarations and genuine self-supplied responses.
+        // The target set is the previous use's latest accepted or confirmed target set.
+        if (previous?.ActionId is { } actionId && _factAcceptedActions.TryGetValue(actionId, out var accepted) &&
+            FactAt(accepted, Cursor)?.PrimaryTargets is { } primary)
+            return primary;
+        return previous?.NativeUseId is { } previousId && _factNativeUses.TryGetValue(previousId, out var stream)
+            ? FactAt(stream.Versions, Cursor)?.PrimaryTargets : null;
+    }
+
+    private CardKind? ActualUseEffectiveKind(CardUseHistoryFact fact, long cursor) =>
+        fact.NativeUseId is { } id && _factNativeUses.TryGetValue(id, out var stream) &&
+        FactAt(stream.Versions, cursor) is { } current ? current.EffectiveKind : fact.EffectiveKind;
+
     private static CardUseHistoryFact? FactAt(IReadOnlyList<(long Cursor, CardUseHistoryFact Fact)> versions, long cursor)
     {
         var low = 0; var high = versions.Count;
@@ -185,6 +243,8 @@ internal sealed partial class ProgramEventHistoryIndex
         {
             DeclaredKind = nativeFact?.Snapshot.DeclaredKind ?? previous?.DeclaredKind,
             EffectiveKind = effectiveKind,
+            DeclaredSuit = nativeFact?.Snapshot.DeclaredSuit ?? previous?.DeclaredSuit ??
+                (action is null ? null : action.EffectiveSuit ?? Suit.None),
             Phase = confirmation?.Phase ?? previous?.Phase,
             ConfirmedTargets = confirmation?.Targets ?? previous?.ConfirmedTargets,
             PrimaryTargets = confirmation is not null

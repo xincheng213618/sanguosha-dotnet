@@ -27,9 +27,12 @@ internal sealed partial class CoreGameEngineProgramContinuationPermissionsRuntim
         if (frame.NativeDraw is { ReturnKind: NativeDrawAttemptReturnKind.ProgramInstruction, RecipientApplied: true } draw &&
             draw.InstructionIndex == frame.InstructionIndex)
             return true;
+        var program = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!;
         return frame.NativeDraw is null &&
             (ProgramInstructionDeliveries.HasPendingOwnedRequest(frame) ||
              frame.PendingMovementContinuation is not null && ProgramInstructionDeliveries.HasDeliveredMovement(frame) ||
-             ProgramInstructionDeliveries.CanFinish(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!));
+             ProgramInstructionDeliveries.CanFinish(frame, program) ||
+             frame.TriggerId is { } triggerId && ProgramInstructionResolver.Default.FindTrigger(program, triggerId) is { } trigger &&
+                 SetTurnHandLimitFromPlayDamageDescriptor.HasCompletedRecoveryDraw(frame, trigger));
     }
 }

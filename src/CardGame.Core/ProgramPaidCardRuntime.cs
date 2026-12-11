@@ -1,3 +1,5 @@
+using CardGame.Core.EngineOwners;
+
 namespace CardGame.Core;
 
 // Selection/payment facts are read on demand. No player or zone store crosses
@@ -16,6 +18,8 @@ internal interface IProgramPaidCardFacts : IProgramSelectionQuery
     bool JudgmentAreaAbolished(int seat);
     int EquipmentSlotCapacity(int seat, EquipmentSlot slot);
     EquipmentSlot FieldEquipmentSlot(Card card);
+    CardMovementDisclosure FieldEquipmentTransferDisclosure(Card card);
+    bool CanTransferOwnedEquipmentToFreeSlot(Card card, CardLocation source, int recipient, CardMoveReason reason);
     bool CanInvokeProgramSkill(ProgramSkillFrame frame);
     ContentSkillDefinition Skill(string skillId);
     PlayerSkillContext SkillContext(int seat);
@@ -79,11 +83,14 @@ internal sealed partial class ProgramPaidCardRuntime : IProgramTargetPaymentQuer
     private readonly IProgramCardSnapshotQueries _snapshots;
     private readonly INativeLogicalDiscardOperations _logicalDiscards;
     private readonly ISlashRedirectTargetQueries _slashRedirectTargets;
+    private readonly IKernelSkillRuntimeStateAccess _skillRuntimeState;
+    private readonly IProgramTurnQueries _turn;
 
     internal ProgramPaidCardRuntime(IProgramPaidCardFacts facts, IProgramPaidCardOperations operations,
         IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts, IProgramRuntimeEvents events,
         IProgramCardSnapshotQueries snapshots, INativeLogicalDiscardOperations logicalDiscards,
-        ISlashRedirectTargetQueries slashRedirectTargets)
+        ISlashRedirectTargetQueries slashRedirectTargets, IKernelSkillRuntimeStateAccess skillRuntimeState,
+        IProgramTurnQueries turn)
     {
         _facts = facts;
         _operations = operations;
@@ -93,6 +100,8 @@ internal sealed partial class ProgramPaidCardRuntime : IProgramTargetPaymentQuer
         _snapshots = snapshots;
         _logicalDiscards = logicalDiscards;
         _slashRedirectTargets = slashRedirectTargets;
+        _skillRuntimeState = skillRuntimeState;
+        _turn = turn;
     }
 
     private static ProgramSkillCardSetBinding CardSet(ProgramSkillFrame frame, string bind) =>

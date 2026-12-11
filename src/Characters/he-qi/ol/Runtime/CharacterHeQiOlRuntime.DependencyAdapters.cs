@@ -8,10 +8,3 @@ internal sealed class CharacterHeQiOlCoreProgramSelectionModulesAdapter(Func<Cor
     private readonly Func<CoreProgramSelectionModulesRuntime> _targetFactory = targetFactory;
     public IProgramSelectionQueries ProgramSelectionQueries { get => this._targetFactory().ProgramSelectionQueries; }
 }
-
-[Core.ProgramCapability(typeof(CoreGameEngineEquipmentContentRuntime))]
-internal sealed class CharacterHeQiOlCoreEquipmentContentAdapter(Func<CoreGameEngineEquipmentContentRuntime> targetFactory) : ICharacterHeQiOlCoreEquipmentContentOperations
-{
-    private readonly Func<CoreGameEngineEquipmentContentRuntime> _targetFactory = targetFactory;
-    public EquipmentContentRegistry EquipmentRules { get => this._targetFactory().EquipmentRules; }
-}

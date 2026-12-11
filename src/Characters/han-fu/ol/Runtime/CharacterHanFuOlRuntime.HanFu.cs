@@ -115,7 +115,12 @@ internal sealed partial class CharacterHanFuOlRuntime
         }
 
         if (r.Stage == HanFuStage.BoardChoice)
-            return Array.AsReadOnly(ShuziBoardCards(r.TargetSeat).Select(m => Choice("move", "移动" + _coreMatchParticipantsPlayersAccess._players[m.From.OwnerSeat!.Value].Name + "的【" + _coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId).DisplayName + "】", [m.CardId])).Prepend(Choice("skip", "不移动")).ToArray());
+            return Array.AsReadOnly(ShuziBoardCards(r.TargetSeat).Select(material =>
+            {
+                var holder = _coreMatchParticipantsPlayersAccess._players[material.From.OwnerSeat!.Value];
+                var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(material.CardId);
+                return Choice("move", $"移动{holder.Name}的【{_snapshots.Snapshot(card).DisplayName}】", [material.CardId]);
+            }).Prepend(Choice("skip", "不移动")).ToArray());
         if (r.Stage == HanFuStage.DiscardChoice)
             return Array.AsReadOnly(r.DiscardCandidates!.Where(m => !r.SelectedDiscard!.Contains(m.CardId)).Select(m => Choice("discard", $"弃置【{(_coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId).DisplayName)}】（{(r.SelectedDiscard!.Count + 1)}/{(r.RequiredDiscard)}）", [m.CardId])).ToArray());
         return[];

@@ -64,7 +64,9 @@ internal sealed partial class CharacterMiHengLeRuntime
             return false;
         _ = CoreGameEngineCardConversionsRuntime.TryReadConversionSource(choice.Parameters, out var source);
         var from = _cardZonesOperations._cardZones.GetLocation(card.Id);
-        var excluded = from == CardLocation.Equipment(actor.Seat) && _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot == EquipmentSlot.Weapon ? card.Id : (int? )null;
+        int? excluded = from == CardLocation.Equipment(actor.Seat) && _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == EquipmentSlot.Weapon
+            ? card.Id
+            : null;
         // The coarse native request may exist because Sirui can reach this
         // target. Its unconverted sibling choice must still prove its own range.
         return _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, target, card, source, kind, physicalCardIds: [card.Id], excludedEquipmentId: excluded);

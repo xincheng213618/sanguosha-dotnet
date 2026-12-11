@@ -56,5 +56,15 @@ internal sealed partial class CoreGameEngineProgramStateProjectionRuntime
     }
 
     internal IReadOnlyList<DirectedTurnCardPolicy> CreateNonemptyDirectedPolicySnapshots(CharacterState owner, string skillId) => Array.AsReadOnly(_directedPolicies.ActiveDirectedPolicies().Where(item => item.Source.OwnerSeat == owner.Seat && item.Source.SkillId == skillId).ToArray());
-    internal IReadOnlyList<TurnCardActionProhibition> CreateNonemptyActionProhibitionSnapshots(CharacterState owner, string skillId) => Array.AsReadOnly(_turnCardUseEffectsOperations._turnCardUseEffects.ActionProhibitions.Where(item => (item.Lifetime is not null || item.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && item.TurnSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat) && item.Source.OwnerSeat == owner.Seat && item.Source.SkillId == skillId).ToArray());
+    internal IReadOnlyList<TurnCardActionProhibition> CreateNonemptyActionProhibitionSnapshots(CharacterState owner, string skillId)
+    {
+        var turn = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber;
+        var turnOwner = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat;
+        var isPlay = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Play;
+        ActualDiscardRecoveryPhaseKey? activePlayPhase = null;
+        return Array.AsReadOnly(_turnCardUseEffectsOperations._turnCardUseEffects.ActionProhibitions
+            .Where(item => item.Source.OwnerSeat == owner.Seat && item.Source.SkillId == skillId &&
+                item.AppliesIn(turn, turnOwner, isPlay && item.PlayPhase is not null ? activePlayPhase ??= _actualPhases.Current() : null))
+            .ToArray());
+    }
 }

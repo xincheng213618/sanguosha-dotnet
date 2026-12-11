@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yan-liang",
+  "skills": [
+    {
+      "registrationOrder": 920700,
+      "programBundle": "card-shi-yan-liang-jizhan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shi-jizhan",
+        "name": "急战",
+        "description": "在你的出牌阶段，若结算结束的牌与上一张牌有共同目标，你可以摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 920701,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:shi-xiayong",
+        "name": "狭勇",
+        "description": "锁定技。你的回合内，你对本回合尚未受到伤害的角色使用牌时无次数限制。本回合受过伤害的角色，其非基本手牌用来使用或打出时视为普通【杀】。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920702,
+      "pools": { "current": 920702 },
+      "definition": {
+        "id": "card:shi-yan-liang",
+        "name": "势颜良",
+        "portraitKey": "card-shi-yan-liang",
+        "skillId": "card:shi-jizhan",
+        "additionalSkillIds": ["card:shi-xiayong"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:yan-liang",
+        "variantId": "card-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

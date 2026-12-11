@@ -1,0 +1,32 @@
+{
+  "skills": [
+    {
+      "id": "card:spring-autumn-shi-feijing",
+      "revision": 1,
+      "viewAs": [
+        {
+          "id": "damage-trick-slash",
+          "sourceZones": ["hand", "equipment"],
+          "inputKinds": ["duel", "fireAttack", "barbarianAssault", "arrowBarrage", "lightning", "qizhengXiangsheng", "wumiaoFlood", "unexpectedAssault"],
+          "inputSuits": [],
+          "outputKind": "slash",
+          "forPlay": true,
+          "forResponse": true
+        }
+      ],
+      "triggers": [
+        {
+          "id": "sole-slash-path",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "actor",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash"],
+          "optional": true,
+          "priority": 0,
+          "usageScope": "turn",
+          "usageLimit": 2,
+          "effects": [{ "op": "resolveMobileShiZhangYanFeijing", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

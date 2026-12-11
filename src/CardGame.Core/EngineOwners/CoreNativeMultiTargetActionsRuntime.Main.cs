@@ -50,7 +50,8 @@ internal sealed partial class CoreNativeMultiTargetActionsRuntime
 
     internal void AddTargetCardActions(ICollection<LegalAction> actions, int actorSeat, LegalActionKind actionKind, Card effectCard, CharacterState target, string effectName, CardKind? playedCardKind = null, CardConversionSource? conversionSource = null)
     {
-        var useDescription = playedCardKind is null ? $"对 {(target.Name)} 使用【{(effectName)}】" : $"将【{(effectCard.DisplayName)}】当作【{(effectName)}】对 {(target.Name)} 使用";
+        var useDescription = playedCardKind is null ? $"对 {target.Name} 使用【{effectName}】" :
+            $"将【{_coreCardConversionsOperations.ConversionMaterialName(effectCard)}】当作【{effectName}】对 {target.Name} 使用";
         if (_corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0)
         {
             actions.Add(new LegalAction(actionKind, effectCard.Id, target.Seat, useDescription, PlayedCardKind: playedCardKind) { ConversionSource = conversionSource });
@@ -60,7 +61,8 @@ internal sealed partial class CoreNativeMultiTargetActionsRuntime
         {
             if (actionKind == LegalActionKind.Dismantlement && _coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(actorSeat, equipment, CardLocation.Equipment(target.Seat), OwnedCardMoveIntent.Discard))
                 continue;
-            actions.Add(new LegalAction(actionKind, effectCard.Id, target.Seat, $"{(useDescription)}，选择其装备【{(equipment.DisplayName)}】", PlayedCardKind: playedCardKind, TargetCardId: equipment.Id) { ConversionSource = conversionSource });
+            var equipmentName = _cardSnapshots.EquipmentSnapshot(equipment, actorSeat, revealAll: false).DisplayName;
+            actions.Add(new LegalAction(actionKind, effectCard.Id, target.Seat, $"{useDescription}，选择其装备【{equipmentName}】", PlayedCardKind: playedCardKind, TargetCardId: equipment.Id) { ConversionSource = conversionSource });
         }
 
         foreach (var judgment in _corePhysicalOwnedCardQueriesOperations.GetJudgment(target))

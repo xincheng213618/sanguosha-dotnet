@@ -17,6 +17,9 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
     internal bool EvaluateProgramActivationCondition(SkillProgramCondition condition, PlayerSkillContext context, string skillId, string skillInstanceId) => condition.Kind switch
     {
         SkillProgramConditionKind.BooleanState => condition.Evaluate(context, static _ => throw new InvalidOperationException("A Pindian condition requires a running program frame."), stateId => _coreProgramPersistentStateOperations.GetProgramBooleanState2(context.Seat, skillId, skillInstanceId, stateId)),
+        SkillProgramConditionKind.HasOwnedCardCategory => condition.Zones.Any(zone =>
+            _cardZonesOperations._cardZones.CardsAt(new CardLocation(zone, context.Seat)).Any(card =>
+                CoreGameEngineProgramCardPaymentsRuntime.MatchesProgramCardFilter(card.Kind, condition.CardCategories, condition.CardKinds))),
         SkillProgramConditionKind.All => condition.Children.All(child => EvaluateProgramActivationCondition(child, context, skillId, skillInstanceId)),
         SkillProgramConditionKind.Any => condition.Children.Any(child => EvaluateProgramActivationCondition(child, context, skillId, skillInstanceId)),
         SkillProgramConditionKind.Not => !condition.MissingEquipmentPresence(context) && !EvaluateProgramActivationCondition(condition.Children[0], context, skillId, skillInstanceId),
@@ -67,10 +70,26 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.Apply(ProgramSelectionStage.BeforeSources, selection, candidates))
                     continue;
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.TryBuildSource(selection, candidates))
-                    candidates.Cards = activation.MaxCards == 0 ? [] : activation.SourceZones.SelectMany(zone => _cardZonesOperations._cardZones.CardsAt(new CardLocation(zone, owner.Seat))).Where(card => CanSelectProgramActivationCard(plan, card, owner.Seat, program.Id)).Where(card => _coreProgramSelectionModulesOperations.ProgramSelections.AllowsCard(ProgramSelectionStage.CardAfterDeclaration, selection, card)).Where(card => activation.EquipmentSlots.Count == 0 || _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && activation.EquipmentSlots.Contains(_coreFieldEquipmentOperations.FieldEquipmentSlot(card))).Select(card => card.Id).Distinct().Order().ToArray();
+                {
+                    var hasCardSelection = activation.MaxCards > 0 && (activation.CardCountExpression is null || requiredCards > 0);
+                    candidates.Cards = hasCardSelection
+                        ? activation.SourceZones
+                            .SelectMany(zone => _cardZonesOperations._cardZones.CardsAt(new CardLocation(zone, owner.Seat)))
+                            .Where(card => CanSelectProgramActivationCard(plan, card, owner.Seat, program.Id))
+                            .Where(card => _coreProgramSelectionModulesOperations.ProgramSelections.AllowsCard(ProgramSelectionStage.CardAfterDeclaration, selection, card))
+                            .Where(card => activation.EquipmentSlots.Count == 0 ||
+                                _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) &&
+                                activation.EquipmentSlots.Contains(_coreFieldEquipmentOperations.FieldEquipmentSlot(card)))
+                            .Select(card => card.Id).Distinct().Order().ToArray()
+                        : [];
+                }
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.Apply(ProgramSelectionStage.AfterCards, selection, candidates))
                     continue;
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.TryBuildSourceTargets(selection, candidates))
+                {
+                    var tiedHighestHpTargets = activation.TargetKind == SkillProgramTargetKind.OtherLivingTiedHighestHp
+                        ? _coreProgramLifecycleOperations.GetProgramTargetSeats(owner.Seat, activation.TargetKind)
+                        : [];
                     candidates.Targets = activation.MaxTargets == 0 ? [] : _coreMatchParticipantsPlayersAccess._players.Where(target => target.IsAlive && _coreProgramSelectionModulesOperations.ProgramSelections.AllowsTarget(selection, target.Seat) && features.Legality.CanSelectTarget(ownerLegality, _pindianPolicyQueries.CreateLegalityParticipant(target.Seat)) && (activation.TargetKind is SkillProgramTargetKind.AnyLiving or SkillProgramTargetKind.AnyWounded or SkillProgramTargetKind.AnyLivingHighestHp or SkillProgramTargetKind.AnyLivingHighestHand or SkillProgramTargetKind.AnyLivingLeastHandCount or SkillProgramTargetKind.AnyLivingMale || target.Seat != owner.Seat) && (activation.TargetKind switch
                     {
                         SkillProgramTargetKind.ExclusiveRendeBeneficiary or SkillProgramTargetKind.ExclusiveQingnangBeneficiary => _coreProgramLifecycleOperations.GetProgramTargetSeats(owner.Seat, activation.TargetKind).Contains(target.Seat),
@@ -88,20 +107,27 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                         SkillProgramTargetKind.OtherLivingWithHandOrEquipment => target.Seat != owner.Seat && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count + _corePhysicalOwnedCardQueriesOperations.GetEquipment(target).Count > 0,
                         SkillProgramTargetKind.OtherLivingWithDiscardableHandOrEquipment => target.Seat != owner.Seat && _coreForeignEquipmentDiscardPoliciesOperations.HasDiscardableHeBy(owner.Seat, target.Seat),
                         SkillProgramTargetKind.OtherLivingEmptyHand => target.Seat != owner.Seat && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count == 0,
+                        SkillProgramTargetKind.OtherLivingHandAtMostOwner =>
+                            _coreProgramLifecycleOperations.IsProgramTargetEligible(owner.Seat, activation.TargetKind, [], target.Seat),
                         SkillProgramTargetKind.OtherLivingWithHandHpGreaterThanOwner => target.Seat != owner.Seat && HasHandOrDeclaredPindianInput(plan, target) && target.HasHpValue && owner.HasHpValue && target.Hp > owner.Hp,
                         SkillProgramTargetKind.OtherLivingAtDistanceOne => target.Seat != owner.Seat && _coreNativeRuleQueriesOperations.GetCombatDistance(owner.Seat, target.Seat) == 1,
                         SkillProgramTargetKind.AnyLiving => true,
                         SkillProgramTargetKind.AnyLivingMale => target.Gender == GeneralGender.Male,
                         SkillProgramTargetKind.AnyLivingHighestHp or SkillProgramTargetKind.AnyLivingHighestHand or SkillProgramTargetKind.AnyLivingLeastHandCount or SkillProgramTargetKind.OtherLivingHighestHand => _coreProgramLifecycleOperations.GetProgramTargetSeats(owner.Seat, activation.TargetKind).Contains(target.Seat),
+                        SkillProgramTargetKind.OtherLivingTiedHighestHp => tiedHighestHpTargets.Contains(target.Seat),
                         SkillProgramTargetKind.OtherWounded => target.Seat != owner.Seat && _coreTreatedWoundedOperations.IsRuleWounded(target),
                         SkillProgramTargetKind.AnyWounded => _coreTreatedWoundedOperations.IsRuleWounded(target),
                         SkillProgramTargetKind.AnyLivingHandBelowMaxHp => target.HasHpValue && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count < target.MaxHp,
                         SkillProgramTargetKind.OtherLivingPair => target.Seat != owner.Seat && _coreMatchParticipantsPlayersAccess._players.Count(peer => peer.IsAlive && peer.Seat != owner.Seat) >= 2,
                         SkillProgramTargetKind.EventTarget => false,
                         _ => false
-                    }) && (!features.ProhibitsEquipmentReplacement || HasFreeEquipmentSlotForOwnedHandEquipment(owner, target))).Select(target => target.Seat).Order().ToArray();
+                    }) && (!features.ProhibitsEquipmentReplacement || HasFreeEquipmentSlotForOwnedHandEquipment(owner, target, program.Id))).Select(target => target.Seat).Order().ToArray();
+                }
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.Apply(ProgramSelectionStage.AfterTargets, selection, candidates))
                     continue;
+                if (features.FirstInstruction is { TargetRequiresMovableCard: true } targetCardMove)
+                    candidates.Targets = candidates.Targets.Where(targetSeat =>
+                        _coreProgramCardPaymentsOperations.CanSelectMovableActivationTargetCard(owner.Seat, targetCardMove, targetSeat)).ToArray();
                 var cards = candidates.Cards;
                 var targets = candidates.Targets;
                 var effectiveSameSuit = ProgramSelectionUsesEffectiveSameSuit(program, plan);
@@ -117,12 +143,27 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                 var activationLabel = _contentRegistryOperations._contentRegistry!.Skills[program.Id].ProgramPresentation?.ActivationLabels.GetValueOrDefault(activation.Id);
                 if (!_coreProgramSelectionModulesOperations.ProgramSelections.Apply(ProgramSelectionStage.Relationships, selection, candidates) || !_coreProgramSelectionModulesOperations.ProgramSelections.Apply(ProgramSelectionStage.Projection, selection, candidates))
                     continue;
-                yield return new LegalAction(LegalActionKind.UseProgramSkill, null, null, $"发动【{(_contentRegistryOperations._contentRegistry!.Skills[program.Id].Name)}】" + (activationLabel is null ? string.Empty : $" · {(activationLabel)}"), MinCardCount: candidates.MinCardCount, MaxCardCount: candidates.MaxCardCount, MinTargetCount: activation.MinTargets, MaxTargetCount: candidates.MaxTargetCount)
+                var minTargets = activation.MinTargets;
+                if (activation.SelectedCardCountMatchesTargets)
+                {
+                    var cardCapacity = activation.SelectedCardsDistinctSuits
+                        ? candidates.Cards.Select(id => _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id)).Single(card => card.Id == id).Suit).Distinct().Count()
+                        : candidates.Cards.Length;
+                    var minimum = Math.Max(1, Math.Max(candidates.MinCardCount, minTargets));
+                    var maximum = Math.Min(Math.Min(candidates.MaxCardCount, cardCapacity),
+                        Math.Min(candidates.MaxTargetCount, candidates.Targets.Length));
+                    if (minimum > maximum)
+                        continue;
+                    candidates.MinCardCount = minTargets = minimum;
+                    candidates.MaxCardCount = candidates.MaxTargetCount = maximum;
+                }
+                yield return new LegalAction(LegalActionKind.UseProgramSkill, null, null, $"发动【{(_contentRegistryOperations._contentRegistry!.Skills[program.Id].Name)}】" + (activationLabel is null ? string.Empty : $" · {(activationLabel)}"), MinCardCount: candidates.MinCardCount, MaxCardCount: candidates.MaxCardCount, MinTargetCount: minTargets, MaxTargetCount: candidates.MaxTargetCount)
                 {
                     ProgramSkillId = program.Id,
                     ProgramActivationId = activation.Id,
                     SelectedCardsSameSuit = activation.SelectedCardsSameSuit,
                     SelectedCardsDistinctSuits = activation.SelectedCardsDistinctSuits,
+                    SelectedCardCountMatchesTargets = activation.SelectedCardCountMatchesTargets,
                     SelectableCardSuitOverrides = effectiveSameSuit ? candidates.Cards.ToDictionary(id => id, id => ProgramSameSuitInputSuit(owner, id, useEffectiveSuit: true)) : null,
                     SelectedCardsSameNameOrAllEquipment = candidates.SelectedCardsSameNameOrAllEquipment,
                     ProgramAiHint = CreateProgramAiHint(program, activation, context, owner.IsFaceDown),
@@ -158,10 +199,12 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                 }
     }
 
-    internal bool HasFreeEquipmentSlotForOwnedHandEquipment(CharacterState owner, CharacterState target)
+    private bool HasFreeEquipmentSlotForOwnedHandEquipment(CharacterState owner, CharacterState target, string skillId)
     {
-        var occupiedSlots = _corePhysicalOwnedCardQueriesOperations.GetEquipment(target).Select(item => _coreFieldEquipmentOperations.FieldEquipmentSlot(item)).ToHashSet();
-        return _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Any(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && !occupiedSlots.Contains(_coreFieldEquipmentOperations.FieldEquipmentSlot(card)));
+        var source = CardLocation.Hand(owner.Seat);
+        var reason = ProgramPaidCardRuntime.SelectedOwnedCardMoveReason(skillId);
+        return _corePhysicalOwnedCardQueriesOperations.GetHand(owner)
+            .Any(card => _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(card, source, target.Seat, reason));
     }
 
     private bool HasHandOrDeclaredPindianInput(ProgramExecutionPlan plan, CharacterState target) =>
@@ -178,6 +221,8 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
     {
         null => activation.MinCards,
         SkillProgramCardCountExpression.NextPhaseActivationOrdinal => checked(_coreGameEngineSkillProgramsProgramContributionUsesProgramPhaseUsesProgramUsesAccess._programPhaseUses.GetValueOrDefault((ownerSeat, skillId, activation.UsageGroup)) + 1),
+        SkillProgramCardCountExpression.PreviousPhaseActivationsUpToMaxCards => Math.Min(activation.MaxCards,
+            _coreGameEngineSkillProgramsProgramContributionUsesProgramPhaseUsesProgramUsesAccess._programPhaseUses.GetValueOrDefault((ownerSeat, skillId, activation.UsageGroup))),
         SkillProgramCardCountExpression.OwnerHpAtLeastOne => CharacterZhaoYunOlGod2016Runtime.HpScaledCardCount(_coreMatchParticipantsPlayersAccess._players[ownerSeat]),
         _ => throw new InvalidOperationException("Unsupported activation card-count expression.")};
     internal bool CanSelectProgramActivationCard(ProgramExecutionPlan plan, Card card, int ownerSeat, string skillId)
@@ -199,7 +244,26 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
         var owner = _coreMatchParticipantsPlayersAccess._players[context.Seat];
         var instanceId = _coreNationalSkillsOperations.GetRuntimeSkillInstanceId(owner, program.Id);
         var features = ProgramInstructionResolver.Default.Features(activation);
-        var hint = ProgramCompositionAi.Estimate(activation.Effects, context, faceDown, _coreProgramLifecycleOperations.CreateProgramAiPublicContext(owner)with { ActivationCardCount = GetProgramActivationMinimumCards(owner.Seat, program.Id, activation), EligibleTargetCount = features.First(SkillProgramEffectOp.SelectTargets)is { TargetKind: { } selectedKind } ? _coreProgramLifecycleOperations.GetProgramTargetSeats(owner.Seat, selectedKind).Count : features.UsesArrowBarrageSelection ? _coreMatchParticipantsPlayersAccess._players.Count(player => player.IsAlive && player.Seat != owner.Seat) : null, PhaseUsageCount = usageId => _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, program.Id, usageId, SkillUsageScope.Phase), BooleanState = stateId => _coreProgramPersistentStateOperations.GetProgramBooleanState2(owner.Seat, program.Id, instanceId, stateId) }).Hint;
+        var eligibleTargetCount = features.First(SkillProgramEffectOp.SelectTargets) is { TargetKind: { } selectedKind }
+            ? _coreProgramLifecycleOperations.GetProgramTargetSeats(owner.Seat, selectedKind).Count
+            : features.UsesArrowBarrageSelection
+                ? _coreMatchParticipantsPlayersAccess._players.Count(player => player.IsAlive && player.Seat != owner.Seat)
+                : (int?)null;
+        var needsPersistentZoneCount = activation.Effects.Any(effect =>
+            effect.ValueExpression?.Reads("ownerPersistentZoneCount") == true ||
+            effect.AmountExpression?.Reads("ownerPersistentZoneCount") == true);
+        var publicContext = _coreProgramLifecycleOperations.CreateProgramAiPublicContext(owner) with
+        {
+            ActivationCardCount = GetProgramActivationMinimumCards(owner.Seat, program.Id, activation),
+            EligibleTargetCount = eligibleTargetCount,
+            PhaseUsageCount = usageId => _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, program.Id, usageId, SkillUsageScope.Phase),
+            BooleanState = stateId => _coreProgramPersistentStateOperations.GetProgramBooleanState2(owner.Seat, program.Id, instanceId, stateId),
+            SelectedCardCountMatchesTargets = activation.SelectedCardCountMatchesTargets,
+            OwnerPersistentZoneCount = needsPersistentZoneCount
+                ? zone => _cardZonesOperations._cardZones.Count(new CardLocation(zone, owner.Seat)) : null,
+            ActivationInputZone = activation.SourceZones is [var sourceZone] ? sourceZone : null
+        };
+        var hint = ProgramCompositionAi.Estimate(activation.Effects, context, faceDown, publicContext).Hint;
         var actorPolicy = _coreAiBrainsAiBrainsAccess._aiBrains.TryGetValue(owner.Seat, out var brain) ? brain.PolicyVersion : _coreMatchDefinitionOptionsAccess._options.AiPolicyVersion;
         if (_coreWushuangModeProjectionOperations.IsWushuangMode && actorPolicy >= AiDecisionPolicy.WushuangRefinementVersion)
             hint = WushuangDeferredPhaseAi.Describe(activation, hint);
@@ -212,9 +276,15 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
             return new CommandError(CommandErrorCode.InvalidCard, "The program's card selection is invalid.");
         if (targets.Count < action.MinTargetCount || targets.Count > action.MaxTargetCount || targets.Distinct().Count() != targets.Count || targets.Any(seat => !action.SelectableTargetSeats.Contains(seat)))
             return new CommandError(CommandErrorCode.InvalidTarget, "The program's target selection is invalid.");
+        if (action.SelectedCardCountMatchesTargets && cards.Count != targets.Count)
+            return new CommandError(CommandErrorCode.InvalidTarget, "Select one card per target.");
         var program = action.ProgramSkillOwnerSeat is null && action.ProgramSkillId is { } skillId ? _contentRegistryOperations._contentRegistry.GetSkill(skillId).Program : null;
         var plan = program is null ? null : ProgramInstructionResolver.Default.Find(program, ProgramInstructionSourceKind.Activation, action.ProgramActivationId);
         var activation = plan?.Activation;
+        if (plan?.Features.FirstInstruction is { TargetRequiresMovableCard: true } targetCardMove &&
+            targets.Any(targetSeat => !_coreProgramCardPaymentsOperations.CanSelectMovableActivationTargetCard(
+                _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat, targetCardMove, targetSeat)))
+            return new CommandError(CommandErrorCode.InvalidTarget, "The selected character has no card available for this move.");
         var effectiveSameSuit = program is not null && plan is not null && ProgramSelectionUsesEffectiveSameSuit(program, plan);
         if (action.SelectedCardsSameSuit && cards.Select(id => ProgramSameSuitInputSuit(_coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat], id, effectiveSameSuit)).Distinct().Skip(1).Any())
             return new CommandError(CommandErrorCode.InvalidCard, effectiveSameSuit ? "The selected physical cards must share one effective suit." : "The selected physical cards must share one printed suit.");
@@ -254,6 +324,22 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
         return useEffectiveSuit ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card) : card.Suit;
     }
 
+    private LegalAction? MatchHighestHpActionProjection(IReadOnlyList<LegalAction> candidates,
+        IReadOnlyList<int> cards, IReadOnlyList<int> targets)
+    {
+        if (candidates.Count < 2 ||
+            candidates[0] is not { ProgramSkillId: { } skillId, ProgramActivationId: { } activationId } ||
+            candidates.Any(candidate => candidate.ProgramSkillOwnerSeat is not null) ||
+            _contentRegistryOperations._contentRegistry.GetSkill(skillId).Program?.Activations.Any(activation =>
+                activation.Id == activationId && activation.TargetKind == SkillProgramTargetKind.OtherLivingTiedHighestHp) != true)
+            return null;
+
+        // Different health pool projections may offer different target sets.
+        // The entire selection must fit one action.
+        return candidates.FirstOrDefault(candidate => ValidateProgramSelection(candidate, cards, targets) is null)
+            ?? candidates[0];
+    }
+
     internal CommandResult SubmitUseProgramSkill(UseProgramSkillCommand command)
     {
         if (_coreProgramActionModulesOperations.ProgramActions.TrySubmit(command, out var registeredResult))
@@ -263,7 +349,12 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
             return _kernelCoreMainOperations.Reject(error.Code, error.Message);
         var owner = _coreMatchParticipantsPlayersAccess._players[command.ActorSeat];
         var candidates = BuildProgramActions(owner).Where(candidate => candidate.ProgramSkillId == command.SkillId && candidate.ProgramActivationId == command.ActivationId).ToArray();
-        var action = command.SkillOwnerSeat is { } skillOwnerSeat ? candidates.SingleOrDefault(candidate => candidate.ProgramSkillOwnerSeat == skillOwnerSeat) : candidates.Length == 1 ? candidates[0] : candidates.SingleOrDefault(candidate => candidate.ProgramSkillOwnerSeat is { } candidateOwner && command.TargetSeats.Count == 1 && command.TargetSeats[0] == candidateOwner);
+        var action = command.SkillOwnerSeat is { } skillOwnerSeat
+            ? candidates.SingleOrDefault(candidate => candidate.ProgramSkillOwnerSeat == skillOwnerSeat)
+            : MatchHighestHpActionProjection(candidates, command.CardIds, command.TargetSeats) ??
+                (candidates.Length == 1 ? candidates[0] : candidates.SingleOrDefault(candidate =>
+                    candidate.ProgramSkillOwnerSeat is { } candidateOwner &&
+                    command.TargetSeats.Count == 1 && command.TargetSeats[0] == candidateOwner));
         if (action is null)
             return _kernelCoreMainOperations.Reject(CommandErrorCode.IllegalAction, "The skill activation is not currently available.");
         error = ValidateProgramSelection(action, command.CardIds, command.TargetSeats);
@@ -283,7 +374,11 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
     {
         if (_coreProgramActionModulesOperations.ProgramActions.TryExecute(owner, action, cards, targets))
             return;
-        var current = BuildProgramActions(owner).SingleOrDefault(candidate => candidate.ProgramSkillId == action.ProgramSkillId && candidate.ProgramActivationId == action.ProgramActivationId && candidate.ProgramSkillOwnerSeat == action.ProgramSkillOwnerSeat) ?? throw new InvalidOperationException("The skill activation is no longer available.");
+        var candidates = BuildProgramActions(owner).Where(candidate => candidate.ProgramSkillId == action.ProgramSkillId &&
+            candidate.ProgramActivationId == action.ProgramActivationId &&
+            candidate.ProgramSkillOwnerSeat == action.ProgramSkillOwnerSeat).ToArray();
+        var current = MatchHighestHpActionProjection(candidates, cards, targets) ?? candidates.SingleOrDefault()
+            ?? throw new InvalidOperationException("The skill activation is no longer available.");
         if (ValidateProgramSelection(current, cards, targets)is { } error)
             throw new InvalidOperationException(error.Message);
         ExecuteValidatedProgramSkill(owner, current, cards, targets);

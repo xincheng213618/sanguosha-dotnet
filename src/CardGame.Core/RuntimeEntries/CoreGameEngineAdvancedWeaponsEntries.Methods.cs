@@ -12,6 +12,7 @@ internal sealed partial class CoreGameEngineAdvancedWeaponsEntries
     internal IReadOnlyList<Card> GetEquipmentRuleCards(CharacterState player, EquipmentSlot? excludedEquipmentSlot = default) => _resolve().GetEquipmentRuleCards(player, excludedEquipmentSlot);
     internal string[] GetGeneralWeaponSkillIds(ContentGeneralDefinition general) => _resolve().GetGeneralWeaponSkillIds(general);
     internal IEnumerable<CardKind> GetWeaponAbilityKinds(Card card) => _resolve().GetWeaponAbilityKinds(card);
+    internal IEnumerable<Card> WeaponInheritanceCandidates(CharacterState owner) => _resolve().WeaponInheritanceCandidates(owner);
     internal bool HasWeaponAbility(CharacterState player, CardKind kind) => _resolve().HasWeaponAbility(player, kind);
     internal bool MoveProcessingCardUnlessDestroyed(Card card, CardLocation destination, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = default) => _resolve().MoveProcessingCardUnlessDestroyed(card, destination, reason, beforeFact);
     internal void PlaceAdvancedEquipment(Card card, int targetSeat) => _resolve().PlaceAdvancedEquipment(card, targetSeat);

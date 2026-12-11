@@ -23,7 +23,8 @@ internal sealed record DrawProgramInstruction(
 internal sealed record RecoverProgramInstruction(
     SkillProgramEffectTarget Target,
     ProgramAmount Amount,
-    ProgramParticipantReference? TargetReference) : ProgramSkillInstruction;
+    ProgramParticipantReference? TargetReference,
+    string? ResultBind = null) : ProgramSkillInstruction;
 
 internal sealed record LoseHpProgramInstruction(int Amount, ProgramExpression? AmountExpression = null) : ProgramSkillInstruction
 {

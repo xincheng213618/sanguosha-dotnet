@@ -9,7 +9,8 @@ internal sealed class ProgramRandomCardAcquisitionRuntime(IProgramRuntimeFrames 
     ICardZoneQueries cards, IMatchParticipantStateAccess participants, IProgramContentQueries content,
     IProgramBoundInstructionFacts instructions, IProgramBoundCardMovementOperations movement,
     IProgramRuntimeEvents events, IProgramRandomCardAcquisitionFacts facts,
-    IProgramRandomCardAcquisitionNativeEntries native, IMatchRandomSource random)
+    IProgramRandomCardAcquisitionNativeEntries native, IMatchRandomSource random,
+    IOwnedCardAcquisitions acquisitions)
 {
     internal void TakeProgramRandomHandCards(
         long frameId,
@@ -38,9 +39,11 @@ internal sealed class ProgramRandomCardAcquisitionRuntime(IProgramRuntimeFrames 
                 continue;
             var hand = cards.CardsAt(CardLocation.Hand(target.Seat));
             var card = hand[random.Next(hand.Count)];
-            native.MoveToProcessingWithOwnedTransferReceipt(card, CardLocation.Hand(targetSeat), reason,
+            var source = CardLocation.Hand(targetSeat);
+            native.MoveToProcessingWithOwnedTransferReceipt(card, source, reason,
                 ownerSeat, frame.Id, CardMovementDisclosure.FaceDown);
-            movement.Move(card, CardLocation.Processing, CardLocation.Hand(ownerSeat), reason);
+            acquisitions.Deliver(frame.Id, card, source, ownerSeat, reason, () =>
+                movement.Move(card, CardLocation.Processing, CardLocation.Hand(ownerSeat), reason));
             takenSeats.Add(targetSeat);
         }
         events.AdvanceFact(new ProgramRandomHandCardsTakenEvent(
@@ -96,7 +99,10 @@ internal sealed class ProgramRandomCardAcquisitionRuntime(IProgramRuntimeFrames 
             native.MoveToProcessingWithOwnedTransferReceipt(pick.Card, pick.Location, reason,
                 ownerSeat, frame.Id, pick.Location.Zone == CardZoneKind.Hand
                     ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.FaceUp);
-            if (native.MoveProcessingUnlessDestroyed(pick.Card, CardLocation.Hand(ownerSeat), reason))
+            var taken = false;
+            acquisitions.Deliver(frame.Id, pick.Card, pick.Location, ownerSeat, reason, () =>
+                taken = native.MoveProcessingUnlessDestroyed(pick.Card, CardLocation.Hand(ownerSeat), reason));
+            if (taken)
                 takenSeats.Add(target.Seat);
         }
 

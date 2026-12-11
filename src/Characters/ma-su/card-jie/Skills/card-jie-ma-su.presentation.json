@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:jie-sanyao": {
+      "name": "散谣",
+      "description": "出牌阶段限一次。你可以弃置任意张牌，选择等量名当前体力值并列全场最高的其他角色，对他们各造成1点伤害。"
+    }
+  }
+}

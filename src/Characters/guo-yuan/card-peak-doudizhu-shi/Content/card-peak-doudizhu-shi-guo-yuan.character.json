@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-yuan",
+  "skills": [
+    {
+      "registrationOrder": 924148,
+      "programBundle": "card-peak-doudizhu-shi-guo-yuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:peak-doudizhu-shi-qingdao",
+        "name": "清蹈",
+        "description": "当其他角色对你使用的伤害类牌结算结束后，若你因此牌受到伤害，你可以从弃牌堆获得一张【闪】（没有则摸一张牌），或弃置一名角色区域里的一张牌；否则你可以从弃牌堆获得一张【杀】（没有则摸一张牌），或无距离限制使用一张手牌。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924149,
+      "pools": { "current": 924149 },
+      "definition": {
+        "id": "card:peak-doudizhu-shi-guo-yuan",
+        "name": "势国渊·巅峰斗地主",
+        "portraitKey": "mobile-shi-guo-yuan",
+        "skillId": "card:peak-doudizhu-shi-qingdao",
+        "additionalSkillIds": ["mobile:shi-xiugeng", "mobile:shi-chenshe"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:guo-yuan",
+        "variantId": "card-peak-doudizhu-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

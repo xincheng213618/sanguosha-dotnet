@@ -42,7 +42,8 @@ internal sealed partial class ProgramTargetSelectionRuntime
         }
         if ((numberExpression is SkillProgramNumberExpression.CurrentHp or SkillProgramNumberExpression.OwnerLostHpAtLeastOne) && !Player(ownerSeat).HasHpValue)
         { protocols.Cancel(frame, "体力值未定义，无法计算技能目标数量。"); return SkillProgramStepOutcome.Continue; }
-        var expressionMaximum = numberExpression switch
+        var expressionMaximum = paused.ValueExpression is { } maximumExpression
+            ? ProgramExpressions.EvaluateInt(maximumExpression, expressions.CreateProgramExpressionWorld(frame)) : numberExpression switch
         {
             SkillProgramNumberExpression.EventMovedCardCount => frame.WindowContext?.Window == SkillProgramTriggerWindow.CardsMoved ? frame.WindowContext.Facts?.MovedCardCount ?? 0 : throw new InvalidOperationException("Moved-card target count requires its owning movement window."),
             SkillProgramNumberExpression.BoundCardCount => frame.CardSetBindings.Last().CardIds.Count,
@@ -53,9 +54,14 @@ internal sealed partial class ProgramTargetSelectionRuntime
                 facts.PlannedNormalDrawCount(frame),
             _ => maximumTargets
         };
-        var cappedMaximum = Math.Min(Math.Min(maximumTargets, expressionMaximum), targetSeats.Count);
+        if (expressionMaximum is not { } desiredMaximum)
+        {
+            protocols.Cancel(frame, "目标数量未定义，技能结算已取消。");
+            return SkillProgramStepOutcome.AwaitChild;
+        }
+        var cappedMaximum = Math.Min(Math.Min(maximumTargets, Math.Max(0, desiredMaximum)), targetSeats.Count);
         if (numberExpression == SkillProgramNumberExpression.BoundCardCount)
-            minimumTargets = expressionMaximum;
+            minimumTargets = desiredMaximum;
         if (minimumTargets < resolvers.MinimumTargets(targetKind) || cappedMaximum < minimumTargets)
         {
             protocols.Cancel(frame, "没有足够的合法技能目标，技能结算已取消。");
@@ -112,6 +118,10 @@ internal sealed partial class ProgramTargetSelectionRuntime
             return SkillProgramStepOutcome.AwaitChild;
         }
 
+        var displayedMaximum = paused.ValueExpression is not null ||
+            numberExpression is SkillProgramNumberExpression.PlannedNormalDrawCount or SkillProgramNumberExpression.OwnerLostHpAtLeastOne ||
+            targetKind == SkillProgramTargetKind.CurrentCardUseTargets
+            ? cappedMaximum : maximumTargets;
         var choices = selections.Select(selection =>
         {
             var seats = selection.ToArray();
@@ -129,16 +139,11 @@ internal sealed partial class ProgramTargetSelectionRuntime
                     ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ["target-kind"] = targetKind.ToString(),
                     ["minimum-targets"] = minimumTargets.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["maximum-targets"] = (numberExpression is SkillProgramNumberExpression.PlannedNormalDrawCount or SkillProgramNumberExpression.OwnerLostHpAtLeastOne ||
-                        targetKind == SkillProgramTargetKind.CurrentCardUseTargets
-                        ? cappedMaximum : maximumTargets).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["maximum-targets"] = displayedMaximum.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ["target-ai-order"] = aiOrder.ToString()
                 });
         }).ToArray();
         var presentation = content.Skill(frame.SkillId);
-        var displayedMaximum = numberExpression is SkillProgramNumberExpression.PlannedNormalDrawCount or SkillProgramNumberExpression.OwnerLostHpAtLeastOne ||
-            targetKind == SkillProgramTargetKind.CurrentCardUseTargets
-            ? cappedMaximum : maximumTargets;
         var targetCountText = minimumTargets == displayedMaximum
             ? minimumTargets.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : $"{minimumTargets} 至 {displayedMaximum}";
@@ -275,6 +280,12 @@ internal sealed partial class ProgramTargetSelectionRuntime
             selected.Targets.Distinct().Count() != selected.Targets.Count)
             throw new InvalidOperationException("The selected targets do not match the suspended instruction.");
         var legalTargets = FilterExpressionTargets(frame, effect, GetProgramTargetSeats(frame.OwnerSeat, targetKind, frame.WindowContext));
+        if (effect.ValueExpression is { } maximumExpression &&
+            (ProgramExpressions.EvaluateInt(maximumExpression, expressions.CreateProgramExpressionWorld(frame)) is not { } desiredMaximum ||
+             selected.Targets.Count > Math.Max(0, desiredMaximum) ||
+             selected.Parameters.GetValueOrDefault("maximum-targets") != Math.Min(Math.Min(effect.MaximumTargets,
+                 Math.Max(0, desiredMaximum)), legalTargets.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            throw new InvalidOperationException("The selected targets exceed the suspended expression range.");
         if (selected.Targets.Any(targetSeat => !legalTargets.Contains(targetSeat)))
             throw new InvalidOperationException("A selected program target is no longer legal.");
         if (targetKind == SkillProgramTargetKind.EquipmentExchangePair &&

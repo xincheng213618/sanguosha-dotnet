@@ -37,6 +37,15 @@ internal sealed partial class ProgramTargetSelectionRuntime(IProgramRuntimeFrame
     {
         if (targetKind == SkillProgramTargetKind.OtherLivingVirtualDuelTarget)
             return facts.VirtualDuelTargets(Player(ownerSeat));
+        if (targetKind == SkillProgramTargetKind.OtherLivingTiedHighestHp)
+        {
+            var livingHp = Players.Where(player => player.IsAlive)
+                .Select(player => (player.Seat, Hp: facts.UnambiguousHp(player))).ToArray();
+            var maximum = livingHp.Max(player => player.Hp);
+            return maximum is null ? [] : livingHp
+                .Where(player => player.Seat != ownerSeat && player.Hp == maximum)
+                .Select(player => player.Seat).Order().ToArray();
+        }
         if (targetKind == SkillProgramTargetKind.LivingWhoseAttackRangeIncludesLord)
         {
             var lord = Players.SingleOrDefault(p => p.IsAlive && p.Role == Role.Lord);

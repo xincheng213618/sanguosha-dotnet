@@ -10,6 +10,10 @@
 
 `damageModifiers` 与临时伤害授予明确牌种、来源作用域、条件和金额。`cardPolicies` 声明响应限制、防具忽略、救援及目标等特定策略，不能用一项策略偷带另一项语义。
 
+`setTurnHandLimitFromPlayDamage` 在持有者的出牌阶段开始时设置该回合的手牌上限，数值随该阶段实际造成的伤害变化。可同时指定 `drawResultBind` 和 `phaseEndRecoveryTrigger`。前者引用紧邻此指令、等待移动后续结算的持有者 `draw` 结果；后者引用同一技能内仅回复持有者 1 点体力的强制 `actualPhaseEnded` 后续效果。原阶段结束时，伤害达到实际摸牌数才结算回复。额外阶段分别计算，最近一次设置决定回合手牌上限。
+
+`grantTurnTargetRecoveryTrigger` 在持有者的实际回合内绑定一名已经选定的其他角色。用 `triggerId` 引用同一技能中强制、`isSkillInvocation: false` 的 `afterHpRecovered` 触发，并设 `hpChangeOccurrence: perEvent`。该触发由目标的每次实际回复签发，结算权限持续到原实际回合结束。
+
 ## 额度与状态
 
 次数账本按明确用途及事件、实际阶段、实际回合、轮或整局作用域维护。额外阶段具有独立阶段身份；额外回合不自动推进真正的新轮。技能实例变化是否刷新额度由该能力的身份合同决定，不能用新实例绕过稳定技能额度。
@@ -18,19 +22,17 @@
 
 `changeAttributedMarker` 等归属标记保留拥有者/施加者来源，公开快照可只显示合计。候选选择、到期和清理读取对应来源，多个同名技能不会互相覆盖或清除。
 
-## 派生技能与化身的版本
+## 技能升级与派生
 
-配置以稳定 ID 绑定派生技能的具体版本。官网 `font` 数字是技能引用，不能用来拼接武将详情页。界关兴张苞获授的武圣和咆哮以实际配置为准，持有、来源及技能实例资格各自保留。[界关兴张苞资料](../../../src/Characters/guan-xing-zhang-bao/boundary/Content/boundary-guan-xing-zhang-bao.character.json) · [派生技能来源](../sources/fenglin-thirty-first-current-grant-followup-2026-10-04.json)
-
-经典于吉和普通 OL 界于吉的蛊惑、同时质疑与缠怨按各自版本核对。2020 年界于吉公告只证明对应版次。[经典于吉资料](../../../src/Characters/yu-ji/classic/Content/classic-yu-ji.character.json) · [界于吉公告](https://www.sanguosha.com/news/20200101_3308_3113)
-
-普通 OL 界左慈的主文支持初始三张化身及至多换两张。2019 年公告明示限定、觉醒和主公技排除，2021 年调整公告记录其当时的范围。实现界版仍需核实当前完整随机池、排除继承、展示替换及回收、重复和耗尽规则。经典版使用自己的池和数量。[经典左慈资料](../../../src/Characters/zuo-ci/classic/Content/classic-zuo-ci.character.json) · [界左慈当前原文](../sources/fenglin-thirty-second-447-source-2026-10-04.json) · [历史范围依据](../sources/fenglin-thirty-second-447-scope-followup-2026-10-04.json)
+`upgradeConversionTier`、`setBooleanState`、`toggleBooleanState`、`grantSkills` 和 `loseOwnerSkillsAndGrant` 沿原程序帧提交。派生技能用稳定 ID 绑定具体版本。合法开局窗口允许第零回合升级，同来源重复授予及超过最大转换层级的请求保持幂等。[技能变更](contracts/SKILLS_AND_STATES.md#skill-changes-and-availability) · [技能变更入口](../../../src/CardGame.Core/Runtime/Rules/ProgramSkillChangeRuntime.cs)
 
 ## 摸牌计划与选择组
 
 `DrawPhaseStarting` 相关触发可选择加量计划或替代正常摸牌。成功替代终止相应后续候选并跳过普通摸牌，跳过替代继续剩余候选与一次正常摸牌。动态数值、亮牌、私有子集及牌堆顺序都属于原计划帧。
 
-`choiceGroup` 表达互斥方案，例如将驰选择多摸并禁杀，或少摸并放宽杀。`orderGroup` 用于受支持的结束阶段可选触发顺序：同拥有者、同优先级、连续且仍可执行的成员可任选先发动，剩余成员保留后续机会。它不表示互斥。
+`choiceGroup` 选择一个互斥方案。`orderGroup` 仅用于没有 `choiceGroup` 的可选 `turnEnding` 触发器。同拥有者、同优先级的连续可执行成员可任选先发动，剩余成员仍保留机会，取消跳过本次提供的成员。
+
+`earnedActualEnding` 把每次已取得的机会交给对应的实际结束阶段。阶段已打开时，机会插在当前结算之后。可选绑定接受时消耗本次机会，放弃或不再符合条件时也消耗该次机会。其他机会仍由原结束阶段游标推进。
 
 ## 跳过、插入阶段与额外回合
 
@@ -38,18 +40,55 @@
 
 巧变配置使用的判定/摸牌跳过入口及出牌后续点见[当前规则文件](../../../src/Characters/zhang-he/classic/Skills/classic-zhang-he.rules.json)。这种窗口选择的实现时点需要按实际配置描述，不能从官方“阶段开始”文字推定引擎在同一时点询问。
 
-`pendExtraTurn` 之类操作把额外回合排入原生调度，来源、待执行顺序及已发行身份保存在所属结算。翻面跳过、终局和拥有者死亡按调度合同处理，不能复制一份独立 pending 队列。
+`pendExtraTurn` 将额外回合提交给原生调度。`roundEnding` 在旧轮最后一次实际回合的 `afterTurnEnded` 和子结算完成后、归还游标前打开。正常轮末先结算扣留牌返还，再执行冻结候选。已排队的存活者额外回合优先于轮末；轮末新发行的额外回合仍保留，旧轮只关闭一次，新轮由下一普通回合推进。`roundEnding` 只提供通用回合效果资源。
 
-## 精确期限与债务
-
-`roundEnding` 在旧轮最后一个实际回合的 `afterTurnEnded` 及其子结算结束后、实际回合游标归还前打开。原生调度已有存活的待执行额外回合时，先执行该回合；下一普通回合将重复进入本轮已行动座位时才结束旧轮，死亡和翻面跳过按实际调度位置判断。
-
-`RoundEndingBoundaryFrame` 保留旧轮号、实际回合身份和精确子窗。旧轮扣留牌的真实返还先结算，再执行冻结的轮末候选；牌移动、体力变化和濒死等子流程沿自己的父帧返回。完成后依次记录 `RoundEnded`、归还实际回合游标，再由下个普通回合推进新轮及重置轮额度。`roundEnding` 只提供通用回合效果资源，不继承 `roundStarting` 特有的虚拟用杀资源。
-
-若轮末子结算新发行额外回合，调度保留最新的原生声明，旧轮仍只关闭一次；新轮号由下个普通回合推进。这是本项目对轮末再发行额外回合的明确顺序约定。终局后不发行新的可选轮末效果，已支付的子结算仍按其原生合同收尾。
+## 到期与动作限制
 
 `currentTurnEnd` 与 `nextOwnerTurnStart` 是不同期限。后者绑定下个本人实际回合开始，额外回合与翻面跳过按实际开始边界消费，不能退化成当前回合号。距离规则、伤害/回复修正、手限豁免和布尔收益只有在对应能力声明时才使用该期限。
 
-阶段结束偿还、回合结束返还、请求用牌和公开赠牌后的动作都需要保存原拥有者、受益者、阶段/回合实例以及实际支付收据。失源可以取消尚未发行的收益，却不能丢掉已经发行的返还或偿还义务。
+`grantTurnCardActionProhibition` 可指定 `selectedTarget` 受体、`suits`、`physicalMaterialCount:1` 与统一 `until`。受体默认本人；旧纯 `cardKinds` 节点仍使用原默认回合期限。按花色的声明不混合 `cardKinds`，只限制实际使用；静态加载会拒绝不支持的维度组合。
 
-例如战意的当前配置在弃牌类别后明确授予回复加成与下个本人实际回合开始到期，见[朱灵规则](../../../src/Characters/zhu-ling/ol/Skills/ol-zhu-ling.rules.json)。其他技能是否具有相同生命周期，应读取其各自配置。
+在自己的 `playPhaseStarting` 窗中，`grantTurnCardActionProhibition` 可用 `currentPlayPhase: true` 将本人牌名禁用绑定到这次实际出牌阶段，并以 `actionTypes` 分别声明 `use` 与 `response`。`grantTurnRuleModifier` 同样接受该期限，用于增加【杀】次数或取消【杀】的距离限制。同一回合的新出牌阶段会使用新的阶段标识。 [界曹彰配置](../../../src/Characters/cao-zhang/card-anniversary-jie/Skills/card-anniversary-jie-cao-zhang.rules.json)
+
+`until` 的 `actualUse` 以原生真实声明或严格自身用牌响应的首次历史位置为 occurrence，`skipIssued:true` 避开已发生的本次使用；`actualTurnReturned` 使用实际回合返回边界。二者可与其他既有 Until 边界按 OR 组合，Before／After 与主体语义不变。普通打出、群攻响应及提供给其他使用者的材料不作为本人另一次实际使用。定义里的所有 Until 都编译对应事实需求。
+
+最终材料花色来自原生外观，材料数独立判断。已施加限制按声明的期限保留，来源消失不撤销其当前效力。[已有状态期限](contracts/SKILLS_AND_STATES.md#applied-state-lifetimes)
+
+## 永久物理牌标记
+
+```json
+{ "op": "markInitialHand", "target": "owner", "mark": "zheng" }
+{ "op": "markCards", "bind": "shown-cards", "mark": "zheng" }
+```
+
+`markInitialHand` 只用于开局触发，读取真实开局母帧在任何开局子结算之前冻结的原始手牌；原候选已获签发后，来源消失或拥有者死亡不会把这批牌改成稍后的手牌。`markCards` 读取已有牌集合绑定，不重新选择、移动或支付。两者写同一种共享实体事实，重复标记不重复产生同一标记；初始牌的原主人是独立的来源信息，后续移动不覆盖它。
+
+`["cardMarkCount","target","zheng","hand"]` 按当时受体的手牌计算；在持续状态里 `target` 是受体，效果表达式使用其支持的参与者名称。该读取也接受 `equipment`，离开牌区会改变计数，但不删除永久实体标记。标记本身不授予手牌上限、距离或其他收益，这些规则仍声明自己的有效技能及对象条件。
+
+展示文件用 `cardMarks: {"zheng":"筝"}` 指定标签，同一标记的不同声明必须使用同一文字；加载器拒绝冲突。UI 只为原本允许该观察者看到的实体附加文字，标记 ID 与标签不混用。翻转标记、离区到期租约及尚未提交的批次不是永久标记，不能直接套用本节点。
+
+## 攻击范围关系的只读事实与声明
+
+- `["isFaction", "eventSource", "wu"]`：读取该角色当前生效的势力；未定义或不可读时返回 unknown。
+- `["distance", "owner", "eventTarget"]`：读取现有有向距离查询的结果，包括模式转换与距离修正。自身数值距离为零，范围成员关系单独排除自身。
+
+普通范围应用复用策略节点，显式说明来源资格与期限：
+
+```json
+{"op":"grantDirectedTurnCardPolicy","target":"owner",
+ "actorRef":{"kind":"owner"},"targetRef":{"kind":"selectedTarget"},
+ "effects":["inAttackRange"],"requiresEffectiveSource":false,
+ "captureOnUse":false,"until":[],"while":["isFaction","eventSource","wu"]}
+```
+
+范围关系不带 `cardKinds`，不能与其他策略效果混用，不捕获为某张用牌的距离豁免；期限继续复用现有 `until`。以上空期限是本局持续，回合或轮次关系须声明实际边界。
+
+持续来源直接写在 program 中：
+
+```json
+"attackRangeRelations":[{"id":"near-source","ownerRole":"lord",
+ "while":["and",["not",["same","eventSource","owner"]],
+   ["isFaction","eventSource","wu"],["==",["distance","owner","eventTarget"],1]]}]
+```
+
+关系表达式中的 `owner` 是来源，`eventSource` 是范围使用者，`eventTarget` 是待判断角色；这是只读关系上下文，不创建事件或结算帧。`ownerRole` 使用现有实际技能来源资格；来源需存活且有效。`while` 只读持久座位事实，不能读取帧绑定、窗口历史、手牌上限或技能递归事实。unknown 不授予关系；AI 没有对应事实时仍保持 unknown。

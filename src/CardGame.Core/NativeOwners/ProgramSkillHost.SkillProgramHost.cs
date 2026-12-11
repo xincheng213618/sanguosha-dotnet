@@ -16,7 +16,8 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
         return getProgramCapabilityRegistry().TryGet(out capability);
     }
 
-    public SkillProgramStepOutcome ExchangeSelectedTargetEquipment(ProgramSkillFrame frame) => getCoreGameEngineProgramEquipmentExchangesRuntime().Value.ExchangeProgramSelectedTargetEquipment(frame);
+    public SkillProgramStepOutcome ExchangeSelectedTargetEquipment(ProgramSkillFrame frame) => ExchangeSelectedTargetEquipment(frame, null);
+    public SkillProgramStepOutcome ExchangeSelectedTargetEquipment(ProgramSkillFrame frame, SkillProgramTargetKind? targetKind) => getCoreGameEngineProgramEquipmentExchangesRuntime().Value.ExchangeProgramSelectedTargetEquipment(frame, targetKind);
     public SkillProgramStepOutcome ExecuteStrategicEffect(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat) => getCoreGameEngineStrategicProgramsRuntime().ExecuteStrategicProgramEffect(effect, frame, targetSeat);
     public int ResolveParticipant(ProgramSkillFrame frame, ProgramParticipantReference reference) => getCoreGameEngineProgramCardPaymentsRuntime().ResolveProgramParticipant(frame, reference);
     public ProgramSkillFrame? GetActiveFrame(long frameId) => getFrameStore().LastOrDefault()is ProgramSkillFrame frame && frame.Id == frameId ? frame : null;
@@ -159,6 +160,7 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
         var operation = toDiscard ? SkillProgramEffectOp.DiscardSelected : SkillProgramEffectOp.GiveSelected;
         if (active.PendingMovementContinuation is not null || active.SelectedCardPayment is not null && (active.SelectedCardPaymentResult is null || active.SelectedCardPayment.InstructionIndex >= active.InstructionIndex) || active.InstructionIndex < 1 || activation.Effects[active.InstructionIndex - 1].Op != operation)
             throw new InvalidOperationException("A selected-card payment has no current unpaid instruction.");
+        var discardsWholeSelection = toDiscard && activation.Effects[active.InstructionIndex - 1].Amount == 0;
         getCoreGameEngineRuntimeRuntime().ReplaceRuntimeTop(active with { SelectedCardPayment = new ProgramSelectedCardPayment(active.InstructionIndex, operation, Array.AsReadOnly(cardIds.ToArray()), targetSeat), SelectedCardPaymentResult = null });
         var destination = toDiscard ? CardLocation.DiscardPile : CardLocation.Hand(targetSeat);
         // Removing a persistent-pile cost still pays the selected entities,
@@ -168,7 +170,7 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
         if (toDiscard && getCoreGameEngineOrderedSelectedActorDuelsRuntime().TryPayOrderedSelectedActorDuel(getCoreGameEngineProgramLifecycleRuntime().GetActiveProgramFrame(frame.Id), cardIds, reason))
         {
         }
-        else if (toDiscard && getCoreHellMengpoProgramsRuntime().HasHellShiyouCapability)
+        else if (discardsWholeSelection || toDiscard && getCoreHellMengpoProgramsRuntime().HasHellShiyouCapability)
             getCoreGameEngineProgramAtomicCardMovesRuntime().MoveProgramCardsFromMultipleSources(cardIds, destination, reason, disclosure: CardMovementDisclosure.FaceUp);
         else if (!toDiscard && selected.Any(item => getCoreHappyWeiYanGainDestinationsRuntime().PlanHappyWeiYanGainDestination(item.Card, item.Location, destination, reason)is not null))
             getCoreHappyWeiYanGainDestinationsRuntime().MoveNativeGivenCards(frame.Id, frame.OwnerSeat, targetSeat, cardIds, reason, settlement =>
@@ -183,6 +185,8 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
         active = getCoreGameEngineProgramLifecycleRuntime().GetActiveProgramFrame(frame.Id);
         getCoreGameEngineRuntimeRuntime().ReplaceRuntimeTop(active with { SelectedCardPayment = active.SelectedCardPayment!with { MovementCommitted = true } });
         getCoreGameEnginePhaseGiftBasicRuntime().CapturePaidPhaseGift(frame.Id, activation, toDiscard);
+        if (discardsWholeSelection && getCoreRecoveryReplacementRuntime().TryBeginQueuedRecoveryReplacement(frame.Id, PostEventContinuation.AwaitedProgramMovement))
+            return SkillProgramStepOutcome.AwaitChild;
         if (!getCoreGameEngineCardMovementProgramsRuntime().TryBeginCardsMovedProgramWindow())
             getCoreGameEngineRuntimeRuntime().ReturnRuntimeProgramMovement(frame.Id);
         return SkillProgramStepOutcome.AwaitChild;
@@ -258,6 +262,10 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
     public SkillProgramStepOutcome SelectSourceCard(long frameId, int ownerSeat, SkillProgramCardSource cardSource, IReadOnlyList<CardZoneKind> zones, string resultBind, IReadOnlyList<EquipmentSlot> equipmentSlots, bool skipIfNoCards, bool allowSameSource) => getCoreGameEngineProgramLifecycleRuntime().SelectProgramSourceCard(frameId, ownerSeat, cardSource, zones, resultBind, equipmentSlots, skipIfNoCards, allowSameSource);
     public SkillProgramStepOutcome GiveBoundCard(long frameId, int ownerSeat, string sourceBind, SkillProgramTargetKind targetKind, CardMoveReason reason) => getCoreGameEngineProgramLifecycleRuntime().GiveProgramBoundCard(frameId, ownerSeat, sourceBind, targetKind, reason);
     public SkillProgramStepOutcome DistributeOwnedCards(ProgramSkillFrame frame, IReadOnlyList<CardZoneKind> zones, string sourceBind, SkillProgramTargetKind targetKind, bool allowDeclineBeforeFirst, CardMoveReason reason) => getCoreGameEngineProgramOwnedCardDistributionsRuntime().Value.DistributeProgramOwnedCards(frame, zones, sourceBind, targetKind, allowDeclineBeforeFirst, reason);
+    public SkillProgramStepOutcome DistributeOwnedCards(ProgramSkillFrame frame, IReadOnlyList<CardZoneKind> zones,
+        string sourceBind, SkillProgramTargetKind targetKind, bool allowDeclineBeforeFirst, CardMoveReason reason, string? resultBind) =>
+        getCoreGameEngineProgramOwnedCardDistributionsRuntime().Value.DistributeProgramOwnedCards(frame, zones,
+            sourceBind, targetKind, allowDeclineBeforeFirst, reason, resultBind);
     public SkillProgramStepOutcome RequestAttackRangeAid(ProgramSkillFrame frame, CardMoveReason reason) => getCoreGameEngineProgramAttackRangeAidRuntime().RequestProgramAttackRangeAid(frame, reason);
     public void ClaimDamageCards(long frameId, int ownerSeat, CardMoveReason reason) => getCoreGameEngineProgramLifecycleRuntime().ClaimProgramDamageCards(frameId, ownerSeat, reason);
     public void TakeRandomHandCardFromSelectedTargets(long frameId, int ownerSeat, int amountPerTarget, CardMoveReason reason) => getCoreGameEngineProgramLifecycleRuntime().TakeProgramRandomHandCards(frameId, ownerSeat, amountPerTarget, reason);
@@ -267,7 +275,15 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
     public void AdjustNormalDraw(ProgramSkillFrame frame, int amount) => getCoreGameEngineProgramLifecycleRuntime().AdjustProgramNormalDraw(frame, amount);
     public void GrantTurnCardDamageModifier(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds, int amount, SkillProgramDamageModifierExpiration expiration, SkillProgramDamageModifierSourceScope sourceScope) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardDamageModifier(frame, cardKinds, amount, expiration, sourceScope);
     public void GrantTurnCardActionProhibition(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds, IReadOnlyList<CardActionType> actionTypes) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardActionProhibition(frame, cardKinds, actionTypes);
-    public void GrantTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat, bool useFrozenSuit = false) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnHandColorRestriction(frame, sourceBind, targetSeat, useFrozenSuit);
+    public void GrantTurnCardActionProhibition(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds,
+        IReadOnlyList<CardActionType> actionTypes, bool currentPlayPhase) =>
+        getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardActionProhibition(frame, cardKinds, actionTypes, currentPlayPhase);
+    public void GrantTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat,
+        bool useFrozenSuit = false, bool matchAllMaterials = false) => getCoreGameEngineCardUseModulesRuntime()
+            .GrantProgramTurnHandColorRestriction(frame, sourceBind, targetSeat, useFrozenSuit, matchAllMaterials);
+    public void GrantTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat,
+        bool useFrozenSuit, bool matchAllMaterials, bool oppositeColorAfterSlashDamage) => getCoreGameEngineCardUseModulesRuntime()
+            .GrantProgramTurnHandColorRestriction(frame, sourceBind, targetSeat, useFrozenSuit, matchAllMaterials, oppositeColorAfterSlashDamage);
     public void GrantTurnHandCardProhibition(ProgramSkillFrame frame, int targetSeat) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnHandCardProhibition(frame, targetSeat);
     public void AbolishOwnerAreas(ProgramSkillFrame frame, IReadOnlyList<CardZoneKind> zones) => getCoreProgramAbolishAreasOperationRuntime().AbolishProgramOwnerAreas(frame, zones);
     public void PreventCurrentDamage(ProgramSkillFrame frame) => getCoreGameEngineDamagePreventionProgramsRuntime().PreventProgramCurrentDamage(frame);
@@ -276,6 +292,10 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
     public void ProhibitCurrentResponse(ProgramSkillFrame frame) => getCoreGameEngineProgramAttackEffectsRuntime().Value.ProhibitCurrentProgramResponse(frame);
     public void RedirectCurrentAttack(ProgramSkillFrame frame, int targetSeat) => getCoreGameEngineProgramAttackEffectsRuntime().Value.RedirectCurrentProgramAttack(frame, targetSeat);
     public void GrantTurnRuleModifier(ProgramSkillFrame frame, SkillRuleQuery query, SkillRuleOperation operation, int amount, IReadOnlyList<CardKind> cardKinds, PlayerMarkerKind? amountFromMarker = null) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnRuleModifier(frame, query, operation, amount, cardKinds, amountFromMarker);
+    public void GrantTurnRuleModifier(ProgramSkillFrame frame, SkillRuleQuery query, SkillRuleOperation operation,
+        int amount, IReadOnlyList<CardKind> cardKinds, PlayerMarkerKind? amountFromMarker, bool currentPlayPhase) =>
+        getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnRuleModifier(frame, query, operation, amount, cardKinds,
+            amountFromMarker, currentPlayPhase: currentPlayPhase);
     public void GrantTurnCardTargetRestriction(ProgramSkillFrame frame, SkillProgramCardTargetRestriction restriction) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardTargetRestriction(frame, restriction, frame.OwnerSeat);
     public void GrantTurnCardTargetRestriction(ProgramSkillFrame frame, SkillProgramCardTargetRestriction restriction, int targetSeat) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardTargetRestriction(frame, restriction, targetSeat);
     public void GrantTurnCardConversion(ProgramSkillFrame frame, string sourceBind, SkillProgramCardColorRelation colorRelation, CardKind outputKind) => getCoreGameEngineCardUseModulesRuntime().GrantProgramTurnCardConversion(frame, sourceBind, colorRelation, outputKind);

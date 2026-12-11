@@ -165,7 +165,6 @@ public sealed partial class GameEngine
     private ref readonly Dictionary<int, int> _bijingMarkedCardIds => ref _characterLvKaiOl.ReferenceToBijingMarkedCardIds;
     // Existing match-local derived index; replay rebuilds it in event order.
     // The independent Runtime owns scanning and qualification, not this state.
-    private ref int _shiTzLieScanSequence => ref _characterTaiShiCiMobileShi.ReferenceToShiTzLieScanSequence;
     // Private 追还 arm choices: arm frame id → secretly chosen seat. The map is
     // runtime trusted state; replay rebuilds it from the accepted choice
     // commands exactly like the 闭境 marked-card map.

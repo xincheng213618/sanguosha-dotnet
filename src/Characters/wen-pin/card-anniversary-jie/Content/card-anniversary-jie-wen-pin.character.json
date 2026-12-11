@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wen-pin",
+  "skills": [
+    {
+      "registrationOrder": 923800,
+      "programBundle": "card-anniversary-jie-wen-pin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-zhenwei",
+        "name": "镇卫",
+        "description": "一名角色使用的【杀】或黑色锦囊只有一个目标时，若你、使用者与目标是三名不同的角色，且目标当前体力不高于你，你可以弃置一张牌。你随后选择摸一张牌并代替原目标，或令此牌失效，由使用者在本回合结束时取回此牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923801,
+      "pools": { "current": 923801 },
+      "definition": {
+        "id": "card:anniversary-jie-wen-pin",
+        "name": "界文聘·一将成名",
+        "portraitKey": "card-anniversary-jie-wen-pin",
+        "skillId": "card:anniversary-jie-zhenwei",
+        "factionId": "wei",
+        "baseHp": 5,
+        "gender": "Male",
+        "characterId": "character:wen-pin",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@
       "definition": {
         "id": "mobile:shi-hanzhan",
         "name": "酣战",
-        "description": "出牌阶段限一次，你可以选择一名其他角色，你与其依次将手牌摸至体力上限（每次摸牌至多三张），然后你视为对其使用一张【决斗】。",
+        "description": "出牌阶段限一次，你可以选择一名其他角色。你与其依次按各自的体力上限补充手牌，各至多摸三张，然后你视为对其使用一张【决斗】。",
         "actionForms": "Active",
         "executionForms": "Trigger"
       }

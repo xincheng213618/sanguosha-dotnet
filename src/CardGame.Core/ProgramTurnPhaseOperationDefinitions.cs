@@ -1,5 +1,43 @@
 namespace CardGame.Core;
 
+internal sealed class ScheduleAdditionalEndingPhasesDescriptor : ProgramOperationDescriptorBase
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.ScheduleAdditionalEndingPhases;
+    public override ISkillProgramEffectHandler Handler { get; } = new ScheduleAdditionalEndingPhasesHandler();
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.InsertPhase,
+        static (effect, context) => context.InsertPhase(effect));
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "phases", "condition");
+        var target = reader.RequiredEnum<SkillProgramEffectTarget>("target");
+        var phases = reader.RequiredEnumArray<TurnPhase>("phases");
+        if (target != SkillProgramEffectTarget.Owner ||
+            phases is not ([TurnPhase.Draw] or [TurnPhase.Play] or [TurnPhase.Draw, TurnPhase.Play]))
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}: an additional Ending grant requires the owner and Draw, Play, or Draw followed by Play.");
+        return new(Op, target, 0, reader.Condition()) { AdditionalEndingPhases = phases };
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.TurnEnding), new RequireOwnTurnBoundary()];
+
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        new(Triggered: ProgramTrackedFact.ActualPhaseEnd);
+}
+
+internal sealed class ScheduleAdditionalEndingPhasesHandler : ISkillProgramEffectHandler
+{
+    public SkillProgramEffectOp Op => SkillProgramEffectOp.ScheduleAdditionalEndingPhases;
+
+    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int target,
+        ISkillProgramEffectHost host)
+    {
+        host.GetCapability<IProgramAdditionalEndingPhaseSchedule>().Queue(frame,
+            effect.AdditionalEndingPhases ?? throw new InvalidOperationException("An additional Ending grant has no phases."));
+        return SkillProgramStepOutcome.Continue;
+    }
+}
+
 internal sealed class SkipTurnPhasesProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.SkipTurnPhases;

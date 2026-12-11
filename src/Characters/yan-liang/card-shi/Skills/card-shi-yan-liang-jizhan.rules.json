@@ -1,0 +1,44 @@
+{
+  "skills": [
+    {
+      "id": "card:shi-jizhan",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "repeated-target-draw",
+          "window": "cardUseCompleted",
+          "ownerRelation": "actor",
+          "optional": true,
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "phaseIsPlay" },
+              {
+                "kind": "expression",
+                "expr": ["and",
+                  ["same", "owner", "turnOwner"],
+                  ["same", ["useDeclarer", "currentUse"], "owner"],
+                  ["useDeclared", "currentUse"],
+                  ["usePhaseIs", "currentUse", "play", "accepted"],
+                  ["any",
+                    ["takeLast", ["filter", ["cardUses", "window", "accepted"],
+                      ["and",
+                        ["samePlayPhase", "use", "currentUse"],
+                        ["same", ["useDeclarer", "use"], "owner"],
+                        ["atOrBefore", "use", "currentUse", "accepted"],
+                        ["or", ["useDeclared", "use"], ["useIsSelfNativeResponse", "use"]]]], 2],
+                    ["and",
+                      ["not", ["sameUse", "use", "currentUse"]],
+                      ["useFinalized", "use"],
+                      ["any", ["intersect", ["usePrimaryTargets", "use"],
+                        ["usePrimaryTargets", "currentUse"]], true]]]
+                ]
+              }
+            ]
+          },
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        }
+      ]
+    }
+  ]
+}

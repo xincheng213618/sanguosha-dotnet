@@ -58,6 +58,8 @@ internal sealed class ProgramTurnWindowEntryRuntime(IProgramRuntimeFrames frames
         var candidates = living.SelectMany(player =>
                 candidatesQuery.Eligible(player, SkillProgramTriggerWindow.RoundStarting,
                     participantFacts[player.Seat]))
+            .Where(candidate => !ProgramInstructionResolver.Default.Features(bindings.Trigger(candidate))
+                .HasOperation(SkillProgramEffectOp.ChooseRoundSuitUseProhibition))
             .OrderBy(candidate => facts.RelativeTableOrder(turnOwner.Seat, candidate.OwnerSeat))
             .ThenByDescending(candidate => candidate.Priority)
             .ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal)

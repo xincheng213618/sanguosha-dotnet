@@ -3,12 +3,24 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLuSuMobileShiRuntime
 {
-    internal const string ShiLsHaoshi = "mobile:shi-haoshi", ShiLsDimeng = "mobile:shi-dimeng";
+    internal const string ShiLsDimeng = "mobile:shi-dimeng";
     internal static CardConversionSource ShiLsSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal static CardMoveReason ShiLsDiscardReason => new("skill.mobile-shi-lu-su.dimeng.discard");
 
     SkillProgramStepOutcome IShiLuSuHost.Begin(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShiLs(f, op);
-    internal IEnumerable<ShiLsHandGrantEvent> UnexpiredShiLsGrants() => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsHandGrantEvent>().Where(g => _coreTableSeatQueriesOperations.IsValidPlayerSeat(g.Source.OwnerSeat) && _coreTableSeatQueriesOperations.IsValidPlayerSeat(g.Beneficiary) && g.Source.OwnerSeat != g.Beneficiary && _contentRegistryOperations._contentRegistry.Skills.TryGetValue(ShiLsHaoshi, out var skill) && skill.Program?.GameplayHash == g.Hash && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsStartedEvent>().Count(e => e.FrameId == g.GrantId && e.Source == g.Source && e.Hash == g.Hash && e.Turn == g.Turn) == 1 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsHandGrantExpiredEvent>().Any(e => e.GrantId == g.GrantId));
+    internal IEnumerable<ShiLsHandGrantEvent> UnexpiredShiLsGrants() =>
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsHandGrantEvent>().Where(grant =>
+            _coreTableSeatQueriesOperations.IsValidPlayerSeat(grant.Source.OwnerSeat) &&
+            _coreTableSeatQueriesOperations.IsValidPlayerSeat(grant.Beneficiary) &&
+            grant.Source.OwnerSeat != grant.Beneficiary &&
+            ShiLuSuComposition.IsHaoshi(grant.Source.SkillId) && grant.Source.BindingId == "share-hand" &&
+            _contentRegistryOperations._contentRegistry.Skills.TryGetValue(grant.Source.SkillId, out var skill) &&
+            skill.Program?.GameplayHash == grant.Hash &&
+            _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsStartedEvent>().Count(start =>
+                start.FrameId == grant.GrantId && start.Source == grant.Source &&
+                start.Hash == grant.Hash && start.Turn == grant.Turn) == 1 &&
+            !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsHandGrantExpiredEvent>()
+                .Any(expired => expired.GrantId == grant.GrantId));
     internal IEnumerable<ShiLsHandGrantEvent> LiveShiLsGrants() => UnexpiredShiLsGrants().Where(g => _coreMatchParticipantsPlayersAccess._players[g.Source.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[g.Beneficiary].IsAlive);
     internal bool HasShiLsHandView(int actor, int provider) => LiveShiLsGrants().Any(g => g.Source.OwnerSeat == provider && g.Beneficiary == actor);
     [ProgramPipelineHook(ProgramPipelinePhase.BeforeTurnPreludeWork, 10)]
@@ -60,22 +72,41 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         }
     }
 
-    internal ShiLsHandGrantEvent? ShiLsRefillGrant(int owner, string instance, CardMovementBatchContext? b)
+    internal ShiLsHandGrantEvent? ShiLsRefillGrant(int owner, string skillId, string instance, CardMovementBatchContext? b)
     {
         if (b is null || !b.SourceCounts.Any(c => c.Location == CardLocation.Hand(owner) && c.CountBefore > 0 && c.CountAfter == 0))
             return null;
-        return LiveShiLsGrants().LastOrDefault(g => g.Source.OwnerSeat == owner && g.Source.SkillInstanceId == instance && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Count(e => e.GrantId == g.GrantId) < 2 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Any(e => e.GrantId == g.GrantId && e.BatchId == b.Id) && b.Movements.Any(m => m.From == CardLocation.Hand(owner) && m.To.Zone is CardZoneKind.Processing or CardZoneKind.DiscardPile && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsMaterialAuthorizedEvent>().Any(e => e.GrantId == g.GrantId && e.CardId == m.CardId && e.From == m.From && (e.PaidSequence == m.Sequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Any(a => a.Action.ActionId == e.ActionId && a.Action.Type == CardActionType.Response && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From)) || e.UseId > 0 && b.ParentFrameId == e.UseId && m.Sequence > e.Before && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(a => a.Id == e.UseId && a.Action?.ActionId == e.ActionId && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From))))));
+        return LiveShiLsGrants().LastOrDefault(g => g.Source.OwnerSeat == owner &&
+            g.Source.SkillId == skillId && g.Source.SkillInstanceId == instance && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Count(e => e.GrantId == g.GrantId) < 2 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Any(e => e.GrantId == g.GrantId && e.BatchId == b.Id) && b.Movements.Any(m => m.From == CardLocation.Hand(owner) && m.To.Zone is CardZoneKind.Processing or CardZoneKind.DiscardPile && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsMaterialAuthorizedEvent>().Any(e => e.GrantId == g.GrantId && e.CardId == m.CardId && e.From == m.From && (e.PaidSequence == m.Sequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Any(a => a.Action.ActionId == e.ActionId && a.Action.Type == CardActionType.Response && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From)) || e.UseId > 0 && b.ParentFrameId == e.UseId && m.Sequence > e.Before && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(a => a.Id == e.UseId && a.Action?.ActionId == e.ActionId && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From))))));
     }
 
     internal IReadOnlyList<ProgramTriggerCandidate> CollectShiLsIssuedMovementCandidates(CardMovementBatchContext batch)
     {
-        return LiveShiLsGrants().Where(g => !_coreNationalSkillsOperations.GetSkillBindingShard(_coreMatchParticipantsPlayersAccess._players[g.Source.OwnerSeat]).ProgramInstances.Any(i => i.SkillId == ShiLsHaoshi && i.SkillInstanceId == g.Source.SkillInstanceId) && ShiLsRefillGrant(g.Source.OwnerSeat, g.Source.SkillInstanceId, batch)?.GrantId == g.GrantId).Select(g => new ProgramTriggerCandidate(g.Source.OwnerSeat, ShiLsHaoshi, "shared-last-hand", g.Source.SkillInstanceId, g.Hash, 0)).Distinct().ToArray();
+        return LiveShiLsGrants().Where(grant =>
+                !_coreNationalSkillsOperations.GetSkillBindingShard(_coreMatchParticipantsPlayersAccess._players[grant.Source.OwnerSeat])
+                    .ProgramInstances.Any(instance => instance.SkillId == grant.Source.SkillId &&
+                        instance.SkillInstanceId == grant.Source.SkillInstanceId) &&
+                ShiLsRefillGrant(grant.Source.OwnerSeat, grant.Source.SkillId, grant.Source.SkillInstanceId, batch)?.GrantId == grant.GrantId)
+            .Select(grant => new ProgramTriggerCandidate(grant.Source.OwnerSeat, grant.Source.SkillId,
+                "shared-last-hand", grant.Source.SkillInstanceId, grant.Hash, 0)).Distinct().ToArray();
     }
 
     [ProgramPipelineHook(ProgramPipelinePhase.IssuedTriggerCandidate, 48900)]
-    internal bool IssuedShiLsRefill(ProgramTriggerCandidate c, ProgramSkillWindowContext w) => c.SkillId == ShiLsHaoshi && c.BindingId == "shared-last-hand" && w.Window == SkillProgramTriggerWindow.CardsMoved && w.OwnerSeat == c.OwnerSeat && w.SourceSeat == c.OwnerSeat && w.TargetSeat == c.OwnerSeat && _resolutionStackOperations._resolutionStack.OfType<CardsMovedTriggerWindowFrame>().SingleOrDefault(p => p.Id == w.ParentFrameId)is { } parent && parent.CandidateIndex >= 0 && parent.CandidateIndex < parent.Candidates.Count && parent.Candidates[parent.CandidateIndex] == c && parent.Batch.Id == w.MovementBatch?.Id && parent.Batch.Movements.SequenceEqual(w.MovementBatch.Movements) && ShiLsRefillGrant(c.OwnerSeat, c.SkillInstanceId, w.MovementBatch)is { } grant && grant.Hash == c.GameplayHash;
+    internal bool IssuedShiLsRefill(ProgramTriggerCandidate c, ProgramSkillWindowContext w) =>
+        ShiLuSuComposition.IsHaoshi(c.SkillId) && c.BindingId == "shared-last-hand" &&
+        w is { Window: SkillProgramTriggerWindow.CardsMoved, MovementBatch: { } batch } &&
+        w.OwnerSeat == c.OwnerSeat && w.SourceSeat == c.OwnerSeat && w.TargetSeat == c.OwnerSeat &&
+        _resolutionStackOperations._resolutionStack.OfType<CardsMovedTriggerWindowFrame>()
+            .SingleOrDefault(p => p.Id == w.ParentFrameId) is { } parent &&
+        parent.CandidateIndex >= 0 && parent.CandidateIndex < parent.Candidates.Count &&
+        parent.Candidates[parent.CandidateIndex] == c && parent.Batch.Id == batch.Id &&
+        parent.Batch.Movements.SequenceEqual(batch.Movements) &&
+        ShiLsRefillGrant(c.OwnerSeat, c.SkillId, c.SkillInstanceId, batch) is { } grant && grant.Hash == c.GameplayHash;
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48900)]
-    internal bool CanOfferShiLs(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w) => c.SkillId != ShiLsHaoshi || (t.Id == "share-hand" ? _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != c.OwnerSeat) : ShiLsRefillGrant(c.OwnerSeat, c.SkillInstanceId, w.MovementBatch)is not null);
+    internal bool CanOfferShiLs(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w) =>
+        !ShiLuSuComposition.IsHaoshi(c.SkillId) || (t.Id == "share-hand"
+            ? _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != c.OwnerSeat)
+            : ShiLsRefillGrant(c.OwnerSeat, c.SkillId, c.SkillInstanceId, w.MovementBatch) is not null);
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCardCount, 48900, SkillProgramEffectOp.ResolveMobileShiLuSuDimeng)]
     internal bool CanActivateShiLs(ProgramActivationLegalityContext c) => _coreMatchParticipantsPlayersAccess._players.Any(a => a.IsAlive && _coreMatchParticipantsPlayersAccess._players.Any(b => b.IsAlive && b.Seat != a.Seat && Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(a).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(b).Count) <= 3));
     internal SkillProgramStepOutcome BeginShiLs(ProgramSkillFrame input, SkillProgramEffectOp op)
@@ -90,18 +121,21 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         };
         if (op == SkillProgramEffectOp.ResolveMobileShiLuSuDimeng && (f.SkillId != ShiLsDimeng || f.WindowContext is not null || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat != f.OwnerSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play))
             throw new InvalidOperationException("Dimeng requires the actual owner's Play activation.");
-        if (op == SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi && (f.SkillId != ShiLsHaoshi || f.WindowContext?.Window != SkillProgramTriggerWindow.TurnEnding))
+        if (op == SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi &&
+            (!ShiLuSuComposition.IsHaoshi(f.SkillId) || f.WindowContext?.Window != SkillProgramTriggerWindow.TurnEnding))
             throw new InvalidOperationException("Haoshi requires the owner's original ending boundary.");
         if (op == SkillProgramEffectOp.ResolveMobileShiLuSuHaoshiRefill)
         {
-            var g = ShiLsRefillGrant(f.OwnerSeat, f.SkillInstanceId, f.WindowContext?.MovementBatch) ?? throw new InvalidOperationException("Haoshi refill lost its actual authorized last-Hand payment.");
+            var g = ShiLsRefillGrant(f.OwnerSeat, f.SkillId, f.SkillInstanceId, f.WindowContext?.MovementBatch)
+                ?? throw new InvalidOperationException("Haoshi refill lost its actual authorized last-Hand payment.");
             r = r with
             {
                 Stage = ShiLsStage.Drawing,
                 GrantId = g.GrantId,
                 BatchId = f.WindowContext!.MovementBatch!.Id,
                 Target = f.OwnerSeat,
-                X = Math.Max(0, 3 - _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count)
+                X = Math.Max(0, ShiLuSuComposition.RefillTarget(f.SkillId) -
+                    _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count)
             };
         }
 

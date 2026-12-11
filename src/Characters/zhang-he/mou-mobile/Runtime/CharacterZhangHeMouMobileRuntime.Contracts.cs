@@ -11,8 +11,3 @@ internal interface ICharacterZhangHeMouMobileMouQiaobianOperations : IProgramRun
 {
     MouQiaobianRuntime Get();
 }
-
-internal interface ICharacterZhangHeMouMobileCoreEquipmentContentOperations : IProgramRuntimeOperations
-{
-    EquipmentContentRegistry EquipmentRules { get; }
-}

@@ -13,7 +13,8 @@ public enum ProgramParticipantRef
     SelectedSecond,
     ResultSource,
     ResultOpponent,
-    CardProvider = 9800
+    CardProvider = 9800,
+    TurnOwner = 9801
 }
 
 public sealed record ProgramParticipantReference

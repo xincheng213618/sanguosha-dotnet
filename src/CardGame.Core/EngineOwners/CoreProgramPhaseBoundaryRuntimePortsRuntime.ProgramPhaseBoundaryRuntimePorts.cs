@@ -36,5 +36,6 @@ internal sealed partial class CoreProgramPhaseBoundaryRuntimePortsRuntime
     void IProgramPhaseBoundaryProtocols.ConsumeSkippedFixedDistanceDebt(TurnEndingBoundaryFrame frame) => _coreFixedDistanceOneDebtOperations.Value.ConsumeSkippedFixedDistanceDebt(frame);
     void IProgramPhaseBoundaryProtocols.CompleteGame() => _kernelCoreMainOperations.CompleteGame();
     void IProgramPhaseBoundaryProtocols.PublishState() => _kernelCoreGameEngineRuleProgressionOperations.AdvanceRulesAndPublishState();
-    void IProgramPhaseBoundaryProtocols.FinalizeEndTurn(CharacterState owner) => _coreActualTurnsOperations.FinalizeEndTurn(owner);
+    void IProgramPhaseBoundaryProtocols.FinalizeEndTurn(CharacterState owner, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalPhases) =>
+        _coreActualTurnsOperations.FinalizeEndTurn(owner, additionalPhases);
 }

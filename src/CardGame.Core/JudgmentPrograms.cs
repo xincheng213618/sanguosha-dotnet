@@ -10,7 +10,11 @@ public sealed record JudgmentFinalizedContext(
     Suit Suit,
     int Rank,
     bool Succeeded,
-    int? SourceSeat = null);
+    int? SourceSeat = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CardKind? EffectiveCardKind { get; init; }
+}
 
 /// <summary>Frozen replacement card choice and parent judgment identity.</summary>
 public sealed record ProgramJudgmentReplacementContext(

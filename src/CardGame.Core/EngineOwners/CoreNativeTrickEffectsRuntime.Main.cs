@@ -210,19 +210,32 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
             return;
         }
 
-        var publicTargetKind = targetCardFromZone.Zone == CardZoneKind.Judgment ? _coreActualTurnsOperations.GetJudgmentEffectiveCardKind(targetCard) : targetCard.Kind;
+        var takenEquipment = actionKind == LegalActionKind.Snatch && targetCardFromZone.Zone == CardZoneKind.Equipment
+            ? _cardSnapshots.Snapshot(targetCard)
+            : null;
+        int? publicTargetId = CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? targetCard.Id : null;
+        CardKind? publicTargetKind = targetCardFromZone.Zone switch
+        {
+            CardZoneKind.Equipment when takenEquipment is { IsBone: true } => null,
+            CardZoneKind.Equipment => targetCard.Kind,
+            CardZoneKind.Judgment => _coreActualTurnsOperations.GetJudgmentEffectiveCardKind(targetCard),
+            _ => null
+        };
         var logicalDiscard = actionKind == LegalActionKind.Dismantlement ? _coreNativeLogicalDiscardsOperations.CaptureNativeLogicalDiscardInvocation(sourceSeat, sourceSeat, [targetCard.Id], targetMoveReason, resolutionId) : null;
         _corePhysicalMovementFacadesOperations.MoveCard(targetCard, targetCardFromZone, CardLocation.Processing, targetMoveReason, disclosure: actionKind == LegalActionKind.Dismantlement ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.FaceDown);
         if (actionKind == LegalActionKind.Dismantlement)
         {
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardDiscardedEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? targetCard.Id : null, CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? publicTargetKind : null));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardDiscardedEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind));
             _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(targetCard, CardLocation.DiscardPile, CoreNativeOwnedCardQueriesRuntime.GetTargetCardFinishedMoveReason(actionKind, targetCardFromZone.Zone));
             _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(logicalDiscard);
         }
         else
         {
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardTakenEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? targetCard.Id : null, CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? publicTargetKind : null));
-            _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(targetCard, CardLocation.Hand(source.Seat), CoreNativeOwnedCardQueriesRuntime.GetTargetCardFinishedMoveReason(actionKind, targetCardFromZone.Zone));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardTakenEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind));
+            var reason = CoreNativeOwnedCardQueriesRuntime.GetTargetCardFinishedMoveReason(actionKind, targetCardFromZone.Zone);
+            var recipient = CardLocation.Hand(source.Seat);
+            _ownedAcquisitions.Deliver(resolutionId, targetCard, targetCardFromZone, source.Seat, reason,
+                () => _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(targetCard, recipient, reason));
         }
 
         if (_coreWushuangTargetCardsOperations.TryContinueWushuangTargetCards(resolutionId, effectCard, effectiveCardKind, sourceSeat, targetSeat, actionKind))
@@ -230,14 +243,14 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
         _coreSequentialTrickTargetsOperations.MoveFinishedTrickCard(resolutionId, effectCard);
         _coreNativeCardUseCompletionOperations.FinishCardUse(resolutionId, effectCard, effectiveCardKind);
         var displayName = CardCatalog.Get(effectiveCardKind).DisplayName;
-        var targetDescription = targetCardFromZone.Zone switch
+        var targetDescription = (targetCardFromZone.Zone, publicTargetKind) switch
         {
-            CardZoneKind.Equipment => $"装备【{(targetCard.DisplayName)}】",
-            CardZoneKind.Judgment => $"判定区【{(CardCatalog.Get(publicTargetKind).DisplayName)}】",
+            (CardZoneKind.Equipment, _) => $"装备【{takenEquipment?.DisplayName ?? targetCard.DisplayName}】",
+            (CardZoneKind.Judgment, { } judgmentKind) => $"判定区【{CardCatalog.Get(judgmentKind).DisplayName}】",
             _ => "一张手牌"
         };
         var outcome = actionKind == LegalActionKind.Dismantlement ? $"弃置 {(target.Name)} 的{(targetDescription)}" : $"获得 {(target.Name)} 的{(targetDescription)}";
-        _coreMatchLogOperations.AddLog("CardEffect", CoreNativeCardClassificationsRuntime.IsPublicTargetZone(targetCardFromZone.Zone) ? $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}。" : $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}（牌面不公开）。", source.Seat, target.Seat);
+        _coreMatchLogOperations.AddLog("CardEffect", publicTargetId is not null ? $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}。" : $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}（牌面不公开）。", source.Seat, target.Seat);
     }
 
     internal void ResolveFireAttackEffect(NullificationWindowFrame pending)
@@ -301,7 +314,10 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
         var source = _coreMatchParticipantsPlayersAccess._players[pending.SourceSeat];
         var targetSeat = CoreNativeNullificationFramesRuntime.GetNullificationTargetSeat(pending) ?? throw new InvalidOperationException("Duel must retain one target.");
         var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
-        var virtualOrigin = _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.SelectedActorDuelOrigin;
+        var nativeUse = _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId);
+        var virtualOrigin = nativeUse?.SelectedActorDuelOrigin;
+        var historicalUse = nativeUse?.HistoricalTrickResponseReturn is not null &&
+            _coreVirtualOrdinaryTrickUsesOperations.IsProgramVirtualOrdinaryTrickUse(pending.ParentFrameId);
         if (virtualOrigin is not null)
             _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(pending.ParentFrameId, use => use with { SelectedActorDuelOrigin = virtualOrigin with { AttackStarted = true } });
         var obtainOrigin = _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.DamageTargetDuelOrigin;
@@ -324,7 +340,7 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
             _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(pending.ParentFrameId, use => use with { HeJinMouzhu = heJinOrigin with { AttackStarted = true } });
         if (_coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.WuAnGuoLiyong is { } liyongOrigin)
             _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(pending.ParentFrameId, use => use with { WuAnGuoLiyong = liyongOrigin with { AttackStarted = true } });
-        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(pending.ParentFrameId, source.Seat, target.Seat, virtualOrigin is not null || obtainOrigin is not null || dualColorOrigin is not null || conditionalOrigin is not null || shiQuanOrigin is not null || _characterHeJinOlOperations.IsHeJinMouzhuDuelUse(pending.ParentFrameId) || _characterWuAnGuoOlOperations.IsWuAnGuoLiyongDuelUse(pending.ParentFrameId) || _characterFanJiangZhangDaOlOperations.IsJueshengDuelUse(pending.ParentFrameId) || _characterHaoPuOlOperations.IsZhenyingDuelUse(pending.ParentFrameId) || _coreFriendEventsOperations.IsFriendRecastDuelUse(pending.ParentFrameId) || (_characterZhugeLiangMouOperations.IsZeroEntityUse(pending.ParentFrameId) || _characterZhugeLiangMouOperations.IsMouZhijueZeroUse(pending.ParentFrameId)) ? null : _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending), playedCardKind: pending.EffectCardKind, physicalCards: _coreNativeTrickUseOperations.GetCardUsePhysicalCards(pending.ParentFrameId), damageAmount: _coreDamageTargetRegionObtainOperations.PrepareDamageTargetDuelDamage(pending.ParentFrameId, targetSeat), programSkillCardUseFrameId: virtualOrigin?.ParentProgramFrameId ?? obtainOrigin?.ParentProgramFrameId ?? dualColorOrigin?.ParentProgramFrameId ?? conditionalOrigin?.ParentProgramFrameId ?? shiQuanOrigin?.ParentProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.FriendRecastDuel?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.ZhenyingDuel?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.HeJinMouzhu?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.WuAnGuoLiyong?.ProgramFrameId ?? _characterWuJingOlOperations.WuJingHejiProgramParent(pending.ParentFrameId) ?? _characterFanJiangZhangDaOlOperations.JueshengDuelProgramParent(pending.ParentFrameId) ?? _characterXuHuangMouMobileOperations.MouXuHuangDuelProgramParent(pending.ParentFrameId) ?? _characterWenChouMouOlOperations.MouWenChouDuelProgramParent(pending.ParentFrameId));
+        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(pending.ParentFrameId, source.Seat, target.Seat, nativeUse?.NativeProgramDuel is not null || historicalUse || virtualOrigin is not null || obtainOrigin is not null || dualColorOrigin is not null || conditionalOrigin is not null || shiQuanOrigin is not null || _characterHeJinOlOperations.IsHeJinMouzhuDuelUse(pending.ParentFrameId) || _characterWuAnGuoOlOperations.IsWuAnGuoLiyongDuelUse(pending.ParentFrameId) || _characterFanJiangZhangDaOlOperations.IsJueshengDuelUse(pending.ParentFrameId) || _characterHaoPuOlOperations.IsZhenyingDuelUse(pending.ParentFrameId) || _coreFriendEventsOperations.IsFriendRecastDuelUse(pending.ParentFrameId) || (_characterZhugeLiangMouOperations.IsZeroEntityUse(pending.ParentFrameId) || _characterZhugeLiangMouOperations.IsMouZhijueZeroUse(pending.ParentFrameId)) ? null : _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending), playedCardKind: pending.EffectCardKind, physicalCards: _coreNativeTrickUseOperations.GetCardUsePhysicalCards(pending.ParentFrameId), damageAmount: _coreDamageTargetRegionObtainOperations.PrepareDamageTargetDuelDamage(pending.ParentFrameId, targetSeat), programSkillCardUseFrameId: virtualOrigin?.ParentProgramFrameId ?? obtainOrigin?.ParentProgramFrameId ?? dualColorOrigin?.ParentProgramFrameId ?? conditionalOrigin?.ParentProgramFrameId ?? shiQuanOrigin?.ParentProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.FriendRecastDuel?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.ZhenyingDuel?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.HeJinMouzhu?.ProgramFrameId ?? _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)?.WuAnGuoLiyong?.ProgramFrameId ?? _characterWuJingOlOperations.WuJingHejiProgramParent(pending.ParentFrameId) ?? _characterFanJiangZhangDaOlOperations.JueshengDuelProgramParent(pending.ParentFrameId) ?? _characterXuHuangMouMobileOperations.MouXuHuangDuelProgramParent(pending.ParentFrameId) ?? _characterWenChouMouOlOperations.MouWenChouDuelProgramParent(pending.ParentFrameId));
         _coreActiveNativeAttackQueriesOperations.ActiveCardAttack = attack;
         var duel = _kernelCoreMainOperations.CreateDuelHandle(attack);
         _coreNativeCardContinuationCursorsOperations.ActiveDuel = duel;

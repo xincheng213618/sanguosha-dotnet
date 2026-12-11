@@ -72,7 +72,7 @@ internal static class ShiGuoYuanComposition
         static bool Plain(SkillProgramTrigger t, SkillProgramEffectOp op) => t.Condition.Kind == SkillProgramTriggerConditionKind.Always && t.Effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] && e.Op == op;
         var valid = p.Id switch
         {
-            "mobile:shi-qingdao" => p.Triggers is [{ Id: "damage-use-completed", Window: SkillProgramTriggerWindow.CardUseCompleted, OwnerRelation: SkillProgramCardActionOwnerRelation.Target, Optional: true } t] && Plain(t, ops[0]),
+            "mobile:shi-qingdao" or "card:peak-doudizhu-shi-qingdao" => p.Triggers is [{ Id: "damage-use-completed", Window: SkillProgramTriggerWindow.CardUseCompleted, OwnerRelation: SkillProgramCardActionOwnerRelation.Target, Optional: true } t] && Plain(t, ops[0]),
             "mobile:shi-xiugeng" => p.Triggers.Count == 2 && p.Triggers.Any(t => t.Id == "record-hands" && t.Window == SkillProgramTriggerWindow.TurnBeforeStart && t.Optional && Plain(t, ops[1])) && p.Triggers.Any(t => t.Id == "compare-record" && t.Window == SkillProgramTriggerWindow.DrawPhaseStarting && t.Subject == SkillProgramTriggerSubject.Owner && t.TurnOwnerScope == SkillProgramTurnOwnerScope.AnyLiving && !t.Optional && Plain(t, ops[1])),
             "mobile:shi-chenshe" => p.Triggers is [{ Id: "other-dying", Window: SkillProgramTriggerWindow.DyingEntering, Optional: true } t] && Plain(t, ops[2]),
             _ => false

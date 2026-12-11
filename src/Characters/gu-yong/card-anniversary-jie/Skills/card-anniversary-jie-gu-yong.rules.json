@@ -1,0 +1,73 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-shenxing",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "discard-and-draw",
+          "minCards": 0,
+          "maxCards": 2,
+          "cardCountExpression": "previousPhaseActivationsUpToMaxCards",
+          "sourceZones": ["hand", "equipment"],
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "effects": [
+            { "op": "discardSelected", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-bingyi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "ending-reveal-and-share",
+          "window": "turnEnding",
+          "subject": "owner",
+          "optional": true,
+          "condition": { "kind": "compare", "left": { "kind": "currentHandCount" }, "operator": "greaterThanOrEqual", "right": { "kind": "integerConstant", "value": 1 } },
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "numberExpression": "allOwnedZoneCards", "zones": ["hand"], "resultBind": "shown-hand" },
+            { "op": "revealBoundCards", "target": "owner", "sourceBind": "shown-hand" },
+            {
+              "op": "selectTargets",
+              "target": "owner",
+              "targetKind": "anyLiving",
+              "minimumTargets": 0,
+              "maximumTargets": 8,
+              "numberExpression": "boundCardCount",
+              "sourceBind": "shown-hand",
+              "targetAiOrder": "stable",
+              "condition": { "kind": "boundCardsSameColor", "sourceBind": "shown-hand" }
+            },
+            {
+              "op": "draw",
+              "target": "selectedTargets",
+              "amount": 1,
+              "awaitMovementTriggers": true,
+              "condition": { "kind": "boundCardsSameColor", "sourceBind": "shown-hand" }
+            },
+            {
+              "op": "draw",
+              "target": "owner",
+              "amount": 1,
+              "awaitMovementTriggers": true,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "boundCardsSameColor", "sourceBind": "shown-hand" },
+                  { "kind": "expression", "expr": ["==", ["boundDistinctRankCount", "shown-hand"], 1] }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

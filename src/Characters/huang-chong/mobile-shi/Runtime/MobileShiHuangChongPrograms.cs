@@ -20,6 +20,7 @@ public enum ShiHcStage
 {
     CujunTarget = 0, CujunChoosers = 1, CujunSettling = 2, CujunClaimSettling = 3,
     SiliBranch = 4, SiliDrawSettling = 5, SiliBeishuiSettling = 6,
+    CujunFinishing = 7,
 }
 
 public sealed record ShiHcCujunClaimSettlement(long ClaimFrameId, int TurnNumber, IReadOnlyList<DiscardRecoveryEntity> Entries)

@@ -3,6 +3,8 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineDiscardBudgetAndFactionGiftsRuntime
 {
+    private const string DiscardBudgetDrawReason = "skill-program.discard-budget.draw";
+
     SkillProgramStepOutcome IDiscardBudgetAndFactionGiftHost.ResolveDiscardBudgetParticipants(ProgramSkillFrame f) => BeginDiscardBudget(f);
     SkillProgramStepOutcome IDiscardBudgetAndFactionGiftHost.PreventOwnPlayOutsideTargetRangeDamage(ProgramSkillFrame f) => PreventOwnPlayOutsideRange(f);
     SkillProgramStepOutcome IDiscardBudgetAndFactionGiftHost.DiscardOutsideRangeAfterInsufficientUses(ProgramSkillFrame f) => BeginOutsideRangeDiscard(f);
@@ -140,6 +142,18 @@ internal sealed partial class CoreGameEngineDiscardBudgetAndFactionGiftsRuntime
                 return false;
             }
 
+            if (d.Mode == "draw")
+            {
+                if (_programChildWindows.Begin(id, PostEventContinuation.Program))
+                    return true;
+                if (!BudgetGiftSourceValid(f))
+                {
+                    _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(f,
+                        "摸牌结算后，技能持有人或技能实例已失效。");
+                    return true;
+                }
+            }
+
             var cursor = d.Cursor;
             while (cursor < d.Selected!.Count && !_coreMatchParticipantsPlayersAccess._players[d.Selected[cursor]].IsAlive)
                 cursor++;
@@ -154,18 +168,14 @@ internal sealed partial class CoreGameEngineDiscardBudgetAndFactionGiftsRuntime
             {
                 DiscardBudgetDraft = d with
                 {
-                    Cursor = cursor + 1
+                    Cursor = d.Mode == "draw" ? cursor : cursor + 1
                 }
             };
             _coreRuntimeOperations.ReplaceRuntimeTop(f);
             if (d.Mode == "damage")
                 _coreSkillProgramsOperations.BeginProgramSkillDamage(f, seat, 1);
             else
-            {
-                _coreProgramLifecycleOperations.DrawProgramCards(f.Id, seat, 1, null, null, SkillProgramCardSetVisibility.Private, new("skill-program.discard-budget.draw"));
-                if (_coreBoundCardMovementContinuationOperations.AwaitProgramBoundCardMovements(f.Id, f.OwnerSeat) == SkillProgramStepOutcome.Continue)
-                    _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
-            }
+                _operationDraws.BeginOperationProgramDraw(f, seat, 1, new(DiscardBudgetDrawReason));
 
             return true;
         }
@@ -199,6 +209,24 @@ internal sealed partial class CoreGameEngineDiscardBudgetAndFactionGiftsRuntime
         }
 
         return false;
+    }
+
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveDiscardBudgetParticipants)]
+    internal void ReturnDiscardBudgetDraw(ProgramSkillFrame supplied, NativeDrawOutcome outcome)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
+        if (frame.DiscardBudgetDraft is not { Committed: true, Mode: "draw", Selected: { } recipients } draft ||
+            (uint)draft.Cursor >= (uint)recipients.Count || outcome.RecipientSeat != recipients[draft.Cursor] ||
+            outcome.RequestedCount != 1 ||
+            NativeDrawProducerRuntime.CompletedOperationDraw(frame, frame.InstructionIndex,
+                SkillProgramEffectOp.ResolveDiscardBudgetParticipants, new(DiscardBudgetDrawReason)) != outcome)
+            throw new InvalidOperationException("The discard-budget draw lost its original recipient or request.");
+
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { DiscardBudgetDraft = draft with { Cursor = draft.Cursor + 1 } });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+            new ProgramDrawCompletedEvent(frame.Id, frame.InstructionIndex, outcome.RecipientSeat,
+                outcome.RequestedCount, outcome.ActualDrawIds.Count));
+        _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
     }
 
     internal SkillProgramStepOutcome PreventOwnPlayOutsideRange(ProgramSkillFrame f)

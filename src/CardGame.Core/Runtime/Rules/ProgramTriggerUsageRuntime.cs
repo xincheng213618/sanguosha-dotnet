@@ -86,7 +86,9 @@ internal static class ProgramTriggerUsageRules
         if (trigger.UsageScope == SkillUsageScope.Event) return candidate.BindingId;
         if (trigger.NamedUsageGroup is { } named) return $"named-group:{named}";
         if (trigger.DynamicUsageLimit is not null) return $"named-binding:{candidate.BindingId}";
-        var binding = trigger.ChoiceGroup is { } group ? $"choice-group:{group}" : candidate.BindingId;
+        // An after-damage group shares a decision, while each branch owns its turn limit.
+        var binding = trigger.Window != SkillProgramTriggerWindow.AfterDamageApplied &&
+            trigger.ChoiceGroup is { } group ? $"choice-group:{group}" : candidate.BindingId;
         return $"{binding}@{candidate.SkillInstanceId}";
     }
 

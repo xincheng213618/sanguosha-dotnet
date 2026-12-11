@@ -1,0 +1,49 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-paiyi",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "draw-authority",
+          "minCards": 1,
+          "maxCards": 1,
+          "sourceZones": ["authority"],
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "discardSelected", "target": "owner", "amount": 1 },
+            { "op": "captureNumber", "target": "owner", "resultBind": "remaining-authority",
+              "valueExpr": ["max", 1, ["ownerPersistentZoneCount", "authority"]] },
+            { "op": "selectTarget", "target": "owner", "targetKind": "anyLiving" },
+            { "op": "draw", "target": "selectedTarget", "amountExpr": ["number", "remaining-authority"],
+              "awaitMovementTriggers": true }
+          ]
+        },
+        {
+          "id": "damage-authority",
+          "minCards": 1,
+          "maxCards": 1,
+          "sourceZones": ["authority"],
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "discardSelected", "target": "owner", "amount": 1 },
+            { "op": "captureNumber", "target": "owner", "resultBind": "remaining-authority",
+              "valueExpr": ["max", 1, ["ownerPersistentZoneCount", "authority"]] },
+            { "op": "selectTargets", "target": "owner", "targetKind": "anyLiving",
+              "minimumTargets": 0, "maximumTargets": 8, "maximumTargetsExpr": ["number", "remaining-authority"],
+              "targetAiOrder": "hostileThenHandCount" },
+            { "op": "damageParticipants", "target": "selectedTargets", "amount": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}

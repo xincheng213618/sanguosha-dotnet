@@ -86,6 +86,7 @@ public sealed record ProgramOutsidePhaseDrawDiscardReceipt
     { get => _materials; init => _materials = Array.AsReadOnly(value.ToArray()); }
     public int? ParticipantSeat { get; init; }
     public OutsidePhaseDiscardMaterial? PaidMaterial { get; init; }
+    internal CardMovementRecord? PaidDiscardMovement { get; init; }
     public bool MovementIssued { get; init; }
     public int ActualCount { get; init; }
     public long SequenceBefore { get; init; }
@@ -131,7 +132,8 @@ internal sealed class DrawAfterActualOutsideDrawDescriptor : OutsidePhaseDrawDis
  public override SkillProgramEffectOp Op => SkillProgramEffectOp.DrawAfterActualOutsideDraw; }
 internal sealed class DiscardAfterActualOutsideDiscardDescriptor : OutsidePhaseDrawDiscardDescriptor
 {
-    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase);
+    public override ProgramFactRequirements FactRequirements => new(
+        Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase | ProgramTrackedFact.NativeProgramDiscardSource);
  public override SkillProgramEffectOp Op => SkillProgramEffectOp.DiscardAfterActualOutsideDiscard; }
 public abstract class OutsidePhaseDrawDiscardHandler(SkillProgramEffectOp op) : ISkillProgramEffectHandler
 {

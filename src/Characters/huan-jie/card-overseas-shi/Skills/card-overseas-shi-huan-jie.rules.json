@@ -1,0 +1,17 @@
+{
+  "skills": [
+    {
+      "id": "card:overseas-shi-gongmou",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "preparation-exchange",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": true,
+          "effects": [{ "op": "resolveMobileShiHuanJieGongmou", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

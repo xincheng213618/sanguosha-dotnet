@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sun-jun",
+  "skills": [
+    {
+      "registrationOrder": 922900,
+      "programBundle": "card-overseas-shi-sun-jun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-xiongtu",
+        "name": "凶图",
+        "description": "出牌阶段限一次。你可以展示另一名角色的一张手牌，然后选择弃置该牌，或弃置X张牌并对该角色造成1点伤害。X为本回合尚未进入弃牌堆的花色数。结算后，本回合下次你通过其他途径造成伤害时，你摸两张牌，且本阶段此技能的使用上限改为两次。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 922901,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:overseas-shi-xianshuai",
+        "name": "先率",
+        "description": "锁定技。你在自己的回合首次使用某种花色的手牌时，此次使用无次数限制，且不计入使用次数。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922902,
+      "pools": { "current": 922902 },
+      "definition": {
+        "id": "card:overseas-shi-sun-jun",
+        "name": "势孙峻·海外服",
+        "portraitKey": "mobile-shi-sun-jun",
+        "skillId": "card:overseas-shi-xiongtu",
+        "additionalSkillIds": ["card:overseas-shi-xianshuai"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:sun-jun",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

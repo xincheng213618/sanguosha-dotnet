@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "clan:xun-chen-sankuang": { "name": "三恇", "description": "从伤势、手牌和场牌判断交取张数，并以本次牌的实体作为回礼。" },
+    "clan:xun-chen-beishi": { "name": "卑势", "description": "首位三恇对象失去最后手牌后，你回复一点体力。" },
+    "clan:xun-chen-daojie": { "name": "蹈节", "description": "每回合首张非伤害锦囊结算后，若原牌可以收回，以体力或锁定技为代价将其交给同族。" }
+  }
+}

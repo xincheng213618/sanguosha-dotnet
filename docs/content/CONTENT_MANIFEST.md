@@ -43,6 +43,8 @@
 
 旧网页、API 抓取和批次快照可按原路径在 [Git 历史快照](https://github.com/xincheng213618/sanguosha-dotnet/tree/77ab25557053b2e6c1033af6c6f392484c5b71dd/docs/content/sources) 中查阅。源码注释或来源记录里的旧路径可用 `git show 77ab25557:<原路径>` 读取。
 
+已去重武将的旧版来源，以及山河图普通遭遇和战法的分批核对稿，见[文档裁减前的来源目录](https://github.com/xincheng213618/sanguosha-dotnet/tree/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources)。可按原路径读取 `git show 5c6e6c8fe:docs/content/sources/<文件名>`。
+
 程序直接嵌入单骑目录 `wushuang-reference.json` 和 WPF 的桌面背景、牌图、武将图及音频目录。确认其他 JSON 的用途时，沿项目文件和素材工具的引用定位。图鉴、资源键与目录表共同决定实际显示，素材是否已绑定需核对对应的资源键。
 
 [参考数据](BWIKI_REFERENCE_DATA.md)用于发现与版本对照。[来源核对规范](BWIKI_CONTENT_BACKLOG.md)说明证据等级。[牌图](card-artwork.md)、[音频](game-audio-sync.md)和[动态皮肤](DYNAMIC_SKIN_RESEARCH.md)分别维护资源范围。

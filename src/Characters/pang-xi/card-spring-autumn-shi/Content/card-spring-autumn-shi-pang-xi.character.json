@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:pang-xi",
+  "skills": [
+    {
+      "registrationOrder": 924130,
+      "programBundle": "card-spring-autumn-shi-pang-xi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:spring-autumn-shi-kuangxiang",
+        "name": "匡襄",
+        "description": "出牌阶段限一次，你可以与一名手牌数不多于你的其他角色交换手牌。交换完成后，直到你的下个出牌阶段开始，你或该角色失去最后的手牌时，你可以对自己执行一次【蓄业】的效果，不占用其每回合次数。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924131,
+      "pools": { "current": 924131 },
+      "definition": {
+        "id": "card:spring-autumn-shi-pang-xi",
+        "name": "势庞羲·春秋演墨",
+        "portraitKey": "mobile-shi-pang-xi",
+        "skillId": "mobile:shi-xuye",
+        "additionalSkillIds": ["card:spring-autumn-shi-kuangxiang"],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:pang-xi",
+        "variantId": "card-spring-autumn-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -26,8 +26,22 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardRuntime
     {
         if (batch.TurnNumber < 1 || batch.DiscardRecoveryPhase?.Kind == ActualDiscardRecoveryPhaseKind.Discard || batch.DiscardRecoveryPhase is { } phase && (!_coreActualDiscardRecoveryPhasesOperations.IsRecordedActualDiscardRecoveryPhase(phase) || phase.TurnNumber != batch.TurnNumber))
             return[];
-        return batch.Movements.Select((m, i) => (m, i)).Where(x => x.m.To == CardLocation.DiscardPile && _coreProgramDiscardOriginsOperations.GetProgramDiscardSource(x.m)is { OwnerSeat: { } owner, Zone: CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment } && owner == candidate.OwnerSeat && _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(x.m)).Select(x => x.i).ToArray();
+        return batch.Movements.Select((move, index) => (Move: move, Index: index))
+            .Where(entry => OutsideDiscardSource(entry.Move) is
+                { OwnerSeat: { } owner, Zone: CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment } &&
+                owner == candidate.OwnerSeat && _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(entry.Move))
+            .Select(entry => entry.Index).ToArray();
     }
+
+    private CardLocation? OutsideDiscardSource(CardMovementRecord movement) =>
+        movement.To == CardLocation.DiscardPile && movement.From != movement.To
+            ? movement.NativeDiscard?.From ?? _coreProgramDiscardOriginsOperations.GetProgramDiscardSource(movement)
+            : null;
+
+    internal DiscardRecoveryEntity[] OutsideDiscardEntries(CardMovementBatchContext batch, IReadOnlyList<int> indexes) =>
+        indexes.Select(index => batch.Movements[index])
+            .Select(move => new DiscardRecoveryEntity(move.CardId, move.Sequence, OutsideDiscardSource(move)!.Value))
+            .ToArray();
 
     internal ProgramSkillWindowContext CreateOutsideDiscardContext(CardsMovedTriggerWindowFrame frame, ProgramTriggerCandidate candidate)
     {
@@ -102,7 +116,7 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardRuntime
             OriginalMovementIndex = indexes[0],
             OriginalPhase = draw ? parent.Batch.NativeDrawInvocation!.Phase : parent.Batch.DiscardRecoveryPhase,
             OriginalDraw = draw ? parent.Batch.NativeDrawInvocation : null,
-            OriginalDiscards = draw ? [] : indexes.Select(i => new DiscardRecoveryEntity(parent.Batch.Movements[i].CardId, parent.Batch.Movements[i].Sequence, _coreProgramDiscardOriginsOperations.GetProgramDiscardSource(parent.Batch.Movements[i])!.Value)).ToArray(),
+            OriginalDiscards = draw ? [] : OutsideDiscardEntries(parent.Batch, indexes),
             Stage = OutsidePhaseDrawDiscardStage.Choosing,
             EligibleTargets = draw ? _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).Select(p => p.Seat).ToArray() : [],
             EligibleMaterials = draw ? [] : OutsidePhaseDiscardMaterials(f.OwnerSeat)
@@ -192,14 +206,23 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardRuntime
         else
         {
             var paid = material!;
-            _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, [paid.CardId], new(OutsidePhaseMovementReason(f, false)), (batch, records) =>
+            var reason = new CardMoveReason(OutsidePhaseMovementReason(f, false));
+            _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, [paid.CardId], reason, (batch, records) =>
             {
-                foreach (var movement in records)
-                    _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id);
-                if (records is not [var move] || move.CardId != paid.CardId || move.CardKind != paid.PrintedKind || move.From != paid.From || move.To != _coreEphemeralCardMaterialsOperations.NormalizeEphemeralCardDestination(_coreAdvancedLifecycleOperations.GetAdvancedCard(paid.CardId), paid.From, (paid.IsGeneralWeapon && paid.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile)))
+                if (records is not [var move] || !MatchesOutsideDiscardPayment(move, paid, reason, batch, before))
                     throw new InvalidOperationException("Outside-phase discard did not pay its single real frozen foreign card.");
+                _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(move, f.OwnerSeat, f.Id);
                 var current = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-                _coreRuntimeOperations.ReplaceRuntimeTop(current with { OutsidePhaseDrawDiscard = current.OutsidePhaseDrawDiscard!with { ActualCount = 1, SequenceAfter = move.Sequence, BatchId = batch } });
+                _coreRuntimeOperations.ReplaceRuntimeTop(current with
+                {
+                    OutsidePhaseDrawDiscard = current.OutsidePhaseDrawDiscard! with
+                    {
+                        ActualCount = 1,
+                        SequenceAfter = move.Sequence,
+                        BatchId = batch,
+                        PaidDiscardMovement = move
+                    }
+                });
                 RecordOutsidePhaseIssued(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
             });
         }
@@ -212,6 +235,12 @@ internal sealed partial class CoreGameEngineOutsidePhaseDrawDiscardRuntime
         var r = f.OutsidePhaseDrawDiscard!;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new OutsidePhaseDrawDiscardMovementIssuedEvent(f.Id, r.Op, r.ParticipantSeat!.Value, r.ActualCount, r.SequenceBefore, r.SequenceAfter, r.BatchId, r.PaidMaterial));
     }
+
+    internal static bool MatchesOutsideDiscardPayment(CardMovementRecord move, OutsidePhaseDiscardMaterial material,
+        CardMoveReason reason, long batchId, long sequenceBefore) =>
+        batchId > 0 && move.BatchId == batchId && move.Sequence > sequenceBefore &&
+        move.CardId == material.CardId && move.CardKind == material.PrintedKind &&
+        move.From == material.From && move.To != move.From && move.Reason == reason;
 
     [ProgramContinuation(ProgramContinuationKind.Resume, 100)]
     internal bool ResumeOutsidePhaseDrawDiscard(long frameId)

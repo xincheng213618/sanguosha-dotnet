@@ -1,0 +1,62 @@
+{
+  "skills": [
+    {
+      "id": "mou-ol:zhijian-advice",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "give-advice",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "drawForAdvisedGift", "target": "owner" },
+            { "op": "selectOwnedCards", "target": "owner", "amount": 1, "zones": ["hand", "equipment"], "resultBind": "gift" },
+            { "op": "markAdvisedGift", "target": "owner", "sourceBind": "gift" }
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "renew-advice",
+          "window": "cardUseCompleted",
+          "ownerRelation": "observer",
+          "includeResponseUses": true,
+          "optional": true,
+          "effects": [
+            { "op": "bindAdviceRenewal", "target": "owner" },
+            { "op": "drawForAdvisedGift", "target": "owner" },
+            { "op": "selectOwnedCards", "target": "owner", "amount": 1, "zones": ["hand", "equipment"], "resultBind": "gift" },
+            { "op": "markAdvisedGift", "target": "owner", "sourceBind": "gift" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mou-ol:xiaojie-resolve",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "waive-response",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "target",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash"],
+          "optional": true,
+          "effects": [{ "op": "suppressOwnIncomingResponse", "target": "owner" }]
+        },
+        {
+          "id": "resolve-waived-use",
+          "window": "cardUseCompleted",
+          "ownerRelation": "target",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash"],
+          "optional": false,
+          "effects": [{ "op": "offerLastTrickOrDraw", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

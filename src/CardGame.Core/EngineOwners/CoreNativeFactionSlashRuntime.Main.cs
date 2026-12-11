@@ -637,13 +637,20 @@ internal sealed partial class CoreNativeFactionSlashRuntime
     internal bool CanConvertFactionSlashToFire(NativeOwners.FactionCardRequestHandle pending, CharacterState provider, IReadOnlyList<Card> physicalCards, CardKind baseEffectiveKind)
     {
         var owner = _coreMatchParticipantsPlayersAccess._players[pending.OwnerSeat];
-        return !((!pending.IsProgramSkillUse && !pending.IsBorrowedSwordUse) || baseEffectiveKind != CardKind.Slash || (physicalCards.Count == 1 && physicalCards[0].Kind != CardKind.Slash && !_characterGuanYuWumiaoOperations.IsWuyouIdentityKind(provider, physicalCards[0], CardKind.Slash) && !_coreOwnPublicPileConversionsOperations.IsOwnPublicPileSlashMaterial(provider, physicalCards[0])) || !_coreNativeTargetLegalityOperations.HasZhuqueFan(owner));
+        return (pending.IsProgramSkillUse || pending.IsBorrowedSwordUse) && baseEffectiveKind == CardKind.Slash &&
+            _coreNativeTargetLegalityOperations.HasZhuqueFan(owner) &&
+            (physicalCards.Count != 1 || physicalCards[0].Kind == CardKind.Slash ||
+             _characterGuanYuWumiaoOperations.IsWuyouIdentityKind(provider, physicalCards[0], CardKind.Slash) ||
+             _coreOwnPublicPileConversionsOperations.IsOwnPublicPileSlashMaterial(provider, physicalCards[0])) &&
+            physicalCards.All(card => _coreCardConversionsOperations.AllowsMandatoryHandActionKind(provider, card, CardKind.FireSlash));
     }
 
     internal IReadOnlyList<CardKind> GetPermittedFactionSlashUseKinds(NativeOwners.FactionCardRequestHandle request,
         CharacterState provider, CardKind baseKind, IReadOnlyList<Card> materials,
         CardConversionSource? source = null, IReadOnlyList<CardConversionSource>? additionalConversions = null)
     {
+        if (materials.Any(card => !_coreCardConversionsOperations.AllowsMandatoryHandActionKind(provider, card, baseKind)))
+            return [];
         if (!CoreGameEngineCardConversionsRuntime.IsFactionSlashUse(request))
             return [baseKind];
         var actor = _coreMatchParticipantsPlayersAccess._players[request.OwnerSeat];
@@ -715,14 +722,13 @@ internal sealed partial class CoreNativeFactionSlashRuntime
             throw new InvalidOperationException("The FactionSlash Zhuque Fan choice is not current.");
         }
 
-        var owner = _coreMatchParticipantsPlayersAccess._players[pending.OwnerSeat];
-        if (convertToFireSlash && !_coreNativeTargetLegalityOperations.HasZhuqueFan(owner))
+        var provider = _coreMatchParticipantsPlayersAccess._players[providerSeat];
+        var physicalCards = pending.ZhuqueFanPhysicalCards;
+        if (convertToFireSlash && !CanConvertFactionSlashToFire(pending, provider, physicalCards, CardKind.Slash))
         {
             throw new InvalidOperationException("Zhuque Fan is no longer available for this conversion.");
         }
 
-        var provider = _coreMatchParticipantsPlayersAccess._players[providerSeat];
-        var physicalCards = pending.ZhuqueFanPhysicalCards;
         pending.AwaitingZhuqueFanChoice = false;
         pending.ZhuqueFanProviderSeat = null;
         pending.ZhuqueFanPhysicalCards = [];

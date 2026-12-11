@@ -164,6 +164,30 @@ internal static class ProgramInvocations
     internal static ProgramInvocationAuthorization? Find(ResolutionFrame? parent,
         ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, long? programFrameId = null)
     {
+        if (parent is HpChangedTriggerWindowFrame health)
+        {
+            if (context.Window != SkillProgramTriggerWindow.AfterHpRecovered || health.Id != context.ParentFrameId ||
+                health.Change is not { Kind: HpChangeKind.Recovery, Amount: > 0, IssuedTurnTargetRecoveryCandidates: { } issued } ||
+                health.Change != context.HpChange || context.TargetSeat != health.Change.TargetSeat ||
+                context.SourceSeat != health.Change.SourceSeat || context.Amount != health.Change.Amount ||
+                context.OwnerSeat != candidate.OwnerSeat || context.OccurrenceIndex != candidate.OccurrenceIndex ||
+                health.CandidateIndex < 0 || health.CandidateIndex >= health.Candidates.Count ||
+                health.CandidateIndex >= health.Contexts.Count || health.Candidates[health.CandidateIndex] != candidate ||
+                health.Contexts[health.CandidateIndex] != context || !issued.Contains(candidate))
+                return null;
+            return new(health.Id, health.Change.ParentFrameId ?? 0, context.Window, candidate);
+        }
+        if (parent is ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.ActualPhaseEnded } actual)
+        {
+            if (actual.Id != context.ParentFrameId || context.Window != actual.Window ||
+                actual.CandidateIndex != 0 || actual.Candidates is not [var current] || current != candidate ||
+                actual.ActualPhaseEnd is not { } due || context.ActualPhaseEnd != due ||
+                candidate.OwnerSeat != context.OwnerSeat || candidate.OccurrenceIndex != context.OccurrenceIndex)
+                return null;
+            return actual.InvocationAuthorizations?.SingleOrDefault(authorization => authorization.ProgramFrameId == 0 &&
+                authorization.WindowId == actual.Id && authorization.NativeFrameId == due.BoundaryFrameId &&
+                authorization.Window == actual.Window && authorization.Candidate == candidate);
+        }
         if (parent is ProgramCardTriggerWindowFrame card)
             return programFrameId is > 0 && card.Activated && MatchesCardAction(card, candidate, context)
                 ? card.InvocationAuthorizations?.SingleOrDefault(authorization => authorization.ProgramFrameId == programFrameId &&

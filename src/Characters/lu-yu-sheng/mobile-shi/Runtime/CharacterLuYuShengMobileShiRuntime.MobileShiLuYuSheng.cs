@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLuYuShengMobileShiRuntime
 {
-    internal const string ShiLysRunweiSkill = "mobile:shi-runwei", ShiLysShuanghuaiSkill = "mobile:shi-shuanghuai";
+    internal const string ShiLysRunweiSkill = MobileShiLuYuShengComposition.RunweiSkill;
     internal static CardConversionSource ShiLysSource(ProgramSkillFrame frame) => new(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId);
     internal GameEngine.MobileShiLuYuShengTrack MobileShiLuYuShengTrackAt(int seat)
     {
@@ -40,9 +40,22 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
             return true;
         }
 
-        if (candidate.SkillId != ShiLysShuanghuaiSkill || trigger.Id != MobileShiLuYuShengComposition.ShuanghuaiGuardTrigger || context is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } victimSeat })
+        if (!MobileShiLuYuShengComposition.IsShuanghuai(candidate.SkillId))
             return true;
-        return victimSeat != candidate.OwnerSeat && _coreMatchParticipantsPlayersAccess._players[victimSeat].IsAlive && _coreNativeRuleQueriesOperations.GetCombatDistance(candidate.OwnerSeat, victimSeat) == 1;
+        return trigger.Id == MobileShiLuYuShengComposition.ShuanghuaiGuardTrigger &&
+            context is { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } victimSeat } &&
+            CanGuardShiLysVictim(candidate.SkillId, candidate.OwnerSeat, victimSeat);
+    }
+
+    private bool CanGuardShiLysVictim(string skillId, int ownerSeat, int victimSeat)
+    {
+        if (!_coreMatchParticipantsPlayersAccess._players[victimSeat].IsAlive)
+            return false;
+        var allowSelf = skillId == MobileShiLuYuShengComposition.OverseasShuanghuaiSkill;
+        if (victimSeat == ownerSeat)
+            return allowSelf;
+        var distance = _coreNativeRuleQueriesOperations.GetCombatDistance(ownerSeat, victimSeat);
+        return allowSelf ? distance <= 1 : distance == 1;
     }
 
     internal int[] MobileShiRunweiRecipientSeats(ProgramSkillFrame f)
@@ -355,10 +368,10 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         if (f.MobileShiLuYuSheng is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != f.Id)
             throw new InvalidOperationException("Shuanghuai requires its original unpaid instruction.");
-        if (f.SkillId != ShiLysShuanghuaiSkill || f.TriggerId != MobileShiLuYuShengComposition.ShuanghuaiGuardTrigger || f.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } victim })
+        if (!MobileShiLuYuShengComposition.IsShuanghuai(f.SkillId) || f.TriggerId != MobileShiLuYuShengComposition.ShuanghuaiGuardTrigger || f.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } victim })
             throw new InvalidOperationException("Shuanghuai requires its exact before-damage window.");
         var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
-        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(f))
+        if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(f) || !CanGuardShiLysVictim(f.SkillId, f.OwnerSeat, victim))
             return SkillProgramStepOutcome.Continue;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = new("shuanghuai", _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, TargetSeat: victim) { Source = ShiLysSource(f), GameplayHash = f.GameplayHash } });
         ContinueMobileShiShuanghuai(f.Id);
@@ -415,11 +428,16 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     internal void BindShiLysShuanghuaiOption(ProgramSkillFrame f, string option)
     {
         var r = f.MobileShiLuYuSheng!;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = r with { Stage = 9, CardId = option == "peach" ? -1 : 0, SameAsLast = SameShiLysShuanghuaiTarget(f) }, ChoiceBindings = Array.AsReadOnly(f.ChoiceBindings.Append(new ProgramChoiceResultBinding("shuanghuai-option", option, f.OwnerSeat)).ToArray()) });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiShuanghuaiGuardIssuedEvent(f.Id, ShiLysSource(f), f.GameplayHash, _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, r.TargetSeat, option, SameShiLysShuanghuaiTarget(f)));
+        var sameAsLast = LastShiLysShuanghuaiGuard(f.SkillId, f.OwnerSeat, f.Id)?.VictimSeat == r.TargetSeat;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = r with { Stage = 9, CardId = option == "peach" ? -1 : 0, SameAsLast = sameAsLast }, ChoiceBindings = Array.AsReadOnly(f.ChoiceBindings.Append(new ProgramChoiceResultBinding("shuanghuai-option", option, f.OwnerSeat)).ToArray()) });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiShuanghuaiGuardIssuedEvent(f.Id, ShiLysSource(f), f.GameplayHash, _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, r.TargetSeat, option, sameAsLast));
     }
 
-    internal bool SameShiLysShuanghuaiTarget(ProgramSkillFrame f) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiShuanghuaiGuardIssuedEvent>().LastOrDefault(e => e.Source.OwnerSeat == f.OwnerSeat && e.FrameId != f.Id)?.VictimSeat == f.MobileShiLuYuSheng!.TargetSeat;
+    private MobileShiShuanghuaiGuardIssuedEvent? LastShiLysShuanghuaiGuard(string skillId, int ownerSeat, long? beforeFrameId = null) =>
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiShuanghuaiGuardIssuedEvent>()
+            .LastOrDefault(e => e.Source.SkillId == skillId && e.Source.OwnerSeat == ownerSeat &&
+                (beforeFrameId is null || e.FrameId < beforeFrameId.Value));
+
     internal void ContinueMobileShiShuanghuai(long id)
     {
         if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { MobileShiLuYuSheng: { Operation: "shuanghuai" } r } f || f.Id != id)
@@ -591,7 +609,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     internal PromptChoice ChooseShiLysShuanghuai(PendingDecision prompt) => prompt.Choices[0];
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiLuYuShengPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId is not (ShiLysRunweiSkill or ShiLysShuanghuaiSkill))
+        if (skillId != ShiLysRunweiSkill && !MobileShiLuYuShengComposition.IsShuanghuai(skillId))
             return[];
         var result = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
@@ -606,7 +624,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
             }
             else
             {
-                var last = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiShuanghuaiGuardIssuedEvent>().LastOrDefault(e => e.Source.OwnerSeat == owner.Seat);
+                var last = LastShiLysShuanghuaiGuard(skillId, owner.Seat);
                 result.Add(new(instance.SkillInstanceId, "shuanghuai-last-target", ProgramPublicRuleStateKind.GameActivationProgress, (last?.VictimSeat ?? -1) + 1));
                 result.Add(new(instance.SkillInstanceId, "shuanghuai-turn-used", ProgramPublicRuleStateKind.GameActivationProgress, _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, skillId, MobileShiLuYuShengComposition.ShuanghuaiGuardTrigger + "@" + instance.SkillInstanceId, SkillUsageScope.Turn)));
             }

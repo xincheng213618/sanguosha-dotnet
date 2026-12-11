@@ -1,0 +1,37 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-wurong",
+      "revision": 1,
+      "activations": [{
+        "id": "paired-hand-reveal", "minCards": 1, "maxCards": 1, "sourceZones": ["hand"],
+        "minTargets": 1, "maxTargets": 1, "targetKind": "otherLivingWithHand", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "revealSelectedHandAgainstTarget", "target": "owner", "resultBind": "shown-match" },
+          { "op": "damage", "target": "selectedTarget", "amount": 1,
+            "condition": { "kind": "choiceIs", "sourceBind": "shown-match", "optionId": "damage" } },
+          { "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" },
+            "cardOwnerRef": { "kind": "selectedTarget" }, "zones": ["hand", "equipment", "judgment"],
+            "count": 1, "destination": "ownerHand", "skipIfNoCards": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "shown-match", "optionId": "obtain" } }
+        ]
+      }]
+    },
+    {
+      "id": "card:anniversary-jie-shizhi",
+      "revision": 1,
+      "cardIdentities": [{
+        "id": "one-hp-dodge-as-slash", "zones": ["hand"], "inputKinds": ["dodge"], "inputSuits": [],
+        "outputKind": "slash", "appliesToJudgmentResult": true,
+        "condition": { "kind": "all", "children": [{ "kind": "hpAtLeast", "value": 1 },
+          { "kind": "not", "children": [{ "kind": "hpAtLeast", "value": 2 }] }] }
+      }],
+      "triggers": [{
+        "id": "physical-dodge-slash-damage", "window": "afterDamageApplied", "subject": "damageSource",
+        "damageCardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+        "damageSinglePhysicalCardKind": "dodge", "damageOccurrence": "perDamage",
+        "optional": false, "effects": [{ "op": "recover", "target": "owner", "amount": 1 }]
+      }]
+    }
+  ]
+}

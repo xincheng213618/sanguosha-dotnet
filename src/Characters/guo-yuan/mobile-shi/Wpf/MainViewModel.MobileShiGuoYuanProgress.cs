@@ -4,7 +4,7 @@ public sealed partial class MainViewModel
 {
     private HumanSkillViewModel ApplyMobileShiGuoYuanProgress(HumanSkillViewModel skill)
     {
-        if (skill.ContentId is not ("mobile:shi-qingdao" or "mobile:shi-xiugeng" or "mobile:shi-chenshe") ||
+        if (skill.ContentId is not ("mobile:shi-qingdao" or "card:peak-doudizhu-shi-qingdao" or "mobile:shi-xiugeng" or "mobile:shi-chenshe") ||
             _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?.SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var states = runtime.PublicRuleStates ?? [];
         if (skill.ContentId == "mobile:shi-xiugeng")
@@ -17,6 +17,8 @@ public sealed partial class MainViewModel
         }
         return skill with { ProgressText = skill.ContentId == "mobile:shi-chenshe" ? "待救援" : "待结算", StateText = skill.ContentId == "mobile:shi-chenshe"
             ? "其他角色濒死时，依次弃置本人、濒死角色、伤害来源各1张区域牌。三项都实际弃牌且花色相同，令其回复至体力上限，然后失去陈赦。缺少参与者或牌时，仍继续其余步骤。"
-            : "其他人对你使用的伤害类牌完整结算后：受过此牌伤害可获得闪或弃置一名角色1牌；未受伤害可获得杀或无距离使用1张手牌。" };
+            : skill.ContentId == "card:peak-doudizhu-shi-qingdao"
+                ? "取牌选项只查看弃牌堆。没有所需的【闪】或【杀】时，摸一张牌。"
+                : "其他人对你使用的伤害类牌完整结算后：受过此牌伤害可获得闪或弃置一名角色1牌；未受伤害可获得杀或无距离使用1张手牌。" };
     }
 }

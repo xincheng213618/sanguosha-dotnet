@@ -42,7 +42,8 @@ internal static class ProgramRandomCardAcquisitionChecks
         var ports = new AcquisitionPorts(zones, players, frames, random);
         var runtime = new ProgramRandomCardAcquisitionRuntime(frames, zones, participants,
             capabilities.Get<IProgramContentQueries>(), capabilities.Get<IProgramBoundInstructionFacts>(),
-            capabilities.Get<IProgramBoundCardMovementOperations>(), ports, ports, ports, random);
+            capabilities.Get<IProgramBoundCardMovementOperations>(), ports, ports, ports, random,
+            capabilities.Get<IOwnedCardAcquisitions>());
         Require(random.State == 1 && ReferenceEquals(participants.At(3), players[3]),
             "The isolated shared operation starts with the known generator state and the original participant objects.");
         var originalTop = frames.Top;

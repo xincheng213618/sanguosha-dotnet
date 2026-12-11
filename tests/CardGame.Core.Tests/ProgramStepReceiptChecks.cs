@@ -16,6 +16,10 @@ internal static partial class ProgramStepReceiptChecks
         AcceptedMovementContinuesOnlyItsOriginalOrdinaryProgramCold();
         ExactForeignTransferSelectsBeforeOneRequestAndFallsBackAtomicallyCold();
         NativeGiveFeedsTuichengAndJiyuanFromOneOriginalBatchCold();
+        ZhijianRejectsAbolishedWeaponSlotAndPlacesArmorCold();
+        QiaobianMovesOnlyIntoAvailableSlotsCold();
+        MouQiaobianMovesOnlyIntoAvailableSlotsCold();
+        ShuziMovesOnlyIntoAvailableSlotsCold();
         foreach (var scenario in new[] { "anxu", "anxu-before-payment-loss", "anxu-source-loss", "anxu-owner-death", "anxu-moved-away", "zhijian", "zhijian-source-loss", "zhijian-owner-death" })
         {
             var skill = scenario.StartsWith("anxu", StringComparison.Ordinal) ? Anxu : Zhijian;
@@ -183,15 +187,32 @@ internal static partial class ProgramStepReceiptChecks
     }
     private static void Need(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private static GameEngine Cold(GameEngine game, ContentRegistry registry) => GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
-    private static string Hero(string skill) => skill == Anxu ? "mobile:bu-lian-shi" : "boundary:zhang-zhao-zhang-hong-mobile";
+    private static string Hero(string skill) => skill switch
+    {
+        Anxu => "mobile:bu-lian-shi",
+        ClassicZhijian => "classic:zhang-zhao-zhang-hong",
+        ClassicQiaobian => "classic:zhang-he",
+        MouQiaobian => "mou:zhang-he-mobile",
+        OlShuzi => "ol:han-fu",
+        _ => "boundary:zhang-zhao-zhang-hong-mobile"
+    };
 
     private static (GameEngine Game, ContentRegistry Registry) Start(string skill, string scenario)
     {
         var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(skill, scenario));
-        var setup = new ShanheBattleSetup(7, 1, "delivered-step", Hero(skill), 3, 0, 0, 0, 0, skill == Zhijian ? [Watch] : [],
-            skill == Zhijian ? [new(CardKind.Crossbow, Suit.Club, 7)] : [], [],
+        IReadOnlyList<string> extraSkills = scenario == AbolishedZhijianSlot
+            ? skill == Zhijian ? [Watch, SlotGujing] : [SlotGujing]
+            : skill == Zhijian ? [Watch] : [];
+        IReadOnlyList<ShanheStartingCard> startingCards = scenario == AbolishedZhijianSlot
+            ? [new(CardKind.Crossbow, Suit.Club, 3), new(CardKind.Crossbow, Suit.Club, 5), new(CardKind.BaguaFormation, Suit.Spade, 2)]
+            : skill == Zhijian || scenario == SecondZhijianWeaponSlot ? [new(CardKind.Crossbow, Suit.Club, 7)] : [];
+        var ally = new ShanheCombatantDefinition(Ally, Hp: 8) { StartingHand = [] };
+        if (scenario == SecondZhijianWeaponSlot)
+            ally = ally with { StartingEquipment = [new(CardKind.Crossbow, Suit.Spade, 6)] };
+        var setup = new ShanheBattleSetup(7, 1, "delivered-step", Hero(skill), 3, 0, 0, 0, 0, extraSkills, startingCards, [],
             [new(Donor, Hp: 8) { StartingHand = [new(CardKind.Dodge, Suit.Spade, 7), new(CardKind.Dodge, Suit.Heart, 8)] }, new(Other, Hp: 8) { StartingHand = [] }],
-            [new(Ally, Hp: 8) { StartingHand = [] }], new string('e', 64));
+            [ally], new string('e', 64))
+        { ExtraSkillSlots = scenario == AbolishedZhijianSlot ? extraSkills.Count : 0 };
         var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0,
             HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId,
             ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false,
@@ -205,7 +226,12 @@ internal static partial class ProgramStepReceiptChecks
         public PackageManifest Manifest { get; } = new("fixture-delivered-step", new(1, 0, 0));
         public void Register(IContentRegistryBuilder builder)
         {
-            CharacterFixtureContent.Register(builder, skill == Anxu ? [Hero(skill), "classic:bu-lian-shi"] : [Hero(skill)]);
+            var secondWeapon = scenario is SecondZhijianWeaponSlot or SecondQiaobianWeaponSlot or SecondShuziWeaponSlot;
+            var usesGujing = scenario is AbolishedZhijianSlot or AbolishedQiaobianWeaponSlot or AbolishedShuziWeaponSlot or QiaobianBoneScenario;
+            CharacterFixtureContent.Register(builder, usesGujing
+                ? [Hero(skill), "happy:shen-wei-yan"]
+                : secondWeapon ? [Hero(skill), "ol:shen-dian-wei"]
+                : skill == Anxu ? [Hero(skill), "classic:bu-lian-shi"] : [Hero(skill)]);
             var watchEffects = scenario == "zhijian-owner-death" ? """
                 {"op":"loseHp","target":"owner","amount":3}
                 """ : scenario == "zhijian-source-loss" ? """
@@ -241,7 +267,8 @@ internal static partial class ProgramStepReceiptChecks
             };
             var catalog = SkillProgramCatalog.Load(rules, JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion, skills = labels }));
             foreach (var (id, program) in catalog.Programs) builder.AddSkill(new(id, id, id) { Program = program, ProgramPresentation = catalog.Presentations[id] });
-            builder.AddGeneral(new(Ally, "Recipient", "", Quiet, "wu", 8, [Gain]));
+            builder.AddGeneral(new(Ally, "Recipient", "", Quiet, "wu", 8,
+                secondWeapon ? [Gain, Juanjia] : [Gain]));
             foreach (var id in new[] { Donor, Other }) builder.AddGeneral(new(id, "Other", "", Quiet, "qun", 8));
             const string deck = "fixture:delivered-step-deck";
             builder.AddDeck(new(deck, "Fixed Dodge deck", 0, 0, []) { PhysicalCards = Enumerable.Range(0, 48).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Spade, 7)).ToArray() });

@@ -7,14 +7,18 @@ internal sealed partial class CoreGameEngineCapturedEquipmentDrawsRuntime
     {
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
         var from = _cardZonesOperations._cardZones.GetLocation(id);
-        return recipient != owner && !card.IsGeneralWeapon && _coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(owner, recipient, card, from) && !_coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(owner, _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault()?.SkillId ?? "", _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault()?.SkillInstanceId ?? "", card);
+        var source = _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().LastOrDefault();
+        return recipient != owner && _coreEquipmentPlacementAndHpPairOperations.CanTransferOwnedEquipmentToSlot(owner, recipient, card, from, CardMoveReasons.EquipmentEnter) &&
+            !_coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(owner, source?.SkillId ?? "", source?.SkillInstanceId ?? "", card);
     }
 
     internal bool CanPlaceCapturedEquipmentActivation(int owner, int recipient, int id, string skillId)
     {
         var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
         var from = _cardZonesOperations._cardZones.GetLocation(id);
-        return recipient != owner && !card.IsGeneralWeapon && _coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(owner, recipient, card, from) && !_coreMatchParticipantsPlayersAccess._players[owner].SkillGrants.Grants.Any(b => b.IsEnabled && b.SkillId == skillId && _coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(owner, skillId, b.SkillInstanceId, card));
+        return recipient != owner && _coreEquipmentPlacementAndHpPairOperations.CanTransferOwnedEquipmentToSlot(owner, recipient, card, from, CardMoveReasons.EquipmentEnter) &&
+            !_coreMatchParticipantsPlayersAccess._players[owner].SkillGrants.Grants.Any(b => b.IsEnabled && b.SkillId == skillId &&
+                _coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(owner, skillId, b.SkillInstanceId, card));
     }
 
     internal SkillProgramStepOutcome BeginCapturedEquipmentAndDraw(ProgramSkillFrame f, int recipient, string bind, int requested)
@@ -36,21 +40,31 @@ internal sealed partial class CoreGameEngineCapturedEquipmentDrawsRuntime
         var source = new CardConversionSource(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
         var receipt = new ProgramCapturedEquipmentDrawReceipt(f.InstructionIndex, bind, source, f.GameplayHash, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, recipient, id, from, slot, replaced?.Id, replaced?.IsGeneralWeapon ?? false, before, before, 0, CapturedEquipmentDrawStage.Placed);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null), CapturedEquipmentDraw = receipt });
+        var destination = CardLocation.Equipment(recipient);
+        CardMovementRecord? replacement = null;
         if (replaced is not null)
         {
             _coreAdvancedWeaponsOperations.CopyFirstReplacedWeapon(card, replaced);
-            _corePhysicalMovementFacadesOperations.MoveCard(replaced, CardLocation.Equipment(recipient), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace);
+            _corePhysicalMovementFacadesOperations.MoveCard(replaced, destination, CardLocation.DiscardPile,
+                CardMoveReasons.EquipmentReplace, beforeFact: move => replacement = move);
         }
 
-        _corePhysicalMovementFacadesOperations.MoveCard(card, from, CardLocation.Equipment(recipient), CardMoveReasons.EquipmentEnter);
-        var after = _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault()?.Sequence ?? before;
-        var entry = _coreCardMovementJournalCardMovementsAccess._cardMovements.Single(m => m.Sequence > before && m.Sequence <= after && m.CardId == id && m.From == from && m.To == CardLocation.Equipment(recipient) && m.Reason == CardMoveReasons.EquipmentEnter);
+        CardMovementRecord? entry = null;
+        _corePhysicalMovementFacadesOperations.MoveCard(card, from, destination, CardMoveReasons.EquipmentEnter,
+            beforeFact: move => entry = move);
+        if (entry is null)
+            throw new InvalidOperationException("Captured equipment lost its actual placement entry.");
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+        var after = journal.LastOrDefault()?.Sequence ?? before;
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
         receipt = receipt with
         {
             SequenceAfter = after,
-            EntryMovementSequence = entry.Sequence
+            EntryMovementSequence = entry.Sequence,
+            PlacementMovements = new(entry, replacement)
         };
+        if (!receipt.HasRecordedPlacement(journal))
+            throw new InvalidOperationException("Captured equipment lost its original placement or replacement.");
         _coreRuntimeOperations.ReplaceRuntimeTop(active with { CapturedEquipmentDraw = receipt });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(f.Id, recipient, slot, id, card.Kind, replaced?.Id));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CapturedEquipmentPlacedEvent(f.Id, source, f.GameplayHash, recipient, id, from, slot, replaced?.Id, replaced?.IsGeneralWeapon ?? false, before, after, entry.Sequence));
@@ -64,6 +78,8 @@ internal sealed partial class CoreGameEngineCapturedEquipmentDrawsRuntime
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame f || f.Id != id || f.CapturedEquipmentDraw is not { } r)
             return false;
+        if (!r.HasRecordedPlacement(_coreCardMovementJournalCardMovementsAccess._cardMovements))
+            throw new InvalidOperationException("The captured equipment reward requires its already-settled placement.");
         if (_coreActualDiscardRecoveriesOperations.Value.DrainCapturedEquipmentOrDiscardChildren(f))
             return true;
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
@@ -76,9 +92,8 @@ internal sealed partial class CoreGameEngineCapturedEquipmentDrawsRuntime
             var before = _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault()?.Sequence ?? 0;
             _coreRuntimeOperations.ReplaceRuntimeTop(f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null), CapturedEquipmentDraw = r with { Stage = CapturedEquipmentDrawStage.Drawn, DrawSequenceBefore = before } });
             var reason = new CardMoveReason($"skill-program.{(f.SkillId)}.captured-equipment-reward");
-            _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], effect.Amount, true, reason);
+            var actual = _corePhysicalDrawFacadesOperations.DrawCards(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], effect.Amount, true, reason).Count;
             var after = _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault()?.Sequence ?? before;
-            var actual = _coreCardMovementJournalCardMovementsAccess._cardMovements.Count(m => m.Sequence > before && m.Sequence <= after && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason == reason);
             var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
             _coreRuntimeOperations.ReplaceRuntimeTop(active with { CapturedEquipmentDraw = active.CapturedEquipmentDraw!with { DrawSequenceAfter = after, ActualDrawCount = actual } });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CapturedEquipmentRewardDrawnEvent(id, f.OwnerSeat, effect.Amount, actual, before, after));

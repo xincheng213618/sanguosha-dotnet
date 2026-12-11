@@ -72,15 +72,17 @@ internal sealed partial class CharacterChenDaoMobileShiRuntime
     internal bool IsIssuedShiCdResponse(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => c.SkillId == ShiCdWanglie && c.BindingId == "wanglie-response-complete" && context is { Window: SkillProgramTriggerWindow.CardUseCompleted, CardUse: { } card } && _resolutionStackOperations._resolutionStack.SingleOrDefault(frame => frame.Id == context.ParentFrameId)is ProgramCardTriggerWindowFrame { Action.Type: CardActionType.Response, CompletedResponseReturn: { IsCommitted: false } response } window && window.Action.ActionId == card.CardActionId && window.Action.ActorSeat == c.OwnerSeat && card.ActorSeat == c.OwnerSeat && window.Action.EffectiveKind == card.EffectiveKind && _coreResponseUseCompletionOperations.IsCompletedResponseUse2(window.Action, response.Kind) && _coreResponseUseCompletionOperations.IsCompletedResponseParentConsistent(window) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiWanglieUsedEvent>().Any(e => e.ActionId == card.CardActionId && e.OwnerSeat == c.OwnerSeat && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiWanglieSelectedEvent>().Any(g => g.FrameId == e.SelectionId && g.Source.OwnerSeat == c.OwnerSeat && g.Source.SkillId == c.SkillId && g.Source.SkillInstanceId == c.SkillInstanceId && g.GameplayHash == c.GameplayHash));
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiChenDaoPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId is not (ShiCdWanglie or ShiCdHongyi))
+        if (skillId != ShiCdWanglie && !IsShiCdHongyi(skillId))
             return[];
         var states = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
         {
-            if (skillId == ShiCdHongyi)
+            if (IsShiCdHongyi(skillId))
             {
-                states.Add(new(instance.SkillInstanceId, "hongyi-marks", ProgramPublicRuleStateKind.GameActivationProgress, ShiCdMarks(owner.Seat)));
-                if (ShiCdPendingEnding(owner.Seat)is { } pending)
+                states.Add(new(instance.SkillInstanceId, "hongyi-marks", ProgramPublicRuleStateKind.GameActivationProgress, ShiCdMarks(owner.Seat, skillId)));
+                if (skillId == OverseasShiCdHongyi)
+                    states.Add(new(instance.SkillInstanceId, "hongyi-cap", ProgramPublicRuleStateKind.GameActivationProgress, ShiCdHongyiMarkLimit(skillId)));
+                if (ShiCdPendingEnding(owner.Seat, skillId, instance.SkillInstanceId) is { } pending)
                 {
                     states.Add(new(instance.SkillInstanceId, "hongyi-frozen-x", ProgramPublicRuleStateKind.GameActivationProgress, pending.FrozenCount));
                     states.Add(new(instance.SkillInstanceId, "hongyi-draw-first", ProgramPublicRuleStateKind.GameActivationProgress, pending.DrawFirst ? 1 : 0));

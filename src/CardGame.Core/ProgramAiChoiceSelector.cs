@@ -396,13 +396,12 @@ internal sealed class ProgramAiChoiceSelector
         if (draft.SelectedCardIds.Count >= draft.RequiredCount)
             return decision.Choices.Single(choice =>
                 choice.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards");
-        // Public equipment is held first; hidden hand slots follow in fixed order.
-        return decision.Choices
-            .Where(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards")
-            .OrderByDescending(choice =>
-                choice.Parameters.GetValueOrDefault("source-zone") == nameof(CardZoneKind.Equipment))
-            .ThenBy(choice => choice.Id.Value, StringComparer.Ordinal)
+        // Keep the recorded policy's original order for deterministic replay.
+        var candidate = draft.RemainingCandidates()
+            .OrderByDescending(item => item.Location.Zone == CardZoneKind.Equipment)
+            .ThenBy(item => item.RecordedCardChoiceId(frame.Id, draft.SelectedCardIds.Count).Value, StringComparer.Ordinal)
             .First();
+        return decision.Choices.Single(choice => choice.Id == candidate.ChoiceId(frame.Id, draft.SelectedCardIds.Count));
     }
 
     // 哀尘 removal: drop the lowest retention value first — recovery, then the

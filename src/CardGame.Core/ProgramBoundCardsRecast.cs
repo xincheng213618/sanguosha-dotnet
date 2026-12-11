@@ -47,18 +47,26 @@ internal sealed class RecastBoundCardsDescriptor : ProgramOperationDescriptorBas
 
     public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
     {
-        reader.AllowOnly("op", "target", "sourceBind", "condition");
+        reader.AllowOnly("op", "target", "sourceBind", "condition", "maximumCards");
+        var unlimited = reader.Has("maximumCards");
+        if (unlimited && !reader.IsNull("maximumCards"))
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}.maximumCards: use null for an optional unlimited recast.");
         var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0,
-            reader.Condition(), sourceBind: reader.RequiredIdentifier("sourceBind"));
-        RequireAlways(effect, reader.Path);
+            reader.Condition(), sourceBind: reader.RequiredIdentifier("sourceBind"), maximumCards: unlimited ? int.MaxValue : 0);
+        if (!unlimited)
+            RequireAlways(effect, reader.Path);
         return effect;
     }
 
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        [new RequireOwnedCardSet(effect.SourceBind!, SkillProgramEffectTarget.Owner, 2,
-            [CardZoneKind.Hand, CardZoneKind.Equipment], MinimumCount: 1),
+        [new RequireOwnedCardSet(effect.SourceBind!, SkillProgramEffectTarget.Owner, CardLimit(effect),
+            [CardZoneKind.Hand, CardZoneKind.Equipment], MinimumCount: IsOptionalUnlimited(effect) ? 0 : 1),
          new ReadCardSet(effect.SourceBind!),
          new MoveCardSet(effect.SourceBind!, null, SkillProgramCardDestination.DiscardPile)];
+
+    internal static bool IsOptionalUnlimited(SkillProgramEffect effect) => effect.MaximumCards == int.MaxValue;
+
+    internal static int CardLimit(SkillProgramEffect effect) => IsOptionalUnlimited(effect) ? int.MaxValue : 2;
 }
 
 public sealed class RecastBoundCardsHandler : ISkillProgramEffectHandler

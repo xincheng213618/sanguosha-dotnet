@@ -3,6 +3,10 @@ namespace CardGame.Core.RuntimeSkills;
 [Core.ProgramRuntimeModule]
 internal static class RuntimeRules_Core_CommonRules
 {
+    internal static bool IsOrdinaryDamageTrick(CardKind kind) => kind is CardKind.Duel or CardKind.BarbarianAssault or
+        CardKind.ArrowBarrage or CardKind.FireAttack or CardKind.WumiaoFlood or CardKind.QizhengXiangsheng or
+        CardKind.UnexpectedAssault;
+
     internal static void ValidateOptions(GameOptions options, Action? validateAdapterOptions = null)
     {
         if (!AiDecisionPolicy.IsSupported(options.AiPolicyVersion))
@@ -466,6 +470,7 @@ internal static class RuntimeRules_Core_CommonRules
 
     internal static bool HasAlternateProgramMovementReturn(CardsMovedTriggerWindowFrame movement,
         bool allowFactionRequestCost = false) =>
+        movement.ResumeNativeMovementSettlement ||
         movement.ResumeShanheNullifiedClaimWindowId is not null ||
         movement.ResumeFriendDuelResponseFrameId is not null || movement.ResumeDeclarationFrameId is not null || movement.ResumeDrawFundedDistinctBasicFrameId is not null ||
         movement.ResumeRecoveryReplacementFrameId is not null || movement.ResumePaidCardUseFrameId is not null ||

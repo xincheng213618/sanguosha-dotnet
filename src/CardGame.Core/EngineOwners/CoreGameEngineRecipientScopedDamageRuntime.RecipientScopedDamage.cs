@@ -4,7 +4,8 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineRecipientScopedDamageRuntime
 {
     internal bool HasShenwuRecipientDamageModifiers => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.PreventShenwuNitaiOwnTurnDamage) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasCardPolicy(SkillProgramCardPolicyKind.ShenwuArmedSourceDamageBonus);
-    internal bool NeedsRecipientScopedDamageBase => _coreSignedDamagePaymentsOperations.Value.HasSignedDamagePayments || HasShenwuRecipientDamageModifiers || _modeRulesOperations._modeRules.RuntimeRequirements.CapturesRecipientDamageBase || _characterCheZhouAnniversaryOperations.Value.HasAnniversaryCheZhouRules || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShanheS5Yimie);
+    internal bool NeedsRecipientScopedDamageBase => _coreSignedDamagePaymentsOperations.Value.HasSignedDamagePayments || HasShenwuRecipientDamageModifiers || _modeRulesOperations._modeRules.RuntimeRequirements.CapturesRecipientDamageBase || _characterCheZhouAnniversaryOperations.Value.HasAnniversaryCheZhouRules || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShanheS5Yimie) ||
+        _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.AdjustCurrentDamage);
 
     internal bool SupportsIssuedRecipientDamageScope(RecipientScopedDamageState scope) => NeedsRecipientScopedDamageBase || scope.PublicEnemyObserver && _corePassiveRulePoliciesOperations.HasPublicEnemyParticipantDamageModifiers || scope.FixedTargetDamageCap && _contentRegistryOperations._contentRegistry.ProgramDependencies.HasFixedTargetDamageCaps;
     internal bool HasPublicEnemyRecipientDamageScope(GameEngine.IDamageAttempt attack) => (attack is NativeOwners.ProgramAttackHandle ? _coreProgramAttackAttemptOperations.GetProgramAttackState(attack.ResolutionId).RecipientDamageScope : _coreCardAttackStateOperations.GetCardAttackState(attack.ResolutionId).RecipientDamageScope)?.PublicEnemyObserver == true;
@@ -55,10 +56,37 @@ internal sealed partial class CoreGameEngineRecipientScopedDamageRuntime
             throw new InvalidOperationException("Recipient damage adjustment lost its paid original attack and current target.");
         // Do not use the older aggregate DamageWasApplied guard: it protects the
         // entire use, while this new receipt proves the current chained recipient.
+        SetRecipientDamageAmount(attack, after);
+    }
+
+    void IProgramDamageAdjustment.AdjustCurrentDamage(ProgramSkillFrame frame, int delta)
+    {
+        if (delta == 0 || frames._resolutionStack.Count < 2 ||
+            frames._resolutionStack[^1].Id != frame.Id ||
+            frames._resolutionStack[^2] is not BeforeDamageProgramWindowFrame { Prevented: false, Amount: > 0 } parent ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied } context ||
+            context.ParentFrameId != parent.Id || context.TargetSeat != parent.TargetSeat || context.Amount != parent.Amount ||
+            _coreProgramAttackAttemptOperations.CurrentDamageAttempt is not { DamageAmountFinalized: true } attack ||
+            attack.ResolutionId != (parent.ContinuationAttackResolutionId ?? parent.ParentFrameId) ||
+            attack.SourceSeat != parent.SourceSeat || attack.TargetSeat != parent.TargetSeat ||
+            context.SourceSeat != (attack.IsSourceLess ? null : attack.SourceSeat) ||
+            attack.DamageAmount != parent.Amount || _coreNativeCardClassificationsOperations.GetDamageNature(attack) != parent.Nature)
+            throw new InvalidOperationException("Damage adjustment requires the live before-damage frame and its current recipient.");
+
+        var after = Math.Max(0, checked(parent.Amount + delta));
+        SetRecipientDamageAmount(attack, after);
+        runtime.ReplaceRuntimeFrame(parent.Id, parent with { Amount = after, Prevented = after == 0 });
+        if (after < parent.Amount)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new ProgramDamageReducedEvent(frame.Id, frame.SkillId, frame.OwnerSeat, parent.SourceSeat, parent.TargetSeat, parent.Amount, after));
+    }
+
+    private void SetRecipientDamageAmount(GameEngine.IDamageAttempt attack, int amount)
+    {
         if (attack is NativeOwners.ProgramAttackHandle)
-            _coreProgramAttackAttemptOperations.UpdateProgramAttackState(attack.ResolutionId, state => state with { DamageAmount = after });
+            _coreProgramAttackAttemptOperations.UpdateProgramAttackState(attack.ResolutionId, state => state with { DamageAmount = amount });
         else
-            _coreCardAttackStateOperations.UpdateCardAttackState(attack.ResolutionId, state => state!with { DamageAmount = after });
+            _coreCardAttackStateOperations.UpdateCardAttackState(attack.ResolutionId, state => state! with { DamageAmount = amount });
     }
 
     internal void UpdateRecipientScopedDamageRedirect(GameEngine.IDamageAttempt attack)

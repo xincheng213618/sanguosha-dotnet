@@ -145,14 +145,8 @@ internal sealed partial class CoreGameEngineRuntimeRuntime
     void IMatchStepTurns.RunAiPlayDecision(int seat) => _coreNativeAiDecisionsOperations.RunOneAiPlayDecision(_coreMatchParticipantsPlayersAccess._players[seat]);
     int IMatchStepTurns.RequiredDiscard(int seat) => _coreTurnHandCategoryRestrictionsOperations.RequiredSelfHandLimitDiscard(_coreMatchParticipantsPlayersAccess._players[seat]);
     void IMatchStepTurns.RequestHumanDiscard(int seat) => _coreDiscardOperations.RequestHumanDiscard(_coreMatchParticipantsPlayersAccess._players[seat]);
-    void IMatchStepTurns.AutoDiscardAndFinishPhase(int seat)
-    {
-        // A native encounter may replace a seat while discard effects run.
-        // The ended window still belongs to this exact original participant.
-        var current = _coreMatchParticipantsPlayersAccess._players[seat];
-        _coreActualDiscardPhaseOperations.AutoDiscard(current);
-        _coreActualDiscardPhaseOperations.FinishDiscardPhase(current);
-    }
+    void IMatchStepTurns.AutoDiscardAndFinishPhase(int seat) =>
+        _coreActualDiscardPhaseOperations.AutoDiscardAndFinishPhase(_coreMatchParticipantsPlayersAccess._players[seat]);
 
     internal ProgramCompletionRuntime ProgramCompletion => _programCompletionOperations.Get();
 
@@ -171,6 +165,10 @@ internal sealed partial class CoreGameEngineRuntimeRuntime
     bool IProgramCompletionFacts.ValidDamageTargetObtain(ProgramSkillFrame frame) => _coreDamageTargetObtainProgramsOperations.IsValidDamageTargetObtain(frame);
     bool IProgramCompletionFacts.ValidDamageTargetMount(ProgramSkillFrame frame) => _coreDamageTargetMountProgramsOperations.IsValidDamageTargetMount(frame);
     int IProgramCompletionFacts.LivingInAttackRange(int seat) => _coreProgramCardPaymentsOperations.CountLivingInAttackRange(seat);
+    bool IProgramCompletionProtocols.TryOpenActivationCompletion(ProgramSkillFrame frame) =>
+        _coreProgramRuntimeHooksOperations.RuntimeHooks.CanContinue(ProgramRuntimePhase.ActivationCompletion, frame);
+    bool IProgramCompletionProtocols.TryOpenTriggerCompletion(ProgramSkillFrame frame) =>
+        _coreProgramRuntimeHooksOperations.RuntimeHooks.CanContinue(ProgramRuntimePhase.TriggerCompletion, frame);
     bool IProgramCompletionProtocols.CompleteKeming(ProgramSkillFrame frame, bool completed) => _characterCaoPiAnniversaryGodOperations.TryCompleteKemingProgram(frame, completed);
     bool IProgramCompletionProtocols.CompleteMantianGift(ProgramSkillFrame frame, bool completed) => _coreMantianGuohaiOperations.TryCompleteMantianGuohaiGift(frame, completed);
     bool IProgramCompletionProtocols.CompleteShenwuTransplant(ProgramSkillFrame frame, bool completed) => _coreShenwuCardsOperations.TryCompleteShenwuTransplantProgram(frame, completed);

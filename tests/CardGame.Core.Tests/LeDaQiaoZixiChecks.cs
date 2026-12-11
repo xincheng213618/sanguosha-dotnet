@@ -15,11 +15,151 @@ internal static partial class LeDaQiaoZixiChecks
     private const string ZdDriver = "fixture:ldz-driver", ZdWatch = "fixture:ldz-watch", ZdQuiet = "fixture:ldz-quiet", ZdGrant = "fixture:ldz-grant", ZdInsert = "fixture:ldz-insert";
     private const string ZdPlace = "skill-program.le-da-qiao.zixi.place", ZdDraw = "skill-program.le-da-qiao.zixi.draw", ZdObtain = "skill-program.le-da-qiao.zixi.obtain";
     private const string ZdEffect = "unique-target-judgment-effects";
+    private const string QietingLionScene = "qieting-lion-replacement", QietingSkill = "ol:qieting";
+    private const string JieyinLionScene = "jieyin-lion-replacement", JieyinSkill = "boundary:jieyin-current";
 
     public static void ZixiPlacementOriginalSilverLionRecoveryCold()
     {
         VerifyZixiPlacementLionRecovery(false);
         VerifyZixiPlacementLionRecovery(true);
+        QietingTransferReturnsOriginalSilverLionRecoveryCold();
+        JieyinFreezesHpAfterOriginalSilverLionRecoveryCold();
+    }
+
+    private static void JieyinFreezesHpAfterOriginalSilverLionRecoveryCold()
+    {
+        const int donor = 0;
+        var s = ZdScenario.Start(JieyinLionScene);
+        for (var step = 0; step < 160 && s.P is not { Kind: DecisionKind.PlayCard, PlayerSeat: donor }; step++)
+        {
+            if (s.P is { Kind: DecisionKind.PlayCard } prompt)
+                s.Accept(new EndPlayPhaseCommand(prompt.PlayerSeat, s.G.Revision, prompt.PromptId));
+            else
+                s.Accept(new AdvanceOneStepCommand(s.G.Revision));
+        }
+        s.Need(s.P is { Kind: DecisionKind.PlayCard, PlayerSeat: donor }, "The original Lion holder reaches a real Play phase.");
+
+        var lion = s.Hand().First(card => card.Kind == CardKind.SilverLion).Id;
+        s.Native(s.Actions().First(action => action.Kind == LegalActionKind.Equip && action.CardId == lion));
+        s.Play();
+        var lord = s.G.CreateSnapshot(donor, revealAll: true).Players.Single(player => player.Role == Role.Lord).Seat;
+        var recipient = Enumerable.Range(1, 3).First(seat => seat != lord);
+        s.Use("hurt-three", targets: [lord]); s.Play();
+        s.Use("hurt-three", targets: [lord]); s.Play();
+        s.Use("hurt-three", targets: [donor]); s.Play();
+        s.Use("hurt-three", targets: [recipient]); s.Play();
+        var tiedHp = s.V().Hp;
+        s.Need(s.V().Equipment.Any(card => card.Id == lion) && s.V(lord).Hp < tiedHp && s.V(recipient).Hp == tiedHp,
+            "The wounded Jieyin pair starts tied, and an eligible lord can offer a replacement for the original Lion recovery.");
+
+        var beforePlacement = s.G.Events[^1].Sequence;
+        s.Accept(new UseProgramSkillCommand(donor, JieyinSkill, "place-equipment", [lion], [recipient], s.G.Revision, s.P!.PromptId));
+        s.Reach(() => s.P?.Kind == DecisionKind.RecoveryReplacement);
+        var recovery = s.G.ResolutionStack.OfType<RecoveryReplacementFrame>().Single();
+        var frameId = recovery.ParentFrameId;
+        var movement = s.G.CardMovements.Single(move => move.CardId == lion && move.From == CardLocation.Equipment(donor));
+
+        void VerifyNativeRecovery(RecoveryReplacementFrame child)
+        {
+            var frame = s.Frame(frameId);
+            s.Need(frame is { SkillId: JieyinSkill, OwnerSeat: donor, HpPairSnapshot: null, SelectedCardPaymentResult: null,
+                    SelectedCardPayment.PlacementMovements: { } paid } &&
+                paid.Entry == movement && paid.Replacement is null &&
+                movement.To == CardLocation.Equipment(recipient) && movement.Reason == CardMoveReasons.EquipmentEnter &&
+                s.V(recipient).Equipment.Any(card => card.Id == lion) &&
+                child.Return == new RecoveryReplacementReturn(PostEventContinuation.AwaitedProgramMovement, frameId) &&
+                child.Attempt is { SourceSeat: donor, TargetSeat: donor, Amount: 1,
+                    Completion: { Producer: RecoveryAttemptProducer.SilverLion, CardId: null } } &&
+                child.Attempt.Completion.MoveReason == movement.Reason &&
+                s.P is { PlayerSeat: donor } && s.V().Hp == tiedHp && s.V(recipient).Hp == tiedHp,
+                "The original Lion has moved and its native recovery is pending before Jieyin freezes the HP pair.");
+        }
+
+        VerifyNativeRecovery(recovery);
+        s.Cold();
+        VerifyNativeRecovery(s.G.ResolutionStack.OfType<RecoveryReplacementFrame>().Single());
+        s.Answer(choice => choice.Parameters.GetValueOrDefault("recovery-action") == "keep");
+        s.Reach(() => s.E<ProgramSkillResolvedEvent>().Any(fact => fact.FrameId == frameId && fact.Completed));
+        var events = s.G.Events.Where(item => item.Sequence > beforePlacement).ToArray();
+        var lionEvent = events.Single(item => item.Payload is SilverLionRemovedRecoveryEvent fact &&
+            fact.PlayerSeat == donor && fact.Reason == movement.Reason && fact.RecoveredAmount == 1 && fact.RemainingHp == tiedHp + 1);
+        var draw = events.Single(item => item.Payload is CardsDrawnEvent { PlayerSeat: donor, Count: 1 });
+        var pairRecovery = events.Single(item => item.Payload is RecoveryAppliedEvent fact &&
+            fact.SourceSeat == donor && fact.TargetSeat == recipient && fact.Amount == 1 && fact.RemainingHp == tiedHp + 1);
+        s.Need(lionEvent.Sequence < draw.Sequence && draw.Sequence < pairRecovery.Sequence &&
+            s.V().Hp == tiedHp + 1 && s.V(recipient).Hp == tiedHp + 1 && s.V(recipient).Equipment.Any(card => card.Id == lion),
+            "Jieyin compares the changed HP, then its original donor draws and its original recipient recovers.");
+    }
+
+    private static void QietingTransferReturnsOriginalSilverLionRecoveryCold()
+    {
+        const int donor = 0;
+        var s = ZdScenario.Start(QietingLionScene);
+        for (var step = 0; step < 160 && s.P is not { Kind: DecisionKind.PlayCard, PlayerSeat: donor }; step++)
+        {
+            var prompt = s.P;
+            if (prompt is { Kind: DecisionKind.PlayCard })
+                s.Accept(new EndPlayPhaseCommand(prompt.PlayerSeat, s.G.Revision, prompt.PromptId));
+            else if (prompt?.SkillPrompt?.SkillId == QietingSkill)
+                AnswerForCurrentSeat(choice => choice.Parameters.GetValueOrDefault("program-action") == "skip");
+            else
+                s.Accept(new AdvanceOneStepCommand(s.G.Revision));
+        }
+        s.Need(s.P is { Kind: DecisionKind.PlayCard, PlayerSeat: donor }, "The original Lion holder reaches a real Play phase.");
+        var lion = s.Hand().First(card => card.Kind == CardKind.SilverLion).Id;
+        s.Native(s.Actions().First(action => action.Kind == LegalActionKind.Equip && action.CardId == lion));
+        s.Play();
+        var lord = s.G.CreateSnapshot(donor, revealAll: true).Players.Single(player => player.Role == Role.Lord).Seat;
+        s.Use("hurt-three", targets: [lord]); s.Play();
+        s.Use("hurt-three", targets: [lord]); s.Play();
+        s.Use("hurt-three", targets: [donor]); s.Play();
+        var woundedHp = s.V().Hp;
+        s.Need(s.V().Equipment.Any(card => card.Id == lion) && s.V(lord).Hp < woundedHp,
+            "The real Lion owner is wounded and an eligible lord can receive the original recovery.");
+
+        s.End();
+        s.Reach(() => s.OptionalSkill(QietingSkill));
+        var receiver = s.P!.PlayerSeat;
+        AnswerForCurrentSeat(choice => choice.Parameters.GetValueOrDefault("program-action") == "activate");
+        s.Reach(() => s.P?.Choices.Any(choice => choice.Cards.SequenceEqual([lion])) == true);
+        AnswerForCurrentSeat(choice => choice.Cards.SequenceEqual([lion]));
+        s.Reach(() => s.P?.Kind == DecisionKind.RecoveryReplacement);
+        var recovery = s.G.ResolutionStack.OfType<RecoveryReplacementFrame>().Single();
+        var movement = s.G.CardMovements.Single(move => move.CardId == lion && move.From == CardLocation.Equipment(donor));
+        var frameId = recovery.ParentFrameId;
+
+        void VerifyRecoveryChild(RecoveryReplacementFrame child)
+        {
+            var frame = s.Frame(frameId);
+            s.Need(frame is { SkillId: QietingSkill, OwnerSeat: var owner } && owner == receiver &&
+                movement.To == CardLocation.Equipment(receiver) &&
+                child.Return == new RecoveryReplacementReturn(PostEventContinuation.AwaitedProgramMovement, frameId) &&
+                child.Attempt is { SourceSeat: donor, TargetSeat: donor, Amount: 1,
+                    Completion: { Producer: RecoveryAttemptProducer.SilverLion, CardId: null } } &&
+                child.Attempt.Completion.MoveReason == movement.Reason &&
+                s.G.GetRuntimeModule<CharacterCaiFuRenOlRuntime>().OrdinaryQietingFirstChild(frame, child) &&
+                s.P is { PlayerSeat: donor } && s.V().Hp == woundedHp,
+                "The actual Lion recovery names its original owner and reason. Its native completion has no card ID, and Qieting recognizes its own child.");
+        }
+
+        VerifyRecoveryChild(recovery);
+        s.Cold();
+        VerifyRecoveryChild(s.G.ResolutionStack.OfType<RecoveryReplacementFrame>().Single());
+        AnswerForCurrentSeat(choice => choice.Parameters.GetValueOrDefault("recovery-action") == "keep");
+        s.Reach(() => s.E<OrdinaryQietingCompletedEvent>().Any(fact => fact.FrameId == frameId));
+        s.Need(s.E<SilverLionRemovedRecoveryEvent>().Count(fact => fact.PlayerSeat == donor &&
+                fact.Reason == movement.Reason && fact.RecoveredAmount == 1) == 1 &&
+            s.E<OrdinaryQietingCompletedEvent>().Count(fact => fact.FrameId == frameId && fact.Paid) == 1 &&
+            s.G.CardMovements.Count(move => move.CardId == lion && move.From == CardLocation.Equipment(donor)) == 1 &&
+            s.V().Hp == woundedHp + 1 && s.V(receiver).Equipment.Any(card => card.Id == lion),
+            "The cold return moves the original Lion once and heals its original owner once.");
+
+        void AnswerForCurrentSeat(Func<PromptChoice, bool> match)
+        {
+            var prompt = s.P!;
+            var choice = prompt.Choices.First(match);
+            s.Accept(new AnswerPromptCommand(prompt.PlayerSeat, prompt.PromptId, choice.Id, s.G.Revision));
+        }
     }
 
     private static void VerifyZixiPlacementLionRecovery(bool offerReplacement)
@@ -324,7 +464,21 @@ internal static partial class LeDaQiaoZixiChecks
         public void RejectOld(PendingDecision p) => Reject(new AnswerPromptCommand(0, p.PromptId, p.Choices[0].Id, G.Revision));
         public static ZdScenario Start(string scene)
         {
-            var r = ContentRegistry.Build(new StandardContentPackage(), new ZdFixture(scene)); var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 4, HumanSeat = 0, HumanRole = scene is "paid-death" or "placement-lion-replacement" ? Role.Renegade : Role.Lord, ModeId = ZdMode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12, AiPolicyVersion = AiDecisionPolicy.CurrentVersion }, r);
+            var interactiveLion = scene is QietingLionScene or JieyinLionScene;
+            var r = ContentRegistry.Build(new StandardContentPackage(), new ZdFixture(scene)); var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 4, HumanSeat = 0, HumanSeats = interactiveLion ? [0, 1, 2, 3] : null, HumanRole = interactiveLion || scene is "paid-death" or "placement-lion-replacement" ? Role.Renegade : Role.Lord, ModeId = ZdMode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12, AiPolicyVersion = AiDecisionPolicy.CurrentVersion }, r);
+            if (interactiveLion)
+            {
+                var interactive = new ZdScenario(scene, g, r);
+                interactive.Accept(new StartGameCommand());
+                for (var seat = 0; seat < 4; seat++)
+                {
+                    interactive.Reach(() => interactive.P?.Kind == DecisionKind.SelectGeneral);
+                    var prompt = interactive.P!;
+                    var general = prompt.PlayerSeat == 0 ? ZdOwner : "fixture:ldz-peer-" + prompt.PlayerSeat;
+                    interactive.Accept(new SelectGeneralCommand(prompt.PlayerSeat, general, g.Revision, prompt.PromptId));
+                }
+                return interactive;
+            }
             var s = new ZdScenario(scene, g, r); s.Accept(new StartGameCommand()); s.Reach(() => s.P is { Kind: DecisionKind.SelectGeneral, PlayerSeat: 0 }); s.Accept(new SelectGeneralCommand(0, ZdOwner, g.Revision, s.P!.PromptId)); s.Reach(() => s.Optional("start-place-qin")); return s;
         }
     }
@@ -349,6 +503,8 @@ internal static partial class LeDaQiaoZixiChecks
                 var c = SkillProgramCatalog.Load(rules, Read("presentation")); foreach (var id in ids) b.AddSkill(new(id, c.Presentations[id].Name, c.Presentations[id].Description) { Program = c.Programs[id], ProgramPresentation = c.Presentations[id] });
             }
             Real("le-xiao-qiao", ZdQin); Real("le-da-qiao", ZdSkill);
+            if (scene == QietingLionScene) Real("ol-cai-fu-ren", QietingSkill);
+            if (scene == JieyinLionScene) Real("boundary-sun-shangxiang", JieyinSkill);
             if (scene == "flood") Real("wumiao-guan-yu", "wumiao:juewu");
             if (scene == "repeat-Peach") Real("ol-wang-rong", "ol:fengzi"); if (scene == "replacement") Real("ol-sun-hong", "ol:zenrun"); if (scene is "redirect" or "late-redirect") Real("passive-response-rules", "classic:liuli");
             if (scene == "late-redirect") Real("ol-wen-pin", "ol:zhenwei");
@@ -379,6 +535,8 @@ internal static partial class LeDaQiaoZixiChecks
             var defs = new JsonArray(new JsonObject { ["id"] = ZdDriver, ["revision"] = 1, ["modifiers"] = N("[{\"id\":\"keep-inventory\",\"query\":\"handLimit\",\"operation\":\"add\",\"value\":64,\"priority\":0}]"), ["activations"] = acts },
                 N("{\"id\":\"" + ZdQuiet + "\",\"revision\":1,\"triggers\":[{\"id\":\"quiet\",\"window\":\"afterNormalDraw\",\"subject\":\"owner\",\"optional\":false,\"effects\":[{\"op\":\"skipTurnPhases\",\"target\":\"owner\",\"phases\":[\"play\"]}]}]}"));
             var own = new List<string> { ZdDriver, ZdWatch, ZdQin, scene == "paid-loss" ? ZdGrant : ZdSkill };
+            if (scene == QietingLionScene) own = [ZdDriver];
+            if (scene == JieyinLionScene) own = [ZdDriver, JieyinSkill];
             if (scene == "paid-loss") defs.Add(N("{\"id\":\"" + ZdGrant + "\",\"revision\":1,\"skillGrants\":[{\"id\":\"healthy-zixi\",\"skillId\":\"le:zixi\",\"while\":[\">=\",[\"hp\",\"owner\"],13],\"onSourceLoss\":\"finishInvocation\"}]}"));
             if (scene is "redirect" or "late-redirect") own.Add("classic:liuli");
             if (scene == "late-redirect") own.Add("ol:zhenwei");
@@ -397,7 +555,7 @@ internal static partial class LeDaQiaoZixiChecks
             if (scene == "placement-ox") watch.Add(N("{\"id\":\"placement-native-grain\",\"window\":\"cardsMoved\",\"subject\":\"owner\",\"sourceZones\":[\"woodenOxGrain\"],\"movementOccurrence\":\"perBatch\",\"movementReasons\":[\"equipment.wooden-ox.grain-discard\"],\"optional\":false,\"effects\":[" + Choice("placement-spill") + "]}"));
             if (scene == "repeat-Peach") watch.Add(N("{\"id\":\"same-peach-three-recovery-children\",\"window\":\"afterHpRecovered\",\"subject\":\"owner\",\"optional\":false,\"effects\":[" + Choice("repeat-recovery") + "]}"));
             const string lionRedirect = "fixture:ldz-lion-recovery-redirect";
-            if (scene == "placement-lion-replacement")
+            if (scene is "placement-lion-replacement" or QietingLionScene or JieyinLionScene)
                 defs.Add(N($$"""{"id":"{{lionRedirect}}","revision":1,"cardPolicies":[{"id":"lion-recovery-redirect","kind":"redirectOwnTurnFactionRecovery","factionId":"wu","ownerRole":"lord","value":1,"providerDrawCount":1}]}"""));
             defs.Add(new JsonObject { ["id"] = ZdWatch, ["revision"] = 1, ["triggers"] = watch });
             var labels = defs.ToDictionary(n => n!["id"]!.GetValue<string>(), n => new { name = n!["id"]!.GetValue<string>(), description = "Real dated full Zixi native fixture", optionLabels = new[] { "activations", "triggers" }.SelectMany(k => n[k]?.AsArray() ?? new JsonArray()).SelectMany(t => t!["effects"]!.AsArray()).SelectMany(e => e!["options"]?.AsArray() ?? new JsonArray()).Select(o => o!["id"]!.GetValue<string>()).Distinct().ToDictionary(x => x, x => x) });
@@ -410,16 +568,17 @@ internal static partial class LeDaQiaoZixiChecks
                 b.AddSkill(new(key, "Peer", "Fixed public peer") { SelectionWeights = Enum.GetValues<Role>().ToDictionary(r => r, _ => 1000000d * (4 - i)) });
                 var peerSkills = new List<string> { ZdQuiet };
                 if ((scene is "redirect" or "late-redirect") && i == 1) peerSkills.Add(ZdSkill);
-                if (scene == "placement-lion-replacement") peerSkills.Add(lionRedirect);
+                if (scene is "placement-lion-replacement" or QietingLionScene or JieyinLionScene) peerSkills.Add(lionRedirect);
+                if (scene == QietingLionScene && i == 1) peerSkills.Add(QietingSkill);
                 b.AddGeneral(new(peers[i - 1], "Real other character", "supporter", key, "shu", 12, peerSkills));
             }
             foreach (var kind in Kinds) { var card = CardCatalog.Get(kind); b.AddCard(new("fixture:ldz-" + kind, card.DisplayName, card.CategoryName, "Original printed entity", kind)); }
             var suits = new[] { Suit.Spade, Suit.Heart, Suit.Club, Suit.Diamond }; var cards = Kinds.SelectMany(kind => suits.Select(suit => new ContentDeckPhysicalCard("fixture:ldz-" + kind, suit, 7))).ToArray();
             if (scene == "delayed-subslots") cards = Enumerable.Range(0, 56).Select(_ => new ContentDeckPhysicalCard("fixture:ldz-Indulgence", Suit.Diamond, 7)).ToArray();
-            if (scene is "placement-lion" or "placement-lion-replacement" or "placement-ox")
+            if (scene is "placement-lion" or "placement-lion-replacement" or "placement-ox" or QietingLionScene or JieyinLionScene)
                 cards = Enumerable.Range(0, 56).Select(_ => new ContentDeckPhysicalCard(scene == "placement-ox" ? "fixture:ldz-WoodenOx" : "fixture:ldz-SilverLion", Suit.Heart, 7)).ToArray();
             b.AddDeck(new("fixture:ldz-deck", "Fifty-six original native entities", 4, 0, []) { PhysicalCards = cards });
-            var roles = scene is "paid-death" or "placement-lion-replacement" ? new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Rebel)] = 2, [nameof(Role.Renegade)] = 1 } : new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Rebel)] = 3 };
+            var roles = scene is "paid-death" or "placement-lion-replacement" or QietingLionScene or JieyinLionScene ? new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Rebel)] = 2, [nameof(Role.Renegade)] = 1 } : new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Rebel)] = 3 };
             b.AddMode(new(ZdMode, "Real dated full Le Da Qiao", 4, 4, roles, "fixture:ldz-deck", GeneralCandidateCount: 4, GeneralPoolIds: [ZdOwner, .. peers]));
         }
     }

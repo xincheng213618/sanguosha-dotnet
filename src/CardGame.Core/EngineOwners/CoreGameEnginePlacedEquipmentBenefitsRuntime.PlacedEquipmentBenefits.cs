@@ -8,7 +8,11 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitsRuntime
     internal const string PlacedEquipmentDrawReason = "skill-program.placed-equipment-benefit.draw";
     internal const string PlacedEquipmentDiscardReason = "skill-program.placed-equipment-benefit.discard";
     internal bool PlacedEquipmentSourceCurrent(ProgramSkillFrame f) => _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreProgramLifecycleOperations.CanInvokeProgramSkill(f);
-    internal bool CanPlaceBenefitEquipment(int owner, Card card, CardLocation from) => !card.IsGeneralWeapon && _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && _coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(owner, p.Seat, card, from));
+    internal bool CanPlaceBenefitEquipment(int owner, Card card, CardLocation from) =>
+        _coreMatchParticipantsPlayersAccess._players.Any(p => CanPlaceBenefitEquipment(owner, p.Seat, card, from));
+
+    private bool CanPlaceBenefitEquipment(int owner, int recipient, Card card, CardLocation from) =>
+        _coreEquipmentPlacementAndHpPairOperations.CanTransferOwnedEquipmentToSlot(owner, recipient, card, from, CardMoveReasons.EquipmentEnter);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 780)]
     internal bool CanRunPlacedEquipmentBenefit(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext context) => !t.Effects.Any(e => e.Op == SkillProgramEffectOp.PlaceOwnedEquipmentThenResolveSlotBenefit) || context.Window == SkillProgramTriggerWindow.TurnEnding && c.OwnerSeat == _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat && _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[c.OwnerSeat]).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[c.OwnerSeat])).Any(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && !_coreEquipmentSkillsOperations.IsActiveProgramSourceEquipmentCard(c.OwnerSeat, c.SkillId, c.SkillInstanceId, card) && CanPlaceBenefitEquipment(c.OwnerSeat, card, _cardZonesOperations._cardZones.GetLocation(card.Id)));
     internal bool PlacedEquipmentParentMatches(ProgramSkillFrame f)
@@ -43,8 +47,11 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitsRuntime
         if (r.Stage == PlacedEquipmentBenefitStage.EquipmentChoice)
             AddOwned(_coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, f.OwnerSeat, f.OwnerSeat, [CardZoneKind.Hand, CardZoneKind.Equipment], OwnedCardMoveIntent.Transfer, canSelect: (_, c) => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(c.Kind) && CanPlaceBenefitEquipment(f.OwnerSeat, c, _cardZonesOperations._cardZones.GetLocation(c.Id))), "equipment");
         else if (r.Stage == PlacedEquipmentBenefitStage.RecipientChoice && r.SelectedCardId is { } id && r.SelectedFrom is { } from)
-            foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && _coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(f.OwnerSeat, p.Seat, _coreAdvancedLifecycleOperations.GetAdvancedCard(id), from)).OrderBy(p => p.Seat))
+        {
+            var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(id);
+            foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(p => CanPlaceBenefitEquipment(f.OwnerSeat, p.Seat, card, from)).OrderBy(p => p.Seat))
                 Add("recipient", $"recipient.{(target.Seat)}", $"置入 {(target.Name)} 的装备区。", [], [target.Seat]);
+        }
         else if (r.Stage == PlacedEquipmentBenefitStage.WeaponTarget)
             foreach (var target in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && _coreNativeRuleQueriesOperations.GetCombatDistance(r.Placement!.RecipientSeat, p.Seat) == 1 && _coreProgramCardPaymentsOperations.BuildOwnedCardPaymentChoices(f.Id, f.OwnerSeat, p.Seat, [CardZoneKind.Hand, CardZoneKind.Equipment, CardZoneKind.Judgment], OwnedCardMoveIntent.Discard).Count > 0).OrderBy(p => p.Seat))
                 Add("weapon-target", $"target.{(target.Seat)}", $"弃置 {(target.Name)} 区域里的一张牌。", [], [target.Seat]);
@@ -140,11 +147,25 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitsRuntime
             if (!_coreMatchParticipantsPlayersAccess._players[owner].IsAlive || _coreNativeRuleQueriesOperations.GetCombatDistance(r.Placement!.RecipientSeat, owner) != 1 || _coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(f.OwnerSeat, card, from, OwnedCardMoveIntent.Discard))
                 throw new InvalidOperationException("Weapon benefit lost its current directed-distance or discard eligibility.");
             var before = _coreCardMovementJournalMovementSequenceAccess._movementSequence;
+            CardMovementRecord? paid = null;
             _coreRuntimeOperations.ReplaceRuntimeTop(f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-            _coreNativeLogicalDiscardsOperations.MoveLogicalDiscard(f.OwnerSeat, f.OwnerSeat, card, from, new(PlacedEquipmentDiscardReason), movement => _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id));
+            _coreNativeLogicalDiscardsOperations.MoveLogicalDiscard(f.OwnerSeat, f.OwnerSeat, card, from,
+                new(PlacedEquipmentDiscardReason), movement =>
+                {
+                    paid = movement;
+                    _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id);
+                });
             f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
             var payment = new PlacedEquipmentDiscard(owner, card.Id, card.Kind, from, card.IsGeneralWeapon, before, _coreCardMovementJournalMovementSequenceAccess._movementSequence);
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PlacedEquipmentBenefit = r with { Discard = payment, Stage = PlacedEquipmentBenefitStage.DiscardChildren } });
+            if (paid is null || !MatchesPlacedEquipmentDiscard(payment, paid))
+                throw new InvalidOperationException("The equipment benefit lost the selected card's actual discard movement.");
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+            {
+                PlacedEquipmentBenefit = r with
+                {
+                    Discard = payment, DiscardMovement = paid, Stage = PlacedEquipmentBenefitStage.DiscardChildren
+                }
+            });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PlacedEquipmentBenefitDiscardedEvent(f.Id, payment));
             ContinuePlacedEquipmentMovement(f);
             return;
@@ -160,27 +181,45 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitsRuntime
         if (step != "recipient" || selected.Targets is not [var recipient] || r.SelectedCardId is not { } cardId || r.SelectedFrom is not { } source)
             throw new InvalidOperationException("Equipment placement lost its actual selected recipient.");
         var equipment = _coreAdvancedLifecycleOperations.GetAdvancedCard(cardId);
-        if (equipment.IsGeneralWeapon || !_coreEquipmentPlacementAndHpPairOperations.CanPlaceOwnedEquipment(f.OwnerSeat, recipient, equipment, source))
+        if (!CanPlaceBenefitEquipment(f.OwnerSeat, recipient, equipment, source))
             throw new InvalidOperationException("The chosen equipment cannot actually enter this recipient's slot.");
         var slot = _coreFieldEquipmentOperations.FieldEquipmentSlot(equipment);
         var equipped = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[recipient]).Where(c => _coreFieldEquipmentOperations.FieldEquipmentSlot(c) == slot).ToArray();
         var replaced = equipped.Length >= _coreMatchParticipantsPlayersAccess._players[recipient].EquipmentSlotCapacity(slot) ? equipped[0] : null;
         var seq = _coreCardMovementJournalMovementSequenceAccess._movementSequence;
+        CardMovementRecord? entry = null;
+        CardMovementRecord? replacement = null;
+        var recipientZone = CardLocation.Equipment(recipient);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         if (replaced is not null)
         {
             _coreAdvancedWeaponsOperations.CopyFirstReplacedWeapon(equipment, replaced);
-            _corePhysicalMovementFacadesOperations.MoveCard(replaced, CardLocation.Equipment(recipient), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace);
+            _corePhysicalMovementFacadesOperations.MoveCard(replaced, recipientZone, CardLocation.DiscardPile,
+                CardMoveReasons.EquipmentReplace, beforeFact: move => replacement = move);
         }
 
-        _corePhysicalMovementFacadesOperations.MoveCard(equipment, source, CardLocation.Equipment(recipient), CardMoveReasons.EquipmentEnter);
+        _corePhysicalMovementFacadesOperations.MoveCard(equipment, source, recipientZone,
+            CardMoveReasons.EquipmentEnter, beforeFact: move => entry = move);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id); // Preserve real queued Silver Lion / recovery-replacement fields after both moves.
         var placement = new PlacedEquipmentPayment(cardId, equipment.Kind, source, recipient, slot, replaced?.Id, replaced?.IsGeneralWeapon == true, seq, _coreCardMovementJournalMovementSequenceAccess._movementSequence);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { PlacedEquipmentBenefit = r with { Placement = placement, Stage = PlacedEquipmentBenefitStage.PlacementChildren } });
+        var movements = new EquipmentPlacementMovements(entry ??
+            throw new InvalidOperationException("Equipment placement lost its original entry movement."), replacement);
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+        {
+            PlacedEquipmentBenefit = r with
+            {
+                Placement = placement, PlacementMovements = movements, Stage = PlacedEquipmentBenefitStage.PlacementChildren
+            }
+        });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(f.Id, recipient, slot, cardId, equipment.Kind, replaced?.Id));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PlacedEquipmentBenefitPaidEvent(f.Id, placement));
         ContinuePlacedEquipmentMovement(f);
     }
+
+    internal static bool MatchesPlacedEquipmentDiscard(PlacedEquipmentDiscard payment, CardMovementRecord movement) =>
+        movement.BatchId > 0 && movement.Sequence > payment.SequenceBefore && movement.Sequence <= payment.SequenceAfter &&
+        movement.CardId == payment.CardId && movement.CardKind == payment.PrintedKind &&
+        movement.From == payment.From && movement.To != movement.From && movement.Reason.Value == PlacedEquipmentDiscardReason;
 
     internal void ContinuePlacedEquipmentMovement(ProgramSkillFrame f)
     {

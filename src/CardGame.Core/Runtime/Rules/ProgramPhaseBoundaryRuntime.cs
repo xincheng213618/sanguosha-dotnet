@@ -6,7 +6,8 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
     IProgramRuntimePrompts prompts, IProgramWindowCursors cursors, IMatchParticipantStateAccess participants,
     ICardZoneQueries zones, IProgramContentQueries content, IProgramTurnQueries turn,
     IProgramBindingActions bindings, IProgramBindingFacts bindingFacts, IProgramWindowCandidateQueries triggers,
-    IProgramPhaseBoundaryFacts facts, IProgramPhaseBoundaryProtocols native)
+    IProgramPhaseBoundaryFacts facts, IProgramPhaseBoundaryProtocols native, IActualCardUseHistoryQueries useHistory,
+    IActualDiscardRecoveryPhaseQueries actualPhases)
 {
     private IProgramRuntimeFrames Frames => frames;
     private IProgramRuntimeEvents Events => events;
@@ -24,11 +25,18 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
             return false;
 
         var ownerFacts = triggers.Capture(owner);
+        var historyPoint = content.RequiresFact(ProgramTrackedFact.ActualCardUseSuit)
+            ? new CardUseHistoryPoint(turn.TurnNumber, owner.Seat, useHistory.CardUseHistoryCursor)
+            : null;
+        if (historyPoint is not null)
+            ownerFacts = ownerFacts with { HistoryPoint = historyPoint };
         var items = participants.Players.Where(player => player.IsAlive &&
                 triggers.Shard(player).GetInstanceTriggers(SkillProgramTriggerWindow.TurnEnding).Count != 0)
             .SelectMany(player =>
             {
                 var playerFacts = player.Seat == owner.Seat ? ownerFacts : triggers.Capture(player);
+                if (player.Seat != owner.Seat && historyPoint is not null)
+                    playerFacts = playerFacts with { HistoryPoint = historyPoint };
                 if (triggers.Shard(player).GetUniqueTriggers(SkillProgramTriggerWindow.TurnEnding).Any(binding =>
                     ProgramInstructionResolver.Default.Features(binding.Trigger).UsesValue(SkillProgramTriggerValueKind.EventTargetHandCount)))
                     playerFacts = playerFacts with { EventTargetHandCount = zones.CardsAt(CardLocation.Hand(owner.Seat)).Count };
@@ -55,11 +63,7 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
         native.AppendQushiEndingItems(items);
         native.AppendLianjuEndingItems(items);
         native.AppendPipelineEndingItems(items);
-        var ordered = items
-            .OrderBy(item => facts.RelativeTableOrder(owner.Seat, item.Candidate?.OwnerSeat ?? item.RetentionOwnerSeat!.Value))
-            .ThenByDescending(item => item.Priority)
-            .ThenBy(item => item.StableIdentity, StringComparer.Ordinal)
-            .ToArray();
+        var ordered = OrderTurnEndingItems(items, owner.Seat, facts.RelativeTableOrder).ToArray();
         if (ordered.Length == 0) return false;
 
         frames.Push(new TurnEndingBoundaryFrame(frames.NextId(), owner.Seat, turn.TurnNumber,
@@ -106,7 +110,7 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
             if (frame.ItemIndex >= frame.Items.Count)
             {
                 frames.Pop(frame.Id, ResolutionFrameKind.TurnEndingBoundary);
-                native.FinalizeEndTurn(participants.At(frame.OwnerSeat));
+                native.FinalizeEndTurn(participants.At(frame.OwnerSeat), frame.AdditionalPhases);
                 return;
             }
             var item = frame.Items[frame.ItemIndex];
@@ -122,7 +126,6 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
                     var context = CreateTurnEndingProgramContext(frame, candidate, item.Facts);
                     if (!bindingFacts.CanRun(candidate, context))
                     {
-                        native.ConsumeSkippedEarnedActualEnding(frame);
                         native.ConsumeSkippedPrepDiscardEnding(frame);
                         native.ConsumeSkippedFixedDistanceDebt(frame);
                         AdvanceTurnEndingBoundaryCandidate(frame, candidate, activated: false, completed: false);
@@ -148,6 +151,8 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
     internal void AdvanceTurnEndingBoundaryCandidate(TurnEndingBoundaryFrame frame,
         ProgramTriggerCandidate candidate, bool activated, bool completed)
     {
+        if (!activated)
+            native.ConsumeSkippedEarnedActualEnding(frame);
         events.AdvanceFact(new ProgramBindingResolvedEvent(frame.Id, candidate.SkillId, candidate.BindingId,
             candidate.SkillInstanceId, candidate.OwnerSeat, SkillProgramTriggerWindow.TurnEnding, activated, completed));
         cursors.AdvanceTurnEndingBoundaryCursor(frame);
@@ -180,8 +185,16 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
             .ThenByDescending(item => item.Priority).ThenBy(item => item.StableIdentity, StringComparer.Ordinal).ToArray();
         if (ordered.Length == 0) return false;
 
+        ActualDiscardRecoveryPhaseKey? scopedPlayPhase = ordered.Any(item => bindingFacts.Trigger(item.Candidate!).Effects.Any(effect =>
+            effect.CurrentPlayPhase || effect.PhaseEndIfNoDamage is not null))
+            ? actualPhases.Current() ?? throw new InvalidOperationException("Play-start scoped effects require a native actual phase.")
+            : null;
         frames.Push(new PlayPhaseStartingBoundaryFrame(frames.NextId(), owner.Seat, Array.AsReadOnly(ordered), ownerFacts)
-        { QingzhongStartingPhase = facts.CaptureQingzhongStartingPhase(owner), WeiluStartingPhase = facts.CaptureWeiluStartingPhase(owner) });
+        {
+            QingzhongStartingPhase = facts.CaptureQingzhongStartingPhase(owner),
+            WeiluStartingPhase = facts.CaptureWeiluStartingPhase(owner),
+            ScopedPlayPhase = scopedPlayPhase
+        });
         frames.AdvanceTop<PlayPhaseStartingBoundaryFrame>();
         return true;
     }

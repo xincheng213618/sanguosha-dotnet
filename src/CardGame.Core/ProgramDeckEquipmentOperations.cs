@@ -1,5 +1,7 @@
 namespace CardGame.Core;
 
+internal sealed record RandomDeckEquipmentMovementReturn(long UseFrameId, IReadOnlyList<CardMovementBatchContext> Batches);
+
 internal interface IDeckEquipmentProgramHost
 {
     SkillProgramStepOutcome UseRandomDeckEquipment(ProgramSkillFrame frame, int targetSeat, string resultBind);

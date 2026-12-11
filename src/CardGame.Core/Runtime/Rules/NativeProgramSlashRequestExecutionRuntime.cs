@@ -82,6 +82,9 @@ internal sealed class NativeProgramSlashRequestExecutionRuntime(IProgramRuntimeF
             !requests.OwnsAcceptance(parent, acceptance, acceptance.Identity.ActorSeat, acceptance.TargetSeat) ||
             frames.Find(supplied.Id) is not CardUseFrame use || !EngineOwners.CoreNativeCardClassificationsRuntime.IsSlashCard(use.CardKind))
             throw new InvalidOperationException("A native Slash execution requires its real original accepted program request.");
+        if (acceptance.Identity.Spec.IgnoreDistanceForAdditionalTargets &&
+            (use.SourceSeat != acceptance.Identity.ActorSeat || !use.TargetSeats.Contains(acceptance.TargetSeat)))
+            throw new InvalidOperationException("A group Slash must retain its accepted actor and original in-range target.");
         if (parent.SlashRequest!.ExecutionFrameId is { } previous && previous != use.Id)
             throw new InvalidOperationException("One accepted Slash request cannot issue two native uses.");
         var execution = new ProgramSlashRequestExecution(programId, use.Id, use.Action?.ActionId, acceptance);

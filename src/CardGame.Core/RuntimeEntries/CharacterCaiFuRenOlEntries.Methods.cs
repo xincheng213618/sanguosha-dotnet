@@ -7,7 +7,8 @@ internal sealed partial class CharacterCaiFuRenOlEntries
     internal SkillProgramStepOutcome BeginOrdinaryQieting(ProgramSkillFrame supplied) => _resolve().BeginOrdinaryQieting(supplied);
     internal bool CanActivateOrdinaryCaiFuRenXianzhou(ProgramActivationLegalityContext c) => _resolve().CanActivateOrdinaryCaiFuRenXianzhou(c);
     internal bool CanContinueIssuedOrdinaryCaiFuRen(ProgramSkillFrame f) => _resolve().CanContinueIssuedOrdinaryCaiFuRen(f);
-    internal bool CanMoveOrdinaryQietingEquipment(ProgramSkillFrame f, Card card) => _resolve().CanMoveOrdinaryQietingEquipment(f, card);
+    internal void CommitOrdinaryQietingEquipment(ProgramSkillFrame frame, Card card) =>
+        _resolve().CommitOrdinaryQietingEquipment(frame, card);
     internal PromptChoice ChooseOrdinaryQietingAi(PendingDecision decision, ProgramSkillFrame f) => _resolve().ChooseOrdinaryQietingAi(decision, f);
     internal PromptChoice ChooseOrdinaryXianzhouAi(PendingDecision d, ProgramSkillFrame f) => _resolve().ChooseOrdinaryXianzhouAi(d, f);
     internal void ContinueOrdinaryQieting(long id) => _resolve().ContinueOrdinaryQieting(id);

@@ -164,7 +164,11 @@ internal sealed class ProgramLifecycleWindowRuntime(IProgramRuntimeFrames frames
             case ProgramLifecycleContinuation.CompleteDiscardPhase:
                 returns.DiscardPhase(frame.OwnerSeat); break;
             case ProgramLifecycleContinuation.EndTurnAfterDiscardPhase:
-                returns.EndTurn(); break;
+                if (frame.ResumeDiscardActualPhaseEndFrameId is not null)
+                    phaseEnds.ReturnDiscardPhaseEndedWindow(frame);
+                else
+                    returns.EndTurn();
+                break;
             default:
                 throw new InvalidOperationException("Unsupported lifecycle continuation.");
         }

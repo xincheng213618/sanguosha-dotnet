@@ -1,0 +1,50 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-jigong",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "begin-rapid-assault",
+          "window": "playPhaseStarting",
+          "subject": "owner",
+          "optional": true,
+          "effects": [
+            { "op": "chooseOption", "target": "owner", "resultBind": "jigong-count", "options": [
+              { "id": "draw-one", "number": 1 },
+              { "id": "draw-two", "number": 2 },
+              { "id": "draw-three", "number": 3 }
+            ] },
+            { "op": "draw", "target": "owner", "amountExpr": ["choiceNumber", "jigong-count"],
+              "onUnknownAmount": "cancelBinding", "resultBind": "jigong-drawn", "awaitMovementTriggers": true },
+            { "op": "setTurnHandLimitFromPlayDamage", "target": "owner", "drawResultBind": "jigong-drawn",
+              "phaseEndRecoveryTrigger": "finish-rapid-assault" }
+          ]
+        },
+        {
+          "id": "finish-rapid-assault",
+          "window": "actualPhaseEnded",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "recover", "target": "owner", "amount": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "card:jie-shifei",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "draw-current-then-discard-max",
+          "minCards": 0, "maxCards": 0,
+          "minTargets": 0, "maxTargets": 0,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "effects": [{ "op": "drawTurnOwnerThenDiscardMaximumHandForDodge", "target": "owner",
+            "zones": ["hand", "equipment"] }]
+        }
+      ]
+    }
+  ]
+}

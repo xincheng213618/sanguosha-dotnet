@@ -49,7 +49,8 @@ internal sealed partial class CoreNativeQinglongRuntime
         var target = _coreMatchParticipantsPlayersAccess._players[attack.TargetSeat];
         return slashes.SelectMany(card => new[] { _coreOwnPublicPileConversionsOperations.PhysicalSlashUseBaseKind(source, card) }.Concat(_characterMiHengLeOperations.SiruiPhysicalSlashVariants(source, card).Concat(_characterGuanYuWumiaoOperations.JuewuPhysicalSlashVariants(source, card)).Concat(_characterCaoZhiLeOperations.FulePhysicalSlashVariants(source, card).Concat(_coreProgramCardLegalityOperations.CardLegality.NativeSlashVariants(new(source, card)))).Select(variant => variant.EffectiveKind)).Distinct().SelectMany(followupKind =>
         {
-            var cardDescription = CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind) ? $"使用【{(CardCatalog.Get(card.Kind).DisplayName)}】" : $"将【{(card.DisplayName)}】当作【杀】使用";
+            var cardDescription = CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind) ? $"使用【{CardCatalog.Get(card.Kind).DisplayName}】" :
+                $"将【{_coreCardConversionsOperations.ConversionMaterialName(card)}】当作【杀】使用";
             return _coreCardConversionsOperations.CreateConversionChoiceVariants(source, card, followupKind, forResponse: false, $"qinglong.slash.resolution-{(attack.ResolutionId)}.card-{(card.Id)}", $"{(cardDescription)}，继续攻击 {(target.Name)}。", [card.Id], [target.Seat], new Dictionary<string, string> { ["action"] = "qinglong-slash", ["response-card-kind"] = followupKind.ToString() });
         })).ToArray();
     }

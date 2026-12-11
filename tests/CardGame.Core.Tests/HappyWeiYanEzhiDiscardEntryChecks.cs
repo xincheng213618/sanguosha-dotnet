@@ -7,9 +7,48 @@ internal static class HappyWeiYanEzhiDiscardEntryChecks
 {
     private const string Ezhi = "happy:ezhi", Gujing = "happy:gujing";
     private const string Watch = "fixture:ezhi-reentry", Mode = "identity:ezhi-entry", Deck = "fixture:ezhi-entry-deck";
+    private const string SilverLionMode = "identity:classic-ezhi-lion-bone", WoundHolder = "wound-bone-holder";
     private const string DiscardBone = "skill-program.happy:gujing.discard";
     private const string Rediscard = "skill-program.fixture:ezhi-reentry.SelectAndMoveOwnedCard";
     private static readonly string[] Generals = ["fixture:ezhi-owner", "fixture:ezhi-holder", "fixture:ezhi-peer-a", "fixture:ezhi-peer-b"];
+
+    internal static void GujingSilverLionBoneDoesNotHealOnDepartureCold()
+    {
+        const int holder = 1;
+        var registry = ContentRegistry.Build(new StandardContentPackage(), new StandardActiveSkillExpansionPackage(includeJijiu: true),
+            new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(), new Fixture(withEzhi: false, silverLionBone: true));
+        var game = Start(registry, SilverLionMode);
+        var lion = game.CreateSnapshot(0).Players[0].Hand.Single(card => card.Kind == CardKind.SilverLion).Id;
+        var initialHp = game.CreateSnapshot(holder).Players[holder].Hp;
+        Accept(game, new UseProgramSkillCommand(0, Watch, WoundHolder, [], [holder], game.Revision, Next(game).PromptId));
+        Settle(game);
+        var wounded = game.CreateSnapshot(holder).Players[holder];
+        Require(wounded.Hp == initialHp - 1 && wounded.Hp < wounded.MaxHp, "The original holder is genuinely wounded by a public health change.");
+
+        Accept(game, new UseProgramSkillCommand(0, Gujing, "bone-path", [], [holder], game.Revision, P(game)!.PromptId));
+        GujingChoice(game, $"card:{lion}");
+        GujingChoice(game, "slot:Armor");
+        GujingChoice(game, $"abolish:{lion}");
+        Require(Zone(game, lion) == CardLocation.Equipment(holder) &&
+            game.CreateSnapshot(0).Players[holder].Equipment.Single() is
+                { IsBone: true, Kind: CardKind.SilverLion, OccupiedEquipmentSlot: EquipmentSlot.Armor } represented &&
+            represented.Id == lion && Next(game).SkillPrompt?.SkillId == Gujing,
+            "The physical Silver Lion occupies Armor only as Gujing's original bone before removal.");
+        game = Cold(game, registry);
+        GujingChoice(game, "finish");
+        Settle(game);
+        var departure = game.CardMovements.Single(move => move.CardId == lion && move.Reason.Value == DiscardBone);
+        Require(departure.From == CardLocation.Equipment(holder) && departure.To == CardLocation.DiscardPile &&
+            Facts<HappyWeiYanGujingAbolishedEvent>(game).Single() is { Holder: holder, Slot: EquipmentSlot.Armor } abolition &&
+            abolition.After == departure.Sequence &&
+            game.CreateSnapshot(holder).Players[holder].EquipmentSlotCapacities?.GetValueOrDefault(EquipmentSlot.Armor) == 0,
+            "The selected cold bone really leaves Equipment once and its original slot is abolished.");
+        Require(game.CreateSnapshot(holder).Players[holder].Hp == wounded.Hp &&
+            !Facts<SilverLionRemovedRecoveryEvent>(game).Any(fact => fact.PlayerSeat == holder) &&
+            !Facts<RecoveryAppliedEvent>(game).Any(fact => fact.TargetSeat == holder),
+            "The former holder's missing HP stays unchanged when the represented Silver Lion leaves as a bone.");
+        _ = Cold(game, registry);
+    }
 
     internal static void GujingBoneOccupiesChosenSlotWithoutPrintedEffectsCold()
     {
@@ -152,12 +191,12 @@ internal static class HappyWeiYanEzhiDiscardEntryChecks
         Answer(game, choice => choice.Parameters.GetValueOrDefault("option") == option);
     }
 
-    private static GameEngine Start(ContentRegistry content)
+    private static GameEngine Start(ContentRegistry content, string mode = Mode)
     {
         var game = GameEngine.CreateStandard(new GameOptions
         {
             Seed = 17, PlayerCount = 4, HumanSeat = 0, HumanSeats = [0, 1, 2, 3], HumanRole = Role.Lord,
-            ModeId = Mode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
+            ModeId = mode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
         }, content);
         Accept(game, new StartGameCommand());
         while (Next(game) is { Kind: DecisionKind.SelectGeneral } selection)
@@ -179,15 +218,20 @@ internal static class HappyWeiYanEzhiDiscardEntryChecks
         return restored;
     }
 
-    private sealed class Fixture(bool withEzhi = true) : IGameContentPackage
+    private sealed class Fixture(bool withEzhi = true, bool silverLionBone = false) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-happy-wei-yan-ezhi-entry", new(1, 0));
 
         public void Register(IContentRegistryBuilder builder)
         {
-            CharacterFixtureContent.Register(builder, "happy:shen-wei-yan");
+            if (!silverLionBone)
+                CharacterFixtureContent.Register(builder, "happy:shen-wei-yan");
+            var wound = silverLionBone ? $$"""
+                ,"activations":[{"id":"{{WoundHolder}}","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":1,
+                  "effects":[{"op":"loseHp","target":"selectedTarget","amount":1}]}]
+                """ : "";
             var rules = $$"""
-                {"skills":[{"id":"{{Watch}}","revision":1,"triggers":[{"id":"draw-and-discard","window":"afterTurnEnded",
+                {"skills":[{"id":"{{Watch}}","revision":1{{wound}},"triggers":[{"id":"draw-and-discard","window":"afterTurnEnded",
                   "subject":"owner","priority":1000,"optional":true,"effects":[
                   {"op":"draw","target":"owner","amount":1,"awaitMovementTriggers":true},
                   {"op":"selectAndMoveOwnedCard","target":"owner","chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"owner"},
@@ -203,11 +247,12 @@ internal static class HappyWeiYanEzhiDiscardEntryChecks
                 "shu", 6, withEzhi ? [Gujing, Watch] : [Watch]));
             foreach (var general in Generals.Skip(1))
                 builder.AddGeneral(new(general, "同桌", "supporter", "standard:none", "wei", 5));
-            builder.AddDeck(new(Deck, "四张真实青釭剑", InitialHandSize: 1, DrawPerTurn: 0, [])
+            var card = silverLionBone ? "classic:silver-lion" : "standard:qinggang_sword";
+            builder.AddDeck(new(Deck, silverLionBone ? "四张真实白银狮子" : "四张真实青釭剑", InitialHandSize: 1, DrawPerTurn: 0, [])
             {
-                PhysicalCards = Enumerable.Range(2, 4).Select(rank => new ContentDeckPhysicalCard("standard:qinggang_sword", Suit.Club, rank)).ToArray()
+                PhysicalCards = Enumerable.Range(2, 4).Select(rank => new ContentDeckPhysicalCard(card, Suit.Club, rank)).ToArray()
             });
-            builder.AddMode(new(Mode, "欢乐恶峙原弃骨", 4, 4, new Dictionary<string, int>
+            builder.AddMode(new(silverLionBone ? SilverLionMode : Mode, "欢乐恶峙原弃骨", 4, 4, new Dictionary<string, int>
             {
                 [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2
             }, Deck, GeneralCandidateCount: 4, GeneralPoolIds: Generals));

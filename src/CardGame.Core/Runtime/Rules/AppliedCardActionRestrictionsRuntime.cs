@@ -8,6 +8,10 @@ public sealed class CardActionProhibitionOptions(IReadOnlyList<SkillStateBoundar
 {
     public IReadOnlyList<SkillStateBoundarySpec> Until { get; } = Array.AsReadOnly(until.ToArray());
     public int? PhysicalMaterialCount { get; } = physicalMaterialCount;
+    internal static IReadOnlyList<SkillStateBoundarySpec> RoundUseSuitUntil { get; } = Array.AsReadOnly(new[]
+    {
+        new SkillStateBoundarySpec(SkillStateBoundaryEvent.RoundAdvanced, null, SkillStateBoundaryTiming.Before)
+    });
 }
 
 public sealed partial class SkillProgramEffect
@@ -21,6 +25,8 @@ internal interface IAppliedCardActionRestrictions : IProgramRuntimeOperations
     bool IsMaterialUseForbidden(int actorSeat, IReadOnlyList<int> physicalCardIds, Suit? finalEffectiveSuit);
     TurnCardActionProhibition GrantNextActualUseSuit(ProgramSkillFrame frame, int recipientSeat, Suit suit);
     TurnCardActionProhibition Grant(ProgramSkillFrame frame, int recipientSeat, SkillProgramEffect effect);
+    void GrantOwnRoundUseSuits(ProgramSkillFrame frame, IReadOnlyList<Suit> suits);
+    int CountOwnRoundUseSuits(int ownerSeat, string skillId, string skillInstanceId);
 }
 
 [ProgramRuntimeModule, ProgramCapability]
@@ -35,6 +41,26 @@ internal sealed class AppliedCardActionRestrictionsRuntime(EngineOwners.IKernelT
         new SkillStateBoundarySpec(SkillStateBoundaryEvent.ActualTurnReturned, SkillStateSubject.TurnOwner,
             SkillStateBoundaryTiming.After)
     });
+
+    public void GrantOwnRoundUseSuits(ProgramSkillFrame frame, IReadOnlyList<Suit> suits)
+    {
+        if (suits.Count == 0) return;
+        if (suits.Any(suit => suit is not (Suit.Spade or Suit.Heart or Suit.Club or Suit.Diamond)) ||
+            suits.Distinct().Count() != suits.Count)
+            throw new InvalidOperationException("A round use restriction requires distinct chromatic suits.");
+        Grant(frame, frame.OwnerSeat, new SkillProgramEffect(SkillProgramEffectOp.GrantTurnCardActionProhibition,
+            SkillProgramEffectTarget.Owner, 0, new(SkillProgramConditionKind.Always, 0, []),
+            suits: suits, actionTypes: [CardActionType.Use])
+        { CardActionProhibition = new(CardActionProhibitionOptions.RoundUseSuitUntil, null) });
+    }
+
+    public int CountOwnRoundUseSuits(int ownerSeat, string skillId, string skillInstanceId) =>
+        effects._turnCardUseEffects.ActionProhibitions.Where(item =>
+            item.AffectedSeat == ownerSeat && item.Source.OwnerSeat == ownerSeat && item.Source.SkillId == skillId &&
+            item.Source.SkillInstanceId == skillInstanceId && item.ActionTypes.SequenceEqual([CardActionType.Use]) &&
+            item.CardKinds.Count == 0 && item.PhysicalMaterialCount is null &&
+            item.Lifetime?.Until is [{ Event: SkillStateBoundaryEvent.RoundAdvanced, Timing: SkillStateBoundaryTiming.Before }])
+            .SelectMany(item => item.Suits ?? []).Distinct().Count();
 
     public bool IsMaterialUseForbidden(int actorSeat, IReadOnlyList<int> physicalCardIds, Suit? finalEffectiveSuit)
     {

@@ -2,7 +2,10 @@
 namespace CardGame.Core.RuntimeEntries;
 internal sealed partial class CoreGameEngineProgramCardPaymentsEntries
 {
-    internal IReadOnlyList<PromptChoice> BuildOwnedCardPaymentChoices(long frameId, int chooserSeat, int cardOwnerSeat, IReadOnlyList<CardZoneKind> zones, OwnedCardMoveIntent intent, IReadOnlyList<SkillProgramCardCategory>? cardCategories = default, IReadOnlyList<CardKind>? cardKinds = default, IReadOnlyList<Suit>? suits = default, Func<CardZoneKind, Card, bool>? canSelect = default, SkillProgramCardDestination destination = (SkillProgramCardDestination)1, int? destinationSeat = default, bool prohibitReplacingEquipment = false, int? correspondingZoneSeat = default) => _resolve().BuildOwnedCardPaymentChoices(frameId, chooserSeat, cardOwnerSeat, zones, intent, cardCategories, cardKinds, suits, canSelect, destination, destinationSeat, prohibitReplacingEquipment, correspondingZoneSeat);
+    internal bool CanSelectMovableActivationTargetCard(int actorSeat, SkillProgramEffect effect, int targetSeat) =>
+        _resolve().CanSelectMovableActivationTargetCard(actorSeat, effect, targetSeat);
+
+    internal IReadOnlyList<PromptChoice> BuildOwnedCardPaymentChoices(long frameId, int chooserSeat, int cardOwnerSeat, IReadOnlyList<CardZoneKind> zones, OwnedCardMoveIntent intent, IReadOnlyList<SkillProgramCardCategory>? cardCategories = default, IReadOnlyList<CardKind>? cardKinds = default, IReadOnlyList<Suit>? suits = default, Func<CardZoneKind, Card, bool>? canSelect = default, SkillProgramCardDestination destination = (SkillProgramCardDestination)1, int? destinationSeat = default, bool prohibitReplacingEquipment = false) => _resolve().BuildOwnedCardPaymentChoices(frameId, chooserSeat, cardOwnerSeat, zones, intent, cardCategories, cardKinds, suits, canSelect, destination, destinationSeat, prohibitReplacingEquipment);
     internal bool CanEnterEquipmentSlot(int recipientSeat, Card card) => _resolve().CanEnterEquipmentSlot(recipientSeat, card);
     internal bool CanMoveProgramCardToCorrespondingZone(Card card, CardZoneKind sourceZone, int destinationSeat) => _resolve().CanMoveProgramCardToCorrespondingZone(card, sourceZone, destinationSeat);
     internal int CountLivingInAttackRange(int subjectSeat) => _resolve().CountLivingInAttackRange(subjectSeat);

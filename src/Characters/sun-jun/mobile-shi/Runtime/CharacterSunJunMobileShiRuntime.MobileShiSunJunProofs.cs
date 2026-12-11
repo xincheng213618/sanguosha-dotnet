@@ -3,14 +3,15 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterSunJunMobileShiRuntime
 {
-    internal bool ValidShiSj(ProgramSkillFrame f) => f.ShiSunJun is { } r && f.SkillId == ShiSjXiongtu && f.InstructionIndex == 1 && r.Source == ShiSjSource(f) && r.Hash == f.GameplayHash && r.Turn == _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber && Enum.IsDefined(r.Stage) && r.Before >= 0 && r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && _coreTableSeatQueriesOperations.IsValidPlayerSeat(r.Target) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiSunJunStartedEvent>().Count(e => e == new ShiSunJunStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.Target)) == 1;
+    internal bool ValidShiSj(ProgramSkillFrame f) => f.ShiSunJun is { } r && IsShiSjXiongtu(f.SkillId) && f.InstructionIndex == 1 && r.Source == ShiSjSource(f) && r.Hash == f.GameplayHash && r.Turn == _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnNumber && Enum.IsDefined(r.Stage) && r.Before >= 0 && r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && _coreTableSeatQueriesOperations.IsValidPlayerSeat(r.Target) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiSunJunStartedEvent>().Count(e => e == new ShiSunJunStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.Target)) == 1;
     internal bool ShiSjMovement(ProgramSkillFrame f, SkillProgramEffect? e, ProgramMovementContinuation p) => f.ShiSunJun is { } r && ValidShiSj(f) && r.Stage is ShiSunJunStage.DiscardChildren or ShiSunJunStage.CostChildren or ShiSunJunStage.DrawChildren && p.SubjectSeat == f.OwnerSeat && p.BeforeCount == 0 && p.CoverageResultBind is null && p == f.PendingMovementContinuation && e?.Op is SkillProgramEffectOp.ResolveMobileShiXiongtu or SkillProgramEffectOp.ResolveMobileShiXiongtuDamageBenefit;
     internal bool ShiSjFirstChild(ProgramSkillFrame f, ResolutionFrame child)
     {
         if (!ValidShiSj(f) || f.ShiSunJun is not { } r)
             return false;
-        if (CoreGameEngineNativeDrawAttemptsRuntime.NativeDrawAttemptRidesOn(child, f))
-            return r.Stage == ShiSunJunStage.Drawing;
+        if (child is NativeDrawAttemptFrame draw)
+            return r.Stage == ShiSunJunStage.Drawing &&
+                CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, f.OwnerSeat, ShiSjDrawCount(f.SkillId));
         if (child is PublicHandRevealWindowFrame reveal)
             return r.Stage == ShiSunJunStage.RevealChildren && reveal.ParentFrameId == f.Id && reveal.ReturnKind == PublicHandRevealReturnKind.Registered && reveal.ReturnKey == "mobile-shi-sun-jun-hand";
         if (child is CardsMovedTriggerWindowFrame moved && f.PendingMovementContinuation is { } pending && ShiSjMovement(f, _corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(f), pending))

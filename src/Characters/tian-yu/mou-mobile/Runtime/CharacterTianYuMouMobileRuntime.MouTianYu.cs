@@ -5,6 +5,8 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterTianYuMouMobileRuntime
 {
+    private const string ZhenxiMoveReason = "skill-program.mou-mobile:zhenxi.field";
+
     internal bool HasMouTianYu => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMouTianYuYangshi) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMouTianYuZhenxi);
     internal int MouTianYuActualTurn => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<TurnStartedEvent>().Count();
 
@@ -62,7 +64,8 @@ internal sealed partial class CharacterTianYuMouMobileRuntime
         if (r.Stage == MouTianYuStage.Branch)
         {
             choices.Add(C("discard", $"弃置其至多{(r.Distance)}张手牌"));
-            choices.Add(C("move", "移动其场上的一张牌"));
+            if (MouTianYuFieldMoves(r.TargetSeat).Any())
+                choices.Add(C("move", "移动其场上的一张牌"));
             if (r.Backwater)
                 choices.Add(C("backwater", "背水：依次执行两项"));
         }
@@ -74,22 +77,34 @@ internal sealed partial class CharacterTianYuMouMobileRuntime
             choices.Add(C("confirm", $"确认弃置{(r.Selected.Count)}张手牌"));
         }
 
-        if (r.Stage == MouTianYuStage.Move && _coreMatchParticipantsPlayersAccess._players[r.TargetSeat].IsAlive)
-        {
-            foreach (var zone in new[]
-            {
-                CardZoneKind.Equipment,
-                CardZoneKind.Judgment
-            }
-
-            )
-                foreach (var card in _cardZonesOperations._cardZones.CardsAt(new(zone, r.TargetSeat)))
-                    foreach (var recipient in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != r.TargetSeat))
-                        if (zone == CardZoneKind.Equipment ? !card.IsGeneralWeapon && _coreProgramCardPaymentsOperations.CanEnterEquipmentSlot(recipient.Seat, card) : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, recipient.Seat))
-                            choices.Add(C("field", $"将【{(card.DisplayName)}】移至{(recipient.Name)}", [card.Id], [recipient.Seat], new Dictionary<string, string> { ["source-zone"] = zone.ToString() }));
-        }
+        if (r.Stage == MouTianYuStage.Move)
+            foreach (var (card, source, recipient) in MouTianYuFieldMoves(r.TargetSeat))
+                choices.Add(C("field", $"将【{_snapshots.Snapshot(card).DisplayName}】移至{recipient.Name}", [card.Id], [recipient.Seat],
+                    new Dictionary<string, string> { ["source-zone"] = source.Zone.ToString() }));
 
         return Array.AsReadOnly(choices.ToArray());
+    }
+
+    private IEnumerable<(Card Card, CardLocation Source, CharacterState Recipient)> MouTianYuFieldMoves(int targetSeat)
+    {
+        if (!_coreMatchParticipantsPlayersAccess._players[targetSeat].IsAlive)
+            yield break;
+
+        var reason = new CardMoveReason(ZhenxiMoveReason);
+        foreach (var zone in new[] { CardZoneKind.Equipment, CardZoneKind.Judgment })
+        {
+            var source = new CardLocation(zone, targetSeat);
+            foreach (var card in _cardZonesOperations._cardZones.CardsAt(source))
+                foreach (var recipient in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != targetSeat))
+                {
+                    var legal = zone == CardZoneKind.Equipment
+                        ? _coreEquipmentPlacementOperations.CanTransferOwnedEquipmentToFreeSlot(
+                            card, source, recipient.Seat, reason)
+                        : _coreProgramCardPaymentsOperations.CanMoveProgramCardToCorrespondingZone(card, zone, recipient.Seat);
+                    if (legal)
+                        yield return (card, source, recipient);
+                }
+        }
     }
 
     internal void PublishMouTianYu(ProgramSkillFrame f)
@@ -162,7 +177,16 @@ internal sealed partial class CharacterTianYuMouMobileRuntime
         var from = _cardZonesOperations._cardZones.GetLocation(id);
         var cardToMove = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == id);
         var destination = new CardLocation(from.Zone, choice.Targets.Single());
-        MutateMouTianYu(f, MouTianYuStage.Complete, () => _corePhysicalMovementFacadesOperations.MoveCard(cardToMove, from, destination, new("skill-program.mou-mobile:zhenxi.field"), move => _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MouTianYuFieldMovedEvent(f.Id, id, move.From, move.To)), disclosure: CardMovementDisclosure.FaceUp));
+        var reason = new CardMoveReason(ZhenxiMoveReason);
+        var disclosure = from.Zone == CardZoneKind.Equipment
+            ? _coreEquipmentPlacementOperations.FieldEquipmentTransferDisclosure(cardToMove) : CardMovementDisclosure.FaceUp;
+        MutateMouTianYu(f, MouTianYuStage.Complete, () =>
+            _corePhysicalMovementFacadesOperations.MoveCard(cardToMove, from, destination, reason, move =>
+            {
+                if (move.BatchId > 0 && move.CardId == id && move.From == from && move.To == destination && move.Reason == reason)
+                    _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                        new MouTianYuFieldMovedEvent(f.Id, id, move.From, move.To));
+            }, disclosure: disclosure));
     }
 
     internal void MutateMouTianYu(ProgramSkillFrame f, MouTianYuStage next, Action mutation)

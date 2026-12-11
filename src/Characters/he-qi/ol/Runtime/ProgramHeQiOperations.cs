@@ -10,6 +10,7 @@ public sealed record HeQiReceipt(CardConversionSource Source,string GameplayHash
     public IReadOnlyList<int> Revealed {get=>_revealed;init=>_revealed=Array.AsReadOnly((value??[]).ToArray());}
     private readonly IReadOnlyList<HeQiMaterial> _paid=Array.AsReadOnly((Paid??[]).ToArray());
     public IReadOnlyList<HeQiMaterial> Paid {get=>_paid;init=>_paid=Array.AsReadOnly((value??[]).ToArray());}
+    internal HappyWeiYanGainRequestSettlement? ObtainSettlement { get; init; }
 }
 public sealed record HeQiStartedEvent(long FrameId,CardConversionSource Source,string GameplayHash,int InstructionIndex,int TurnNumber,int TargetSeat,int Maximum):IGameEvent;
 public sealed record HeQiSegmentPaidEvent(long FrameId,CardConversionSource Source,string GameplayHash,HeQiStage Stage,long Before,long After,int Count):IGameEvent;

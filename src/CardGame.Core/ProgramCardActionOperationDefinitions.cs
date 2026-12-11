@@ -1,4 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace CardGame.Core;
+
+public sealed partial class SkillProgramEffect
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? TargetRequiresMovableCard { get; internal init; }
+}
 
 internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
@@ -10,7 +18,7 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
 
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "chooserRef", "cardOwnerRef", "zones", "count", "countExpr", "exceptBind", "onInsufficient", "destination", "targetRef", "resultBind", "cardCategories", "cardKinds", "suits", "suitFrom", "skipIfNoCards", "allowSameOwnerHandReturn", "coverageResultBind", "awaitMovementTriggers", "revealBeforeMove", "freezeMovedCardSuit", "prohibitReplacingEquipment", "allowDecline", "condition", "slashRedirectPostCostRange", "giveBy");
+        r.AllowOnly("op", "target", "chooserRef", "cardOwnerRef", "zones", "count", "countExpr", "exceptBind", "onInsufficient", "destination", "destinationZone", "targetRef", "resultBind", "cardCategories", "cardKinds", "suits", "suitFrom", "skipIfNoCards", "allowSameOwnerHandReturn", "coverageResultBind", "awaitMovementTriggers", "revealBeforeMove", "freezeMovedCardSuit", "prohibitReplacingEquipment", "allowDecline", "condition", "slashRedirectPostCostRange", "giveBy", "targetRequiresMovableCard");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target != SkillProgramEffectTarget.Owner)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.target: must be owner.");
@@ -26,8 +34,12 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
         var destination = r.RequiredEnum<SkillProgramCardDestination>("destination");
         if (destination is not (SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.DrawPileTop or
                 SkillProgramCardDestination.SelectedTargetHand or SkillProgramCardDestination.SelectedTargetEquipment or
-                SkillProgramCardDestination.SelectedTargetCorrespondingZone))
+                SkillProgramCardDestination.SelectedTargetCorrespondingZone or SkillProgramCardDestination.OwnerPersistentZone))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.destination: unsupported destination.");
+        var persistentDeposit = destination == SkillProgramCardDestination.OwnerPersistentZone;
+        var destinationZone = r.Has("destinationZone") ? r.RequiredEnum<CardZoneKind>("destinationZone") : (CardZoneKind?)null;
+        if (persistentDeposit ? destinationZone is not (CardZoneKind.Authority or CardZoneKind.BuquWound or CardZoneKind.Chunlao) : destinationZone is not null)
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.destinationZone: only ownerPersistentZone requires a public persistent owner zone.");
         if ((destination is SkillProgramCardDestination.SelectedTargetHand
                 or SkillProgramCardDestination.SelectedTargetEquipment
                 or SkillProgramCardDestination.SelectedTargetCorrespondingZone) != r.Has("targetRef"))
@@ -58,8 +70,8 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
             zones.Count == 1 && zones[0] == CardZoneKind.Hand)
             throw new InvalidOperationException(
                 $"Invalid skill program at {r.Path}: hand-source corresponding-zone moves must set prohibitReplacingEquipment.");
-        var chooserRef = r.RequiredParticipantReference("chooserRef");
-        var cardOwnerRef = r.RequiredParticipantReference("cardOwnerRef");
+        var chooserRef = r.RequiredParticipantReference("chooserRef", allowTurnOwner: persistentDeposit);
+        var cardOwnerRef = r.RequiredParticipantReference("cardOwnerRef", allowTurnOwner: persistentDeposit);
         if(destination == SkillProgramCardDestination.DrawPileTop &&
             (chooserRef.Kind != ProgramParticipantRef.Owner ||
              cardOwnerRef.Kind != ProgramParticipantRef.Owner &&
@@ -79,6 +91,9 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
         var allowSameOwnerHandReturn = r.Has("allowSameOwnerHandReturn") && r.RequiredBool("allowSameOwnerHandReturn");
         var coverageResultBind = r.Has("coverageResultBind") ? r.OptionalIdentifier("coverageResultBind") : null;
         var awaitMovementTriggers = r.Has("awaitMovementTriggers") && r.RequiredBool("awaitMovementTriggers");
+        if (persistentDeposit && (chooserRef != cardOwnerRef || chooserRef.Kind is not (ProgramParticipantRef.Owner or ProgramParticipantRef.TurnOwner) ||
+            zones is not [CardZoneKind.Hand] || count != 1 || !awaitMovementTriggers || !skipIfNoCards || r.Has("resultBind") || r.Has("exceptBind") || r.Has("onInsufficient")))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: public pile deposits require one own hand card, optional empty-source skip and awaited movement.");
         var revealBeforeMove = r.Has("revealBeforeMove") && r.RequiredBool("revealBeforeMove");
         var allowDecline = r.Has("allowDecline") && r.RequiredBool("allowDecline");
         if (allowDecline && (!skipIfNoCards || !awaitMovementTriggers ||
@@ -116,7 +131,7 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
             throw new InvalidOperationException(
                 $"Invalid skill program at {r.Path}.suitFrom: damage-card suit matching takes one event-target hand card to the owner's hand without static suits.");
         var effect = new SkillProgramEffect(Op, target, count, r.Condition(), zones: zones,
-            destination: destination, resultBind: r.OptionalIdentifier("resultBind"),
+            destination: destination, destinationZone: destinationZone, resultBind: r.OptionalIdentifier("resultBind"),
             chooserRef: chooserRef, cardOwnerRef: cardOwnerRef, cardCategories: cardCategories,
             suits: suits,
             targetReference: r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null,
@@ -128,7 +143,24 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
             suitFrom: suitFrom, exceptBind: r.OptionalIdentifier("exceptBind"))
         { SlashRedirectPostCostRange = r.Has("slashRedirectPostCostRange") ? r.RequiredBool("slashRedirectPostCostRange") : null,
           GiveBy = ProgramCardGiving.Parse(r, destination), CountExpression = countExpression,
-          OnInsufficient = r.Has("onInsufficient") ? r.RequiredEnum<ProgramInsufficientCardBehavior>("onInsufficient") : null };
+          OnInsufficient = r.Has("onInsufficient") ? r.RequiredEnum<ProgramInsufficientCardBehavior>("onInsufficient") : null,
+          TargetRequiresMovableCard = r.Has("targetRequiresMovableCard") ? r.RequiredBool("targetRequiresMovableCard") : null };
+        var ownPayment = cardOwnerRef.Kind == ProgramParticipantRef.Owner;
+        if (effect.TargetRequiresMovableCard is not null &&
+            (effect.TargetRequiresMovableCard != true || chooserRef.Kind != ProgramParticipantRef.Owner ||
+             cardOwnerRef.Kind is not (ProgramParticipantRef.Owner or ProgramParticipantRef.SelectedTarget) || count != 1 ||
+             zones.Distinct().Count() != zones.Count ||
+             destination is not (SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.OwnerHand) ||
+             !skipIfNoCards || !awaitMovementTriggers || allowSameOwnerHandReturn ||
+             effect.Condition.Kind != SkillProgramConditionKind.Always || effect.GiveBy is not null ||
+             !ownPayment && effect.ResultBind is not null ||
+             ownPayment && (destination != SkillProgramCardDestination.DiscardPile || allowDecline ||
+                 zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
+                 cardKinds is not null || suits is not null || cardCategories is not null || suitFrom is not null ||
+                 effect.ExceptBind is not null || effect.OnInsufficient is not null) ||
+             zones.Contains(CardZoneKind.Hand) && (cardKinds is not null || suits is not null || suitFrom is not null) ||
+             effect.SlashRedirectPostCostRange is not null || ProgramOwnedCardRequests.IsExact(effect)))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.targetRequiresMovableCard: requires an unconditional awaited single-card move with an empty-source skip, from the selected character or as an unfiltered owner hand/equipment discard.");
         if (ProgramOwnedCardRequests.IsExact(effect) &&
             (chooserRef != cardOwnerRef || zones.Distinct().Count() != zones.Count ||
              zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
@@ -159,6 +191,8 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
 
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         ParticipantResources(effect.ChooserRef, effect.CardOwnerRef, effect.TargetReference)
+            .Concat(effect.ChooserRef?.Kind == ProgramParticipantRef.TurnOwner
+                ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.AfterDamageApplied) } : [])
             .Concat(effect.GiveBy == ProgramGiveActor.SelectedTarget ? new ProgramResourceOperation[] { new ReadSelectedTarget() } : [])
             .Concat(effect.SlashRedirectPostCostRange == true ? new ProgramResourceOperation[] { new ReadSelectedTarget() } : [])
             .Concat(effect.ExceptBind is { } except ? new ProgramResourceOperation[] { new ReadCardSet(except) } : [])

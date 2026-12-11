@@ -69,15 +69,44 @@ internal sealed partial class CoreGameEngineDesignatedExtraTargetsRuntime
     }
 
     internal bool CanBeDistanceFreeDesignatedTarget(CardUseFrame use, CharacterState target)
+        => IsNewDesignatedTargetAllowed(use, target) && CanBeAdditionalDesignatedTarget(use, target, ignoreSlashDistance: true);
+
+    internal bool CanBeAdditionalDamageCardTarget(CardUseFrame use, CharacterState target)
+    {
+        if (!IsNewDesignatedTargetAllowed(use, target))
+            return false;
+
+        return use.CardKind switch
+        {
+            CardKind.WumiaoFlood => true,
+            CardKind.QizhengXiangsheng => target.Seat != use.SourceSeat,
+            CardKind.UnexpectedAssault => target.Seat != use.SourceSeat && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0,
+            _ => CanBeAdditionalDesignatedTarget(use, target, ignoreSlashDistance: false)
+        };
+    }
+
+    private bool IsNewDesignatedTargetAllowed(CardUseFrame use, CharacterState target)
     {
         var action = use.Action!;
         var actor = _coreMatchParticipantsPlayersAccess._players[action.ActorSeat];
         var kind = use.CardKind;
         var originalMainTargets = kind == CardKind.BorrowedSword ? use.TargetSeats.Where((_, i) => i % 2 == 0) : action.EffectiveDesignatedTargetSeats;
-        if (!target.IsAlive || originalMainTargets.Contains(target.Seat) || kind == CardKind.DrawTwo && use.TargetSeats.Count == 0 && target.Seat == actor.Seat || _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(actor.Seat, target.Seat, kind, use.Id) || _coreNativeDamagePoliciesOperations.IsCardTargetProhibited(target, kind, action.EffectiveSuit ?? Suit.None, CoreGameEngineDyingWindowSkillPoliciesRuntime.ActualTargetPolicyColor(action)) || _coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(actor.Seat, target.Seat, action.EffectiveSuit) || _coreHandComparisonOperations.IsSelfTargetForbiddenAction(actor, kind, [target.Seat]) || target.Seat == actor.Seat && action.ConversionChain.Any(source => _corePlayCardHistoryOperations.ViewAsRule(source)?.ExcludeOwnerEffects == true))
-            return false;
+        return target.IsAlive && !originalMainTargets.Contains(target.Seat) &&
+            !(kind == CardKind.DrawTwo && use.TargetSeats.Count == 0 && target.Seat == actor.Seat) &&
+            !_coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(actor.Seat, target.Seat, kind, use.Id) &&
+            !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(target, kind, action.EffectiveSuit ?? Suit.None, CoreGameEngineDyingWindowSkillPoliciesRuntime.ActualTargetPolicyColor(action)) &&
+            !_coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(actor.Seat, target.Seat, action.EffectiveSuit) &&
+            !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(actor, kind, [target.Seat]) &&
+            !(target.Seat == actor.Seat && action.ConversionChain.Any(source => _corePlayCardHistoryOperations.ViewAsRule(source)?.ExcludeOwnerEffects == true));
+    }
+
+    private bool CanBeAdditionalDesignatedTarget(CardUseFrame use, CharacterState target, bool ignoreSlashDistance)
+    {
+        var action = use.Action!;
+        var actor = _coreMatchParticipantsPlayersAccess._players[action.ActorSeat];
+        var kind = use.CardKind;
         if (CoreNativeCardClassificationsRuntime.IsSlashCard(kind))
-            return _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, target, new(-1, kind, action.EffectiveSuit ?? Suit.None, action.EffectiveRank ?? 0), action.ConversionChain.FirstOrDefault(), kind, ignoreDistance: true, existingUseFrameId: use.Id, specificEffectiveRank: action.EffectiveRank, physicalCardIds: action.PhysicalCards.Select(c => c.CardId).ToArray());
+            return _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, target, new(-1, kind, action.EffectiveSuit ?? Suit.None, action.EffectiveRank ?? 0), action.ConversionChain.FirstOrDefault(), kind, ignoreDistance: ignoreSlashDistance, existingUseFrameId: use.Id, specificEffectiveRank: action.EffectiveRank, physicalCardIds: action.PhysicalCards.Select(c => c.CardId).ToArray());
         return kind switch
         {
             CardKind.Peach => _coreTreatedWoundedOperations.IsRuleWounded(target),

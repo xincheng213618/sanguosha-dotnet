@@ -25,6 +25,34 @@ internal sealed partial class CoreGameEngineFinalizedCardTargetsRuntime
     }
 
     internal IReadOnlyList<int> GetImplicitSelfCardUseTargets(CardKind kind, int sourceSeat, IReadOnlyList<int> targets) => (_contentRegistryOperations._contentRegistry.ProgramDependencies.RequiresFact(ProgramTrackedFact.ActualCardUseHistory) || _coreProgramTargetWindowProtocolsOperations.TargetWindowProtocols.HasCardWindow(ProgramTargetWindowStage.ImplicitSelfDrawTwo, new(kind))) && kind == CardKind.DrawTwo && targets.Count == 0 ? [sourceSeat] : targets.Count == 0 && (HasFinalizedTargetProgram(kind) && (kind == CardKind.Alcohol || CardCatalog.Get(kind).CategoryName == "装备牌") || _coreProgramCardUseNullificationOperations.Value.HasBeforeTargetCardProgram(kind) && kind is CardKind.Alcohol or CardKind.DrawTwo) ? [sourceSeat] : targets;
+
+    internal CardActionContext ApplyFinalizedUseAdditions(CardActionContext action)
+    {
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not CardUseFrame use ||
+            action.Type != CardActionType.Use || use.Action != action || use.TargetIndex != 0 ||
+            use.CardKind != action.EffectiveKind || !use.TargetSeats.SequenceEqual(action.TargetSeats))
+            return action;
+
+        var added = _coreProgramTargetWindowProtocolsOperations.TargetWindowProtocols.FinalizedUseAdditions(use)
+            .Distinct().ToArray();
+        if (added.Length == 0)
+            return action;
+        if (added.Any(seat => (uint)seat >= (uint)_coreMatchParticipantsPlayersAccess._players.Count ||
+                !_coreMatchParticipantsPlayersAccess._players[seat].IsAlive || use.TargetSeats.Contains(seat)))
+            throw new InvalidOperationException("A finalized use addition must designate a new living target.");
+
+        var targets = Array.AsReadOnly(use.TargetSeats.Concat(added).ToArray());
+        var updated = _coreDesignatedExtraTargetsOperations.CloneDesignatedExtraTargetAction(action, targets);
+        _coreProgramCardUseRolesOperations.UpdateProgramRoleCardUse(use with
+        {
+            TargetSeats = targets,
+            Action = updated,
+            TargetsAdjusted = true,
+            Enhancements = use.Enhancements | CurrentCardEnhancement.ExtraTarget
+        }, updated);
+        return updated;
+    }
+
     internal bool TryBeginEquipmentTargetPrograms(CharacterState source, Card equipment, long frameId)
     {
         if (_characterWeiYanHappyGodOperations.TryHappyWeiYanEquipmentCommitted(frameId, equipment) || _characterChengYuMouOperations.TryMouCyEquipmentCommitted(frameId, equipment) || _characterHuangZhongAnniversaryGodOperations.TryAnniversaryHzEquipmentCommitted(frameId, equipment) || _characterCaoZhenBoundaryMobileOperations.Value.TryBoundarySidiEquipmentCommitted(frameId, equipment))

@@ -44,12 +44,14 @@ internal sealed class NativeProgramSlashRequestPermissionsRuntime(IProgramRuntim
     {
         if (!EngineOwners.CoreNativeCardClassificationsRuntime.IsSlashCard(kind)) return false;
         if (useId is { } id)
-            return physical && frames.Find(id) is CardUseFrame { ProgramSlashRequestExecution: { } execution } &&
+            return frames.Find(id) is CardUseFrame { ProgramSlashRequestExecution: { } execution } &&
                 execution.Acceptance.Identity.ActorSeat == actor && execution.Acceptance.Identity.Spec.IgnoreDistance &&
-                execution.Acceptance.Identity.Spec.IssuedPhysicalSlashDistanceTargets is { } scope &&
-                Matches(scope, actor, target, execution.Acceptance.TargetSeat);
+                (execution.Acceptance.Identity.Spec.IgnoreDistanceForAdditionalTargets && actor != target ||
+                 physical && execution.Acceptance.Identity.Spec.IssuedPhysicalSlashDistanceTargets is { } scope &&
+                 Matches(scope, actor, target, execution.Acceptance.TargetSeat));
         return Declaration(actor) is { Spec.IgnoreDistance: true } declaration &&
-            frames.Find(declaration.FrameId) is ProgramSkillFrame owner && requests.GetTargets(owner, actor).Contains(target);
+            frames.Find(declaration.FrameId) is ProgramSkillFrame owner &&
+            (declaration.Spec.IgnoreDistanceForAdditionalTargets ? actor != target : requests.GetTargets(owner, actor).Contains(target));
     }
 
     [ProgramTargetRule(ProgramTargetRulePoint.SlashQuotaBeforeLimit, 900009)]

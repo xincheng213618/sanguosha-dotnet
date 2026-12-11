@@ -10,7 +10,11 @@ public sealed record ProgramPlacedEquipmentBenefitReceipt(int InstructionIndex, 
     int TurnNumber, int TurnOwnerSeat, long EndingFrameId, int OccurrenceIndex, PlacedEquipmentBenefitStage Stage,
     int? SelectedCardId = null, CardLocation? SelectedFrom = null, PlacedEquipmentPayment? Placement = null,
     int? WeaponTargetSeat = null, PlacedEquipmentDiscard? Discard = null, ProgramOneCardDrawInvoice? Draw = null,
-    bool RecoveryIssued = false, int ActualRecoveryRequest = 0);
+    bool RecoveryIssued = false, int ActualRecoveryRequest = 0)
+{
+    internal EquipmentPlacementMovements? PlacementMovements { get; init; }
+    internal CardMovementRecord? DiscardMovement { get; init; }
+}
 public sealed record PlacedEquipmentBenefitStartedEvent(long ProgramFrameId, CardConversionSource Source, string GameplayHash,
     int TurnNumber, int TurnOwnerSeat, long EndingFrameId, int OccurrenceIndex) : IGameEvent;
 public sealed record PlacedEquipmentBenefitPaidEvent(long ProgramFrameId, PlacedEquipmentPayment Payment) : IGameEvent;

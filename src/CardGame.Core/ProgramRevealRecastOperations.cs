@@ -60,7 +60,7 @@ internal sealed class RevealSelectedHandAgainstTargetProgramOperationDescriptor 
         return effect;
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        [new ReadSelectedTarget(), new CreateChoiceResult(effect.ResultBind!, ["damage", "obtain", "none"])];
+        [new ObserveSelectedHandCard(), new ReadSelectedTarget(), new CreateChoiceResult(effect.ResultBind!, ["damage", "obtain", "none"])];
 }
 
 public sealed class RecastSelectedCardsProgramHandler : ISkillProgramEffectHandler

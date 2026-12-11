@@ -3,7 +3,17 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineCardUseModulesRuntime
 {
-    internal bool IsTurnHandCardRestricted(CharacterState player, Card card)
+    internal bool IsTurnHandCardRestricted(CharacterState player, Card card) =>
+        IsTurnHandCardRestricted(player, card, excludeWholeMaterialRestrictions: false);
+
+    internal bool IsTurnHandCardRestrictedForMultiMaterial(CharacterState player, Card card) =>
+        IsTurnHandCardRestricted(player, card, excludeWholeMaterialRestrictions: true);
+
+    internal bool IsTurnHandCardGroupRestricted(CharacterState player, IReadOnlyList<Card> materials) =>
+        materials.Any(card => IsTurnHandCardRestrictedForMultiMaterial(player, card)) ||
+        CaptureWholeHandColorMaterialSets(player, materials).Any(set => set.Count == materials.Count);
+
+    private bool IsTurnHandCardRestricted(CharacterState player, Card card, bool excludeWholeMaterialRestrictions)
     {
         if (_coreProgramCardLegalityOperations.IsProgramHandPhysicalRestricted(player.Seat, card.Id) || _coreTurnHandCategoryRestrictionsOperations.IsTurnHandCategoryRestricted(player, card) || _coreResponseEntityExchangeOperations.IsResponseEntityRestricted(player.Seat, card.Id))
             return true;
@@ -16,7 +26,30 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
         if (_turnCardUseEffectsOperations._turnCardUseEffects.HandColorRestrictions.Count == 0)
             return false;
         var suit = _coreNativeCardAppearanceOperations.EffectiveSuit(player, card);
-        return _turnCardUseEffectsOperations._turnCardUseEffects.IsHandColorRestricted(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, player.Seat, CoreNativeCardClassificationsRuntime.IsRedSuit(suit), isColorless: suit == Suit.None);
+        return _turnCardUseEffectsOperations._turnCardUseEffects.IsHandColorRestricted(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, player.Seat, CoreNativeCardClassificationsRuntime.IsRedSuit(suit), isColorless: suit == Suit.None, excludeWholeMaterialRestrictions: excludeWholeMaterialRestrictions);
+    }
+
+    internal IReadOnlyList<IReadOnlySet<int>> CaptureWholeHandColorMaterialSets(CharacterState player, IReadOnlyList<Card> candidates)
+    {
+        var restrictions = _turnCardUseEffectsOperations._turnCardUseEffects.HandColorRestrictions;
+        if (restrictions.Count == 0 || candidates.Count == 0)
+            return [];
+
+        var turn = _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber;
+        var turnSeat = _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat;
+        var colors = restrictions.Where(item => item.MatchAllMaterials && item.AffectedSeat == player.Seat &&
+            item.AppliesIn(turn, turnSeat)).Select(item => item.IsRed).Distinct();
+        var sets = new List<IReadOnlySet<int>>();
+        foreach (var isRed in colors)
+        {
+            var ids = candidates.Where(card => _cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.Hand(player.Seat))
+                .Select(card => (card.Id, Suit: _coreNativeCardAppearanceOperations.EffectiveSuit(player, card)))
+                .Where(card => card.Suit != Suit.None && CoreNativeCardClassificationsRuntime.IsRedSuit(card.Suit) == isRed)
+                .Select(card => card.Id).ToHashSet();
+            if (ids.Count > 0)
+                sets.Add(ids);
+        }
+        return sets;
     }
 
     internal bool IsCardUseForbidden(int actorSeat, CardKind effectiveKind, CardActionType actionType, bool ignoreIssuedPlayBan = false, long? existingUseFrameId = null)
@@ -48,14 +81,23 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
             (effectiveKind == CardKind.Nullification || _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(
                 _coreMatchParticipantsPlayersAccess._players[actorSeat], effectiveKind))) &&
             _coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(actorSeat) ||
-        _turnCardUseEffectsOperations._turnCardUseEffects.IsCardUseForbidden(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
-            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, effectiveKind, actionType) ||
+        IsTurnCardUseForbidden(actorSeat, effectiveKind, actionType) ||
         _coreDyingWindowSkillPoliciesOperations.IsExclusiveTurnPeachUseForbidden(actorSeat, effectiveKind, actionType) ||
         _coreNextActualUseTargetAdjustmentsOperations.IsNextActualUseCounterspellForbidden(actorSeat, effectiveKind, actionType) ||
         !ignoreForeignTurnAlcoholBan && _coreAlcoholIdentityPoliciesOperations.IsForeignTurnAlcoholUseForbidden(actorSeat, effectiveKind, actionType) ||
         _corePhaseStartControlPoliciesOperations.IsOtherPlayRestrictionUseForbidden(actorSeat, effectiveKind, actionType) ||
         _characterYuanTanYuanShangOlOperations.IsNeifaUseForbidden(actorSeat, effectiveKind, actionType) ||
         _characterZhangLingOlOperations.IsCategoryTalismanUseForbidden(actorSeat, effectiveKind, actionType);
+
+    private bool IsTurnCardUseForbidden(int actorSeat, CardKind effectiveKind, CardActionType actionType)
+    {
+        var effects = _turnCardUseEffectsOperations._turnCardUseEffects;
+        var playPhase = _phaseQueries.Phase == TurnPhase.Play && effects.HasPlayPhaseActionProhibition
+            ? CurrentRuleModifierPlayPhase() : null;
+        return effects.IsCardUseForbidden(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, effectiveKind, actionType, playPhase);
+    }
+
     internal IReadOnlyList<LegalAction> FilterTurnCardUseRestrictions(CharacterState actor, IEnumerable<LegalAction> actions, Card? nativeOriginalCard = null) => actions.Select(action => _coreProgramCardLegalityOperations.CardLegality.ProjectAction(new(actor, action, null, nativeOriginalCard))).Where(action => action is not null).Select(action => action!).Where(action =>
     {
         if (HasTurnCardTargetRestriction(actor.Seat, SkillProgramCardTargetRestriction.SelfOnly))
@@ -91,7 +133,8 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
         _turnCardUseEffectsOperations._turnCardUseEffects.GetRuleModifiers(
             _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
             _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, actorSeat, query, effectiveCardKind,
-            query == SkillRuleQuery.SlashLimit ? CurrentRuleModifierPlayPhase() : null);
+            query is SkillRuleQuery.SlashLimit or SkillRuleQuery.SlashDistanceLimit or SkillRuleQuery.AttackRange
+                ? CurrentRuleModifierPlayPhase() : null);
 
     private ActualDiscardRecoveryPhaseKey? CurrentRuleModifierPlayPhase() =>
         _phaseQueries.Phase == TurnPhase.Play && _actualPhases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Play } playPhase
@@ -159,26 +202,60 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardDamageModifierGrantedEvent(granted));
     }
 
-    internal void GrantProgramTurnCardActionProhibition(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds, IReadOnlyList<CardActionType> actionTypes)
+    internal void GrantProgramTurnCardActionProhibition(ProgramSkillFrame frame, IReadOnlyList<CardKind> cardKinds,
+        IReadOnlyList<CardActionType> actionTypes, bool currentPlayPhase = false)
     {
         ValidateProgramTurnEffectGrant(frame);
         if (cardKinds.Count == 0 || actionTypes.Count == 0)
             throw new InvalidOperationException("A turn card-action prohibition requires kinds and actions.");
-        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantActionProhibition(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1, CreateProgramTurnEffectSource(frame), cardKinds, actionTypes);
+        var playPhase = currentPlayPhase ? RequireProgramCurrentPlayPhase(frame) : null;
+        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantActionProhibition(
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
+            _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1,
+            CreateProgramTurnEffectSource(frame), cardKinds, actionTypes, playPhase: playPhase);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardActionProhibitionGrantedEvent(granted));
     }
 
-    internal void GrantProgramTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat, bool useFrozenSuit = false)
+    internal void GrantProgramTurnHandColorRestriction(ProgramSkillFrame frame, string sourceBind, int targetSeat,
+        bool useFrozenSuit = false, bool matchAllMaterials = false, bool oppositeColorAfterSlashDamage = false)
     {
         ValidateProgramTurnEffectGrant(frame);
         if (!_coreTableSeatQueriesOperations.IsValidPlayerSeat(targetSeat) || targetSeat == frame.OwnerSeat || !_coreMatchParticipantsPlayersAccess._players[targetSeat].IsAlive)
             throw new InvalidOperationException("A hand-color restriction requires one living other character.");
+        var turn = _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber;
+        var turnSeat = _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat;
+        if (oppositeColorAfterSlashDamage && (!useFrozenSuit || !matchAllMaterials || frame.OwnerSeat != turnSeat ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, SourceSeat: var owner } || owner != turnSeat ||
+            frame.SelectedTargetSeats is not [var selected] || selected != targetSeat))
+            throw new InvalidOperationException("A hand-color follow-up requires the exact selected participant in the owner's preparation window.");
         var binding = _coreProgramLifecycleOperations.GetProgramCardSet(frame, sourceBind);
         if (binding.CardIds.Count != 1 || binding.SourceLocations.Count != 1 || (!useFrozenSuit && _cardZonesOperations._cardZones.GetLocation(binding.CardIds[0]) != binding.SourceLocations[0]))
             throw new InvalidOperationException("A hand-color restriction requires one stable bound card.");
         var effectiveSuit = useFrozenSuit ? binding.FrozenRevealedSuit ?? throw new InvalidOperationException("A frozen hand-color restriction requires its captured suit.") : _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], _cardZonesOperations._cardZones.CardsAt(binding.SourceLocations[0]).Single(item => item.Id == binding.CardIds[0]));
-        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantHandColorRestriction(_coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1, CreateProgramTurnEffectSource(frame), targetSeat, CoreNativeCardClassificationsRuntime.IsRedSuit(effectiveSuit));
+        if (matchAllMaterials && effectiveSuit == Suit.None)
+            return;
+        var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantHandColorRestriction(turn, turnSeat,
+            frame.Id, frame.InstructionIndex - 1, CreateProgramTurnEffectSource(frame), targetSeat,
+            CoreNativeCardClassificationsRuntime.IsRedSuit(effectiveSuit), requiresChromaticSuit: matchAllMaterials,
+            matchAllMaterials: matchAllMaterials, oppositeColorAfterSlashDamage: oppositeColorAfterSlashDamage);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HandCardColorRestrictionGrantedEvent(granted));
+    }
+
+    internal void IssueEndingHandColorRestrictions(CharacterState owner)
+    {
+        var effects = _turnCardUseEffectsOperations._turnCardUseEffects;
+        if (!owner.IsAlive || effects.HandColorRestrictions.Count == 0 ||
+            _actualPhases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Ending } phase ||
+            phase.ActorSeat != owner.Seat)
+            return;
+
+        var due = effects.HandColorRestrictions.Where(item => item.OppositeColorAfterSlashDamage &&
+            item.TurnNumber == phase.TurnNumber && item.TurnSeat == owner.Seat && item.Source.OwnerSeat == owner.Seat &&
+            _coreMatchParticipantsPlayersAccess._players[item.AffectedSeat].IsAlive &&
+            _actualTurnDamageRecipients.HasReceivedSlashDamageFromTurnOwner(item.AffectedSeat)).ToArray();
+        foreach (var original in due)
+            if (effects.GrantOppositeHandColorRestriction(original) is { } restriction)
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HandCardColorRestrictionGrantedEvent(restriction));
     }
 
     internal void GrantProgramTurnHandCardProhibition(ProgramSkillFrame frame, int targetSeat)
@@ -200,7 +277,10 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
         }
     }
 
-    internal void GrantProgramTurnRuleModifier(ProgramSkillFrame frame, SkillRuleQuery query, SkillRuleOperation operation, int amount, IReadOnlyList<CardKind> cardKinds, PlayerMarkerKind? amountFromMarker = null, SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd)
+    internal void GrantProgramTurnRuleModifier(ProgramSkillFrame frame, SkillRuleQuery query, SkillRuleOperation operation,
+        int amount, IReadOnlyList<CardKind> cardKinds, PlayerMarkerKind? amountFromMarker = null,
+        SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd,
+        bool currentPlayPhase = false)
     {
         ValidateProgramTurnEffectGrant(frame);
         if (amountFromMarker is { } marker)
@@ -212,9 +292,9 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
             throw new InvalidOperationException("A card-use distance-limit modifier requires distinct card kinds.");
         if (!valid || !Enum.IsDefined(expiration))
             throw new InvalidOperationException("The turn rule modifier is unsupported.");
-        var playPhase = query == SkillRuleQuery.SlashLimit && _programPipelineHooksOperations._programPipelineHooks.BindsSlashAllowanceToPlayPhase(frame)
-            ? CurrentRuleModifierPlayPhase() ?? throw new InvalidOperationException("A phase-bound Slash allowance requires a current actual Play phase.")
-            : null;
+        var playPhase = currentPlayPhase ? RequireProgramCurrentPlayPhase(frame) : null;
+        if (!currentPlayPhase && query == SkillRuleQuery.SlashLimit && _programPipelineHooksOperations._programPipelineHooks.BindsSlashAllowanceToPlayPhase(frame))
+            playPhase = CurrentRuleModifierPlayPhase() ?? throw new InvalidOperationException("A phase-bound Slash allowance requires a current actual Play phase.");
         var granted = _turnCardUseEffectsOperations._turnCardUseEffects.GrantRuleModifier(
             _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber,
             _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, frame.InstructionIndex - 1,
@@ -253,6 +333,32 @@ internal sealed partial class CoreGameEngineCardUseModulesRuntime
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame current || current.Id != frame.Id || frame.OwnerSeat < 0 || frame.OwnerSeat >= _coreMatchParticipantsPlayersAccess._players.Count || _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber <= 0 || (frame.TriggerId is null && string.IsNullOrWhiteSpace(frame.ActivationId)))
             throw new InvalidOperationException("A turn effect requires an active program frame in an ongoing turn.");
+    }
+
+    private ActualDiscardRecoveryPhaseKey RequireProgramCurrentPlayPhase(ProgramSkillFrame frame)
+    {
+        var stack = _resolutionStackOperations._resolutionStack;
+        if (frame.TriggerId is not { } bindingId ||
+            frame.WindowContext is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting } context ||
+            context.OwnerSeat != frame.OwnerSeat || context.SourceSeat != frame.OwnerSeat || context.TargetSeat != frame.OwnerSeat ||
+            stack.Count < 2 || stack[^1] != frame ||
+            stack[^2] is not PlayPhaseStartingBoundaryFrame parent || parent.Id != context.ParentFrameId ||
+            parent.OwnerSeat != frame.OwnerSeat || CurrentRuleModifierPlayPhase() is not { } phase ||
+            phase.ActorSeat != frame.OwnerSeat || phase != parent.ScopedPlayPhase)
+            throw new InvalidOperationException("A phase-bound card effect requires its owner's original actual Play-start window.");
+
+        var firstIndex = parent.ItemIndex;
+        // A selected branch can follow the first candidate of its open choice group.
+        var nextIndex = context.ResumeCandidateIndex ?? firstIndex + 1;
+        if (firstIndex >= 0 && firstIndex < nextIndex && nextIndex <= parent.Items.Count)
+            for (var index = firstIndex; index < nextIndex; index++)
+                if (parent.Items[index].Candidate is { } candidate && candidate.OwnerSeat == frame.OwnerSeat &&
+                    candidate.SkillId == frame.SkillId && candidate.BindingId == bindingId &&
+                    candidate.SkillInstanceId == frame.SkillInstanceId && candidate.GameplayHash == frame.GameplayHash &&
+                    candidate.OccurrenceIndex == context.OccurrenceIndex)
+                    return phase;
+
+        throw new InvalidOperationException("A phase-bound card effect lost its accepted Play-start candidate.");
     }
 
     internal static CardUseEffectSource CreateProgramTurnEffectSource(ProgramSkillFrame frame) => RuntimeSkills.RuntimeRules_Core_CardUseModules.CreateProgramTurnEffectSource(frame);

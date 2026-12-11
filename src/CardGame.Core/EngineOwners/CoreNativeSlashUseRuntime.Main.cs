@@ -122,7 +122,13 @@ internal sealed partial class CoreNativeSlashUseRuntime
 
     internal void ResolveZhangbaSlash(CharacterState source, CharacterState target, IReadOnlyList<Card> physicalCards, ProgramSlashRequestAcceptance? programSlashRequest = null)
     {
-        if (!_coreNativeTargetLegalityOperations.CanUseZhangbaSerpentSpear(source) || physicalCards.Count != 2 || physicalCards.Select(card => card.Id).Distinct().Count() != 2 || physicalCards.Any(card => !CoreNativeCardClassificationsRuntime.IsOwnedPlayableLocation(source, _cardZonesOperations._cardZones.GetLocation(card.Id)) && !_characterGongsunZanMouMobileOperations.IsMouGszHuCard(source, card.Id) && !_characterLuSuMobileShiOperations.IsShiLsHandAccess2(source.Seat, card.Id)) || !_coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(source, target, physicalSuit: _coreAlternatingSuitAndCompletedTopOperations.PhysicalGroupSuit(source, physicalCards), effectiveColor: _coreTurnRedSlashBenefitsOperations.PhysicalGroupColor(source, physicalCards), effectiveRank: _coreFinalTargetSlashOperations.ZhangbaSpecificSlashRank(source, physicalCards), physicalCardIds: physicalCards.Select(c => c.Id).ToArray()))
+        var materialIds = physicalCards.Select(card => card.Id).ToArray();
+        if (_coreNativeResponseMaterialQueriesOperations.FindZhangbaSlashPair(source, materialIds) is null ||
+            !_coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(source, target,
+                physicalSuit: _coreAlternatingSuitAndCompletedTopOperations.PhysicalGroupSuit(source, physicalCards),
+                effectiveColor: _coreTurnRedSlashBenefitsOperations.PhysicalGroupColor(source, physicalCards),
+                effectiveRank: _coreFinalTargetSlashOperations.ZhangbaSpecificSlashRank(source, physicalCards),
+                physicalCardIds: materialIds))
         {
             throw new InvalidOperationException("Zhangba Serpent Spear became illegal before resolution.");
         }

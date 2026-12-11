@@ -8,9 +8,9 @@
           "id": "rally",
           "minCards": 0,
           "maxCards": 0,
-          "minTargets": 2,
-          "maxTargets": 2,
-          "targetKind": "anyLiving",
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLiving",
           "usesPerTurn": null,
           "usesPerPhase": 1,
           "condition": {
@@ -19,10 +19,6 @@
           "effects": [
             {
               "op": "resolveShiTzHanzhan",
-              "target": "owner"
-            },
-            {
-              "op": "startVirtualDuel",
               "target": "owner"
             }
           ]

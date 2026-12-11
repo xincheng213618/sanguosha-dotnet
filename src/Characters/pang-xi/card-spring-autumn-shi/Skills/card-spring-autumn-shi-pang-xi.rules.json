@@ -1,0 +1,33 @@
+{
+  "skills": [
+    {
+      "id": "card:spring-autumn-shi-kuangxiang",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "kuangxiang-swap",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "otherLivingHandAtMostOwner",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [{ "op": "resolveShiPxKuangxiang", "target": "owner" }]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "kuangxiang-loss",
+          "window": "cardsMoved",
+          "subject": "owner",
+          "sourceZones": ["hand"],
+          "movementOccurrence": "perOwnerBatch",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveShiPxRider", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

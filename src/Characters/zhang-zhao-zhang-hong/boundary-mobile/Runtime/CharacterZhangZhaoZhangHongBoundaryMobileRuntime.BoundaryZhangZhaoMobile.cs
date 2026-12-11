@@ -25,7 +25,7 @@ internal sealed class CharacterZhangZhaoZhangHongBoundaryMobileRuntime(
         if (b.SkillId != BoundaryZhangZhaoGuzheng)
             return true;
         return c.Window == SkillProgramTriggerWindow.DiscardPhaseEnded && phases.Current() is { Kind: ActualDiscardRecoveryPhaseKind.Discard } p &&
-            p.ActorSeat != b.OwnerSeat && phases.CurrentPhaseDiscards(p).Any(e => e.OriginalFrom == CardLocation.Hand(p.ActorSeat));
+            p.ActorSeat != b.OwnerSeat && phases.CurrentPhaseDiscards(p).Any(e => e.IsHandDiscardedBy(p.ActorSeat));
     }
 
     SkillProgramStepOutcome IBoundaryZhangZhaoMobileHost.Restore(ProgramSkillFrame f)
@@ -45,7 +45,7 @@ internal sealed class CharacterZhangZhaoZhangHongBoundaryMobileRuntime(
             new Dictionary<string, string> { ["program-action"] = "boundary-zhang-zhao-phase", ["branch"] = branch });
         if (r.Stage == "return")
             return r.OriginalEntities
-                .Where(e => e.OriginalFrom == CardLocation.Hand(r.PhaseOwnerSeat) && phases.StillAvailable(e))
+                .Where(e => e.IsHandDiscardedBy(r.PhaseOwnerSeat) && phases.StillAvailable(e))
                 .Select(e => Choice("return", e.CardId, $"交还【{cards.GetAdvancedCard(e.CardId).DisplayName}】")).ToArray();
         return new[]
         {

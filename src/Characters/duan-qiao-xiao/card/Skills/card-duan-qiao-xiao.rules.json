@@ -1,0 +1,76 @@
+{
+  "skills": [
+    {
+      "id": "card:huayi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "ending-judgment",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "effects": [
+            {
+              "op": "startJudgment",
+              "target": "owner",
+              "judgmentReason": "skill.card.huayi",
+              "resultBind": "judgment-card",
+              "outcomeBind": "judgment-outcome",
+              "visibility": "public"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "judgment-card",
+              "destination": "discardPile",
+              "awaitMovementTriggers": true
+            },
+            {
+              "op": "grantTurnSkills",
+              "target": "owner",
+              "skillIds": ["card:huayi-red"],
+              "expiry": "recipientNextActualTurnStart",
+              "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "judgment-outcome", "suits": ["heart", "diamond"] }
+            },
+            {
+              "op": "grantTurnSkills",
+              "target": "owner",
+              "skillIds": ["card:huayi-black"],
+              "expiry": "recipientNextActualTurnStart",
+              "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "judgment-outcome", "suits": ["spade", "club"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:huayi-red",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "draw-at-other-turn-end",
+          "window": "afterTurnEnded",
+          "subject": "owner",
+          "turnOwnerScope": "otherLiving",
+          "optional": false,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        }
+      ]
+    },
+    {
+      "id": "card:huayi-black",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "draw-after-incoming-damage",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamage",
+          "optional": false,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true }]
+        }
+      ]
+    }
+  ]
+}

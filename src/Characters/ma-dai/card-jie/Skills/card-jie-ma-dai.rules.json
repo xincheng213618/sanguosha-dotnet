@@ -1,0 +1,39 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-qianxi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "preparation-draw-discard-qianxi",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": true,
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true },
+            { "op": "selectAndMoveOwnedCard", "target": "owner",
+              "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "owner" },
+              "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile",
+              "resultBind": "discarded", "freezeMovedCardSuit": true, "awaitMovementTriggers": true },
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingAtDistanceOne" },
+            { "op": "grantTurnHandColorRestriction", "target": "selectedTarget", "sourceBind": "discarded",
+              "useFrozenSuit": true, "matchAllMaterials": true },
+            { "op": "grantDirectedTurnCardPolicy", "target": "owner", "actorRef": { "kind": "owner" },
+              "targetRef": { "kind": "selectedTarget" }, "effects": ["ignoreArmor"],
+              "armorColorSourceBind": "discarded", "requiresEffectiveSource": false },
+            { "op": "grantTurnTargetRecoveryTrigger", "target": "selectedTarget", "triggerId": "recovery-draw" }
+          ]
+        },
+        {
+          "id": "recovery-draw",
+          "window": "afterHpRecovered",
+          "subject": "owner",
+          "optional": false,
+          "hpChangeOccurrence": "perEvent",
+          "isSkillInvocation": false,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true }]
+        }
+      ]
+    }
+  ]
+}

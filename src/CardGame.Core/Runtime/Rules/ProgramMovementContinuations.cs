@@ -6,9 +6,16 @@ namespace CardGame.Core;
 internal interface IProgramMovementWindows : IProgramRuntimeOperations
 {
     bool Begin(long? instructionFrameId = null, int? subjectSeat = null);
+    bool BeginAfterAutomaticDiscard(int ownerSeat, int turnNumber, int paidCount, int quotaMultiplier, long beforePayment);
 }
 
 internal interface IProgramMovementReturns : IProgramRuntimeOperations
 {
     void ReturnMovement(long frameId);
+}
+
+// The active native instruction owns batches it pays before opening its own
+// movement children. Its original frame route resumes after each child.
+internal interface INativeMovementSettlementFrame : IProgramChildResolutionFrame
+{
 }

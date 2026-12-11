@@ -34,11 +34,27 @@ internal sealed partial class CoreNativeResponseMaterialQueriesRuntime
     // Both native admission and pair queries consume this one eligibility rule.
     private IEnumerable<Card> EligibleZhangbaMaterials(CharacterState responder) =>
         _corePhysicalOwnedCardQueriesOperations.GetPlayableCards(responder).Where(card =>
-            !_coreCardUseModulesOperations.IsTurnHandCardRestricted(responder, card) &&
+            !_coreCardUseModulesOperations.IsTurnHandCardRestrictedForMultiMaterial(responder, card) &&
             !_characterZhugeLiangWumiaoOperations.IsWuZglCopyBlocked(responder.Seat, card.Id));
 
-    internal bool HasZhangbaSlashMaterials(CharacterState responder) =>
-        EligibleZhangbaMaterials(responder).Take(2).Count() == 2;
+    internal bool HasZhangbaSlashMaterials(CharacterState responder)
+    {
+        using var materials = EligibleZhangbaMaterials(responder).GetEnumerator();
+        if (!materials.MoveNext()) return false;
+        var first = materials.Current;
+        if (!materials.MoveNext()) return false;
+        var pair = new[] { first, materials.Current };
+        do
+        {
+            pair[1] = materials.Current;
+            var blocked = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(responder, pair);
+            if (!IsRestrictedZhangbaPair(pair[0], pair[1], blocked)) return true;
+            // A forbidden pair shares one effective color. Any permissible
+            // alternative can pair its other color or zone with the first card.
+        }
+        while (materials.MoveNext());
+        return false;
+    }
 
     private Card[] CaptureZhangbaMaterials(CharacterState responder)
     {
@@ -59,31 +75,34 @@ internal sealed partial class CoreNativeResponseMaterialQueriesRuntime
         return materials;
     }
 
-    internal IReadOnlyList<IReadOnlyList<Card>> GetZhangbaSlashPairs(CharacterState responder)
-    {
-        var hand = CaptureOrderedZhangbaMaterials(responder);
-        var pairs = new List<IReadOnlyList<Card>>();
-        for (var first = 0; first < hand.Length - 1; first++)
-        for (var second = first + 1; second < hand.Length; second++)
-            pairs.Add(Array.AsReadOnly(new[] { hand[first], hand[second] }));
-        return pairs;
-    }
+    internal IReadOnlyList<IReadOnlyList<Card>> GetZhangbaSlashPairs(CharacterState responder) =>
+        EnumerateZhangbaSlashPairs(responder).ToList();
 
     internal IEnumerable<IReadOnlyList<Card>> EnumerateZhangbaSlashPairs(CharacterState responder)
     {
-        // Capture now, before returning the iterator. A pending enumeration owns
-        // this query's materials even if the physical zones change before MoveNext.
+        // The iterator owns both its materials and their restriction membership.
         var materials = CaptureOrderedZhangbaMaterials(responder);
-        return Pairs(materials);
+        if (materials.Length < 2) return [];
+        var blocked = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(responder, materials);
+        return Pairs(materials, blocked);
+    }
 
-        static IEnumerable<IReadOnlyList<Card>> Pairs(Card[] hand)
+    private static IEnumerable<IReadOnlyList<Card>> Pairs(Card[] materials, IReadOnlyList<IReadOnlySet<int>> blocked)
+    {
+        for (var first = 0; first < materials.Length - 1; first++)
+        for (var second = first + 1; second < materials.Length; second++)
         {
-            for (var first = 0; first < hand.Length - 1; first++)
-            for (var second = first + 1; second < hand.Length; second++)
-            {
-                yield return Array.AsReadOnly(new[] { hand[first], hand[second] });
-            }
+            if (!IsRestrictedZhangbaPair(materials[first], materials[second], blocked))
+                yield return Array.AsReadOnly(new[] { materials[first], materials[second] });
         }
+    }
+
+    private static bool IsRestrictedZhangbaPair(Card first, Card second, IReadOnlyList<IReadOnlySet<int>> blocked)
+    {
+        for (var index = 0; index < blocked.Count; index++)
+            if (blocked[index].Contains(first.Id) && blocked[index].Contains(second.Id))
+                return true;
+        return false;
     }
 
     internal IReadOnlyList<Card>? FindZhangbaSlashPair(CharacterState responder, IReadOnlyList<int> requestedCardIds)
@@ -103,15 +122,18 @@ internal sealed partial class CoreNativeResponseMaterialQueriesRuntime
             if (card.Id == secondId) second ??= card;
             if (first is not null && second is not null) break;
         }
-        return first is null || second is null ? null : first.Id < second.Id
-            ? Array.AsReadOnly(new[] { first, second }) : Array.AsReadOnly(new[] { second, first });
+        if (first is null || second is null) return null;
+        var pair = first.Id < second.Id ? new[] { first, second } : new[] { second, first };
+        var blocked = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(responder, pair);
+        return IsRestrictedZhangbaPair(first, second, blocked) ? null : Array.AsReadOnly(pair);
     }
 
     internal IReadOnlyList<Card>? FirstZhangbaSlashPair(CharacterState responder)
     {
+        var materials = CaptureZhangbaMaterials(responder);
         Card? first = null;
         Card? second = null;
-        foreach (var card in CaptureZhangbaMaterials(responder))
+        foreach (var card in materials)
         {
             if (first is null || card.Id < first.Id)
             {
@@ -121,7 +143,12 @@ internal sealed partial class CoreNativeResponseMaterialQueriesRuntime
             else if (second is null || card.Id < second.Id)
                 second = card;
         }
-        return second is null ? null : Array.AsReadOnly(new[] { first!, second });
+        if (second is null) return null;
+        var blocked = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(responder, materials);
+        if (!IsRestrictedZhangbaPair(first!, second, blocked))
+            return Array.AsReadOnly(new[] { first!, second });
+        Array.Sort(materials, static (left, right) => left.Id.CompareTo(right.Id));
+        return Pairs(materials, blocked).FirstOrDefault();
     }
 
     internal bool CanConvertResponse(CharacterState responder, Card card, CardKind requiredCardKind)

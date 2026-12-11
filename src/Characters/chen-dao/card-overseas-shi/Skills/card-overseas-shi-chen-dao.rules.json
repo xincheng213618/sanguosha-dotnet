@@ -1,0 +1,62 @@
+{
+  "skills": [
+    {
+      "id": "card:overseas-shi-hongyi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "hongyi-start",
+          "window": "gameStarting",
+          "subject": "owner",
+          "optional": false,
+          "effects": [{ "op": "resolveMobileShiHongyi", "target": "owner" }]
+        },
+        {
+          "id": "hongyi-damage-taken",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamagePoint",
+          "optional": false,
+          "effects": [{ "op": "resolveMobileShiHongyi", "target": "owner" }]
+        },
+        {
+          "id": "hongyi-damage-dealt",
+          "window": "afterDamageApplied",
+          "subject": "damageSource",
+          "damageOccurrence": "perDamagePoint",
+          "optional": false,
+          "condition": { "kind": "expression", "expr": ["not", ["same", "owner", "eventTarget"]] },
+          "effects": [{ "op": "resolveMobileShiHongyi", "target": "owner" }]
+        },
+        {
+          "id": "hongyi-prepare",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "optional": false,
+          "effects": [
+            { "op": "resolveMobileShiHongyi", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-1" } },
+            { "op": "draw", "target": "owner", "amount": 2, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-2" } },
+            { "op": "draw", "target": "owner", "amount": 3, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-3" } },
+            { "op": "draw", "target": "owner", "amount": 4, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-4" } },
+            { "op": "draw", "target": "owner", "amount": 5, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-5" } }
+          ]
+        },
+        {
+          "id": "hongyi-ending",
+          "window": "turnEnding",
+          "subject": "owner",
+          "optional": false,
+          "effects": [
+            { "op": "resolveMobileShiHongyi", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-1" } },
+            { "op": "draw", "target": "owner", "amount": 2, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-2" } },
+            { "op": "draw", "target": "owner", "amount": 3, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-3" } },
+            { "op": "draw", "target": "owner", "amount": 4, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-4" } },
+            { "op": "draw", "target": "owner", "amount": 5, "condition": { "kind": "choiceIs", "sourceBind": "hongyi-draw", "optionId": "draw-5" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-ni",
+  "skills": [
+    {
+      "registrationOrder": 924139,
+      "programBundle": "card-anniversary-jie-zhang-ni",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-wurong",
+        "name": "怃戎",
+        "description": "出牌阶段限一次，你可以与一名其他角色同时展示一张手牌。若你的展示牌为【杀】且对方的不是【闪】，你对其造成1点伤害。若你的展示牌不为【杀】且对方的是【闪】，你获得其一张牌。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924140,
+      "programBundle": "card-anniversary-jie-zhang-ni",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-shizhi",
+        "name": "矢志",
+        "description": "锁定技。你的体力值为1时，你手牌和判定结果中的【闪】视为普通【杀】。你使用对应单张实体牌为【闪】的【杀】造成伤害后，回复1点体力。",
+        "tags": "Locked",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924141,
+      "pools": { "current": 924141 },
+      "definition": {
+        "id": "card:anniversary-jie-zhang-ni",
+        "name": "界张嶷·一将成名",
+        "portraitKey": "boundary-zhang-ni-mobile",
+        "skillId": "card:anniversary-jie-wurong",
+        "additionalSkillIds": ["card:anniversary-jie-shizhi"],
+        "factionId": "shu",
+        "baseHp": 5,
+        "gender": "Male",
+        "characterId": "character:zhang-ni",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

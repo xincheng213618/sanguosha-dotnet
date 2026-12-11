@@ -6,38 +6,13 @@ using CardGame.Core.Campaigns;
 internal static class ShiLuSuChecks
 {
     private const string Hero = "mobile:shi-lu-su", Haoshi = "mobile:shi-haoshi", Dimeng = "mobile:shi-dimeng",
+        EliteHero = "card:elite-iii-shi-lu-su", EliteHaoshi = "card:elite-iii-shi-haoshi",
         Qizhou = "mobile:shi-qizhou", Shanxi = "mobile:shi-shanxi",
         Driver = "fixture:shi-lu-su-driver", Quiet = "fixture:shi-lu-su-quiet", Aggressor = "fixture:shi-lu-su-aggro", Watch = "fixture:shi-lu-su-watch",
         Peer = "fixture:shi-lu-su-peer", Foe = "fixture:shi-lu-su-foe", Deck = "fixture:shi-lu-su-deck";
     public static void ActualForeignHandUseTwoRefillsAndNextTurnExpiryCold()
     {
-        var s = Scene.Start(shared: true); s.Play(); s.End(); s.Play();
-        var grant = s.E<ShiLsHandGrantEvent>().Single();
-        s.Need(grant.Source.OwnerSeat == 1 && grant.Beneficiary == 0, "An actual Lu Su ending phase grants another actor access until Lu Su's next actual turn.");
-        var id = s.V(1).Hand.Single().Id;
-        s.Need(s.G.CreateSnapshot(0).Players.Single(p => p.Seat == 1).Hand.Select(c => c.Id).SequenceEqual([id]) &&
-            s.G.CreateSnapshot(2).Players.Single(p => p.Seat == 1).Hand.Count == 0 && s.V(0).Hand.All(c => c.Id != id),
-            "Only the beneficiary privately sees the foreign real hand; the entity remains Lu Su's hand.");
-        s.Cold(); s.Native(id); s.Play();
-        s.Need(s.V(1).HandCount == 3 && s.E<ShiLsRefillIssuedEvent>().Length == 1, "The genuine last foreign Hand use refills Lu Su to exactly three.");
-        var a = s.E<CardUseAppearanceCapturedEvent>().Select(e => e.Action).Single(a => a.PhysicalCards.Any(c => c.CardId == id));
-        s.Need(a is { Type: CardActionType.Use, ActorSeat: 0, ProviderSeat: 1, PhysicalCards.Count: 1 } && a.PhysicalCards[0].From == CardLocation.Hand(1) &&
-            s.G.CardMovements.Any(m => m.CardId == id && m.From == CardLocation.Hand(1) && m.To == CardLocation.Processing), "Actual Use preserves the autonomous actor, real provider and original physical source.");
-        foreach (var next in s.V(1).Hand.Select(c => c.Id).ToArray()) { s.Native(next); s.Play(); }
-        s.Need(s.V(1).HandCount == 3 && s.E<ShiLsRefillIssuedEvent>().Length == 2, "The second authorized empty-Hand payment refills exactly once.");
-        s.Cold(); foreach (var next in s.V(1).Hand.Select(c => c.Id).ToArray()) { s.Native(next); s.Play(); }
-        s.Need(s.V(1).HandCount == 0 && s.E<ShiLsRefillIssuedEvent>().Length == 2, "A third empty-Hand payment cannot mint a third refill.");
-        bool IsNextGrantOwnerTurn(EventEnvelope entry) => entry.Payload is TurnStartedEvent turn &&
-            turn.ActorSeat == grant.Source.OwnerSeat && turn.TurnNumber > grant.Turn;
-        s.End();
-        s.Reach(() => s.G.Events.Any(IsNextGrantOwnerTurn));
-        var expiry = s.G.Events.Single(entry => entry.Payload is ShiLsHandGrantExpiredEvent expired && expired.GrantId == grant.GrantId);
-        var ownerTurn = s.G.Events.First(IsNextGrantOwnerTurn);
-        var turnAfterExpiry = s.G.Events.FirstOrDefault(entry => entry.Sequence > expiry.Sequence && entry.Payload is TurnStartedEvent);
-        s.Need(expiry.Payload is ShiLsHandGrantExpiredEvent { PreludeId: > 0 } && expiry.Sequence < ownerTurn.Sequence &&
-            turnAfterExpiry == ownerTurn && s.G.CreateSnapshot(0).Players.Single(p => p.Seat == 1).Hand.Count == 0,
-            "The original grant expires once on its prelude before the next actual turn starts for Lu Su.");
-        s.Cold(); s.Replay();
+        CheckActualForeignHandRefillsAndExpiry(Hero, Haoshi, 3);
 
         var converted = Scene.Start(shared: true, wusheng: true); converted.Play(); converted.End(); converted.Play();
         var red = converted.V(1).Hand.Single().Id; converted.Cold(); converted.ConvertedSlash(red); converted.Play();
@@ -66,6 +41,60 @@ internal static class ShiLuSuChecks
             marked.G.GetHumanLegalActions().Any(a => a.ConversionSource?.SkillId == Shanxi && a.TargetSeats.SequenceEqual([3])),
             "The real foreign-material native Duel consumes only its original Play target; another living target remains legal."); marked.Cold(); marked.Replay();
     }
+
+    public static void EliteIiiRefillsToFourForTheFirstTwoNativeUsesCold() =>
+        CheckActualForeignHandRefillsAndExpiry(EliteHero, EliteHaoshi, 4);
+
+    private static void CheckActualForeignHandRefillsAndExpiry(string hero, string skill, int refillCount)
+    {
+        var s = Scene.Start(shared: true, hero: hero);
+        s.Play();
+        IReadOnlyList<ProgramPublicRuleStateSnapshot> Progress() =>
+            s.V(1).SkillRuntimeStates?.SingleOrDefault(entry => entry.SkillId == skill)?.PublicRuleStates ?? [];
+        s.Need((Progress().SingleOrDefault(state => state.StateId == "haoshi-refill-target")?.Value ?? 3) == refillCount,
+            "The starting skill view has the edition's fixed refill target before any grant is active.");
+        s.End();
+        s.Play();
+        var grant = s.E<ShiLsHandGrantEvent>().Single();
+        s.Need(grant.Source.OwnerSeat == 1 && grant.Source.SkillId == skill && grant.Beneficiary == 0 &&
+            s.V(1).Skills!.Any(entry => entry.ContentId == Dimeng),
+            "The selected edition grants actual foreign-hand access from its own Haoshi and retains the shared Dimeng.");
+        var id = s.V(1).Hand.Single().Id;
+        s.Need(s.G.CreateSnapshot(0).Players.Single(p => p.Seat == 1).Hand.Select(c => c.Id).SequenceEqual([id]) &&
+            s.G.CreateSnapshot(2).Players.Single(p => p.Seat == 1).Hand.Count == 0 && s.V(0).Hand.All(c => c.Id != id),
+            "Only the beneficiary privately sees the foreign real hand; the entity remains Lu Su's hand.");
+        s.Cold(); s.Native(id); s.Play();
+        s.Need(s.V(1).HandCount == refillCount && s.E<ShiLsRefillIssuedEvent>() is [var first] &&
+            first.GrantId == grant.GrantId && first.Requested == refillCount,
+            "The genuine last foreign Hand use refills to this edition's exact count.");
+        var a = s.E<CardUseAppearanceCapturedEvent>().Select(e => e.Action).Single(a => a.PhysicalCards.Any(c => c.CardId == id));
+        s.Need(a is { Type: CardActionType.Use, ActorSeat: 0, ProviderSeat: 1, PhysicalCards.Count: 1 } && a.PhysicalCards[0].From == CardLocation.Hand(1) &&
+            s.G.CardMovements.Any(m => m.CardId == id && m.From == CardLocation.Hand(1) && m.To == CardLocation.Processing), "Actual Use preserves the autonomous actor, real provider and original physical source.");
+        foreach (var next in s.V(1).Hand.Select(c => c.Id).ToArray()) { s.Native(next); s.Play(); }
+        s.Need(s.V(1).HandCount == refillCount && s.E<ShiLsRefillIssuedEvent>().Length == 2, "The second authorized empty-Hand payment refills exactly once.");
+        s.Cold(); foreach (var next in s.V(1).Hand.Select(c => c.Id).ToArray()) { s.Native(next); s.Play(); }
+        var refills = s.E<ShiLsRefillIssuedEvent>();
+        s.Need(s.V(1).HandCount == 0 && refills.Length == 2 &&
+            refills.All(refill => refill.GrantId == grant.GrantId && refill.Requested == refillCount) &&
+            s.G.CardMovements.Count(move => move.Reason.Value == "skill.mobile-shi-lu-su.haoshi.refill" &&
+                move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(1)) == 2 * refillCount,
+            "Exactly the first two authorized last-hand payments refill with real cards.");
+        s.Need(Progress().Single(state => state.StateId == "haoshi-refill") is { Value: 2, Used: 2 } &&
+            (Progress().SingleOrDefault(state => state.StateId == "haoshi-refill-target")?.Value ?? 3) == refillCount,
+            "The active player view reports two used refills and the exact edition-specific target.");
+        bool IsNextGrantOwnerTurn(EventEnvelope entry) => entry.Payload is TurnStartedEvent turn &&
+            turn.ActorSeat == grant.Source.OwnerSeat && turn.TurnNumber > grant.Turn;
+        s.End();
+        s.Reach(() => s.G.Events.Any(IsNextGrantOwnerTurn));
+        var expiry = s.G.Events.Single(entry => entry.Payload is ShiLsHandGrantExpiredEvent expired && expired.GrantId == grant.GrantId);
+        var ownerTurn = s.G.Events.First(IsNextGrantOwnerTurn);
+        var turnAfterExpiry = s.G.Events.FirstOrDefault(entry => entry.Sequence > expiry.Sequence && entry.Payload is TurnStartedEvent);
+        s.Need(expiry.Payload is ShiLsHandGrantExpiredEvent { PreludeId: > 0 } && expiry.Sequence < ownerTurn.Sequence &&
+            turnAfterExpiry == ownerTurn && s.G.CreateSnapshot(0).Players.Single(p => p.Seat == 1).Hand.Count == 0,
+            "The original grant expires once on its prelude before the next actual turn starts for Lu Su.");
+        s.Cold(); s.Replay();
+    }
+
     public static void DimengDrawUsesTheOriginalLesserHandRecipientCold()
     {
         var s = Scene.Start();
@@ -159,26 +188,26 @@ internal static class ShiLuSuChecks
         private void Accept(GameCommand c) { var result = G.Submit(CommandJson.Deserialize(CommandJson.Serialize([c])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected native Lu Su command."); }
         private string State() => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(i => SnapshotJson.Serialize(G.CreateSnapshot(i))).ToArray(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray(), G.CardMovements, Events = G.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(G.AcceptedCommands) });
         private string Dump() => JsonSerializer.Serialize(new { G.State.TurnNumber, P, Grants = E<ShiLsHandGrantEvent>(), Refills = E<ShiLsRefillIssuedEvent>(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
-        public static Scene Start(bool shared = false, bool response = false, bool wusheng = false, bool shanxi = false)
+        public static Scene Start(bool shared = false, bool response = false, bool wusheng = false, bool shanxi = false, string hero = Hero)
         {
-            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(shanxi, response));
+            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(shanxi, response, hero));
             ShanheStartingCard[] own = shanxi ? [new(CardKind.BaguaFormation, Suit.Club, 2)] : shared ? [] : [new(CardKind.Slash, Suit.Spade, 5), new(CardKind.Peach, Suit.Heart, 3)];
-            var foes = new[] { new ShanheCombatantDefinition(shared ? Hero : Peer, Hp: 3, ExtraSkillIds: shared ? [Quiet] : [])
+            var foes = new[] { new ShanheCombatantDefinition(shared ? hero : Peer, Hp: 3, ExtraSkillIds: shared ? [Quiet] : [])
                 { StartingHand = shared ? [new(response ? CardKind.Dodge : CardKind.DrawTwo, Suit.Heart, 7)] : [new(CardKind.Dodge), new(CardKind.Dodge), new(CardKind.Peach), new(CardKind.Alcohol)] },
                 new ShanheCombatantDefinition(Peer, Hp: 8) { StartingHand = [new(CardKind.Peach)] },
                 new ShanheCombatantDefinition(response ? Foe : Peer, Hp: 8) { StartingHand = response ? [new(CardKind.Slash, Suit.Spade, 7)] : [] } };
-            var setup = new ShanheBattleSetup(638, 1, "shi-lu-su-native", shared ? Foe : Hero, shared ? 8 : 1, 0, 0, 0, 0, wusheng ? [Driver, Watch, "standard:wusheng"] : shanxi ? [Driver, Watch, Qizhou, Shanxi] : [Driver, Watch], own, [], foes, [], new string('b', 64));
+            var setup = new ShanheBattleSetup(638, 1, "shi-lu-su-native", shared ? Foe : hero, shared ? 8 : 1, 0, 0, 0, 0, wusheng ? [Driver, Watch, "standard:wusheng"] : shanxi ? [Driver, Watch, Qizhou, Shanxi] : [Driver, Watch], own, [], foes, [], new string('b', 64));
             var g = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId,
                 ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12 }, registry);
             var s = new Scene(g, registry); s.Accept(new StartGameCommand()); return s;
         }
     }
-    private sealed class Fixture(bool shanxi, bool response) : IGameContentPackage
+    private sealed class Fixture(bool shanxi, bool response, string hero) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-shi-lu-su", new(1, 0, 0));
         public void Register(IContentRegistryBuilder b)
         {
-            CharacterFixtureContent.Register(b, Hero);
+            CharacterFixtureContent.Register(b, Hero, hero);
             if (shanxi) CharacterFixtureContent.Register(b, "mobile:shi-he-qi");
             var responseObserver = response ? """
                 ,{"id":"after-shared-dodge","window":"cardUseCompleted","includeResponseUses":true,"ownerRelation":"actor","cardKinds":["dodge"],"optional":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"completed-dodge","options":[{"id":"completed-dodge"}]}]}
@@ -197,7 +226,7 @@ internal static class ShiLuSuChecks
             foreach (var (id, p) in catalog.Programs) b.AddSkill(new(id, catalog.Presentations[id].Name, catalog.Presentations[id].Description) { Program = p, ProgramPresentation = catalog.Presentations[id] });
             b.AddGeneral(new(Peer, "真实同桌", "", Quiet, "wei", 8)); b.AddGeneral(new(Foe, "真实进攻者", "", Aggressor, "wei", 8));
             b.AddDeck(new(Deck, "固定实体牌堆", 0, 0, []) { PhysicalCards = Enumerable.Range(0, 100).Select(_ => new ContentDeckPhysicalCard("standard:draw_two", Suit.Heart, 2)).ToArray() });
-            b.AddMode(new(ShanheBattleSetup.BattleModeId, "势鲁肃原生共享手牌与交换", 4, 4, new Dictionary<string, int>(), Deck, GeneralPoolIds: [Hero, Peer, Foe], ModeKind: ContentModeKind.Team,
+            b.AddMode(new(ShanheBattleSetup.BattleModeId, "势鲁肃原生共享手牌与交换", 4, 4, new Dictionary<string, int>(), Deck, GeneralPoolIds: [hero, Peer, Foe], ModeKind: ContentModeKind.Team,
                 TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));
         }
     }

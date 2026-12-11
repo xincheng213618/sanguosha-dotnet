@@ -8,12 +8,14 @@ internal interface IActualPhaseEndQueries : IProgramSelectionQuery
 
 internal interface IActualPhaseEndOperations : IProgramRuntimeOperations
 {
+    void IssueAfterPhaseOwnerGift(ProgramSkillFrame frame, string endingBinding);
     void ConfirmActualDiscardPhaseExecution();
     bool TryBeginActualPhaseEnd(ActualDiscardRecoveryPhaseKind kind, ActualPhaseEndContinuation continuation,
         int delayedEffects = 0, bool afterNormalDrawProgramsCompleted = false,
         bool drawPhaseEndedProgramsCompleted = false, bool actualDrawCompletionCompleted = false,
-        long? parentFrameId = null);
+        long? parentFrameId = null, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalEndingPhases = null);
     void ReturnActualPhaseEndWindow(ProgramLifecycleTriggerWindowFrame window);
+    void ReturnDiscardPhaseEndedWindow(ProgramLifecycleTriggerWindowFrame window);
 }
 
 internal interface IActualPhaseEndFacts : IProgramSelectionQuery

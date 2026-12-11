@@ -39,6 +39,15 @@ internal sealed partial class CoreGameEngineTurnHandCategoryRestrictionsRuntime
     internal bool ProgramSelectionWillSelfDiscard(ProgramSkillFrame f, string bind)
     {
         var instructions = ProgramInstructionResolver.Default.Resolve(f, _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!).Instructions;
+        // The guarded selection is already executing. Its matching adjacent discard is therefore due.
+        if (f.InstructionIndex > 0 && f.InstructionIndex < instructions.Count &&
+            instructions[f.InstructionIndex - 1] is { Op: SkillProgramEffectOp.SelectOwnedCards,
+                Condition.Expression: { } selectionGuard } selection && selection.ResultBind == bind &&
+            instructions[f.InstructionIndex] is { Op: SkillProgramEffectOp.MoveBoundCards,
+                Destination: SkillProgramCardDestination.DiscardPile, Condition.Expression: { } discardGuard } discard &&
+            discard.SourceBind == bind && discardGuard.StructurallyEquals(selectionGuard))
+            return true;
+
         // Do not infer an unchosen future discard branch from the binding name.
         // Other conditional destinations are revalidated with the frozen actual
         // selection actor by MoveProgramBoundCards only when that node executes.

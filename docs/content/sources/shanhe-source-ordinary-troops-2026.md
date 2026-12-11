@@ -1,20 +1,20 @@
 # 普通敌军与地图投放
 
-本批接入[经验传承2474](shanhe-source-veteran-2474.md)、[乌桓贼匪2467](shanhe-source-wuhuan-rider-2467.md)、[探听虚实2487](shanhe-source-warrior-2487.md)的完整单兵配方。三者使用源角色4861的4/4身体、摸牌2、随机起手4，无固定装备或隐藏随从；技能随来源难度累计，具体规则及官方配置哈希见各自来源记录。通用肖像为本地缺图回退。
+本批接入[经验传承2474](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-veteran-2474.md)、[乌桓贼匪2467](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-wuhuan-rider-2467.md)、[探听虚实2487](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-warrior-2487.md)的完整单兵配方。三者使用源角色4861的4/4身体、摸牌2、随机起手4，无固定装备或隐藏随从；技能随来源难度累计，具体规则及官方配置哈希见各自来源记录。通用肖像为本地缺图回退。
 
-后续补入[趁人之危2473](shanhe-source-qiang-raider-2473.md)和[空谈无益2480](shanhe-source-xunyue-2480.md)。羌人劫匪同为4861士兵4/4；荀悦使用原4871将领身体3/3，没有借用其他同名武将的身体或印刷技能。二者均摸2、随机起手4，无固定装备、额外伤害、护甲或隐藏随从。
+后续补入[趁人之危2473](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-qiang-raider-2473.md)和[空谈无益2480](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-xunyue-2480.md)。羌人劫匪同为4861士兵4/4；荀悦使用原4871将领身体3/3，没有借用其他同名武将的身体或印刷技能。二者均摸2、随机起手4，无固定装备、额外伤害、护甲或隐藏随从。
 
-本批补入[狭路相逢2497／江东老兵](shanhe-source-jiangdong-veteran-2497.md)的完整1—25档配方。其原始身体为4861士兵4/4、摸2、随机初手4，无隐藏成员或额外 `att_*` 属性；随难度累计旋风、奋励、平寇，以及青釭剑、白银狮子和照骨镜。高档照骨镜的原生展示后用牌流程已同批实现并接线，该批完整配方、来源城市池与推荐入口的定向检查已通过。
+本批补入[狭路相逢2497／江东老兵](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-jiangdong-veteran-2497.md)的完整1—25档配方。其原始身体为4861士兵4/4、摸2、随机初手4，无隐藏成员或额外 `att_*` 属性；随难度累计旋风、奋励、平寇，以及青釭剑、白银狮子和照骨镜。高档照骨镜的原生展示后用牌流程已同批实现并接线，该批完整配方、来源城市池与推荐入口的定向检查已通过。
 
 随后接入五组完整来源配方，均保留摸2、随机起手4，无固定装备、隐藏成员或额外属性行：
 
 | 主组与成员 | 原始身体 | 累计技能 |
 | --- | --- | --- |
-| [2455贪得无厌／联军斥候](shanhe-source-coalition-scout-2455.md) | 4861士兵4/4 | 当先；11档加看破，21档加点虎 |
-| [2459暗中破坏／联军细作](shanhe-source-coalition-spy-2459.md) | 4861士兵3/3 | 奇策；11档加替身，16档加断发 |
-| [2460巧破城楼／本地豪强](shanhe-source-local-magnate-2460.md) | 4861士兵4/4 | 束辎；11档加伪诚，16档加顺世 |
-| [2476林中鹘](shanhe-source-linzhonggu-2476.md) | 4871将领4/4 | 长标；16档加腹鳞 |
-| [2489辛评](shanhe-source-xinping-2489.md) | 4871将领4/4 | 全25档穿屋 |
+| [2455贪得无厌／联军斥候](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-coalition-scout-2455.md) | 4861士兵4/4 | 当先；11档加看破，21档加点虎 |
+| [2459暗中破坏／联军细作](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-coalition-spy-2459.md) | 4861士兵3/3 | 奇策；11档加替身，16档加断发 |
+| [2460巧破城楼／本地豪强](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-local-magnate-2460.md) | 4861士兵4/4 | 束辎；11档加伪诚，16档加顺世 |
+| [2476林中鹘](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-linzhonggu-2476.md) | 4871将领4/4 | 长标；16档加腹鳞 |
+| [2489辛评](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-xinping-2489.md) | 4871将领4/4 | 全25档穿屋 |
 
 这些程序复用既有能力而不搬入原武将的附属技能。联军斥候的看破采用可正常响应的 `classic:kanpo`；联军细作的断发采用允许真实手牌和装备牌付款的 `mobile:duanfa`，与只有手牌选择的OL定义区分。
 
@@ -26,16 +26,16 @@
 
 联军斥候、联军细作和本地豪强也属于第一章池15、17的14城；林中鹘和辛评属于第二章八池的56城。至此本文件对应第一章四组、第二章七组完整来源候选；既有四种本地驻军仍保留。
 
-第三章另接入[乌鹊暗杀者2493](shanhe-source-wuque-assassin-2493.md)与[校事典刑官2495](shanhe-source-executioner-2495.md)，按原池23、24、25、27进入洛阳、河内、酸枣、崤函道各7座普通城市，共28城。暗杀者使用原4861士兵3/3，基础鸩毒，11档增加仅唯一目标的遗毒，21档增加绝情；6档和16档各累计一次额外出杀。典刑官使用原4861士兵4/4，基础义释、公清，6档增加宦浮，11档增加峻刑，21档额外取得方块2护心镜。两组均保留原摸2、随机起手4，没有隐藏成员或二阶段。
+第三章另接入[乌鹊暗杀者2493](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-wuque-assassin-2493.md)与[校事典刑官2495](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-executioner-2495.md)，按原池23、24、25、27进入洛阳、河内、酸枣、崤函道各7座普通城市，共28城。暗杀者使用原4861士兵3/3，基础鸩毒，11档增加仅唯一目标的遗毒，21档增加绝情；6档和16档各累计一次额外出杀。典刑官使用原4861士兵4/4，基础义释、公清，6档增加宦浮，11档增加峻刑，21档额外取得方块2护心镜。两组均保留原摸2、随机起手4，没有隐藏成员或二阶段。
 
 继续扩充的四组保持完整1—25档配方，当前该扩充层共17组：第一章六组、第二章九组、第三章两组，仍非原普通敌军全集。
 
 | 新增组 | 原身体 | 基础及累计技能 | 实际来源城市 |
 | --- | --- | --- | --- |
-| [魔军刺客2457](shanhe-source-demon-assassin-2457.md) | 士兵4861，3/3 | 判定潜袭；11档加移动诱敌；21档加唯一目标遗毒 | 第一章池15/17，共14城 |
-| [羽林军2498](shanhe-source-yulin-guard-2498.md) | 士兵4861，4/4 | 结束阶段据守；11档加恪守；16档加穷守 | 第一章池15/17，共14城 |
-| [步珩2451](shanhe-source-buheng-2451.md) | 泛用将领4871，4/4 | 镇骨；11档加弃牌阶段生息；16档加恪守 | 第二章八池，共56城 |
-| [农都尉2500](shanhe-source-agriculture-officer-2500.md) | 泛用将领4871，3/3 | 屯田；11档加天妒；21档加按手牌数门槛不限距的断粮 | 第二章八池，共56城 |
+| [魔军刺客2457](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-demon-assassin-2457.md) | 士兵4861，3/3 | 判定潜袭；11档加移动诱敌；21档加唯一目标遗毒 | 第一章池15/17，共14城 |
+| [羽林军2498](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-yulin-guard-2498.md) | 士兵4861，4/4 | 结束阶段据守；11档加恪守；16档加穷守 | 第一章池15/17，共14城 |
+| [步珩2451](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-buheng-2451.md) | 泛用将领4871，4/4 | 镇骨；11档加弃牌阶段生息；16档加恪守 | 第二章八池，共56城 |
+| [农都尉2500](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-agriculture-officer-2500.md) | 泛用将领4871，3/3 | 屯田；11档加天妒；21档加按手牌数门槛不限距的断粮 | 第二章八池，共56城 |
 
 四组均无固定装备。羽林军16档额外起手2张；穷守另通过真实开局技能废除五个装备栏并摸四张牌，不合并进来源初手。潜袭的资格与最终选择统一使用实际战斗距离；屯田保留回合外真实使用、响应所付牌的所有权失去，并与天妒竞争同一原判定牌，不从已取得的手牌再搬回田堆。
 
@@ -86,9 +86,9 @@
 
 | 组 | 原始成员顺序 | 实际来源城市池 |
 | --- | --- | --- |
-| [白马义从2454](shanhe-source-white-horse-2454.md) | 白马义从4861，4/4 | 第一章池15、17，共14城 |
-| [山崖巧遇2499](shanhe-source-yulin-officer-2499.md) | 羽林卫尉4871，5/5；羽林军4861，4/4 | 第二章八池，共56城 |
-| [联军三将2465](shanhe-source-coalition-trio-2465.md) | 联军细作4861，3/3；联军斥候4862，4/4；联军督运使4871，3/3 | 第三章池23、24、25、27，共28城 |
+| [白马义从2454](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-white-horse-2454.md) | 白马义从4861，4/4 | 第一章池15、17，共14城 |
+| [山崖巧遇2499](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-yulin-officer-2499.md) | 羽林卫尉4871，5/5；羽林军4861，4/4 | 第二章八池，共56城 |
+| [联军三将2465](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-coalition-trio-2465.md) | 联军细作4861，3/3；联军斥候4862，4/4；联军督运使4871，3/3 | 第三章池23、24、25、27，共28城 |
 
 来源入口保存所有成员的完整1—25档技能与属性，分别由既有来源成长层投影。三组都没有固定装备、隐藏成员或二阶段。白马袭营独立接入山河图；仓储和宿守只为各自源ID开放已有粮标记能力，不能因此开放整套官渡机制。
 
@@ -102,7 +102,7 @@
 
 ## 督运使与魔军阵容
 
-再补入[督运使2456](shanhe-source-supply-officer-2456.md)、[魔军暴徒2458](shanhe-source-demon-raider-2458.md)、[魔军弓骑2461](shanhe-source-demon-archer-2461.md)和[完整魔军三人组2464](shanhe-source-demon-trio-2464.md)后，扩充层共24组：21组单人、一组双人、两组三人，仍为原普通池的部分内容。
+再补入[督运使2456](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-supply-officer-2456.md)、[魔军暴徒2458](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-demon-raider-2458.md)、[魔军弓骑2461](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-demon-archer-2461.md)和[完整魔军三人组2464](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-demon-trio-2464.md)后，扩充层共24组：21组单人、一组双人、两组三人，仍为原普通池的部分内容。
 
 前三组按真实第一章池15／17进入14个普通城市及推荐广成、虎牢的单人池和开场克隆。2456原4871身体与2465督运使完全相同，直接复用已验证身体与粮机制，同时保留独立单人遭遇。2464按实际第三章四池进入28城，并加入推荐京畿巡军的第四个候选；其刺客、弓骑、暴徒原顺序和4861／4862／4863身体分别保留。
 
@@ -110,7 +110,7 @@
 
 ## 先锋精骑、马日磾和普通张郃
 
-继续补入[先锋精骑2494](shanhe-source-vanguard-2494.md)、[马日磾2452](shanhe-source-maridi-2452.md)及[张郃2468](shanhe-source-zhanghe-2468.md)后，来源普通敌军扩充层累计27组：24组单人、一组双人、两组三人，仍未覆盖原普通池全集。
+继续补入[先锋精骑2494](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-vanguard-2494.md)、[马日磾2452](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-maridi-2452.md)及[张郃2468](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-zhanghe-2468.md)后，来源普通敌军扩充层累计27组：24组单人、一组双人、两组三人，仍未覆盖原普通池全集。
 
 三组分别进入真实第二章56城、第一章14城、第三章28城；普通和山河册的推荐路线也分别在大谷／轘辕及五条地形支路、广成／虎牢及其开场克隆、京畿巡军增加对应完整候选。原有敌军与最终路线保留，巡军现有五个候选。
 
@@ -120,7 +120,7 @@
 
 ## 战象、蔡文姬与游侠
 
-继续补入[战象2453](shanhe-source-war-elephant-2453.md)、[蔡文姬2469](shanhe-source-caiwenji-2469.md)和[游侠2481](shanhe-source-ranger-2481.md)后，扩充层累计30组：27组单人、一组双人、两组三人，仍为原普通池的部分内容。
+继续补入[战象2453](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-war-elephant-2453.md)、[蔡文姬2469](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-caiwenji-2469.md)和[游侠2481](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-ranger-2481.md)后，扩充层累计30组：27组单人、一组双人、两组三人，仍为原普通池的部分内容。
 
 战象按实际第一章池15／17进入14个普通城市，同时进入推荐广成、虎牢和开场克隆。保留原4861的5/5身体，完整取得兽裔、11档凶兽、21档破军；不借用旧年兽或神武凶兽的不同效果。推荐路线体力与上限沿第一章 `4+本地难度`，上限加成以原5体力身体计算，初手4、额外摸牌为本地难度。
 
@@ -130,7 +130,7 @@
 
 ## 幽燕壮士、高干、武库统领与成湛
 
-本批继续加入[幽燕壮士2466](shanhe-source-youyan-warrior-2466.md)、[高干2484](shanhe-source-gaogan-2484.md)、[武库统领2486](shanhe-source-armory-commander-2486.md)及[成湛2462](shanhe-source-chengzhan-2462.md)。扩充层累计34组：31组单人、一组双人、两组三人，仍未覆盖原普通敌军全集。
+本批继续加入[幽燕壮士2466](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-youyan-warrior-2466.md)、[高干2484](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-gaogan-2484.md)、[武库统领2486](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-armory-commander-2486.md)及[成湛2462](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-chengzhan-2462.md)。扩充层累计34组：31组单人、一组双人、两组三人，仍未覆盖原普通敌军全集。
 
 前三组真实投放均为第一章池15／17的14城，推荐路线也进入广成、虎牢和开场克隆。幽燕壮士使用原4861的4/4身体，基础拒关，11档增加昭然；高干使用原482的4/4身体，11档增加凤魄，21档增加虎烈；武库统领使用原4871的4/4身体，基础先率，11档增加准确823决堰，16档增加图兴，21档随机起手另加2。三组没有固定装备、隐藏成员或二阶段。
 
@@ -140,7 +140,7 @@
 
 ## 普通左慈、刘三刀与江东三将
 
-继续接入[左慈2470](shanhe-source-zuoci-2470.md)、[刘三刀2479](shanhe-source-liusandao-2479.md)和[江东三将2492](shanhe-source-jiangdong-trio-2492.md)后，普通敌军扩充层累计37组：33组单人、一组双人、三组三人，仍为来源普通池的部分内容。
+继续接入[左慈2470](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-zuoci-2470.md)、[刘三刀2479](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-liusandao-2479.md)和[江东三将2492](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-jiangdong-trio-2492.md)后，普通敌军扩充层累计37组：33组单人、一组双人、三组三人，仍为来源普通池的部分内容。
 
 左慈和刘三刀分别保留原447的3/3身体、原4871的5/5身体，按第一章池15/17投放14城。推荐入口在广成、虎牢及其开场克隆增加两项完整候选；本地1/2/3档选来源1/11/21档，采用已有第一章体力和上限曲线。刘三刀6档的傲战、怒斩也在25档入口中保留，不提前附加龙胆、狂暴或储元来激活原配方中没有资源的技能。
 
@@ -150,7 +150,7 @@
 
 ## 民兵、曹嵩卫队与吴琮
 
-新增[民兵三人组2475](shanhe-source-militia-trio-2475.md)、[曹嵩与双卫兵2485](shanhe-source-caosong-trio-2485.md)及[吴琮2478](shanhe-source-wucong-2478.md)后，扩充层累计40组：34组单人、一组双人、五组三人，仍为来源普通池的部分内容。
+新增[民兵三人组2475](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-militia-trio-2475.md)、[曹嵩与双卫兵2485](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-caosong-trio-2485.md)及[吴琮2478](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-wucong-2478.md)后，扩充层累计40组：34组单人、一组双人、五组三人，仍为来源普通池的部分内容。
 
 民兵保留4861/4862/4863三个独立4/4身体，按11/16/21档分别累计素俭、应援、清俭、据守、约俭、诛害。原无技能的低档成员仍无技能。源721为每次自己摸牌阶段外的实际获牌后，立即分配其中至少一张原牌；不附加新版的回合限次、寄存或手牌上限奖励。705诛害的无距及3029约俭的至少一张手牌条件沿用已核官方补充说明，详见该组来源记录。
 
@@ -161,11 +161,11 @@
 吴琮保留4871将领3/3，基础铁炮、11档暗箭、16档额外取得红桃5贯石斧。装备20526的原花色码2按既有本地映射解释为红桃，额外加入手牌而不自动装备。其实际第三章四池共28城，推荐京畿巡军增为七个候选；推荐本地体力采用已有第三章`10+3g`曲线，额外起手`2+g`、摸牌2及出杀1。三组均为普通遭遇，无隐藏成员或二阶段。
 
 
-同批再加入[牵招与乌桓奇袭兵2471](shanhe-source-qianzhao-pair-2471.md)的准确双人配方，累计41组：34组单人、两组双人、五组三人。牵招保留580身体4/4、基础威抚、11档款塞；奇袭兵保留4861身体2/2、低档无技能，11档效死、16档怨仇。不另附其他印刷技能、装备或额外属性。原第二章八池56城及推荐第二章两个入口/五条地形支路均按完整两员投放，沿用原身体加同一第二章成长；两敌与五友的真实八人开局检查保留每个原成员。
+同批再加入[牵招与乌桓奇袭兵2471](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-qianzhao-pair-2471.md)的准确双人配方，累计41组：34组单人、两组双人、五组三人。牵招保留580身体4/4、基础威抚、11档款塞；奇袭兵保留4861身体2/2、低档无技能，11档效死、16档怨仇。不另附其他印刷技能、装备或额外属性。原第二章八池56城及推荐第二章两个入口/五条地形支路均按完整两员投放，沿用原身体加同一第二章成长；两敌与五友的真实八人开局检查保留每个原成员。
 
 ## 卧龙、盾阵、刘焉与周昕
 
-新增[卧龙诸葛、司马徽与庞统2482](shanhe-source-wolong-trio-2482.md)、[盾阵卫队2491](shanhe-source-guard-trio-2491.md)、[刘焉与东州兵2463](shanhe-source-liuyan-trio-2463.md)和[周昕2488](shanhe-source-armorer-2488.md)，累计45组：35组单人、两组双人、八组三人，仍为来源普通池的部分内容。四组均按真实第三章23/24/25/27池投放28个普通城市，推荐京畿巡军增加四项完整候选，总计11项；既有首领、精英、木鹿和最终路线继续保留，没有把普通遭遇提升为关底或虚构二阶段。
+新增[卧龙诸葛、司马徽与庞统2482](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-wolong-trio-2482.md)、[盾阵卫队2491](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-guard-trio-2491.md)、[刘焉与东州兵2463](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-liuyan-trio-2463.md)和[周昕2488](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/sources/shanhe-source-armorer-2488.md)，累计45组：35组单人、两组双人、八组三人，仍为来源普通池的部分内容。四组均按真实第三章23/24/25/27池投放28个普通城市，推荐京畿巡军增加四项完整候选，总计11项；既有首领、精英、木鹿和最终路线继续保留，没有把普通遭遇提升为关底或虚构二阶段。
 
 卧龙三员按37/416/455原顺序各保留3/3，11档增加普通火计与称好，16档三员分别获得结营，21档卧龙再获得兆火。庞统的涅槃授予准确八阵、3260火计或3261看破；16档的方块2八卦阵仅额外加入卧龙手牌。盾阵卫队按4861/4871/4861顺序保留4/4、5/5、4/4，6档两盾阵各增加一张随机初手，16档各额外取得方块2仁王盾，21档各获得卫主；武卫骁勇11档才获得镇卫。卫主真实弃一张手牌、等移牌孩子返回后，才防止原友方伤害，不保护本人或敌方，也不能改付装备。
 

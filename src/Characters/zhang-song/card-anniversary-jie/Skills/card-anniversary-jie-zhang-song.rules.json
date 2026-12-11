@@ -1,0 +1,16 @@
+{
+  "skills": [{
+    "id": "card:anniversary-jie-xiantu", "revision": 1,
+    "triggers": [
+      { "id": "give-two-at-play-start", "window": "playPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+        "effects": [
+          { "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true },
+          { "op": "selectOwnedCards", "target": "owner", "amount": 2, "zones": ["hand", "equipment"], "resultBind": "gift" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "gift", "destination": "phaseOwnerHand", "giveBy": "owner",
+            "awaitMovementTriggers": true, "phaseEndIfNoDamage": "lose-hp-without-damage" }
+        ] },
+      { "id": "lose-hp-without-damage", "window": "actualPhaseEnded", "subject": "owner", "optional": false, "isSkillInvocation": false,
+        "effects": [{ "op": "loseHp", "target": "owner", "amount": 1 }] }
+    ]
+  }]
+}

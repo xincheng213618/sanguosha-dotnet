@@ -49,6 +49,8 @@ internal enum ProgramPipelinePhase
     ObserveCommittedMovement,
     CaptureMovementBatchFacts,
     CompleteMovementBatch,
+    HasMovementFollowUp,
+    AdvanceMovementFollowUp,
     HandCardProjection,
     AppendNumericRuleContributions,
     ReturnBaguaResponse,
@@ -59,7 +61,11 @@ internal enum ProgramPipelinePhase
     BeforeTurnPreludeOpened,
     IncludeDamageTriggerCandidates,
     BindSlashAllowanceToPlayPhase,
-    ProhibitCounterspellResponse
+    ProhibitCounterspellResponse,
+    CanOpenNativeCardUseCompletedTrigger,
+    OpenNativeCardUseCompletedTrigger,
+    CanOpenNativeCardTargetsFinalizedTrigger,
+    OpenNativeCardTargetsFinalizedTrigger
 }
 
 // Register next to the owning implementation with an explicit order; orders are
@@ -119,7 +125,7 @@ internal delegate CardSnapshot ProgramHandCardProjection(CharacterState owner, C
 // Static metadata only; delegates are bound once per engine and never shared.
 internal sealed class ProgramPipelineHookCatalog
 {
-    internal sealed record Registration(MethodInfo Method, Type DelegateType);
+    internal sealed record Registration(MethodInfo Method, Type DelegateType, int Order);
 
     private static readonly Dictionary<ProgramPipelinePhase, (Type DelegateType, Type[] Parameters, Type ReturnType)> Contracts =
         new()
@@ -130,6 +136,8 @@ internal sealed class ProgramPipelineHookCatalog
             [ProgramPipelinePhase.ObserveCommittedMovement] = (typeof(ProgramCommittedMovementObservation), [typeof(CardMovementBatchBuilder), typeof(CardMovementRecord)], typeof(void)),
             [ProgramPipelinePhase.CaptureMovementBatchFacts] = (typeof(ProgramMovementBatchFactCapture), [typeof(CardMovementBatchBuilder), typeof(IReadOnlyList<CardMovementRecord>)], typeof(void)),
             [ProgramPipelinePhase.CompleteMovementBatch] = (typeof(ProgramMovementBatchCompletion), [typeof(CardMovementBatchBuilder), typeof(CardMovementBatchContext)], typeof(CardMovementBatchContext)),
+            [ProgramPipelinePhase.HasMovementFollowUp] = (typeof(Func<CardMovementBatchContext, bool>), [typeof(CardMovementBatchContext)], typeof(bool)),
+            [ProgramPipelinePhase.AdvanceMovementFollowUp] = (typeof(Func<CardsMovedTriggerWindowFrame, bool>), [typeof(CardsMovedTriggerWindowFrame)], typeof(bool)),
             [ProgramPipelinePhase.ExcludeOrdinaryMovementCandidate] = (typeof(ProgramOrdinaryMovementExclusion), [typeof(ProgramTriggerCandidate), typeof(SkillProgramTrigger)], typeof(bool)),
             [ProgramPipelinePhase.CreateMovementContext] = (typeof(ProgramMovementContextProvider), [typeof(CardsMovedTriggerWindowFrame), typeof(ProgramTriggerCandidate)], typeof(ProgramSkillWindowContext)),
             [ProgramPipelinePhase.IsProgramMovementSettlement] = (typeof(ProgramMovementSettlementProbe), [typeof(ProgramSkillFrame), typeof(CardMovementBatchContext)], typeof(bool)),
@@ -148,6 +156,14 @@ internal sealed class ProgramPipelineHookCatalog
             [ProgramPipelinePhase.CollectIssuedCardTrigger] = (typeof(ProgramIssuedCardTriggerCollector),
                 [typeof(CardActionContext), typeof(SkillProgramTriggerWindow), typeof(List<ProgramCardTriggerCandidate>)],
                 typeof(void)),
+            [ProgramPipelinePhase.CanOpenNativeCardUseCompletedTrigger] = (typeof(Func<CardActionContext, bool>),
+                [typeof(CardActionContext)], typeof(bool)),
+            [ProgramPipelinePhase.OpenNativeCardUseCompletedTrigger] = (typeof(Action<ProgramCardTriggerWindowFrame>),
+                [typeof(ProgramCardTriggerWindowFrame)], typeof(void)),
+            [ProgramPipelinePhase.CanOpenNativeCardTargetsFinalizedTrigger] = (typeof(Func<CardActionContext, bool>),
+                [typeof(CardActionContext)], typeof(bool)),
+            [ProgramPipelinePhase.OpenNativeCardTargetsFinalizedTrigger] = (typeof(Action<ProgramCardTriggerWindowFrame>),
+                [typeof(ProgramCardTriggerWindowFrame)], typeof(void)),
             [ProgramPipelinePhase.CollectMovementCandidates] = (typeof(ProgramMovementCandidateCollector),
                 [typeof(CardMovementBatchContext), typeof(List<ProgramTriggerCandidate>)], typeof(void)),
             [ProgramPipelinePhase.CaptureVirtualDuelLegacy] = (typeof(ProgramVirtualDuelLegacyCapture),
@@ -245,15 +261,28 @@ internal sealed class ProgramPipelineHookCatalog
                 if (!Enum.IsDefined(attribute.Phase) || attribute.Order <= 0)
                     throw new InvalidOperationException(
                         $"Pipeline hook '{method.Name}' requires a valid phase and positive explicit order.");
-                if (!phases[attribute.Phase].TryAdd(attribute.Order, new Registration(method, contract.DelegateType)))
+                if (!phases[attribute.Phase].TryAdd(attribute.Order, new Registration(method, contract.DelegateType, attribute.Order)))
                     throw new InvalidOperationException($"Duplicate pipeline hook order '{attribute.Phase}:{attribute.Order}'.");
             }
         }
         foreach (var (phase, registrations) in phases)
             if (registrations.Count == 0 && phase is not
-                (ProgramPipelinePhase.VirtualEquipment or ProgramPipelinePhase.ParticipantPrompt or ProgramPipelinePhase.ParticipantHostState))
+                (ProgramPipelinePhase.VirtualEquipment or ProgramPipelinePhase.ParticipantPrompt or ProgramPipelinePhase.ParticipantHostState or
+                 ProgramPipelinePhase.CanOpenNativeCardUseCompletedTrigger or ProgramPipelinePhase.OpenNativeCardUseCompletedTrigger or
+                 ProgramPipelinePhase.CanOpenNativeCardTargetsFinalizedTrigger or ProgramPipelinePhase.OpenNativeCardTargetsFinalizedTrigger))
                 throw new InvalidOperationException($"Pipeline hook phase '{phase}' has no registrations.");
+        ValidateNativeCardWindow(ProgramPipelinePhase.CanOpenNativeCardUseCompletedTrigger, ProgramPipelinePhase.OpenNativeCardUseCompletedTrigger);
+        ValidateNativeCardWindow(ProgramPipelinePhase.CanOpenNativeCardTargetsFinalizedTrigger, ProgramPipelinePhase.OpenNativeCardTargetsFinalizedTrigger);
         return new(phases);
+
+        void ValidateNativeCardWindow(ProgramPipelinePhase qualificationPhase, ProgramPipelinePhase openingPhase)
+        {
+            var qualifications = phases[qualificationPhase];
+            var openings = phases[openingPhase];
+            if (!qualifications.Keys.SequenceEqual(openings.Keys) || qualifications.Any(pair =>
+                    pair.Value.Method.DeclaringType != openings[pair.Key].Method.DeclaringType))
+                throw new InvalidOperationException("A native card window trigger needs a qualification and an opening in the same module and order.");
+        }
     }
 
     private static void ValidateSignature(MethodInfo method, (Type DelegateType, Type[] Parameters, Type ReturnType) contract)
@@ -283,6 +312,8 @@ internal sealed class ProgramPipelineHooks
     private readonly ProgramCommittedMovementObservation[] _observeCommittedMovement;
     private readonly ProgramMovementBatchFactCapture[] _captureMovementBatchFacts;
     private readonly ProgramMovementBatchCompletion[] _completeMovementBatch;
+    private readonly Func<CardMovementBatchContext, bool>[] _hasMovementFollowUp;
+    private readonly Func<CardsMovedTriggerWindowFrame, bool>[] _advanceMovementFollowUp;
     private readonly ProgramOrdinaryMovementExclusion[] _excludeOrdinaryMovementCandidate;
     private readonly ProgramMovementContextProvider[] _createMovementContext;
     private readonly ProgramMovementSettlementProbe[] _isProgramMovementSettlement;
@@ -290,6 +321,8 @@ internal sealed class ProgramPipelineHooks
     private readonly ProgramLegacyDiscardIndexSelector[] _selectLegacyDiscardIndexes;
     private readonly ProgramTriggerCandidateIncluder[] _includeTriggerCandidate;
     private readonly ProgramIssuedCardTriggerCollector[] _collectIssuedCardTrigger;
+    private readonly Dictionary<int, (Func<CardActionContext, bool> Qualifies, Action<ProgramCardTriggerWindowFrame> Open)>
+        _nativeCardUseCompletedTriggers, _nativeCardTargetsFinalizedTriggers;
     private readonly ProgramMovementCandidateCollector[] _collectMovementCandidates;
     private readonly ProgramVirtualDuelLegacyCapture[] _captureVirtualDuelLegacy;
     private readonly ProgramCompletedBindingReturn[] _returnCompletedProgramBinding;
@@ -341,6 +374,8 @@ internal sealed class ProgramPipelineHooks
         _observeCommittedMovement = Bind<ProgramCommittedMovementObservation>(ProgramPipelinePhase.ObserveCommittedMovement);
         _captureMovementBatchFacts = Bind<ProgramMovementBatchFactCapture>(ProgramPipelinePhase.CaptureMovementBatchFacts);
         _completeMovementBatch = Bind<ProgramMovementBatchCompletion>(ProgramPipelinePhase.CompleteMovementBatch);
+        _hasMovementFollowUp = Bind<Func<CardMovementBatchContext, bool>>(ProgramPipelinePhase.HasMovementFollowUp);
+        _advanceMovementFollowUp = Bind<Func<CardsMovedTriggerWindowFrame, bool>>(ProgramPipelinePhase.AdvanceMovementFollowUp);
         _excludeOrdinaryMovementCandidate = Bind<ProgramOrdinaryMovementExclusion>(ProgramPipelinePhase.ExcludeOrdinaryMovementCandidate);
         _createMovementContext = Bind<ProgramMovementContextProvider>(ProgramPipelinePhase.CreateMovementContext);
         _isProgramMovementSettlement = Bind<ProgramMovementSettlementProbe>(ProgramPipelinePhase.IsProgramMovementSettlement);
@@ -351,6 +386,8 @@ internal sealed class ProgramPipelineHooks
         _bindSlashAllowanceToPlayPhase = Bind<Func<ProgramSkillFrame, bool>>(ProgramPipelinePhase.BindSlashAllowanceToPlayPhase);
         _prohibitCounterspellResponse = Bind<Func<NativeResponseQuery, bool>>(ProgramPipelinePhase.ProhibitCounterspellResponse);
         _collectIssuedCardTrigger = Bind<ProgramIssuedCardTriggerCollector>(ProgramPipelinePhase.CollectIssuedCardTrigger);
+        _nativeCardUseCompletedTriggers = BindNativeCardWindow(ProgramPipelinePhase.CanOpenNativeCardUseCompletedTrigger, ProgramPipelinePhase.OpenNativeCardUseCompletedTrigger);
+        _nativeCardTargetsFinalizedTriggers = BindNativeCardWindow(ProgramPipelinePhase.CanOpenNativeCardTargetsFinalizedTrigger, ProgramPipelinePhase.OpenNativeCardTargetsFinalizedTrigger);
         _collectMovementCandidates = Bind<ProgramMovementCandidateCollector>(ProgramPipelinePhase.CollectMovementCandidates);
         _captureVirtualDuelLegacy = Bind<ProgramVirtualDuelLegacyCapture>(ProgramPipelinePhase.CaptureVirtualDuelLegacy);
         _returnCompletedProgramBinding = Bind<ProgramCompletedBindingReturn>(ProgramPipelinePhase.ReturnCompletedProgramBinding);
@@ -389,6 +426,11 @@ internal sealed class ProgramPipelineHooks
         _participantPrompt = Bind<ProgramParticipantPromptProvider>(ProgramPipelinePhase.ParticipantPrompt);
         _participantHostState = Bind<ProgramParticipantHostStateProvider>(ProgramPipelinePhase.ParticipantHostState);
 
+        Dictionary<int, (Func<CardActionContext, bool>, Action<ProgramCardTriggerWindowFrame>)> BindNativeCardWindow(
+            ProgramPipelinePhase qualification, ProgramPipelinePhase opening) => catalog.Phases[qualification]
+            .Zip(catalog.Phases[opening]).ToDictionary(pair => pair.First.Order, pair => (
+                (Func<CardActionContext, bool>)engine.BindRuntimeHandler(pair.First.Method, pair.First.DelegateType),
+                (Action<ProgramCardTriggerWindowFrame>)engine.BindRuntimeHandler(pair.Second.Method, pair.Second.DelegateType)));
     }
 
     internal void BeginMovementBatch(CardMovementBatchBuilder batch)
@@ -416,6 +458,20 @@ internal sealed class ProgramPipelineHooks
     {
         foreach (var handler in _excludeOrdinaryMovementCandidate)
             if (handler(candidate, trigger)) return true;
+        return false;
+    }
+
+    internal bool HasMovementFollowUp(CardMovementBatchContext batch)
+    {
+        foreach (var handler in _hasMovementFollowUp)
+            if (handler(batch)) return true;
+        return false;
+    }
+
+    internal bool AdvanceMovementFollowUp(CardsMovedTriggerWindowFrame frame)
+    {
+        foreach (var handler in _advanceMovementFollowUp)
+            if (handler(frame)) return true;
         return false;
     }
 
@@ -458,6 +514,24 @@ internal sealed class ProgramPipelineHooks
         CardActionContext action, SkillProgramTriggerWindow window, List<ProgramCardTriggerCandidate> result)
     {
         foreach (var collect in _collectIssuedCardTrigger) collect(action, window, result);
+    }
+
+    private Dictionary<int, (Func<CardActionContext, bool> Qualifies, Action<ProgramCardTriggerWindowFrame> Open)>?
+        NativeCardWindowTriggers(SkillProgramTriggerWindow window) => window switch
+        {
+            SkillProgramTriggerWindow.CardUseCompleted => _nativeCardUseCompletedTriggers,
+            SkillProgramTriggerWindow.CardUseTargetsFinalized => _nativeCardTargetsFinalizedTriggers,
+            _ => null
+        };
+
+    internal int[] CollectNativeCardWindowTriggers(SkillProgramTriggerWindow window, CardActionContext action) =>
+        NativeCardWindowTriggers(window)?.Where(pair => pair.Value.Qualifies(action)).Select(pair => pair.Key).Order().ToArray() ?? [];
+
+    internal Action<ProgramCardTriggerWindowFrame>? FindNativeCardWindowOpening(SkillProgramTriggerWindow window, int order, CardActionContext action)
+    {
+        if (NativeCardWindowTriggers(window) is not { } triggers || !triggers.TryGetValue(order, out var trigger))
+            throw new InvalidOperationException($"Unknown native card window trigger order '{window}:{order}'.");
+        return trigger.Qualifies(action) ? trigger.Open : null;
     }
 
     internal void IncludeDamageTriggerCandidates(

@@ -3,6 +3,7 @@ namespace CardGame.Core;
 internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 {
     private readonly RuntimeEntries.DeferredRuntime<EquipmentMovementRuntime> _equipment;
+    private readonly RuntimeEntries.DeferredRuntime<ActualPhaseEndRuntime> _phaseEnds;
     private readonly ICardsMovedWindowNativeProofs _native;
     private readonly ICardsMovedWindowCardUseProofs _cardUse;
     private readonly ICardsMovedWindowNativeReturns _returns;
@@ -22,9 +23,10 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
     private readonly IProgramRuntimePrompts _prompts;
     private readonly IProgramWindowCursors _cursors;
     private readonly INativeGivenCardQueries _givenCards;
-    internal CardsMovedWindowRuntime(ICardsMovedWindowNativeProofs native,ICardsMovedWindowCardUseProofs cardUse,ICardsMovedWindowNativeReturns returns,ICardsMovedWindowCardUseContinuations cardUseContinuations,ICardsMovedWindowSelections selection,ICardsMovedWindowOperations operations,ICardsMovedWindowFacts facts,ICardsMovedWindowPipeline pipeline,ICardMovementBatchQueue batches,IProgramEventHistoryQueries history,ICardZoneQueries zones,IProgramRuntimeFrames frames,IProgramRuntimeEvents events,IProgramRuntimePrompts prompts,IProgramWindowCursors cursors, RuntimeEntries.DeferredRuntime<EquipmentMovementRuntime> equipment, INativeGivenCardQueries givenCards, ICardZoneEntryQueries zoneEntries, INativeLogicalDiscardMovement discardMovement, INativeLogicalDiscardOrigins discardOrigins)
+    internal CardsMovedWindowRuntime(ICardsMovedWindowNativeProofs native,ICardsMovedWindowCardUseProofs cardUse,ICardsMovedWindowNativeReturns returns,ICardsMovedWindowCardUseContinuations cardUseContinuations,ICardsMovedWindowSelections selection,ICardsMovedWindowOperations operations,ICardsMovedWindowFacts facts,ICardsMovedWindowPipeline pipeline,ICardMovementBatchQueue batches,IProgramEventHistoryQueries history,ICardZoneQueries zones,IProgramRuntimeFrames frames,IProgramRuntimeEvents events,IProgramRuntimePrompts prompts,IProgramWindowCursors cursors, RuntimeEntries.DeferredRuntime<EquipmentMovementRuntime> equipment, INativeGivenCardQueries givenCards, ICardZoneEntryQueries zoneEntries, INativeLogicalDiscardMovement discardMovement, INativeLogicalDiscardOrigins discardOrigins, RuntimeEntries.DeferredRuntime<ActualPhaseEndRuntime> phaseEnds)
     {
         _equipment = equipment;
+        _phaseEnds = phaseEnds;
         _native = native;
         _cardUse = cardUse;
         _returns = returns;
@@ -49,7 +51,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
     internal CardsMovedTriggerWindowFrame? CreateWindow(CardMovementBatchContext batch, long? resumeProgramFrameId = null)
     {
         var candidates = CollectCardsMovedProgramCandidates(batch).Concat(CollectDiscardPileReceivedCandidates(batch)).Concat(_pipeline.CollectFirstDomainCandidates(batch)).ToArray();
-        if (candidates.Length == 0 && !_pipeline.HasWenhePoisonDepartures(batch))
+        if (candidates.Length == 0 && !_pipeline.HasWenhePoisonDepartures(batch) && !_pipeline.HasMovementFollowUp(batch))
             return null;
         var initialSources = CollectInitialHandGainCandidates(batch).ToHashSet();
         var window = new CardsMovedTriggerWindowFrame(batch.Id, batch, Array.AsReadOnly(candidates), ResumeProgramFrameId: resumeProgramFrameId);
@@ -73,8 +75,48 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
     private static bool UsesNativeDrawThreshold(SkillProgramTrigger trigger) => trigger.Effects is [{ Op: SkillProgramEffectOp.DamageRandomEnemyAtDrawThreshold }];
 
     bool IProgramMovementWindows.Begin(long? instructionFrameId, int? subjectSeat) => TryBeginCardsMovedProgramWindow(instructionFrameId, subjectSeat);
+
+    bool IProgramMovementWindows.BeginAfterAutomaticDiscard(int ownerSeat, int turnNumber,
+        int paidCount, int quotaMultiplier, long beforePayment)
+    {
+        if (_frames.Top is not null || _prompts.Current is not null || _facts.Phase != TurnPhase.Discard ||
+            _facts.CurrentSeat != ownerSeat || _facts.TurnNumber != turnNumber ||
+            _facts.Winner != Winner.None || _facts.Status == EngineStatus.Completed)
+            return false;
+
+        // The payment already completed at the native phase boundary. Keep its
+        // batch identities and create a continuation only for an actual child.
+        var paidBatches = PendingBatches().Where(batch => batch.Id > beforePayment && batch.TurnNumber == turnNumber &&
+            batch.ParentFrameId is null && batch.AwaitingProgramFrameId is null).OrderBy(batch => batch.Id).ToArray();
+        if (paidBatches.Length != 0 && _phaseEnds.Value.TryBeginAfterAutomaticDiscard(ownerSeat, paidBatches))
+            return true;
+        for (var index = 0; index < paidBatches.Length; index++)
+        {
+            var batch = paidBatches[index];
+            _batches.RemovePendingBatch(batch);
+            if (CreateWindow(batch) is not { } window)
+                continue;
+
+            var discard = new ManualDiscardFrame(_frames.NextId(), ownerSeat, turnNumber, paidCount, RemainingCount: 0)
+            {
+                QuotaMultiplier = quotaMultiplier,
+                PaidCount = paidCount,
+                InheritedAutomaticMovementBatchIds = Array.AsReadOnly(paidBatches.Skip(index).Select(item => item.Id).ToArray())
+            };
+            _frames.Push(discard);
+            _frames.Push(window with { ResumeManualDiscardFrameId = discard.Id });
+            _frames.AdvanceTop<CardsMovedTriggerWindowFrame>();
+            return true;
+        }
+
+        return false;
+    }
+
     internal bool TryBeginCardsMovedProgramWindow(long? instructionFrameId = null, int? subjectSeat = null)
     {
+        if (_frames.Top is { } nativeSettlement && nativeSettlement is INativeMovementSettlementFrame && nativeSettlement.Id == instructionFrameId)
+            return TryBeginNativeMovementSettlement(nativeSettlement.Id);
+
         var shanheNullified = _frames.Top is NullificationWindowFrame claimed && claimed.Id == instructionFrameId && _native.IsShanheNullifiedClaimAwaitingMovement(claimed) ? claimed : null;
         var coldDamage = _frames.Top is ColdDamageReplacementFrame cold && cold.Id == instructionFrameId ? cold : null;
         var kemingEcho = _frames.Top is KemingSkillEchoFrame echo && echo.Id == instructionFrameId ? echo : null;
@@ -105,7 +147,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         var wumiaoFlood = _frames.Top is CardUseFrame { WumiaoFlood.Stage: WumiaoFloodStage.DrawingChildren or WumiaoFloodStage.DiscardChildren } flood && flood.Id == instructionFrameId ? flood : null;
         var dragonBoatCard = _frames.Top is CardUseFrame { DragonBoatCardEffect.Stage: DragonBoatCardEffectStage.DrawingChildren or DragonBoatCardEffectStage.DiscardChildren } dragon && dragon.Id == instructionFrameId ? dragon : null;
         var wenheCard = _frames.Top is CardUseFrame { WenheCardEffect: { Applied: true, Stage: WenheCardEffectStage.Children } } wenhe && wenhe.Id == instructionFrameId ? wenhe : null;
-        bool Eligible(CardMovementBatchContext batch) => huxinPlacement is not null ? batch.ParentFrameId == huxinPlacement.Id && batch.AwaitingProgramFrameId is null : shanheNullified is not null ? _native.IsShanheNullifiedClaimMovement(shanheNullified, batch) : coldDamage is not null ? batch.ParentFrameId == coldDamage.Id && batch.AwaitingProgramFrameId is null : manualDiscard is not null ? batch.ParentFrameId == manualDiscard.Id && batch.AwaitingProgramFrameId is null : kemingEcho is not null ? _native.IsKemingEchoMovement(kemingEcho, batch) : invocation is not null ? _native.IsSkillInvocationMovementBatch(invocation, batch) : incomingRangeDraw is not null ? _cardUse.IsSoleIncomingRangeDrawMovement(incomingRangeDraw, batch) : wumiaoFlood is not null ? _cardUse.IsWumiaoFloodMovement(wumiaoFlood, batch) : guanduCard is not null ? _cardUse.IsGuanduCardEffectMovement(guanduCard, batch) : dragonBoatCard is not null ? _cardUse.IsDragonBoatCardEffectMovement(dragonBoatCard, batch) : wenheCard is not null ? _cardUse.IsWenheCardEffectMovement(wenheCard, batch) : nativeCardDraw is not null ? _cardUse.IsNativeCardEffectDrawMovement(nativeCardDraw, batch) : roundEnding is not null ? _native.IsRoundEndingMovement(roundEnding, batch) : actualPhaseEnd is not null ? actualPhaseEnd.InheritedMovementBatchIds.Contains(batch.Id) && batch.AwaitingProgramFrameId is null : friendResponse is not null ? batch.ParentFrameId == friendResponse.Id && batch.AwaitingProgramFrameId is null : paidCardUse is not null ? _cardUse.IsCardUsePaymentBatch(paidCardUse, batch) : awaitingFrame is not null && (_pipeline.IsProgramMovementSettlement(awaitingFrame, batch)) || (mouFireAttack is not null ? batch.ParentFrameId == mouFireAttack.Id && batch.AwaitingProgramFrameId is null : drawFunded is not null ? batch.ParentFrameId == drawFunded.Id && batch.AwaitingProgramFrameId is null : denglouUse is not null ? batch.ParentFrameId == denglouUse.Id && batch.AwaitingProgramFrameId is null : guoSiUse is not null ? batch.ParentFrameId == guoSiUse.Id && batch.AwaitingProgramFrameId is null : historicalEnding is not null ? batch.ParentFrameId == historicalEnding.Id && batch.AwaitingProgramFrameId is null : roundPileAlcohol is not null ? batch.ParentFrameId == roundPileAlcohol.Id && batch.AwaitingProgramFrameId is null : counterspellPayment is not null ? batch.ParentFrameId == counterspellPayment.Id && batch.AwaitingProgramFrameId is null : colorFireAttack is not null ? batch.ParentFrameId == colorFireAttack.Id && batch.AwaitingProgramFrameId is null : drawPhase is not null ? batch.ParentFrameId == drawPhase.Id || drawPhase.InheritedMovementBatchIds?.Contains(batch.Id) == true : factionRequestCost is not null ? batch.ParentFrameId == factionRequestCost.Id : equipmentRecast is not null ? batch.ParentFrameId == equipmentRecast.Id : recoveryReplacement is not null ? batch.ParentFrameId == recoveryReplacement.Id : declaration is not null ? batch.ParentFrameId == declaration.Id : awaitingFrame is null ? batch.AwaitingProgramFrameId is null : batch.AwaitingProgramFrameId == awaitingFrame.Id || batch.AwaitingProgramFrameId is null && batch.ParentFrameId == awaitingFrame.Id);
+        bool Eligible(CardMovementBatchContext batch) => huxinPlacement is not null ? batch.ParentFrameId == huxinPlacement.Id && batch.AwaitingProgramFrameId is null : shanheNullified is not null ? _native.IsShanheNullifiedClaimMovement(shanheNullified, batch) : coldDamage is not null ? batch.ParentFrameId == coldDamage.Id && batch.AwaitingProgramFrameId is null : manualDiscard is not null ? manualDiscard.OwnsMovementBatch(batch) : kemingEcho is not null ? _native.IsKemingEchoMovement(kemingEcho, batch) : invocation is not null ? _native.IsSkillInvocationMovementBatch(invocation, batch) : incomingRangeDraw is not null ? _cardUse.IsSoleIncomingRangeDrawMovement(incomingRangeDraw, batch) : wumiaoFlood is not null ? _cardUse.IsWumiaoFloodMovement(wumiaoFlood, batch) : guanduCard is not null ? _cardUse.IsGuanduCardEffectMovement(guanduCard, batch) : dragonBoatCard is not null ? _cardUse.IsDragonBoatCardEffectMovement(dragonBoatCard, batch) : wenheCard is not null ? _cardUse.IsWenheCardEffectMovement(wenheCard, batch) : nativeCardDraw is not null ? _cardUse.IsNativeCardEffectDrawMovement(nativeCardDraw, batch) : roundEnding is not null ? _native.IsRoundEndingMovement(roundEnding, batch) : actualPhaseEnd is not null ? actualPhaseEnd.InheritedMovementBatchIds.Contains(batch.Id) && batch.AwaitingProgramFrameId is null : friendResponse is not null ? batch.ParentFrameId == friendResponse.Id && batch.AwaitingProgramFrameId is null : paidCardUse is not null ? _cardUse.IsCardUsePaymentBatch(paidCardUse, batch) : awaitingFrame is not null && (_pipeline.IsProgramMovementSettlement(awaitingFrame, batch)) || (mouFireAttack is not null ? batch.ParentFrameId == mouFireAttack.Id && batch.AwaitingProgramFrameId is null : drawFunded is not null ? batch.ParentFrameId == drawFunded.Id && batch.AwaitingProgramFrameId is null : denglouUse is not null ? batch.ParentFrameId == denglouUse.Id && batch.AwaitingProgramFrameId is null : guoSiUse is not null ? batch.ParentFrameId == guoSiUse.Id && batch.AwaitingProgramFrameId is null : historicalEnding is not null ? batch.ParentFrameId == historicalEnding.Id && batch.AwaitingProgramFrameId is null : roundPileAlcohol is not null ? batch.ParentFrameId == roundPileAlcohol.Id && batch.AwaitingProgramFrameId is null : counterspellPayment is not null ? batch.ParentFrameId == counterspellPayment.Id && batch.AwaitingProgramFrameId is null : colorFireAttack is not null ? batch.ParentFrameId == colorFireAttack.Id && batch.AwaitingProgramFrameId is null : drawPhase is not null ? batch.ParentFrameId == drawPhase.Id || drawPhase.InheritedMovementBatchIds?.Contains(batch.Id) == true : factionRequestCost is not null ? batch.ParentFrameId == factionRequestCost.Id : equipmentRecast is not null ? batch.ParentFrameId == equipmentRecast.Id : recoveryReplacement is not null ? batch.ParentFrameId == recoveryReplacement.Id : declaration is not null ? batch.ParentFrameId == declaration.Id : awaitingFrame is null ? batch.AwaitingProgramFrameId is null : batch.AwaitingProgramFrameId == awaitingFrame.Id || batch.AwaitingProgramFrameId is null && batch.ParentFrameId == awaitingFrame.Id);
         if (_prompts.Current is not null || (_frames.Top is not null && huxinPlacement is null && shanheNullified is null && coldDamage is null && roundEnding is null && actualPhaseEnd is null && friendResponse is null && invocation is null && awaitingFrame is null && declaration is null && recoveryReplacement is null && equipmentRecast is null && factionRequestCost is null && drawPhase is null && manualDiscard is null && colorFireAttack is null && mouFireAttack is null && counterspellPayment is null && roundPileAlcohol is null && historicalEnding is null && guoSiUse is null && denglouUse is null && drawFunded is null && paidCardUse is null && incomingRangeDraw is null && nativeCardDraw is null && wenheCard is null && guanduCard is null && wumiaoFlood is null && dragonBoatCard is null) || _facts.Winner != Winner.None || _facts.Status == EngineStatus.Completed)
             return false;
         // Equipment removal may have completed a nested recovery before this movement finished.
@@ -308,6 +350,28 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         return false;
     }
 
+    private bool TryBeginNativeMovementSettlement(long ownerId)
+    {
+        if (_prompts.Current is not null || _facts.Winner != Winner.None || _facts.Status == EngineStatus.Completed)
+            return false;
+
+        foreach (var batch in PendingBatches().Where(batch => IsNativeMovementSettlementBatch(batch, ownerId)).OrderBy(batch => batch.Id))
+        {
+            _batches.RemovePendingBatch(batch);
+            if (CreateWindow(batch) is not { } window)
+                continue;
+
+            _frames.Push(window with { ResumeNativeMovementSettlement = true });
+            _frames.AdvanceTop<CardsMovedTriggerWindowFrame>();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsNativeMovementSettlementBatch(CardMovementBatchContext batch, long ownerId) =>
+        batch.ParentFrameId == ownerId && batch.AwaitingProgramFrameId is null;
+
     internal IReadOnlyList<ProgramTriggerCandidate> CollectCardsMovedProgramCandidates(CardMovementBatchContext batch)
     {
         var candidates = new List<ProgramTriggerCandidate>();
@@ -328,7 +392,8 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                     .Distinct())
                 {
                     var trigger = _facts.GetProgramTrigger(candidate);
-                    if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)
+                    if (trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or
+                        SkillProgramMovementOccurrence.PerOwnerCardsObtained)
                         continue;
                     if (trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
                         continue;
@@ -388,8 +453,65 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
         candidates.AddRange(CollectInitialHandGainCandidates(batch));
         candidates.AddRange(CollectNativeGiveCandidates(batch));
+        candidates.AddRange(CollectOwnerCardsObtainedCandidates(batch));
         _pipeline.CollectMovementCandidates(batch, candidates);
         return candidates.OrderBy(candidate => _selection.RelativeTableOrder(_facts.CurrentSeat, candidate.OwnerSeat)).ThenByDescending(candidate => candidate.Priority).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal).ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ThenBy(candidate => candidate.SkillInstanceId, StringComparer.Ordinal).ThenBy(candidate => candidate.OccurrenceIndex).ToArray();
+    }
+
+    private IEnumerable<ProgramTriggerCandidate> CollectOwnerCardsObtainedCandidates(CardMovementBatchContext batch)
+    {
+        var owners = batch.Movements
+            .Where(movement => movement.To.Zone == CardZoneKind.Hand)
+            .Select(batch.OwnedAcquisitionSource)
+            .Where(location => location.Zone is CardZoneKind.Hand or CardZoneKind.Equipment && location.OwnerSeat.HasValue)
+            .Select(location => location.OwnerSeat!.Value).Distinct();
+        foreach (var owner in owners)
+        {
+            if (!_facts.IsValidPlayerSeat(owner) || !_facts.IsAlive(owner))
+                continue;
+            foreach (var candidate in _facts.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
+            {
+                var trigger = _facts.GetProgramTrigger(candidate);
+                if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+                    continue;
+                foreach (var group in MatchingOwnerCardAcquisitions(batch, owner, trigger)
+                             .GroupBy(index => batch.Movements[index].To.OwnerSeat!.Value))
+                {
+                    var first = group.First();
+                    var facts = CaptureOwnedAcquisitionTriggerFacts(batch, owner, trigger, first, group.Count());
+                    if (ProgramInstructionResolver.Default.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.Expression) ||
+                        trigger.Condition.Evaluate(facts, candidate.SkillId, candidate.SkillInstanceId))
+                        yield return candidate with { OccurrenceIndex = first };
+                }
+            }
+        }
+    }
+
+    private IEnumerable<int> MatchingOwnerCardAcquisitions(CardMovementBatchContext batch, int owner, SkillProgramTrigger trigger)
+    {
+        var giftSequences = _givenCards.Read().Where(gift => gift.Giver == owner && gift.Turn == batch.TurnNumber)
+            .SelectMany(gift => gift.Movements)
+            .Select(movement => movement.Sequence).ToHashSet();
+        for (var index = 0; index < batch.Movements.Count; index++)
+        {
+            var movement = batch.Movements[index];
+            var source = batch.OwnedAcquisitionSource(movement);
+            if (source.OwnerSeat == owner && trigger.SourceZones.Contains(source.Zone) &&
+                movement.To is { Zone: CardZoneKind.Hand, OwnerSeat: { } recipient } &&
+                recipient != owner && _facts.IsValidPlayerSeat(recipient) &&
+                (trigger.MovementReasons.Count == 0 || trigger.MovementReasons.Contains(movement.Reason.Value)) &&
+                !trigger.ExcludedMovementReasons.Contains(movement.Reason.Value) &&
+                !giftSequences.Contains(movement.Sequence))
+                yield return index;
+        }
+    }
+
+    private SkillProgramTriggerFacts CaptureOwnedAcquisitionTriggerFacts(CardMovementBatchContext batch, int owner,
+        SkillProgramTrigger trigger, int first, int count)
+    {
+        var source = batch.OwnedAcquisitionSource(batch.Movements[first]);
+        var sourceCount = batch.SourceCounts.FirstOrDefault(item => item.Location == source) ?? new(source, 0, 0);
+        return CaptureCardsMovedTriggerFacts(owner, count, sourceCount, trigger.Window, batch.MovementTiming);
     }
 
     private IEnumerable<ProgramTriggerCandidate> CollectNativeGiveCandidates(CardMovementBatchContext batch)
@@ -415,6 +537,23 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
             ? context.NativeGive is { } gift && gift.Giver == candidate.OwnerSeat &&
                 _givenCards.GiftsForBatch(batch, candidate.OwnerSeat).Any(current => current.Id == gift.Id)
             : null;
+
+    [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 15, ProgramTriggerProofMatch.Decision)]
+    private bool? MatchOwnedAcquisitionOccurrence(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
+        ProgramSkillWindowContext context, CardMovementBatchContext batch)
+    {
+        if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+            return null;
+        if (context.SourceSeat != candidate.OwnerSeat || context.TargetSeat is not { } recipient ||
+            context.MovementIndex != candidate.OccurrenceIndex || context.OccurrenceIndex != candidate.OccurrenceIndex ||
+            _frames.Find(batch.Id) is not CardsMovedTriggerWindowFrame active || active.Batch != batch ||
+            active.Candidates.ElementAtOrDefault(active.CandidateIndex) != candidate)
+            return false;
+        var group = MatchingOwnerCardAcquisitions(batch, candidate.OwnerSeat, trigger)
+            .Where(index => batch.Movements[index].To.OwnerSeat == recipient).ToArray();
+        return group.Length > 0 && group[0] == candidate.OccurrenceIndex &&
+            context.Facts?.MovedCardCount == group.Length;
+    }
 
     private IEnumerable<ProgramTriggerCandidate> CollectInitialHandGainCandidates(CardMovementBatchContext batch) =>
         (batch.HandGains ?? []).Where(gain => gain.InitiallyAlive)
@@ -620,6 +759,20 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         if (frame.Contexts is { } contexts)
             return contexts[frame.CandidateIndex];
         var trigger = _facts.GetProgramTrigger(candidate);
+        if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+        {
+            var recipient = frame.Batch.Movements[candidate.OccurrenceIndex].To.OwnerSeat!.Value;
+            var group = MatchingOwnerCardAcquisitions(frame.Batch, candidate.OwnerSeat, trigger)
+                .Where(index => frame.Batch.Movements[index].To.OwnerSeat == recipient).ToArray();
+            if (group.Length == 0 || group[0] != candidate.OccurrenceIndex)
+                throw new InvalidOperationException("An owned acquisition lost its original movement group.");
+
+            return new(trigger.Window, frame.Id, candidate.OwnerSeat, SourceSeat: candidate.OwnerSeat,
+                TargetSeat: recipient, OccurrenceIndex: candidate.OccurrenceIndex,
+                Facts: CaptureOwnedAcquisitionTriggerFacts(frame.Batch, candidate.OwnerSeat, trigger,
+                    candidate.OccurrenceIndex, group.Length),
+                MovementBatch: frame.Batch, MovementIndex: candidate.OccurrenceIndex);
+        }
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)
         {
             var gift = _givenCards.GiftsForBatch(frame.Batch, candidate.OwnerSeat)[candidate.OccurrenceIndex];
@@ -686,6 +839,17 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
     internal void CompleteCardsMovedProgramWindow(CardsMovedTriggerWindowFrame frame)
     {
+        if (frame.ResumeNativeMovementSettlement)
+        {
+            if (_frames.ParentOf(frame.Id) is not { } owner || owner is not INativeMovementSettlementFrame ||
+                frame.Id != frame.Batch.Id || !IsNativeMovementSettlementBatch(frame.Batch, owner.Id))
+                throw new InvalidOperationException("A native movement settlement lost its original owner and batch.");
+
+            _frames.Pop(frame.Id, ResolutionFrameKind.CardsMovedTriggerWindow);
+            _frames.Advance(owner.Id);
+            return;
+        }
+
         _frames.Pop(frame.Id, ResolutionFrameKind.CardsMovedTriggerWindow);
         if (frame.ResumeShanheNullifiedClaimWindowId is not null)
         {
@@ -849,8 +1013,10 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
         if (frame.ResumeManualDiscardFrameId is { } discardId)
         {
-            if (_frames.Top is not ManualDiscardFrame discardParent || discardParent.Id != discardId || discardParent.OwnerSeat != _facts.CurrentSeat || discardParent.ActualTurnNumber != _facts.TurnNumber || _facts.Phase != TurnPhase.Discard || frame.Batch.ParentFrameId != discardId || frame.Batch.AwaitingProgramFrameId is not null)
-                throw new InvalidOperationException("Discard movement lost its owning manual discard frame.");
+            if (_frames.Top is not ManualDiscardFrame discardParent || discardParent.Id != discardId ||
+                discardParent.OwnerSeat != _facts.CurrentSeat || discardParent.ActualTurnNumber != _facts.TurnNumber ||
+                _facts.Phase != TurnPhase.Discard || !discardParent.OwnsMovementBatch(frame.Batch))
+                throw new InvalidOperationException("Discard movement lost its owning hand-limit discard frame.");
             _operations.ContinueManualDiscard(discardId);
             return;
         }

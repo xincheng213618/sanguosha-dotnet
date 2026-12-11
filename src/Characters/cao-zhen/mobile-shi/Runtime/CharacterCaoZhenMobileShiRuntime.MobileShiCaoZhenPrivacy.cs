@@ -14,7 +14,10 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
     {
         if (!HasShiCaoZ)
             return ordinary;
-        var piles = LiveShiCaoZMaterials().Where(m => m.Holder == holder).GroupBy(m => m.Source.OwnerSeat).Select(group => new NamedAmbushPileSnapshot(ShiCaoZSifeng, "伺锋", group.Count(), revealAll || group.Key == viewer ? Array.AsReadOnly(group.OrderBy(m => m.PlacementId).Select(m => new NamedAmbushPrivateEntrySnapshot(_coreSnapshotValueProjectionOperations.ToSnapshot(_coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId)), m.Kind)).ToArray()) : null)).ToArray();
+        var piles = LiveShiCaoZMaterials().Where(m => m.Holder == holder).GroupBy(m => (m.Source.OwnerSeat, m.Source.SkillId))
+            .Select(group => new NamedAmbushPileSnapshot(group.Key.SkillId, "伺锋", group.Count(), revealAll || group.Key.OwnerSeat == viewer
+                ? Array.AsReadOnly(group.Select(m => new NamedAmbushPrivateEntrySnapshot(_coreSnapshotValueProjectionOperations.ToSnapshot(_coreAdvancedLifecycleOperations.GetAdvancedCard(m.CardId)), m.Kind)).ToArray())
+                : null)).ToArray();
         return piles.Length == 0 ? ordinary : Array.AsReadOnly((ordinary ?? []).Concat(piles).ToArray());
     }
 }

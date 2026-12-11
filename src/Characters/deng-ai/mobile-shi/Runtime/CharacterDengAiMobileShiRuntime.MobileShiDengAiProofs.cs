@@ -21,10 +21,21 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
     {
         if (f.ShiDengAi is not { } r || r.Source != ShiDaSource(f) || r.Hash != f.GameplayHash || _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program?.GameplayHash != r.Hash || f.InstructionIndex != 1 || r.Turn != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber || r.TurnOwner != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat || r.WindowId != (f.WindowContext?.ParentFrameId ?? 0) || r.Before < 0 || r.After < r.Before || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || !Enum.IsDefined(r.Stage) || _corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(f)?.Op != r.Op || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiDaStartedEvent>().Count(e => e == new ShiDaStartedEvent(f.Id, r.Source, r.Hash, r.Op, r.Turn, r.TurnOwner, r.WindowId)) != 1)
             return false;
+        if (r.Zaoxian is { } rewardSource &&
+            (r.Op != SkillProgramEffectOp.ResolveMobileShiDengAiTuntian || !r.Paid || rewardSource.OwnerSeat != f.OwnerSeat ||
+             rewardSource is not { SkillId: ShiDaZaoxian or OverseasShiDaZaoxian or PeakShiDaZaoxian, BindingId: ShiDaRewardBinding } ||
+             string.IsNullOrWhiteSpace(rewardSource.SkillInstanceId)))
+            return false;
+        if (r.Op == SkillProgramEffectOp.ResolveMobileShiDengAiTuntian && f.SkillId == ShiDengAiComposition.PeakTuntian &&
+            (r.Paid != (r.Amount > 0) || r.Zaoxian is { SkillId: not PeakShiDaZaoxian } ||
+             r.Targets.Count > Math.Max(0, r.Amount) || r.Targets.Distinct().Count() != r.Targets.Count ||
+             r.Targets.Any(seat => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat)) ||
+             r.Cursor < 0 || r.Cursor > r.Targets.Count || r.RewardCursor is < 0 or > 3))
+            return false;
         return r.Op switch
         {
-            SkillProgramEffectOp.ResolveMobileShiDengAiFull => f.SkillId == ShiDaTuntian && f.TriggerId == "full-charge" && ShiDaWindowMatches(f, SkillProgramTriggerWindow.TurnStartBeforeNormalFlow),
-            SkillProgramEffectOp.ResolveMobileShiDengAiTuntian => f.SkillId == ShiDaTuntian && f.TriggerId is null && f.ActivationId == "spend-charge" && f.WindowContext is null && _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat == f.OwnerSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase == TurnPhase.Play,
+            SkillProgramEffectOp.ResolveMobileShiDengAiFull => ShiDengAiComposition.IsTuntian(f.SkillId) && f.TriggerId == "full-charge" && ShiDaWindowMatches(f, SkillProgramTriggerWindow.TurnStartBeforeNormalFlow),
+            SkillProgramEffectOp.ResolveMobileShiDengAiTuntian => ShiDengAiComposition.IsTuntian(f.SkillId) && f.TriggerId is null && f.ActivationId == "spend-charge" && f.WindowContext is null && _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat == f.OwnerSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._phase == TurnPhase.Play,
             SkillProgramEffectOp.ResolveMobileShiDengAiJixi => f.SkillId == ShiDaJixi && f.TriggerId == "ending-jixi" && ShiDaWindowMatches(f, SkillProgramTriggerWindow.AfterTurnEnded),
             _ => false
         };
@@ -35,7 +46,8 @@ internal sealed partial class CharacterDengAiMobileShiRuntime
         if (f.ShiDengAi is not { Paid: true } r || !ValidShiDa(f))
             return false;
         if (child is NativeDrawAttemptFrame draw)
-            return r.Stage == ShiDaStage.Drawing && CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, f.OwnerSeat, 1);
+            return ShiDaDrawRecipient(f) is { } recipient &&
+                CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, recipient, 1);
         if (child is CardUseFrame use)
             return r.Stage == ShiDaStage.NativeUse && use.Id == r.NativeUseId && ValidShiDaVirtualSnatchUse(use);
         if (child is CardsMovedTriggerWindowFrame moved)

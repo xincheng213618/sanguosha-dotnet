@@ -98,10 +98,11 @@ internal sealed partial class CoreGameEngineDiamondDelayedProgramsRuntime
 
             )
             {
-                movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(pair.Card, pair.From, CardLocation.DiscardPile, new("skill-program.diamond-delayed.discard")));
+                var movement = _corePhysicalMovementFacadesOperations.RecordMovement(pair.Card, pair.From, CardLocation.DiscardPile, new("skill-program.diamond-delayed.discard"));
+                movements.Add(movement);
                 _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(pair.Card, pair.From, CardLocation.DiscardPile);
                 _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(pair.Card, pair.From, CardLocation.DiscardPile);
-                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(pair.Card, pair.From, new("skill-program.diamond-delayed.discard"));
+                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
                 _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(pair.Card, pair.From, CardLocation.DiscardPile);
                 _coreActualDiscardPhaseLedgerOperations.CollectDiscardPhaseHandDiscard(pair.Card, pair.From, CardLocation.DiscardPile);
             }

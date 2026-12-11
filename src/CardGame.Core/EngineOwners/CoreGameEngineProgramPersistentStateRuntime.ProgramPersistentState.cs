@@ -21,6 +21,10 @@ internal sealed partial class CoreGameEngineProgramPersistentStateRuntime
         return value;
     }
 
+    internal bool HasTrueProgramBooleanState(int ownerSeat, string skillId, string stateId) =>
+        _coreGameEngineProgramPersistentStateProgramBooleanStatesAccess._programBooleanStates.Any(pair => pair.Value &&
+            pair.Key.OwnerSeat == ownerSeat && pair.Key.SkillId == skillId && pair.Key.StateId == stateId);
+
     internal void SetProgramBooleanState(int ownerSeat, string skillId, string instanceId, string stateId, bool value)
     {
         var definition = GetProgramBooleanStateDefinition(skillId, stateId);

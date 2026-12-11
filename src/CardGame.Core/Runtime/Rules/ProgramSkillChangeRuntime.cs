@@ -205,9 +205,13 @@ internal sealed class ProgramSkillChangeRuntime(IHandLimitExemptionBoundaries ha
             directed._directedTurnCardPolicies.RemoveAll(policy => policy.Until.Any(end => ProgramRuleLifetimeBoundaries.Matches(end, boundary)));
             var expiredProhibitions = turnEffects is null ? Array.Empty<long>() :
                 turnEffects._turnCardUseEffects.ExpireActionProhibitions(boundary);
+            var expiredHandColors = boundary is { Event: SkillStateBoundaryEvent.TurnEnded, Timing: SkillStateBoundaryTiming.Before } &&
+                turnEffects is not null ? turnEffects._turnCardUseEffects.ExpireHandColorRestrictions(boundary) : [];
             ExpireSkillStates(lifetime => lifetime.Until.Any(end => ProgramRuleLifetimeBoundaries.Matches(end, boundary)));
             foreach (var sequence in expiredProhibitions)
                 operations.AdvanceFact(new CardActionProhibitionExpiredEvent(sequence, boundary));
+            if (expiredHandColors.Count > 0 && boundary.Seat is { } seat)
+                operations.AdvanceFact(new TurnCardUseEffectsExpiredEvent(checked((int)boundary.Occurrence), seat, expiredHandColors));
         }
         finally { _processingBoundary = previous; }
     }

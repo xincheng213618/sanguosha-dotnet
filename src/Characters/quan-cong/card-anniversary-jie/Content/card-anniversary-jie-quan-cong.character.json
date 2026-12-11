@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:quan-cong",
+  "skills": [
+    {
+      "registrationOrder": 924100,
+      "programBundle": "card-anniversary-jie-quan-cong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-yaoming",
+        "name": "邀名",
+        "description": "每回合中这三项各限一次。你造成或受到伤害后，可以选一项：弃置一名其他角色的一张手牌；令一名其他角色摸一张牌；令一名角色弃置至多两张自己的牌，再摸等量的牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924101,
+      "pools": { "current": 924101 },
+      "definition": {
+        "id": "card:anniversary-jie-quan-cong",
+        "name": "界全琮·一将成名",
+        "portraitKey": "boundary-quan-cong",
+        "skillId": "card:anniversary-jie-yaoming",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:quan-cong",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

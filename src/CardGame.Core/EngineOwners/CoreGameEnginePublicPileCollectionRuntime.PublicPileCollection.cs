@@ -93,10 +93,11 @@ internal sealed partial class CoreGameEnginePublicPileCollectionRuntime
                 _cardZonesOperations._cardZones.Move(move.Card.Id, move.From, move.To);
             foreach (var move in moves)
             {
-                records.Add(_corePhysicalMovementFacadesOperations.RecordMovement(move.Card, move.From, move.To, reason));
+                var movement = _corePhysicalMovementFacadesOperations.RecordMovement(move.Card, move.From, move.To, reason);
+                records.Add(movement);
                 _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(move.Card, move.From, move.To);
                 _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(move.Card, move.From, move.To);
-                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(move.Card, move.From, reason);
+                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
                 _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(move.Card, move.From, move.To);
             }
 

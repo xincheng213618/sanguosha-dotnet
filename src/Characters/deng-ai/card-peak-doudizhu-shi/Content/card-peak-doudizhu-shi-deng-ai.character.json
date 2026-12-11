@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:deng-ai",
+  "skills": [
+    {
+      "registrationOrder": 924136,
+      "programBundle": "card-peak-doudizhu-shi-deng-ai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:peak-doudizhu-shi-tuntian",
+        "name": "屯田",
+        "description": "蓄力技（0/0）。一名角色的回合开始时，若你的蓄力已满，你摸一张牌并令蓄力上限+1。你每失去一张非伤害牌后获得1点蓄力，因使用装备牌而失去的牌除外。出牌阶段限一次，你可消耗至少1点蓄力，令至多等量名角色各摸一张牌。",
+        "actionForms": "Active",
+        "executionForms": "State, Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924137,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:peak-doudizhu-shi-zaoxian",
+        "name": "凿险",
+        "description": "锁定技。当你一次性消耗至少3点蓄力时，你获得1枚“凿”。系统按达到的3、5、7点档位，从弃牌堆分别选取一张【无中生有】、【无懈可击】、【五谷丰登】，你一并获得所选的牌。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924138,
+      "pools": { "current": 924138 },
+      "definition": {
+        "id": "card:peak-doudizhu-shi-deng-ai",
+        "name": "势邓艾·巅峰斗地主",
+        "portraitKey": "mobile-shi-deng-ai",
+        "skillId": "card:peak-doudizhu-shi-tuntian",
+        "additionalSkillIds": ["card:peak-doudizhu-shi-zaoxian", "mobile:shi-jixi"],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:deng-ai",
+        "variantId": "card-peak-doudizhu-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

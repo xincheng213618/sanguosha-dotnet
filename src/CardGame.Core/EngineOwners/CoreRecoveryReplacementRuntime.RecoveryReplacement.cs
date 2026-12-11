@@ -409,6 +409,12 @@ internal sealed partial class CoreRecoveryReplacementRuntime
             return;
         switch (continuation.Continuation)
         {
+            case PostEventContinuation.NativeRuleRecovery:
+                if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not { } producer ||
+                    !NativeRuleRecovery.OwnsReplacementReturn(producer, completed))
+                    throw new InvalidOperationException("Native recovery lost its original producer return.");
+                _coreRuntimeOperations.AdvanceRuntimeFrame(completed.ParentFrameId);
+                break;
             case PostEventContinuation.Program:
                 _coreRuntimeOperations.AdvanceRuntimeProgram(continuation.ResumeFrameId!.Value);
                 break;

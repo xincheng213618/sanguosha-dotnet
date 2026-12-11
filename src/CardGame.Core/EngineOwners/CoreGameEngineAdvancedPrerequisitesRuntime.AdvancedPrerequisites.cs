@@ -16,7 +16,7 @@ internal sealed partial class CoreGameEngineAdvancedPrerequisitesRuntime
                 return false;
             if (effect.Op == SkillProgramEffectOp.DamageAfterDeckShuffle && !_corePlayCardHistoryOperations.EventsSinceLastBoundary(item => item is TurnStartedEvent).OfType<CardMovedEvent>().Any(item => item.Reason == CardMoveReasons.Reshuffle))
                 return false;
-            if (effect.Op == SkillProgramEffectOp.InheritWeapon && !_coreMatchParticipantsPlayersAccess._players.Where(player => player.IsAlive).SelectMany(_corePhysicalOwnedCardQueriesOperations.GetEquipment).Concat(_corePhysicalOwnedCardQueriesOperations.GetHand(owner)).Any(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && _coreEquipmentContentOperations.EquipmentRules.Get(card.Kind).Slot == EquipmentSlot.Weapon))
+            if (effect.Op == SkillProgramEffectOp.InheritWeapon && !_coreAdvancedWeaponsOperations.WeaponInheritanceCandidates(owner).Any())
                 return false;
             if (effect.Op == SkillProgramEffectOp.ReclaimNamedWeapon &&
                 _coreAdvancedWeaponsOperations.FindReclaimableNamedWeapon(owner.Seat, effect.OutputKind) is null)

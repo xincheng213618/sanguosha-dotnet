@@ -32,7 +32,51 @@ internal static class DamageZoneAndAdjacentTargetChecks
         Use(g, "draw24"); Play(g);
         Need(g.GetLegalActions().Any(a => a.Kind == LegalActionKind.Slash && a.TargetSeats.Any(s => s != 0)),
             "The target restriction expires at the actual turn boundary."); _ = Cold(g, registry);
+
+        MixedHoldKeepsPublicCardsAndOpaqueHandSlots();
     }
+
+    private static void MixedHoldKeepsPublicCardsAndOpaqueHandSlots()
+    {
+        var (g, registry) = Start("zones", includeMixedHold: true);
+        PrepareZones(g);
+        var target = V(g, 1);
+        var equipment = target.Equipment.Single().Id;
+        var judgment = target.Judgment.Single().Id;
+        var firstHandCard = target.Hand.First().Id;
+        var before = g.CardMovements.Count;
+
+        Use(g, "hold-three", targets: [1]);
+        Reach(g, () => P(g)?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards") == true);
+        var prompt = P(g)!;
+        var hidden = prompt.Choices.Where(choice => choice.Parameters.GetValueOrDefault("source-zone") == nameof(CardZoneKind.Hand)).ToArray();
+        var publicEquipment = prompt.Choices.Single(choice => choice.Parameters.GetValueOrDefault("source-zone") == nameof(CardZoneKind.Equipment));
+        var publicJudgment = prompt.Choices.Single(choice => choice.Parameters.GetValueOrDefault("source-zone") == nameof(CardZoneKind.Judgment));
+        Need(prompt is { IsPrivate: true, PlayerSeat: 0, TargetSeat: 1 } &&
+            Enumerable.Range(1, 3).All(seat => g.CreateSnapshot(seat).PendingDecision is null) &&
+            hidden.Length == target.Hand.Count && hidden.Select((choice, index) => choice.Cards.Count == 0 &&
+                choice.Id.Value.EndsWith($".pick-0.hand-slot-{index + 1}", StringComparison.Ordinal)).All(slot => slot) &&
+            publicEquipment.Cards.SequenceEqual([equipment]) && publicEquipment.Id.Value.EndsWith($".pick-0.card-{equipment}", StringComparison.Ordinal) &&
+            publicJudgment.Cards.SequenceEqual([judgment]) && publicJudgment.Id.Value.EndsWith($".pick-0.card-{judgment}", StringComparison.Ordinal) &&
+            prompt.ValidCardIds.Order().SequenceEqual(new[] { equipment, judgment }.Order()),
+            "A mixed hold prompt privately publishes opaque hand slots and the exact visible equipment and Judgment cards.");
+
+        Answer(g, choice => choice.Id == publicEquipment.Id);
+        g = Cold(g, registry);
+        Answer(g, choice => choice.Id.Value.EndsWith(".pick-1.hand-slot-1", StringComparison.Ordinal));
+        Need(g.CardMovements.Count == before, "Drafting an equipment card and a hidden hand slot moves neither until the hold completes.");
+        Answer(g, choice => choice.Id.Value.EndsWith($".pick-2.card-{judgment}", StringComparison.Ordinal));
+        Play(g);
+        var moves = g.CardMovements.Skip(before).Where(move => move.Reason == CardMoveReasons.PojunHold).ToArray();
+        Need(moves.Select(move => (move.CardId, move.From)).SequenceEqual(new[]
+            {
+                (equipment, CardLocation.Equipment(1)),
+                (firstHandCard, CardLocation.Hand(1)),
+                (judgment, CardLocation.Judgment(1)),
+            }) && moves.All(move => move.To == CardLocation.PojunHold(1)),
+            "The completed mixed hold moves each selected physical entity from its original zone exactly once.");
+    }
+
     private static bool ZoneChoice(GameEngine g) => P(g)?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "damage-zone-acquisition") == true;
     private static PlayerSnapshot V(GameEngine g, int seat) => g.CreateSnapshot(seat).Players[seat];
     private static PendingDecision? P(GameEngine g) => g.CreateSnapshot(0).PendingDecision;
@@ -71,16 +115,16 @@ internal static class DamageZoneAndAdjacentTargetChecks
         Events = g.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(g.AcceptedCommands) });
     private static GameEngine Cold(GameEngine g, ContentRegistry registry) { var copy = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())), registry);
         Need(State(g) == State(copy), "Real cold command replay preserves opaque selection, paid H/E/J invoice and one accepted Use cursor."); return copy; }
-    private static (GameEngine, ContentRegistry) Start(string scenario, string child = "none")
+    private static (GameEngine, ContentRegistry) Start(string scenario, string child = "none", bool includeMixedHold = false)
     {
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scenario, child));
+        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scenario, child, includeMixedHold));
         var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 4, HumanSeat = 0, HumanRole = child == "death-live" ? Role.Rebel : Role.Lord, ModeId = Mode,
             UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 20,
             AiPolicyVersion = scenario == "wine" ? AiDecisionPolicy.CurrentVersion : 1 }, registry);
         Accept(g, new StartGameCommand()); Reach(g, () => P(g) is { Kind: DecisionKind.SelectGeneral, PlayerSeat: 0 });
         Accept(g, new SelectGeneralCommand(0, Owner, g.Revision, P(g)!.PromptId)); Play(g); return (g, registry);
     }
-    private sealed class Fixture(string scenario, string child) : IGameContentPackage
+    private sealed class Fixture(string scenario, string child, bool includeMixedHold) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("damage-zone-adjacent-fixture", new(1, 0, 0), []);
         public void Register(IContentRegistryBuilder b)
@@ -100,6 +144,12 @@ internal static class DamageZoneAndAdjacentTargetChecks
               {"id":"{{Watch}}","revision":1,"triggers":[{"id":"gain","window":"cardsGained","subject":"owner","destinationZones":["hand"],"movementOccurrence":"perBatch","movementReasons":["skill-program.damage-zone-acquisition.obtain"],"usageScope":"game","usageLimit":1,"optional":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"pause","options":[{"id":"continue"}]}]}]}
             ]}
             """)!;
+            if (includeMixedHold)
+                rules["skills"]![0]!["activations"]!.AsArray().Add(JsonNode.Parse("""
+                    {"id":"hold-three","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,
+                    "effects":[{"op":"holdTargetCards","target":"owner","chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"selectedTarget"},
+                    "zones":["hand","equipment","judgment"],"minimumCards":1,"maximumCards":3,"resultBind":"held"}]}
+                    """));
             // Native response prompts are published only when a real response
             // is available. These existing single-card conversions give the
             // human an actual choice; choosing pass still runs native damage.

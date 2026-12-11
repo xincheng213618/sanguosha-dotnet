@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-zili": {
+      "name": "自立",
+      "description": "觉醒技。你的准备阶段，若已有至少三张「权」，你回复1点体力并摸两张牌，然后减1点体力上限，获得【排异】。",
+      "triggerLabels": { "authority-awakening": "达到三张「权」，发动自立" }
+    }
+  }
+}

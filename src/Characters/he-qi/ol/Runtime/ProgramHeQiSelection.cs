@@ -2,8 +2,7 @@ namespace CardGame.Core;
 
 internal interface IHeQiSelectionQueries : IProgramSelectionQuery
 {
-    int EquipmentSlotCapacity(int seat, EquipmentSlot slot);
-    int EquipmentCountInSlot(int seat, EquipmentSlot slot);
+    int CountUnoccupiedEquipmentSlots(int seat);
 }
 
 internal static class ShanxiRuntime
@@ -11,12 +10,8 @@ internal static class ShanxiRuntime
     internal static bool IsActivation(SkillProgramActivation activation) =>
         ProgramInstructionResolver.Default.Features(activation).HasOperation(SkillProgramEffectOp.RevealJointHandsAndDiscardDodges);
 
-    internal static int EmptySlots(int seat, IProgramSelectionQueries queries)
-    {
-        var equipment = queries.Get<IHeQiSelectionQueries>();
-        return Enum.GetValues<EquipmentSlot>().Sum(slot =>
-            Math.Max(0, equipment.EquipmentSlotCapacity(seat, slot) - equipment.EquipmentCountInSlot(seat, slot)));
-    }
+    internal static int EmptySlots(int seat, IProgramSelectionQueries queries) =>
+        queries.Get<IHeQiSelectionQueries>().CountUnoccupiedEquipmentSlots(seat);
 
     internal static bool AllowsActivation(int ownerSeat, SkillProgramActivation activation, IProgramSelectionQueries queries) =>
         !IsActivation(activation) || EmptySlots(ownerSeat, queries) > 0;

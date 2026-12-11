@@ -144,5 +144,16 @@ internal sealed partial class CharacterZhangShiPingOlRuntime
     }
 
     [ProgramAiChoice(SkillProgramEffectOp.PlaceXingGuMountAndObtainDiamond)]
-    internal PromptChoice AiXingGu(PendingDecision p, ProgramSkillFrame f) => p.Choices.OrderByDescending(c => (CoreGameEngineProgramOwnedCardDistributionsRuntime.AreProgramDistributionAllies(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], _coreMatchParticipantsPlayersAccess._players[c.Targets.Single()]) ? 10 : 0) + (_corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[c.Targets.Single()]).Any(e => _coreEquipmentContentOperations.EquipmentRules.Get(e.Kind).Slot == _coreEquipmentContentOperations.EquipmentRules.Get(_coreAdvancedLifecycleOperations.GetAdvancedCard(c.Cards.Single()).Kind).Slot) ? 0 : 2)).First();
+    internal PromptChoice AiXingGu(PendingDecision decision, ProgramSkillFrame frame) =>
+        decision.Choices.OrderByDescending(choice =>
+        {
+            var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+            var recipient = _coreMatchParticipantsPlayersAccess._players[choice.Targets.Single()];
+            var mount = _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single());
+            var slot = _coreEquipmentContentOperations.EquipmentRules.Get(mount.Kind).Slot;
+            var occupied = _corePhysicalOwnedCardQueriesOperations.GetEquipment(recipient)
+                .Any(card => _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == slot);
+            var allied = CoreGameEngineProgramOwnedCardDistributionsRuntime.AreProgramDistributionAllies(owner, recipient);
+            return (allied ? 10 : 0) + (occupied ? 0 : 2);
+        }).First();
 }

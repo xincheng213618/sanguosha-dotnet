@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:xun-you",
+  "skills": [
+    {
+      "registrationOrder": 921040,
+      "programBundle": "card-jie-xun-you",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-qice",
+        "name": "奇策",
+        "description": "出牌阶段限一次。你可以将全部手牌当一张普通锦囊牌使用。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 921041,
+      "programBundle": "card-jie-xun-you",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-zhiyu",
+        "name": "智愚",
+        "description": "受到伤害后，你可以摸一张牌并展示全部手牌，然后令伤害来源弃置一张手牌。若此法展示的牌颜色相同，你获得其因此弃置的牌，且【奇策】的发动次数上限加一，持续到你的回合结束。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 921042,
+      "pools": {
+        "current": 921042
+      },
+      "definition": {
+        "id": "card:jie-xun-you",
+        "name": "界荀攸",
+        "portraitKey": "card-jie-xun-you",
+        "skillId": "card:jie-qice",
+        "additionalSkillIds": [
+          "card:jie-zhiyu"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:xun-you",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

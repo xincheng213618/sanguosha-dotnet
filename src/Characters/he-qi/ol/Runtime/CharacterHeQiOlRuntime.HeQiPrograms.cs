@@ -49,8 +49,17 @@ internal sealed partial class CharacterHeQiOlRuntime
             }
 
             )
-                foreach (var pair in _cardZonesOperations._cardZones.CardsAt(new(zone, r.TargetSeat)).Select((c, slot) => (c, slot)).Where(p => !r.Revealed.Contains(p.c.Id)))
-                    choices.Add(HeQiChoice(f, $"obtain-{(zone)}-{(pair.slot)}", zone == CardZoneKind.Hand ? $"获得目标第{(pair.slot + 1)}张未展示手牌" : $"获得目标区域内【{(pair.c.DisplayName)}】", zone == CardZoneKind.Hand ? [] : [pair.c.Id]));
+                foreach (var (card, slot) in _cardZonesOperations._cardZones.CardsAt(new(zone, r.TargetSeat))
+                    .Select((card, slot) => (card, slot)).Where(pair => !r.Revealed.Contains(pair.card.Id)))
+                {
+                    var label = zone switch
+                    {
+                        CardZoneKind.Hand => $"获得目标第{slot + 1}张未展示手牌",
+                        CardZoneKind.Equipment => $"获得目标区域内【{_coreSnapshotValueProjectionOperations.ToSnapshot(card).DisplayName}】",
+                        _ => $"获得目标区域内【{card.DisplayName}】"
+                    };
+                    choices.Add(HeQiChoice(f, $"obtain-{zone}-{slot}", label, zone == CardZoneKind.Hand ? [] : [card.Id]));
+                }
         return Array.AsReadOnly(choices.ToArray());
     }
 
@@ -115,22 +124,13 @@ internal sealed partial class CharacterHeQiOlRuntime
             r = r with
             {
                 Stage = HeQiStage.ObtainChildren,
-                ObtainedCardId = card.Id,
                 Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
                 After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
                 Paid = [new(card.Id, card.Kind, from, slot)]
             };
             _coreRuntimeOperations.ReplaceRuntimeTop(f with { HeQi = r, PendingMovementContinuation = new(f.OwnerSeat, 0, null), Step = ResolutionFrameStep.ResolvingEffect });
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], CardLocation.Hand(f.OwnerSeat), new(HeQiReason(r.Stage)), (_, records) =>
-            {
-                var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-                var paid = r with
-                {
-                    After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence
-                };
-                _coreRuntimeOperations.ReplaceRuntimeTop(active with { HeQi = paid });
-                IssueHeQiSegment(f.Id, paid);
-            });
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources([card.Id], CardLocation.Hand(f.OwnerSeat),
+                new(HeQiReason(r.Stage)), afterRequestSettled: settlement => RecordHeQiObtain(f.Id, settlement), producerFrameId: f.Id);
             _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
             return;
         }
@@ -151,6 +151,24 @@ internal sealed partial class CharacterHeQiOlRuntime
     }
 
     internal void IssueHeQiSegment(long id, HeQiReceipt r) => _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new HeQiSegmentPaidEvent(id, r.Source, r.GameplayHash, r.Stage, r.Before, r.After, r.Paid.Count));
+
+    private void RecordHeQiObtain(long frameId, HappyWeiYanGainRequestSettlement settlement)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frameId);
+        var receipt = frame.HeQi!;
+        var movement = settlement.Movements.SingleOrDefault();
+        var paid = receipt with
+        {
+            ObtainSettlement = settlement,
+            After = movement is null ? receipt.Before : movement.Sequence,
+            ObtainedCardId = movement is { } delivered && delivered.To == CardLocation.Hand(frame.OwnerSeat) ? delivered.CardId : null
+        };
+        RequireHeQiObtainSettlement(frame, paid);
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { HeQi = paid });
+        if (movement is not null)
+            IssueHeQiSegment(frameId, paid);
+    }
+
     internal void FinishHeQi(ProgramSkillFrame f)
     {
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { HeQi = null, PendingMovementContinuation = null });
@@ -197,12 +215,39 @@ internal sealed partial class CharacterHeQiOlRuntime
         if (r.Stage == HeQiStage.SelectingReveal)
             return;
         var stage = r.Stage == HeQiStage.SelectingObtain ? HeQiStage.DiscardChildren : r.Stage;
-        if (stage == HeQiStage.DiscardChildren && r.Paid.Any(m => !r.Revealed.Contains(m.CardId) || !r.Candidates.Contains(m)) || stage == HeQiStage.ObtainChildren && (r.Paid.Count != 1 || r.Paid[0].From.OwnerSeat != r.TargetSeat || r.Revealed.Contains(r.Paid[0].CardId) || r.ObtainedCardId != r.Paid[0].CardId))
-            throw new InvalidOperationException("Joint reveal payment cannot substitute a different entity or recipient zone.");
         if (r.Stage == HeQiStage.SelectingObtain ? f.PendingMovementContinuation is not null : f.PendingMovementContinuation is not { SubjectSeat: var actor, BeforeCount: 0, CoverageResultBind: null } || actor != f.OwnerSeat)
             throw new InvalidOperationException("Joint reveal continuation lost its exact movement status.");
-        if (r.Paid.Count < 1 || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeQiSegmentPaidEvent>().Count(e => e == new HeQiSegmentPaidEvent(f.Id, r.Source, r.GameplayHash, stage, r.Before, r.After, r.Paid.Count)) != 1 || r.Paid.Any(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(actual => actual.CardId == m.CardId && actual.CardKind == m.PrintedKind && actual.Sequence > r.Before && actual.Sequence <= r.After && actual.From == m.From && actual.To == (stage == HeQiStage.DiscardChildren ? CardLocation.DiscardPile : CardLocation.Hand(f.OwnerSeat)) && actual.Reason.Value == HeQiReason(stage)) != 1))
+        if (stage == HeQiStage.ObtainChildren)
+        {
+            RequireHeQiObtainSettlement(f, r);
+            return;
+        }
+
+        if (r.Paid.Count < 1 || r.Paid.Any(m => !r.Revealed.Contains(m.CardId) || !r.Candidates.Contains(m)) ||
+            _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<HeQiSegmentPaidEvent>().Count(e => e == new HeQiSegmentPaidEvent(f.Id, r.Source, r.GameplayHash, stage, r.Before, r.After, r.Paid.Count)) != 1 ||
+            r.Paid.Any(m => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(actual => actual.CardId == m.CardId && actual.CardKind == m.PrintedKind && actual.Sequence > r.Before && actual.Sequence <= r.After && actual.From == m.From && actual.To == CardLocation.DiscardPile && actual.Reason.Value == HeQiReason(stage)) != 1))
             throw new InvalidOperationException("HeQi cannot resume without its exact paid entities.");
+    }
+
+    private void RequireHeQiObtainSettlement(ProgramSkillFrame frame, HeQiReceipt receipt)
+    {
+        if (receipt.Paid is not [var selected] || selected.From.OwnerSeat != receipt.TargetSeat ||
+            selected.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment) ||
+            receipt.Revealed.Contains(selected.CardId) || receipt.ObtainSettlement is not { } settlement ||
+            settlement.Reason.Value != HeQiReason(HeQiStage.ObtainChildren))
+            throw new InvalidOperationException("Joint reveal requires its original unshown card and native gain settlement.");
+
+        var requestedTo = CardLocation.Hand(frame.OwnerSeat);
+        _gainDestinations.ValidateHappyWeiYanGainRequestSettlement(settlement, frame.Id, [selected.CardId], requestedTo, receipt.Before);
+        var matches = settlement.Movements is [var moved]
+            ? moved.From == selected.From && moved.CardKind == selected.PrintedKind &&
+                moved.BatchId == settlement.MovementBatchId && moved.Sequence == receipt.After &&
+                receipt.ObtainedCardId == (moved.To == requestedTo ? selected.CardId : null)
+            : settlement.RetainedGains is [var retained] && retained.Plan.From == selected.From &&
+                retained.Plan.PrintedKind == selected.PrintedKind && receipt.After == receipt.Before &&
+                receipt.ObtainedCardId is null;
+        if (!matches)
+            throw new InvalidOperationException("Joint reveal gain did not settle the selected entity's original source.");
     }
 
     SkillProgramStepOutcome IHeQiProgramHost.BeginHeQi(ProgramSkillFrame f, int target) => BeginHeQi(f, target);

@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:luo-tong",
+  "skills": [
+    {
+      "registrationOrder": 920500,
+      "programBundle": "card-luo-tong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jinjian",
+        "name": "进谏",
+        "description": "对其他角色造成伤害前，你可将伤害增加1点，本回合下一次对其他角色造成的伤害便减少1点。你即将受到伤害时，也可将伤害减少1点，本回合下一次受到的伤害便增加1点。两种变化各自计算，须在技能有效时结算。"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920501,
+      "pools": { "current": 920501 },
+      "definition": {
+        "id": "card:luo-tong",
+        "name": "骆统",
+        "portraitKey": "card-luo-tong",
+        "skillId": "card:jinjian",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:luo-tong",
+        "variantId": "jinjian",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -58,6 +58,7 @@ internal sealed record CaptureMovementResult(string Source, string Result) : Pro
 internal sealed record AcceptMovement(string Source, string Result, SkillProgramCardDestination Destination) : ProgramResourceOperation;
 internal sealed record ReadSingleCardSet(string Name) : ProgramResourceOperation;
 internal sealed record ReadFrozenSingleCardSet(string Name) : ProgramResourceOperation;
+internal sealed record RequireFrozenDiscardSuit(string Name) : ProgramResourceOperation;
 internal sealed record SelectTargetSet(int Minimum, int Maximum) : ProgramResourceOperation;
 internal sealed record ReplaceSingleTargetWithSet : ProgramResourceOperation;
 internal sealed record ConsumeTargetSet : ProgramResourceOperation;
@@ -71,12 +72,14 @@ internal sealed record DeriveCardSet(
 internal sealed record RequireOwnedCardSet(string Name, SkillProgramEffectTarget Owner, int? MaximumCount, IReadOnlyList<CardZoneKind> Zones, int MinimumCount = 0) : ProgramResourceOperation;
 internal sealed record RequireBoundParticipantGiftEntry(string Name) : ProgramResourceOperation;
 internal sealed record RequirePublicOwnedGiftSet(string Name) : ProgramResourceOperation;
+internal sealed record RequirePairedActivationDistribution(string SourceBind) : ProgramResourceOperation;
 internal sealed record ReadCardSet(string Name) : ProgramResourceOperation;
 internal sealed record RetainOwnedCardSet(string Name) : ProgramResourceOperation;
 internal sealed record MoveCardSet(string Source, string? Except, SkillProgramCardDestination Destination) : ProgramResourceOperation;
 internal sealed record PartitionCardSet(string Source, string Owner, string Chooser, string Leftover) : ProgramResourceOperation;
 internal sealed record GiftCardSet(string Source) : ProgramResourceOperation;
 internal sealed record ReadSelectedTarget : ProgramResourceOperation;
+internal sealed record ObserveSelectedHandCard : ProgramResourceOperation;
 internal sealed record RequireSelectedTargetKind(SkillProgramTargetKind Kind) : ProgramResourceOperation;
 internal sealed record ReadTargetSet(int Minimum, int? Maximum = null, bool AllowEmptyChainedDraw = false) : ProgramResourceOperation;
 internal sealed record ReadVirtualDuelPair : ProgramResourceOperation;
@@ -334,7 +337,7 @@ internal sealed class ProgramOperationNodeReader
         return Array.AsReadOnly(values);
     }
     internal ProgramParticipantReference RequiredParticipantReference(string name,
-        ProgramParticipantRef? defaultKind = null)
+        ProgramParticipantRef? defaultKind = null, bool allowTurnOwner = false)
     {
         if (!Has(name))
             return defaultKind is { } fallbackKind ? new(fallbackKind) : throw new InvalidOperationException(
@@ -347,6 +350,8 @@ internal sealed class ProgramOperationNodeReader
         if (!value.TryGetProperty("kind", out var kindNode))
             Fail(Path + "." + name, "missing required property 'kind'");
         var kind = ParseEnum<ProgramParticipantRef>(kindNode, Path + "." + name + ".kind");
+        if (kind == ProgramParticipantRef.TurnOwner && !allowTurnOwner)
+            Fail(Path + "." + name + ".kind", "turnOwner is available only to a hand deposit into an owner's persistent pile");
         string? bind = null;
         if (value.TryGetProperty("resultBind", out var bindNode))
         {
@@ -541,7 +546,8 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                  SkillProgramNumberExpression.PhaseSkillUsage or SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount or SkillProgramNumberExpression.ActualTurnDeathBenefits or
                  SkillProgramNumberExpression.TurnOwnerDiscardPhaseHandDiscardCount or SkillProgramNumberExpression.CurrentHandEmptyTwoOtherwiseOne or SkillProgramNumberExpression.OwnerLeastHandTwoOtherwiseOne or
                  SkillProgramNumberExpression.OwnerMaxHp or
-                 SkillProgramNumberExpression.CurrentHp or SkillProgramNumberExpression.BoundaryWangYiMijiCount)))
+                 SkillProgramNumberExpression.CurrentHp or SkillProgramNumberExpression.BoundaryWangYiMijiCount or
+                 SkillProgramNumberExpression.OwnRoundProhibitedSuitCount)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: draw accepts a constant or a supported public-state expression.");
         var source = r.OptionalIdentifier("sourceBind");
         if ((expression is SkillProgramNumberExpression.BoundCardCount or SkillProgramNumberExpression.PhaseSkillUsage) != (source is not null))
@@ -592,9 +598,14 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
         if (expression == SkillProgramNumberExpression.ActualTurnDeathBenefits &&
             (target != SkillProgramEffectTarget.Owner || bind is not null || targetRef is not null || replacementSuits.Count != 0))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: actual turn death draw requires the owner and no card binding or replacement filter.");
+        if (expression == SkillProgramNumberExpression.OwnRoundProhibitedSuitCount &&
+            (target != SkillProgramEffectTarget.Owner || bind is not null || replacementSuits.Count != 0))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: round suit draw requires the owner and no card binding or replacement filter.");
         if (bind is not null && target is not (SkillProgramEffectTarget.Owner or SkillProgramEffectTarget.SelectedTarget))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: bound draws require owner or selectedTarget.");
-        if (bind is not null) RequireAlways(effect, r.Path);
+        if (bind is not null && (effect.Condition.Kind != SkillProgramConditionKind.ChoiceIs ||
+            !effect.AwaitMovementTriggers || expression is not null || amountExpr is not null || replacementSuits.Count != 0))
+            RequireAlways(effect, r.Path);
         return effect;
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
@@ -613,6 +624,9 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                 : Array.Empty<ProgramResourceOperation>(),
             .. effect.NumberExpression == SkillProgramNumberExpression.ActualTurnDeathBenefits
                 ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.AfterTurnEnded) }
+                : Array.Empty<ProgramResourceOperation>(),
+            .. effect.NumberExpression == SkillProgramNumberExpression.OwnRoundProhibitedSuitCount
+                ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.CardUseCompleted) }
                 : Array.Empty<ProgramResourceOperation>()];
     internal static int Amount(ProgramOperationNodeReader r, int maximum, bool allowZero = false)
     {
@@ -626,6 +640,9 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
 
 internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
+    internal const string Performed = "perform";
+    internal const string Skipped = "skip";
+
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.Recover;
     public override ISkillProgramEffectHandler Handler { get; } = new RecoverSkillProgramEffectHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Recover,
@@ -641,13 +658,14 @@ internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescri
             null => new FixedProgramAmount(effect.Amount),
             { } expression => throw new InvalidOperationException(
                 $"Recovery cannot execute unsupported amount expression '{expression}'.")
-        }, effect.TargetReference);
+        }, effect.TargetReference, effect.ResultBind);
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
         r.AllowOnly("op", "target", "amount", "amountExpr", "onUnknownAmount", "numberExpression", "sourceBind", "targetRef", "condition",
-            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank");
+            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "resultBind");
         var amountExpr = r.AmountExpression();
         var onUnknown = r.UnknownAmountBehavior();
+        var resultBind = r.Has("resultBind") ? r.RequiredIdentifier("resultBind") : null;
         var replacementSuits = r.OptionalEnumArray<Suit>("replacementSuits") ?? [];
         var minimumReplacementRank = r.Has("minimumReplacementRank") ? r.RequiredInt("minimumReplacementRank") : 0;
         var maximumReplacementRank = r.Has("maximumReplacementRank") ? r.RequiredInt("maximumReplacementRank") : 0;
@@ -656,6 +674,11 @@ internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescri
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: replacement suits and valid rank bounds must appear together.");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         var targetRef = r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null;
+        var condition = r.Condition();
+        if (resultBind is not null && (target is not (SkillProgramEffectTarget.Owner or SkillProgramEffectTarget.SelectedTarget) ||
+            targetRef is not null || amountExpr is not null || r.Has("numberExpression") || replacementSuits.Count != 0 ||
+            condition.Kind is not (SkillProgramConditionKind.Always or SkillProgramConditionKind.ChoiceIs)))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.resultBind: bound recovery requires a fixed amount, owner or selectedTarget, and an unconditional or named-choice branch.");
         if (targetRef is not null && (target != SkillProgramEffectTarget.Owner ||
             targetRef.Kind is not (ProgramParticipantRef.EventSource or ProgramParticipantRef.EventTarget)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.targetRef: recovery requires an event participant and owner placeholder.");
@@ -666,8 +689,8 @@ internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescri
         {
             if (r.Has("sourceBind"))
                 throw new InvalidOperationException($"Invalid skill program at {r.Path}: constant recovery cannot read a card binding.");
-            return new(Op, target, amountExpr is null ? DrawProgramOperationDescriptor.Amount(r, 20) : 0, r.Condition(),
-                targetReference: targetRef,
+            return new(Op, target, amountExpr is null ? DrawProgramOperationDescriptor.Amount(r, 20) : 0, condition,
+                resultBind: resultBind, targetReference: targetRef,
                 replacementSuits: replacementSuits, minimumReplacementRank: minimumReplacementRank,
                 maximumReplacementRank: maximumReplacementRank) { AmountExpression = amountExpr, OnUnknownAmount = onUnknown };
         }
@@ -678,11 +701,11 @@ internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescri
             if (r.Has("sourceBind") || replacementSuits.Count != 0 ||
                 target != SkillProgramEffectTarget.Owner || targetRef?.Kind != ProgramParticipantRef.EventTarget)
                 throw new InvalidOperationException($"Invalid skill program at {r.Path}: after-damage recovery requires its event target and no card binding or replacement filter.");
-            return new(Op, target, 0, r.Condition(), numberExpression: expression, targetReference: targetRef);
+            return new(Op, target, 0, condition, numberExpression: expression, targetReference: targetRef);
         }
         if (expression != SkillProgramNumberExpression.BoundCardCount)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.numberExpression: only boundCardCount or afterDamageAmount is supported.");
-        var effect = new SkillProgramEffect(Op, target, 0, r.Condition(), numberExpression: expression,
+        var effect = new SkillProgramEffect(Op, target, 0, condition, numberExpression: expression,
             sourceBind: r.RequiredIdentifier("sourceBind"), replacementSuits: replacementSuits,
             minimumReplacementRank: minimumReplacementRank, maximumReplacementRank: maximumReplacementRank);
         if (target != SkillProgramEffectTarget.Owner || targetRef is not null)
@@ -698,6 +721,9 @@ internal sealed class RecoverProgramOperationDescriptor : ProgramOperationDescri
             .Concat(ParticipantResources(effect.TargetReference))
             .Concat(effect.NumberExpression == SkillProgramNumberExpression.AfterDamageAmount
                 ? [new RequireTriggerWindow(SkillProgramTriggerWindow.AfterDamageApplied)]
+                : Array.Empty<ProgramResourceOperation>())
+            .Concat(effect.ResultBind is { } bind
+                ? [new CreateChoiceResult(bind, [Performed, Skipped])]
                 : Array.Empty<ProgramResourceOperation>()).ToArray();
 }
 
@@ -851,7 +877,7 @@ internal sealed class MoveBoundCardsProgramOperationDescriptor : ProgramOperatio
         ProgramAcceptedCardMovements.MayExecuteWhileDraining(context.Frame, context.Effect);
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "sourceBind", "exceptBind", "destination", "destinationZone", "condition", "awaitMovementTriggers", "resultBind", "giveBy");
+        r.AllowOnly("op", "target", "sourceBind", "exceptBind", "destination", "destinationZone", "condition", "awaitMovementTriggers", "resultBind", "giveBy", "receivedRankSumBind", "phaseEndIfNoDamage");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(r);
         var source = r.RequiredIdentifier("sourceBind"); var except = r.OptionalIdentifier("exceptBind");
         if (source == except) throw new InvalidOperationException($"Invalid skill program at {r.Path}: exceptBind must differ.");
@@ -869,18 +895,31 @@ internal sealed class MoveBoundCardsProgramOperationDescriptor : ProgramOperatio
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.destinationZone: must be a persistent owner zone.");
         var awaitMovementTriggers = r.Has("awaitMovementTriggers") && r.RequiredBool("awaitMovementTriggers");
         var result = r.OptionalIdentifier("resultBind");
+        var receivedRankSum = r.OptionalIdentifier("receivedRankSumBind");
+        if (receivedRankSum is not null && (destination != SkillProgramCardDestination.OwnerHand || !awaitMovementTriggers ||
+            receivedRankSum == source || receivedRankSum == except || receivedRankSum == result ||
+            GeneratedEquipmentRuntime.IsNumberFact(receivedRankSum)))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.receivedRankSumBind: requires a distinct number binding on awaited movement to ownerHand.");
         if (result is not null && (result == source || result == except ||
             destination is not (SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.DrawPileTop)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: movement result requires a distinct binding and discardPile, ownerHand or drawPileTop.");
-        if (awaitMovementTriggers && destination is not (SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.DrawPileTop or SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.SelectedTargetHand or SkillProgramCardDestination.OwnerPersistentZone))
-            throw new InvalidOperationException($"Invalid skill program at {r.Path}: awaited bound movement supports discardPile, drawPileTop, ownerHand, selectedTargetHand or a persistent owner zone.");
+        if (awaitMovementTriggers && destination is not (SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.DrawPileTop or SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.SelectedTargetHand or SkillProgramCardDestination.PhaseOwnerHand or SkillProgramCardDestination.OwnerPersistentZone))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: awaited bound movement requires a supported pile or hand destination.");
         var effect = new SkillProgramEffect(Op, target, 0, r.Condition(), sourceBind: source,
             exceptBind: except, destination: destination, destinationZone: destinationZone, awaitMovementTriggers: awaitMovementTriggers,
-            resultBind: result) { GiveBy = ProgramCardGiving.Parse(r, destination) };
-        if (result is not null) RequireAlways(effect, r.Path);
-        // A named choice can spend one frozen card set by discarding, gifting,
-        // gaining, or returning it to the draw pile.
+            resultBind: result)
+        {
+            GiveBy = ProgramCardGiving.Parse(r, destination), ReceivedRankSumBind = receivedRankSum,
+            PhaseEndIfNoDamage = r.OptionalIdentifier("phaseEndIfNoDamage")
+        };
+        if (effect.PhaseEndIfNoDamage is not null && effect is not { Destination: SkillProgramCardDestination.PhaseOwnerHand,
+                GiveBy: ProgramGiveActor.Owner, AwaitMovementTriggers: true, ExceptBind: null })
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: phaseEndIfNoDamage requires an awaited Give to the phase owner.");
+        if (result is not null || receivedRankSum is not null) RequireAlways(effect, r.Path);
+        // The composition validator ties an expression-guarded discard to its adjacent selection.
         if (effect.Condition.Kind != SkillProgramConditionKind.Always &&
+            !(effect is { Condition.Kind: SkillProgramConditionKind.Expression,
+                Destination: SkillProgramCardDestination.DiscardPile, AwaitMovementTriggers: true, ExceptBind: null }) &&
             !(effect.Condition.Kind == SkillProgramConditionKind.BoundCardsMatchSuits && destination == SkillProgramCardDestination.OwnerHand) &&
             !(effect.Condition.Kind == SkillProgramConditionKind.JudgmentOutcomeMatchesSuits &&
                 destination is SkillProgramCardDestination.DiscardPile or SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.OwnerPersistentZone or SkillProgramCardDestination.SelectedTargetHand) &&
@@ -894,7 +933,26 @@ internal sealed class MoveBoundCardsProgramOperationDescriptor : ProgramOperatio
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [.. MovementResources(effect),
+         .. (effect.ReceivedRankSumBind is { } ranks ? new ProgramResourceOperation[] { new CreateNumberBinding(ranks) } : []),
          .. (effect.GiveBy == ProgramGiveActor.SelectedTarget ? new ProgramResourceOperation[] { new ReadSelectedTarget() } : [])];
+
+    internal static void ValidatePhaseEndBindings(string path, IReadOnlyList<SkillProgramTrigger> triggers)
+    {
+        foreach (var trigger in triggers)
+        {
+            var issued = trigger.Effects.Where(effect => effect.PhaseEndIfNoDamage is not null).ToArray();
+            if (issued.Length == 0) continue;
+            if (issued.Length != 1 || trigger.Effects[^1] != issued[0] ||
+                trigger is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting, Subject: SkillProgramTriggerSubject.Owner,
+                    TurnOwnerScope: SkillProgramTurnOwnerScope.OtherLiving } ||
+                triggers.SingleOrDefault(candidate => candidate.Id == issued[0].PhaseEndIfNoDamage) is not
+                { Window: SkillProgramTriggerWindow.ActualPhaseEnded, Subject: SkillProgramTriggerSubject.Owner,
+                    Optional: false, IsSkillInvocation: false, Condition.Kind: SkillProgramTriggerConditionKind.Always,
+                    MarkerCost: null, UsageScope: null, Invocation: null } ||
+                issued[0].Condition.Kind != SkillProgramConditionKind.Always)
+                throw new InvalidOperationException($"Invalid skill program at {path}: phaseEndIfNoDamage requires a terminal Give in another player's Play start and its exact unconditional phase-end binding.");
+        }
+    }
 
     private static IReadOnlyList<ProgramResourceOperation> MovementResources(SkillProgramEffect effect) =>
         effect is { Destination: SkillProgramCardDestination.SelectedTargetHand, AwaitMovementTriggers: true }
@@ -949,7 +1007,7 @@ internal sealed class DistributeOwnedCardsProgramOperationDescriptor : ProgramOp
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
         r.AllowOnly("op", "target", "zones", "numberExpression", "sourceBind", "targetKind",
-            "allowDeclineBeforeFirst", "condition");
+            "allowDeclineBeforeFirst", "onePerSelectedTarget", "resultBind", "condition");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(r);
         var zones = r.RequiredEnumArray<CardZoneKind>("zones");
         if (zones.Count == 0 || zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)))
@@ -963,18 +1021,32 @@ internal sealed class DistributeOwnedCardsProgramOperationDescriptor : ProgramOp
         if (kind is not (SkillProgramTargetKind.OtherLiving or SkillProgramTargetKind.AnyLiving))
             throw new InvalidOperationException(
                 $"Invalid skill program at {r.Path}.targetKind: unsupported distribution target.");
+        var onePerSelectedTarget = r.Has("onePerSelectedTarget") && r.RequiredBool("onePerSelectedTarget");
+        var allowDecline = r.RequiredBool("allowDeclineBeforeFirst");
+        var resultBind = r.OptionalIdentifier("resultBind");
+        if (onePerSelectedTarget != (resultBind is not null) || onePerSelectedTarget &&
+            (allowDecline || kind != SkillProgramTargetKind.OtherLiving || zones.Distinct().Count() != zones.Count))
+            throw new InvalidOperationException(
+                $"Invalid skill program at {r.Path}: onePerSelectedTarget requires a delivery result, distinct zones, otherLiving and no decline.");
         var effect = new SkillProgramEffect(Op, target, 0, r.Condition(),
             numberExpression: expression,
             sourceBind: r.RequiredIdentifier("sourceBind"),
             zones: zones,
             targetKind: kind,
-            allowDeclineBeforeFirst: r.RequiredBool("allowDeclineBeforeFirst"));
+            allowDeclineBeforeFirst: allowDecline,
+            resultBind: resultBind);
         RequireAlways(effect, r.Path);
         return effect;
     }
 
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        [new ReadCardSet(effect.SourceBind!)];
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => effect.ResultBind is { } delivered
+        ? [new RequirePairedActivationDistribution(effect.SourceBind!),
+            new MoveCardSet(effect.SourceBind!, null, SkillProgramCardDestination.SelectedTargetHand),
+            new CaptureMovementResult(effect.SourceBind!, delivered)]
+        : [new ReadCardSet(effect.SourceBind!)];
+
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.ResultBind is not null ? new(Activated: ProgramTrackedFact.NativeGive) : default;
 }
 
 internal sealed class RequestAttackRangeAidProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -1118,7 +1190,8 @@ internal sealed class DiscardSelectedProgramOperationDescriptor : ProgramOperati
     {
         r.AllowOnly("op", "target", "amount", "condition");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(r);
-        var effect = new SkillProgramEffect(Op, target, DrawProgramOperationDescriptor.Amount(r, 20), r.Condition());
+        var amount = r.Has("amount") ? DrawProgramOperationDescriptor.Amount(r, 20) : 0;
+        var effect = new SkillProgramEffect(Op, target, amount, r.Condition());
         if (effect.Condition.Kind is not (SkillProgramConditionKind.Always or SkillProgramConditionKind.ChoiceIs) &&
             !(effect.Condition.Kind == SkillProgramConditionKind.Any &&
               effect.Condition.Children.All(child => child.Kind == SkillProgramConditionKind.ChoiceIs)))

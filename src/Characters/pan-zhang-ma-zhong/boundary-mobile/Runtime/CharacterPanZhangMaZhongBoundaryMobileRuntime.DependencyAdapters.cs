@@ -1,13 +1,6 @@
 #nullable enable
 
 namespace CardGame.Core.EngineOwners;
-[Core.ProgramCapability(typeof(CoreGameEngineEquipmentContentRuntime))]
-internal sealed class CharacterPanZhangMaZhongBoundaryMobileCoreEquipmentContentAdapter(Func<CoreGameEngineEquipmentContentRuntime> targetFactory) : ICharacterPanZhangMaZhongBoundaryMobileCoreEquipmentContentOperations
-{
-    private readonly Func<CoreGameEngineEquipmentContentRuntime> _targetFactory = targetFactory;
-    public EquipmentContentRegistry EquipmentRules { get => this._targetFactory().EquipmentRules; }
-}
-
 [Core.ProgramCapability(typeof(CorePlayerViewProjectionRuntime))]
 internal sealed class CharacterPanZhangMaZhongBoundaryMobileCorePlayerViewProjectionAdapter(Func<CorePlayerViewProjectionRuntime> targetFactory) : ICharacterPanZhangMaZhongBoundaryMobileCorePlayerViewProjectionOperations
 {

@@ -115,7 +115,7 @@ internal sealed class GrantDirectedTurnCardPolicyProgramOperationDescriptor : Pr
         static (effect, context) => context.GrantDirectedTurnCardPolicy(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
     {
-        reader.AllowOnly("op", "target", "actorRef", "targetRef", "cardKinds", "effects", "requiresEffectiveSource", "captureOnUse", "until", "while", "condition");
+        reader.AllowOnly("op", "target", "actorRef", "targetRef", "cardKinds", "effects", "requiresEffectiveSource", "captureOnUse", "until", "while", "condition", "armorColorSourceBind");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(reader);
         var actor = reader.RequiredParticipantReference("actorRef", ProgramParticipantRef.Owner);
         var directedTarget = reader.RequiredParticipantReference("targetRef");
@@ -128,8 +128,9 @@ internal sealed class GrantDirectedTurnCardPolicyProgramOperationDescriptor : Pr
             throw new InvalidOperationException($"Invalid skill program at {reader.Path}: effects must not be empty.");
         if (flags.HasFlag(DirectedTurnCardPolicyEffect.BypassUseLimit) && kinds.Count > 0)
             throw new InvalidOperationException($"Invalid skill program at {reader.Path}.cardKinds: bypassUseLimit requires all card kinds.");
+        var armorColorSource = reader.OptionalIdentifier("armorColorSourceBind");
         DirectedCardPolicyOptions? options = null;
-        if (reader.Has("requiresEffectiveSource") || reader.Has("captureOnUse") || reader.Has("until") || reader.Has("while"))
+        if (reader.Has("requiresEffectiveSource") || reader.Has("captureOnUse") || reader.Has("until") || reader.Has("while") || armorColorSource is not null)
         {
             var defaults = new DirectedCardPolicyOptions();
             options = defaults with
@@ -137,19 +138,27 @@ internal sealed class GrantDirectedTurnCardPolicyProgramOperationDescriptor : Pr
                 RequiresEffectiveSource = reader.Has("requiresEffectiveSource") ? SkillStateDescriptor.Bool(reader.Node.GetProperty("requiresEffectiveSource"), reader.Path + ".requiresEffectiveSource") : defaults.RequiresEffectiveSource,
                 CaptureOnUse = reader.Has("captureOnUse") && SkillStateDescriptor.Bool(reader.Node.GetProperty("captureOnUse"), reader.Path + ".captureOnUse"),
                 Until = reader.Has("until") ? SkillStateDescriptor.ParseUntil(SkillStateDescriptor.Required(reader.Node, "until", System.Text.Json.JsonValueKind.Array, reader.Path), reader.Path + ".until") : defaults.Until,
-                While = reader.Has("while") ? AttackRangeRelationParser.ParseWhile(reader.Node.GetProperty("while"), reader.Path + ".while") : null
+                While = reader.Has("while") ? AttackRangeRelationParser.ParseWhile(reader.Node.GetProperty("while"), reader.Path + ".while") : null,
+                ArmorColorSourceBind = armorColorSource
             };
         }
         if (flags.HasFlag(DirectedTurnCardPolicyEffect.InAttackRange) &&
             (flags != DirectedTurnCardPolicyEffect.InAttackRange || kinds.Count > 0 || options?.CaptureOnUse == true) ||
             options?.While is not null && flags != DirectedTurnCardPolicyEffect.InAttackRange)
             throw new InvalidOperationException($"Invalid skill program at {reader.Path}: an attack-range relation is independent of card kinds, card-use capture and other policy effects; while requires that relation.");
+        if (armorColorSource is not null && (flags != DirectedTurnCardPolicyEffect.IgnoreArmor || options?.CaptureOnUse == true))
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}: an armor color source requires live ignoreArmor as the only policy effect.");
         return new(Op, target, 0, reader.Condition(), cardKinds: kinds,
             actorReference: actor, targetReference: directedTarget, directedPolicyEffects: flags)
             { DirectedPolicyOptions = options };
     }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        ParticipantResources(effect.ActorReference, effect.TargetReference);
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect)
+    {
+        var participants = ParticipantResources(effect.ActorReference, effect.TargetReference);
+        return effect.DirectedPolicyOptions?.ArmorColorSourceBind is { } bind
+            ? [.. participants, new ReadSingleCardSet(bind), new RequireFrozenDiscardSuit(bind)]
+            : participants;
+    }
 }
 
 public sealed class GrantDirectedTurnCardPolicySkillProgramEffectHandler : ISkillProgramEffectHandler

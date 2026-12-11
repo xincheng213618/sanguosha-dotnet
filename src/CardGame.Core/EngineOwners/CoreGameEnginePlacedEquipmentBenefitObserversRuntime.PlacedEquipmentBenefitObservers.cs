@@ -12,8 +12,8 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitObserversRunti
         var history = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().ToArray();
         var placementFacts = history.OfType<PlacedEquipmentBenefitPaidEvent>().Where(e => e.ProgramFrameId == f.Id).ToArray();
         if (r.Placement is not { } p)
-            return r.Stage is PlacedEquipmentBenefitStage.EquipmentChoice or PlacedEquipmentBenefitStage.RecipientChoice && (r.Stage == PlacedEquipmentBenefitStage.EquipmentChoice ? r.SelectedCardId is null : r.SelectedCardId is not null) && placementFacts.Length == 0 && r.Discard is null && r.Draw is null && !r.RecoveryIssued && r.ActualRecoveryRequest == 0 && r.WeaponTargetSeat is null && f.PendingMovementContinuation is null;
-        if (r.Stage is PlacedEquipmentBenefitStage.EquipmentChoice or PlacedEquipmentBenefitStage.RecipientChoice || p.CardId != r.SelectedCardId || p.From != r.SelectedFrom || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(p.RecipientSeat) || p.CardId <= 0 || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(p.PrintedKind) || p.Slot != _coreEquipmentContentOperations.EquipmentRules.Get(p.PrintedKind).Slot || p.From == CardLocation.Equipment(p.RecipientSeat) || p.SequenceBefore < 0 || p.SequenceAfter <= p.SequenceBefore || placementFacts is not [var placementFact] || placementFact.Payment != p || !ValidPlacedEquipmentLedger(p))
+            return r.Stage is PlacedEquipmentBenefitStage.EquipmentChoice or PlacedEquipmentBenefitStage.RecipientChoice && (r.Stage == PlacedEquipmentBenefitStage.EquipmentChoice ? r.SelectedCardId is null : r.SelectedCardId is not null) && r.PlacementMovements is null && placementFacts.Length == 0 && r.Discard is null && r.DiscardMovement is null && r.Draw is null && !r.RecoveryIssued && r.ActualRecoveryRequest == 0 && r.WeaponTargetSeat is null && f.PendingMovementContinuation is null;
+        if (r.Stage is PlacedEquipmentBenefitStage.EquipmentChoice or PlacedEquipmentBenefitStage.RecipientChoice || p.CardId != r.SelectedCardId || p.From != r.SelectedFrom || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(p.RecipientSeat) || p.CardId <= 0 || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(p.PrintedKind) || p.Slot != _coreEquipmentContentOperations.EquipmentRules.Get(p.PrintedKind).Slot || p.From == CardLocation.Equipment(p.RecipientSeat) || p.SequenceBefore < 0 || p.SequenceAfter <= p.SequenceBefore || placementFacts is not [var placementFact] || placementFact.Payment != p || r.PlacementMovements is not { } moves || !ValidPlacedEquipmentLedger(p, moves))
             return false;
         if (r.WeaponTargetSeat is { } target && (!_coreTableSeatQueriesOperations.IsValidPlayerSeat(target) || target == p.RecipientSeat) || r.Stage is PlacedEquipmentBenefitStage.WeaponTarget or PlacedEquipmentBenefitStage.WeaponCard or PlacedEquipmentBenefitStage.DiscardChildren && p.Slot != EquipmentSlot.Weapon || r.Stage is PlacedEquipmentBenefitStage.WeaponCard or PlacedEquipmentBenefitStage.DiscardChildren && r.WeaponTargetSeat is null || r.Stage == PlacedEquipmentBenefitStage.DrawChildren && (p.Slot != EquipmentSlot.Armor || r.Draw is null) || r.Stage == PlacedEquipmentBenefitStage.RecoveryChildren && (p.Slot is not (EquipmentSlot.OffensiveHorse or EquipmentSlot.DefensiveHorse) || !r.RecoveryIssued))
             return false;
@@ -22,12 +22,12 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitObserversRunti
         {
             if (r.Stage != PlacedEquipmentBenefitStage.DiscardChildren || d.TargetSeat != r.WeaponTargetSeat || d.CardId <= 0 || d.From.OwnerSeat != d.TargetSeat || d.From.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment) || d.SequenceBefore < p.SequenceAfter || d.SequenceAfter <= d.SequenceBefore || discardFacts is not [var fact] || fact.Payment != d)
                 return false;
-            var to = d.GeneralWeapon && d.From.Zone == CardZoneKind.Equipment ? CardLocation.OutsideGame : CardLocation.DiscardPile;
-            var ledger = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > d.SequenceBefore && m.Sequence <= d.SequenceAfter).ToArray();
-            if (_coreAdvancedLifecycleOperations.GetAdvancedCard(d.CardId).IsGeneralWeapon != d.GeneralWeapon || ledger.Count(m => m.CardId == d.CardId && m.CardKind == d.PrintedKind && m.From == d.From && m.To == to && m.Reason.Value == "skill-program.placed-equipment-benefit.discard") != 1 || ledger.Any(m => !(m.CardId == d.CardId && m.From == d.From && m.To == to && m.Reason.Value == "skill-program.placed-equipment-benefit.discard") && !(d.PrintedKind == CardKind.WoodenOx && d.From.Zone == CardZoneKind.Equipment && m.From == CardLocation.WoodenOxGrain(d.TargetSeat) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard)))
+            if (r.DiscardMovement is not { } paid || !CoreGameEnginePlacedEquipmentBenefitsRuntime.MatchesPlacedEquipmentDiscard(d, paid) ||
+                !_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(paid) ||
+                _coreAdvancedLifecycleOperations.GetAdvancedCard(d.CardId).IsGeneralWeapon != d.GeneralWeapon)
                 return false;
         }
-        else if (discardFacts.Length != 0)
+        else if (r.DiscardMovement is not null || r.Stage == PlacedEquipmentBenefitStage.DiscardChildren || discardFacts.Length != 0)
             return false;
         var drawFacts = history.OfType<PlacedEquipmentBenefitDrawnEvent>().Where(e => e.ProgramFrameId == f.Id).ToArray();
         if (r.Draw is { } draw)
@@ -46,22 +46,22 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitObserversRunti
         return true;
     }
 
-    internal bool ValidPlacedEquipmentLedger(PlacedEquipmentPayment p)
+    private bool ValidPlacedEquipmentLedger(PlacedEquipmentPayment p, EquipmentPlacementMovements moves)
     {
-        if (_coreAdvancedLifecycleOperations.GetAdvancedCard(p.CardId).IsGeneralWeapon)
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
+        if (_coreAdvancedLifecycleOperations.GetAdvancedCard(p.CardId).IsGeneralWeapon ||
+            moves.Entry.CardKind != p.PrintedKind ||
+            !moves.Matches(p.CardId, p.From, CardLocation.Equipment(p.RecipientSeat), CardMoveReasons.EquipmentEnter,
+                p.ReplacedCardId, p.SequenceBefore, p.SequenceAfter, journal))
             return false;
-        var ledger = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > p.SequenceBefore && m.Sequence <= p.SequenceAfter).ToArray();
-        if (ledger.Count(m => m.CardId == p.CardId && m.CardKind == p.PrintedKind && m.From == p.From && m.To == CardLocation.Equipment(p.RecipientSeat) && m.Reason == CardMoveReasons.EquipmentEnter) != 1)
+
+        if (moves.Replacement is { } replacement
+            ? !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(replacement.CardKind) ||
+              _coreAdvancedLifecycleOperations.GetAdvancedCard(replacement.CardId).IsGeneralWeapon != p.ReplacedGeneralWeapon
+            : p.ReplacedGeneralWeapon)
             return false;
-        var replacements = ledger.Where(m => m.From == CardLocation.Equipment(p.RecipientSeat) && m.Reason == CardMoveReasons.EquipmentReplace).ToArray();
-        if (p.ReplacedCardId is { } replaced)
-        {
-            if (replaced == p.CardId || replacements is not [var replacement] || replacement.CardId != replaced || _coreAdvancedLifecycleOperations.GetAdvancedCard(replaced).IsGeneralWeapon != p.ReplacedGeneralWeapon || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(replacement.CardKind) || replacement.To != (p.ReplacedGeneralWeapon ? CardLocation.OutsideGame : CardLocation.DiscardPile))
-                return false;
-        }
-        else if (p.ReplacedGeneralWeapon || replacements.Length != 0)
-            return false;
-        return ledger.All(m => m.CardId == p.CardId && m.From == p.From && m.To == CardLocation.Equipment(p.RecipientSeat) && m.Reason == CardMoveReasons.EquipmentEnter || p.ReplacedCardId == m.CardId && m.From == CardLocation.Equipment(p.RecipientSeat) && m.To == (p.ReplacedGeneralWeapon ? CardLocation.OutsideGame : CardLocation.DiscardPile) && m.Reason == CardMoveReasons.EquipmentReplace || p.PrintedKind == CardKind.WoodenOx && p.From.Zone == CardZoneKind.Equipment && m.From == CardLocation.WoodenOxGrain(p.From.OwnerSeat!.Value) && m.To == CardLocation.WoodenOxGrain(p.RecipientSeat) && m.Reason == CardMoveReasons.WoodenOxTransfer || p.ReplacedCardId is { } ox && _coreAdvancedLifecycleOperations.GetAdvancedCard(ox).Kind == CardKind.WoodenOx && m.From == CardLocation.WoodenOxGrain(p.RecipientSeat) && m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard);
+
+        return journal.Where(m => m.Sequence > p.SequenceBefore && m.Sequence <= p.SequenceAfter).All(moves.IncludesMovement);
     }
 
     internal bool PlacedEquipmentFirstObserver(int index, ProgramSkillFrame root)
@@ -79,15 +79,20 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitObserversRunti
         if (root.PendingMovementContinuation is not { BeforeCount: 0, CoverageResultBind: null } pending || pending.SubjectSeat != root.OwnerSeat)
             return false;
         long before, after;
-        if (r.Stage == PlacedEquipmentBenefitStage.PlacementChildren)
+        EquipmentPlacementMovements? placementMovement = null;
+        CardMovementRecord? discardMovement = null;
+        if (r.Stage == PlacedEquipmentBenefitStage.PlacementChildren && r.PlacementMovements is { } paidPlacement)
         {
             before = p.SequenceBefore;
             after = p.SequenceAfter;
+            placementMovement = paidPlacement;
         }
-        else if (r.Stage == PlacedEquipmentBenefitStage.DiscardChildren && r.Discard is { } discarded)
+        else if (r.Stage == PlacedEquipmentBenefitStage.DiscardChildren && r.Discard is { } discarded &&
+                 r.DiscardMovement is { } paidDiscard)
         {
             before = discarded.SequenceBefore;
             after = discarded.SequenceAfter;
+            discardMovement = paidDiscard;
         }
         else if (r.Stage == PlacedEquipmentBenefitStage.DrawChildren && r.Draw is { } drawn)
         {
@@ -96,9 +101,31 @@ internal sealed partial class CoreGameEnginePlacedEquipmentBenefitObserversRunti
         }
         else
             return false;
+        var journal = _coreCardMovementJournalCardMovementsAccess._cardMovements;
         if (child is CardsMovedTriggerWindowFrame moved)
-            return moved.Batch.ParentFrameId == root.Id && (moved.Batch.AwaitingProgramFrameId is null || moved.Batch.AwaitingProgramFrameId == root.Id) && moved.Batch.OriginSkillId == root.SkillId && moved.Batch.OriginSkillInstanceId == root.SkillInstanceId && moved.Batch.OriginOwnerSeat == root.OwnerSeat && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => _coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(m) && m.Sequence > before && m.Sequence <= after);
-        var removals = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > before && m.Sequence <= after && m.CardKind == CardKind.SilverLion && m.From.Zone == CardZoneKind.Equipment && m.From.OwnerSeat is not null && m.To != m.From).ToArray();
+        {
+            var batch = moved.Batch;
+            var ownsBatch = discardMovement is null && placementMovement is null
+                ? batch.ParentFrameId == root.Id && (batch.AwaitingProgramFrameId is null || batch.AwaitingProgramFrameId == root.Id) &&
+                  batch.OriginSkillId == root.SkillId && batch.OriginSkillInstanceId == root.SkillInstanceId && batch.OriginOwnerSeat == root.OwnerSeat
+                : RuntimeSkills.RuntimeRules_Core_CommonRules.ProgramMovementReturnMatches(root, moved);
+            if (!ownsBatch || batch.Movements.Count == 0 ||
+                !batch.Movements.All(m => journal.Contains(m) && m.Sequence > before && m.Sequence <= after))
+                return false;
+            if (discardMovement is not { } paid)
+                return placementMovement is null || placementMovement.IncludesBatch(batch);
+            return (batch.Id == paid.BatchId && batch.Movements is [var movement] && movement == paid) ||
+                (paid.CardKind == CardKind.WoodenOx && paid.From is { Zone: CardZoneKind.Equipment, OwnerSeat: { } holder } &&
+                 batch.ParentBatchId == paid.BatchId && batch.Movements.All(m => m.BatchId == batch.Id &&
+                     m.Sequence > paid.Sequence && m.From == CardLocation.WoodenOxGrain(holder) &&
+                     m.To == CardLocation.DiscardPile && m.Reason == CardMoveReasons.WoodenOxGrainDiscard));
+        }
+
+        IEnumerable<CardMovementRecord> possibleRemovals = discardMovement is { } departure
+            ? [departure]
+            : journal.Where(m => m.Sequence > before && m.Sequence <= after);
+        var removals = possibleRemovals.Where(m => m.CardKind == CardKind.SilverLion &&
+            m.From.Zone == CardZoneKind.Equipment && m.From.OwnerSeat is not null && m.To != m.From).ToArray();
         if (child is RecoveryReplacementFrame silver)
             return _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(silver, root) && silver.Return.Continuation == PostEventContinuation.AwaitedProgramMovement && silver.Attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && silver.Attempt.Amount == 1 && silver.Attempt.SourceSeat == silver.Attempt.TargetSeat && removals.Any(m => m.From.OwnerSeat == silver.Attempt.TargetSeat && silver.Attempt.Completion.MoveReason == m.Reason);
         return child is HpChangedTriggerWindowFrame lion && lion.ResumeFrameId == root.Id && lion.Continuation == PostEventContinuation.AwaitedProgramMovement && lion.Change.ParentFrameId == root.Id && lion.Change.Kind == HpChangeKind.Recovery && lion.Change.Amount == 1 && lion.Change.SourceSeat == lion.Change.TargetSeat && removals.Any(m => m.From.OwnerSeat == lion.Change.TargetSeat);

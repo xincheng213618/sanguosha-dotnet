@@ -8,7 +8,7 @@ internal static class AfterTurnEndedChecks
     public static void ReturnMovementPreludeBeforeWindow()
     {
         var (g, registry) = Create("return");
-        HoldOne(g);
+        HoldOne(g, registry);
         End(g);
         Reach(g, p => p.SkillPrompt?.SkillId is "fixture:return-gain" or "fixture:after-own");
         Require(Prompt(g)!.SkillPrompt?.SkillId == "fixture:return-gain",
@@ -31,13 +31,45 @@ internal static class AfterTurnEndedChecks
             "One return and nested draw complete once before the no-due After window.");
         Replay(g, registry);
 
-        var (old, oldRegistry) = Create("return-old"); HoldOne(old); End(old);
+        var (old, oldRegistry) = Create("return-old"); HoldOne(old, oldRegistry); End(old);
         Reach(old, p => p.SkillPrompt?.SkillId == "fixture:return-gain");
         Require(old.ResolutionStack.First() is CardsMovedTriggerWindowFrame && old.CreateSnapshot(0).Phase == TurnPhase.NotStarted,
             "Without the new capability the established return movement ordering and frame shape stay unchanged.");
         Require(!JsonSerializer.Serialize(old.ResolutionStack.First(), typeof(ResolutionFrame)).Contains("DeferredTurnEndReturn", StringComparison.Ordinal),
             "The old movement child does not serialize the new nullable parent-return field.");
         Replay(old, oldRegistry);
+
+        CheckZeroCardHold("hand", hasCandidates: true);
+        CheckZeroCardHold("judgment", hasCandidates: false);
+    }
+
+    private static void CheckZeroCardHold(string zone, bool hasCandidates)
+    {
+        var (g, registry) = Create("zero-hold");
+        var activation = $"optional-hold-{zone}";
+        var handCount = g.CreateSnapshot(0).Players[0].HandCount;
+        var movementCount = g.CardMovements.Count;
+        Accept(g, new UseProgramSkillCommand(0, "fixture:driver", activation, [], [1], g.Revision, Prompt(g)!.PromptId));
+        Reach(g, p => p.SkillPrompt?.SkillId == "fixture:driver");
+        var prompt = Prompt(g)!;
+        var finish = prompt.Choices.Single(choice => choice.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards");
+        Require(finish.Id.Value.EndsWith(".finish-0", StringComparison.Ordinal) &&
+            prompt.Choices.Any(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards") == hasCandidates &&
+            g.CardMovements.Count == movementCount,
+            $"The optional {zone} hold offers zero cards before any physical movement.");
+
+        g = Replay(g, registry);
+        Answer(g, choice => choice.Id == finish.Id);
+        Reach(g, p => p is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 });
+        var facts = g.Events.Select(entry => entry.Payload).ToArray();
+        var resolved = facts.OfType<ProgramSkillResolvedEvent>().Single(entry => entry.ActivationId == activation);
+        var moves = g.CardMovements.Skip(movementCount).ToArray();
+        Require(resolved.Completed && facts.OfType<ProgramAmountEvaluatedEvent>().SingleOrDefault(entry => entry.FrameId == resolved.FrameId) is { Amount: 1 } &&
+            !facts.OfType<ProgramHoldCardsPlacedEvent>().Any() &&
+            moves is [var draw] && draw.From == CardLocation.DrawPile && draw.To == CardLocation.Hand(0) &&
+            draw.Reason.Value == "skill-program.fixture:driver.Draw" && g.CreateSnapshot(0).Players[0].HandCount == handCount + 1,
+            $"A completed zero-card {zone} hold supplies an empty binding and draws exactly one card from its bound count without placing a hold.");
+        Replay(g, registry);
     }
 
     private static void CheckPreludeReceipt(GameEngine g)
@@ -81,15 +113,51 @@ internal static class AfterTurnEndedChecks
             "The full batch comparison preserves movement order.");
     }
 
-    private static void HoldOne(GameEngine g)
+    private static void HoldOne(GameEngine g, ContentRegistry registry)
     {
         Accept(g, new UseProgramSkillCommand(0, "fixture:driver", "hold", [], [1], g.Revision, Prompt(g)!.PromptId));
         Reach(g, p => p.SkillPrompt?.SkillId == "fixture:driver");
-        Answer(g, c => c.Parameters.GetValueOrDefault("program-action") == "select-owned-cards");
+        var frame = (ProgramSkillFrame)g.ResolutionStack[^1];
+        var draft = frame.HoldCardSelection!;
+        var pending = g.CreateSnapshot(0).PendingDecision!;
+        Require(draft.CandidateCardIds.Count > 1 && pending.IsPrivate && pending.ValidCardIds.Count == 0 &&
+            pending.Choices.Select((choice, index) => choice.Cards.Count == 0 &&
+                choice.Id == new ChoiceId($"program-hold.frame-{frame.Id}.pick-0.hand-slot-{index + 1}")).All(matches => matches) &&
+            g.PendingDecision!.Choices.Select(choice => choice.Id).SequenceEqual(pending.Choices.Select(choice => choice.Id)) &&
+            Enumerable.Range(1, 3).All(seat => g.CreateSnapshot(seat).PendingDecision is null),
+            "Only the chooser sees the original private prompt and its hand slots contain no physical card identifiers.");
+
+        var physicalId = draft.CandidateCardIds[0];
+        var legacy = new AnswerPromptCommand(0, pending.PromptId,
+            new($"program-hold.frame-{frame.Id}.pick-0.card-{physicalId}"), g.Revision);
+        var before = State(g);
+        var rejected = g.Submit(legacy);
+        Require(!rejected.Accepted && rejected.Error?.Code == CommandErrorCode.InvalidChoice && State(g) == before,
+            "A historical card identifier cannot answer a current live prompt.");
+
+        var answerIndex = g.AcceptedCommands.Count;
+        Accept(g, legacy with { Choice = pending.Choices[0].Id });
+        var next = g.CreateSnapshot(0).PendingDecision!;
+        Require(next.PromptId != pending.PromptId && next.Choices[0].Id == new ChoiceId($"program-hold.frame-{frame.Id}.pick-1.hand-slot-1") &&
+            g.CreateCardZoneDiagnostics().Single(card => card.CardId == physicalId).Location == CardLocation.Hand(1),
+            "The next original pick offers its remaining slots independently, and selection alone does not move a card.");
         Answer(g, c => c.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards");
         Reach(g, p => p.Kind == DecisionKind.PlayCard && p.PlayerSeat == 0);
-        Require(g.CardMovements.Count(m => m.To.Zone == CardZoneKind.PojunHold && m.To.OwnerSeat == 1) == 1,
-            "The actual hold instruction moved one physical target card into its Pojun hold.");
+        Require(g.CardMovements.Where(m => m.To == CardLocation.PojunHold(1)).Select(m => m.CardId).SequenceEqual([physicalId]),
+            "The actual hold instruction moved the exact original opaque slot into its Pojun hold.");
+
+        var checkpoint = g.CreateCheckpoint();
+        var olderCommands = checkpoint.Commands.ToArray();
+        olderCommands[answerIndex] = legacy;
+        var olderRecord = checkpoint with { Commands = olderCommands };
+        var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(olderRecord)), registry);
+        Require(State(g, includeCommands: false) == State(restored, includeCommands: false) && restored.AcceptedCommands[answerIndex] == legacy,
+            "An older card-key answer cold-restores the same exact state and retains its trusted historical journal entry.");
+
+        olderCommands[answerIndex] = legacy with { Choice = new($"program-hold.frame-{frame.Id}.pick-1.card-{physicalId}") };
+        try { GameReplay.Restore(olderRecord, registry); }
+        catch (InvalidOperationException failure) when (failure.Message.Contains(nameof(CommandErrorCode.InvalidChoice), StringComparison.Ordinal)) { return; }
+        throw new InvalidOperationException("Replay must reject a historical card key from a different pick.");
     }
 
     private static PendingDecision? Prompt(GameEngine g) => Enumerable.Range(0, 4).Select(s => g.CreateSnapshot(s).PendingDecision).FirstOrDefault(p => p is not null);
@@ -114,14 +182,18 @@ internal static class AfterTurnEndedChecks
         }
         throw new InvalidOperationException("Fixed boundary fixture did not reach its next prompt: " + JsonSerializer.Serialize(Prompt(g)));
     }
-    private static string State(GameEngine g) => JsonSerializer.Serialize(new
+    private static string State(GameEngine g, bool includeCommands = true) => JsonSerializer.Serialize(new
     {
         Views = Enumerable.Range(0, 4).Select(s => SnapshotJson.Serialize(g.CreateSnapshot(s))).ToArray(),
         Frames = JsonSerializer.Serialize(g.ResolutionStack), Events = g.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(),
-        g.CardMovements, Commands = CommandJson.Serialize(g.AcceptedCommands), Zones = g.CreateCardZoneDiagnostics()
+        g.CardMovements, Commands = includeCommands ? CommandJson.Serialize(g.AcceptedCommands) : null, Zones = g.CreateCardZoneDiagnostics()
     });
-    private static void Replay(GameEngine g, ContentRegistry r) => Require(State(g) == State(GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())), r)),
-        "All four prepared viewer states, owning frames, events, physical entities and commands restore identically.");
+    private static GameEngine Replay(GameEngine g, ContentRegistry r)
+    {
+        var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())), r);
+        Require(State(g) == State(restored), "All four prepared viewer states, owning frames, events, physical entities and commands restore identically.");
+        return restored;
+    }
     private static void Reject(GameEngine g)
     {
         var before = State(g); var p = Prompt(g)!;
@@ -160,6 +232,7 @@ internal static class AfterTurnEndedChecks
                 ,{"id":"fixture:after-own","revision":1,"triggers":[{"id":"own","window":"afterTurnEnded","subject":"owner","optional":true,"effects":[{"op":"draw","target":"owner","amount":1}]}]}
                 ,{"id":"fixture:after-other","revision":1,"triggers":[{"id":"other","window":"afterTurnEnded","subject":"owner","turnOwnerScope":"otherLiving","optional":true,"effects":[{"op":"draw","target":"owner","amount":1}]}]}
                 """;
+            var optionalHolds = mode == "zero-hold" ? OptionalHoldActivation("hand") + OptionalHoldActivation("judgment") : string.Empty;
             var presentation = System.Text.Json.Nodes.JsonNode.Parse("""{"schemaVersion":3,"skills":{"fixture:driver":{"name":"真实驱动","description":"抽牌翻面和额外回合"},"fixture:due":{"name":"旧due","description":"真实对齐"},"fixture:movement":{"name":"移动暂停","description":"子链","optionLabels":{"continue":"继续"}},"fixture:gain":{"name":"获得暂停","description":"子链","optionLabels":{"continue":"继续"}},"fixture:after-own":{"name":"结束后","description":"真实抽牌"},"fixture:after-other":{"name":"他人结束后","description":"真实抽牌"},"fixture:return-gain":{"name":"返还观察","description":"实际返还和抽牌","optionLabels":{"continue":"继续"}},"fixture:return-nested":{"name":"返还抽牌子链","description":"暂停","optionLabels":{"continue":"继续"}},"fixture:discard-claim":{"name":"弃牌观察","description":"可选回合结束观察","optionLabels":{"continue":"继续"}}}}""")!;
             if (mode is "old" or "return-old") { presentation["skills"]!.AsObject().Remove("fixture:after-own"); presentation["skills"]!.AsObject().Remove("fixture:after-other"); }
             var catalog = SkillProgramCatalog.Load($$$"""
@@ -168,7 +241,8 @@ internal static class AfterTurnEndedChecks
                 {"id":"grow","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"effects":[{"op":"draw","target":"selectedTarget","amount":8}]},
                 {"id":"flip","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"effects":[{"op":"turnOver","target":"selectedTarget"}]},
                 {"id":"hold","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"effects":[{"op":"holdTargetCards","target":"owner","chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"selectedTarget"},"zones":["hand"],"minimumCards":1,"resultBind":"held"}]},
-                {"id":"extra","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"anyLiving","usesPerTurn":null,"effects":[{"op":"pendExtraTurn","target":"owner","targetRef":{"kind":"selectedTarget"}}]}]},
+                {"id":"extra","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"anyLiving","usesPerTurn":null,"effects":[{"op":"pendExtraTurn","target":"owner","targetRef":{"kind":"selectedTarget"}}]}
+                {{{optionalHolds}}}]},
                 {"id":"fixture:due","revision":1,"triggers":[{"id":"schedule","window":"turnEnding","subject":"owner","optional":false,"effects":[{"op":"selectTarget","target":"owner","targetKind":"otherLiving"},{"op":"scheduleDeferredHandAlignment","target":"selectedTarget","stateId":"settle"}]},{"id":"settle","window":"turnEnding","subject":"owner","optional":false,"deferredTurnEndOnly":true,"effects":[{"op":"resolveDeferredHandAlignment","target":"owner","resultBind":"discarded"}]}]},
                 {"id":"fixture:movement","revision":1,"triggers":[{"id":"pause","window":"discardPileReceived","subject":"owner","movementReasons":["skill-program.deferred-hand.discard"],"movementOccurrence":"perBatch","optional":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"choice","options":[{"id":"continue"}]}]}]},
                 {"id":"fixture:gain","revision":1,"triggers":[{"id":"pause","window":"cardsGained","subject":"owner","destinationZones":["hand"],"movementOccurrence":"perBatch","optional":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"choice","options":[{"id":"continue"}]}]}]}
@@ -187,5 +261,12 @@ internal static class AfterTurnEndedChecks
             b.AddMode(new("identity:classic-after-end-fixture", "边界", 4, 4, new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2 },
                 "fixture:after-end-deck", GeneralCandidateCount: 4, GeneralPoolIds: ["fixture:owner", "fixture:target-1", "fixture:target-2", "fixture:target-3"]));
         }
+
+        private static string OptionalHoldActivation(string zone) => $$$"""
+            ,{"id":"optional-hold-{{{zone}}}","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"effects":[
+                {"op":"holdTargetCards","target":"owner","chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"selectedTarget"},"zones":["{{{zone}}}"],"minimumCards":0,"maximumCards":1,"resultBind":"held"},
+                {"op":"draw","target":"owner","amountExpr":["+",1,["boundCount","held"]],"onUnknownAmount":"cancelBinding"}
+            ]}
+            """;
     }
 }

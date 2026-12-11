@@ -7,12 +7,18 @@ public sealed record MobileShiFujiCardMarkedEvent(
     int RecipientSeat, int CardId, CardKind Kind, Suit Suit) : IGameEvent;
 
 public sealed record MobileShiFujiCardUsedEvent(
-    long ActionId, int UserSeat, int CardId, CardKind Kind, CardKind Name, bool Empowered) : IGameEvent;
+    long ActionId, int UserSeat, int CardId, CardKind Kind, CardKind Name, bool Empowered) : IGameEvent
+{
+    internal CardConversionSource? Source { get; init; }
+}
 
 public sealed record MobileShiFujiSuitGainIssuedEvent(
     long ActionId, int UserSeat, int CardId, Suit Suit, int GainedCardId, long MovementSequence) : IGameEvent;
 
-public sealed record MobileShiFujiEmpowerIssuedEvent(long FrameId, int OwnerSeat) : IGameEvent;
+public sealed record MobileShiFujiEmpowerIssuedEvent(long FrameId, int OwnerSeat) : IGameEvent
+{
+    internal CardConversionSource? Source { get; init; }
+}
 
 public sealed record MobileShiFujiDodgeDrawIssuedEvent(long ActionId, int UserSeat, int CardId, bool Empowered) : IGameEvent;
 
@@ -22,6 +28,7 @@ public sealed record MobileShiDaozhuanUseRecordedEvent(
 internal static class MobileShiYuJiComposition
 {
     internal const string FujiSkill = "mobile:shi-fuji";
+    internal const string OverseasFujiSkill = "card:overseas-shi-fuji";
     internal const string DaozhuanSkill = "mobile:shi-daozhuan";
     internal const string FujiEmpoweredState = "fuji-empowered";
     internal const string FujiGiftActivation = "gift";
@@ -49,22 +56,20 @@ internal static class MobileShiYuJiComposition
     [ProgramCatalogValidation(67200)]
     internal static void ValidateProgram(string path, SkillProgram program)
     {
-        if (program.Id == FujiSkill)
+        if (program.Id is FujiSkill or OverseasFujiSkill)
         {
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
                 program.Contributions.Count != 0 || program.Activations is not [{ Id: FujiGiftActivation }] ||
                 program.BooleanStates is not [{ Id: FujiEmpoweredState }] ||
                 program.Triggers is not [{ Id: "empowered-expire" }, { Id: FujiUseEffectsTrigger }, { Id: FujiDodgeDrawTrigger }] ||
-                program.Activations[0].Effects is not
-                    [{ Op: SkillProgramEffectOp.GiveSelected, Target: SkillProgramEffectTarget.SelectedTarget },
-                     { Op: SkillProgramEffectOp.ResolveMobileShiFujiGift, Target: SkillProgramEffectTarget.Owner }] ||
+                !IsFujiGiftActivation(program.Activations[0], program.Id == OverseasFujiSkill) ||
                 !IsFujiUseTrigger(program.Triggers[1]) ||
                 program.Triggers[2] is not { Window: SkillProgramTriggerWindow.CardResponseCompleted,
                     OwnerRelation: SkillProgramCardActionOwnerRelation.Observer, Subject: null, Optional: false,
                     SingleActionInstance: false, IncludeResponseUses: false, AllowNoEventTarget: false } ||
                 program.Triggers[2].Effects is not [{ Op: SkillProgramEffectOp.ResolveMobileShiFujiDodgeDraw, Target: SkillProgramEffectTarget.Owner }])
-                throw new InvalidOperationException(path + ": Fuji requires one give-then-mark activation, its empowered state and the exact use-effect triggers.");
+                throw new InvalidOperationException(path + ": Fuji requires its version's give-then-mark activation, empowered state and exact use-effect triggers.");
             return;
         }
         if (program.Id != DaozhuanSkill) return;
@@ -83,11 +88,26 @@ internal static class MobileShiYuJiComposition
                 rule.Condition.Kind != SkillProgramConditionKind.Always))
             throw new InvalidOperationException(path + ": Daozhuan requires exactly its six one-card basic conversions with native ledger quotas.");
     }
+
+    private static bool IsFujiGiftActivation(SkillProgramActivation activation, bool overseas) => !overseas
+        ? activation.Effects is
+            [{ Op: SkillProgramEffectOp.GiveSelected, Target: SkillProgramEffectTarget.SelectedTarget },
+             { Op: SkillProgramEffectOp.ResolveMobileShiFujiGift, Target: SkillProgramEffectTarget.Owner, SourceBind: null, Amount: 0 }]
+        : activation is { SelectedCardCountMatchesTargets: true, UsesPerPhase: 1, MinCards: 1, MinTargets: 1,
+              TargetKind: SkillProgramTargetKind.OtherLiving, SourceZones: [CardZoneKind.Hand] } &&
+          activation.Effects is
+            [{ Op: SkillProgramEffectOp.CaptureSelectedCards, ResultBind: { } shown },
+             { Op: SkillProgramEffectOp.RevealBoundCards, SourceBind: { } revealed },
+             { Op: SkillProgramEffectOp.DistributeOwnedCards, TargetKind: SkillProgramTargetKind.OtherLiving,
+                 SourceBind: { } distributed, ResultBind: { } delivered },
+             { Op: SkillProgramEffectOp.ResolveMobileShiFujiGift, Target: SkillProgramEffectTarget.Owner,
+                 SourceBind: { } received, Amount: 2 }] &&
+          shown == revealed && shown == distributed && delivered == received;
 }
 
-internal sealed class MobileShiFujiCommittedUseContract : IProgramCommittedUseContract
+internal abstract class ShiFujiCommittedUseContract(string skillId) : IProgramCommittedUseContract
 {
-    public string SkillId => MobileShiYuJiComposition.FujiSkill;
+    public string SkillId => skillId;
     public bool AllowsSingleActionInstance => true;
     public void ValidateTrigger(SkillProgramTrigger trigger)
     {
@@ -95,6 +115,9 @@ internal sealed class MobileShiFujiCommittedUseContract : IProgramCommittedUseCo
             throw new InvalidOperationException("Fuji requires its exact compulsory single committed-use observer and native use-effect operation.");
     }
 }
+
+internal sealed class MobileShiFujiCommittedUseContract() : ShiFujiCommittedUseContract(MobileShiYuJiComposition.FujiSkill);
+internal sealed class OverseasShiFujiCommittedUseContract() : ShiFujiCommittedUseContract(MobileShiYuJiComposition.OverseasFujiSkill);
 
 public interface IMobileShiYuJiProgramHost
 {
@@ -109,8 +132,17 @@ internal sealed class ResolveMobileShiFujiGiftDescriptor : ProgramOperationDescr
     public override ISkillProgramEffectHandler Handler { get; } = new MobileShiYuJiHandler(SkillProgramEffectOp.ResolveMobileShiFujiGift);
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Gift,
         static (_, context) => context.PublicControlValue(2));
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader r) => ParseOwnerAlways(r);
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => [];
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
+    {
+        if (!r.Has("amount") && !r.Has("sourceBind")) return ParseOwnerAlways(r);
+        r.AllowOnly("op", "target", "amount", "sourceBind", "condition");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r),
+            DrawProgramOperationDescriptor.Amount(r, 20), r.Condition(), sourceBind: r.RequiredIdentifier("sourceBind"));
+        RequireAlways(effect, r.Path);
+        return effect;
+    }
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        effect.SourceBind is { } source ? [new ReadCardSet(source)] : [];
 }
 
 internal sealed class ResolveMobileShiFujiUseEffectsDescriptor : ProgramOperationDescriptorBase

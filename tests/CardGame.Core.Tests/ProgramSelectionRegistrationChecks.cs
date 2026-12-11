@@ -308,6 +308,7 @@ internal static class ProgramSelectionRegistrationChecks
         public IReadOnlyList<Card> Equipment(int seat) => Array.AsReadOnly(Array.Empty<Card>());
         public CardLocation Location(int cardId) => CardLocation.Hand(0);
         public bool IsHandRestricted(int seat, Card card) => RestrictedCards.Contains(card.Id);
+        public bool IsHandGroupRestricted(int seat, IReadOnlyList<Card> cards) => cards.Any(card => IsHandRestricted(seat, card));
         public bool HasCardIdentity(int seat, Card card) => false;
         public bool IsUseForbidden(int seat, CardKind kind) => false;
         public bool IsPhysicalUseForbidden(int seat, int cardId) => false;

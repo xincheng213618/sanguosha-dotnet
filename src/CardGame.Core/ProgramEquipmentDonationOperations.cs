@@ -1,6 +1,7 @@
 namespace CardGame.Core;
 
 public enum EquipmentDonationStage { PaidMovement, RecipientChoice, SelectingTargets, Damaging, RecoveryIssued, Complete }
+internal sealed record EquipmentDonationCardPayment(CardMovementRecord Departure, CardMovementRecord? Transfer);
 public sealed record ProgramEquipmentDonationReceipt(int InstructionIndex, CardConversionSource Source,
     string GameplayHash, string UsageId, int TurnNumber, int TurnOwnerSeat, int RecipientSeat,
     IReadOnlyList<int> PaidCardIds, int ActualDeliveredCount, long SequenceBefore, long SequenceAfter,
@@ -10,6 +11,8 @@ public sealed record ProgramEquipmentDonationReceipt(int InstructionIndex, CardC
     public IReadOnlyList<int> PaidCardIds { get => _paidCardIds; init => _paidCardIds = Array.AsReadOnly(value.ToArray()); }
     private readonly IReadOnlyList<int> _damageTargets = Array.AsReadOnly(DamageTargets.ToArray());
     public IReadOnlyList<int> DamageTargets { get => _damageTargets; init => _damageTargets = Array.AsReadOnly(value.ToArray()); }
+    internal IReadOnlyList<EquipmentDonationCardPayment> CardPayments { get; init; } = [];
+    internal IReadOnlyList<CardMovementBatchContext> MovementBatches { get; init; } = [];
 }
 public sealed record EquipmentDonationEntityPaidEvent(long ProgramFrameId, CardConversionSource Source,
     int RecipientSeat, int CardId, int PaidIndex, long MovementSequence, bool Delivered) : IGameEvent;
@@ -25,7 +28,12 @@ public enum ActualEndedTurnEquipmentStage { Offering, Moving, Complete }
 public sealed record ProgramActualEndedTurnEquipmentReceipt(int InstructionIndex, CardConversionSource Source,
     string GameplayHash, long ParentFrameId, int OccurrenceIndex, ActualEndedTurnEquipmentContext Qualification,
     ActualEndedTurnEquipmentStage Stage, bool EquipmentIssued = false, bool DrawIssued = false,
-    ActualEndedTurnEquipmentPayment? LastPayment = null);
+    ActualEndedTurnEquipmentPayment? LastPayment = null)
+{
+    internal ActualEndedTurnEquipmentPayment? EquipmentPayment { get; init; }
+    internal ActualEndedTurnEquipmentPayment? DrawPayment { get; init; }
+    internal EquipmentPlacementMovements? EquipmentMovements { get; init; }
+}
 public sealed record ActualEndedTurnEquipmentPayment(string Option, int? EquipmentCardId,
     long SequenceBefore, long SequenceAfter, int ActualDrawCount = 0,
     int? ReplacedEquipmentCardId = null, bool ReplacedGeneralWeapon = false);

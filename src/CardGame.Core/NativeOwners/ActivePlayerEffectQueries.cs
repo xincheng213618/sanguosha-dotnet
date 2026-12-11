@@ -16,7 +16,7 @@ internal readonly struct ActivePlayerEffectQueries(Func<RuntimeEntries.DeferredR
     public ActiveNextSlashReserveFact NextSlashReserveAt(int index)
     {
         var item = gameEngineNextSlashProgramsState.ReferenceToNamedNextSlashReserves[index];
-        return new(item.OwnerSeat, item.SkillId, item.TurnNumber, item.TurnSeat, item.Amount);
+        return new(item.OwnerSeat, item.SkillId, item.TurnNumber, item.TurnSeat, item.Amount, item.DamageSource is not null);
     }
 
     public CardConversionSource? NextCardTargetAdjustmentOwner(int seat) => gameEngineNextCardTargetAdjustmentsState.ReferenceToNextCardTargetAdjustmentOwners.GetValueOrDefault(seat);

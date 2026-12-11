@@ -1,0 +1,36 @@
+{
+  "skills": [
+    {
+      "id": "card:spring-autumn-shi-duanyang",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "store-non-use-slash",
+          "window": "discardPileReceived",
+          "subject": "owner",
+          "movementOccurrence": "perBatch",
+          "optional": true,
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "effects": [{ "op": "resolveMobileShiHuangZuStore", "target": "owner" }]
+        },
+        {
+          "id": "use-current-phase-end",
+          "window": "actualPhaseEnded",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveMobileShiHuangZuPhaseUse", "target": "owner" }]
+        },
+        {
+          "id": "damage-recast",
+          "window": "afterDamageApplied",
+          "subject": "damageSource",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "effects": [{ "op": "resolveMobileShiHuangZuRecast", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

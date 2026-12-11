@@ -97,6 +97,7 @@ internal sealed class SkillBindingShard
                     binding.Trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.DiscardHandToNamedTurnCount))
                     sharedUsageTriggerBindings.Add((binding.SkillId, binding.Trigger.Id));
             candidates.Add(window, Array.AsReadOnly(bindings
+                .Where(binding => !binding.Trigger.IssuedTurnTargetRecoveryOnly)
                 .OrderByDescending(binding => binding.Trigger.Priority)
                 .ThenBy(binding => binding.SkillId, StringComparer.Ordinal)
                 .ThenBy(binding => binding.SkillInstanceId, StringComparer.Ordinal)

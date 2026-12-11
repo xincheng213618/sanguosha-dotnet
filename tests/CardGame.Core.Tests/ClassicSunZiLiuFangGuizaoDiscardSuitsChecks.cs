@@ -10,6 +10,7 @@ internal static class ClassicSunZiLiuFangGuizaoDiscardSuitsChecks
     private const string Payer = "fixture:guizao-payer", Peer = "fixture:guizao-peer", Deck = "fixture:guizao-deck";
     private const string Hold = "fixture:guizao-hold", Watch = "fixture:guizao-recovery-watch";
     private const string BijingPayment = "skill-program.ol:bijing.bijing-punish";
+    private const string Youyi = "mobile-god:youyi", YouyiDeposit = "skill.mobile-shen-hua-tuo.youyi.deposit";
 
     internal static void GuizaoUsesActualDiscardSuitsAndRejectsEffectiveDuplicatesCold()
     {
@@ -25,6 +26,15 @@ internal static class ClassicSunZiLiuFangGuizaoDiscardSuitsChecks
             .FirstOrDefault(prompt => prompt is not null);
         IEnumerable<T> Facts<T>() => game.Events.Select(entry => entry.Payload).OfType<T>();
         bool ReachedEnd() => Facts<TurnEndedEvent>().Any(fact => fact.ActorSeat == 1);
+
+        void Restore(string message)
+        {
+            var saved = GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint()));
+            var cold = GameReplay.Restore(saved, content);
+            Require(cold.CardMovements.SequenceEqual(game.CardMovements) && Enumerable.Range(0, game.PlayerCount).All(seat =>
+                SnapshotJson.Serialize(cold.CreateSnapshot(seat)) == SnapshotJson.Serialize(game.CreateSnapshot(seat))), message);
+            game = cold;
+        }
 
         void Answer(Func<PromptChoice, bool> select)
         {
@@ -86,38 +96,52 @@ internal static class ClassicSunZiLiuFangGuizaoDiscardSuitsChecks
             Facts<SilverLionRemovedRecoveryEvent>().Single() is { PlayerSeat: 1, RecoveredAmount: 1 },
             "Bijing pays the original equipment and hand as actual self-discard in seat 1's discard phase before the Silver Lion recovery child returns.");
 
-        var saved = GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint()));
-        var cold = GameReplay.Restore(saved, content);
-        Require(cold.CardMovements.SequenceEqual(game.CardMovements) &&
-            SnapshotJson.Serialize(cold.CreateSnapshot(1)) == SnapshotJson.Serialize(game.CreateSnapshot(1)),
-            "Cold public-command replay preserves the paid mixed-zone batch and recovery choice.");
-        game = cold;
+        Restore("Cold public-command replay preserves the paid mixed-zone batch and recovery choice.");
         Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
-        Reach(() => Prompt()?.SkillPrompt?.SkillId == Guizao || ReachedEnd());
-        if (!expectsGuizao)
+
+        var usedYouyi = false;
+        var usedGuizao = false;
+        while (!ReachedEnd())
         {
-            Require(ReachedEnd() && Prompt()?.SkillPrompt?.SkillId != Guizao &&
-                !Facts<ProgramBindingStartedEvent>().Any(fact => fact.SkillId == Guizao),
-                "A heart Silver Lion and the Hongyan-modified spade Dodge have the same effective suit, so Guizao must stay unavailable.");
-            return;
+            Reach(() => Prompt()?.SkillPrompt?.SkillId is Guizao or Youyi || ReachedEnd());
+            if (ReachedEnd())
+                break;
+            if (Prompt() is { PlayerSeat: 1, SkillPrompt.SkillId: Youyi })
+            {
+                Require(!usedYouyi && game.State.Phase == TurnPhase.Discard,
+                    "Youyi is offered once in the payer's original discard phase after the typed mixed-zone payment.");
+                Restore("Cold public-command replay preserves the original phase and the pending Youyi offer.");
+                Answer(choice => ActionIs(choice, "activate"));
+                usedYouyi = true;
+                continue;
+            }
+
+            Require(!usedGuizao && expectsGuizao && Prompt() is { PlayerSeat: 1, SkillPrompt.SkillId: Guizao },
+                "Only a club Silver Lion and the Hongyan-modified spade Dodge give the original phase two distinct effective suits.");
+            Answer(choice => ActionIs(choice, "activate"));
+            Reach(() => Prompt()?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("option-id") == "draw") == true);
+            Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "draw");
+            usedGuizao = true;
         }
 
-        Require(Prompt() is { PlayerSeat: 1, SkillPrompt.SkillId: Guizao },
-            "A club Silver Lion and the Hongyan-modified spade Dodge give the original phase two distinct effective suits and must offer Guizao.");
-        Answer(choice => ActionIs(choice, "activate"));
-        Reach(() => Prompt()?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("option-id") == "draw") == true);
-        Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "draw");
-        Reach(ReachedEnd);
-        Require(game.CardMovements.Count(move => move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(1) &&
-            move.Reason.Value == "skill-program.classic:guizao.Draw") == 1,
-            "The accepted Guizao choice draws one real card and returns to the next phase.");
+        var deposits = game.CardMovements.Where(move => move.Reason.Value == YouyiDeposit).ToArray();
+        Require(usedYouyi && deposits.Select(move => move.CardId).SequenceEqual(moves.Select(move => move.CardId)) &&
+            deposits.All(move => move.From == CardLocation.DiscardPile && move.To == CardLocation.Benevolence && move.Sequence > moves[^1].Sequence) &&
+            game.CreateCardZoneDiagnostics().Where(card => card.Location == CardLocation.Benevolence)
+                .Select(card => card.CardId).ToHashSet().SetEquals(moves.Select(move => move.CardId)),
+            "Youyi deposits both original typed Bijing discards into shared Ren in physical order and leaves the earlier Dodge response out.");
+        Require(usedGuizao == expectsGuizao &&
+            Facts<ProgramBindingStartedEvent>().Count(fact => fact.SkillId == Guizao) == (expectsGuizao ? 1 : 0) &&
+            game.CardMovements.Count(move => move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(1) &&
+                move.Reason.Value == "skill-program.classic:guizao.Draw") == (expectsGuizao ? 1 : 0),
+            "Distinct effective discard suits produce one real Guizao draw; duplicate effective suits finish the turn without an offer.");
     }
 
     private static bool ActionIs(PromptChoice choice, string action) => choice.Parameters.GetValueOrDefault("program-action") == action;
 
     private static GameEngine Start(ContentRegistry content, Suit armorSuit)
     {
-        var payer = new ShanheCombatantDefinition(Payer, Hp: 7, ExtraSkillIds: [Hold, Watch, "classic:hongyan"])
+        var payer = new ShanheCombatantDefinition(Payer, Hp: 7, ExtraSkillIds: [Hold, Watch, "classic:hongyan", Youyi])
         {
             StartingHand = [new(CardKind.SilverLion, armorSuit, 1), new(CardKind.Slash, Suit.Spade, 7),
                 new(CardKind.Dodge, Suit.Spade, 6), new(CardKind.Dodge, Suit.Club, 7)]
@@ -141,7 +165,7 @@ internal static class ClassicSunZiLiuFangGuizaoDiscardSuitsChecks
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, "classic:sun-zi-liu-fang", "classic:xiao-qiao",
-                LvKai, "boundary:ling-tong-mobile");
+                LvKai, "boundary:ling-tong-mobile", "mobile:shen-hua-tuo");
             builder.AddCard(StandardContentRegistry.CreateWithClassicGenerals().GetCard("classic:silver-lion"));
             var rules = $$"""
                 {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[

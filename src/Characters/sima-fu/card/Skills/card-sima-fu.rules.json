@@ -1,0 +1,59 @@
+{
+  "skills": [
+    {
+      "id": "card:panxiang",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "adjust-incoming-damage",
+          "window": "beforeDamageApplied",
+          "subject": "any",
+          "optional": true,
+          "effects": [
+            {
+              "op": "chooseOption",
+              "target": "owner",
+              "resultBind": "direction",
+              "rememberFor": { "kind": "eventTarget" },
+              "options": [{ "id": "reduce" }, { "id": "add" }]
+            },
+            {
+              "op": "adjustCurrentDamage",
+              "target": "owner",
+              "amount": -1,
+              "condition": { "kind": "choiceIs", "sourceBind": "direction", "optionId": "reduce" }
+            },
+            {
+              "op": "adjustCurrentDamage",
+              "target": "owner",
+              "amount": 1,
+              "condition": { "kind": "choiceIs", "sourceBind": "direction", "optionId": "add" }
+            },
+            {
+              "op": "draw",
+              "target": "owner",
+              "targetRef": { "kind": "eventSource" },
+              "amount": 2,
+              "awaitMovementTriggers": true,
+              "condition": {
+                "kind": "all",
+                "children": [
+                  { "kind": "choiceIs", "sourceBind": "direction", "optionId": "reduce" },
+                  { "kind": "eventSourceExists" }
+                ]
+              }
+            },
+            {
+              "op": "draw",
+              "target": "owner",
+              "targetRef": { "kind": "eventTarget" },
+              "amount": 3,
+              "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "direction", "optionId": "add" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

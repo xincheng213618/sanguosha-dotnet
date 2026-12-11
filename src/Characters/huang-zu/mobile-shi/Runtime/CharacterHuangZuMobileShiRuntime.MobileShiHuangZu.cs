@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterHuangZuMobileShiRuntime
 {
-    internal const string ShiHzChizhang = "mobile:shi-chizhang", ShiHzDuanyang = "mobile:shi-duanyang";
+    internal const string ShiHzChizhang = "mobile:shi-chizhang";
     internal static CardConversionSource ShiHzSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal bool HasShiHz => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiHuangZuStore);
 
@@ -42,17 +42,22 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
     }
 
     internal ShiHzStoredEvent? ShiHzGrant(long id) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzStoredEvent>().SingleOrDefault(e => e.GrantId == id);
-    internal bool ShiHzStoredAvailable(ShiHzStoredEvent g) => _coreMatchParticipantsPlayersAccess._players[g.Source.OwnerSeat].IsAlive && g.GameplayHash == _contentRegistryOperations._contentRegistry.GetSkill(ShiHzDuanyang).Program!.GameplayHash && _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles.GetValueOrDefault((g.Pile.OwnerSeat, g.Pile.SkillId, g.Pile.SkillInstanceId)) == g.Pile && _cardZonesOperations._cardZones.GetLocation(g.CardId) == g.Pile.Location && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzGrantConsumedEvent>().Any(e => e.GrantId == g.GrantId);
+    internal bool ShiHzStoredAvailable(ShiHzStoredEvent g) => _coreMatchParticipantsPlayersAccess._players[g.Source.OwnerSeat].IsAlive && ShiHuangZuComposition.IsDuanyang(g.Source.SkillId) && g.GameplayHash == _contentRegistryOperations._contentRegistry.GetSkill(g.Source.SkillId).Program!.GameplayHash && _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles.GetValueOrDefault((g.Pile.OwnerSeat, g.Pile.SkillId, g.Pile.SkillInstanceId)) == g.Pile && _cardZonesOperations._cardZones.GetLocation(g.CardId) == g.Pile.Location && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzGrantConsumedEvent>().Any(e => e.GrantId == g.GrantId);
     internal bool IsIssuedShiHzPile(PublicPersistentPileSource source) => HasShiHz && _coreMatchParticipantsPlayersAccess._players[source.OwnerSeat].IsAlive && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzStoredEvent>().Any(g => g.Pile == source && g.Phase.TurnNumber == _coreActualTurnProgressTurnNumberAccess._turnNumber && (!_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzGrantConsumedEvent>().Any(e => e.GrantId == g.GrantId) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.ShiHuangZu?.GrantId == g.GrantId)));
     internal IReadOnlyList<ActualPhaseEndItem> CollectShiHzPhaseEndCandidates(ActualDiscardRecoveryPhaseKey phase)
     {
         if (!HasShiHz)
             return[];
-        var trigger = _contentRegistryOperations._contentRegistry.GetSkill(ShiHzDuanyang).Program!.Triggers.Single(t => t.Id == "use-current-phase-end");
-        return Array.AsReadOnly(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzStoredEvent>().Where(g => g.Phase == phase && ShiHzStoredAvailable(g)).OrderBy(g => g.GrantId).Select((g, i) => new ActualPhaseEndItem(new(g.Source.OwnerSeat, ShiHzDuanyang, trigger.Id, g.Source.SkillInstanceId, g.GameplayHash, trigger.Priority, i), g.GrantId)).ToArray());
+        return Array.AsReadOnly(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzStoredEvent>()
+            .Where(g => g.Phase == phase && ShiHzStoredAvailable(g)).OrderBy(g => g.GrantId).Select((g, index) =>
+            {
+                var trigger = _contentRegistryOperations._contentRegistry.GetSkill(g.Source.SkillId).Program!.Triggers.Single(t => t.Id == "use-current-phase-end");
+                return new ActualPhaseEndItem(new(g.Source.OwnerSeat, g.Source.SkillId, trigger.Id,
+                    g.Source.SkillInstanceId, g.GameplayHash, trigger.Priority, index), g.GrantId);
+            }).ToArray());
     }
 
-    internal bool ShiHzIssued(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => c.SkillId == ShiHzDuanyang && c.BindingId == "use-current-phase-end" && context.ActualPhaseEnd is { } due && _coreActualPhaseEndsOperations.IsExactActualPhaseEndCandidate(c, context) && ShiHzGrant(due.EntitlementId)is { } g && g.Source.OwnerSeat == c.OwnerSeat && g.Source.SkillInstanceId == c.SkillInstanceId && g.GameplayHash == c.GameplayHash && g.Phase == due.Phase && (ShiHzStoredAvailable(g) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.WindowContext?.ParentFrameId == context.ParentFrameId && f.OwnerSeat == c.OwnerSeat && f.SkillId == c.SkillId && f.SkillInstanceId == c.SkillInstanceId && f.GameplayHash == c.GameplayHash && f.ShiHuangZu is { } r && r.GrantId == g.GrantId && r.Source == g.Source && r.CardId == g.CardId && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzGrantConsumedEvent>().Count(e => e.GrantId == g.GrantId && e.FrameId == f.Id) == 1));
+    internal bool ShiHzIssued(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => ShiHuangZuComposition.IsDuanyang(c.SkillId) && c.BindingId == "use-current-phase-end" && context.ActualPhaseEnd is { } due && _coreActualPhaseEndsOperations.IsExactActualPhaseEndCandidate(c, context) && ShiHzGrant(due.EntitlementId)is { } g && g.Source.OwnerSeat == c.OwnerSeat && g.Source.SkillId == c.SkillId && g.Source.SkillInstanceId == c.SkillInstanceId && g.GameplayHash == c.GameplayHash && g.Phase == due.Phase && (ShiHzStoredAvailable(g) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.WindowContext?.ParentFrameId == context.ParentFrameId && f.OwnerSeat == c.OwnerSeat && f.SkillId == c.SkillId && f.SkillInstanceId == c.SkillInstanceId && f.GameplayHash == c.GameplayHash && f.ShiHuangZu is { } r && r.GrantId == g.GrantId && r.Source == g.Source && r.CardId == g.CardId && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzGrantConsumedEvent>().Count(e => e.GrantId == g.GrantId && e.FrameId == f.Id) == 1));
     [ProgramPipelineHook(ProgramPipelinePhase.IssuedTriggerCandidate, 47900)]
     internal bool IsIssuedShiHz(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => ShiHzIssued(c, context);
     internal CardUseFrame? ShiHzDamageUse(ProgramSkillWindowContext context, int owner)
@@ -67,13 +72,13 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
     {
         if (c.SkillId == ShiHzChizhang)
             return ShiHzHandDamage(context, c.OwnerSeat)is not null;
-        if (c.SkillId != ShiHzDuanyang)
+        if (!ShiHuangZuComposition.IsDuanyang(c.SkillId))
             return true;
         return t.Id switch
         {
             "store-non-use-slash" => _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is not null && ShiHzNonUseHandSlashes(context, c.OwnerSeat).Length > 0,
             "use-current-phase-end" => ShiHzIssued(c, context),
-            "damage-recast" => ShiHzDamageUse(context, c.OwnerSeat)is not null,
+            "damage-recast" => ShiHzDamageUse(context, c.OwnerSeat)?.ShiHuangZuUse?.Source.SkillId == c.SkillId,
             _ => false
         };
     }
@@ -99,22 +104,7 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
         var stage = op == SkillProgramEffectOp.ResolveMobileShiHuangZuStore ? ShiHzStage.StoreChildren : op == SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse ? ShiHzStage.UseChoice : ShiHzStage.RecastChoice;
         var r = new ShiHzReceipt(ShiHzSource(f), f.GameplayHash, _coreActualTurnProgressTurnNumberAccess._turnNumber, context.ParentFrameId, stage);
         if (stage == ShiHzStage.StoreChildren)
-        {
-            var candidates = ShiHzNonUseHandSlashes(context, f.OwnerSeat);
-            if (candidates.Length == 0)
-                return SkillProgramStepOutcome.Continue;
-            var phase = _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase() ?? throw new InvalidOperationException("Duanyang lost its actual phase identity.");
-            var before = _randomOperations._random.State;
-            var index = _randomOperations._random.Next(candidates.Length);
-            var chosen = candidates[index];
-            var pile = _corePublicPileSourcesOperations.EnsurePublicPileSource(f, 0);
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiHuangZu = r with { GrantId = f.Id, CardId = chosen.CardId, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiHzStoredEvent(f.Id, r.Source, r.GameplayHash, phase, context.MovementBatch!.Id, chosen.CardId, chosen.Sequence, pile, before, _randomOperations._random.State, candidates.Length, index));
-            _corePhysicalMovementFacadesOperations.MoveCard(_coreAdvancedLifecycleOperations.GetAdvancedCard(chosen.CardId), CardLocation.DiscardPile, pile.Location, new("skill-program.mobile-shi-huang-zu.store"));
-            SealShiHz(f.Id);
-            ContinueShiHz(f.Id);
-            return SkillProgramStepOutcome.AwaitChild;
-        }
+            return BeginShiHzStore(f, r);
 
         if (stage == ShiHzStage.UseChoice)
         {
@@ -135,7 +125,8 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
         }
         else
         {
-            var use = ShiHzDamageUse(context, f.OwnerSeat) ?? throw new InvalidOperationException("Duanyang recast needs damage from its exact original stored Slash.");
+            if (ShiHzDamageUse(context, f.OwnerSeat) is not { ShiHuangZuUse: { } origin } use || origin.Source.SkillId != f.SkillId)
+                throw new InvalidOperationException("Duanyang recast needs damage from its exact original stored Slash.");
             r = r with
             {
                 Target = context.TargetSeat!.Value,
@@ -167,6 +158,13 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
     {
         var r = f.ShiHuangZu!;
         PromptChoice C(string branch, string label, IReadOnlyList<int>? cards = null, IReadOnlyList<int>? targets = null, Dictionary<string, string>? extra = null) => new(new($"shi-huang-zu.{(f.Id)}.{(r.Stage)}.{(branch)}.{(extra?.GetValueOrDefault("source-zone") ?? "none")}.{(extra?.GetValueOrDefault("slot-index") ?? string.Join("-", cards ?? []))}.{(string.Join("-", targets ?? []))}"), label, cards ?? [], targets ?? [], new Dictionary<string, string>(extra ?? []) { ["program-action"] = "shi-huang-zu", ["branch"] = branch, ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture) });
+        if (r.Stage == ShiHzStage.StoreChoice)
+            return Array.AsReadOnly(ShiHzLiveStoreChoices(f).Select(move =>
+            {
+                var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(move.CardId);
+                var choice = C("store", $"储存【{card.DisplayName}】（{CoreNativeCardClassificationsRuntime.GetSuitDisplayName(card.Suit)} {card.RankText}）", [card.Id]);
+                return choice with { Id = new($"{choice.Id.Value}.{move.Sequence}") };
+            }).ToArray());
         if (r.Stage == ShiHzStage.UseChoice)
             return Array.AsReadOnly(ShiHzTargets(f).Select(seat => C("use", "使用武将牌上的【" + _coreAdvancedLifecycleOperations.GetAdvancedCard(r.CardId).DisplayName + "】对 " + _coreMatchParticipantsPlayersAccess._players[seat].Name, [r.CardId], [seat])).ToArray());
         if (r.Stage != ShiHzStage.RecastChoice)
@@ -212,7 +210,13 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
 
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, r.Stage == ShiHzStage.UseChoice ? "断鞅：选择目标，使用储存的原实体【杀】（不计次数）。" : "断鞅：选择受伤角色区域内至多两张牌，完成后同时重铸，再摸四张牌。", choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
+        var prompt = r.Stage switch
+        {
+            ShiHzStage.StoreChoice => "断鞅：选择本次进入弃牌堆的一张【杀】储存。",
+            ShiHzStage.UseChoice => "断鞅：选择目标，使用储存的原实体【杀】（不计次数）。",
+            _ => "断鞅：选择受伤角色区域内至多两张牌，完成后同时重铸，再摸四张牌。"
+        };
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, prompt, choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             Choices = choices,
@@ -230,6 +234,11 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
             throw new InvalidOperationException("Duanyang lost its original native target or opaque owned card slot.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         var branch = choice.Parameters["branch"];
+        if (r.Stage == ShiHzStage.StoreChoice)
+        {
+            AnswerShiHzStoreChoice(f, choice);
+            return;
+        }
         if (r.Stage == ShiHzStage.UseChoice)
         {
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiHuangZu = r with { Stage = ShiHzStage.IssuingUse, Target = choice.Targets.Single() } });
@@ -276,7 +285,7 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ShiHuangZu: { } r } f || f.Id != id || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not null)
             return;
-        if (r.Stage is ShiHzStage.UseChoice or ShiHzStage.RecastChoice)
+        if (r.Stage is ShiHzStage.StoreChoice or ShiHzStage.UseChoice or ShiHzStage.RecastChoice)
         {
             PublishShiHz(f);
             return;
@@ -387,14 +396,19 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
 
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 47900)]
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 47900)]
-    internal bool PaidShiHzContinues(ProgramSkillFrame f) => f.ShiHuangZu is { Stage: not (ShiHzStage.Finished or ShiHzStage.RecastChoice) };
+    internal bool PaidShiHzContinues(ProgramSkillFrame f) => f.ShiHuangZu is { Stage: not (ShiHzStage.Finished or ShiHzStage.StoreChoice or ShiHzStage.RecastChoice) };
     internal bool ShiHzMovementProof(ProgramSkillFrame f, SkillProgramEffect? effect, ProgramMovementContinuation movement) => f.ShiHuangZu is { Stage: ShiHzStage.StoreChildren or ShiHzStage.RecastCostChildren or ShiHzStage.RecastDrawChildren or ShiHzStage.RewardChildren or ShiHzStage.ReturnedUse or ShiHzStage.CleanupChildren } && movement.BeforeCount == 0 && movement.CoverageResultBind is null && effect?.Op is SkillProgramEffectOp.ResolveMobileShiHuangZuStore or SkillProgramEffectOp.ResolveMobileShiHuangZuRecast or SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse;
-    [ProgramAiChoice(SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse, SkillProgramEffectOp.ResolveMobileShiHuangZuRecast)]
-    internal PromptChoice ShiHzAi(PendingDecision p, ProgramSkillFrame f) => f.ShiHuangZu!.Stage == ShiHzStage.UseChoice ? p.Choices.OrderBy(c => CoreGameEngineProgramOwnedCardDistributionsRuntime.AreProgramDistributionAllies(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], _coreMatchParticipantsPlayersAccess._players[c.Targets.Single()])).First() : p.Choices.FirstOrDefault(c => c.Parameters["branch"] == "card") ?? p.Choices.Last();
+    [ProgramAiChoice(SkillProgramEffectOp.ResolveMobileShiHuangZuStore, SkillProgramEffectOp.ResolveMobileShiHuangZuPhaseUse, SkillProgramEffectOp.ResolveMobileShiHuangZuRecast)]
+    internal PromptChoice ShiHzAi(PendingDecision p, ProgramSkillFrame f) => f.ShiHuangZu!.Stage switch
+    {
+        ShiHzStage.StoreChoice => p.Choices.First(),
+        ShiHzStage.UseChoice => p.Choices.OrderBy(c => CoreGameEngineProgramOwnedCardDistributionsRuntime.AreProgramDistributionAllies(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], _coreMatchParticipantsPlayersAccess._players[c.Targets.Single()])).First(),
+        _ => p.Choices.FirstOrDefault(c => c.Parameters["branch"] == "card") ?? p.Choices.Last()
+    };
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiHuangZuPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId != ShiHzDuanyang)
+        if (!ShiHuangZuComposition.IsDuanyang(skillId))
             return[];
         return Array.AsReadOnly(_coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId).SelectMany(i => new[] { new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "store-non-use-slash", ProgramPublicRuleStateKind.ActivationLimit, 1, _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, skillId, "store-non-use-slash@" + i.SkillInstanceId, SkillUsageScope.Turn), SkillUsageScope.Turn), new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "stored-current-phase", ProgramPublicRuleStateKind.GameActivationProgress, _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiHzStoredEvent>().Count(g => g.Source.OwnerSeat == owner.Seat && g.Source.SkillInstanceId == i.SkillInstanceId && ShiHzStoredAvailable(g))) }).ToArray());
     }

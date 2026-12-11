@@ -38,5 +38,5 @@ internal interface IProgramPhaseBoundaryProtocols : IProgramRuntimeOperations
     void ConsumeSkippedFixedDistanceDebt(TurnEndingBoundaryFrame frame);
     void CompleteGame();
     void PublishState();
-    void FinalizeEndTurn(CharacterState owner);
+    void FinalizeEndTurn(CharacterState owner, IReadOnlyList<ProgramAdditionalEndingPhase>? additionalPhases = null);
 }

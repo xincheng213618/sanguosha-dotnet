@@ -6,6 +6,16 @@ internal readonly struct ProgramTriggerQueries(Func<RuntimeEntries.DeferredRunti
     public bool IsDamageSourceLess(DamageTriggerWindowFrame frame) => getCoreNativeDamageHandlesRuntime().Value.GetDamageTriggerAttack(frame).IsSourceLess;
     public bool IsDamageDelayedJudgment(DamageTriggerWindowFrame frame) => getCoreNativeDamageHandlesRuntime().Value.GetDamageTriggerAttack(frame).IsDelayedJudgmentDamage;
     public CardKind? EffectiveDamageCardKind(DamageTriggerWindowFrame frame) => getCoreNativeDamageHandlesRuntime().Value.GetDamageTriggerAttack(frame).EffectiveCardKind;
+    public CardKind? SinglePhysicalDamageUseCardKind(DamageTriggerWindowFrame frame)
+    {
+        var attack = getCoreNativeDamageHandlesRuntime().Value.GetDamageTriggerAttack(frame);
+        if (attack.IsSourceLess || !attack.DamageWasApplied || attack.PhysicalCards is not [var card] ||
+            getFrameStore().OfType<CardUseFrame>().SingleOrDefault(use => use.Id == attack.ResolutionId)?.Action is not
+                { Type: CardActionType.Use, PhysicalCards: [var material] } action ||
+            action.ActorSeat != attack.SourceSeat || action.EffectiveKind != attack.EffectiveCardKind || material.CardId != card.Id)
+            return null;
+        return material.CardKind;
+    }
     public IReadOnlyList<Card> PhysicalDamageCards(DamageTriggerWindowFrame frame) => getCoreNativeDamageHandlesRuntime().Value.GetDamageTriggerAttack(frame).PhysicalCards;
     public SkillProgram Program(string skillId) => getContentRegistry().GetSkill(skillId).Program!;
     public SkillProgram? FindProgram(string skillId) => getContentRegistry().Skills.GetValueOrDefault(skillId)?.Program;

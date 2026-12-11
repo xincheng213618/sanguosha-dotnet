@@ -3,14 +3,19 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterCaoZhenMobileShiRuntime
 {
-    internal const string ShiCaoZSifeng = "mobile:shi-sifeng";
     internal const string ShiCaoZTopReason = "skill.mobile-shi-cao-zhen.top", ShiCaoZPlaceReason = "skill.mobile-shi-cao-zhen.place", ShiCaoZRemoveReason = "skill.mobile-shi-cao-zhen.remove", ShiCaoZDiscardReason = "skill.mobile-shi-cao-zhen.discard", ShiCaoZObtainReason = "skill.mobile-shi-cao-zhen.obtain", ShiCaoZDeathReason = "skill.mobile-shi-cao-zhen.holder-death";
     internal bool HasShiCaoZ => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengPlace);
 
     internal static CardConversionSource ShiCaoZSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
-    internal bool ValidShiCaoZMaterial(ShiCaoZMaterial m) => m.Source.SkillId == ShiCaoZSifeng && m.Source.BindingId == "place-forecast" && _coreTableSeatQueriesOperations.IsValidPlayerSeat(m.Source.OwnerSeat) && _coreTableSeatQueriesOperations.IsValidPlayerSeat(m.Holder) && m.Holder != m.Source.OwnerSeat && m.Index is >= 0 and < 3 && m.Location == new CardLocation(CardZoneKind.PrivatePersistentPile, m.Holder, $"shi-cao-zhen:{(m.PlacementId)}") && _contentRegistryOperations._contentRegistry.GetSkill(ShiCaoZSifeng).Program?.GameplayHash == m.Hash && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZStartedEvent>().Count(e => e.FrameId == m.SetupId && e.Source == m.Source && e.Hash == m.Hash && e.Operation == SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengPlace) == 1 && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(move => move.Sequence == m.Sequence && move.CardId == m.CardId && move.CardKind == m.Kind && move.From == CardLocation.Processing && move.To == m.Location && move.Reason.Value == ShiCaoZPlaceReason);
+    internal bool ValidShiCaoZMaterial(ShiCaoZMaterial m) => ShiCaoZComposition.IsSifeng(m.Source.SkillId) && m.Source.BindingId == "place-forecast" && _coreTableSeatQueriesOperations.IsValidPlayerSeat(m.Source.OwnerSeat) && _coreTableSeatQueriesOperations.IsValidPlayerSeat(m.Holder) && m.Holder != m.Source.OwnerSeat && m.Index is >= 0 and < 3 && m.Location == new CardLocation(CardZoneKind.PrivatePersistentPile, m.Holder, $"shi-cao-zhen:{(m.PlacementId)}") && _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(m.Source.SkillId)?.Program?.GameplayHash == m.Hash && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZStartedEvent>().Count(e => e.FrameId == m.SetupId && e.Source == m.Source && e.Hash == m.Hash && e.Operation == SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengPlace) == 1 && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(move => move.Sequence == m.Sequence && move.CardId == m.CardId && move.CardKind == m.Kind && move.From == CardLocation.Processing && move.To == m.Location && move.Reason.Value == ShiCaoZPlaceReason);
     internal ShiCaoZMaterial[] LiveShiCaoZMaterials() => !HasShiCaoZ ? [] : _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZPlacedEvent>().Select(e => e.Material).Where(m => ValidShiCaoZMaterial(m) && _cardZonesOperations._cardZones.GetLocation(m.CardId) == m.Location && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZRemovedEvent>().Any(e => e.PlacementId == m.PlacementId)).OrderBy(m => m.PlacementId).ToArray();
     internal bool ShiCaoZSameSource(ShiCaoZMaterial m, int owner, string instance, string hash) => m.Source.OwnerSeat == owner && m.Source.SkillInstanceId == instance && m.Hash == hash;
+    private bool ShiCaoZSameSource(ShiCaoZMaterial material, ProgramTriggerCandidate candidate) =>
+        material.Source.SkillId == candidate.SkillId && ShiCaoZSameSource(material, candidate.OwnerSeat, candidate.SkillInstanceId, candidate.GameplayHash);
+    private static bool ShiCaoZSameIssuer(CardConversionSource source, CardConversionSource other) =>
+        source.OwnerSeat == other.OwnerSeat && source.SkillId == other.SkillId && source.SkillInstanceId == other.SkillInstanceId;
+    private static bool ShiCaoZSameIssuer(CardConversionSource source, ProgramTriggerCandidate candidate) =>
+        source.OwnerSeat == candidate.OwnerSeat && source.SkillId == candidate.SkillId && source.SkillInstanceId == candidate.SkillInstanceId;
     internal bool TryShiCaoZCompletedUse(ProgramSkillWindowContext context, out CardActionContext action, out long origin)
     {
         action = null !;
@@ -29,22 +34,35 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
         return true;
     }
 
-    internal bool IsIssuedShiCaoZUseCandidate(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => HasShiCaoZ && c.SkillId == ShiCaoZSifeng && c.BindingId == "issued-use" && context.OwnerSeat == c.OwnerSeat && _contentRegistryOperations._contentRegistry.GetSkill(c.SkillId).Program?.GameplayHash == c.GameplayHash && TryShiCaoZCompletedUse(context, out var action, out _) && (LiveShiCaoZMaterials().FirstOrDefault(m => m.Holder == action.ActorSeat && m.Source.OwnerSeat == c.OwnerSeat)is { } head && ShiCaoZSameSource(head, c.OwnerSeat, c.SkillInstanceId, c.GameplayHash) && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZUseIssuedEvent>().Any(e => e.Source.OwnerSeat == c.OwnerSeat && e.Source.SkillInstanceId == c.SkillInstanceId && e.ActionId == action.ActionId) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.ShiCaoZhen is { Operation: SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse } r && r.ParentId == context.ParentFrameId && r.Source.OwnerSeat == c.OwnerSeat && r.Source.SkillInstanceId == c.SkillInstanceId && r.ActionId == action.ActionId && f.WindowContext == context));
+    internal bool IsIssuedShiCaoZUseCandidate(ProgramTriggerCandidate c, ProgramSkillWindowContext context)
+    {
+        if (!HasShiCaoZ || !ShiCaoZComposition.IsSifeng(c.SkillId) || c.BindingId != "issued-use" || context.OwnerSeat != c.OwnerSeat ||
+            _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(c.SkillId)?.Program?.GameplayHash != c.GameplayHash ||
+            !TryShiCaoZCompletedUse(context, out var action, out _))
+            return false;
+
+        var head = LiveShiCaoZMaterials().FirstOrDefault(m =>
+            m.Holder == action.ActorSeat && m.Source.OwnerSeat == c.OwnerSeat && m.Source.SkillId == c.SkillId);
+        return head is not null && ShiCaoZSameSource(head, c) &&
+            !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZUseIssuedEvent>().Any(e =>
+                ShiCaoZSameIssuer(e.Source, c) && e.ActionId == action.ActionId) ||
+            _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f =>
+                f.ShiCaoZhen is { Operation: SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse } r &&
+                r.ParentId == context.ParentFrameId && ShiCaoZSameIssuer(r.Source, c) && r.ActionId == action.ActionId && f.WindowContext == context);
+    }
     [ProgramPipelineHook(ProgramPipelinePhase.CollectIssuedCardTrigger, 49900)]
     internal void CollectShiCaoZIssuedUses(CardActionContext action, SkillProgramTriggerWindow window, List<ProgramCardTriggerCandidate> result)
     {
         if (!HasShiCaoZ || window != SkillProgramTriggerWindow.CardUseCompleted || action.ActorSeat != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._currentSeat || action.ActorSeat != _coreActualTurnProgressCurrentSeatTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat)
             return;
-        var trigger = _contentRegistryOperations._contentRegistry.GetSkill(ShiCaoZSifeng).Program!.Triggers.Single(t => t.Id == "issued-use");
         // Candidate collection precedes construction of the native window. Bind
-        // one original head per issuer now; validate its actual window on entry.
-        result.RemoveAll(c => c.SkillId == ShiCaoZSifeng && c.TriggerId == trigger.Id);
-        foreach (var material in LiveShiCaoZMaterials().Where(m => m.Holder == action.ActorSeat).DistinctBy(m => m.Source.OwnerSeat))
+        // one original head per issuer and edition; validate the window on entry.
+        result.RemoveAll(c => ShiCaoZComposition.IsSifeng(c.SkillId) && c.TriggerId == "issued-use");
+        foreach (var material in LiveShiCaoZMaterials().Where(m => m.Holder == action.ActorSeat).DistinctBy(m => (m.Source.OwnerSeat, m.Source.SkillId)))
         {
-            if (result.Any(c => c.OwnerSeat == material.Source.OwnerSeat && c.SkillId == ShiCaoZSifeng && c.TriggerId == trigger.Id && c.SkillInstanceId == material.Source.SkillInstanceId))
-                continue;
+            var trigger = _contentRegistryOperations._contentRegistry.GetSkill(material.Source.SkillId).Program!.Triggers.Single(t => t.Id == "issued-use");
             var context = _coreCardActionsOperations.CreateCardActionProgramContext(action, window, 0, material.Source.OwnerSeat, material.Source.OwnerSeat, _coreProgramLifecycleOperations.CaptureProgramTriggerFacts2(_coreMatchParticipantsPlayersAccess._players[material.Source.OwnerSeat], action));
-            result.Add(new(material.Source.OwnerSeat, material.Source.OwnerSeat, ShiCaoZSifeng, trigger.Id, material.Hash, material.Source.SkillInstanceId, trigger.Priority, context));
+            result.Add(new(material.Source.OwnerSeat, material.Source.OwnerSeat, material.Source.SkillId, trigger.Id, material.Hash, material.Source.SkillInstanceId, trigger.Priority, context));
         }
     }
 
@@ -54,13 +72,17 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
     {
         if (!HasShiCaoZ)
             return ordinary;
-        var items = parent.AfterTurnEnded is null ? ordinary.Where(i => i.Candidate is not { SkillId: ShiCaoZSifeng, BindingId: "issued-end" }).ToList() : ordinary.ToList();
-        var trigger = _contentRegistryOperations._contentRegistry.GetSkill(ShiCaoZSifeng).Program!.Triggers.Single(t => t.Id == "issued-end");
-        foreach (var material in LiveShiCaoZMaterials().Where(m => m.Holder == parent.OwnerSeat).DistinctBy(m => m.Source.OwnerSeat))
+        var items = parent.AfterTurnEnded is null
+            ? ordinary.Where(i => i.Candidate is not { BindingId: "issued-end" } candidate || !ShiCaoZComposition.IsSifeng(candidate.SkillId)).ToList()
+            : ordinary.ToList();
+        foreach (var material in LiveShiCaoZMaterials().Where(m => m.Holder == parent.OwnerSeat).DistinctBy(m => (m.Source.OwnerSeat, m.Source.SkillId)))
         {
-            if (items.Any(i => i.Candidate is { SkillId: ShiCaoZSifeng, BindingId: "issued-end" } c && c.OwnerSeat == material.Source.OwnerSeat && c.SkillInstanceId == material.Source.SkillInstanceId) || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZEndIssuedEvent>().Any(e => e.Turn == parent.TurnNumber && e.Holder == parent.OwnerSeat && e.Source.OwnerSeat == material.Source.OwnerSeat && e.Source.SkillInstanceId == material.Source.SkillInstanceId))
+            if (items.Any(i => i.Candidate is { BindingId: "issued-end" } c && ShiCaoZSameIssuer(material.Source, c)) ||
+                _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiCaoZEndIssuedEvent>().Any(e =>
+                    e.Turn == parent.TurnNumber && e.Holder == parent.OwnerSeat && ShiCaoZSameIssuer(material.Source, e.Source)))
                 continue;
-            var candidate = new ProgramTriggerCandidate(material.Source.OwnerSeat, ShiCaoZSifeng, trigger.Id, material.Source.SkillInstanceId, material.Hash, trigger.Priority, items.Count);
+            var trigger = _contentRegistryOperations._contentRegistry.GetSkill(material.Source.SkillId).Program!.Triggers.Single(t => t.Id == "issued-end");
+            var candidate = new ProgramTriggerCandidate(material.Source.OwnerSeat, material.Source.SkillId, trigger.Id, material.Source.SkillInstanceId, material.Hash, trigger.Priority, items.Count);
             items.Add(new(TurnEndingBoundaryItemKind.Program, trigger.Priority, $"shi-cao-zhen:{(parent.TurnNumber)}:{(parent.OwnerSeat)}:{(material.Source.OwnerSeat)}:{(material.Source.SkillInstanceId)}", candidate, _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat])));
         }
 
@@ -70,15 +92,15 @@ internal sealed partial class CharacterCaoZhenMobileShiRuntime
     [ProgramIssuedTrigger(360)]
     internal bool IsIssuedShiCaoZEndCandidate(ProgramTriggerCandidate c, ProgramSkillWindowContext context)
     {
-        if (!HasShiCaoZ || c.SkillId != ShiCaoZSifeng || c.BindingId != "issued-end" || context.Window != SkillProgramTriggerWindow.AfterTurnEnded || _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == context.ParentFrameId)is not DeferredTurnEndFrame parent || !_coreAfterTurnEndedProgramsOperations.IsActualAfterTurnEndedParent(parent) || _coreAfterTurnEndedProgramsOperations.AfterTurnEndedCandidate(parent) != c || context.OwnerSeat != c.OwnerSeat || context.SourceSeat != parent.OwnerSeat || context.TargetSeat != parent.OwnerSeat || context.OccurrenceIndex != c.OccurrenceIndex || context.Facts != parent.AfterTurnEnded!.Items[parent.AfterTurnEnded.ItemIndex].Facts || _contentRegistryOperations._contentRegistry.GetSkill(c.SkillId).Program?.GameplayHash != c.GameplayHash)
+        if (!HasShiCaoZ || !ShiCaoZComposition.IsSifeng(c.SkillId) || c.BindingId != "issued-end" || context.Window != SkillProgramTriggerWindow.AfterTurnEnded || _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == context.ParentFrameId)is not DeferredTurnEndFrame parent || !_coreAfterTurnEndedProgramsOperations.IsActualAfterTurnEndedParent(parent) || _coreAfterTurnEndedProgramsOperations.AfterTurnEndedCandidate(parent) != c || context.OwnerSeat != c.OwnerSeat || context.SourceSeat != parent.OwnerSeat || context.TargetSeat != parent.OwnerSeat || context.OccurrenceIndex != c.OccurrenceIndex || context.Facts != parent.AfterTurnEnded!.Items[parent.AfterTurnEnded.ItemIndex].Facts || _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(c.SkillId)?.Program?.GameplayHash != c.GameplayHash)
             return false;
-        return LiveShiCaoZMaterials().Any(m => m.Holder == parent.OwnerSeat && ShiCaoZSameSource(m, c.OwnerSeat, c.SkillInstanceId, c.GameplayHash)) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.ShiCaoZhen is { Operation: SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengEnd } r && r.ParentId == parent.Id && r.Source.OwnerSeat == c.OwnerSeat && r.Source.SkillInstanceId == c.SkillInstanceId && r.Hash == c.GameplayHash && f.WindowContext == context);
+        return LiveShiCaoZMaterials().Any(m => m.Holder == parent.OwnerSeat && ShiCaoZSameSource(m, c)) || _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Any(f => f.ShiCaoZhen is { Operation: SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengEnd } r && r.ParentId == parent.Id && ShiCaoZSameIssuer(r.Source, c) && r.Hash == c.GameplayHash && f.WindowContext == context);
     }
 
     [ProgramPipelineHook(ProgramPipelinePhase.IssuedTriggerCandidate, 49900)]
     internal bool IsIssuedShiCaoZCandidate(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => IsIssuedShiCaoZUseCandidate(c, context) || IsIssuedShiCaoZEndCandidate(c, context);
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 49900)]
-    internal bool QualifyShiCaoZ(ProgramTriggerCandidate c, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => c.SkillId != ShiCaoZSifeng || (trigger.Id switch
+    internal bool QualifyShiCaoZ(ProgramTriggerCandidate c, SkillProgramTrigger trigger, ProgramSkillWindowContext context) => !ShiCaoZComposition.IsSifeng(c.SkillId) || (trigger.Id switch
     {
         "issued-use" => IsIssuedShiCaoZUseCandidate(c, context),
         "issued-end" => IsIssuedShiCaoZEndCandidate(c, context),

@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhou-cang",
+  "skills": [
+    {
+      "registrationOrder": 924118,
+      "programBundle": "card-anniversary-jie-zhou-cang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-zhongyong",
+        "name": "忠勇",
+        "description": "你对其他角色使用【杀】结算结束后，可以将这张【杀】与目标响应该【杀】使用的【闪】一并交给未成为此【杀】最终目标的另一名角色。若其实际收到黑色牌，其摸一张牌。若其实际收到红色牌，其可无距离限制地使用一张【杀】，且其中至少有一个目标在你的攻击范围内。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924119,
+      "pools": { "current": 924119 },
+      "definition": {
+        "id": "card:anniversary-jie-zhou-cang",
+        "name": "界周仓·一将成名",
+        "portraitKey": "boundary-zhou-cang-mobile",
+        "skillId": "card:anniversary-jie-zhongyong",
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhou-cang",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

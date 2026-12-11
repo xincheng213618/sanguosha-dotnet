@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-shenxing": {
+      "name": "慎行",
+      "description": "出牌阶段，你可以弃牌后摸一张牌。每阶段第一次发动无需弃牌，第二次弃一张，之后每次弃两张。"
+    },
+    "card:anniversary-jie-bingyi": {
+      "name": "秉壹",
+      "description": "结束阶段，你可以展示所有手牌。若颜色相同，你可令不超过此次展示张数的角色各摸一张牌。若这些牌的点数也相同，你再摸一张牌。"
+    }
+  }
+}

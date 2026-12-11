@@ -8,6 +8,7 @@ public sealed record ProgramYinshiJudgmentClaimedEvent(long FrameId, string Skil
 internal sealed class YinshiPreventSourcelessDamageDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.YinshiPreventSourcelessDamage;
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.NativeActionAppearance);
     public override ISkillProgramEffectHandler Handler { get; } = new YinshiPreventSourcelessDamageHandler();
     public override ProgramContextCapability RequiredCapabilities => ProgramContextCapability.Damage;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.PreventCurrentDamage,

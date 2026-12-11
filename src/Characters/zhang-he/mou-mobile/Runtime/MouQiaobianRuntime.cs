@@ -70,7 +70,7 @@ internal sealed partial class MouQiaobianRuntime(IProgramRuntimeFrames frames,IP
                     MouZhangHeStage.ObtainChildren=>MouZhangHeStage.ObtainCard,
                     MouZhangHeStage.FieldChildren=>facts.Player(f.OwnerSeat).AllCardCount<=r.OwnerCountBefore&&
                         r.TargetSeat>=0&&facts.Player(r.TargetSeat).Alive&&facts.Player(r.TargetSeat).FieldCount>r.TargetFieldBefore&&
-                        facts.History<MouZhangHeFieldMovedEvent>().Any(e=>e.FrameId==f.Id&&e.CardId==r.CardId&&e.ToSeat==r.TargetSeat)
+                        r.FieldMovement is not null
                         ?MouZhangHeStage.Beneficiary:MouZhangHeStage.Complete,
                     _=>MouZhangHeStage.Complete
                 };
@@ -108,7 +108,9 @@ internal sealed partial class MouQiaobianRuntime(IProgramRuntimeFrames frames,IP
             }
             if(r.Stage==MouZhangHeStage.Complete){Complete(f);return;}
             if(r.Stage==MouZhangHeStage.FieldCard&&facts.FieldCards.Count==0){Complete(f);return;}
-            if(r.Stage==MouZhangHeStage.FieldTarget&&!facts.Seats.Any(s=>s!=r.From?.OwnerSeat&&facts.CanMoveField(r.CardId,s))){Complete(f);return;}
+            if (r.Stage == MouZhangHeStage.FieldTarget &&
+                (r.From is not { } source || !facts.Seats.Any(seat => facts.CanMoveField(r.CardId, source, seat))))
+            { Complete(f); return; }
             Publish(f);return;
         }
     }
@@ -132,11 +134,11 @@ internal sealed partial class MouQiaobianRuntime(IProgramRuntimeFrames frames,IP
             case MouZhangHeStage.ObtainCard:
                 foreach(var c in facts.HandChoices(f,r.Targets[r.Cursor]))result.Add(c with{Parameters=new Dictionary<string,string>(c.Parameters){["program-action"]=Action,["branch"]="obtain"}});break;
             case MouZhangHeStage.FieldCard:
-                foreach(var card in facts.FieldCards.Where(c=>facts.Seats.Any(s=>s!=c.From.OwnerSeat&&facts.CanMoveField(c.CardId,s))))
+                foreach(var card in facts.FieldCards.Where(c=>facts.Seats.Any(s=>facts.CanMoveField(c.CardId,c.From,s))))
                     result.Add(Choice(f,"field","选择场上一张牌移动",[card.CardId],[]));
                 result.Add(Choice(f,"decline","不移动场上的牌",[],[]));break;
             case MouZhangHeStage.FieldTarget:
-                foreach(var seat in facts.Seats.Where(s=>s!=r.From?.OwnerSeat&&facts.CanMoveField(r.CardId,s)))
+                foreach(var seat in facts.Seats.Where(s=>r.From is { } source && facts.CanMoveField(r.CardId,source,s)))
                     result.Add(Choice(f,"destination","将所选牌置入该角色对应区域",[],[seat]));break;
             case MouZhangHeStage.Beneficiary:
                 result.Add(Choice(f,"draw","令场上牌数增加的角色摸两张牌",[],[r.TargetSeat]));

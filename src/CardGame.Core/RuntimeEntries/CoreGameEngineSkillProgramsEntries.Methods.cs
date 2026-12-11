@@ -27,7 +27,6 @@ internal sealed partial class CoreGameEngineSkillProgramsEntries
     internal void FinishProgramSkill(ProgramSkillFrame frame, bool completed) => _resolve().FinishProgramSkill(frame, completed);
     internal SkillProgram GetEnabledSkillProgram(CharacterState player, string skillId) => _resolve().GetEnabledSkillProgram(player, skillId);
     internal int GetProgramActivationMinimumCards(int ownerSeat, string skillId, SkillProgramActivation activation) => _resolve().GetProgramActivationMinimumCards(ownerSeat, skillId, activation);
-    internal bool HasFreeEquipmentSlotForOwnedHandEquipment(CharacterState owner, CharacterState target) => _resolve().HasFreeEquipmentSlotForOwnedHandEquipment(owner, target);
     internal void PendProgramExtraTurn(ProgramSkillFrame frame, int? targetSeat) => _resolve().PendProgramExtraTurn(frame, targetSeat);
     internal Suit ProgramSameSuitInputSuit(CharacterState owner, int cardId, bool useEffectiveSuit) => _resolve().ProgramSameSuitInputSuit(owner, cardId, useEffectiveSuit);
     internal void ResetProgramContributionUsesForPlayPhase(int providerSeat) => _resolve().ResetProgramContributionUsesForPlayPhase(providerSeat);

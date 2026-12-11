@@ -1,0 +1,44 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-fuhun",
+      "revision": 1,
+      "viewAs": [{
+        "id": "two-hand-cards-as-slash", "inputKinds": [], "inputSuits": [], "inputCount": 2,
+        "sourceZones": ["hand"], "outputKind": "slash", "forPlay": true, "forResponse": true
+      }],
+      "activations": [{
+        "id": "two-hand-cards-as-slash", "minCards": 2, "maxCards": 2, "sourceZones": ["hand"],
+        "minTargets": 1, "maxTargets": 1, "targetKind": "otherLiving", "usesPerTurn": null,
+        "effects": [{ "op": "useSelectedCardsAs", "target": "selectedTarget",
+          "sourceBind": "two-hand-cards-as-slash", "outputKind": "slash" }]
+      }],
+      "triggers": [{
+        "id": "parent-skills-after-converted-slash-damage", "isSkillInvocation": false,
+        "window": "afterDamageApplied", "subject": "source", "sourceSkillId": "card:anniversary-jie-fuhun",
+        "sourceViewAsId": "two-hand-cards-as-slash", "damageOccurrence": "perDamage", "optional": false,
+        "damageCardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+        "condition": { "kind": "all", "children": [
+          { "kind": "cardActionActorIsCurrentTurn" }, { "kind": "cardActionPhaseIsPlay" }
+        ] },
+        "effects": [{ "op": "grantTurnSkills", "target": "owner",
+          "skillIds": ["boundary:wusheng", "card:anniversary-jie-paoxiao"], "expiry": "actualTurnEnd" }]
+      }]
+    },
+    {
+      "id": "card:anniversary-jie-tongxin",
+      "revision": 1,
+      "modifiers": [{ "id": "range-plus-two", "query": "attackRange", "operation": "add", "value": 2, "priority": 0 }]
+    },
+    {
+      "id": "card:anniversary-jie-paoxiao",
+      "revision": 1,
+      "modifiers": [{ "id": "unlimited-slash-uses", "query": "slashLimit", "operation": "unlimited", "value": 0, "priority": 0 }],
+      "triggers": [{
+        "id": "reserve-after-cancellation", "window": "slashFullyDodged", "ownerRelation": "actor",
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"], "optional": false,
+        "effects": [{ "op": "reserveNextSlashDamage", "target": "owner", "consumeOnDamage": true }]
+      }]
+    }
+  ]
+}

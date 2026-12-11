@@ -20,6 +20,7 @@ internal sealed partial class CoreProgramTargetSelectionRuntimePortsRuntime
     int IProgramTargetFacts.GetMarkerSourceCount(CharacterState player, PlayerMarkerKind marker, int sourceSeat) => _coreDeathProgramsOperations.GetMarkerSourceCount(player, marker, sourceSeat);
     bool IProgramTargetFacts.PublicTeamEnemy(int ownerSeat, CharacterState target) => _coreTeamActivityProgramsOperations.PublicTeamEnemy(ownerSeat, target);
     bool IProgramTargetFacts.SamePublicTeam(CharacterState owner, CharacterState target) => _coreTeamActivitiesOperations.SamePublicTeam(owner, target);
+    int? IProgramTargetFacts.UnambiguousHp(CharacterState target) => _coreHealthQueriesOperations.UnambiguousHp(target);
     bool IProgramTargetFacts.IsRuleWounded(CharacterState target) => _coreTreatedWoundedOperations.IsRuleWounded(target);
     bool IProgramTargetFacts.OtherRevealedPublicTeamAlly(CharacterState owner, CharacterState target) => _coreTeamActivityProgramsOperations.OtherRevealedPublicTeamAlly(owner, target);
     bool IProgramTargetFacts.IsShanheS5JixianTarget(int ownerSeat, CharacterState target) => _coreShanheS5ZhulingOperations.Value.IsShanheS5JixianTarget(ownerSeat, target);

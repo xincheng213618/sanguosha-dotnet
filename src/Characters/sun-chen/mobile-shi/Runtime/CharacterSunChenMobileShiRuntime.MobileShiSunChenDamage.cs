@@ -22,7 +22,23 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
     }
 
     internal int ShiScDamageCursor(GameEngine.IDamageAttempt a) => !a.IsChainPropagation ? -1 : a is NativeOwners.ProgramAttackHandle ? _coreProgramAttackAttemptOperations.GetProgramAttackState(a.ResolutionId).ChainedTargetIndex : _coreCardAttackStateOperations.GetCardAttackState(a.ResolutionId).ChainedTargetIndex;
-    internal IEnumerable<ShiScArmedEvent> LiveShiScArms(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScArmedEvent>().Where(e => e.Source.OwnerSeat == owner && e.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber && e.TurnOwner == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat && e.Count > 0 && _contentRegistryOperations._contentRegistry.Skills.TryGetValue(ShiScNigu, out var skill) && skill.Program?.GameplayHash == e.Hash && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScStartedEvent>().Count(s => s.FrameId == e.FrameId && s.Source == e.Source && s.Hash == e.Hash && s.Op == SkillProgramEffectOp.ResolveMobileShiSunChenNigu && s.Turn == e.Turn && s.TurnOwner == e.TurnOwner) == 1 && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScCompletedEvent>().Count(c => c.FrameId == e.FrameId) == 1 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<TurnEndedEvent>().Any(t => t.TurnNumber == e.Turn && t.ActorSeat == e.TurnOwner));
+    internal IEnumerable<ShiScArmedEvent> LiveShiScArms(int owner)
+    {
+        if (!_contentRegistryOperations._contentRegistry.Skills.TryGetValue(ShiSunChenComposition.MobileNigu, out var skill) ||
+            skill.Program is not { } program)
+            return [];
+
+        var history = _coreProgramEventHistoryOperations.Value;
+        return history.ProgramEventHistory<ShiScArmedEvent>().Where(e =>
+            e.Source.SkillId == ShiSunChenComposition.MobileNigu && e.Source.OwnerSeat == owner &&
+            e.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber &&
+            e.TurnOwner == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat &&
+            e.Count > 0 && e.Hash == program.GameplayHash &&
+            history.ProgramEventHistory<ShiScStartedEvent>().Count(s => s.FrameId == e.FrameId && s.Source == e.Source &&
+                s.Hash == e.Hash && s.Op == SkillProgramEffectOp.ResolveMobileShiSunChenNigu && s.Turn == e.Turn && s.TurnOwner == e.TurnOwner) == 1 &&
+            history.ProgramEventHistory<ShiScCompletedEvent>().Count(c => c.FrameId == e.FrameId) == 1 &&
+            !history.ProgramEventHistory<TurnEndedEvent>().Any(t => t.TurnNumber == e.Turn && t.ActorSeat == e.TurnOwner));
+    }
     internal ShiScArmedEvent? AvailableShiScArm(GameEngine.IDamageAttempt a) => a.IsSourceLess ? null : LiveShiScArms(a.SourceSeat).FirstOrDefault(e => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScDamageConsumedEvent>().Count(c => c.ArmId == e.FrameId) < e.Count);
     [ProgramDamageHook(ProgramDamagePhase.FactModifiers, 49100)]
     internal IEnumerable<(CardUseEffectSource Source, int Amount)> ShiScNextDamage(GameEngine.IDamageAttempt a)
@@ -80,5 +96,5 @@ internal sealed partial class CharacterSunChenMobileShiRuntime
             SetShiScChainAmount(a, checked(a.DamageAmount + 1));
     }
 
-    internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiSunChenPublicStates(CharacterState owner, string skillId) => skillId != ShiScNigu ? [] : LiveShiScArms(owner.Seat).Select(e => new ProgramPublicRuleStateSnapshot(e.Source.SkillInstanceId, "nigu-damage-remaining", ProgramPublicRuleStateKind.ActivationLimit, e.Count, _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScDamageConsumedEvent>().Count(c => c.ArmId == e.FrameId), SkillUsageScope.Turn)).ToArray();
+    internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiSunChenPublicStates(CharacterState owner, string skillId) => skillId != ShiSunChenComposition.MobileNigu ? [] : LiveShiScArms(owner.Seat).Select(e => new ProgramPublicRuleStateSnapshot(e.Source.SkillInstanceId, "nigu-damage-remaining", ProgramPublicRuleStateKind.ActivationLimit, e.Count, _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiScDamageConsumedEvent>().Count(c => c.ArmId == e.FrameId), SkillUsageScope.Turn)).ToArray();
 }

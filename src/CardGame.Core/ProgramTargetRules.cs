@@ -17,7 +17,8 @@ internal enum ProgramTargetRulePoint
     ExtraSlashTargetSource,
     QuotaAllowance,
     SlashQuotaBeforeLimit,
-    SlashQuotaAfterLimit
+    SlashQuotaAfterLimit,
+    ConvertedTargetProhibition
 }
 
 internal readonly record struct ProgramDirectedTargetQuery(
@@ -25,6 +26,8 @@ internal readonly record struct ProgramDirectedTargetQuery(
 internal readonly record struct ProgramSlashTargetQuery(
     CharacterState Actor, CharacterState Target, CardKind Kind,
     CardConversionSource? Source, IReadOnlyList<int>? PhysicalCardIds);
+internal readonly record struct ProgramConvertedTargetQuery(int ActorSeat, int TargetSeat, CardKind Kind,
+    CardConversionSource Source);
 internal readonly record struct ProgramTargetQuotaQuery(int ActorSeat, int TargetSeat);
 internal readonly record struct ProgramNativeUseMaterialQuery(
     int ActorSeat, CardKind Kind, IReadOnlyList<int> PhysicalCardIds,
@@ -92,6 +95,7 @@ internal sealed class ProgramTargetRuleCatalog
         ProgramTargetRulePoint.DirectedProhibition or ProgramTargetRulePoint.DeclaredGlobalProhibition =>
             typeof(Func<ProgramDirectedTargetQuery, bool>),
         ProgramTargetRulePoint.SlashQualification => typeof(Func<ProgramSlashTargetQuery, bool>),
+        ProgramTargetRulePoint.ConvertedTargetProhibition => typeof(Func<ProgramConvertedTargetQuery, bool>),
         ProgramTargetRulePoint.NativeUseMaterialQualification or ProgramTargetRulePoint.MaterialPrivilegeAllowance => typeof(Func<ProgramNativeUseMaterialQuery, bool>),
         ProgramTargetRulePoint.TargetCountContributions => typeof(Func<ProgramTargetCountQuery, RuleQueryContribution?>),
         ProgramTargetRulePoint.ExtraSlashTargets => typeof(Func<ProgramSlashTargetExpansionQuery, ProgramSlashTargetExpansion>),
@@ -113,6 +117,7 @@ internal sealed class ProgramTargetRules
     private readonly Func<ProgramDirectedTargetQuery, bool>[] _directedProhibitions;
     private readonly Func<ProgramDirectedTargetQuery, bool>[] _declaredGlobalProhibitions;
     private readonly Func<ProgramSlashTargetQuery, bool>[] _slashQualifications;
+    private readonly Func<ProgramConvertedTargetQuery, bool>[] _convertedTargetProhibitions;
     private readonly Func<ProgramNativeUseMaterialQuery, bool>[] _nativeUseMaterialQualifications;
     private readonly Func<ProgramNativeUseMaterialQuery, bool>[] _materialPrivilegeAllowances;
     private readonly Func<ProgramTargetCountQuery, RuleQueryContribution?>[] _targetCountContributions;
@@ -134,6 +139,7 @@ internal sealed class ProgramTargetRules
         _directedProhibitions = Bind<Func<ProgramDirectedTargetQuery, bool>>(ProgramTargetRulePoint.DirectedProhibition);
         _declaredGlobalProhibitions = Bind<Func<ProgramDirectedTargetQuery, bool>>(ProgramTargetRulePoint.DeclaredGlobalProhibition);
         _slashQualifications = Bind<Func<ProgramSlashTargetQuery, bool>>(ProgramTargetRulePoint.SlashQualification);
+        _convertedTargetProhibitions = Bind<Func<ProgramConvertedTargetQuery, bool>>(ProgramTargetRulePoint.ConvertedTargetProhibition);
         _nativeUseMaterialQualifications = Bind<Func<ProgramNativeUseMaterialQuery, bool>>(ProgramTargetRulePoint.NativeUseMaterialQualification);
         _materialPrivilegeAllowances = Bind<Func<ProgramNativeUseMaterialQuery, bool>>(ProgramTargetRulePoint.MaterialPrivilegeAllowance);
         _targetCountContributions = Bind<Func<ProgramTargetCountQuery, RuleQueryContribution?>>(ProgramTargetRulePoint.TargetCountContributions);
@@ -146,12 +152,15 @@ internal sealed class ProgramTargetRules
 
     internal bool IsDirectedProhibited(ProgramDirectedTargetQuery query) => Any(_directedProhibitions, query);
     internal bool IsDeclaredGlobalProhibited(ProgramDirectedTargetQuery query) => Any(_declaredGlobalProhibitions, query);
+    internal bool IsConvertedTargetProhibited(int actor, int target, CardKind kind, CardConversionSource? source) =>
+        source is not null && Any(_convertedTargetProhibitions, new(actor, target, kind, source));
     internal bool HasQuotaAllowance(ProgramTargetQuotaQuery query) => Any(_quotaAllowances, query);
     internal bool HasSlashQuotaBeforeLimit(ProgramSlashQuotaQuery query) => Any(_slashQuotaBeforeLimit, query);
     internal bool HasSlashQuotaAfterLimit(ProgramSlashQuotaQuery query) => Any(_slashQuotaAfterLimit, query);
 
     internal bool AllowsSlash(ProgramSlashTargetQuery query)
     {
+        if (IsConvertedTargetProhibited(query.Actor.Seat, query.Target.Seat, query.Kind, query.Source)) return false;
         foreach (var qualification in _slashQualifications) if (!qualification(query)) return false;
         return true;
     }

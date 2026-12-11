@@ -109,9 +109,10 @@ public sealed partial class MainViewModel
         RaisePropertyChanged(nameof(IsWenheGuide));
         RaisePropertyChanged(nameof(IsDragonBoatGuide));
         RaisePropertyChanged(nameof(IsGuanduGuide));
+        RaisePropertyChanged(nameof(GuanduBasicsText));
         RaisePropertyChanged(nameof(IsWushuangGuide));
         GuideIdentity = IsNewGameSetupOpen
-            ? $"开局选择：{SelectedTableMode.Name} · {(IsWushuangModeSelection ? "单机 1v1 AI" : IsWenheActivityModeSelection ? "各自求生" : IsNationalModeSelection ? "系统分配势力" : IsTeamModeSelection ? SelectedStartingTeam.Name : SelectedStartingRole.Name)}" +
+            ? $"开局选择：{SelectedTableMode.Name} · {(IsWushuangModeSelection ? "单机 1v1 AI" : IsWenheActivityModeSelection ? "各自求生" : IsNationalModeSelection ? "系统分配势力" : IsGuandu2026ModeSelection ? "随机分配阵营与身份" : IsTeamModeSelection ? SelectedStartingTeam.Name : SelectedStartingRole.Name)}" +
               (IsClassicIdentityModeSelection && SelectedDeck is not null ? $" · {SelectedDeck.Name}" : string.Empty)
             : IdentityObjective;
         string[] steps;
@@ -123,7 +124,7 @@ public sealed partial class MainViewModel
         }
         else if (IsGuanduGuide && (IsNewGameSetupOpen || IsGeneralSelectionPending))
         {
-            CurrentGuideTitle = "官渡之战 · 两军主帅对决";
+            CurrentGuideTitle = IsGuandu2026Guide ? "官渡之战 · OL2026" : "官渡之战 · 两军主帅对决";
             CurrentGuideBody = IsNewGameSetupOpen ? TeamModeSetupText : GeneralSelectionSubtitle;
             steps = GuanduGuideSteps;
         }

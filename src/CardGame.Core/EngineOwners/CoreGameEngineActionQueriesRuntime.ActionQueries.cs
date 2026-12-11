@@ -23,6 +23,14 @@ internal sealed partial class CoreGameEngineActionQueriesRuntime
         return result;
     }
 
+    internal IReadOnlyList<GameEngine.ProgramCardIdentityMatch> GetContinuousCardIdentityMatches(CharacterState owner, Card card)
+    {
+        var matches = GetProgramCardIdentityMatches(owner, card);
+        return matches is [{ ActionOnly: true }]
+            ? _coreCardConversionsOperations.FindProgramCardIdentityMatches(owner, card, includeActionOnly: false)
+            : matches;
+    }
+
     internal IReadOnlyList<LegalAction> BuildMobileWumouPrintedTargetActions(CharacterState actor, Card card)
     {
         var previous = _coreGameEngineActionQueriesActionQueryAccess._actionQuery;

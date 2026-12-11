@@ -36,6 +36,8 @@ public interface IModeBattleRulesHost
     bool HasActivitySkill(int seat, string skillId);
     bool HasIndependentSkillGrant(int seat, string skillId);
     bool IsSlash(CardKind kind);
+    int CurrentTurnConversionCount(int seat, string skillId, string bindingId);
+    void RecordCurrentTurnConversion(CardConversionSource source);
     string FactionName(string factionId);
     IEnumerable<RuleQueryContribution> NativeGeneralContributions(int seat, SkillRuleQuery query);
     int NextRandom(int exclusiveMaximum);
@@ -46,6 +48,7 @@ public interface IModeBattleRulesHost
     Winner WinnerForTeam(string teamId);
     void CompleteGame();
     void TransferAllHandCards(int fromSeat, int toSeat, string reason);
+    void DiscardAllHandCards(int seat, string reason);
     void DiscardAllHandAndEquipment(int seat, string reason);
     void Log(string kind, string message, int sourceSeat, int? targetSeat = null);
 }

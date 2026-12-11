@@ -37,7 +37,7 @@ internal sealed class CommandSession
     internal GameCheckpoint BuildTrustedCheckpoint(ICommandCheckpointSource source, long revision) =>
         new(GameCheckpoint.CurrentSchemaVersion, source.Options,
             Array.AsReadOnly(_acceptedCommands.ToArray()), revision, source.ModeId,
-            source.ContentPackages, source.ContentHash);
+            Array.AsReadOnly(source.ContentPackages.ToArray()), source.ContentHash);
 
     // Projection and delivery are operation dependencies. Neither callbacks nor
     // runtime adapters are retained in the session or its recovery data.

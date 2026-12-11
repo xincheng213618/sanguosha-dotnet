@@ -15,7 +15,7 @@
 | 运行本地游戏 | WPF 牌桌、AI 对手、身份场、2v2、国战及活动场；见[玩家指南](docs/PLAYER_GUIDE.md) |
 | 局域网开房 | 五人/八人标准身份局，真人与 AI 混合入座、准备、开始；见[联机原型](docs/LAN_PROTOTYPE.md) |
 | 接入自己的界面 | Core 不依赖 WPF；用命令提交操作，用当前座位的快照展示信息；见[可运行示例](samples/CardGame.Headless/README.md) |
-| 扩展武将和技能 | 按人物、版本组织的内容声明、技能 JSON 和运行模块；见[开发起步](docs/GETTING_STARTED.md)和[人物模块](docs/CHARACTER_MODULES.md) |
+| 扩展武将和技能 | 按人物、版本组织的内容声明、技能 JSON 和运行模块。[人物注册](docs/CHARACTER_MODULES.md#内容声明) |
 | 研究结算和回放 | 命令校验、嵌套结算、原子牌区移动、玩家隐私投影、checkpoint 与命令回放；见[架构说明](docs/ARCHITECTURE.md) |
 | 尝试 AI 策略 | 可读的规则查询与现有决策实现；见[AI 说明](docs/TACTICAL_AI.md)和 [SimpleAi.cs](src/CardGame.Core/SimpleAi.cs) |
 
@@ -83,21 +83,11 @@ Windows 用户也可以双击 [Play.cmd](Play.cmd)：源码目录会构建并启
 | Checkpoint 与回放 | [Replay.cs](src/CardGame.Core/Replay.cs) |
 | WPF 视图模型与牌桌 | [MainViewModel.cs](src/CardGame.Wpf/ViewModels/MainViewModel.cs)、[MainWindow.xaml](src/CardGame.Wpf/MainWindow.xaml) |
 
-[架构说明](docs/ARCHITECTURE.md) 介绍当前调用链；[核心控制契约](docs/CORE_CONTROL_DESIGN.md) 与 [卡牌生命周期](docs/CARD_LIFECYCLE_CONTRACT.md) 说明提交、结算和隐私边界。内容职责与开发检查见 [开发门禁](docs/DEVELOPMENT_GATES.md)；规则来源及内容资料见 [参考数据](docs/content/BWIKI_REFERENCE_DATA.md)。
+[架构说明](docs/ARCHITECTURE.md) 介绍当前调用链；[机制契约](docs/content/skill-composition/contracts/README.md) 说明提交、结算和隐私边界。内容职责与开发检查见 [开发门禁](docs/DEVELOPMENT_GATES.md)；规则来源及内容资料见 [参考数据](docs/content/BWIKI_REFERENCE_DATA.md)。
 
 ## 验证
 
-验证脚本需要 Windows、PowerShell 7，以及 PATH 中可用的 Python 3.10 或更新版本（登记临时输出使用，不需要额外 Python 包）。无参运行选择常规范围，开发时按检查名称过滤：
-
-```powershell
-pwsh -File .\tools\Test-Changed.ps1
-pwsh -File .\tools\Test-Changed.ps1 -CoreFilter 'program interaction '
-pwsh -File .\tools\Test-Changed.ps1 -WpfFilter 'selection, target toggle'
-```
-
-常规清单在 [VerificationScopes.psd1](tools/VerificationScopes.psd1)，默认四项轻量检查，测试进程目标约一秒，构建耗时另计。引擎和 WPF 回归按名称运行，全部登记名称在 Core/WPF 测试入口中。完整验证使用 `-Full`，仅在明确要求手动完整验证时执行。日志和临时构建目录的生命周期见 [开发门禁](docs/DEVELOPMENT_GATES.md)。
-
-CI 运行同一常规范围，并构建、运行无界面示例。欢迎提交可复现的问题、规则依据、文档修正和小型扩展。参与方式见[贡献指南](CONTRIBUTING.md)；通过 [Issues](https://github.com/xincheng213618/sanguosha-dotnet/issues) 提问或报告问题，第一次参与可以从 [good first issue](https://github.com/xincheng213618/sanguosha-dotnet/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) 开始。
+本地验收和定向排错按 [开发门禁](docs/DEVELOPMENT_GATES.md#verification-workflow) 执行。CI 运行 [冒烟检查](tools/VerificationScopes.psd1) 和无界面示例。提交问题、规则依据或扩展前请看 [贡献指南](CONTRIBUTING.md)。
 
 ## 许可与素材
 

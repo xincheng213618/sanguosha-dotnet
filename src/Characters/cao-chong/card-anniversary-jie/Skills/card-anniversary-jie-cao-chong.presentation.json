@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-chengxiang": {
+      "name": "称象",
+      "description": "受到伤害后，你可以亮出牌堆顶四张牌并获得其中至少一张，所获牌的点数之和不得超过13。点数之和恰为13时，你将武将牌恢复至正面朝上，然后解除连环。"
+    }
+  }
+}

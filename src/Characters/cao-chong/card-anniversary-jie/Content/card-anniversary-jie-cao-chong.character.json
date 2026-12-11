@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-chong",
+  "skills": [
+    {
+      "registrationOrder": 923200,
+      "programBundle": "card-anniversary-jie-cao-chong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-chengxiang",
+        "name": "称象",
+        "description": "受到伤害后，你可以亮出牌堆顶四张牌并获得其中至少一张，所获牌的点数之和不得超过13。点数之和恰为13时，你将武将牌恢复至正面朝上，然后解除连环。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923201,
+      "pools": { "current": 923201 },
+      "definition": {
+        "id": "card:anniversary-jie-cao-chong",
+        "name": "界曹冲·一将成名",
+        "portraitKey": "boundary_cao_chong",
+        "skillId": "card:anniversary-jie-chengxiang",
+        "additionalSkillIds": ["classic:renxin"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:cao-chong",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

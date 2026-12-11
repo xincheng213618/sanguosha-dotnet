@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-sanyao",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "discard-and-damage",
+          "minCards": 1,
+          "maxCards": null,
+          "sourceZones": ["hand", "equipment"],
+          "minTargets": 1,
+          "maxTargets": 16,
+          "targetKind": "otherLivingTiedHighestHp",
+          "selectedCardCountMatchesTargets": true,
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "discardSelected", "target": "owner" },
+            { "op": "damageParticipants", "target": "selectedTargets", "amount": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}

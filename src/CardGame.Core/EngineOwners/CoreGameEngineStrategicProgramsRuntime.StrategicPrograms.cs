@@ -254,13 +254,12 @@ internal sealed partial class CoreGameEngineStrategicProgramsRuntime
         }
         else if (draft.Op is SkillProgramEffectOp.DiscardHandOrUseEquipment or SkillProgramEffectOp.MoveFieldEquipment)
         {
-            // Both costs are mandatory once the owning skill activated; the draft only ever lists pay options.
             foreach (var cardId in draft.Candidates.Where(id => !draft.Selected.Contains(id)))
             {
                 var location = _cardZonesOperations._cardZones.GetLocation(cardId);
                 var card = _cardZonesOperations._cardZones.CardsAt(location).Single(item => item.Id == cardId);
                 var holder = location.OwnerSeat is { } seat ? _coreMatchParticipantsPlayersAccess._players[seat].Name : "牌堆";
-                choices.Add(Choice($"card-{(cardId)}", $"{(holder)}：{(card.DisplayName)}", [cardId], []));
+                choices.Add(Choice($"card-{cardId}", $"{holder}：{_snapshots.Snapshot(card).DisplayName}", [cardId], []));
             }
         }
         else if (draft.Op == SkillProgramEffectOp.SuppressGeneralSkill)
@@ -330,10 +329,11 @@ internal sealed partial class CoreGameEngineStrategicProgramsRuntime
         }
         else if (draft.Op is SkillProgramEffectOp.DiscardHandOrUseEquipment or SkillProgramEffectOp.MoveFieldEquipment)
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { StrategicDraft = null });
+            var resumedFrame = frame with { StrategicDraft = null };
+            _coreRuntimeOperations.ReplaceRuntimeTop(resumedFrame);
             var cardId = choice.Cards.Single();
             if (draft.Op == SkillProgramEffectOp.DiscardHandOrUseEquipment)
-                _characterCaoRenBoundaryOperations.Value.ResolveDiscardHandOrUseEquipment(frame, cardId);
+                _characterCaoRenBoundaryOperations.Value.ResolveDiscardHandOrUseEquipment(resumedFrame, cardId);
             else
                 _characterCaoRenBoundaryOperations.Value.ResolveMoveFieldEquipment(frame, cardId);
             return;

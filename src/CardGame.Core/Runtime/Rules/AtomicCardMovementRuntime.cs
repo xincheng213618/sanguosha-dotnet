@@ -7,7 +7,7 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
     void INativeLogicalDiscardMovement.MoveCards(IReadOnlyList<Card> cards, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact, CardMovementDisclosure disclosure) => MoveMany(cards, from, to, reason, beforeFact, disclosure: disclosure);
     void IPhysicalCardDrawMovement.Move(Card card, CardLocation from, CardLocation to, CardMoveReason reason) => Move(card, from, to, reason);
     void IPhysicalCardDrawMovement.MoveAll(CardLocation from, CardLocation to, CardMoveReason reason) => MoveAll(from, to, reason);
-    internal void Move(Card card, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = null, bool emitCardMovedEvents = true, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified)
+    internal void Move(Card card, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = null, bool emitCardMovedEvents = true, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified, Action<Card, CardMovementRecord>? observePhysicalMove = null)
     {
         if (policies.ClaimDeclarationPayment(card, from, to))
             return;
@@ -43,10 +43,12 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
         try
         {
             zones.Move(card.Id, from, to);
-            movements.Add(effects.Record(card, from, to, reason, shiyou is null ? beforeFact : move => policies.RecordInterceptedMovement(shiyou, move, beforeFact), adjacentIdentity, disclosure, happyGainDestination, phantomDestination));
+            var movement = effects.Record(card, from, to, reason, shiyou is null ? beforeFact : move => policies.RecordInterceptedMovement(shiyou, move, beforeFact), adjacentIdentity, disclosure, happyGainDestination, phantomDestination);
+            movements.Add(movement);
+            observePhysicalMove?.Invoke(card, movement);
             effects.ResolveEquipmentSkillGrant(card, from, to);
             effects.ClearJudgmentEffectiveKind(card, from, to);
-            effects.ResolveArmorRemoval(card, from, reason);
+            effects.ResolveArmorRemoval(movement);
             effects.ResolveStorageEquipmentMove(card, from, to);
             effects.CollectDiscardPhaseHandDiscard(card, from, to);
             committed = true;
@@ -61,13 +63,25 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
         policies.DestroyReturnSoulIfDiscarded(card, to);
     }
 
-    internal void MoveMany(IReadOnlyList<Card> cards, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = null, bool emitCardMovedEvents = true, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified)
+    internal int MoveManyAndSumReceivedRanks(IReadOnlyList<Card> cards, CardLocation from, CardLocation to, CardMoveReason reason,
+        Action<CardMovementRecord>? beforeFact, CardMovementDisclosure disclosure)
+    {
+        var rankSum = 0;
+        MoveMany(cards, from, to, reason, beforeFact, disclosure: disclosure, observePhysicalMove: (card, move) =>
+        {
+            if (move.To == to && move.From != to)
+                rankSum += card.Rank;
+        });
+        return rankSum;
+    }
+
+    internal void MoveMany(IReadOnlyList<Card> cards, CardLocation from, CardLocation to, CardMoveReason reason, Action<CardMovementRecord>? beforeFact = null, bool emitCardMovedEvents = true, CardMovementDisclosure disclosure = CardMovementDisclosure.Unspecified, Action<Card, CardMovementRecord>? observePhysicalMove = null)
     {
         var phantomDestinations = cards.Select(card => (card.Id, Plan: policies.PlanPhantomDestination(card, from, to, reason))).Where(item => item.Plan is not null).ToDictionary(item => item.Id, item => item.Plan!);
         if (cards.Any(card => policies.NormalizeEphemeralDestination(card, from, to, reason) != to || policies.NormalizeCopiedDestination(card, from, to, reason) != to) || from.Zone == CardZoneKind.Equipment && cards.Any(card => card.IsGeneralWeapon || policies.IsGeneratedDeparture(card, from, to)))
         {
             foreach (var card in cards)
-                Move(card, from, to, reason, beforeFact, emitCardMovedEvents, disclosure);
+                Move(card, from, to, reason, beforeFact, emitCardMovedEvents, disclosure, observePhysicalMove);
             return;
         }
 
@@ -82,7 +96,7 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
             var retainedIds = retainedPlans.Select(plan => plan.CardId).ToHashSet();
             var actualCards = cards.Where(card => !retainedIds.Contains(card.Id)).ToArray();
             if (actualCards.Length > 0)
-                MoveMany(actualCards, from, to, reason, emitCardMovedEvents: emitCardMovedEvents, disclosure: disclosure);
+                MoveMany(actualCards, from, to, reason, emitCardMovedEvents: emitCardMovedEvents, disclosure: disclosure, observePhysicalMove: observePhysicalMove);
             return;
         }
 
@@ -99,7 +113,7 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
                 if (commonDestination is { } previous && previous != actual)
                 {
                     foreach (var item in cards)
-                        Move(item, from, to, reason, beforeFact, emitCardMovedEvents, disclosure);
+                        Move(item, from, to, reason, beforeFact, emitCardMovedEvents, disclosure, observePhysicalMove);
                     return;
                 }
 
@@ -126,10 +140,12 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
             foreach (var card in moved)
             {
                 var destination = shiyou?.Transfers.Single(t => t.CardId == card.Id).To ?? to;
-                movements.Add(effects.Record(card, from, destination, reason, shiyou is null ? beforeFact : move => policies.RecordInterceptedMovement(shiyou, move, beforeFact), adjacentDiscardIdentity: adjacentIdentities?.GetValueOrDefault(card.Id), disclosure: disclosure, happyWeiYanGainDestination: happyGainDestinations?.GetValueOrDefault(card.Id), happyZuoCiPhantomDestination: phantomDestinations.GetValueOrDefault(card.Id)));
+                var movement = effects.Record(card, from, destination, reason, shiyou is null ? beforeFact : move => policies.RecordInterceptedMovement(shiyou, move, beforeFact), adjacentDiscardIdentity: adjacentIdentities?.GetValueOrDefault(card.Id), disclosure: disclosure, happyWeiYanGainDestination: happyGainDestinations?.GetValueOrDefault(card.Id), happyZuoCiPhantomDestination: phantomDestinations.GetValueOrDefault(card.Id));
+                movements.Add(movement);
+                observePhysicalMove?.Invoke(card, movement);
                 effects.ResolveEquipmentSkillGrant(card, from, destination);
                 effects.ClearJudgmentEffectiveKind(card, from, destination);
-                effects.ResolveArmorRemoval(card, from, reason);
+                effects.ResolveArmorRemoval(movement);
                 effects.ResolveStorageEquipmentMove(card, from, destination);
                 effects.CollectDiscardPhaseHandDiscard(card, from, destination);
             }
@@ -170,10 +186,11 @@ internal sealed class AtomicCardMovementRuntime(IAtomicCardMovementFacts facts, 
             var cards = zones.MoveAll(from, to);
             foreach (var card in cards)
             {
-                movements.Add(effects.Record(card, from, to, reason, adjacentDiscardIdentity: adjacentIdentities?.GetValueOrDefault(card.Id), disclosure: disclosure));
+                var movement = effects.Record(card, from, to, reason, adjacentDiscardIdentity: adjacentIdentities?.GetValueOrDefault(card.Id), disclosure: disclosure);
+                movements.Add(movement);
                 effects.ResolveEquipmentSkillGrant(card, from, to);
                 effects.ClearJudgmentEffectiveKind(card, from, to);
-                effects.ResolveArmorRemoval(card, from, reason);
+                effects.ResolveArmorRemoval(movement);
                 effects.ResolveStorageEquipmentMove(card, from, to);
                 effects.CollectDiscardPhaseHandDiscard(card, from, to);
             }

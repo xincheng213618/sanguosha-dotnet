@@ -1,0 +1,73 @@
+{
+  "skills": [
+    {
+      "id": "card:spring-autumn-shi-sizi",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "burn-charge",
+          "minCards": 0,
+          "maxCards": 0,
+          "minTargets": 0,
+          "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [{ "op": "resolveShiZhHuiSizi", "target": "owner" }]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "initial-charge",
+          "window": "turnStartBeforeNormalFlow",
+          "subject": "owner",
+          "turnOwnerScope": "anyLiving",
+          "optional": false,
+          "isSkillInvocation": false,
+          "usageScope": "game",
+          "usageLimit": 1,
+          "effects": [{ "op": "resolveShiZhHuiSizi", "target": "owner" }]
+        },
+        {
+          "id": "sizi-turn-ending",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "anyLiving",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveShiZhHuiSiziEnding", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "card:spring-autumn-shi-xiezhi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "health-gain",
+          "window": "afterHealthChanged",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveShiZhHuiXiezhi", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "card:spring-autumn-shi-yunan",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "awaken-on-dying",
+          "window": "dyingEntering",
+          "subject": "any",
+          "optional": false,
+          "usageScope": "game",
+          "usageLimit": 1,
+          "namedUsageGroup": "yunan-awakening",
+          "effects": [{ "op": "resolveShiZhHuiYunan", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

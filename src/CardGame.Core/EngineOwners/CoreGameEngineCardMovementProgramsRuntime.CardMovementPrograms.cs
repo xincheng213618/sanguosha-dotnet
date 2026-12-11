@@ -34,7 +34,9 @@ internal sealed partial class CoreGameEngineCardMovementProgramsRuntime
     [NativeFrameRoute(typeof(CardsMovedTriggerWindowFrame), 400)]
     internal void ContinueCardsMovedProgramWindowCore()
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is CardsMovedTriggerWindowFrame frame && _coreWenhePoisonOperations.TryAdvanceWenhePoisonLoss(frame))
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is CardsMovedTriggerWindowFrame frame &&
+            (_coreWenhePoisonOperations.TryAdvanceWenhePoisonLoss(frame) ||
+             _programPipelineHooksOperations._programPipelineHooks.AdvanceMovementFollowUp(frame)))
             return;
         ProgramTriggerWindowDriver.Run(_kernelCoreGameEngineProgramTriggerWindowsOperations.CreateCardsMovedTriggerWindowHost());
     }

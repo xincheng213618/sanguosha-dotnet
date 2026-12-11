@@ -64,18 +64,26 @@ internal sealed class ShiSunChenHandler(SkillProgramEffectOp op) : ISkillProgram
 }
 internal static class ShiSunChenComposition
 {
+    internal const string MobileNigu = "mobile:shi-nigu";
+    internal const string MobileLulian = "mobile:shi-lulian";
+    internal const string OverseasNigu = "card:overseas-shi-nigu";
+    internal const string OverseasLulian = "card:overseas-shi-lulian";
+
+    internal static bool IsNigu(string skillId) => skillId is MobileNigu or OverseasNigu;
+    internal static bool IsLulian(string skillId) => skillId is MobileLulian or OverseasLulian;
+
     [ProgramCatalogValidation(49100)] internal static void Validate(string path, SkillProgram p)
     {
         static bool Own(IReadOnlyList<SkillProgramEffect> es, SkillProgramEffectOp op) => es is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] && e.Op == op;
         if (!p.Activations.SelectMany(a => a.Effects).Concat(p.Triggers.SelectMany(t => t.Effects)).Any(e => e.Op is SkillProgramEffectOp.ResolveMobileShiSunChenNigu or SkillProgramEffectOp.ResolveMobileShiSunChenLulian)) return;
-        var valid = p.Id == "mobile:shi-nigu" ? p.Triggers.Count == 0 && p.Activations is [{ Id: "distinct-suits-private-gifts", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0, UsesPerPhase: 1, UsesPerTurn: null } a] && Own(a.Effects, SkillProgramEffectOp.ResolveMobileShiSunChenNigu) :
-            p.Id == "mobile:shi-lulian" && p.Activations.Count == 0 && p.Triggers is [{ Id: "completed-hand-category", Window: SkillProgramTriggerWindow.CardUseCompleted, OwnerRelation: SkillProgramCardActionOwnerRelation.Actor, Optional: false, IncludeResponseUses: true, AllowNoEventTarget: false, SingleActionInstance: true } t] && Own(t.Effects, SkillProgramEffectOp.ResolveMobileShiSunChenLulian);
+        var valid = IsNigu(p.Id) ? p.Triggers.Count == 0 && p.Activations is [{ Id: "distinct-suits-private-gifts", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0, UsesPerPhase: 1, UsesPerTurn: null } a] && Own(a.Effects, SkillProgramEffectOp.ResolveMobileShiSunChenNigu) :
+            IsLulian(p.Id) && p.Activations.Count == 0 && p.Triggers is [{ Id: "completed-hand-category", Window: SkillProgramTriggerWindow.CardUseCompleted, OwnerRelation: SkillProgramCardActionOwnerRelation.Actor, Optional: false, IncludeResponseUses: true, AllowNoEventTarget: false, SingleActionInstance: true } t] && Own(t.Effects, SkillProgramEffectOp.ResolveMobileShiSunChenLulian);
         if (!valid || p.ViewAs.Count != 0 || p.CardPolicies.Count != 0) throw new InvalidOperationException(path + ": Shi Sun Chen requires the real once-Play payment and completed physical hand-use boundary.");
     }
 }
-internal sealed class ShiSunChenCompletedUseContract : IProgramCommittedUseContract
+internal abstract class ShiSunChenCompletedUseContract : IProgramCommittedUseContract
 {
-    public string SkillId => "mobile:shi-lulian";
+    public abstract string SkillId { get; }
     public bool AllowsSingleActionInstance => true;
     public void ValidateTrigger(SkillProgramTrigger t)
     {
@@ -83,4 +91,14 @@ internal sealed class ShiSunChenCompletedUseContract : IProgramCommittedUseContr
             t.Effects is not [{ Op: SkillProgramEffectOp.ResolveMobileShiSunChenLulian, Target: SkillProgramEffectTarget.Owner }])
             throw new InvalidOperationException("Lulian requires the exact completed native physical Hand use, including typed response uses.");
     }
+}
+
+internal sealed class MobileShiSunChenCompletedUseContract : ShiSunChenCompletedUseContract
+{
+    public override string SkillId => ShiSunChenComposition.MobileLulian;
+}
+
+internal sealed class OverseasShiSunChenCompletedUseContract : ShiSunChenCompletedUseContract
+{
+    public override string SkillId => ShiSunChenComposition.OverseasLulian;
 }

@@ -43,6 +43,7 @@ internal interface IProgramExpressionWorld
     int? CardMarkCount(int seat, string mark, CardZoneKind zone) => null;
     int? HandPrintedSuitCount(int seat, Suit suit) => null;
     int? PublicPileCount(int seat, string skillId) => null;
+    int? OwnerPersistentZoneCount(CardZoneKind zone) => null;
     int? WindowStat(string stat, string participant) => null;
     IReadOnlyList<CardUseHistoryFact>? CardUses(string moment, string view) => null;
     CardUseHistoryFact? CurrentUse() => null;
@@ -57,6 +58,7 @@ internal interface IProgramExpressionWorld
     bool? SameTeam(int first, int second) => null;
     bool? IsFaction(int seat, string factionId) => null;
     int? CombatDistance(int source, int target) => null;
+    bool? WithinAttackRange(int source, int target) => null;
     int? WindowAmount() => null;
     IReadOnlyList<ProgramExpressionCardFact>? GivenCards(int giver, int recipient) => null;
     int? PhaseCount(string moment, int actor, ActualDiscardRecoveryPhaseKind? kind, ActualPhaseHistoryOutcome outcome) => null;
@@ -155,7 +157,7 @@ internal static class ProgramExpressions
         if (op == "not") { Arity(1, 1); return new(op, ProgramExpressionType.Bool, Each(ProgramExpressionType.Bool)); }
         if (Comparisons.Contains(op)) { Arity(2, 2); return new(op, ProgramExpressionType.Bool, Each(ProgramExpressionType.Int)); }
         if (op == "same") { Arity(2, 2); return new(op, ProgramExpressionType.Bool, Each(ProgramExpressionType.Participant)); }
-        if (op == "sameTeam") { Arity(2, 2); return new(op, ProgramExpressionType.Bool, Each(ProgramExpressionType.Participant)); }
+        if (op is "sameTeam" or "withinAttackRange") { Arity(2, 2); return new(op, ProgramExpressionType.Bool, Each(ProgramExpressionType.Participant)); }
         if (op == "distance") { Arity(2, 2); return new(op, ProgramExpressionType.Int, Each(ProgramExpressionType.Participant)); }
         if (op == "isFaction")
         {
@@ -276,6 +278,15 @@ internal static class ProgramExpressions
             catch (ArgumentException) { throw Failure(path, "publicPileCount requires a skill identifier"); }
             return new(op, ProgramExpressionType.Int, [Arg(0, ProgramExpressionType.Participant)], name: args[1].GetString());
         }
+        if (op == "ownerPersistentZoneCount")
+        {
+            Arity(1, 1);
+            var zone = ParseFactEnum<CardZoneKind>(args[0], path + "[1]");
+            if (zone is not (CardZoneKind.Authority or CardZoneKind.BuquWound or CardZoneKind.Chunlao or
+                CardZoneKind.PrivateReserve or CardZoneKind.WoodenOxGrain))
+                Fail(path, "ownerPersistentZoneCount requires a fixed persistent owner zone");
+            return new(op, ProgramExpressionType.Int, [], literal: (int)zone);
+        }
         if (op == "cardMarkCount")
         {
             Arity(3, 3);
@@ -302,7 +313,8 @@ internal static class ProgramExpressions
             Arity(2, 2);
             return new(op, ProgramExpressionType.Int, [Arg(0, ProgramExpressionType.Bool), Arg(1, ProgramExpressionType.Int)]);
         }
-        if (op is "number" or "choiceNumber" or "boundCount" or "boundSuitCount" or "boundDistinctSuitCount" or "boundRank" or "boundIsEquipment")
+        if (op is "number" or "choiceNumber" or "boundCount" or "boundSuitCount" or "boundDistinctSuitCount" or
+            "boundDistinctRankCount" or "boundRank" or "boundIsEquipment")
         {
             Arity(1, 1);
             if (args[0].ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(args[0].GetString()) || args[0].GetString()!.Length > 128)
@@ -329,6 +341,11 @@ internal static class ProgramExpressions
                 Fail(path, "cardUses requires window, now or turnEnd, and latest, observations, confirmations, accepted, finalizations or actualUses");
             return new(op, ProgramExpressionType.FactSet, [], literal: args[0].GetString() switch
                 { "now" => 1, "turnEnd" => 2, _ => 0 }, name: args[1].GetString());
+        }
+        if (op == "useSuitCount")
+        {
+            Arity(1, 1);
+            return new(op, ProgramExpressionType.Int, [Arg(0, ProgramExpressionType.FactSet)]);
         }
         if (op is "useActor" or "useDeclarer" or "useTargets" or "useConfirmedTargets" or "usePrimaryTargets" or "useEstablished" or "useIsResponse" or "useDeclared" or "useIsSelfNativeResponse" or "useFinalized" or "useCompleted")
         {
@@ -513,6 +530,10 @@ internal static class ProgramExpressions
             case "sameTeam":
                 return EvaluateParticipant(e.Args[0], world, it, use, cards) is { } firstSeat && EvaluateParticipant(e.Args[1], world, it, use, cards) is { } secondSeat
                     ? world.SameTeam(firstSeat, secondSeat) : null;
+            case "withinAttackRange":
+                return EvaluateParticipant(e.Args[0], world, it, use, cards) is { } attacker &&
+                    EvaluateParticipant(e.Args[1], world, it, use, cards) is { } defender
+                    ? world.WithinAttackRange(attacker, defender) : null;
             case "isFaction":
                 return EvaluateParticipant(e.Args[0], world, it, use, cards) is { } factionSeat
                     ? world.IsFaction(factionSeat, e.Name!) : null;
@@ -602,7 +623,9 @@ internal static class ProgramExpressions
                 ? world.HandPrintedSuitCount(handSeat, (Suit)e.Literal) : null;
             case "publicPileCount": return EvaluateParticipant(e.Args[0], world, it, use, cards) is { } pileSeat
                 ? world.PublicPileCount(pileSeat, e.Name!) : null;
-            case "choiceNumber" or "boundCount" or "boundSuitCount" or "boundDistinctSuitCount" or "boundRank": return world.BindingStat(e.Op, e.Name!);
+            case "ownerPersistentZoneCount": return world.OwnerPersistentZoneCount((CardZoneKind)e.Literal);
+            case "choiceNumber" or "boundCount" or "boundSuitCount" or "boundDistinctSuitCount" or
+                "boundDistinctRankCount" or "boundRank": return world.BindingStat(e.Op, e.Name!);
             case "-":
                 return EvaluateInt(e.Args[0], world, it, use, cards) is { } left && EvaluateInt(e.Args[1], world, it, use, cards) is { } right ? left - right : null;
             case "mod":
@@ -636,6 +659,11 @@ internal static class ProgramExpressions
                     }
                 return count;
             }
+            case "useSuitCount":
+                return EvaluateFactSet(e.Args[0], world, it, use, cards) is { } facts &&
+                    facts.All(fact => fact.DeclaredSuit.HasValue)
+                    ? facts.Select(fact => fact.DeclaredSuit!.Value).Where(suit => suit != Suit.None).Distinct().Count()
+                    : null;
         }
         if (Stats.Contains(e.Op))
             return EvaluateParticipant(e.Args[0], world, it, use, cards) is { } seat ? world.Stat(e.Op, seat) : null;
@@ -786,11 +814,14 @@ internal sealed class SkillContextExpressionWorld(PlayerSkillContext owner, Play
     Func<string, int?>? number = null, SkillProgramTriggerFacts? windowFacts = null,
     IProgramExpressionWorld? ownerWindowFacts = null, Func<int, string, bool?>? bindingContains = null,
     Func<string, IReadOnlyList<ProgramExpressionCardFact>?>? bindingCards = null,
-    Func<ProgramExpressionCardFact, bool?>? stillAtSource = null) : IProgramExpressionWorld
+    Func<ProgramExpressionCardFact, bool?>? stillAtSource = null,
+    Func<CardZoneKind, int?>? ownerPersistentZoneCount = null) : IProgramExpressionWorld
 {
     public int? WindowStat(string stat, string participant) => ProgramExpressions.ReadWindowStat(windowFacts, stat, participant, selectedTarget is not null);
     public int? BindingStat(string stat, string name) => bindingStat?.Invoke(stat, name);
     public int? Number(string name) => number?.Invoke(name);
+    public int? OwnerPersistentZoneCount(CardZoneKind zone) => ownerPersistentZoneCount is null
+        ? ownerWindowFacts?.OwnerPersistentZoneCount(zone) : ownerPersistentZoneCount(zone);
     public IReadOnlyList<int>? UseResultTargets(string bind) => ownerWindowFacts?.UseResultTargets(bind);
     public int? WindowAmount() => ownerWindowFacts?.WindowAmount();
     public IReadOnlyList<ProgramExpressionCardFact>? GivenCards(int giver, int recipient) =>

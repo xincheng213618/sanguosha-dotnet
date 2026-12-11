@@ -3,27 +3,83 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineProgramPersistentCombatPoliciesRuntime
 {
-    void IPersistentCombatPolicyProgramHost.SetTurnHandLimitFromPlayDamage(ProgramSkillFrame frame) => SetProgramTurnHandLimitFromPlayDamage(frame);
+    void IPersistentCombatPolicyProgramHost.SetTurnHandLimitFromPlayDamage(ProgramSkillFrame frame, SkillProgramEffect effect) => SetProgramTurnHandLimitFromPlayDamage(frame, effect);
     void IPersistentCombatPolicyProgramHost.GrantGameFactionAttackRangeTargets(ProgramSkillFrame frame, string factionId) => GrantProgramGameFactionAttackRangeTargets(frame, factionId);
-    internal void SetProgramTurnHandLimitFromPlayDamage(ProgramSkillFrame frame)
+    internal void SetProgramTurnHandLimitFromPlayDamage(ProgramSkillFrame frame, SkillProgramEffect? effect = null)
     {
         if (frame.OwnerSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || frame.WindowContext?.Window != SkillProgramTriggerWindow.PlayPhaseStarting)
             throw new InvalidOperationException("Damage-derived hand limit requires the owner's current play phase start.");
-        var state = new GameEngine.ProgramPlayDamageHandLimit(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerAccess._playPhaseDamageDealtByCurrentPlayer);
-        _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits[frame.OwnerSeat] = state;
+        var turn = _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber;
+        var limits = _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits;
+        var recoveries = limits.TryGetValue(frame.OwnerSeat, out var previous) && previous.TurnNumber == turn
+            ? previous.Recoveries : [];
+        var state = new GameEngine.ProgramPlayDamageHandLimit(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, turn,
+            _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId,
+            _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerAccess._playPhaseDamageDealtByCurrentPlayer)
+        { Recoveries = recoveries };
+        if (effect is { SourceBind: { } draw, PhaseEndRecoveryTrigger: { } end })
+        {
+            var skill = _contentRegistry._contentRegistry.GetSkill(frame.SkillId).Program;
+            var start = skill?.Triggers.SingleOrDefault(trigger => trigger.Id == frame.TriggerId);
+            var finish = skill?.Triggers.SingleOrDefault(trigger => trigger.Id == end);
+            if (_actualPhases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Play } phase ||
+                phase.ActorSeat != frame.OwnerSeat || phase.TurnNumber != turn || skill?.GameplayHash != frame.GameplayHash ||
+                start is null || frame.InstructionIndex < 2 || frame.InstructionIndex > start.Effects.Count ||
+                !SetTurnHandLimitFromPlayDamageDescriptor.IsRecoveryPayment(start.Effects[frame.InstructionIndex - 2], draw) ||
+                !SetTurnHandLimitFromPlayDamageDescriptor.IsRecoveryBinding(finish))
+                throw new InvalidOperationException("Damage-derived hand limit recovery lost its paid draw or actual Play phase.");
+            var drawn = ProgramBoundCardRuntime.GetProgramCardSet(frame, draw);
+            if (drawn.SourceLocations.Count != drawn.CardIds.Count || drawn.SourceLocations.Any(location => location != CardLocation.Hand(frame.OwnerSeat)))
+                throw new InvalidOperationException("Damage-derived hand limit recovery requires the owner's actual draw.");
+            var candidate = new ProgramTriggerCandidate(frame.OwnerSeat, frame.SkillId, end, frame.SkillInstanceId,
+                frame.GameplayHash, finish!.Priority, 0);
+            state = state with
+            {
+                Phase = phase,
+                Recoveries = [.. recoveries, new(frame.Id, phase, candidate, drawn.CardIds.Count, state.DamageCount)]
+            };
+        }
+        limits[frame.OwnerSeat] = state;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageHandLimitChangedEvent(state.OwnerSeat, state.SkillId, state.TurnNumber, state.PhaseInstanceId, state.DamageCount));
     }
 
     internal void AccumulateProgramPlayDamageHandLimit(int sourceSeat, int amount)
     {
-        if (amount <= 0 || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || sourceSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat || !_coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits.TryGetValue(sourceSeat, out var state) || state.TurnNumber != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber || state.PhaseInstanceId != _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId)
+        var limits = _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits;
+        if (amount <= 0 || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play ||
+            sourceSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat ||
+            !limits.TryGetValue(sourceSeat, out var state) || state.TurnNumber != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber)
             return;
+        var phase = state.Phase is not null || state.Recoveries.Count > 0 ? _actualPhases.Current() : null;
+        var updatesLimit = state.Phase is { } origin ? phase == origin :
+            state.PhaseInstanceId == _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId;
+        var updatesRecovery = phase is not null && state.Recoveries.Any(recovery => recovery.Phase == phase);
+        if (!updatesLimit && !updatesRecovery) return;
         state = state with
         {
-            DamageCount = checked(state.DamageCount + amount)
+            DamageCount = updatesLimit ? checked(state.DamageCount + amount) : state.DamageCount,
+            Recoveries = updatesRecovery ? state.Recoveries.Select(recovery => recovery.Phase == phase
+                ? recovery with { DamageCount = checked(recovery.DamageCount + amount) } : recovery).ToArray() : state.Recoveries
         };
-        _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits[sourceSeat] = state;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageHandLimitChangedEvent(state.OwnerSeat, state.SkillId, state.TurnNumber, state.PhaseInstanceId, state.DamageCount));
+        limits[sourceSeat] = state;
+        if (updatesLimit)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageHandLimitChangedEvent(state.OwnerSeat, state.SkillId, state.TurnNumber, state.PhaseInstanceId, state.DamageCount));
+    }
+
+    public bool HasOpenRecovery(ActualDiscardRecoveryPhaseKey phase) =>
+        _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits.TryGetValue(phase.ActorSeat, out var state) &&
+        state.Recoveries.Any(recovery => recovery.Phase == phase);
+
+    public IReadOnlyList<ActualPhaseEndItem> CollectRecovery(ActualDiscardRecoveryPhaseKey phase)
+    {
+        var limits = _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits;
+        if (phase.Kind != ActualDiscardRecoveryPhaseKind.Play || !limits.TryGetValue(phase.ActorSeat, out var state) ||
+            state.TurnNumber != phase.TurnNumber || !state.Recoveries.Any(recovery => recovery.Phase == phase)) return [];
+
+        limits[phase.ActorSeat] = state with
+        { Recoveries = state.Recoveries.Where(recovery => recovery.Phase != phase).ToArray() };
+        return state.Recoveries.Where(recovery => recovery.Phase == phase && recovery.DamageCount >= recovery.DrawCount)
+            .Select(recovery => new ActualPhaseEndItem(recovery.Candidate, recovery.Order) { RetainAfterSkillLoss = true }).ToArray();
     }
 
     internal IEnumerable<RuleQueryContribution> ProgramDamageHandLimitContributions(CharacterState owner)

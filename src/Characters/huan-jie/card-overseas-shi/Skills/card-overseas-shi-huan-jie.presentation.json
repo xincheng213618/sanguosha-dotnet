@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:overseas-shi-gongmou": {
+      "name": "共谋",
+      "description": "准备阶段开始时，你可以与一名其他角色交换手牌。若你没有手牌，只能选择有手牌的角色。交换后，你于本回合获得【奇策】。"
+    }
+  }
+}

@@ -139,11 +139,13 @@ internal static class Program
             Check("Hell activity UI: five tiers real five seats dormant auxiliary and restore", () => HellActivityUiChecks.FiveTierLobbyRealFiveSeatsDormantAuxiliaryAndRestore(output));
             Check("Wenhe activity UI: private goal eight seats and cross-configuration restore", () => WenheActivityUiChecks.SurvivalLobbyPrivateGoalEightSeatsAndCrossConfigurationRestore(output));
             Check("Guandu activity UI: two armies roles event and cold restore", () => GuanduActivityUiChecks.TwoArmiesCommanderGeneralEventAndCrossConfigurationRestore(output));
+            Check("Guandu 2026 UI: random army, private draft and cold restore", GuanduActivityUiChecks.RandomAssignmentsAndColdRestore2026);
             Check("identity dual generals show consecutive choices portraits and both skill sources", () => IdentityDualGeneralUiChecks.SelectionAndTable(output));
             Check("Interaction motion: native lifecycle reversal and preference cancellation", InteractionMotionChecks.NativeLifecyclePreservesLayoutAndRetiresAnimations);
             Check("selection, target toggle, cancel and play use legal actions", CheckSelections);
             Check("Automatic targets UI: unique card and conversion drafts", AutomaticTargetSelectionChecks.CardAndConversionDraftsSelectOnlyUniqueTargets);
             Check("Automatic targets UI: active skill material legality and prompt defaults", AutomaticTargetSelectionChecks.ActiveSkillDraftsFollowMaterialLegality);
+            Check("Active skill draft UI: Sanyao requires equal card and target counts in either selection order", ActiveSkillMatchingCountUiChecks.SanyaoDraftRequiresEqualCountsInEitherOrder);
             Check("Automatic rescue UI: unavailable rescue passes and real choices remain", () => AutomaticRescuePassChecks.UnavailableRescuePass(output));
             Check("conversion choices retain exact provenance without leaking trusted action details", CardConversionUiChecks.Run);
             Check("conversion skill rail selects published materials including chains and delayed cards", () => ConversionSkillSelectionChecks.SingleCardRules(output));
@@ -248,10 +250,11 @@ internal static class Program
                vm.VisibleTableModes.Any(mode => mode.ModeId == "activity:shenwu-2017") &&
                vm.VisibleTableModes.Any(mode => mode.ModeId == "activity:nian-2016") &&
                vm.VisibleTableModes.Any(mode => mode.ModeId == "activity:dragon-boat-2018") &&
-               vm.VisibleTableModes.Any(mode => mode.ModeId == "activity:guandu-2023") &&
+               vm.VisibleTableModes.Any(mode => mode.ModeId == StandardGuanduActivityPackage.ModeId) &&
+               vm.VisibleTableModes.Any(mode => mode.ModeId == StandardGuandu2026ActivityPackage.ModeId) &&
                vm.VisibleTableModes.Any(mode => mode.ModeId == WushuangMode.ModeId && mode.PlayerCount == 2) &&
                vm.VisibleTableModes.Select(mode => mode.ModeBadge).ToHashSet().SetEquals(
-                   ["经典身份", "双将身份", "公开阵营", "双将试验", "五阶 PVE", "五阶生存", "五阶竞舟", "五阶军争", "限时单挑"]) &&
+                   ["经典身份", "双将身份", "公开阵营", "双将试验", "五阶 PVE", "五阶生存", "五阶竞舟", "五阶军争", "官渡军争", "限时单挑"]) &&
                vm.StartingRoles.Any(role => role.Role is null) &&
                vm.StartingRoles.Where(role => role.Role.HasValue).Select(role => role.Role!.Value).ToHashSet()
                    .SetEquals([Role.Lord, Role.Loyalist, Role.Rebel, Role.Renegade]) && vm.SelectedStartingRole.Role is null,

@@ -8,7 +8,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
     IMatchParticipantStateAccess participants, IProgramContentQueries content,
     IProgramTurnQueries turn, IProgramPhaseQueries phase, ICardMovementBatchQueue movementBatches,
     IProgramWindowCandidateQueries candidatesQuery, IProgramDrawDiscardWindowObservers observers,
-    IProgramLifecycleFacts lifecycle, IGuanduDrawWindowCandidates guandu,
+    IProgramLifecycleFacts lifecycle, IProgramForeignDrawStartingCandidates foreignDraw,
     IPhysicalCardDrawOperations draws, INativeDrawAttemptRuntime attempts,
     IProgramMovementWindows movementWindows, IOwnedDrawPhaseFacts facts, IOwnedDrawPhaseNativeOperations native,
     IActualDiscardRecoveryPhaseQueries actualPhases, IActualDiscardRecoveryPhaseOperations phaseOperations,
@@ -60,7 +60,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
         else
         {
             phaseOperations.Start(ActualDiscardRecoveryPhaseKind.Draw, actorSeat);
-            if (!facts.HasAttemptCapability) return false;
+            if (!facts.HasAttemptCapability && schedules.Current?.AdditionalEndingReturn is null) return false;
         }
 
         var frame = new DrawPhaseObligationFrame(frames.NextId(), actorSeat, turn.TurnNumber, true,
@@ -74,10 +74,23 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
     internal bool IsExtraDrawPhase() => phase.Phase == TurnPhase.Draw &&
         (frames.OfType<DrawPhaseObligationFrame>().LastOrDefault()?.IsExtra ?? ScheduledDrawOccurrence(turn.CurrentSeat).HasValue);
 
-    private long? ScheduledDrawOccurrence(int actorSeat) =>
-        phase.Phase == TurnPhase.Draw && actorSeat == turn.CurrentSeat &&
-        schedules.Current is { Phase: TurnPhase.Draw, Frame: var program, ParentFrame: { } parent } &&
-        parent.OwnerSeat == actorSeat && program.WindowContext?.ParentFrameId == parent.Id ? program.Id : null;
+    private long? ScheduledDrawOccurrence(int actorSeat)
+    {
+        if (phase.Phase != TurnPhase.Draw || actorSeat != turn.CurrentSeat ||
+            schedules.Current is not { Phase: TurnPhase.Draw, Frame: var program } schedule)
+            return null;
+
+        if (schedule.EndingReturn is { } ending)
+            return ending.PhaseKind == ActualDiscardRecoveryPhaseKind.Draw && ending.Parent.OwnerSeat == actorSeat &&
+                program.OwnerSeat == actorSeat && program.WindowContext?.ParentFrameId == ending.Parent.Id ? program.Id : null;
+
+        if (schedule.AdditionalEndingReturn is { } additional)
+            return additional.Ending.ActorSeat == actorSeat && additional.Ending.TurnNumber == turn.TurnNumber &&
+                program.OwnerSeat == actorSeat ? additional.OccurrenceId : null;
+
+        return schedule.ParentFrame is { } parent && parent.OwnerSeat == actorSeat &&
+            program.WindowContext?.ParentFrameId == parent.Id ? program.Id : null;
+    }
 
     private bool OwnsScheduledDraw(DrawPhaseObligationFrame frame) =>
         frame is { IsExtra: true, ParentFrameId: null, PhaseOccurrenceFrameId: { } occurrence } &&
@@ -250,7 +263,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
                 candidates = observers.IncludeAttributedDrawObservers(owner, candidates);
                 candidates = observers.IncludeYanPuDrawObservers(owner, candidates);
                 candidates = observers.IncludeShiGyDrawObservers(owner, candidates);
-                candidates = guandu.IncludeGuanduForeignDrawObservers(owner, candidates, out windowParticipants);
+                candidates = foreignDraw.IncludeForeignDrawStartingCandidates(owner, candidates, out windowParticipants);
             }
             if (window == SkillProgramTriggerWindow.DrawPhaseEnded)
                 candidates = ProgramDrawDiscardWindowEntryRuntime.IncludeDrawEndedObservers(owner, candidates, observers);
@@ -313,6 +326,12 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
                 throw new InvalidOperationException("An inserted draw phase lost its exact parent phase.");
             phaseOperations.Restore(parent);
             frames.Advance(parent.Id); return;
+        }
+        if (scheduled && schedules.Current?.IsPartOfEndingPhaseInsertion == true)
+        {
+            if (!scheduler.Value.ResumeScheduledProgramPhase())
+                throw new InvalidOperationException("The inserted Draw could not return to its original Ending schedule.");
+            return;
         }
         if (facts.Winner != Winner.None) { native.AdvanceRulesAndPublishState(); return; }
         if (!participants.Players[frame.OwnerSeat].IsAlive) { native.EndTurn(); return; }

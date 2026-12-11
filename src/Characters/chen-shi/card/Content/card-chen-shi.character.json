@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-shi",
+  "skills": [
+    {
+      "registrationOrder": 920300,
+      "programBundle": "card-chen-shi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:qingbei",
+        "name": "擎北",
+        "description": "轮开始时，你可挑选任意数量的花色。本轮你不能使用所选花色的牌。你用完一张有花色的手牌后，按所选花色的数量摸牌。"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920301,
+      "pools": { "current": 920301 },
+      "definition": {
+        "id": "card:chen-shi",
+        "name": "陈式",
+        "portraitKey": "card-chen-shi",
+        "skillId": "card:qingbei",
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:chen-shi",
+        "variantId": "qingbei",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

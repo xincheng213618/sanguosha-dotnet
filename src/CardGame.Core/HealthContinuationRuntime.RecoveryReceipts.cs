@@ -2,6 +2,56 @@ namespace CardGame.Core;
 
 internal sealed partial class HealthContinuationRuntime
 {
+    internal void BeginBoundOperationRecovery(ProgramSkillFrame frame, int targetSeat, int amount)
+    {
+        if (frames.Top != frame || frame.OperationRecovery is not null ||
+            BoundRecoveryInstruction(frame) is not { Amount: FixedProgramAmount issued, ResultBind: { } bind } instruction ||
+            issued.Value != amount || amount <= 0 || !BoundRecoveryTargetMatches(frame, instruction, targetSeat) ||
+            frame.ChoiceBindings.Any(binding => binding.Name == bind))
+            throw new InvalidOperationException("A bound recovery must start on its exact instruction owner.");
+
+        frames.ReplaceTop(frame with
+        {
+            OperationRecovery = new(new(frame.Id, frame.InstructionIndex, frame.GameplayHash), frame.OwnerSeat, targetSeat, amount)
+        });
+    }
+
+    internal bool OwnsBoundOperationRecovery(ProgramSkillFrame frame) =>
+        frame.OperationRecovery is not null && BoundRecoveryInstruction(frame) is not null;
+
+    internal void CompleteBoundOperationRecovery(long frameId)
+    {
+        var frame = frames.ActiveProgram(frameId);
+        if (BoundRecoveryInstruction(frame) is not { Amount: FixedProgramAmount amount, ResultBind: { } bind } instruction ||
+            frame.OperationRecovery is not { Result: { } result } recovery || !recovery.BelongsTo(frame) ||
+            recovery.SourceSeat != frame.OwnerSeat || recovery.RequestedAmount != amount.Value ||
+            !BoundRecoveryTargetMatches(frame, instruction, recovery.TargetSeat) ||
+            recovery.NativeFrameId is { } nativeId && nativeId <= frame.Id ||
+            recovery.NativeFrameId is null && result != new ProgramOperationRecoveryResult(0) ||
+            result.OriginalRecovered < 0 || result.RedirectedRecovered < 0 ||
+            result.RedirectedSeat is { } redirected && (!facts.IsValidPlayerSeat(redirected) || result.OriginalRecovered != 0) ||
+            result.RedirectedSeat is null && result.RedirectedRecovered != 0 ||
+            frame.ChoiceBindings.Any(binding => binding.Name == bind))
+            throw new InvalidOperationException("A bound recovery lost its exact native result.");
+
+        var option = result.OriginalRecovered > 0
+            ? RecoverProgramOperationDescriptor.Performed : RecoverProgramOperationDescriptor.Skipped;
+        frames.ReplaceTop(frame with
+        {
+            OperationRecovery = null,
+            ChoiceBindings = Array.AsReadOnly(frame.ChoiceBindings.Append(new ProgramChoiceResultBinding(bind, option, frame.OwnerSeat)).ToArray())
+        });
+    }
+
+    private RecoverProgramInstruction? BoundRecoveryInstruction(ProgramSkillFrame frame) =>
+        TypedRecoveryPausedEffect(frame)?.CompiledInstruction is RecoverProgramInstruction { ResultBind: not null } instruction
+            ? instruction : null;
+
+    private bool BoundRecoveryTargetMatches(ProgramSkillFrame frame, RecoverProgramInstruction instruction, int targetSeat) =>
+        facts.IsValidPlayerSeat(targetSeat) && instruction.TargetReference is null &&
+        (instruction.Target == SkillProgramEffectTarget.Owner && targetSeat == frame.OwnerSeat ||
+         instruction.Target == SkillProgramEffectTarget.SelectedTarget && frame.SelectedTargetSeats is [var selected] && targetSeat == selected);
+
     internal void RecordProgramRecoveryRequest(ResolutionFrame? parent, RecoveryAttempt attempt)
     {
         if (parent is not ProgramSkillFrame owner || attempt.Completion.Producer != RecoveryAttemptProducer.Program) return;

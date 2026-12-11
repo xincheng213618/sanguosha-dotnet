@@ -101,4 +101,6 @@ public sealed partial record CardsMovedTriggerWindowFrame(
     public long? ResumeFactionRequestCostFrameId { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DeferredTurnEndPreludeReturn? DeferredTurnEndReturn { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResumeNativeMovementSettlement { get; init; }
 }

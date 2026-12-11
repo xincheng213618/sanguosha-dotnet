@@ -9,6 +9,7 @@ internal interface IProgramDeckCardsFacts : IProgramSelectionQuery
     bool Alive(int seat);
     long MovementSequence { get; }
     IReadOnlyList<ProgramDeckCard> DrawPile { get; }
+    IReadOnlyList<ProgramDeckCard> DiscardPile { get; }
     IReadOnlyList<CardMovementRecord> MovementRange(long before, long after);
     IEnumerable<DeckCardsObtainedEvent> ObtainedEvents { get; }
     bool IsRedirectedGain(CardMovementRecord movement, CardLocation requested);
@@ -20,6 +21,7 @@ internal interface IProgramDeckCardsOperations : IProgramRuntimeOperations
     bool EnsureDrawPile();
     void MoveCards(IReadOnlyList<int> ids, CardLocation destination, CardMoveReason reason,
         Action<long, IReadOnlyList<CardMovementRecord>> afterPhysicalRecords);
+    void ObtainPublicDiscardCard(int cardId, int ownerSeat);
     SkillProgramStepOutcome AwaitMovements(long frameId, int ownerSeat);
 }
 
@@ -32,6 +34,24 @@ internal sealed class ProgramDeckCardsRuntime(IProgramRuntimeFrames frames, IPro
 
     private static CardConversionSource Source(ProgramSkillFrame frame) =>
         new(frame.SkillId, RuntimeRules_Core_ProgramLifecycle.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId);
+
+    public SkillProgramStepOutcome ObtainFirstDiscardCard(ProgramSkillFrame supplied, SkillProgramEffect effect)
+    {
+        var frame = frames.ActiveProgram(supplied.Id);
+        if (frames.Top?.Id != frame.Id || frame.WindowContext is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting })
+            throw new InvalidOperationException("A phase-start discard gain requires its active Play-start instruction.");
+        if (!facts.Alive(frame.OwnerSeat))
+            return SkillProgramStepOutcome.Continue;
+        foreach (var card in facts.DiscardPile.Reverse())
+        {
+            if (!ProgramCardKindMatch.Contains(effect.CardKinds, card.Kind))
+                continue;
+            operations.ObtainPublicDiscardCard(card.Id, frame.OwnerSeat);
+            return operations.AwaitMovements(frame.Id, frame.OwnerSeat);
+        }
+
+        return SkillProgramStepOutcome.Continue;
+    }
 
     public SkillProgramStepOutcome ObtainDeckCards(ProgramSkillFrame supplied, SkillProgramEffect effect)
     {

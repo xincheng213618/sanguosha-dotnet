@@ -81,8 +81,12 @@ internal sealed partial class CharacterJiangGanOlRuntime
         // entity hops through the processing zone and only seats stay public.
         var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(targetState);
         var taken = hand[_randomOperations._random.Next(hand.Count)];
-        _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Hand(target), CardLocation.Processing, new($"skill-program.{(frame.SkillId)}.daoshu-take"), movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, owner.Seat, frame.Id));
-        _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Processing, CardLocation.Hand(owner.Seat), new($"skill-program.{(frame.SkillId)}.daoshu-take"));
+        var source = CardLocation.Hand(target);
+        var reason = new CardMoveReason($"skill-program.{frame.SkillId}.daoshu-take");
+        _corePhysicalMovementFacadesOperations.MoveCard(taken, source, CardLocation.Processing, reason,
+            movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, owner.Seat, frame.Id));
+        _ownedCardAcquisitions.Deliver(frame.Id, taken, source, owner.Seat, reason,
+            () => _corePhysicalMovementFacadesOperations.MoveCard(taken, CardLocation.Processing, CardLocation.Hand(owner.Seat), reason));
         var takenSuit = _coreProgramCardPoliciesOperations.GetProgramEffectiveSuit(owner, taken);
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(owner.Name)} 发动【盗书】，选择{(CoreNativeCardClassificationsRuntime.GetSuitDisplayName(chosenSuit))}，获得 {(targetState.Name)} 的一张手牌。", owner.Seat, target);
         active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);

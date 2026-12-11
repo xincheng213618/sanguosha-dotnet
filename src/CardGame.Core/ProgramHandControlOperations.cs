@@ -5,6 +5,8 @@ internal interface IHandControlProgramHost
     SkillProgramStepOutcome ExecuteHandControl(SkillProgramEffect effect, ProgramSkillFrame frame);
 }
 
+public sealed record ProgramRevealedHandColor(int CardId, CardColor Color);
+
 /// <summary>A serializable, instruction-owned selection over public counts and physical owned cards.</summary>
 public sealed record ProgramHandControlDraft(
     SkillProgramEffectOp Operation,
@@ -16,7 +18,17 @@ public sealed record ProgramHandControlDraft(
     IReadOnlyList<int>? CandidateCardIds = null,
     IReadOnlyList<CardLocation>? CandidateLocations = null,
     IReadOnlyList<int>? RevealedCardIds = null,
-    int ObtainedCount = 0);
+    int ObtainedCount = 0)
+{
+    private readonly IReadOnlyList<ProgramRevealedHandColor>? _revealedColors;
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ProgramRevealedHandColor>? RevealedColors
+    {
+        get => _revealedColors;
+        init => _revealedColors = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
+}
 
 public sealed record ProgramHandCountInterventionEvent(long ResolutionId, string SkillId,
     int OwnerSeat, int TargetSeat, string Intervention) : IGameEvent;
@@ -32,7 +44,7 @@ internal abstract class HandControlDescriptor : ProgramOperationDescriptorBase
         static (_, _) => { });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "amount", "useMaximumHp", "stateId", "condition");
+        r.AllowOnly("op", "target", "amount", "useMaximumHp", "stateId", "resultBind", "condition");
         var target = FilterBoundCardsProgramOperationDescriptor.Owner(r);
         var maximumHp = r.Has("useMaximumHp") && r.RequiredBool("useMaximumHp");
         if (r.Has("amount") || r.Has("useMaximumHp") && Op != SkillProgramEffectOp.DrawThenPutOwnedCardOnTopParticipants)
@@ -40,7 +52,11 @@ internal abstract class HandControlDescriptor : ProgramOperationDescriptorBase
         var policy = r.OptionalIdentifier("stateId");
         if (r.Has("stateId") && (Op != SkillProgramEffectOp.RevealHandColorDiscardAndTake || policy != "two-colors"))
             throw new InvalidOperationException($"Invalid hand-control color policy at {r.Path}: two-colors requires revealHandColorDiscardAndTake.");
-        var effect = new SkillProgramEffect(Op, target, 0, r.Condition(), booleanValue: maximumHp, stateId: policy);
+        var colorCount = r.OptionalIdentifier("resultBind");
+        if (colorCount is not null && (Op != SkillProgramEffectOp.RevealHandColorDiscardAndTake || policy is not null))
+            throw new InvalidOperationException($"Invalid hand-control result at {r.Path}: the color-count result requires revealHandColorDiscardAndTake.");
+        var effect = new SkillProgramEffect(Op, target, 0, r.Condition(), booleanValue: maximumHp,
+            stateId: policy, resultBind: colorCount);
         RequireAlways(effect, r.Path);
         return effect;
     }
@@ -55,6 +71,8 @@ internal sealed class RevealHandColorDiscardAndTakeDescriptor : HandControlDescr
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.RevealHandColorDiscardAndTake;
     public override ISkillProgramEffectHandler Handler { get; } = new RevealHandColorDiscardAndTakeHandler();
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        effect.ResultBind is { } bind ? [new CreateNumberBinding(bind)] : [];
 }
 internal sealed class DrawThenPutOwnedCardOnTopParticipantsDescriptor : HandControlDescriptor
 {
@@ -65,6 +83,24 @@ internal sealed class DrawTurnOwnerThenDiscardMaximumHandForDodgeDescriptor : Ha
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.DrawTurnOwnerThenDiscardMaximumHandForDodge;
     public override ISkillProgramEffectHandler Handler { get; } = new DrawTurnOwnerThenDiscardMaximumHandForDodgeHandler();
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
+    {
+        r.AllowOnly("op", "target", "zones", "condition");
+        IReadOnlyList<CardZoneKind> zones = [];
+        if (r.Has("zones"))
+        {
+            zones = r.RequiredEnumArray<CardZoneKind>("zones");
+            if (zones.Count == 0 || zones.Distinct().Count() != zones.Count ||
+                zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment)))
+                throw new InvalidOperationException($"Invalid maximum-hand discard zones at {r.Path}.");
+        }
+
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0,
+            r.Condition(), zones: zones);
+        RequireAlways(effect, r.Path);
+        return effect;
+    }
 }
 internal sealed class LoseOwnerSkillsAndGrantDescriptor : ProgramOperationDescriptorBase
 {

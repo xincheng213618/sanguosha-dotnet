@@ -2,9 +2,17 @@ namespace CardGame.Core;
 
 /// <summary>One real discard; the suit is frozen before equipment removal and its observers.</summary>
 public sealed record ProgramBoundDiscardSlashReceipt(int InstructionIndex, string SourceBind,
-    int CardId, CardKind CardKind, CardLocation SourceLocation, Suit EffectiveSuit, int MovementSequence);
+    int CardId, CardKind CardKind, CardLocation SourceLocation, Suit EffectiveSuit, int MovementSequence)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
+}
 public sealed record TurnSlashSuitAllowance(long GrantSequence, int TurnNumber, int TurnSeat,
-    long ParentFrameId, int EffectIndex, CardUseEffectSource Source, Suit Suit);
+    long ParentFrameId, int EffectIndex, CardUseEffectSource Source, Suit Suit)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
+}
 public sealed record TurnSlashSuitAllowanceGrantedEvent(TurnSlashSuitAllowance Policy) : IGameEvent;
 public sealed record FirstRoundGameUsageRefund(long GrantSequence, int TurnNumber, int TurnSeat,
     long ParentFrameId, int EffectIndex, CardUseEffectSource Source, string UsageId, int RoundNumber);
@@ -21,7 +29,7 @@ public sealed partial record PlayerSnapshot
 
 internal interface IBoundDiscardSlashBenefitsHost
 {
-    SkillProgramStepOutcome DiscardBoundCardForTurnSlashBenefits(ProgramSkillFrame frame, string sourceBind);
+    SkillProgramStepOutcome DiscardBoundCardForTurnSlashBenefits(ProgramSkillFrame frame, string sourceBind, bool currentPlayPhase);
     void ScheduleFirstRoundGameUsageRefund(ProgramSkillFrame frame);
 }
 internal sealed record RequireFirstLimitedActivation : ProgramResourceOperation;
@@ -30,6 +38,8 @@ internal sealed class DiscardBoundCardForTurnSlashBenefitsDescriptor : TurnEffec
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.DiscardBoundCardForTurnSlashBenefits;
     public override ISkillProgramEffectHandler Handler { get; } = new DiscardBoundCardForTurnSlashBenefitsHandler();
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.CurrentPlayPhase ? new(Activated: ProgramTrackedFact.ActualPlayPhase) : default;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Move,
         static (effect, context) =>
         {
@@ -40,9 +50,10 @@ internal sealed class DiscardBoundCardForTurnSlashBenefitsDescriptor : TurnEffec
         });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
     {
-        reader.AllowOnly("op", "target", "sourceBind", "condition");
+        reader.AllowOnly("op", "target", "sourceBind", "condition", "currentPlayPhase");
         var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0,
-            reader.Condition(), sourceBind: reader.RequiredIdentifier("sourceBind"));
+            reader.Condition(), sourceBind: reader.RequiredIdentifier("sourceBind"))
+        { CurrentPlayPhase = reader.Has("currentPlayPhase") && reader.RequiredBool("currentPlayPhase") };
         RequireAlways(effect, reader.Path);
         return effect;
     }
@@ -55,7 +66,7 @@ public sealed class DiscardBoundCardForTurnSlashBenefitsHandler : ISkillProgramE
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.DiscardBoundCardForTurnSlashBenefits;
     public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat, ISkillProgramEffectHost host) =>
-        host.GetCapability<IBoundDiscardSlashBenefitsHost>().DiscardBoundCardForTurnSlashBenefits(frame, effect.SourceBind!);
+        host.GetCapability<IBoundDiscardSlashBenefitsHost>().DiscardBoundCardForTurnSlashBenefits(frame, effect.SourceBind!, effect.CurrentPlayPhase);
 }
 
 internal sealed class ScheduleFirstRoundGameUsageRefundDescriptor : TurnEffectProgramOperationDescriptorBase
@@ -83,18 +94,23 @@ internal sealed partial class TurnCardUseEffectStore
     private readonly List<FirstRoundGameUsageRefund> _firstRoundGameUsageRefunds = [];
     internal IReadOnlyList<TurnSlashSuitAllowance> SlashSuitAllowances => Array.AsReadOnly(_slashSuitAllowances.ToArray());
     internal IReadOnlyList<FirstRoundGameUsageRefund> FirstRoundGameUsageRefunds => Array.AsReadOnly(_firstRoundGameUsageRefunds.ToArray());
-    internal TurnSlashSuitAllowance GrantSlashSuitAllowance(int turn, int turnSeat, long parent, int effect, CardUseEffectSource source, Suit suit)
+    internal TurnSlashSuitAllowance GrantSlashSuitAllowance(int turn, int turnSeat, long parent, int effect,
+        CardUseEffectSource source, Suit suit, ActualDiscardRecoveryPhaseKey? playPhase = null)
     {
         ValidateBoundSlashTurnSource(turn, turnSeat, parent, effect, source);
         if (!Enum.IsDefined(suit)) throw new InvalidOperationException("A turn suit grant requires a defined frozen suit.");
+        if (playPhase is not null && (playPhase.Kind != ActualDiscardRecoveryPhaseKind.Play ||
+            playPhase.TurnNumber != turn || playPhase.ActualTurnOwnerSeat != turnSeat || playPhase.ActorSeat != source.OwnerSeat))
+            throw new InvalidOperationException("A Play-scoped suit grant requires its exact actual Play source.");
         var existing = _slashSuitAllowances.SingleOrDefault(p => p.ParentFrameId == parent && p.EffectIndex == effect);
         if (existing is not null)
         {
-            if (existing.TurnNumber != turn || existing.TurnSeat != turnSeat || existing.Source != source || existing.Suit != suit)
+            if (existing.TurnNumber != turn || existing.TurnSeat != turnSeat || existing.Source != source ||
+                existing.Suit != suit || existing.PlayPhase != playPhase)
                 throw new InvalidOperationException("A turn Slash suit grant changed its frozen meaning.");
             return existing;
         }
-        var issued = new TurnSlashSuitAllowance(++_grantSequence, turn, turnSeat, parent, effect, source, suit);
+        var issued = new TurnSlashSuitAllowance(++_grantSequence, turn, turnSeat, parent, effect, source, suit) { PlayPhase = playPhase };
         _slashSuitAllowances.Add(issued);
         return issued;
     }
@@ -114,8 +130,12 @@ internal sealed partial class TurnCardUseEffectStore
         _firstRoundGameUsageRefunds.Add(issued);
         return issued;
     }
-    internal bool HasSlashSuitAllowance(int turn, int turnSeat, int owner, Suit? suit) => suit is { } actual && actual != Suit.None &&
-        _slashSuitAllowances.Any(p => p.TurnNumber == turn && p.TurnSeat == turnSeat && p.Source.OwnerSeat == owner && p.Suit == actual);
+    internal bool HasSlashSuitAllowance(int turn, int turnSeat, int owner, Suit? suit, ActualDiscardRecoveryPhaseKey? playPhase) =>
+        suit is { } actual && actual != Suit.None && ActiveSlashSuitAllowances(turn, turnSeat, owner, playPhase).Any(p => p.Suit == actual);
+
+    internal IEnumerable<TurnSlashSuitAllowance> ActiveSlashSuitAllowances(int turn, int turnSeat, int owner, ActualDiscardRecoveryPhaseKey? playPhase) =>
+        _slashSuitAllowances.Where(p => p.TurnNumber == turn && p.TurnSeat == turnSeat && p.Source.OwnerSeat == owner &&
+            (p.PlayPhase is null || p.PlayPhase == playPhase));
     private static void ValidateBoundSlashTurnSource(int turn, int turnSeat, long parent, int effect, CardUseEffectSource source)
     {
         if (turn <= 0 || turnSeat < 0 || parent <= 0 || effect < 0 || source.OwnerSeat != turnSeat ||

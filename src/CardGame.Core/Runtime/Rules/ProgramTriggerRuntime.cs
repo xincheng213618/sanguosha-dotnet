@@ -236,12 +236,13 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
                     candidate.OwnerSeat, candidate.SkillInstanceId) && reveal.GameplayHash == candidate.GameplayHash &&
                 query.Frames.Any(frame => frame.Id == context.ParentFrameId) &&
                 (trigger.Suits.Count == 0 || trigger.Suits.Contains(reveal.Suit));
-        return CanRunProgramTriggerWindow(query, owner, trigger, features, candidate, context);
+        return CanRunProgramTriggerWindow(query, owner, trigger, features, candidate, context,
+            authorization is not null);
     }
 
     private bool CanRunProgramTriggerWindow<TQuery>(TQuery query,
         CharacterState owner, SkillProgramTrigger trigger, ProgramInstructionFeatures features,
-        ProgramTriggerCandidate candidate, ProgramSkillWindowContext context)
+        ProgramTriggerCandidate candidate, ProgramSkillWindowContext context, bool hasInvocationAuthorization)
         where TQuery : IProgramTriggerDamageQuery, IProgramTriggerCardsQuery, IProgramTriggerEligibilityQuery, IProgramTriggerSelectionQuery, IProgramTriggerWindowQuery
     {
         return context.Window switch
@@ -306,7 +307,11 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
                     ? owner.Seat == query.CurrentSeat
                     : owner.Seat != query.CurrentSeat && query.Players[query.CurrentSeat].IsAlive) &&
                 query.Frames.OfType<PlayPhaseStartingBoundaryFrame>().LastOrDefault() is { } starting &&
-                starting.Id == context.ParentFrameId && starting.OwnerSeat == query.CurrentSeat,
+                starting.Id == context.ParentFrameId && starting.OwnerSeat == query.CurrentSeat &&
+                (features.FirstInstruction is not { TargetRequiresMovableCard: true } payment ||
+                 payment.Zones.Contains(CardZoneKind.Equipment) && query.GetEquipment(owner).Count > 0 ||
+                 payment.Zones.Contains(CardZoneKind.Hand) && query.GetHand(owner).Any(card =>
+                     !query.IsSelfHandCategoryDiscardForbidden(owner.Seat, card, CardLocation.Hand(owner.Seat), OwnedCardMoveIntent.Discard))),
             SkillProgramTriggerWindow.TurnEnding =>
                 context.SourceSeat == query.CurrentSeat && context.TargetSeat == query.CurrentSeat &&
                 (query.DecideTriggerProof(ProgramTriggerProofPhase.DeadOwnerEnding, new DeadOwnerTriggerProofRequest(candidate)) == true || (trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.IssuedFixedDistanceEnding
@@ -327,7 +332,8 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
             SkillProgramTriggerWindow.DyingEntering =>
                 query.ActiveDying is { } entering && entering.VictimSeat == context.TargetSeat &&
                 (trigger.Subject == SkillProgramTriggerSubject.Any || entering.VictimSeat == owner.Seat) &&
-                (query.Players[entering.VictimSeat].Hp <= 0 || query.HasXuRongDyingQualification(candidate, context)) &&
+                (query.Players[entering.VictimSeat].Hp <= 0 || query.HasXuRongDyingQualification(candidate, context) ||
+                    DyingEntryFactsRuntime.IsFirstOtherEntry(entering, owner.Seat) && DyingEntryFactsRuntime.RequiresFirstOtherEntry(trigger)) &&
                 query.Frames.OfType<ProgramLifecycleTriggerWindowFrame>().LastOrDefault() is { } entry &&
                 entry.Id == context.ParentFrameId && entry.ResumeDyingFrameId == entering.FrameId,
             SkillProgramTriggerWindow.SelfDyingResponse =>
@@ -375,7 +381,8 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
             SkillProgramTriggerWindow.OtherActualTurnStarted => (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
             SkillProgramTriggerWindow.AfterHpLost or SkillProgramTriggerWindow.AfterHpRecovered or SkillProgramTriggerWindow.AfterHealthChanged =>
                 context.HpChange is { } change &&
-                (query.DecideTriggerProof(ProgramTriggerProofPhase.HpChangeOwner, new HpTriggerProofRequest(owner, trigger, candidate, context, change)) ?? change.TargetSeat == owner.Seat) && change.Amount > 0 &&
+                (trigger.IssuedTurnTargetRecoveryOnly ? hasInvocationAuthorization :
+                    query.DecideTriggerProof(ProgramTriggerProofPhase.HpChangeOwner, new HpTriggerProofRequest(owner, trigger, candidate, context, change)) ?? change.TargetSeat == owner.Seat) && change.Amount > 0 &&
                 query.Frames.OfType<HpChangedTriggerWindowFrame>().LastOrDefault() is { } hpWindow &&
                 hpWindow.Id == context.ParentFrameId && hpWindow.Change == change &&
                 hpWindow.Candidates[hpWindow.CandidateIndex] == candidate,
@@ -528,6 +535,9 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
             return false;
         if (trigger.DamageCardKinds.Count > 0 &&
             (query.EffectiveDamageCardKind(damage) is not { } kind || !ProgramCardKindMatch.Contains(trigger.DamageCardKinds, kind)))
+            return false;
+        if (trigger.DamageSinglePhysicalCardKind is { } physicalKind &&
+            (context.Amount <= 0 || query.SinglePhysicalDamageUseCardKind(damage) != physicalKind))
             return false;
         var features = ProgramInstructionResolver.Default.Features(trigger);
         if (features.HasOperation(SkillProgramEffectOp.StartPindian) &&

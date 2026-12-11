@@ -41,6 +41,7 @@ internal sealed partial class CoreGameEngineProgramChoicesRuntime
             HasClaimableDamageCards = effect.Options.Any(option => option.Condition.ContainsHasClaimableDamageCards()) && _coreProgramLifecycleOperations.GetClaimableProgramDamageCards(frame).Length > 0,
             HasOwnedCardCategory = (zones, categories, kinds) => (zones.Contains(CardZoneKind.Equipment) && _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[decision.PlayerSeat]).Any(card => CoreGameEngineProgramCardPaymentsRuntime.MatchesProgramCardFilter(card.Kind, categories, kinds))) || (zones.Contains(CardZoneKind.Hand) && _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[decision.PlayerSeat]).Any(card => CoreGameEngineProgramCardPaymentsRuntime.MatchesProgramCardFilter(card.Kind, categories, kinds)))
         };
+        context = _coreProgramLifecycleOperations.WithPendingDamageAi(context, decision.PlayerSeat, plan.Instructions, frame.WindowContext);
         return decision.Choices.Select(choice =>
         {
             var facts = context with

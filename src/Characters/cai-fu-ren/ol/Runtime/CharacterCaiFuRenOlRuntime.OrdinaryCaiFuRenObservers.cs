@@ -7,7 +7,7 @@ internal sealed partial class CharacterCaiFuRenOlRuntime
     internal bool CanContinueIssuedOrdinaryCaiFuRen(ProgramSkillFrame f)
     {
         if (IsIssuedOrdinaryCaiFuRenXianzhou(f))
-            return _coreEquipmentDonationObserversOperations.Value.IsValidAllEquipmentDonation(f);
+            return true;
         if (f.OrdinaryQieting is not { Paid: true })
             return false;
         return true;
@@ -16,16 +16,39 @@ internal sealed partial class CharacterCaiFuRenOlRuntime
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 27595)]
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 27595)]
     internal bool PermitPaidOrdinaryCaiFuRen(ProgramSkillFrame f) => CanContinueIssuedOrdinaryCaiFuRen(f);
+    private bool ValidOrdinaryQietingEquipment(ProgramSkillFrame frame, OrdinaryQietingReceipt receipt)
+    {
+        if (receipt is not { Paid: true, Stage: OrdinaryQietingStage.MovementChildren, Option: "equipment", CardId: { } cardId, EquipmentMovements: { } moves } ||
+            moves.Entry.CardKind != receipt.PrintedKind || moves.Replacement?.CardKind != receipt.MobileSelection?.ReplacedKind)
+            return false;
+        return moves.Matches(cardId, CardLocation.Equipment(receipt.Qualification.TurnOwnerSeat), CardLocation.Equipment(frame.OwnerSeat),
+            new(OrdinaryQietingMoveReason), receipt.MobileSelection?.ReplacedCardId, receipt.Before, receipt.After,
+            _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements);
+    }
+
+    private bool IsPaidQietingMovement(OrdinaryQietingReceipt receipt, CardMovementRecord move) =>
+        move.Sequence > receipt.Before && move.Sequence <= receipt.After &&
+        (move.Reason != CardMoveReasons.WoodenOxTransfer || receipt.GrainIds.Contains(move.CardId)) &&
+        _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(move);
+
     internal bool IsOrdinaryQietingPaidMovement(ProgramSkillFrame f, CardMovementRecord m)
     {
-        if (f.OrdinaryQieting is not { Paid: true } r || !_coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Contains(m) || m.Sequence <= r.Before || m.Sequence > r.After)
+        if (f.OrdinaryQieting is not { Paid: true } r || !IsPaidQietingMovement(r, m))
             return false;
-        if (CharacterCaiFuRenBoundaryMobileRuntime.IsBoundaryMobileQieting(f) && r.Stage == OrdinaryQietingStage.MovementChildren)
-            return _characterCaiFuRenBoundaryMobileOperations.IsBoundaryMobileQietingPaidMovement(f, m);
         if (r.Stage == OrdinaryQietingStage.MovementChildren)
-            return m.CardId == r.CardId && m.CardKind == r.PrintedKind && m.From == CardLocation.Equipment(r.Qualification.TurnOwnerSeat) && m.To == CardLocation.Equipment(f.OwnerSeat) && m.Reason.Value == OrdinaryQietingMoveReason || r.PrintedKind == CardKind.WoodenOx && r.GrainIds.Contains(m.CardId) && m.From == CardLocation.WoodenOxGrain(r.Qualification.TurnOwnerSeat) && m.To == CardLocation.WoodenOxGrain(f.OwnerSeat) && m.Reason == CardMoveReasons.WoodenOxTransfer;
+        {
+            if (r.Option == "equipment")
+                return ValidOrdinaryQietingEquipment(f, r) && r.EquipmentMovements!.IncludesMovement(m);
+            return r.Option == "hand" && CharacterCaiFuRenBoundaryMobileRuntime.IsBoundaryMobileQieting(f) &&
+                m.CardId == r.CardId && m.CardKind == r.PrintedKind && m.From == CardLocation.Hand(r.Qualification.TurnOwnerSeat) &&
+                m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == CharacterCaiFuRenBoundaryMobileRuntime.BoundaryMobileQietingHandReason;
+        }
         return r.Stage == OrdinaryQietingStage.DrawChildren && r.DrawOutcome is { } o && (o.ActualDrawIds.Contains(m.CardId) && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(f.OwnerSeat) && m.Reason.Value == OrdinaryQietingDrawReason || m.From == CardLocation.DiscardPile && m.To == CardLocation.DrawPile && m.Reason == CardMoveReasons.Reshuffle);
     }
+
+    private bool HasQietingSilverLionDeparture(ProgramSkillFrame frame, OrdinaryQietingReceipt receipt, int holder,
+        int? cardId = null, CardMoveReason? reason = null) =>
+        ValidOrdinaryQietingEquipment(frame, receipt) && receipt.EquipmentMovements!.HasSilverLionDeparture(holder, cardId, reason);
 
     internal bool OrdinaryQietingFirstChild(ProgramSkillFrame f, ResolutionFrame child)
     {
@@ -39,11 +62,16 @@ internal sealed partial class CharacterCaiFuRenOlRuntime
             return state.ResumeProgramFrameId == f.Id && state.Continuation == ProgramLifecycleContinuation.ResumeCharacterStateChange && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CharacterStateChangedEvent>().Any(e => e.Change.Id == state.Id && e.Change.ParentFrameId == f.Id);
         if (child is RecoveryReplacementFrame recovery)
             return IsOrdinaryCaiFuRenRecoveryParent(f, recovery);
-        if (child is HpChangedTriggerWindowFrame mobileHp && CharacterCaiFuRenBoundaryMobileRuntime.IsBoundaryMobileQieting(f))
-            return _characterCaiFuRenBoundaryMobileOperations.IsBoundaryMobileQietingHpChild(f, mobileHp);
         if (child is HpChangedTriggerWindowFrame hp)
-            return r.Stage == OrdinaryQietingStage.MovementChildren && r.PrintedKind == CardKind.SilverLion && hp.ResumeFrameId == f.Id && hp.Continuation == PostEventContinuation.AwaitedProgramMovement && hp.Change.ParentFrameId == f.Id && hp.Change.Kind == HpChangeKind.Recovery && hp.Change.SourceSeat == r.Qualification.TurnOwnerSeat && hp.Change.TargetSeat == r.Qualification.TurnOwnerSeat && hp.Change.Amount == 1;
-        return child is CardsMovedTriggerWindowFrame moved && CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved) && moved.Batch.ParentFrameId == f.Id && moved.Batch.OriginOwnerSeat == f.OwnerSeat && moved.Batch.OriginSkillId == f.SkillId && moved.Batch.OriginSkillInstanceId == f.SkillInstanceId && moved.Batch.Movements.Count > 0 && moved.Batch.Movements.All(m => IsOrdinaryQietingPaidMovement(f, m));
+            return hp.ResumeFrameId == f.Id && hp.Continuation == PostEventContinuation.AwaitedProgramMovement &&
+                hp.Change.ParentFrameId == f.Id && hp.Change.Kind == HpChangeKind.Recovery && hp.Change.Amount == 1 &&
+                hp.Change.SourceSeat == hp.Change.TargetSeat && HasQietingSilverLionDeparture(f, r, hp.Change.TargetSeat);
+        if (child is not CardsMovedTriggerWindowFrame moved || !CoreDamageObserverCursorQueriesRuntime.ProgramMovementReturnMatches(f, moved))
+            return false;
+        if (r is { Stage: OrdinaryQietingStage.MovementChildren, Option: "equipment" })
+            return ValidOrdinaryQietingEquipment(f, r) && r.EquipmentMovements!.IncludesBatch(moved.Batch) &&
+                moved.Batch.Movements.All(move => IsPaidQietingMovement(r, move));
+        return moved.Batch.Movements.All(move => IsOrdinaryQietingPaidMovement(f, move));
     }
 
     internal bool OrdinaryQietingObserverSuffix(int index) => _coreObserverSubtreesOperations.HasObserverSuffix(index, (n) => _coreObserverSubtreesOperations.IsMovementObserverEdge(n) || _coreSameNameHandDiscardOrDamageObserversOperations.IsSameNameHandObserverEdge(n) || _characterYanPuOlOperations.IsYanPuDyingExitEdge(n) || _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(_resolutionStackOperations2._resolutionStack()[n], _resolutionStackOperations2._resolutionStack()[n - 1]) || CoreGameEngineNativeDrawAttemptsRuntime.NativeDrawAttemptRidesOn(_resolutionStackOperations2._resolutionStack()[n], _resolutionStackOperations2._resolutionStack()[n - 1]), (n, dying) => _coreObserverSubtreesOperations.IsSuspendedOrPaidRescueObserverSuffix(n, dying));
@@ -54,10 +82,15 @@ internal sealed partial class CharacterCaiFuRenOlRuntime
     {
         if (f.OrdinaryQieting is not { Paid: true } r)
             return false;
-        if (recovery.ParentFrameId == f.Id && CharacterCaiFuRenBoundaryMobileRuntime.IsBoundaryMobileQieting(f))
-            return _characterCaiFuRenBoundaryMobileOperations.IsBoundaryMobileQietingRecovery(f, recovery);
         if (recovery.ParentFrameId == f.Id)
-            return r.Stage == OrdinaryQietingStage.MovementChildren && r.PrintedKind == CardKind.SilverLion && _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, f) && recovery.Return.Continuation == PostEventContinuation.AwaitedProgramMovement && recovery.Attempt.SourceSeat == r.Qualification.TurnOwnerSeat && recovery.Attempt.TargetSeat == r.Qualification.TurnOwnerSeat && recovery.Attempt.Amount == 1 && recovery.Attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion && recovery.Attempt.Completion.CardId == r.CardId && recovery.Attempt.Completion.MoveReason?.Value == OrdinaryQietingMoveReason;
+        {
+            var attempt = recovery.Attempt;
+            return _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, f) &&
+                recovery.Return.Continuation == PostEventContinuation.AwaitedProgramMovement &&
+                attempt.Completion.Producer == RecoveryAttemptProducer.SilverLion &&
+                attempt.SourceSeat == attempt.TargetSeat && attempt.Amount == 1 && attempt.Completion.MoveReason is { } reason &&
+                HasQietingSilverLionDeparture(f, r, attempt.TargetSeat, attempt.Completion.CardId, reason);
+        }
         var i = _resolutionStackOperations._resolutionStack.FindIndex(p => p.Id == f.Id);
         var j = _resolutionStackOperations._resolutionStack.FindIndex(p => p.Id == recovery.Id);
         return i >= 0 && j > i + 1 && OrdinaryQietingFirstChild(f, _resolutionStackOperations._resolutionStack[i + 1]) && OrdinaryQietingObserverSuffix(i) && _coreRecoveryReplacementDamageRidesOperations.RecoveryReplacementFrameRidesOn(recovery, _resolutionStackOperations._resolutionStack[j - 1]);

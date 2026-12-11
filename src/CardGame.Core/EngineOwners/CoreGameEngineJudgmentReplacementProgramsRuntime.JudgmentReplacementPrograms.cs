@@ -202,19 +202,20 @@ internal sealed partial class CoreGameEngineJudgmentReplacementProgramsRuntime
             _coreNativeJudgmentOperations.ReplaceJudgmentFrame(_coreNativeJudgmentOperations.GetJudgmentFrame(pending.Id)with { CardId = replacement.Id, CardKind = replacement.Kind, Suit = committedSuit });
             movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(oldJudgmentCard, oldFrom, oldTo, CardMoveReasons.ProgramJudgmentOldCard, happyWeiYanGainDestination: oldGainDestination));
             _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(oldJudgmentCard, oldFrom, oldTo);
-            movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(replacement, replacementFrom, CardLocation.Processing, CardMoveReasons.ProgramJudgmentReplace));
+            var replacementEntry = _corePhysicalMovementFacadesOperations.RecordMovement(replacement, replacementFrom, CardLocation.Processing, CardMoveReasons.ProgramJudgmentReplace);
+            movements.Add(replacementEntry);
             _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(replacement, replacementFrom, CardLocation.Processing);
             if (pending.DelegatedReplacement is not null)
             {
                 movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(replacement, CardLocation.Processing, oldFrom, CardMoveReasons.ProgramJudgmentReplace));
                 _coreGainGiftProgramsOperations.RecordDelegatedJudgmentPayment(pending, batch.Id);
                 _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(replacement, replacementFrom, CardLocation.Processing);
-                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(replacement, replacementFrom, CardMoveReasons.ProgramJudgmentReplace);
+                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(replacementEntry);
                 _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(replacement, replacementFrom, CardLocation.Processing);
             }
             else
             {
-                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(replacement, replacementFrom, CardMoveReasons.ProgramJudgmentReplace);
+                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(replacementEntry);
                 _corePhysicalMovementFacadesOperations.ResolveWoodenOxMove(replacement, replacementFrom, CardLocation.Processing);
                 movements.Add(_corePhysicalMovementFacadesOperations.RecordMovement(replacement, CardLocation.Processing, oldFrom, CardMoveReasons.ProgramJudgmentReplace));
                 _corePhysicalMovementFacadesOperations.ClearJudgmentEffectiveKindAfterMove(replacement, CardLocation.Processing, oldFrom);

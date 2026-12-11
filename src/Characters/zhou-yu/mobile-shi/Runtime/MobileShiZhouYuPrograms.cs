@@ -151,7 +151,7 @@ internal sealed class ResolveShiZhouYuChiyunDescriptor : ProgramOperationDescrip
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
         static (_, context) => context.PublicControlValue(1));
     public override ProgramFactRequirements FactRequirements => new(Activated: ProgramTrackedFact.NativeLogicalDiscard,
-        Triggered: ProgramTrackedFact.NativeLogicalDiscard);
+        Triggered: ProgramTrackedFact.NativeLogicalDiscard | ProgramTrackedFact.ActualDiscardRecoveryPhase);
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireTriggerWindow(SkillProgramTriggerWindow.CardsGained)];
     public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;

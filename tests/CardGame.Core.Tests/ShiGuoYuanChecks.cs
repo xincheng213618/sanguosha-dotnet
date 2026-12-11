@@ -8,6 +8,8 @@ internal static class ShiGuoYuanChecks
     private const string Hero = "mobile:shi-guo-yuan", Qingdao = "mobile:shi-qingdao", Xiugeng = "mobile:shi-xiugeng", Chenshe = "mobile:shi-chenshe",
         Driver = "fixture:shi-guo-yuan-driver", Watch = "fixture:shi-guo-yuan-watch", Quiet = "fixture:shi-guo-yuan-quiet", Aggressor = "fixture:shi-guo-yuan-aggro",
         Peer = "fixture:shi-guo-yuan-peer", Foe = "fixture:shi-guo-yuan-foe", Deck = "fixture:shi-guo-yuan-deck";
+    private const string PeakHero = "card:peak-doudizhu-shi-guo-yuan", PeakQingdao = "card:peak-doudizhu-shi-qingdao";
+    private const string PeakDrawReason = "skill.card-peak-doudizhu-shi-guo-yuan.qingdao.draw";
     public static void FrozenComparisonPersistentLimitAndLatestRecordCold()
     {
         var s = Scene.Start(); s.Offer(Xiugeng); s.Activate(); s.Record([0, 1]); s.Play();
@@ -84,6 +86,76 @@ internal static class ShiGuoYuanChecks
         }
     }
 
+    internal static void PeakQingdaoClaimsDiscardOrDrawsCold()
+    {
+        Check(PeakHero, PeakQingdao, dodge: true);
+        Check(PeakHero, PeakQingdao, dodge: false);
+        Check(Hero, Qingdao, dodge: false);
+
+        static void Check(string hero, string skill, bool dodge)
+        {
+            var hand = new ShanheStartingCard(dodge ? CardKind.Dodge : CardKind.Crossbow, Suit.Heart, 2);
+            var scene = Scene.Start(aggressor: true, startingHand: [hand], hero: hero);
+            scene.Play();
+            var skillIds = scene.V(0).Skills!.Select(item => item.ContentId).ToArray();
+            scene.Need(new[] { skill, Xiugeng, Chenshe }.All(skillIds.Contains),
+                "The selected edition keeps its own Qingdao and shares the two unchanged skills.");
+            var beforeHp = scene.V(0).Hp;
+            var handCard = scene.V(0).Hand.Single().Id;
+            scene.End();
+            if (dodge)
+            {
+                scene.Reach(() => scene.P is { PlayerSeat: 0, Kind: DecisionKind.RespondDodge });
+                scene.Answer(choice => choice.Cards.SequenceEqual([handCard]));
+            }
+
+            scene.Offer(skill);
+            scene.Need(scene.V(0).Hp == beforeHp - (dodge ? 0 : 1),
+                "The completed opponent Slash reaches the expected Qingdao damage branch.");
+            scene.Activate();
+            scene.Reach(() => scene.P?.SkillPrompt?.SkillId == skill && scene.P.Choices.Any(choice => Branch(choice) == "obtain"));
+            var frame = scene.G.ResolutionStack.OfType<ProgramSkillFrame>().Single(item => item.SkillId == skill);
+            var original = scene.E<CardUseFinishedEvent>().Single(fact => fact.ResolutionId == frame.ShiGuoYuan!.OriginalUse);
+            scene.Cold();
+            scene.Answer(choice => Branch(choice) == "obtain");
+            if (!dodge && hero == PeakHero)
+            {
+                scene.Offer(Watch);
+                scene.Need(scene.G.ResolutionStack.OfType<NativeDrawAttemptFrame>().Single().Context is
+                    { ParentFrameId: var parent, RecipientSeat: 0, RequestedCount: 1 } && parent == frame.Id,
+                    "A normal draw-start observer can suspend the original Qingdao fallback exactly once.");
+                scene.Cold();
+                scene.Answer(choice => Key(choice) == "skip");
+            }
+            scene.Reach(() => scene.G.ResolutionStack.All(item => item.Id != frame.Id));
+
+            var obtained = scene.E<ShiGyBenefitObtainedEvent>().SingleOrDefault(fact => fact.FrameId == frame.Id);
+            var draw = scene.E<NativeDrawAttemptStartedEvent>().SingleOrDefault(fact => fact.Context.ParentFrameId == frame.Id);
+            if (dodge)
+            {
+                scene.Need(draw is null && obtained?.CardId == original.CardId && scene.G.CardMovements.Any(move =>
+                        move.CardId == original.CardId && move.From == CardLocation.DiscardPile && move.To == CardLocation.Hand(0)),
+                    "Peak Qingdao claims the exact available Slash from discard without requesting a draw.");
+            }
+            else if (hero == PeakHero)
+            {
+                var reason = new CardMoveReason(PeakDrawReason);
+                scene.Need(obtained is null && draw is { Context: { RecipientSeat: 0, RequestedCount: 1, Reason: var source } } &&
+                    source == reason && scene.G.CardMovements.Count(move => move.Reason == reason &&
+                        move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(0)) == 1,
+                    "Without a discarded Dodge, Peak Qingdao requests one native draw even with Dodges in the draw pile.");
+            }
+            else
+            {
+                scene.Need(draw is null && obtained is { RequestedKind: CardKind.Dodge, CardId: { } card } &&
+                    scene.G.CardMovements.Any(move => move.CardId == card && move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(0)),
+                    "The mobile version still obtains a matching Dodge directly from the draw pile.");
+            }
+
+            scene.Cold();
+        }
+    }
+
     private static string? Key(PromptChoice c) => c.Parameters.GetValueOrDefault("program-action");
     private static string? Branch(PromptChoice c) => c.Parameters.GetValueOrDefault("branch");
     private sealed class Scene(GameEngine game, ContentRegistry registry)
@@ -133,25 +205,29 @@ internal static class ShiGuoYuanChecks
             Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray(), G.CardMovements, Events = G.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(G.AcceptedCommands) });
         private string Dump() => JsonSerializer.Serialize(new { G.State.TurnNumber, P, Compared = E<ShiGyComparedEvent>(), Paid = E<ShiGyDiscardPaidEvent>(),
             Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
-        public static Scene Start(bool aggressor = false, IReadOnlyList<ShanheStartingCard>? startingHand = null)
+        public static Scene Start(bool aggressor = false, IReadOnlyList<ShanheStartingCard>? startingHand = null, string hero = Hero)
         {
-            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
+            var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(hero));
             var hand = startingHand ?? [new(CardKind.Slash, Suit.Spade, 5), new(CardKind.Dodge, Suit.Heart, 2), new(CardKind.Dodge, Suit.Heart, 3), new(CardKind.Peach, Suit.Heart, 4), new(CardKind.Alcohol, Suit.Club, 6)];
             var foes = Enumerable.Range(1, 3).Select(seat => new ShanheCombatantDefinition(aggressor && seat == 1 ? Foe : Peer, Hp: 8)
             { StartingHand = [new(aggressor && seat == 1 ? CardKind.Slash : CardKind.Peach, Suit.Heart, 7)] }).ToArray();
-            var setup = new ShanheBattleSetup(631, 1, "shi-guo-yuan-native", Hero, 3, 0, 0, 0, 0, [Driver, Watch], hand, [], foes, [], new string('a', 64));
+            var setup = new ShanheBattleSetup(631, 1, "shi-guo-yuan-native", hero, 3, 0, 0, 0, 0, [Driver, Watch], hand, [], foes, [], new string('a', 64));
             var g = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null,
                 HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
                 UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12 }, registry);
             var s = new Scene(g, registry); s.Accept(new StartGameCommand()); return s;
         }
     }
-    private sealed class Fixture : IGameContentPackage
+    private sealed class Fixture(string hero) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-shi-guo-yuan", new(1, 0, 0));
         public void Register(IContentRegistryBuilder b)
         {
-            CharacterFixtureContent.Register(b, Hero);
+            CharacterFixtureContent.Register(b, Hero, hero);
+            var drawObserver = hero == PeakHero ? """
+                ,{"id":"fallback-draw","window":"nativeDrawStarting","subject":"owner","optional":true,"isSkillInvocation":false,
+                  "effects":[{"op":"chooseOption","target":"owner","resultBind":"draw","options":[{"id":"continue"}]}]}
+                """ : "";
             var rules = $$"""
             {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[
               {"id":"{{Driver}}","revision":1,"modifiers":[{"id":"keep","query":"handLimit","operation":"add","value":20,"priority":0}],
@@ -160,7 +236,7 @@ internal static class ShiGuoYuanChecks
                  {"id":"damage-eight","minCards":0,"maxCards":0,"minTargets":1,"maxTargets":1,"targetKind":"otherLiving","usesPerTurn":null,"effects":[{"op":"damage","target":"selectedTarget","amount":8}]},
                  {"id":"drop-xiugeng","minCards":0,"maxCards":0,"minTargets":0,"maxTargets":0,"targetKind":"anyLiving","usesPerTurn":null,"effects":[{"op":"loseOwnerSkillsAndGrant","target":"owner","skillIds":["{{Xiugeng}}"],"sourceBind":"{{Quiet}}"}]}
                ]},
-              {"id":"{{Watch}}","revision":1,"triggers":[{"id":"paid-discard","window":"discardPileReceived","subject":"owner","discardOwnerScope":"own","movementOccurrence":"perBatch","movementReasons":["skill.mobile-shi-guo-yuan.discard"],"optional":false,"isSkillInvocation":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"paid","options":[{"id":"continue"}]}]}]},
+              {"id":"{{Watch}}","revision":1,"triggers":[{"id":"paid-discard","window":"discardPileReceived","subject":"owner","discardOwnerScope":"own","movementOccurrence":"perBatch","movementReasons":["skill.mobile-shi-guo-yuan.discard"],"optional":false,"isSkillInvocation":false,"effects":[{"op":"chooseOption","target":"owner","resultBind":"paid","options":[{"id":"continue"}]}]}{{drawObserver}}]},
               {"id":"{{Quiet}}","revision":1,"triggers":[
                 {"id":"no-draw","window":"drawPhaseStarting","subject":"owner","optional":false,"effects":[{"op":"adjustNormalDraw","target":"owner","amount":-2}]},
                 {"id":"no-play","window":"afterNormalDraw","subject":"owner","optional":false,"effects":[{"op":"skipTurnPhases","target":"owner","phases":["play"]}]}]},
@@ -174,7 +250,7 @@ internal static class ShiGuoYuanChecks
             b.AddGeneral(new(Peer, "真实同桌", "", Quiet, "wei", 8)); b.AddGeneral(new(Foe, "真实原生进攻者", "", Aggressor, "wei", 8));
             b.AddDeck(new(Deck, "固定实体牌堆", 0, 0, []) { PhysicalCards = Enumerable.Range(0, 80).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Heart, 2)).ToArray() });
             b.AddMode(new(ShanheBattleSetup.BattleModeId, "势国渊真实记录与顺序救援", 4, 4, new Dictionary<string, int>(), Deck,
-                GeneralPoolIds: [Hero, Peer, Foe], ModeKind: ContentModeKind.Team, TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));
+                GeneralPoolIds: [hero, Peer, Foe], ModeKind: ContentModeKind.Team, TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));
         }
     }
 }

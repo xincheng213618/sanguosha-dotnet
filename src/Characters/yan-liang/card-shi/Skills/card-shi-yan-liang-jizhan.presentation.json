@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:shi-jizhan": {
+      "name": "急战",
+      "description": "在你的出牌阶段，若结算结束的牌与上一张牌有共同目标，你可以摸一张牌。",
+      "triggerLabels": { "repeated-target-draw": "连续用牌有共同目标，可摸一张牌" }
+    }
+  }
+}

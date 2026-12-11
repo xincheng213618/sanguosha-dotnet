@@ -6,8 +6,10 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
     internal ProgramInteractionRouter ProgramInteractions => _programInteractionsOperations._programInteractions ??= new(ProgramInteractionCatalog.Default, _kernelCoreProgramRuntimeModulesOperations.BindRuntimeHandler, ResolveProgramActivationChoice, _modeRuntimeOperations._modeRuntime.PromptAnswers);
 
     internal bool CanInvokeProgramSkill(ProgramSkillFrame frame) =>
-        _coreNationalSkillsOperations.HasRuntimeSkillInstance(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], frame.SkillId, frame.SkillInstanceId) ||
-        ProgramInvocations.Allows(frame, _resolutionStackOperations._resolutionStack.FirstOrDefault(parent => parent.Id == frame.WindowContext?.ParentFrameId));
+        frame.IsBorrowedActivation
+            ? ProgramBorrowedActivationRuntime.Allows(frame, _resolutionSchedulerOperations._resolutionScheduler.ParentOf(frame.Id))
+            : _coreNationalSkillsOperations.HasRuntimeSkillInstance(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], frame.SkillId, frame.SkillInstanceId) ||
+              ProgramInvocations.Allows(frame, _resolutionStackOperations._resolutionStack.FirstOrDefault(parent => parent.Id == frame.WindowContext?.ParentFrameId));
 
     [ProgramAnswerBefore(1)]
     internal bool TryResolveRoundOnceProgramAnswer(PromptChoice selected) => _coreRoundOnceCardlessProgramRequestsOperations.TryResolveRoundOnceCardlessProgramSlash(selected, false);
@@ -156,8 +158,7 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
     internal IReadOnlyList<ProgramTriggerCandidate> CollectForeignTurnStartCandidates(CharacterState turnOwner, SkillProgramTriggerFacts turnOwnerFacts) => _programTurnWindowEntryOperations.Get().CollectForeignTurnStartCandidates(turnOwner, turnOwnerFacts);
     internal bool TryBeginPlayEndingProgramWindow(CharacterState owner) => _programTurnWindowEntryOperations.Get().TryBeginPlayEndingProgramWindow(owner);
     internal static bool MatchesPlayEndingTurnOwnerScope(SkillProgramTurnOwnerScope scope, bool ownSeat) => ProgramTurnWindowEntryRuntime.MatchesPlayEndingTurnOwnerScope(scope, ownSeat);
-    internal static bool IsGuanduForeignDrawTrigger(SkillProgramTrigger trigger) => ProgramDrawDiscardWindowEntryRuntime.IsGuanduForeignDrawTrigger(trigger);
-    internal IReadOnlyList<ProgramTriggerCandidate> IncludeGuanduForeignDrawObservers(CharacterState subject, IReadOnlyList<ProgramTriggerCandidate> existing, out IReadOnlyDictionary<int, SkillProgramTriggerFacts>? participants) => _programDrawDiscardWindowEntryOperations.Get().IncludeGuanduForeignDrawObservers(subject, existing, out participants);
+    internal IReadOnlyList<ProgramTriggerCandidate> IncludeForeignDrawStartingCandidates(CharacterState subject, IReadOnlyList<ProgramTriggerCandidate> existing, out IReadOnlyDictionary<int, SkillProgramTriggerFacts>? participants) => _programDrawDiscardWindowEntryOperations.Get().IncludeForeignDrawStartingCandidates(subject, existing, out participants);
     internal bool TryBeginDrawPhaseProgramWindow(CharacterState owner, bool skipPlayPhaseAfterDraw) => _programDrawDiscardWindowEntryOperations.Get().TryBeginDrawPhase(owner, skipPlayPhaseAfterDraw);
     internal bool TryBeginAfterNormalDrawProgramWindow(CharacterState owner) => _programDrawDiscardWindowEntryOperations.Get().TryBeginAfterNormalDraw(owner);
     internal bool TryBeginDrawPhaseEndedProgramWindow(CharacterState owner, GameEngine.DelayedTurnEffects delayedEffects) => _programDrawDiscardWindowEntryOperations.Get().TryBeginDrawPhaseEnded(owner, (int)delayedEffects);
@@ -371,7 +372,9 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
     {
         var activateChoices = decision.Choices.Where(choice => choice.Parameters.GetValueOrDefault("program-action") == "activate").ToArray();
         var skip = decision.Choices.SingleOrDefault(choice => choice.Parameters.GetValueOrDefault("program-action") == "skip");
-        if (activateChoices.Length > 1)
+        if (activateChoices.Length > 1 ||
+            activateChoices is [var branch] && branch.Parameters.ContainsKey("choice-group") &&
+            _resolutionStackOperations._resolutionStack.LastOrDefault() is DamageTriggerWindowFrame { TriggerWindow: SkillProgramTriggerWindow.AfterDamageApplied })
             return SelectAiProgramChoiceGroup(decision, activateChoices, skip);
         var pendingTrigger = GetPendingProgramTriggerCandidate();
         var pendingContext = pendingTrigger.Context;
@@ -394,6 +397,7 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
         var trigger = ProgramInstructionResolver.Default.Resolve(skill.Program!, ProgramInstructionSourceKind.Trigger, bindingId).Trigger!;
         var owner = _coreMatchParticipantsPlayersAccess._players[decision.PlayerSeat];
         var publicContext = CoreGameEnginePhaseHandExtraTurnAiRuntime.WithPhaseHandExtraTurnTargetPricing(WithProgramConditionFacts(CreateProgramAiPublicContext(trigger, owner, decision.PlayerSeat), owner, skillId, skillInstanceId), skill.Program!, trigger);
+        publicContext = WithPendingDamageAi(publicContext, owner.Seat, trigger.Effects, pendingContext, pendingTrigger.Candidate);
         var estimate = EstimateCompositionForAi(owner, trigger.Effects, publicContext, windowContext: pendingContext,
             ownerWindowFacts: _expressionWorlds.CreateTriggerExpressionWorld(pendingTrigger.Candidate, pendingContext, pendingContext.Facts)).Estimate;
         estimate = _corePhaseHandExtraTurnAiOperations.IncludePhaseHandExtraTurnDeclarationForAi(estimate, owner, skillId, skillInstanceId, skill.Program!, trigger, publicContext, pendingContext);
@@ -411,11 +415,15 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
 
     internal PromptChoice SelectAiProgramChoiceGroup(PendingDecision decision, IReadOnlyList<PromptChoice> activateChoices, PromptChoice? skip)
     {
-        var parentOwnerSeat = _resolutionStackOperations._resolutionStack.LastOrDefault() switch
+        var parent = _resolutionStackOperations._resolutionStack.LastOrDefault();
+        var parentOwnerSeat = parent switch
         {
             TurnEndingBoundaryFrame ending => ending.Items[ending.ItemIndex].Candidate?.OwnerSeat ?? -1,
             ProgramLifecycleTriggerWindowFrame lifecycle => lifecycle.Candidates[lifecycle.CandidateIndex].OwnerSeat,
             PlayPhaseStartingBoundaryFrame starting when starting.Items.Skip(starting.ItemIndex).Any(item => item.Candidate?.OwnerSeat == decision.PlayerSeat) => decision.PlayerSeat,
+            DamageTriggerWindowFrame { TriggerWindow: SkillProgramTriggerWindow.AfterDamageApplied } damage
+                when damage.CandidateIndex >= 0 && damage.CandidateIndex < damage.Candidates.Count =>
+                damage.Candidates[damage.CandidateIndex].OwnerSeat,
             _ => -1
         };
         if (parentOwnerSeat != decision.PlayerSeat)
@@ -429,6 +437,17 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             var candidateContext = pendingTrigger.Context;
             var candidate = pendingTrigger.Candidate with { SkillId = skill.Id, BindingId = trigger.Id,
                 SkillInstanceId = choice.Parameters["skill-instance-id"], GameplayHash = skill.Program!.GameplayHash, Priority = trigger.Priority };
+            if (parent is DamageTriggerWindowFrame damage)
+            {
+                var group = GetProgramTrigger(pendingTrigger.Candidate).ChoiceGroup;
+                candidate = candidate with { Priority = pendingTrigger.Candidate.Priority };
+                if (candidateContext.ParentFrameId != damage.Id || group is null || trigger.ChoiceGroup != group ||
+                    choice.Parameters.GetValueOrDefault("choice-group") != group ||
+                    (candidate with { BindingId = pendingTrigger.Candidate.BindingId }) != pendingTrigger.Candidate ||
+                    !damage.Candidates.Skip(damage.CandidateIndex).Any(member => member.ToProgramCandidate() == candidate))
+                    throw new InvalidOperationException("An AI after-damage choice lost its native group branch.");
+                candidateContext = CreateAfterDamageProgramContext(damage, candidate);
+            }
             var publicContext = CoreGameEnginePhaseHandExtraTurnAiRuntime.WithPhaseHandExtraTurnTargetPricing(WithProgramConditionFacts(CreateProgramAiPublicContext(trigger, owner, decision.PlayerSeat), owner, choice.Parameters["skill-id"], choice.Parameters["skill-instance-id"]), skill.Program!, trigger);
             var estimate = EstimateCompositionForAi(owner, trigger.Effects, publicContext, windowContext: candidateContext,
                 ownerWindowFacts: _expressionWorlds.CreateTriggerExpressionWorld(candidate, candidateContext, candidateContext.Facts)).Estimate;
@@ -445,6 +464,30 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             candidates = candidates.Append(new AiCandidateScore(skipAction, 0d, "保留当前状态。"));
         _coreNativeAiDecisionsOperations.AddThought(new AiThoughtRecord(_coreAiDiagnosticsThoughtSequenceAccess._thoughtSequence++, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, decision.PlayerSeat, activate ? best.Action.Description : skipAction.Description, candidates.OrderByDescending(candidate => candidate.Score).ToArray(), ordering ? "同一时机的技能按公开上下文估值，未选技能保留后续机会。" : "互斥组使用同一操作目录与公开上下文估值。"));
         return activate ? best.Choice : skip!;
+    }
+
+    internal ProgramAiPublicContext WithPendingDamageAi(ProgramAiPublicContext context, int viewerSeat,
+        IReadOnlyList<SkillProgramEffect> effects, ProgramSkillWindowContext? window, ProgramTriggerCandidate? candidate = null)
+    {
+        if (window is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, Amount: > 0, TargetSeat: { } target } ||
+            !effects.Any(effect => effect.Op == SkillProgramEffectOp.AdjustCurrentDamage) ||
+            _damageAttempts.CurrentDamageAttempt is not { } attack || attack.TargetSeat != target || attack.DamageAmount != window.Amount)
+            return context;
+
+        var view = _corePlayerViewProjectionOperations.CreateSnapshot(viewerSeat);
+        var brain = _coreAiBrainsAiBrainsAccess._aiBrains[viewerSeat];
+        return context with
+        {
+            PendingDamage = new(window.Amount, window.SourceSeat, target,
+                amount => brain.ScoreProgramDamage(view, target,
+                    _corePublicDamagePredictionOperations.PredictPublicIncomingDamage(attack, viewerSeat, damageAmount: amount)),
+                (seat, hint) => view.Players.Single(player => player.Seat == seat).IsAlive
+                    ? brain.ScoreProgramTarget(view, seat, hint) : 0d),
+            LastParticipantChoice = candidate is { } binding
+                ? resultBind => _damageChoiceState._skillRuntimeState.LastParticipantChoice(
+                    new(binding.OwnerSeat, binding.SkillId, binding.SkillInstanceId, binding.BindingId, resultBind, target))
+                : null
+        };
     }
 
     internal ProgramAiPublicContext CreateProgramAiPublicContext(SkillProgramTrigger trigger, CharacterState owner, int ownerSeat)
@@ -526,7 +569,7 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
 
         if (trigger.Window != SkillProgramTriggerWindow.DrawPhaseStarting)
             return _coreAttributedMarkerEventsOperations.CreateAttributedPaymentAiContext(owner, trigger);
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramLifecycleTriggerWindowFrame drawPhase || drawPhase.Window != SkillProgramTriggerWindow.DrawPhaseStarting || drawPhase.OwnerSeat != ownerSeat && !ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.AddMarkerSubjectNormalDraw) && !ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.GiveCardSkipDrawForEnding) && !IsGuanduForeignDrawTrigger(trigger))
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramLifecycleTriggerWindowFrame drawPhase || drawPhase.Window != SkillProgramTriggerWindow.DrawPhaseStarting || drawPhase.OwnerSeat != ownerSeat && !ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.AddMarkerSubjectNormalDraw) && !ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.GiveCardSkipDrawForEnding) && trigger.TurnOwnerScope != SkillProgramTurnOwnerScope.OtherLiving)
             throw new InvalidOperationException("A draw-phase estimate lost its lifecycle parent.");
         return _coreAttributedMarkerEventsOperations.CreateAttributedPaymentAiContext(owner, trigger)with
         {
@@ -705,7 +748,10 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
         {
             dying = _coreNativeDyingFramesOperations.UpdateDyingFrame(dying.Id, current => current with { AttemptedSelfDyingBindings = [..current.AttemptedSelfDyingBindings, SelfDyingBindingKey(frame.SkillId, frame.TriggerId!, frame.SkillInstanceId)] });
             if (victim.Hp > 0)
-                _coreNativeDyingOperations.CompleteDying(dying, survived: true);
+            {
+                if (!_coreDyingEntryProgramsOperations.TryBeginDyingEntryProgramWindow(dying))
+                    _coreNativeDyingOperations.CompleteDying(dying, survived: true);
+            }
             else if (!TryBeginMandatorySelfDyingProgram(dying) && !_coreDyingEntryProgramsOperations.TryBeginDyingEntryProgramWindow(dying))
             {
                 _coreNativeDyingFramesOperations.SetDyingFrameStep(dying.FrameId, ResolutionFrameStep.AwaitingResponse);

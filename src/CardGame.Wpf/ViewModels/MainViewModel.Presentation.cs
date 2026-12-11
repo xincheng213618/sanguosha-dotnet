@@ -328,6 +328,9 @@ public sealed partial class MainViewModel
                 case ProgramPublicRuleStateKind.ActivationLimit:
                     parts.Add($"{(rule.Scope == SkillUsageScope.Game ? "本局" : rule.Scope == SkillUsageScope.Turn ? "本回合" : "本阶段")}已发动 {rule.Used ?? 0}/{rule.Value} 次");
                     break;
+                case ProgramPublicRuleStateKind.GameActivationProgress when rule.StateId == "haoshi-refill-target":
+                    parts.Add($"好施补至 {rule.Value} 张");
+                    break;
                 case ProgramPublicRuleStateKind.GameActivationProgress:
                     parts.Add($"本局已发动 {rule.Used ?? 0} 次 · 觉醒进度 {rule.Used ?? 0}/{rule.Value}");
                     break;
@@ -449,10 +452,14 @@ public sealed partial class MainViewModel
         (IsTieredRoundZeroAction(action) ? CanConfirmTieredRoundZeroAction(action) :
         _selectedActiveSkillCardIds.Count >= action.MinCardCount && _selectedActiveSkillCardIds.Count <= action.MaxCardCount &&
         _selectedActiveSkillTargetSeats.Count >= action.MinTargetCount && _selectedActiveSkillTargetSeats.Count <= action.MaxTargetCount &&
+        SelectedActiveSkillCountsMatch(action) &&
         _selectedActiveSkillCardIds.All(id => action.SelectableCardIds.Contains(id)) &&
         _selectedActiveSkillTargetSeats.All(seat => action.SelectableTargetSeats.Contains(seat)) &&
         SelectedActiveSkillCardsMatchContract(action) && SelectedActiveSkillCardTargetMatches(action) &&
         SelectedActiveSkillTargetSequenceMatches(action));
+
+    private bool SelectedActiveSkillCountsMatch(LegalAction action) =>
+        !action.SelectedCardCountMatchesTargets || _selectedActiveSkillCardIds.Count == _selectedActiveSkillTargetSeats.Count;
 
     private bool SelectedActiveSkillTargetSequenceMatches(LegalAction action) =>
         action.SelectableTargetSequences is not { } sequences ||
@@ -946,6 +953,8 @@ public sealed partial class MainViewModel
     private static string BuildActiveSkillRequirement(LegalAction action)
     {
         if (IsTieredRoundZeroAction(action)) return $"{action.TargetSeats.Count} 个目标";
+        if (action.SelectedCardCountMatchesTargets)
+            return $"{FormatSelectionRange(action.MinCardCount, action.MaxCardCount)} 张牌及等量目标";
         var parts = new List<string>();
         if (action.MaxCardCount > 0)
         {
@@ -981,6 +990,7 @@ public sealed partial class MainViewModel
         }
         if (action.SelectedCardsSameSuit) parts.Add("费用牌须为同一花色");
         if (action.SelectedCardsDistinctSuits) parts.Add("费用牌须花色各不相同");
+        if (action.SelectedCardCountMatchesTargets) parts.Add("所选牌与目标数量必须相同");
         if (action.SelectedCardsSameNameOrAllEquipment) parts.Add("费用牌须同名（杀含火杀、雷杀）或全部为装备");
         if (action.SelectableCardTargets is not null) parts.Add("目标须能接收所选费用牌；可取消原目标后改选");
         if (action.SelectableTargetSequences is not null) parts.Add("目标须组成合法组合；点已选目标可取消");

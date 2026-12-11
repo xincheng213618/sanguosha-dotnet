@@ -13,6 +13,7 @@ public sealed partial record OrdinaryQietingReceipt(CardConversionSource Source,
     public long Before { get; init; }
     public long After { get; init; }
     public NativeDrawOutcome? DrawOutcome { get; init; }
+    internal EquipmentPlacementMovements? EquipmentMovements { get; init; }
     private readonly IReadOnlyList<int> _grainIds = Array.AsReadOnly(Array.Empty<int>());
     public IReadOnlyList<int> GrainIds { get => _grainIds; init => _grainIds = Array.AsReadOnly(value.ToArray()); }
 }

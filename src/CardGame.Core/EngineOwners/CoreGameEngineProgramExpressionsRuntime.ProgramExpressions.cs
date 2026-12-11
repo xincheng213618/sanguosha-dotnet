@@ -23,16 +23,13 @@ internal sealed partial class CoreGameEngineProgramExpressionsRuntime
         return amount;
     }
 
-    internal const string ExpressionNumberPrefix = "expression-number-";
     internal int? ReadProgramExpressionNumber(ProgramSkillFrame frame, string name) => GeneratedEquipmentRuntime.IsNumberFact(name)
         ? generatedEquipment.Value.DestroyedBatches(frame)
-        : frame.NumberBindings.Where(binding => binding.Name == ExpressionNumberPrefix + name).ToArray()is [var value] ? value.Value : null;
+        : ProgramExpressionCapturedNumbers.Read(frame, name);
     internal void CaptureProgramExpressionNumber(long frameId, string name, int value)
     {
         var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frameId);
-        if (frame.NumberBindings.Any(binding => binding.Name == ExpressionNumberPrefix + name))
-            throw new InvalidOperationException("A captured expression number cannot be overwritten.");
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { NumberBindings = Array.AsReadOnly(frame.NumberBindings.Append(new ProgramSkillNumberBinding(ExpressionNumberPrefix + name, value)).ToArray()) });
+        _coreRuntimeOperations.ReplaceRuntimeTop(ProgramExpressionCapturedNumbers.Bind(frame, name, value));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramExpressionNumberCapturedEvent(frame.Id, frame.SkillId, frame.GameplayHash, frame.InstructionIndex, name, value));
     }
 }

@@ -45,6 +45,13 @@ internal sealed partial class NativeHealthRecoveryRuntime(
             if (originalIndex < 1 || facts.FrameAt(originalIndex - 1) is not DamageFrame damage ||
                 damage.Id != original.ParentFrameId || damage.TargetSeat != original.VictimSeat) return false;
         }
+        else if (original.Continuation == DyingContinuationKind.NativeRuleHpLoss)
+        {
+            if (originalIndex < 1 || facts.FrameAt(originalIndex - 1) is not { } owner ||
+                owner is not INativeRuleHpLossFrame || owner.Id != original.ParentFrameId ||
+                owner.NativeRuleHpLossTargetSeat != original.VictimSeat)
+                return false;
+        }
         else if (original.Continuation is not (DyingContinuationKind.ProgramSkill or DyingContinuationKind.AttackHpLoss)) return false;
         dying = original;
         return true;

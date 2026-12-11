@@ -22,7 +22,10 @@ public enum ProgramTrackedFact
     NativeProgramDiscardSource = 32768,
     NativeSettledActionDiscard = 65536,
     NativeLegacyActualUseCompletion = 131072,
-    ActualPlayPhase = 262144
+    ActualPlayPhase = 262144,
+    OwnedCardAcquisition = 524288,
+    ActualTurnOwnerSlashDamage = 1048576,
+    ActualCardUseSuit = 2097152
 }
 
 // Definition-only demand for shared native facts. Keep trigger and activation
@@ -40,6 +43,9 @@ internal readonly record struct ProgramFactRequirements(
         if ((facts & ProgramTrackedFact.ActualPhaseEnd) != 0) facts |= ProgramTrackedFact.ActualDiscardRecoveryPhase;
         if ((facts & ProgramTrackedFact.HandGainOccurrence) != 0) facts |= ProgramTrackedFact.NativeDrawInvocation;
         if ((facts & ProgramTrackedFact.PublicCardRevealHistory) != 0) facts |= ProgramTrackedFact.ActualDiscardRecoveryPhase;
+        if ((facts & ProgramTrackedFact.OwnedCardAcquisition) != 0) facts |= ProgramTrackedFact.NativeGive;
+        if ((facts & ProgramTrackedFact.ActualCardUseSuit) != 0)
+            facts |= ProgramTrackedFact.ActualCardUseHistory | ProgramTrackedFact.NativeActionAppearance;
         return facts;
     }
 
@@ -52,7 +58,9 @@ internal readonly record struct ProgramFactRequirements(
           ProgramTrackedFact.PublicCardRevealHistory | ProgramTrackedFact.NativeGive |
           ProgramTrackedFact.ActualTurnReturn | ProgramTrackedFact.FirstActualTurnHpChange |
           ProgramTrackedFact.NativeProgramDiscardSource | ProgramTrackedFact.NativeSettledActionDiscard |
-          ProgramTrackedFact.NativeLegacyActualUseCompletion | ProgramTrackedFact.ActualPlayPhase)) == ProgramTrackedFact.None;
+          ProgramTrackedFact.NativeLegacyActualUseCompletion | ProgramTrackedFact.ActualPlayPhase |
+          ProgramTrackedFact.OwnedCardAcquisition | ProgramTrackedFact.ActualTurnOwnerSlashDamage |
+          ProgramTrackedFact.ActualCardUseSuit)) == ProgramTrackedFact.None;
 }
 
 // Boundary consumers declare their own immutable lifetime data. Capture demand

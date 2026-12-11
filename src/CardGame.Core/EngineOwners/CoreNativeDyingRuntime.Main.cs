@@ -39,6 +39,28 @@ internal sealed partial class CoreNativeDyingRuntime
         return seats;
     }
 
+    internal void BeginNativeRuleHpLossDying(long ownerId, int targetSeat)
+    {
+        if (_coreDyingCursorRuntimeOperations.Value.ActiveDying is not null ||
+            _nativeRuleFrames.Top is not { } owner ||
+            owner is not INativeRuleHpLossFrame || owner.Id != ownerId || owner.NativeRuleHpLossTargetSeat != targetSeat)
+            throw new InvalidOperationException("Native HP loss dying requires its exact rule producer.");
+
+        var id = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
+        var responders = Array.AsReadOnly(BuildDyingResponderSeats(targetSeat).ToArray());
+        _coreRuntimeOperations.PushRuntimeFrame(new DyingFrame(id, ownerId, targetSeat, null, responders, 0,
+            DyingContinuationKind.NativeRuleHpLoss)
+        {
+            HappyQiaoPool = _characterDaQiaoXiaoQiaoHappyGodOperations.CurrentHappyQiaoPool(targetSeat, ownerId)
+        });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PlayerDyingEvent(id, targetSeat, null));
+        _coreMatchOutcomeStatusWinnerAccess._status = EngineStatus.Running;
+        var active = _coreDyingCursorRuntimeOperations.Value.ActiveDying!;
+        if (!_coreProgramLifecycleOperations.TryBeginMandatorySelfDyingProgram(active) &&
+            !_coreDyingEntryProgramsOperations.TryBeginDyingEntryProgramWindow(active))
+            ExposeHumanDyingPrompt();
+    }
+
     internal Card[] GetDyingPeaches(CharacterState responder)
     {
         if (_characterPangJiOlOperations.IsBiguoCategoryForbidden(responder.Seat, CardKind.Peach))
@@ -367,6 +389,19 @@ internal sealed partial class CoreNativeDyingRuntime
 
     internal void ContinueDyingAfterFactionRecoveryDebts(GameEngine.DyingCompletionReceipt dying, bool survived)
     {
+        if (dying.Continuation == DyingContinuationKind.NativeRuleHpLoss)
+        {
+            if (_nativeRuleFrames.Top is not { } owner ||
+                owner is not INativeRuleHpLossFrame || owner.Id != dying.ParentFrameId ||
+                owner.NativeRuleHpLossTargetSeat != dying.VictimSeat)
+                throw new InvalidOperationException("Native HP loss lost its exact dying continuation.");
+            if (_coreNativeRuleHpLossChanges.TryBeginHpChangedProgramWindow(owner.Id, PostEventContinuation.NativeRuleHpLoss))
+                return;
+            _coreRuntimeOperations.ReplaceRuntimeTop(owner with { NativeRuleHpLossTargetSeat = null });
+            _coreRuntimeOperations.AdvanceRuntimeFrame(owner.Id);
+            return;
+        }
+
         if (dying.Continuation == DyingContinuationKind.SkillInvocation)
         {
             _characterHuaTuoAnniversaryGodOperations.ReturnSkillInvocationDying(dying);

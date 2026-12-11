@@ -80,6 +80,11 @@ public sealed record TurnCardActionProhibition(
     public int AffectedSeat { get; init; } = Source.OwnerSeat;
     public int? PhysicalMaterialCount { get; init; }
     public SkillStateLifetime? Lifetime { get; init; }
+    internal ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
+
+    internal bool AppliesIn(int turnNumber, int turnSeat, ActualDiscardRecoveryPhaseKey? activePlayPhase) =>
+        (Lifetime is not null || TurnNumber == turnNumber && TurnSeat == turnSeat) &&
+        (PlayPhase is null || PlayPhase == activePlayPhase);
 }
 
 public sealed record TurnHandCardColorRestriction(
@@ -94,6 +99,15 @@ public sealed record TurnHandCardColorRestriction(
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool RequiresChromaticSuit { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MatchAllMaterials { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OppositeColorAfterSlashDamage { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SkillStateLifetime? Lifetime { get; init; }
+
+    internal bool AppliesIn(int turnNumber, int turnSeat) =>
+        Lifetime is not null || TurnNumber == turnNumber && TurnSeat == turnSeat;
 }
 
 public sealed record TurnRuleModifier(
@@ -115,6 +129,10 @@ public sealed record TurnRuleModifier(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public SkillProgramDamageModifierExpiration Expiration { get; init; }
     internal ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
+
+    internal bool AppliesIn(int turnNumber, int turnSeat, ActualDiscardRecoveryPhaseKey? activePlayPhase) =>
+        (Expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart || TurnNumber == turnNumber && TurnSeat == turnSeat) &&
+        (PlayPhase is null || PlayPhase == activePlayPhase);
 }
 
 public sealed record TurnCardTargetRestriction(
@@ -224,6 +242,7 @@ internal sealed partial class TurnCardUseEffectStore
     internal IReadOnlyList<TurnCardUseProhibition> Prohibitions => _prohibitions;
     internal IReadOnlyList<TurnCardDamageModifier> DamageModifiers => _damageModifiers;
     internal IReadOnlyList<TurnCardActionProhibition> ActionProhibitions => _actionProhibitions;
+    internal bool HasPlayPhaseActionProhibition => _actionProhibitions.Exists(static item => item.PlayPhase is not null);
     internal IReadOnlyList<TurnHandCardColorRestriction> HandColorRestrictions => _handColorRestrictions;
     internal IReadOnlyList<TurnRuleModifier> RuleModifiers => _ruleModifiers;
     internal IReadOnlyList<TurnCardTargetRestriction> TargetRestrictions => _targetRestrictions;
@@ -349,7 +368,8 @@ internal sealed partial class TurnCardUseEffectStore
         CardUseEffectSource source,
         IReadOnlyList<CardKind> cardKinds,
         IReadOnlyList<CardActionType> actionTypes, IReadOnlyList<Suit>? suits = null,
-        int? affectedSeat = null, int? physicalMaterialCount = null, SkillStateLifetime? lifetime = null)
+        int? affectedSeat = null, int? physicalMaterialCount = null, SkillStateLifetime? lifetime = null,
+        ActualDiscardRecoveryPhaseKey? playPhase = null)
     {
         IReadOnlyList<Suit>? frozenSuits = suits is null ? null : Array.AsReadOnly(suits.Distinct().Order().ToArray());
         var frozenKinds = Array.AsReadOnly(cardKinds.Distinct().Order().ToArray());
@@ -359,6 +379,10 @@ internal sealed partial class TurnCardUseEffectStore
         if (physicalMaterialCount is not null && (physicalMaterialCount != 1 || frozenSuits is not { Count: > 0 }))
             throw new InvalidOperationException("A physical-material restriction requires one material and a declared suit.");
         var recipient = affectedSeat ?? source.OwnerSeat;
+        if (playPhase is { } phase && (lifetime is not null || suits is not null ||
+            frozenKinds.Count == 0 || frozenActions.Count == 0 ||
+            !MatchesPlayPhase(phase, turnNumber, turnSeat, recipient)))
+            throw new InvalidOperationException("A phase-bound card-action prohibition requires its recipient's actual Play phase.");
         var existing = _actionProhibitions.SingleOrDefault(item =>
             item.ParentFrameId == parentFrameId && item.EffectIndex == effectIndex && item.AffectedSeat == recipient);
         if (existing is not null)
@@ -366,7 +390,7 @@ internal sealed partial class TurnCardUseEffectStore
             if (existing.TurnNumber != turnNumber || existing.TurnSeat != turnSeat ||
                 existing.Source != source || !existing.CardKinds.SequenceEqual(frozenKinds) ||
                 !existing.ActionTypes.SequenceEqual(frozenActions) || !(existing.Suits ?? []).SequenceEqual(frozenSuits ?? []) ||
-                existing.PhysicalMaterialCount != physicalMaterialCount ||
+                existing.PhysicalMaterialCount != physicalMaterialCount || existing.PlayPhase != playPhase ||
                 !(existing.Lifetime?.Until ?? []).SequenceEqual(lifetime?.Until ?? []))
                 throw new InvalidOperationException("A card-action prohibition grant key changed its meaning.");
             return existing;
@@ -375,7 +399,7 @@ internal sealed partial class TurnCardUseEffectStore
         var granted = new TurnCardActionProhibition(
             ++_grantSequence, turnNumber, turnSeat, parentFrameId, effectIndex, source,
             frozenKinds, frozenActions) { Suits = frozenSuits, AffectedSeat = recipient,
-                PhysicalMaterialCount = physicalMaterialCount, Lifetime = lifetime };
+                PhysicalMaterialCount = physicalMaterialCount, Lifetime = lifetime, PlayPhase = playPhase };
         _actionProhibitions.Add(granted);
         return granted;
     }
@@ -394,12 +418,12 @@ internal sealed partial class TurnCardUseEffectStore
         SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd,
         ActualDiscardRecoveryPhaseKey? playPhase = null)
     {
-        if (playPhase is { } phase && (query != SkillRuleQuery.SlashLimit ||
+        if (playPhase is { } phase &&
+            (query is not (SkillRuleQuery.SlashLimit or SkillRuleQuery.SlashDistanceLimit) &&
+                !(query == SkillRuleQuery.AttackRange && operation == SkillRuleOperation.Unlimited && amount == 0) ||
             expiration != SkillProgramDamageModifierExpiration.CurrentTurnEnd ||
-            phase.Kind != ActualDiscardRecoveryPhaseKind.Play || phase.Token <= 0 ||
-            phase.TurnNumber != turnNumber || phase.ActualTurnOwnerSeat != turnSeat ||
-            phase.ActorSeat != (affectedSeat ?? source.OwnerSeat)))
-            throw new InvalidOperationException("A phase-bound Slash allowance requires its recipient's actual Play phase.");
+            !MatchesPlayPhase(phase, turnNumber, turnSeat, affectedSeat ?? source.OwnerSeat)))
+            throw new InvalidOperationException("A phase-bound rule modifier requires its recipient's actual Play phase.");
         IReadOnlyList<CardKind> frozenKinds = cardKinds is null ? [] : Array.AsReadOnly(cardKinds.ToArray());
         var existing = _ruleModifiers.SingleOrDefault(item =>
             item.ParentFrameId == parentFrameId && item.EffectIndex == effectIndex);
@@ -421,6 +445,10 @@ internal sealed partial class TurnCardUseEffectStore
         return granted;
     }
 
+    private static bool MatchesPlayPhase(ActualDiscardRecoveryPhaseKey phase, int turnNumber, int turnSeat, int actorSeat) =>
+        phase.Kind == ActualDiscardRecoveryPhaseKind.Play && phase.Token > 0 &&
+        phase.TurnNumber == turnNumber && phase.ActualTurnOwnerSeat == turnSeat && phase.ActorSeat == actorSeat;
+
     internal TurnHandCardColorRestriction GrantHandColorRestriction(
         int turnNumber,
         int turnSeat,
@@ -429,22 +457,50 @@ internal sealed partial class TurnCardUseEffectStore
         CardUseEffectSource source,
         int affectedSeat,
         bool isRed,
-        bool requiresChromaticSuit = false)
+        bool requiresChromaticSuit = false,
+        bool matchAllMaterials = false,
+        bool oppositeColorAfterSlashDamage = false)
     {
         var existing = _handColorRestrictions.SingleOrDefault(item =>
-            item.ParentFrameId == parentFrameId && item.EffectIndex == effectIndex);
+            item.ParentFrameId == parentFrameId && item.EffectIndex == effectIndex && item.Lifetime is null);
         if (existing is not null)
         {
             if (existing.TurnNumber != turnNumber || existing.TurnSeat != turnSeat ||
                 existing.Source != source || existing.AffectedSeat != affectedSeat || existing.IsRed != isRed ||
-                existing.RequiresChromaticSuit != requiresChromaticSuit)
+                existing.RequiresChromaticSuit != requiresChromaticSuit || existing.MatchAllMaterials != matchAllMaterials ||
+                existing.OppositeColorAfterSlashDamage != oppositeColorAfterSlashDamage)
                 throw new InvalidOperationException("A hand-color restriction grant key changed its meaning.");
             return existing;
         }
 
         var granted = new TurnHandCardColorRestriction(
             ++_grantSequence, turnNumber, turnSeat, parentFrameId, effectIndex, source, affectedSeat, isRed)
-        { RequiresChromaticSuit = requiresChromaticSuit };
+        {
+            RequiresChromaticSuit = requiresChromaticSuit,
+            MatchAllMaterials = matchAllMaterials,
+            OppositeColorAfterSlashDamage = oppositeColorAfterSlashDamage
+        };
+        _handColorRestrictions.Add(granted);
+        return granted;
+    }
+
+    internal TurnHandCardColorRestriction? GrantOppositeHandColorRestriction(TurnHandCardColorRestriction original)
+    {
+        if (_handColorRestrictions.Any(item => item.Lifetime is not null &&
+            item.ParentFrameId == original.ParentFrameId && item.EffectIndex == original.EffectIndex))
+            return null;
+
+        var origin = new SkillStateOrigin(original.ParentFrameId, original.EffectIndex, original.Source)
+            { IssuedTurn = original.TurnNumber };
+        var granted = original with
+        {
+            GrantSequence = ++_grantSequence,
+            IsRed = !original.IsRed,
+            OppositeColorAfterSlashDamage = false,
+            Lifetime = new(origin,
+                [new(SkillStateBoundaryEvent.TurnEnded, original.AffectedSeat, SkillStateBoundaryTiming.Before,
+                    original.TurnNumber, SkipIssued: true)])
+        };
         _handColorRestrictions.Add(granted);
         return granted;
     }
@@ -513,7 +569,8 @@ internal sealed partial class TurnCardUseEffectStore
         int turnSeat,
         int actorSeat,
         CardKind effectiveKind,
-        CardActionType actionType)
+        CardActionType actionType,
+        ActualDiscardRecoveryPhaseKey? activePlayPhase = null)
     {
         var category = CardUseCategoryCatalog.Get(effectiveKind);
         return actionType == CardActionType.Use && _prohibitions.Any(item =>
@@ -522,7 +579,7 @@ internal sealed partial class TurnCardUseEffectStore
             item.Source.OwnerSeat == actorSeat &&
             (item.Categories & category) != 0) ||
             _actionProhibitions.Any(item =>
-                (item.Lifetime is not null || item.TurnNumber == turnNumber && item.TurnSeat == turnSeat) &&
+                item.AppliesIn(turnNumber, turnSeat, activePlayPhase) &&
                 item.AffectedSeat == actorSeat && item.Suits is null &&
                 ProgramCardKindMatch.Contains(item.CardKinds, effectiveKind) &&
                 item.ActionTypes.Contains(actionType));
@@ -533,10 +590,12 @@ internal sealed partial class TurnCardUseEffectStore
         int turnSeat,
         int affectedSeat,
         bool isRed,
-        bool isColorless = false) =>
+        bool isColorless = false,
+        bool excludeWholeMaterialRestrictions = false) =>
         _handColorRestrictions.Any(item =>
-            item.TurnNumber == turnNumber && item.TurnSeat == turnSeat &&
+            item.AppliesIn(turnNumber, turnSeat) &&
             item.AffectedSeat == affectedSeat && item.IsRed == isRed &&
+            (!excludeWholeMaterialRestrictions || !item.MatchAllMaterials) &&
             (!item.RequiresChromaticSuit || !isColorless));
 
     internal IReadOnlyList<TurnRuleModifier> GetRuleModifiers(
@@ -547,10 +606,8 @@ internal sealed partial class TurnCardUseEffectStore
         CardKind? effectiveCardKind = null,
         ActualDiscardRecoveryPhaseKey? activePlayPhase = null) =>
         _ruleModifiers.Where(item =>
-                (item.Expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart ||
-                 item.TurnNumber == turnNumber && item.TurnSeat == turnSeat) &&
+                item.AppliesIn(turnNumber, turnSeat, activePlayPhase) &&
                 (item.AffectedSeat ?? item.Source.OwnerSeat) == actorSeat && item.Query == query &&
-                (item.PlayPhase is null || item.PlayPhase == activePlayPhase) &&
                 (item.CardKinds is null || item.CardKinds.Count == 0 ||
                  effectiveCardKind is { } kind && ProgramCardKindMatch.Contains(item.CardKinds, kind)))
             .OrderBy(item => item.GrantSequence)
@@ -632,6 +689,19 @@ internal sealed partial class TurnCardUseEffectStore
         return Array.AsReadOnly(expired);
     }
 
+    internal IReadOnlyList<long> ExpireHandColorRestrictions(SkillStateBoundary boundary)
+    {
+        var expired = _handColorRestrictions.Where(item => item.Lifetime is { } lifetime &&
+                lifetime.Until.Any(end => ProgramRuleLifetimeBoundaries.Matches(end, boundary)))
+            .Select(item => item.GrantSequence).ToArray();
+        if (expired.Length > 0)
+        {
+            var ids = expired.ToHashSet();
+            _handColorRestrictions.RemoveAll(item => ids.Contains(item.GrantSequence));
+        }
+        return Array.AsReadOnly(expired);
+    }
+
     internal bool ConsumeTargetAdjustment(long grantSequence)
     {
         var index = _targetAdjustments.FindIndex(item => item.GrantSequence == grantSequence);
@@ -656,7 +726,7 @@ internal sealed partial class TurnCardUseEffectStore
                 .Where(item => item.Lifetime is null && item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
                 .Select(item => item.GrantSequence))
             .Concat(_handColorRestrictions
-                .Where(item => item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
+                .Where(item => item.Lifetime is null && item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
                 .Select(item => item.GrantSequence))
             .Concat(_ruleModifiers
                 .Where(item => item.Expiration == SkillProgramDamageModifierExpiration.CurrentTurnEnd &&

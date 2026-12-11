@@ -64,7 +64,8 @@
               "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "selectedFirst" },
               "zones": ["judgment", "equipment"], "count": 1,
               "destination": "selectedTargetCorrespondingZone", "targetRef": { "kind": "selectedSecond" },
-              "skipIfNoCards": true
+              "skipIfNoCards": true, "prohibitReplacingEquipment": true,
+              "awaitMovementTriggers": true, "allowDecline": true
             }
           ]
         },

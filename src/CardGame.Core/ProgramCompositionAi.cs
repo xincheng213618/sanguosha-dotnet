@@ -44,7 +44,12 @@ internal sealed record ProgramAiPublicContext(
     double? WholeCardUseNullificationScore = null,
     Func<int, int, int>? SourceOccurrenceDamageBonus = null,
     Func<int, PublicDamagePrediction>? VirtualSlashDamagePrediction = null,
-    int? AfterDamageAmount = null);
+    int? AfterDamageAmount = null,
+    ProgramPendingDamageAiContext? PendingDamage = null,
+    Func<string, string?>? LastParticipantChoice = null,
+    bool SelectedCardCountMatchesTargets = false,
+    Func<CardZoneKind, int>? OwnerPersistentZoneCount = null,
+    CardZoneKind? ActivationInputZone = null);
 
 /// <summary>
 /// Pure, public-state estimate for schema-23 program compositions. Unknown cards use a
@@ -132,7 +137,8 @@ internal static class ProgramCompositionAi
                 }
                 var chooser = ProgramChoiceAi.Target(effect.Target, player, facts);
                 if (chooser is null) continue;
-                var selected = effect.Options.Where(option => option.Condition.EvaluateOption(chooser,
+                var lastOption = effect.ChoiceMemorySubject is null ? null : facts.LastParticipantChoice?.Invoke(effect.ResultBind!);
+                var selected = effect.Options.Where(option => option.Id != lastOption && option.Condition.EvaluateOption(chooser,
                         () => supplied.HasClaimableDamageCards,
                         facts.AttackRangeCoverageDecreased,
                         hasOwnedCardCategory: facts.HasOwnedCardCategory,
@@ -142,27 +148,34 @@ internal static class ProgramCompositionAi
                         player, chooser, facts with { ChoiceResult = name => name == effect.ResultBind ? option.Id : facts.ChoiceResult!(name) }))
                     .ThenBy(option => option.Id, StringComparer.Ordinal).FirstOrDefault();
                 if (selected is not null) choices[effect.ResultBind!] = selected.Id;
+                else if (effect.ChoiceMemorySubject is not null) break;
                 continue;
             }
             var descriptor = ProgramOperationCatalog.Default.Resolve(effect.Op);
             if (descriptor.LegalityPolicy.CanEstimate(player, facts.SelectedTarget))
+            {
                 descriptor.AiPolicy.Apply(effect, context);
+                if (index == 0) context.RecordInitialCardSetCount(effect);
+            }
         }
         return context.Build();
     }
 
     internal static bool EvaluateCondition(SkillProgramCondition condition, PlayerSkillContext player,
-        ProgramAiPublicContext? context, Func<ProgramExpression, bool?>? expressionEvaluator = null)
+        ProgramAiPublicContext? context, Func<ProgramExpression, bool?>? expressionEvaluator = null,
+        Func<string, bool>? boundCardsSameColor = null)
     {
         if (condition.Kind == SkillProgramConditionKind.PindianWon && context?.PindianWon is null) return false;
         if (condition.Kind == SkillProgramConditionKind.BooleanState && context?.BooleanState is null) return false;
         return condition.Evaluate(player, context?.SelectedTarget,
             context?.PindianWon ?? (_ => false), context?.BooleanState ?? (_ => false),
             context?.CardUseIsRed, context?.ChoiceResult,
+            boundCardsSameColor: boundCardsSameColor,
             attackRangeCoverageDecreased: context?.AttackRangeCoverageDecreased,
             activationCardCount: context?.ActivationCardCount,
             boundCardSuitMatchesChoice: (_, _) => false,
             boundCardCategoryMatchesCardAction: (_, _) => false,
+            eventSourceExists: context?.PendingDamage?.SourceSeat is not null,
             expression: expressionEvaluator ?? (expression => ProgramExpressions.EvaluateBool(expression,
                 new SkillContextExpressionWorld(player, context?.SelectedTarget, context?.EquipmentCardCount, windowFacts: context?.FinalTargetFacts))));
     }
@@ -174,7 +187,8 @@ internal sealed partial class ProgramAiEstimateContext
     internal bool PathCancelled { get; private set; }
     internal bool EvaluateExpressionCondition(SkillProgramCondition condition) =>
         ProgramCompositionAi.EvaluateCondition(condition, _player, _publicContext,
-            expression => ProgramExpressions.EvaluateBool(expression, CurrentExpressionWorld()));
+            expression => ProgramExpressions.EvaluateBool(expression, CurrentExpressionWorld()),
+            name => _bindings.TryGetValue(name, out var cards) && ExactCardCount(cards) == 1);
     internal void CaptureExpressionNumber(SkillProgramEffect effect)
     {
         if (ProgramExpressions.EvaluateInt(effect.ValueExpression!, CurrentExpressionWorld()) is { } value)
@@ -192,7 +206,19 @@ internal sealed partial class ProgramAiEstimateContext
     private static readonly Suit[] EstimatedSuits = Enum.GetValues<Suit>();
     private sealed record CardSetEstimate(double Count, double[] Suits, bool OwnerHeld, bool TargetHeld = false,
         bool ActivationInput = false, IReadOnlyList<int>? CardIds = null,
-        IReadOnlyList<ProgramExpressionCardFact>? CardFacts = null);
+        IReadOnlyList<ProgramExpressionCardFact>? CardFacts = null, int? ExactCount = null);
+
+    private static int? ExactCardCount(CardSetEstimate cards) => cards.ExactCount ?? cards.CardFacts?.Count;
+
+    internal void RecordInitialCardSetCount(SkillProgramEffect effect)
+    {
+        // Before other effects, this unfiltered binding has the public size of the owner's hand.
+        if (effect is { Op: SkillProgramEffectOp.SelectOwnedCards, Target: SkillProgramEffectTarget.Owner,
+                TargetReference: null, NumberExpression: SkillProgramNumberExpression.AllOwnedZoneCards,
+                Zones: [CardZoneKind.Hand], CardKinds.Count: 0, Suits.Count: 0, ResultBind: { } name } &&
+            _bindings.TryGetValue(name, out var cards))
+            _bindings[name] = cards with { ExactCount = _player.HandCount };
+    }
 
     private readonly PlayerSkillContext _player;
     private readonly ProgramAiPublicContext _publicContext;
@@ -225,6 +251,7 @@ internal sealed partial class ProgramAiEstimateContext
     private bool _givesSelected;
     private bool _discardsSelected;
     private bool _canUseSlashOnOther;
+    private bool _usesExpressionTargetMaximum;
     private int? _estimatedSelectedTargetCount;
     private int _estimatedNormalDrawAdjustment;
 
@@ -328,7 +355,14 @@ internal sealed partial class ProgramAiEstimateContext
             if (EvaluateAmount(expression, effect.OnUnknownAmount) is not { } evaluated) return;
             amount = evaluated;
         }
-        if (TargetsOwner(effect))
+        if (_publicContext.PendingDamage is { } pendingDamage &&
+            pendingDamage.TryScoreDraw(effect, Rounded(amount), out var recipient, out var score))
+        {
+            _otherAdjustment += score;
+            if (recipient == _player.Seat)
+                _estimatedHandCount += amount;
+        }
+        else if (TargetsOwner(effect))
         {
             _ownerDraw += amount;
             _estimatedHandCount += amount;
@@ -489,14 +523,35 @@ internal sealed partial class ProgramAiEstimateContext
             Hp = Rounded(_estimatedHp), MaxHp = Rounded(_estimatedMaxHp),
             HandCount = Rounded(_estimatedHandCount), HpValueProvider = null
         }, _publicContext.SelectedTarget, _publicContext.EquipmentCardCount,
-            (stat, name) => stat == "boundCount" && _bindings.TryGetValue(name, out var cards) ? Rounded(cards.Count) : null,
+            ReadEstimatedBindingStat,
             name => _expressionNumbers.TryGetValue(name, out var value) ? value : null, _publicContext.FinalTargetFacts,
             _ownerWindowFacts, (cardId, name) => _bindings.TryGetValue(name, out var binding) && binding.CardIds is { } ids
                 ? ids.Contains(cardId) : null,
             name => _bindings.TryGetValue(name, out var binding) ? binding.CardFacts : _ownerWindowFacts?.BoundCards(name),
             card => card.SourceEntrySequence is null ? null :
                 _expressionCardRelocations.TryGetValue(card.CardId, out var departed) ? departed ? false : null :
-                _ownerWindowFacts?.CardStillAtSource(card));
+                _ownerWindowFacts?.CardStillAtSource(card),
+            _publicContext.OwnerPersistentZoneCount is null ? null : ReadEstimatedOwnerPersistentZoneCount);
+
+    private int? ReadEstimatedBindingStat(string stat, string name)
+    {
+        if (!_bindings.TryGetValue(name, out var cards)) return null;
+        return stat switch
+        {
+            "boundCount" => Rounded(cards.Count),
+            "boundDistinctRankCount" when ExactCardCount(cards) is int count and (0 or 1) => count,
+            _ => null
+        };
+    }
+
+    private int? ReadEstimatedOwnerPersistentZoneCount(CardZoneKind zone)
+    {
+        var currentCount = _publicContext.OwnerPersistentZoneCount?.Invoke(zone);
+        if (currentCount is null || !_discardsSelected || _publicContext.ActivationInputZone != zone)
+            return currentCount;
+        return Math.Max(0, currentCount.Value - (_publicContext.ActivationCardCount ?? 0));
+    }
+
     private int? EvaluateAmount(ProgramExpression expression, SkillProgramUnknownAmountBehavior onUnknown)
     {
         if (ProgramExpressions.EvaluateInt(expression, CurrentExpressionWorld()) is { } amount)
@@ -568,6 +623,7 @@ internal sealed partial class ProgramAiEstimateContext
             _bindings[result] = source with
             {
                 Count = count, OwnerHeld = false, TargetHeld = false, ActivationInput = false, CardIds = ids,
+                ExactCount = except is null ? source.ExactCount : ids?.Count,
                 CardFacts = ids is not null && source.CardFacts is { } facts
                     ? Array.AsReadOnly(facts.Where(card => ids.Contains(card.CardId))
                         .Select(card => ExpressionMoveDestination(effect, card) is { } destination && card.CapturedLocation == destination
@@ -665,6 +721,15 @@ internal sealed partial class ProgramAiEstimateContext
             var cap = (int)Math.Floor(Math.Min(effect.MaximumTargets, Math.Max(0d, Binding(effect.SourceBind).Count)));
             _estimatedSelectedTargetCount = Math.Min(cap, Math.Max(0,
                 _publicContext.EligibleTargetCount ?? 1));
+            return;
+        }
+        if (effect.ValueExpression is { } expression)
+        {
+            if (EvaluateAmount(expression, SkillProgramUnknownAmountBehavior.CancelBinding) is not { } maximum)
+                return;
+            _usesExpressionTargetMaximum = true;
+            _estimatedSelectedTargetCount = Math.Min(Math.Min(maximum, effect.MaximumTargets),
+                Math.Max(0, _publicContext.EligibleTargetCount ?? effect.MinimumTargets));
             return;
         }
         var expressionLimit = effect.NumberExpression switch
@@ -809,6 +874,21 @@ internal sealed partial class ProgramAiEstimateContext
 
     internal void PreventCurrentDamage(SkillProgramEffect effect) =>
         _otherAdjustment += 32d;
+
+    internal void AdjustDamageReceived(int delta)
+    {
+        if (_publicContext.PendingDamage is { } pendingDamage)
+        {
+            _otherAdjustment += pendingDamage.ScoreAdjustment(delta);
+            return;
+        }
+        if (_publicContext.SelectedTarget is not { } recipient)
+            return;
+        if (recipient.Seat == _player.Seat)
+            _otherAdjustment -= delta * 18d;
+        else
+            _targetAdjustment -= delta * 18d;
+    }
 
     internal void RedirectCurrentDamage(SkillProgramEffect effect) =>
         _otherAdjustment += effect.BooleanValue == true ? 8d : 12d;
@@ -1151,6 +1231,16 @@ internal sealed partial class ProgramAiEstimateContext
         if (TargetsOwner(effect)) ApplyOwnerHealth(predicted);
         else ApplyTargetHealth(predicted);
     }
+
+    internal void PriceUniformSelectedDamage(SkillProgramEffect effect)
+    {
+        if ((_publicContext.SelectedCardCountMatchesTargets ||
+            _usesExpressionTargetMaximum && _estimatedSelectedTargetCount > 0) &&
+            effect.Target == SkillProgramEffectTarget.SelectedTargets &&
+            effect.TargetKind is null && effect.Amount == effect.MinimumValue)
+            Damage(effect);
+    }
+
     internal void PricePindianHandReturnInputs()
     { _estimatedHandCount = Math.Max(0d, _estimatedHandCount - 1d); _targetDraw -= 1d; }
 

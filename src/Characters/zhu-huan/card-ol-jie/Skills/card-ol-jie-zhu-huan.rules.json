@@ -1,0 +1,65 @@
+{
+  "skills": [
+    {
+      "id": "card:ol-jie-fenli",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "skip-draw-most-hand",
+          "window": "drawPhaseStarting",
+          "subject": "owner",
+          "optional": true,
+          "evaluateConditionAtResolution": true,
+          "condition": {
+            "kind": "expression",
+            "expr": ["all", "livingOthers", ["<=", ["handCount", "it"], ["handCount", "owner"]]]
+          },
+          "effects": [{ "op": "skipTurnPhases", "target": "owner", "phases": ["draw"] }]
+        },
+        {
+          "id": "skip-play-most-hp",
+          "window": "afterNormalDraw",
+          "subject": "owner",
+          "optional": true,
+          "evaluateConditionAtResolution": true,
+          "condition": {
+            "kind": "expression",
+            "expr": ["and", ["hasHp", "owner"], ["all", "livingOthers",
+              ["or", ["not", ["hasHp", "it"]], ["<=", ["hp", "it"], ["hp", "owner"]]]]]
+          },
+          "effects": [{ "op": "skipTurnPhases", "target": "owner", "phases": ["play"] }]
+        },
+        {
+          "id": "skip-discard-most-equipment",
+          "window": "discardPhaseStarting",
+          "subject": "owner",
+          "optional": true,
+          "evaluateConditionAtResolution": true,
+          "condition": {
+            "kind": "expression",
+            "expr": ["all", "livingOthers", ["<=", ["equipmentCount", "it"], ["equipmentCount", "owner"]]]
+          },
+          "effects": [{ "op": "skipTurnPhases", "target": "owner", "phases": ["discard"] }]
+        }
+      ]
+    },
+    {
+      "id": "card:ol-jie-pingkou",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "strike-and-repeat-skipped-phase",
+          "window": "turnEnding",
+          "subject": "owner",
+          "optional": true,
+          "evaluateConditionAtResolution": true,
+          "condition": {
+            "kind": "expression",
+            "expr": [">", ["phaseCount", "now", "owner", "all", "skipped"], 0]
+          },
+          "effects": [{ "op": "resolveOlJiePingkou", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

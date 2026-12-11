@@ -1,0 +1,96 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-yaoming",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "discard",
+          "window": "afterDamageApplied",
+          "subject": "any",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "choiceGroup": "yaoming-options",
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "condition": { "kind": "any", "children": [
+            { "kind": "damageSourceIsOwner" },
+            { "kind": "not", "children": [{ "kind": "damageTargetIsOther" }] }
+          ] },
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingWithHand" },
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "selectedTarget" },
+              "zones": ["hand"],
+              "count": 1,
+              "destination": "discardPile",
+              "skipIfNoCards": true,
+              "awaitMovementTriggers": true
+            }
+          ]
+        },
+        {
+          "id": "draw",
+          "window": "afterDamageApplied",
+          "subject": "any",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "choiceGroup": "yaoming-options",
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "condition": { "kind": "any", "children": [
+            { "kind": "damageSourceIsOwner" },
+            { "kind": "not", "children": [{ "kind": "damageTargetIsOther" }] }
+          ] },
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLiving" },
+            { "op": "draw", "target": "selectedTarget", "amount": 1, "awaitMovementTriggers": true }
+          ]
+        },
+        {
+          "id": "exchange",
+          "window": "afterDamageApplied",
+          "subject": "any",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "choiceGroup": "yaoming-options",
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "condition": { "kind": "any", "children": [
+            { "kind": "damageSourceIsOwner" },
+            { "kind": "not", "children": [{ "kind": "damageTargetIsOther" }] }
+          ] },
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "anyLiving" },
+            {
+              "op": "selectOwnedCards",
+              "target": "selectedTarget",
+              "zones": ["hand", "equipment"],
+              "minimumCards": 0,
+              "maximumCards": 2,
+              "resultBind": "exchange-selected"
+            },
+            {
+              "op": "moveBoundCards",
+              "target": "owner",
+              "sourceBind": "exchange-selected",
+              "destination": "discardPile",
+              "resultBind": "exchange-discarded",
+              "awaitMovementTriggers": true
+            },
+            {
+              "op": "draw",
+              "target": "selectedTarget",
+              "amountExpr": ["boundCount", "exchange-discarded"],
+              "condition": { "kind": "expression", "expr": [">", ["boundCount", "exchange-discarded"], 0] },
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

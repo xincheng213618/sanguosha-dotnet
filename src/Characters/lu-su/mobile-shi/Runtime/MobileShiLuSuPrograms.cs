@@ -58,12 +58,24 @@ internal sealed class ShiLuSuHandler(SkillProgramEffectOp op) : ISkillProgramEff
 }
 internal static class ShiLuSuComposition
 {
+    internal const string MobileHaoshi = "mobile:shi-haoshi";
+    internal const string EliteIIIHaoshi = "card:elite-iii-shi-haoshi";
+
+    internal static bool IsHaoshi(string skillId) => skillId is MobileHaoshi or EliteIIIHaoshi;
+
+    internal static int RefillTarget(string skillId) => skillId switch
+    {
+        MobileHaoshi => 3,
+        EliteIIIHaoshi => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(skillId), skillId, "The skill must be a registered Shi Lu Su Haoshi.")
+    };
+
     [ProgramCatalogValidation(48900)] internal static void Validate(string path, SkillProgram p)
     {
         var ops = new[] { SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi, SkillProgramEffectOp.ResolveMobileShiLuSuDimeng, SkillProgramEffectOp.ResolveMobileShiLuSuHaoshiRefill };
         if (!p.Triggers.SelectMany(t => t.Effects).Concat(p.Activations.SelectMany(a => a.Effects)).Any(e => ops.Contains(e.Op))) return;
         static bool Plain(IReadOnlyList<SkillProgramEffect> effects, SkillProgramEffectOp op) => effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] && e.Op == op;
-        var valid = p.Id == "mobile:shi-haoshi" ? p.Activations.Count == 0 && p.Triggers.Count == 2 &&
+        var valid = IsHaoshi(p.Id) ? p.Activations.Count == 0 && p.Triggers.Count == 2 &&
             p.Triggers.Any(t => t.Id == "share-hand" && t.Window == SkillProgramTriggerWindow.TurnEnding && t.Subject == SkillProgramTriggerSubject.Owner && t.Optional && Plain(t.Effects, ops[0])) &&
             p.Triggers.Any(t => t.Id == "shared-last-hand" && t.Window == SkillProgramTriggerWindow.CardsMoved && t.Subject == SkillProgramTriggerSubject.Owner && !t.Optional &&
                 t.SourceZones.SequenceEqual([CardZoneKind.Hand]) && t.MovementOccurrence == SkillProgramMovementOccurrence.PerBatch && Plain(t.Effects, ops[2])) :

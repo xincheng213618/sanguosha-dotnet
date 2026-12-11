@@ -38,7 +38,7 @@
       "notes": [
         "viewAs：equipment 源区 → outputKind nullification（forResponse，非出牌阶段使用）。",
         "翻面触发 characterTurnedFaceUp：selectAndMoveOwnedCard(own hand+equipment 1→discardPile, skipIfNoCards) + selectTarget(otherLiving, skipIfNoTarget) + moveFieldEquipment（本批新操作，ReadSelectedTarget 提供来源，非 IsGeneralWeapon 且目标槽位可入）。",
-        "“将其装备区里的一张牌移动到另一名角色的装备区”的可达配对等价于任意 (来源, 去向) 不同角色对；实现取 selectTarget 选定去向角色、候选覆盖场上其余角色装备牌（非 IsGeneralWeapon 且去向槽位可入）的口径，outcome 集合与原文一致。移动落槽沿用装备移动公共路径（Processing 暂存 + ResolveEquipmentSkillGrant + ResolveSilverLionRemoval）。"
+        "选定去向角色后，列出场上能实际置入其对应空栏的装备。合法装备直接通过原生装备区移动结算，原解围等待移动子窗口返回。"
       ]
     }
   ],

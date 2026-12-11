@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:huayi": {
+      "name": "华衣",
+      "description": "结束阶段，你可以判定。红判后，每有其他角色结束回合，你摸一张牌。黑判后，你每次受到伤害后摸两张牌。两种效果都持续到你的下个回合开始。",
+      "triggerLabels": { "ending-judgment": "进行华衣判定" }
+    },
+    "card:huayi-red": {
+      "name": "华衣（红）",
+      "description": "其他角色的回合结束后，你摸一张牌。持续到你的下个回合开始。",
+      "triggerLabels": { "draw-at-other-turn-end": "其他角色结束回合后摸一张牌" }
+    },
+    "card:huayi-black": {
+      "name": "华衣（黑）",
+      "description": "你每次受到伤害后摸两张牌。持续到你的下个回合开始。",
+      "triggerLabels": { "draw-after-incoming-damage": "受到伤害后摸两张牌" }
+    }
+  }
+}

@@ -13,9 +13,10 @@ internal static class GeneralGalleryPerformanceChecks
 {
     public static void VisibleRowsAndPortraitCost(string output)
     {
+        var content = StandardContentRegistry.CreateWithClassicGenerals();
         using var model = new MainViewModel(false, 17, true, new MemorySaveStore(),
             historyStore: new MemoryMatchHistoryStore(), preferencesStore: new MemoryPlayerPreferencesStore(),
-            contentRegistry: StandardContentRegistry.CreateWithClassicGenerals())
+            contentRegistry: content)
         { IsMotionEnabled = false, IsSoundEnabled = false, IsMusicEnabled = false };
         var panel = new GeneralGalleryPanel { DataContext = model };
         var revision = Program.Engine(model).Revision;
@@ -63,6 +64,325 @@ internal static class GeneralGalleryPerformanceChecks
                 scroller.VerticalOffset == 0 &&
                 Portraits().All(button => ((GeneralGalleryEntryViewModel)button.DataContext).SeriesId == "other"),
                 "A large single series must also virtualize its rows.");
+
+            model.SelectGeneralGallerySeriesCommand.Execute("shi");
+            foreach (var (name, id) in new[] { ("势陈到", "chen-dao"), ("势孙峻", "sun-jun"), ("势邓艾", "deng-ai") })
+            {
+                model.GeneralGallerySearchText = name;
+                var matchingIds = model.GeneralGalleryEntries.Select(entry => entry.GeneralId).ToHashSet(StringComparer.Ordinal);
+                Program.Assert(matchingIds.Contains($"mobile:shi-{id}") && matchingIds.Contains($"card:overseas-shi-{id}"),
+                    $"The 势 series search must show both {name} editions as separate entries.");
+            }
+
+            model.GeneralGallerySearchText = "势邓艾";
+            var mobileDengAi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-deng-ai");
+            var peakDengAi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:peak-doudizhu-shi-deng-ai");
+            var peakZaoxian = peakDengAi.Skills.Single(skill => skill.Name == "凿险").Description;
+            Program.Assert(peakDengAi.Name == "势邓艾·巅峰斗地主" && peakDengAi.SeriesId == "shi" &&
+                peakDengAi.IsPlayable && peakDengAi.HealthImages.Count == 4 && peakDengAi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(peakDengAi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileDengAi.GeneralId)?.LocalPath &&
+                peakDengAi.Skills.Single(skill => skill.Name == "屯田").Description.Contains("各摸一张牌", StringComparison.Ordinal) &&
+                mobileDengAi.Skills.Single(skill => skill.Name == "屯田").Description.Contains("红桃牌", StringComparison.Ordinal) &&
+                peakZaoxian.Contains("获得1枚“凿”", StringComparison.Ordinal) &&
+                peakZaoxian.Contains("3、5、7点档位，从弃牌堆", StringComparison.Ordinal) &&
+                peakZaoxian.Contains("一并获得", StringComparison.Ordinal) &&
+                content.Generals[peakDengAi.GeneralId].SkillIds.SequenceEqual(["card:peak-doudizhu-shi-tuntian", "card:peak-doudizhu-shi-zaoxian", "mobile:shi-jixi"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakDengAi.GeneralId),
+                "The 势 gallery shows Peak Dou Dizhu Deng Ai with his draw and automatic discard rewards, shared Jixi, and existing portrait.");
+
+            model.GeneralGallerySearchText = "势国渊";
+            var mobileGuoYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-guo-yuan");
+            var peakGuoYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:peak-doudizhu-shi-guo-yuan");
+            Program.Assert(peakGuoYuan.Name == "势国渊·巅峰斗地主" && peakGuoYuan.SeriesId == "shi" &&
+                peakGuoYuan.IsPlayable && peakGuoYuan.HealthImages.Count == 3 && peakGuoYuan.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(peakGuoYuan.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileGuoYuan.GeneralId)?.LocalPath &&
+                peakGuoYuan.Skills.Single(skill => skill.Name == "清蹈").Description.Contains("没有则摸一张牌", StringComparison.Ordinal) &&
+                content.Generals[peakGuoYuan.GeneralId].SkillIds.SequenceEqual(["card:peak-doudizhu-shi-qingdao", "mobile:shi-xiugeng", "mobile:shi-chenshe"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakGuoYuan.GeneralId),
+                "The 势 gallery shows Peak Dou Dizhu Guo Yuan with discard-only Qingdao, shared skills and existing portrait.");
+
+            model.GeneralGallerySearchText = "势桓阶";
+            var mobileHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-huan-jie");
+            var overseasHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-huan-jie");
+            Program.Assert(overseasHuanJie.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasHuanJie.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileHuanJie.GeneralId)?.LocalPath,
+                "The 势 series lists both Huan Jie editions and loads the reused portrait for the overseas entry.");
+
+            model.GeneralGallerySearchText = "势太史慈";
+            var mobileTaiShiCi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-tai-shi-ci");
+            var overseasTaiShiCi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-tai-shi-ci");
+            Program.Assert(overseasTaiShiCi.Name == "势太史慈·海外服" && overseasTaiShiCi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasTaiShiCi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileTaiShiCi.GeneralId)?.LocalPath &&
+                mobileTaiShiCi.Skills.Single(skill => skill.Name == "战烈").Description.Contains("摸两张牌", StringComparison.Ordinal) &&
+                overseasTaiShiCi.Skills.Single(skill => skill.Name == "战烈").Description.Contains("摸三张牌", StringComparison.Ordinal),
+                "The 势 series lists both Tai Shi Ci editions with the shared portrait and each edition's Zhanlie reward.");
+
+            model.GeneralGallerySearchText = "势曹真";
+            var mobileCaoZhen = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-cao-zhen");
+            var overseasCaoZhen = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-cao-zhen");
+            Program.Assert(overseasCaoZhen.Name == "势曹真·海外服" && overseasCaoZhen.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasCaoZhen.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileCaoZhen.GeneralId)?.LocalPath &&
+                mobileCaoZhen.Skills.Single(skill => skill.Name == "伺锋").Description.Contains("颜色不同", StringComparison.Ordinal) &&
+                overseasCaoZhen.Skills.Single(skill => skill.Name == "伺锋").Description.Contains("花色不同", StringComparison.Ordinal),
+                "The 势 gallery loads both Cao Zhen editions and displays each edition's comparison rule.");
+
+            model.GeneralGallerySearchText = "势孙綝";
+            var mobileSunChen = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-sun-chen");
+            var overseasSunChen = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-sun-chen");
+            Program.Assert(overseasSunChen.Name == "势孙綝·海外服" && overseasSunChen.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasSunChen.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileSunChen.GeneralId)?.LocalPath,
+                "The 势 series lists both Sun Chen editions with the shared local portrait.");
+            var mobileNigu = mobileSunChen.Skills.Single(skill => skill.Name == "逆固").Description;
+            var overseasNigu = overseasSunChen.Skills.Single(skill => skill.Name == "逆固").Description;
+            var mobileLulian = mobileSunChen.Skills.Single(skill => skill.Name == "戮连").Description;
+            var overseasLulian = overseasSunChen.Skills.Single(skill => skill.Name == "戮连").Description;
+            Program.Assert(mobileNigu.Contains("伤害", StringComparison.Ordinal) &&
+                overseasNigu.Contains("交", StringComparison.Ordinal) && !overseasNigu.Contains("伤害", StringComparison.Ordinal) &&
+                (mobileLulian.Contains("最低", StringComparison.Ordinal) || mobileLulian.Contains("最小", StringComparison.Ordinal)) &&
+                overseasLulian.Contains("存活角色", StringComparison.Ordinal) && overseasLulian.Contains("自己", StringComparison.Ordinal),
+                "The two Sun Chen entries show their own Nigu rewards and Lulian fire targets.");
+
+            model.GeneralGallerySearchText = "势陆郁生";
+            var mobileLuYuSheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-lu-yu-sheng");
+            var overseasLuYuSheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-lu-yu-sheng");
+            Program.Assert(overseasLuYuSheng.Name == "势陆郁生·海外服" && overseasLuYuSheng.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasLuYuSheng.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileLuYuSheng.GeneralId)?.LocalPath &&
+                mobileLuYuSheng.Skills.Single(skill => skill.Name == "霜怀").Description.Contains("其他角色", StringComparison.Ordinal) &&
+                overseasLuYuSheng.Skills.Single(skill => skill.Name == "霜怀").Description.Contains("包括自己", StringComparison.Ordinal),
+                "The 势 gallery shows both Lu Yu Sheng editions with their shared portrait and edition-specific Shuanghuai targets.");
+
+            model.GeneralGallerySearchText = "势于吉";
+            var mobileYuJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-yu-ji");
+            var overseasYuJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-yu-ji");
+            Program.Assert(mobileYuJi.Name == "势于吉" && overseasYuJi.Name == "势于吉·海外服" &&
+                overseasYuJi.SeriesId == "shi" && overseasYuJi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(overseasYuJi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileYuJi.GeneralId)?.LocalPath &&
+                mobileYuJi.Skills.Single(skill => skill.Name == "符济").Description.Contains("最少，你摸一张牌", StringComparison.Ordinal) &&
+                overseasYuJi.Skills.Single(skill => skill.Name == "符济").Description.Contains("摸两张牌", StringComparison.Ordinal),
+                "The 势 gallery lists both Yu Ji editions with their shared portrait and each edition's Fuji draw reward.");
+
+            model.GeneralGallerySearchText = "势钟会";
+            var mobileZhongHui = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-zhong-hui");
+            var springAutumnZhongHui = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:spring-autumn-shi-zhong-hui");
+            Program.Assert(mobileZhongHui.Name == "势钟会" && springAutumnZhongHui.Name == "势钟会·春秋演墨" &&
+                springAutumnZhongHui.SeriesId == "shi" && springAutumnZhongHui.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(springAutumnZhongHui.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhongHui.GeneralId)?.LocalPath &&
+                springAutumnZhongHui.Skills.Single(skill => skill.Name == "挟志").Description.Contains("增加本次体力变化值", StringComparison.Ordinal) &&
+                springAutumnZhongHui.Skills.Single(skill => skill.Name == "克昌").Description.Contains("群势力", StringComparison.Ordinal),
+                "The 势 gallery lists the offline Zhong Hui independently, with the existing portrait and the offline Xiezhi text.");
+
+            model.GeneralGallerySearchText = "势张燕";
+            var mobileZhangYan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-zhang-yan");
+            var springAutumnZhangYan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:spring-autumn-shi-zhang-yan");
+            Program.Assert(springAutumnZhangYan.Name == "势张燕·春秋演墨" && springAutumnZhangYan.SeriesId == "shi" &&
+                springAutumnZhangYan.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(springAutumnZhangYan.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhangYan.GeneralId)?.LocalPath &&
+                springAutumnZhangYan.Skills.Single(skill => skill.Name == "飞径").Description.Contains("依次各选择并弃置", StringComparison.Ordinal) &&
+                mobileZhangYan.Skills.Single(skill => skill.Name == "飞径").Description.Contains("同时展示", StringComparison.Ordinal) &&
+                springAutumnZhangYan.Skills.Single(skill => skill.Name == "骁戈").Description == mobileZhangYan.Skills.Single(skill => skill.Name == "骁戈").Description,
+                "The 势 gallery shows the different Feijing orders and shared Xiaoge with the local Zhang Yan portrait.");
+
+            model.GeneralGallerySearchText = "势黄祖";
+            var mobileHuangZu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-huang-zu");
+            var springAutumnHuangZu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:spring-autumn-shi-huang-zu");
+            Program.Assert(springAutumnHuangZu.Name == "势黄祖·春秋演墨" && springAutumnHuangZu.SeriesId == "shi" &&
+                springAutumnHuangZu.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(springAutumnHuangZu.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileHuangZu.GeneralId)?.LocalPath &&
+                springAutumnHuangZu.Skills.Single(skill => skill.Name == "断鞅").Description.Contains("选择一张", StringComparison.Ordinal) &&
+                mobileHuangZu.Skills.Single(skill => skill.Name == "断鞅").Description.Contains("随机", StringComparison.Ordinal) &&
+                content.Generals[springAutumnHuangZu.GeneralId].SkillIds[0] == content.Generals[mobileHuangZu.GeneralId].SkillIds[0],
+                "The 势 gallery shows selectable Duanyang, the shared Chizhang registration and the local Huang Zu portrait.");
+
+            model.GeneralGallerySearchText = "势庞羲";
+            var mobilePangXi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-pang-xi");
+            var springAutumnPangXi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:spring-autumn-shi-pang-xi");
+            Program.Assert(springAutumnPangXi.Name == "势庞羲·春秋演墨" && springAutumnPangXi.SeriesId == "shi" &&
+                springAutumnPangXi.IsPlayable && springAutumnPangXi.HealthImages.Count == 3 &&
+                springAutumnPangXi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(springAutumnPangXi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobilePangXi.GeneralId)?.LocalPath &&
+                springAutumnPangXi.Skills.Single(skill => skill.Name == "匡襄").Description.Contains("失去最后的手牌", StringComparison.Ordinal) &&
+                content.Generals[springAutumnPangXi.GeneralId].SkillIds[0] == content.Generals[mobilePangXi.GeneralId].SkillIds[0],
+                "The 势 gallery shows the spring-autumn Kuangxiang text with shared Xuye and Pang Xi's local portrait.");
+
+            model.GeneralGallerySearchText = "势鲁肃";
+            var mobileLuSu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-lu-su");
+            var eliteLuSu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:elite-iii-shi-lu-su");
+            Program.Assert(eliteLuSu.Name == "势鲁肃·精英测试III" && eliteLuSu.SeriesId == "shi" &&
+                eliteLuSu.IsPlayable && eliteLuSu.HealthImages.Count == 3 &&
+                eliteLuSu.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(eliteLuSu.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileLuSu.GeneralId)?.LocalPath &&
+                eliteLuSu.Skills.Single(skill => skill.Name == "好施").Description.Contains("补至四张", StringComparison.Ordinal) &&
+                mobileLuSu.Skills.Single(skill => skill.Name == "好施").Description.Contains("摸至三张", StringComparison.Ordinal) &&
+                content.Generals[eliteLuSu.GeneralId].SkillIds.Contains("mobile:shi-dimeng") &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteLuSu.GeneralId),
+                "The 势 gallery lists the Elite III Haoshi refill with shared Dimeng and Lu Su's local portrait.");
+
+            model.SelectGeneralGallerySeriesCommand.Execute("boundary-fame");
+            model.GeneralGallerySearchText = "界曹冲";
+            var caoChongIds = model.GeneralGalleryEntries.Select(entry => entry.GeneralId).ToHashSet(StringComparer.Ordinal);
+            Program.Assert(caoChongIds.Contains("boundary:cao-chong") && caoChongIds.Contains("card:anniversary-jie-cao-chong"),
+                "The 界一将 series search must show both Cao Chong editions as separate entries.");
+
+            model.GeneralGallerySearchText = "界曹彰";
+            var boundaryCaoZhang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:cao-zhang");
+            var mobileCaoZhang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:cao-zhang-mobile");
+            var anniversaryCaoZhang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-cao-zhang");
+            Program.Assert(boundaryCaoZhang.Name == "界曹彰" && mobileCaoZhang.Name == "界曹彰·移动版" &&
+                anniversaryCaoZhang.Name == "界曹彰·一将成名" && anniversaryCaoZhang.SeriesId == "boundary-fame" &&
+                anniversaryCaoZhang.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryCaoZhang.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileCaoZhang.GeneralId)?.LocalPath,
+                "The 界一将 gallery lists the three Cao Zhang editions separately and displays the reused mobile portrait.");
+            var anniversaryJiangchi = anniversaryCaoZhang.Skills.Single(skill => skill.Name == "将驰").Description;
+            Program.Assert(anniversaryJiangchi.Contains("打出", StringComparison.Ordinal) &&
+                anniversaryJiangchi != boundaryCaoZhang.Skills.Single(skill => skill.Name == "将驰").Description &&
+                anniversaryJiangchi != mobileCaoZhang.Skills.Single(skill => skill.Name == "将驰").Description,
+                "The anniversary entry displays its own Jiangchi text, including the restriction on responding with Slash.");
+
+            model.GeneralGallerySearchText = "界马岱";
+            var maDaiIds = model.GeneralGalleryEntries.Select(entry => entry.GeneralId).ToHashSet(StringComparer.Ordinal);
+            Program.Assert(maDaiIds.Contains("boundary:ma-dai-mobile") && maDaiIds.Contains("card:overseas-jie-ma-dai"),
+                "The 界一将 series search must show both mobile Ma Dai editions as separate entries.");
+
+            model.GeneralGallerySearchText = "界郭淮";
+            var anniversaryGuoHuai = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-guo-huai");
+            Program.Assert(model.GeneralGalleryEntries.Any(entry => entry.GeneralId == "boundary:guo-huai-mobile") &&
+                anniversaryGuoHuai.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryGuoHuai.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary:guo-huai")?.LocalPath,
+                "The 界一将 search shows both Guo Huai editions, including the anniversary entry with its reused boundary portrait.");
+
+            model.GeneralGallerySearchText = "界文聘";
+            var anniversaryWenPin = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-wen-pin");
+            Program.Assert(anniversaryWenPin.Name == "界文聘·一将成名" && anniversaryWenPin.SeriesId == "boundary-fame" &&
+                anniversaryWenPin.Skills.Single().Name == "镇卫",
+                "The 界一将 search displays Wen Pin's separate anniversary entry and its Zhenwei skill.");
+
+            model.GeneralGallerySearchText = "界全琮";
+            var mobileQuanCong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:quan-cong-mobile");
+            var anniversaryQuanCong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-quan-cong");
+            Program.Assert(mobileQuanCong.Name == "界全琮·移动版" && anniversaryQuanCong.Name == "界全琮·一将成名" &&
+                anniversaryQuanCong.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryQuanCong.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileQuanCong.GeneralId)?.LocalPath,
+                "The 界一将 gallery shows both Quan Cong editions with separate names and their shared local portrait.");
+            var anniversaryYaoming = anniversaryQuanCong.Skills.Single(skill => skill.Name == "邀名").Description;
+            Program.Assert(anniversaryYaoming.Contains("各限一次", StringComparison.Ordinal) &&
+                anniversaryYaoming.Contains("一张手牌", StringComparison.Ordinal) &&
+                anniversaryYaoming.Contains("摸一张牌", StringComparison.Ordinal) &&
+                anniversaryYaoming.Contains("至多两张", StringComparison.Ordinal) &&
+                anniversaryYaoming.Contains("等量", StringComparison.Ordinal),
+                "The anniversary entry shows its three Yaoming options and their independent limits.");
+
+            model.GeneralGallerySearchText = "界顾雍";
+            var mobileGuYong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:gu-yong-mobile");
+            var anniversaryGuYong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-gu-yong");
+            Program.Assert(mobileGuYong.Name == "界顾雍·移动版" && anniversaryGuYong.Name == "界顾雍·一将成名" &&
+                anniversaryGuYong.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryGuYong.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileGuYong.GeneralId)?.LocalPath,
+                "The 界一将 gallery shows the two Gu Yong editions as separate entries with their shared portrait.");
+            foreach (var skillName in new[] { "慎行", "秉壹" })
+                Program.Assert(anniversaryGuYong.Skills.Single(skill => skill.Name == skillName).Description !=
+                    mobileGuYong.Skills.Single(skill => skill.Name == skillName).Description,
+                    $"The anniversary entry shows its own {skillName} rule text.");
+
+            model.GeneralGallerySearchText = "界吴国太";
+            var anniversaryWuGuoTai = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-wu-guo-tai");
+            Program.Assert(anniversaryWuGuoTai.Name == "界吴国太·一将成名" &&
+                anniversaryWuGuoTai.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryWuGuoTai.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary:wu-guo-tai")?.LocalPath &&
+                anniversaryWuGuoTai.Skills.Single(skill => skill.Name == "甘露").Description.Contains("交换后", StringComparison.Ordinal) &&
+                anniversaryWuGuoTai.Skills.Single(skill => skill.Name == "补益").Description.Contains("最后一张手牌", StringComparison.Ordinal),
+                "The 界一将 gallery gives anniversary Wu Guo Tai her own two skill texts and the existing boundary portrait.");
+
+            model.GeneralGallerySearchText = "界周仓";
+            var anniversaryZhouCang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-zhou-cang");
+            var mobileZhouCang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:zhou-cang-mobile");
+            Program.Assert(anniversaryZhouCang.Name == "界周仓·一将成名" &&
+                anniversaryZhouCang.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryZhouCang.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhouCang.GeneralId)?.LocalPath &&
+                anniversaryZhouCang.Skills.Single().Description.Contains("实际收到黑色牌", StringComparison.Ordinal),
+                "The 界一将 gallery gives anniversary Zhou Cang his own Zhongyong rules and the existing local portrait.");
+
+            model.GeneralGallerySearchText = "界朱治";
+            var anniversaryZhuZhi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-zhu-zhi");
+            var mobileZhuZhi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:zhu-zhi-mobile");
+            Program.Assert(anniversaryZhuZhi.Name == "界朱治·一将成名" &&
+                anniversaryZhuZhi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryZhuZhi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhuZhi.GeneralId)?.LocalPath &&
+                anniversaryZhuZhi.Skills.Single().Description.Contains("重铸", StringComparison.Ordinal) &&
+                !mobileZhuZhi.Skills.Single().Description.Contains("重铸", StringComparison.Ordinal),
+                "The 界一将 gallery distinguishes anniversary Zhu Zhi's recast from the mobile marker skill.");
+
+            model.GeneralGallerySearchText = "界王异";
+            var anniversaryWangYi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-wang-yi");
+            var boundaryWangYi = content.Generals["boundary:wang-yi"];
+            var mobileWangYi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:wang-yi-mobile");
+            var zhenlieDescription = anniversaryWangYi.Skills.Single(skill => skill.Name == "贞烈").Description;
+            var mijiDescription = anniversaryWangYi.Skills.Single(skill => skill.Name == "秘计").Description;
+            Program.Assert(anniversaryWangYi.Name == "界王异·一将成名" && anniversaryWangYi.IsPlayable &&
+                anniversaryWangYi.HealthImages.Count == 4 && mobileWangYi.HealthImages.Count == 3 &&
+                anniversaryWangYi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryWangYi.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary:wang-yi")?.LocalPath &&
+                content.Generals[anniversaryWangYi.GeneralId].SkillIds.SequenceEqual(boundaryWangYi.SkillIds) &&
+                zhenlieDescription == content.GetSkill(boundaryWangYi.SkillIds[0]).Description &&
+                mijiDescription == content.GetSkill(boundaryWangYi.AdditionalSkillIds!.Single()).Description &&
+                zhenlieDescription.Contains("①获得使用者一张牌；②本回合结束阶段发动一次【秘计】。", StringComparison.Ordinal) &&
+                mijiDescription.Contains("摸X张牌（X为你已损失的体力值），然后你可以交给其他角色至多X张牌", StringComparison.Ordinal) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryWangYi.GeneralId),
+                "The 界一将 gallery and eight-player draft include four-HP Wang Yi with the shared boundary skill IDs and local portrait.");
+
+            model.GeneralGallerySearchText = "界廖化";
+            var anniversaryLiaoHua = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-liao-hua");
+            Program.Assert(anniversaryLiaoHua.Name == "界廖化·一将成名" && anniversaryLiaoHua.IsPlayable &&
+                anniversaryLiaoHua.SeriesId == "boundary-fame" && anniversaryLiaoHua.HealthImages.Count == 4 &&
+                anniversaryLiaoHua.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryLiaoHua.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary:liao-hua")?.LocalPath &&
+                anniversaryLiaoHua.Skills.Single(skill => skill.Name == "当先").Description.Contains("该阶段开始时", StringComparison.Ordinal) &&
+                anniversaryLiaoHua.Skills.Single(skill => skill.Name == "伏枥").Description.Contains("可以选择是否执行", StringComparison.Ordinal) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryLiaoHua.GeneralId),
+                "The 界一将 gallery shows anniversary Liao Hua with his own playable rules and the existing portrait.");
+
+            model.GeneralGallerySearchText = "界韩当";
+            var anniversaryHanDang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-han-dang");
+            Program.Assert(anniversaryHanDang.Name == "界韩当·一将成名" && anniversaryHanDang.IsPlayable &&
+                anniversaryHanDang.SeriesId == "boundary-fame" && anniversaryHanDang.HealthImages.Count == 4 &&
+                anniversaryHanDang.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryHanDang.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary:han-dang")?.LocalPath &&
+                anniversaryHanDang.Skills.Single(skill => skill.Name == "弓骑").Description.Contains("本阶段内", StringComparison.Ordinal) &&
+                content.Generals[anniversaryHanDang.GeneralId].SkillIds.Contains("boundary:jiefan-current") &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryHanDang.GeneralId),
+                "The 界一将 gallery lists the phase-scoped Gongqi with the shared Jiefan and existing Han Dang portrait.");
+
+            model.GeneralGallerySearchText = "界张嶷";
+            var anniversaryZhangNi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-zhang-ni");
+            var mobileZhangNi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "boundary:zhang-ni-mobile");
+            Program.Assert(anniversaryZhangNi.Name == "界张嶷·一将成名" && anniversaryZhangNi.IsPlayable &&
+                anniversaryZhangNi.SeriesId == "boundary-fame" && anniversaryZhangNi.HealthImages.Count == 5 &&
+                mobileZhangNi.HealthImages.Count == 4 && anniversaryZhangNi.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryZhangNi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhangNi.GeneralId)?.LocalPath &&
+                anniversaryZhangNi.Skills.Single(skill => skill.Name == "怃戎").Description.Contains("同时展示一张手牌", StringComparison.Ordinal) &&
+                anniversaryZhangNi.Skills.Single(skill => skill.Name == "矢志").Description.Contains("造成伤害后，回复1点体力", StringComparison.Ordinal) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryZhangNi.GeneralId),
+                "The 界一将 gallery shows five-HP Zhang Ni with the paired reveal, healing Shizhi, and existing local portrait.");
+
+            model.GeneralGallerySearchText = "界关兴张苞";
+            var anniversaryGuanXingZhangBao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-guan-xing-zhang-bao");
+            Program.Assert(anniversaryGuanXingZhangBao.Name == "界关兴张苞·一将成名" && anniversaryGuanXingZhangBao.IsPlayable &&
+                anniversaryGuanXingZhangBao.SeriesId == "boundary-fame" && anniversaryGuanXingZhangBao.HealthImages.Count == 4 &&
+                anniversaryGuanXingZhangBao.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryGuanXingZhangBao.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary-guan-xing-zhang-bao")?.LocalPath &&
+                anniversaryGuanXingZhangBao.Skills.Single(skill => skill.Name == "父魂").Description.Contains("本回合获得界【武圣】和界【咆哮】", StringComparison.Ordinal) &&
+                anniversaryGuanXingZhangBao.Skills.Single(skill => skill.Name == "同心").Description.Contains("攻击范围+2", StringComparison.Ordinal) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryGuanXingZhangBao.GeneralId),
+                "The 界一将 gallery shows Guan Xing and Zhang Bao with boundary parent skills, Tongxin, and the existing local portrait.");
+
+            model.GeneralGallerySearchText = "界张松";
+            var anniversaryZhangSong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-zhang-song");
+            Program.Assert(anniversaryZhangSong.Name == "界张松·一将成名" && anniversaryZhangSong.IsPlayable &&
+                anniversaryZhangSong.SeriesId == "boundary-fame" && anniversaryZhangSong.HealthImages.Count == 3 &&
+                anniversaryZhangSong.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryZhangSong.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary-zhang-song")?.LocalPath &&
+                content.Generals[anniversaryZhangSong.GeneralId].SkillIds.SequenceEqual(["mobile:qiangzhi", "card:anniversary-jie-xiantu"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryZhangSong.GeneralId),
+                "The 界一将 gallery shows Zhang Song with the original portrait and shared phase-limited Qiangzhi.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
             timer.Restart();

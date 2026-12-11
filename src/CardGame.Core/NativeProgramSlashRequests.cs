@@ -19,7 +19,8 @@ public sealed record ProgramSlashRequestSpec
         bool RetainAcceptedSourceLoss = false, bool RetainAcceptedOwnerDeath = false,
         ProgramSlashRequestPermissionTargets QuotaTargets = ProgramSlashRequestPermissionTargets.RequestTargets,
         ProgramSlashRequestPermissionTargets? IssuedPhysicalSlashDistanceTargets = null, bool ExemptIssuedSlashDebit = false,
-        ProgramSlashRequestFailureReturnPolicy FailureReturnPolicy = ProgramSlashRequestFailureReturnPolicy.CancelBinding)
+        ProgramSlashRequestFailureReturnPolicy FailureReturnPolicy = ProgramSlashRequestFailureReturnPolicy.CancelBinding,
+        bool IgnoreDistanceForAdditionalTargets = false)
     {
         if (!Enum.IsDefined(TargetSource) || CandidateSeats?.Any(seat => seat < 0) == true ||
             CandidateSeats is not null && CandidateSeats.Distinct().Count() != CandidateSeats.Count ||
@@ -29,7 +30,9 @@ public sealed record ProgramSlashRequestSpec
             RangeOwnerSeat is < 0 || ResultBind is not null && string.IsNullOrWhiteSpace(ResultBind) ||
             !Enum.IsDefined(ReturnProtocol) || !Enum.IsDefined(QuotaTargets) || !Enum.IsDefined(FailureReturnPolicy) ||
             IssuedPhysicalSlashDistanceTargets is { } issuedTargets && !Enum.IsDefined(issuedTargets) ||
-            (UsesChoiceResult || ReturnProtocol == ProgramSlashRequestReturnProtocol.ChoiceResult) && ResultBind is null)
+            (UsesChoiceResult || ReturnProtocol == ProgramSlashRequestReturnProtocol.ChoiceResult) && ResultBind is null ||
+            IgnoreDistanceForAdditionalTargets && (!IgnoreDistance || RangeOwnerSeat is null ||
+                TargetSource != ProgramSlashRequestTargetSource.AllOtherLiving))
             throw new InvalidOperationException("A native Slash request requires its declared actor-target scope and return permissions.");
         this.TargetSource = TargetSource;
         this.CandidateSeats = Array.AsReadOnly((CandidateSeats ?? []).ToArray());
@@ -49,6 +52,7 @@ public sealed record ProgramSlashRequestSpec
         this.IssuedPhysicalSlashDistanceTargets = IssuedPhysicalSlashDistanceTargets;
         this.ExemptIssuedSlashDebit = ExemptIssuedSlashDebit;
         this.FailureReturnPolicy = FailureReturnPolicy;
+        this.IgnoreDistanceForAdditionalTargets = IgnoreDistanceForAdditionalTargets;
     }
     public ProgramSlashRequestTargetSource TargetSource { get; }
     public IReadOnlyList<int> CandidateSeats { get; }
@@ -68,6 +72,8 @@ public sealed record ProgramSlashRequestSpec
     public ProgramSlashRequestPermissionTargets? IssuedPhysicalSlashDistanceTargets { get; }
     public bool ExemptIssuedSlashDebit { get; }
     public ProgramSlashRequestFailureReturnPolicy FailureReturnPolicy { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IgnoreDistanceForAdditionalTargets { get; }
     public bool Equals(ProgramSlashRequestSpec? other) => other is not null && TargetSource == other.TargetSource &&
         CandidateSeats.SequenceEqual(other.CandidateSeats) && ResultBind == other.ResultBind && IgnoreDistance == other.IgnoreDistance &&
         RangeOwnerSeat == other.RangeOwnerSeat && UsesChoiceResult == other.UsesChoiceResult && RetainSourceLoss == other.RetainSourceLoss &&
@@ -75,7 +81,8 @@ public sealed record ProgramSlashRequestSpec
         CountsTowardSlashLimit == other.CountsTowardSlashLimit && ReturnProtocol == other.ReturnProtocol &&
         RetainAcceptedSourceLoss == other.RetainAcceptedSourceLoss && RetainAcceptedOwnerDeath == other.RetainAcceptedOwnerDeath &&
         QuotaTargets == other.QuotaTargets && IssuedPhysicalSlashDistanceTargets == other.IssuedPhysicalSlashDistanceTargets &&
-        ExemptIssuedSlashDebit == other.ExemptIssuedSlashDebit && FailureReturnPolicy == other.FailureReturnPolicy;
+        ExemptIssuedSlashDebit == other.ExemptIssuedSlashDebit && FailureReturnPolicy == other.FailureReturnPolicy &&
+        IgnoreDistanceForAdditionalTargets == other.IgnoreDistanceForAdditionalTargets;
     public override int GetHashCode()
     {
         var hash = new HashCode();
@@ -87,6 +94,7 @@ public sealed record ProgramSlashRequestSpec
         hash.Add(RetainAcceptedSourceLoss); hash.Add(RetainAcceptedOwnerDeath);
         hash.Add(QuotaTargets); hash.Add(IssuedPhysicalSlashDistanceTargets); hash.Add(ExemptIssuedSlashDebit);
         hash.Add(FailureReturnPolicy);
+        hash.Add(IgnoreDistanceForAdditionalTargets);
         return hash.ToHashCode();
     }
 }

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:overseas-jie-qianxi": {
+      "name": "潜袭",
+      "description": "准备阶段开始时，你可以摸一张牌，再弃置一张牌并选择距离为1的一名其他角色。本回合，该角色不能使用或打出实体均为同色手牌的牌。结束阶段开始时，若你本回合曾对其造成【杀】伤害，该角色也不能使用或打出实体均为异色手牌的牌，直到其下个回合结束。同色和异色均以你弃置的牌为准。",
+      "triggerChoices": {
+        "preparation-draw-discard-qianxi": "摸一张并弃一张，选择距离为1的其他角色"
+      }
+    }
+  }
+}

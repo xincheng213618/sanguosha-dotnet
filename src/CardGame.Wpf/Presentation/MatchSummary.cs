@@ -15,8 +15,10 @@ public sealed record PlayerMatchResult(int Seat, string GeneralName, string Camp
     public int? TeamRank { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? TeamTreasures { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DisplaySeatNumber { get; init; }
     [JsonIgnore] public string RankOrCamp => TeamRank is { } teamRank ? $"{Camp}·{teamRank}" : SurvivalRank is { } rank ? $"第{rank}名" : Camp;
-    public string PlayerLabel => $"{Seat + 1:00}  {GeneralName}" + (SecondaryGeneralName is null ? "" : $" / {SecondaryGeneralName}") + (IsHuman ? " · 你" : string.Empty);
+    public string PlayerLabel => $"{DisplaySeatNumber ?? Seat + 1:00}  {GeneralName}" + (SecondaryGeneralName is null ? "" : $" / {SecondaryGeneralName}") + (IsHuman ? " · 你" : string.Empty);
     public string StatusLabel => IsResting ? "休整" : IsAlive ? "存活" : "阵亡";
 }
 
@@ -42,7 +44,7 @@ public sealed record MatchSummary(int TurnCount, IReadOnlyList<PlayerMatchResult
             human.SurvivalRank is { } rank ? $"你获得第{rank}名 · " : string.Empty) + $"你本局用牌 {human.CardsUsed} 次 · 打出响应 {human.Responses} 次 · 救援用牌 {human.RescueCards} 张"
         : "本局没有本地玩家";
 
-    public static MatchSummary? Create(GameSnapshot snapshot, IEnumerable<EventEnvelope> events)
+    public static MatchSummary? Create(GameSnapshot snapshot, IEnumerable<EventEnvelope> events, bool useProjectedSeatNumbers = false)
     {
         if (snapshot.Status != EngineStatus.Completed) return null;
         var totals = snapshot.Players.ToDictionary(player => player.Seat, _ => new Totals());
@@ -78,8 +80,11 @@ public sealed record MatchSummary(int TurnCount, IReadOnlyList<PlayerMatchResult
         }
         var survival = snapshot.ModeKind == ContentModeKind.Survival;
         var dragonBoat = snapshot.DragonBoatStandings;
+        var seatNumbers = useProjectedSeatNumbers && snapshot.TableOrder is { } order
+            ? order.Select((seat, index) => (seat, number: index + 1)).ToDictionary(position => position.seat, position => position.number)
+            : null;
         return new(snapshot.TurnNumber, snapshot.Players.OrderBy(player => dragonBoat is not null
-                ? dragonBoat.Single(team => team.TeamId == player.TeamId).Rank : survival ? player.SurvivalRank ?? int.MaxValue : player.Seat)
+                ? dragonBoat.Single(team => team.TeamId == player.TeamId).Rank : survival ? player.SurvivalRank ?? int.MaxValue : seatNumbers?[player.Seat] ?? player.Seat)
             .ThenBy(player => player.Seat).Select(player =>
         {
             var total = totals[player.Seat];
@@ -95,7 +100,7 @@ public sealed record MatchSummary(int TurnCount, IReadOnlyList<PlayerMatchResult
             return new PlayerMatchResult(player.Seat, player.GeneralName, camp, player.IsHuman, player.IsAlive,
                 total.CardsUsed, total.Responses, total.DamageDealt, total.DamageTaken, total.Recovery, total.RescueCards, total.Defeats)
             { SecondaryGeneralName = player.SecondaryGeneralName, IsResting = player.IsResting, SurvivalRank = player.SurvivalRank,
-                TeamRank = teamResult?.Rank, TeamTreasures = teamResult?.Treasures };
+                TeamRank = teamResult?.Rank, TeamTreasures = teamResult?.Treasures, DisplaySeatNumber = seatNumbers?[player.Seat] };
         }).ToArray()) { IsSurvival = survival, DragonBoatTeams = dragonBoat, DragonBoatRounds = dragonBoat is null ? null : rounds };
     }
 

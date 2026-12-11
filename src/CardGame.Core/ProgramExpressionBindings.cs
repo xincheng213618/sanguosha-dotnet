@@ -1,5 +1,21 @@
 namespace CardGame.Core;
 
+internal static class ProgramExpressionCapturedNumbers
+{
+    private const string Prefix = "expression-number-";
+
+    internal static int? Read(ProgramSkillFrame frame, string name) =>
+        frame.NumberBindings.Where(binding => binding.Name == Prefix + name).ToArray() is [var result] ? result.Value : null;
+
+    internal static ProgramSkillFrame Bind(ProgramSkillFrame frame, string name, int value)
+    {
+        var key = Prefix + name;
+        if (frame.NumberBindings.Any(binding => binding.Name == key))
+            throw new InvalidOperationException("A captured expression number cannot be overwritten.");
+        return frame with { NumberBindings = Array.AsReadOnly(frame.NumberBindings.Append(new ProgramSkillNumberBinding(key, value)).ToArray()) };
+    }
+}
+
 internal interface IProgramExpressionCaptureHost
 {
     void Capture(ProgramSkillFrame frame, string name, ProgramExpression expression);

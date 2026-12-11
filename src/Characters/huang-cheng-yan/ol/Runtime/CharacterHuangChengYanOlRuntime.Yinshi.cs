@@ -7,16 +7,29 @@ internal sealed partial class CharacterHuangChengYanOlRuntime
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         var attempt = _coreProgramAttackAttemptOperations.CurrentDamageAttempt;
-        if (attempt is null || attempt.TargetSeat != active.OwnerSeat || attempt.IsSourceLess == false && attempt.Card is not null)
+        if (attempt is null || attempt.TargetSeat != active.OwnerSeat ||
+            !attempt.IsSourceLess && attempt.Card is not null && !YinshiCardDamageIsColorless(attempt))
             return SkillProgramStepOutcome.Continue;
         if (_coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ProgramYinshiDamagePreventedEvent>().Any(fact => fact.OwnerSeat == active.OwnerSeat && fact.TurnNumber == _coreActualTurnProgressTurnNumberAccess._turnNumber))
             return SkillProgramStepOutcome.Continue;
         if (_resolutionStackOperations._resolutionStack.Count < 2 || _resolutionStackOperations._resolutionStack[^2] is not BeforeDamageProgramWindowFrame parent || parent.Id != frame.WindowContext?.ParentFrameId || parent.Prevented)
             return SkillProgramStepOutcome.Continue;
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramYinshiDamagePreventedEvent(active.Id, active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, frame.WindowContext?.Amount ?? 0));
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"【隐世】防止了 {(_coreMatchParticipantsPlayersAccess._players[active.OwnerSeat].Name)} 本回合首次受到的无来源伤害。", active.OwnerSeat, active.OwnerSeat);
+        _coreMatchLogOperations.AddLog("SkillTriggered", $"【隐世】防止了 {(_coreMatchParticipantsPlayersAccess._players[active.OwnerSeat].Name)} 受到的伤害。", active.OwnerSeat, active.OwnerSeat);
         _coreDamagePreventionProgramsOperations.PreventProgramCurrentDamage(frame);
         return SkillProgramStepOutcome.Continue;
+    }
+
+    private bool YinshiCardDamageIsColorless(GameEngine.IDamageAttempt attempt)
+    {
+        if (_programFrames.Find(attempt.ResolutionId) is not CardUseFrame
+            { Action: { Type: CardActionType.Use, EffectiveIsRed: null } action } ||
+            action.ActorSeat != attempt.CardUserSeat || action.EffectiveKind != attempt.EffectiveCardKind)
+            return false;
+
+        return action.EffectiveSuit == Suit.None || action.EffectiveSuit is null &&
+            action.PhysicalCards.Any(card => card.EffectiveIsRed == true) &&
+            action.PhysicalCards.Any(card => card.EffectiveIsRed == false);
     }
 
     internal SkillProgramStepOutcome YinshiProgramClaimBaguaJudgmentCard(ProgramSkillFrame frame, SkillProgramEffect effect)

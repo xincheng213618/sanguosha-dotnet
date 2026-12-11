@@ -1,0 +1,27 @@
+{
+  "skills": [
+    {
+      "id": "card:elite-iii-shi-haoshi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "share-hand",
+          "window": "turnEnding",
+          "subject": "owner",
+          "optional": true,
+          "effects": [{ "op": "resolveMobileShiLuSuHaoshi", "target": "owner" }]
+        },
+        {
+          "id": "shared-last-hand",
+          "window": "cardsMoved",
+          "subject": "owner",
+          "sourceZones": ["hand"],
+          "movementOccurrence": "perBatch",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveMobileShiLuSuHaoshiRefill", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

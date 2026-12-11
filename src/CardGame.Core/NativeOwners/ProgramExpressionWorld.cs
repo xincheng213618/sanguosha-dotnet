@@ -9,7 +9,8 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
     IPublicCardRevealHistoryQueries? publicReveals = null, ICardZoneEntryQueries? zoneEntries = null,
     IProgramTurnQueries? revealTurn = null, IActualDiscardRecoveryPhaseQueries? revealPhases = null,
     INativeGivenCardQueries? givenCards = null, Func<int, string?>? factions = null,
-    int? relationActor = null, int? relationTarget = null) : IProgramExpressionWorld
+    int? relationActor = null, int? relationTarget = null,
+    Func<IAttackRangeQueries>? attackRanges = null) : IProgramExpressionWorld
 {
     private int Owner => frame?.OwnerSeat ?? triggerOwner!.Value;
     private ProgramSkillWindowContext? Context => frame?.WindowContext ?? triggerContext;
@@ -70,8 +71,11 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
         ? null : string.Equals(faction, factionId, StringComparison.Ordinal);
     public int? CombatDistance(int source, int target) => Valid(source) is null || Valid(target) is null
         ? null : getCoreNativeRuleQueriesRuntime().GetCombatDistance(source, target);
+    public bool? WithinAttackRange(int source, int target) => attackRanges?.Invoke().IsWithinAttackRange(source, target);
     public int? PublicPileCount(int seat, string skillId) => Valid(seat) is null || piles is null ? null :
         piles.PublicPileSources(seat).Where(source => source.SkillId == skillId).Sum(source => piles.PublicPileCards(source).Count);
+    public int? OwnerPersistentZoneCount(CardZoneKind zone) =>
+        frame is null && triggerOwner is null ? null : getCardZoneStore().Count(new CardLocation(zone, Owner));
     public int? BindingStat(string stat, string name)
     {
         if (frame is null) return null;
@@ -80,7 +84,7 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
             return null;
         if (stat == "boundCount")
             return binding.CardIds.Count;
-        if (binding.CardIds.Count == 0 && stat is "boundSuitCount" or "boundDistinctSuitCount")
+        if (binding.CardIds.Count == 0 && stat is "boundSuitCount" or "boundDistinctSuitCount" or "boundDistinctRankCount")
             return 0;
         if (binding.Visibility != SkillProgramCardSetVisibility.Public && binding.SourceLocations.Any(location => location.OwnerSeat != frame.OwnerSeat || location.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)))
             return null;
@@ -89,6 +93,7 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
         {
             "boundSuitCount" => (binding.FrozenSelectedSuits ?? cards.Select(card => card.Suit).ToArray()).Where(suit => suit != Suit.None).Distinct().Count(),
             "boundDistinctSuitCount" => (binding.FrozenSelectedSuits ?? cards.Select(card => card.Suit).ToArray()).Distinct().Count(),
+            "boundDistinctRankCount" => cards.Select(card => card.Rank).Distinct().Count(),
             "boundRank" => cards is [var card] ? card.Rank : null,
             "boundIsEquipment" => cards is [var card] ? EquipmentCatalog.IsEquipment(card.Kind) ? 1 : 0 : null,
             _ => null

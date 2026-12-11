@@ -4,6 +4,7 @@ internal interface IMovementEquipmentFacts : IProgramSelectionQuery
 {
     bool UsesStorageEquipment { get; }
     bool UsesRecoveryArmor { get; }
+    int MovementSequence { get; }
     CardMovementRecord? LastMovement(int cardId, CardLocation from, CardLocation to);
     bool WasBoneAt(int cardId, CardLocation location, int sequence);
     int Count(CardLocation location);
@@ -38,29 +39,38 @@ internal interface IMovementEquipmentOperations : IProgramRuntimeOperations
 internal sealed class MovementEquipmentEffectsRuntime(IMovementEquipmentFacts facts,
     IMovementEquipmentOperations operations, IProgramRuntimeFrames frames, IProgramRuntimeEvents events)
 {
-    internal void ResolveStorageMove(Card card, CardLocation from, CardLocation to)
+    internal (CardLocation From, CardLocation To)? PlanStorageMove(
+        Card card, CardLocation from, CardLocation to, bool beforeDeparture)
     {
         if (!facts.UsesStorageEquipment || card.Kind != CardKind.WoodenOx ||
             from is not { Zone: CardZoneKind.Equipment, OwnerSeat: { } ownerSeat })
-            return;
-        var departure = facts.LastMovement(card.Id, from, to);
-        if (departure is not null && facts.WasBoneAt(card.Id, from, departure.Sequence - 1)) return;
-        var grainFrom = CardLocation.WoodenOxGrain(ownerSeat);
-        if (facts.Count(grainFrom) == 0) return;
-        if (to is { Zone: CardZoneKind.Equipment, OwnerSeat: { } targetSeat })
-            operations.MoveAll(grainFrom, CardLocation.WoodenOxGrain(targetSeat), CardMoveReasons.WoodenOxTransfer);
-        else
-            operations.MoveAll(grainFrom, CardLocation.DiscardPile, CardMoveReasons.WoodenOxGrainDiscard);
+            return null;
+        var sourceSequence = beforeDeparture ? facts.MovementSequence : facts.LastMovement(card.Id, from, to)?.Sequence - 1;
+        if (sourceSequence is { } sequence && facts.WasBoneAt(card.Id, from, sequence))
+            return null;
+        var grainTo = to is { Zone: CardZoneKind.Equipment, OwnerSeat: { } targetSeat }
+            ? CardLocation.WoodenOxGrain(targetSeat) : CardLocation.DiscardPile;
+        return (CardLocation.WoodenOxGrain(ownerSeat), grainTo);
     }
 
-    internal void ResolveArmorRemoval(Card card, CardLocation from, CardMoveReason reason)
+    internal void ResolveStorageMove(Card card, CardLocation from, CardLocation to)
     {
-        if (!facts.UsesRecoveryArmor || card.Kind != CardKind.SilverLion ||
-            from is not { Zone: CardZoneKind.Equipment, OwnerSeat: { } ownerSeat })
+        if (PlanStorageMove(card, from, to, beforeDeparture: false) is not { } grain || facts.Count(grain.From) == 0)
+            return;
+        operations.MoveAll(grain.From, grain.To, grain.To.Zone == CardZoneKind.WoodenOxGrain
+            ? CardMoveReasons.WoodenOxTransfer : CardMoveReasons.WoodenOxGrainDiscard);
+    }
+
+    internal void ResolveArmorRemoval(CardMovementRecord movement)
+    {
+        if (!facts.UsesRecoveryArmor || movement.CardKind != CardKind.SilverLion ||
+            movement.From is not { Zone: CardZoneKind.Equipment, OwnerSeat: { } ownerSeat } ||
+            facts.WasBoneAt(movement.CardId, movement.From, movement.Sequence - 1))
             return;
         var owner = operations.ArmorOwner(ownerSeat);
         if (!owner.Alive || !owner.HasHpValue || !owner.Wounded || owner.ArmorIneffective || owner.EquipmentDisabled)
             return;
+        var reason = movement.Reason;
         var parentFrameId = frames.Top?.Id ?? 0;
         if (operations.QueueArmorRecovery(parentFrameId, ownerSeat, reason)) return;
         var recoveryFrameId = operations.BeginArmorRecovery(parentFrameId, ownerSeat);

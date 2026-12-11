@@ -57,13 +57,14 @@ internal static class AlternativePhaseCostCompositionContract
 {
     internal static void Validate(string path, IReadOnlyList<SkillProgramEffect> effects,
         SkillProgramTriggerWindow window, SkillProgramTriggerSubject? subject,
-        SkillProgramTurnOwnerScope turnOwnerScope)
+        SkillProgramTurnOwnerScope turnOwnerScope, bool optional, SkillProgramDrawPhaseMode drawMode)
     {
         var payment = effects.Select((effect, index) => (effect, index)).Where(item => item.effect.Op == SkillProgramEffectOp.PayOwnedCardOrMarker).ToArray();
         if (window is SkillProgramTriggerWindow.JudgmentPhaseStarting or SkillProgramTriggerWindow.DrawPhaseStarting &&
             effects.Any(e => e.Op == SkillProgramEffectOp.SkipTurnPhases) && payment.Length == 0 &&
+            !IsOptionalDrawSkip(effects, window, subject, turnOwnerScope, optional, drawMode) &&
             !IsRevealedDrawChoice(effects, window, subject, turnOwnerScope))
-            throw new InvalidOperationException($"Invalid skill program at {path}: actual starting substitution requires an explicit alternative paid producer or an own revealed Draw choice.");
+            throw new InvalidOperationException($"Invalid skill program at {path}: actual starting substitution requires an explicit alternative paid producer, an own optional Draw skip or an own revealed Draw choice.");
         if (payment.Length > 0)
         {
             var phase = window switch
@@ -83,6 +84,14 @@ internal static class AlternativePhaseCostCompositionContract
             (window != SkillProgramTriggerWindow.TurnEnding || subject != SkillProgramTriggerSubject.Owner || turnOwnerScope != SkillProgramTurnOwnerScope.Own))
             throw new InvalidOperationException($"Invalid skill program at {path}: ending history requires its own ending boundary.");
     }
+
+    private static bool IsOptionalDrawSkip(IReadOnlyList<SkillProgramEffect> effects,
+        SkillProgramTriggerWindow window, SkillProgramTriggerSubject? subject, SkillProgramTurnOwnerScope turnOwnerScope,
+        bool optional, SkillProgramDrawPhaseMode drawMode) =>
+        window == SkillProgramTriggerWindow.DrawPhaseStarting && subject == SkillProgramTriggerSubject.Owner &&
+        turnOwnerScope == SkillProgramTurnOwnerScope.Own && optional && drawMode == SkillProgramDrawPhaseMode.Additive &&
+        effects is [{ Op: SkillProgramEffectOp.SkipTurnPhases, Target: SkillProgramEffectTarget.Owner,
+            SkippedPhases: [SkillProgramTurnPhase.Draw], Condition.Kind: SkillProgramConditionKind.Always }];
 
     private static bool IsRevealedDrawChoice(IReadOnlyList<SkillProgramEffect> effects,
         SkillProgramTriggerWindow window, SkillProgramTriggerSubject? subject, SkillProgramTurnOwnerScope turnOwnerScope)

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:jinjian": {
+      "name": "进谏",
+      "description": "对其他角色造成伤害前，你可将伤害增加1点，本回合下一次对其他角色造成的伤害便减少1点。你即将受到伤害时，也可将伤害减少1点，本回合下一次受到的伤害便增加1点。两种变化各自计算，须在技能有效时结算。",
+      "triggerLabels": {
+        "increase-outgoing": "增加即将造成的伤害",
+        "reduce-outgoing": "减少本次造成的伤害",
+        "reduce-incoming": "减少即将受到的伤害",
+        "increase-incoming": "增加本次受到的伤害"
+      },
+      "booleanStates": {
+        "outgoing-reversal": {
+          "trueText": "本回合下次对其他角色造成的伤害减少1点",
+          "falseText": "可增加对其他角色造成的伤害"
+        },
+        "incoming-reversal": {
+          "trueText": "本回合下次受到的伤害增加1点",
+          "falseText": "可减少受到的伤害"
+        }
+      }
+    }
+  }
+}

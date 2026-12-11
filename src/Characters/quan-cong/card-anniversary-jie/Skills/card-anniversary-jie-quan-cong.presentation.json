@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-yaoming": {
+      "name": "邀名",
+      "description": "每回合中这三项各限一次。你造成或受到伤害后，可以选一项：弃置一名其他角色的一张手牌；令一名其他角色摸一张牌；令一名角色弃置至多两张自己的牌，再摸等量的牌。",
+      "triggerChoices": {
+        "discard": "弃置一名其他角色的一张手牌",
+        "draw": "令一名其他角色摸一张牌",
+        "exchange": "令一名角色弃置至多两张牌，再摸等量的牌"
+      }
+    }
+  }
+}

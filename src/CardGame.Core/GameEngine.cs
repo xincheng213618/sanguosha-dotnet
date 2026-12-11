@@ -240,7 +240,11 @@ public sealed partial class GameEngine
     /// Submits one data-only command through the exclusive game boundary.
     /// Player-input errors are typed results, not exceptions.
     /// </summary>
-    public CommandResult Submit(GameCommand? command)
+    public CommandResult Submit(GameCommand? command) => SubmitCore(command, replay: false);
+
+    internal CommandResult SubmitRecordedCommand(GameCommand? command) => SubmitCore(command, replay: true);
+
+    private CommandResult SubmitCore(GameCommand? command, bool replay)
     {
         if (this.CommandSessionQueriesEntries.Value._isExecutingPublicOperation)
         {
@@ -310,7 +314,8 @@ public sealed partial class GameEngine
                 RefreshShanheMarketCommand refreshMarket => this.ShanheMarketEntries.SubmitRefreshShanheMarket(refreshMarket),
                 EndPlayPhaseCommand end => this.CommandInputAdaptersEntries.SubmitEndPlay(end),
                 DiscardCardsCommand discard => this.DiscardEntries.SubmitDiscardCards(discard),
-                AnswerPromptCommand answer => this.CommandInputAdaptersEntries.SubmitPromptAnswer(answer.ActorSeat, answer.Prompt, answer.Choice),
+                AnswerPromptCommand answer => this.CommandInputAdaptersEntries.SubmitPromptAnswer(answer.ActorSeat, answer.Prompt,
+                    replay ? ResolveRecordedHoldChoice(answer) : answer.Choice),
                 _ => Reject(CommandErrorCode.UnsupportedCommand, "The command type is not supported by this engine.")};
         }
         finally
@@ -359,6 +364,10 @@ public sealed partial class GameEngine
     public string SerializeState(bool revealAll = false) => GetRuntimeModule<EngineOwners.CorePlayerViewProjectionRuntime>().SerializeState(revealAll);
     private void CompleteGame()
     {
+        if (_winner != Winner.None && _resolutionStack.Count == 0 && _programPhaseSchedule?.IsPartOfEndingPhaseInsertion == true &&
+            this.PendingDecisionPolicyPipelineEntries._pendingDecision is null &&
+            this.ProgramLifecycleEntries.ResumeScheduledProgramPhase())
+            return;
         this.SoleTargetQuarantineEntries.SettleGameEndedSoleTargetQuarantines();
         foreach (var player in _players)
         {

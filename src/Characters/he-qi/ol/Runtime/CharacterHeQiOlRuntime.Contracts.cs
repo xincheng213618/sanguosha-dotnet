@@ -6,8 +6,3 @@ internal interface ICharacterHeQiOlCoreProgramSelectionModulesOperations : IProg
 {
     IProgramSelectionQueries ProgramSelectionQueries { get; }
 }
-
-internal interface ICharacterHeQiOlCoreEquipmentContentOperations : IProgramRuntimeOperations
-{
-    EquipmentContentRegistry EquipmentRules { get; }
-}

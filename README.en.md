@@ -14,7 +14,7 @@ This is an independent community implementation, without affiliation with or end
 | --- | --- |
 | Play locally against AI | WPF client with identity, 2v2, national-war, activity and campaign modes; [player guide](docs/PLAYER_GUIDE.md) |
 | Connect another interface | Core has no WPF dependency; submit commands and display seat-specific snapshots; [headless example](samples/CardGame.Headless/README.md) |
-| Add characters and skills | Character manifests, skill JSON and compiled runtime modules; [developer quickstart](docs/GETTING_STARTED.md) and [module conventions](docs/CHARACTER_MODULES.md) |
+| Add characters and skills | Character manifests, skill JSON and compiled runtime modules. [Character registration](docs/CHARACTER_MODULES.md#内容声明) |
 | Study resolution and replay | Command validation, nested resolution frames, atomic card movement, private player views and checkpoint replay; [architecture](docs/ARCHITECTURE.md) |
 | Explore AI decisions | Existing rule queries and [SimpleAi.cs](src/CardGame.Core/SimpleAi.cs); [AI documentation](docs/TACTICAL_AI.md) |
 
@@ -47,19 +47,11 @@ On Windows, [Play.cmd](Play.cmd) builds and starts the current development clien
 | [CardGame.Wpf](src/CardGame.Wpf) | Desktop interaction, presentation, local persistence and audiovisual feedback |
 | [CardGame.Headless](samples/CardGame.Headless) | Small executable example of hosting Core without WPF |
 
-For a player-facing interface, use `CreateSnapshot(viewerSeat)`. Resolution stacks and checkpoints are trusted host data and can include private state; do not expose them as player views. See the [command and privacy contracts](docs/CORE_CONTROL_DESIGN.md), [card lifecycle](docs/CARD_LIFECYCLE_CONTRACT.md), and [save/replay boundaries](docs/SAVE_AND_RESUME.md).
+For a player-facing interface, use `CreateSnapshot(viewerSeat)`. Resolution stacks and checkpoints are trusted host data and can include private state; do not expose them as player views. See the [mechanism contracts](docs/content/skill-composition/contracts/README.md) and [save/replay boundaries](docs/SAVE_AND_RESUME.md).
 
 ## Verification and contribution
 
-For the routine scope, use Windows, PowerShell 7 and Python 3.10 or newer on PATH. Python registers temporary outputs and needs no additional packages. Run from the repository root:
-
-```powershell
-pwsh -File .\tools\Test-Changed.ps1
-```
-
-CI runs that same [routine scope](tools/VerificationScopes.psd1): four smoke checks targeting about one second of test-process time, with build time measured separately. It then builds and runs the headless example. Use existing name filters for relevant engine and WPF regressions while developing. Full verification is manual only and requires an explicit request; it is not the default CI lane. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [development gates](docs/DEVELOPMENT_GATES.md).
-
-Reproducible bug reports, sourced rule corrections, documentation improvements and small extensions are welcome. Use [Issues](https://github.com/xincheng213618/sanguosha-dotnet/issues) for questions and reports, or start with a [good first issue](https://github.com/xincheng213618/sanguosha-dotnet/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22).
+Follow the [development gates](docs/DEVELOPMENT_GATES.md#verification-workflow) for local acceptance and diagnostics. CI runs the [smoke checks](tools/VerificationScopes.psd1) and the headless sample. See the [contribution guide](CONTRIBUTING.md) for issues, rule corrections and extensions.
 
 ## License and third-party material
 

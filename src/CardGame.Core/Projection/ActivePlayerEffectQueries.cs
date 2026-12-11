@@ -36,7 +36,7 @@ internal sealed partial class TurnCardUseEffectStore : IActivePlayerTurnEffectQu
 
 // Only private legacy record fields used by this projection cross as scoped
 // values. Their owning lists and dictionaries remain in their rule modules.
-internal readonly record struct ActiveNextSlashReserveFact(int OwnerSeat, string SkillId, int TurnNumber, int TurnSeat, int Amount);
+internal readonly record struct ActiveNextSlashReserveFact(int OwnerSeat, string SkillId, int TurnNumber, int TurnSeat, int Amount, bool ConsumesOnDamage);
 internal readonly record struct ActiveSkillSuppressionFact(int SourceSeat, int TargetSeat, string SkillId);
 internal readonly record struct ActiveRedTargetFact(CardConversionSource Source, int Maximum);
 internal readonly record struct ActiveDamageHandLimitFact(string SkillId, int TurnNumber, int DamageCount);

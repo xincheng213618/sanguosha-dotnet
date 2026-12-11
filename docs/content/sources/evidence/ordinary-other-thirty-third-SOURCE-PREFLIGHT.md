@@ -4,8 +4,8 @@
 
 | 人物 | 当前实现合同 |
 | --- | --- |
-| 伏完：谋溃 | [规则与执行入口](../../skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_FU_WAN_CONTRACT.md) |
-| 刘协：天命、密诏 | [规则与执行入口](../../skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_LIU_XIE_CONTRACT.md) |
-| 灵雎：竭缘、焚心 | [规则与执行入口](../../skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_LING_JU_CONTRACT.md) |
+| 伏完：谋溃 | [规则与执行入口](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_FU_WAN_CONTRACT.md) |
+| 刘协：天命、密诏 | [规则与执行入口](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_LIU_XIE_CONTRACT.md) |
+| 灵雎：竭缘、焚心 | [规则与执行入口](https://github.com/xincheng213618/sanguosha-dotnet/blob/5c6e6c8fe1220e73bd906d59fb47e41c3b908cd4/docs/content/skill-composition/ORDINARY_OTHER_THIRTY_FOURTH_LING_JU_CONTRACT.md) |
 
 身份属性从实际 API 与对应页面核对，未提供的性别字段由明确人物资料依据补充；`initial_hp: 0` 占位不作为起始体力。复杂子链、失源/死亡和私有选择的口径见各合同工程默认，与官方原文分开。

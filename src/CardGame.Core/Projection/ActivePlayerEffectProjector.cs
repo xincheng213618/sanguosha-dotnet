@@ -14,7 +14,7 @@ internal interface IActivePlayerEffectProjection : IProgramSelectionQuery
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries turnEffects,
     ICardZoneQueries cards, IProgramContentQueries content, IProgramEventHistoryQueries history,
-    IHandLimitExemptions handLimitExemptions) : IActivePlayerEffectProjection
+    IHandLimitExemptions handLimitExemptions, IActualDiscardRecoveryPhaseQueries actualPhases) : IActivePlayerEffectProjection
 {
     // Read the live rule stores, never infer an outstanding effect from past activations.
     public IReadOnlyList<ActivePlayerEffectSnapshot>? Project<TFacts, TMatch>(TFacts facts, TMatch match,
@@ -50,6 +50,9 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
         ActivePlayerEffectExpiry Expiry(SkillProgramDamageModifierExpiration expiry) =>
             expiry == SkillProgramDamageModifierExpiration.NextOwnerTurnStart
                 ? ActivePlayerEffectExpiry.NextSourceTurnStart : ActivePlayerEffectExpiry.CurrentTurnEnd;
+        ActualDiscardRecoveryPhaseKey? activePlayPhase = null;
+        ActualDiscardRecoveryPhaseKey? ActivePlayPhaseFor(ActualDiscardRecoveryPhaseKey? grantPhase) =>
+            grantPhase is not null && match.Phase == TurnPhase.Play ? activePlayPhase ??= actualPhases.Current() : null;
 
         if (facts.MoCaoCaoEquipmentDescription(player.Seat) is { } fuzai)
             Add(MoCaoCaoComposition.Fuzai, player.Seat, fuzai, ActivePlayerEffectExpiry.RuleCleared);
@@ -74,11 +77,12 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
                 Add(item.Source.SkillId, item.Source.OwnerSeat,
                     $"{(item.SourceScope == SkillProgramDamageModifierSourceScope.OwnerUsed ? "你使用的" : "你作为伤害来源的")}{EffectCardNames(item.CardKinds)}造成的伤害+{item.Amount}（不重复加成连环传导伤害）。", Expiry(item.Expiration));
         foreach (var item in turnEffects.RuleModifiers)
-            if ((item.AffectedSeat ?? item.Source.OwnerSeat) == player.Seat && Lasting(item.TurnNumber, item.TurnSeat, item.Expiration))
+            if ((item.AffectedSeat ?? item.Source.OwnerSeat) == player.Seat &&
+                item.AppliesIn(match.TurnNumber, match.CurrentSeat, ActivePlayPhaseFor(item.PlayPhase)))
                 Add(item.Source.SkillId, item.Source.OwnerSeat, item.Query == SkillRuleQuery.CardEffectImmunity
                     ? $"{EffectCardNames(item.CardKinds ?? [])}对你无效。"
                     : $"{(item.CardKinds is { Count: > 0 } ? EffectCardNames(item.CardKinds) + "的" : "")}{EffectRuleName(item.Query)}{(item.Operation == SkillRuleOperation.Unlimited ? "不受限制" : item.Operation == SkillRuleOperation.Set ? $"设为{item.Amount}" : $"{item.Amount:+0;-0;0}")}。",
-                    Expiry(item.Expiration));
+                    item.PlayPhase is not null ? ActivePlayerEffectExpiry.PlayPhaseEnd : Expiry(item.Expiration));
         foreach (var item in turnEffects.TargetAdjustments)
             if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
                 Add(item.Source.SkillId, item.Source.OwnerSeat,
@@ -88,9 +92,11 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
             if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
                 Add(item.Source.SkillId, item.Source.OwnerSeat, $"不能使用{EffectCategoryNames(item.Categories)}。打出牌不受此项限制。");
         foreach (var item in turnEffects.ActionProhibitions)
-            if (item.AffectedSeat == player.Seat && (item.Lifetime is not null || Current(item.TurnNumber, item.TurnSeat)))
+            if (item.AffectedSeat == player.Seat &&
+                item.AppliesIn(match.TurnNumber, match.CurrentSeat, ActivePlayPhaseFor(item.PlayPhase)))
                 Add(item.Source.SkillId, item.Source.OwnerSeat,
                     $"不能{string.Join("或", item.ActionTypes.Select(action => action == CardActionType.Use ? "使用" : "打出"))}{(item.Suits is { Count: > 0 } ? string.Join("、", item.Suits.Select(EffectSuitName)) : "")}{EffectCardNames(item.CardKinds)}。",
+                    item.PlayPhase is not null ? ActivePlayerEffectExpiry.PlayPhaseEnd :
                     item.Lifetime is not { } lifetime ? ActivePlayerEffectExpiry.CurrentTurnEnd :
                         lifetime.Until.Any(end => end.Event is SkillStateBoundaryEvent.TurnCleanup or
                             SkillStateBoundaryEvent.TurnEnded or SkillStateBoundaryEvent.ActualTurnReturned)
@@ -98,8 +104,9 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
                                 ? ActivePlayerEffectExpiry.ConsumedOrTurnEnd : ActivePlayerEffectExpiry.CurrentTurnEnd
                             : ActivePlayerEffectExpiry.RuleCleared);
         foreach (var item in turnEffects.HandColorRestrictions)
-            if (item.AffectedSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
-                Add(item.Source.SkillId, item.Source.OwnerSeat, $"不能使用或打出{(item.IsRed ? "红色" : "黑色")}手牌。");
+            if (item.AffectedSeat == player.Seat && item.AppliesIn(match.TurnNumber, match.CurrentSeat))
+                Add(item.Source.SkillId, item.Source.OwnerSeat, $"不能使用或打出{(item.IsRed ? "红色" : "黑色")}手牌。",
+                    item.Lifetime is null ? ActivePlayerEffectExpiry.CurrentTurnEnd : ActivePlayerEffectExpiry.AffectedNextTurnEnd);
         foreach (var item in turnEffects.TargetRestrictions)
             if ((item.Restriction is SkillProgramCardTargetRestriction.ArmorIneffectiveForTurn or SkillProgramCardTargetRestriction.CannotUseOrPlayForTurn
                     ? item.TargetSeat : item.SubjectSeat ?? item.Source.OwnerSeat) == player.Seat && Current(item.TurnNumber, item.TurnSeat))
@@ -125,7 +132,9 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
         {
             var item = facts.NextSlashReserveAt(reserveIndex);
             if (item.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
-                Add(item.SkillId, item.OwnerSeat, $"下一张【杀】的伤害+{item.Amount}。",
+                Add(item.SkillId, item.OwnerSeat, item.ConsumesOnDamage
+                        ? $"威 {item.Amount}，本回合下一次【杀】直接造成的伤害+{item.Amount}。"
+                        : $"下一张【杀】的伤害+{item.Amount}。",
                     ActivePlayerEffectExpiry.ConsumedOrTurnEnd, 1);
         }
         if (facts.NextCardTargetAdjustmentOwner(player.Seat) is { } adjustment && facts.HasLegacyNextCardTargetAdjustment(player))
@@ -141,7 +150,12 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
                 if (item.Effects.HasFlag(DirectedTurnCardPolicyEffect.IgnoreDistance)) details.Add("无距离限制");
                 if (item.Effects.HasFlag(DirectedTurnCardPolicyEffect.BypassSlashLimit)) details.Add("【杀】无次数限制");
                 if (item.Effects.HasFlag(DirectedTurnCardPolicyEffect.BypassUseLimit)) details.Add("使用牌无次数限制");
-                if (item.Effects.HasFlag(DirectedTurnCardPolicyEffect.IgnoreArmor)) details.Add("无视目标防具");
+                if (item.Effects.HasFlag(DirectedTurnCardPolicyEffect.IgnoreArmor)) details.Add(item.ArmorColor switch
+                {
+                    CardColor.Red => "无视目标红色防具",
+                    CardColor.Black => "无视目标黑色防具",
+                    _ => "无视目标防具"
+                });
                 Add(item.Source.SkillId, item.Source.OwnerSeat, $"{actor}对{target}的{EffectCardNames(item.CardKinds)}：{string.Join("、", details)}。");
             }
         var declaredStates = new List<SkillStateDeclaration>();
@@ -197,8 +211,12 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
             if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
                 Add(item.Source.SkillId, item.Source.OwnerSeat, "红色【杀】无距离限制，且目标不能使用【闪】响应。");
         foreach (var item in turnEffects.SlashSuitAllowances)
-            if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))
-                Add(item.Source.SkillId, item.Source.OwnerSeat, $"{EffectSuitName(item.Suit)}【杀】无距离和次数限制。");
+            if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat) &&
+                (item.PlayPhase is null || item.PlayPhase == ActivePlayPhaseFor(item.PlayPhase)))
+                Add(item.Source.SkillId, item.Source.OwnerSeat, item.PlayPhase is null
+                    ? $"{EffectSuitName(item.Suit)}【杀】无距离和次数限制。"
+                    : $"{EffectSuitName(item.Suit)}【杀】不计入使用次数。",
+                    item.PlayPhase is null ? ActivePlayerEffectExpiry.CurrentTurnEnd : ActivePlayerEffectExpiry.PlayPhaseEnd);
         foreach (var item in turnEffects.JudgedRankSlashPolicies)
             if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat) &&
                 (item.PhaseInstanceId is null || match.Phase == TurnPhase.Play && item.PhaseInstanceId == match.CardUseDebitPhaseInstanceId))

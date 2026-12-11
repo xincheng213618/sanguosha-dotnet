@@ -6,7 +6,11 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterGuoYuanMobileShiRuntime
 {
     internal const string ShiGyQingdao = "mobile:shi-qingdao", ShiGyXiugeng = "mobile:shi-xiugeng", ShiGyChenshe = "mobile:shi-chenshe";
+    internal const string ShiGyPeakQingdao = "card:peak-doudizhu-shi-qingdao";
     internal static CardMoveReason ShiGyDiscardReason => new("skill.mobile-shi-guo-yuan.discard");
+
+    private static bool IsShiGyQingdao(string skillId) => skillId is ShiGyQingdao or ShiGyPeakQingdao;
+    private static int ShiGyDrawCount(ProgramSkillFrame frame) => frame.SkillId == ShiGyPeakQingdao ? 1 : 2;
 
     internal static CardConversionSource ShiGySource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IShiGuoYuanHost.Begin(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShiGy(f, op);
@@ -37,7 +41,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48100)]
     internal bool CanOfferShiGy(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w)
     {
-        if (c.SkillId == ShiGyQingdao)
+        if (IsShiGyQingdao(c.SkillId))
             return w.CardUse is { } a && a.ActorSeat != c.OwnerSeat && CoreGameEngineMouLuMengRuntime.IsDamageCardKind(a.EffectiveKind);
         if (c.SkillId == ShiGyXiugeng)
             return t.Id == "record-hands" ? w.OwnerSeat == c.OwnerSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat == c.OwnerSeat : w.TargetSeat is { } target && ShiGyRecordedHand(c.OwnerSeat, c.SkillInstanceId, target)is not null;
@@ -55,7 +59,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
             Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence
         };
-        if (f.SkillId == ShiGyQingdao && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanQingdao && w is { Window: SkillProgramTriggerWindow.CardUseCompleted, CardUse: { } a } && a.ActorSeat != f.OwnerSeat && CoreGameEngineMouLuMengRuntime.IsDamageCardKind(a.EffectiveKind))
+        if (IsShiGyQingdao(f.SkillId) && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanQingdao && w is { Window: SkillProgramTriggerWindow.CardUseCompleted, CardUse: { } a } && a.ActorSeat != f.OwnerSeat && CoreGameEngineMouLuMengRuntime.IsDamageCardKind(a.EffectiveKind))
             r = r with
             {
                 OriginalUse = a.ParentCardUseFrameId,
@@ -87,10 +91,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
             if (limit)
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyHandLimitRaisedEvent(f.Id, target));
             if (draw)
-            {
-                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r with { Stage = ShiGyStage.Drawing, Victim = target } });
-                return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(f, target, 2, new("skill.mobile-shi-guo-yuan.xiugeng.draw"));
-            }
+                return BeginShiGyDraw(f, target, new("skill.mobile-shi-guo-yuan.xiugeng.draw"));
 
             FinishShiGy(f);
             return SkillProgramStepOutcome.AwaitChild;
@@ -106,9 +107,13 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         PromptChoice C(string branch, string text, int? target = null) => new(new($"shi-guo-yuan.{(f.Id)}.{(r.Stage)}.{(r.Index)}.{(branch)}.{(target ?? -1)}"), text, [], target is { } seat ? [seat] : [], new Dictionary<string, string> { ["program-action"] = "shi-guo-yuan", ["branch"] = branch });
         if (r.Stage == ShiGyStage.Benefit)
         {
+            var card = r.Damaged ? "【闪】" : "【杀】";
+            var obtain = f.SkillId == ShiGyPeakQingdao
+                ? $"从弃牌堆获得一张{card}，没有则摸一张牌"
+                : $"从牌堆或弃牌堆获得一张{card}";
             var choices = new List<PromptChoice>
             {
-                C("obtain", r.Damaged ? "从牌堆或弃牌堆获得一张【闪】" : "从牌堆或弃牌堆获得一张【杀】")
+                C("obtain", obtain)
             };
             if (r.Damaged)
                 choices.AddRange(_coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).SelectMany(p => ShiGyDiscardChoices(f, p.Seat)));
@@ -185,7 +190,16 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         if (branch == "obtain")
         {
             var kind = r.Damaged ? CardKind.Dodge : CardKind.Slash;
-            var card = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Reverse().FirstOrDefault(c => kind == CardKind.Slash ? CoreNativeCardClassificationsRuntime.IsSlashCard(c.Kind) : c.Kind == kind) ?? _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).FirstOrDefault(c => kind == CardKind.Slash ? CoreNativeCardClassificationsRuntime.IsSlashCard(c.Kind) : c.Kind == kind);
+            var discard = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile);
+            var peak = f.SkillId == ShiGyPeakQingdao;
+            var candidates = peak ? discard : _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Reverse().Concat(discard);
+            var card = candidates.FirstOrDefault(c => kind == CardKind.Slash ? CoreNativeCardClassificationsRuntime.IsSlashCard(c.Kind) : c.Kind == kind);
+            if (peak && card is null)
+            {
+                BeginShiGyDraw(f, f.OwnerSeat, new("skill.card-peak-doudizhu-shi-guo-yuan.qingdao.draw"));
+                return;
+            }
+
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r with { Stage = ShiGyStage.Movement, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
             if (card is not null)
                 _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(card.Id), CardLocation.Hand(f.OwnerSeat), new("skill.mobile-shi-guo-yuan.qingdao.obtain"));
@@ -299,13 +313,20 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
 
     [ProgramContinuation(ProgramContinuationKind.Movement, 48100)]
     internal bool ReturnShiGyMovement(ProgramSkillFrame f) => f.ShiGuoYuan is not null && ContinueShiGy(f.Id);
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng)]
+    private SkillProgramStepOutcome BeginShiGyDraw(ProgramSkillFrame frame, int recipient, CardMoveReason reason)
+    {
+        frame = frame with { ShiGuoYuan = frame.ShiGuoYuan! with { Stage = ShiGyStage.Drawing, Victim = recipient } };
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame);
+        return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, recipient, ShiGyDrawCount(frame), reason);
+    }
+
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng, SkillProgramEffectOp.ResolveMobileShiGuoYuanQingdao)]
     internal void ReturnShiGyDraw(ProgramSkillFrame supplied, NativeDrawOutcome d)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
         var r = f.ShiGuoYuan!;
-        if (r.Stage != ShiGyStage.Drawing || d.RecipientSeat != r.Victim || d.RequestedCount != 2)
-            throw new InvalidOperationException("Xiugeng lost its frozen actual recipient draw.");
+        if (r.Stage != ShiGyStage.Drawing || d.RecipientSeat != r.Victim || d.RequestedCount != ShiGyDrawCount(f))
+            throw new InvalidOperationException("The draw lost its original recipient or amount.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { ShiGuoYuan = r with { Stage = ShiGyStage.DrawChildren, Before = d.SequenceBefore, After = d.SequenceAfter }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         ContinueShiGy(f.Id);
     }

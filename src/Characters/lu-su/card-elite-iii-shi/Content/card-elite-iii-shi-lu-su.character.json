@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:lu-su",
+  "skills": [
+    {
+      "registrationOrder": 924134,
+      "programBundle": "card-elite-iii-shi-lu-su",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-iii-shi-haoshi",
+        "name": "好施",
+        "description": "结束阶段，你可以选择一名其他角色。直到你的下个回合开始，其可以如手牌般使用或打出你的手牌。你前两次因此失去最后的手牌时，将手牌补至四张。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924135,
+      "pools": { "current": 924135 },
+      "definition": {
+        "id": "card:elite-iii-shi-lu-su",
+        "name": "势鲁肃·精英测试III",
+        "portraitKey": "mobile-shi-lu-su",
+        "skillId": "card:elite-iii-shi-haoshi",
+        "additionalSkillIds": ["mobile:shi-dimeng"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:lu-su",
+        "variantId": "card-elite-iii-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -14,6 +14,12 @@
     },
     {
       "contentId": "classic:zhang-he",
+      "url": "https://gltjk.com/sanguosha/rules/glossary/gamecard.html",
+      "edition": "《三国杀官方规则集 3.0》游戏牌的操作·置于/置入",
+      "use": "巧变跳过出牌阶段后，装备只能置入对应空位。该节以武器为例，说明不能替换目标原有装备。"
+    },
+    {
+      "contentId": "classic:zhang-he",
       "url": "https://wiki.biligame.com/sgs/%E5%BC%A0%E9%83%83",
       "edition": "BWIKI 三国杀WIKI 武将页（二手核对）",
       "use": "体力/势力/性别/包归属核对：魏、男、经典版 4 勾玉、神话再临·山（2011）。技能措辞与官方页一致的以官方页为准。"

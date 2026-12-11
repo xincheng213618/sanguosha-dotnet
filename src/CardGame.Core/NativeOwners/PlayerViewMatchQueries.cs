@@ -1,6 +1,6 @@
 #nullable enable
 namespace CardGame.Core.NativeOwners;
-internal readonly struct PlayerViewMatchQueries(EngineStates.CoreMatchDefinitionState matchDefinitionState, EngineStates.CoreMatchParticipantsState matchParticipantsState, Func<FrameStore> getFrameStore, EngineStates.CoreMatchOutcomeState matchOutcomeState, EngineStates.CoreActualTurnProgressState actualTurnProgressState, EngineStates.CoreGameEngineCardUseDebitsState gameEngineCardUseDebitsState, EngineStates.CoreMatchSetupState matchSetupState, Func<CommandSession> getCommandSession, Func<RuntimeEntries.CoreGameEngineTableOrderEntries> getCoreGameEngineTableOrderRuntime, Func<RuntimeEntries.CoreNativeCardContinuationCursorsEntries> getCoreNativeCardContinuationCursorsRuntime) : IPlayerViewMatchQueries
+internal readonly struct PlayerViewMatchQueries(EngineStates.CoreMatchDefinitionState matchDefinitionState, EngineStates.CoreMatchParticipantsState matchParticipantsState, Func<FrameStore> getFrameStore, EngineStates.CoreMatchOutcomeState matchOutcomeState, EngineStates.CoreActualTurnProgressState actualTurnProgressState, EngineStates.CoreGameEngineCardUseDebitsState gameEngineCardUseDebitsState, EngineStates.CoreMatchSetupState matchSetupState, Func<CommandSession> getCommandSession, IReadOnlyList<int> tableOrder, Func<RuntimeEntries.CoreNativeCardContinuationCursorsEntries> getCoreNativeCardContinuationCursorsRuntime) : IPlayerViewMatchQueries
 {
     public ContentModeDefinition ModeDefinition => matchDefinitionState.ReferenceToModeDefinition;
     public int PlayerCount => matchParticipantsState.ReferenceToPlayers.Count;
@@ -24,7 +24,7 @@ internal readonly struct PlayerViewMatchQueries(EngineStates.CoreMatchDefinition
     public string? WinnerTeamId => matchOutcomeState.ReferenceToWinnerTeamId;
     public string? WinnerFactionId => matchOutcomeState.ReferenceToWinnerFactionId;
 
-    public IReadOnlyList<int> CurrentTableOrder() => getCoreGameEngineTableOrderRuntime().CurrentTableOrder();
+    public IReadOnlyList<int> CurrentTableOrder() => tableOrder;
     public CardUseFrame? ActiveFireAttack => getCoreNativeCardContinuationCursorsRuntime().ActiveFireAttack;
     public IPlayerViewGroupCardQueries? ActiveGroupCard => getCoreNativeCardContinuationCursorsRuntime().ActiveGroupCard is { } group ? new PlayerViewGroupCardQueries(group) : null;
 }

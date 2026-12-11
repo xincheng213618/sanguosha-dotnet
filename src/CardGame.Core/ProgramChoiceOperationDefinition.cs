@@ -1,5 +1,10 @@
 namespace CardGame.Core;
 
+public sealed partial class SkillProgramEffect
+{
+    internal ProgramParticipantReference? ChoiceMemorySubject { get; init; }
+}
+
 /// <summary>A named, conditional choice; effects remain ordinary subsequent instructions.</summary>
 internal sealed class ChooseOptionProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
@@ -14,9 +19,11 @@ internal sealed class ChooseOptionProgramOperationDescriptor : ProgramOperationD
     public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
     {
         reader.AllowOnly("op", "target", "chooserRef", "resultBind", "options", "condition",
-            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank");
+            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "rememberFor");
         var chooserRef = reader.Has("chooserRef")
             ? reader.RequiredParticipantReference("chooserRef") : null;
+        var rememberFor = reader.Has("rememberFor")
+            ? reader.RequiredParticipantReference("rememberFor") : null;
         if (chooserRef is not null && chooserRef.Kind is not
             (ProgramParticipantRef.Owner or ProgramParticipantRef.EventSource or ProgramParticipantRef.EventTarget or ProgramParticipantRef.SelectedTarget))
             throw new InvalidOperationException($"Invalid skill program at {reader.Path}.chooserRef: unsupported choice participant.");
@@ -29,7 +36,15 @@ internal sealed class ChooseOptionProgramOperationDescriptor : ProgramOperationD
         var effect = new SkillProgramEffect(Op, reader.RequiredEnum<SkillProgramEffectTarget>("target"),
             0, reader.Condition(), resultBind: reader.RequiredIdentifier("resultBind"),
             options: reader.ChoiceOptions(), chooserRef: chooserRef, replacementSuits: replacementSuits,
-            minimumReplacementRank: minimum, maximumReplacementRank: maximum);
+            minimumReplacementRank: minimum, maximumReplacementRank: maximum)
+        {
+            ChoiceMemorySubject = rememberFor
+        };
+        if (rememberFor is not null &&
+            (rememberFor.Kind != ProgramParticipantRef.EventTarget || effect.Options.Count < 2 ||
+             effect.Target != SkillProgramEffectTarget.Owner ||
+             chooserRef is not null and not { Kind: ProgramParticipantRef.Owner }))
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}.rememberFor: requires an owner choice among at least two options for the damage recipient.");
         if (effect.Options.Any(option => option.RequiredTargetKind is not null) &&
             (effect.Target != SkillProgramEffectTarget.Owner ||
              chooserRef is not null and not { Kind: ProgramParticipantRef.Owner }))
@@ -48,6 +63,8 @@ internal sealed class ChooseOptionProgramOperationDescriptor : ProgramOperationD
                 ? [new RequireAnyContext(ProgramContextCapability.Damage)] : [])
             .Concat(effect.ChooserRef is { Kind: ProgramParticipantRef.EventTarget }
                 ? [new RequireAnyContext(ProgramContextCapability.Damage | ProgramContextCapability.Judgment | ProgramContextCapability.HealthChange)] : [])
+            .Concat(effect.ChoiceMemorySubject is not null
+                ? [new RequireContext(ProgramContextCapability.PendingDamage)] : [])
             .ToArray();
 
     private static void ValidateOptionCondition(SkillProgramCondition condition, string path)

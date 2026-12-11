@@ -13,7 +13,8 @@ internal enum ProgramTargetWindowStage
     ImplicitSelfDrawTwo,
     NormalizeImplicitDrawTwo,
     SoleTargetRedirectSource,
-    SoleTargetReplacementFact
+    SoleTargetReplacementFact,
+    FinalizedUseAdditions
 }
 
 internal readonly record struct ProgramTargetCardWindowQuery(CardKind Kind, SkillProgramCardCategory? Category = null);
@@ -67,6 +68,7 @@ internal sealed class ProgramTargetWindowCatalog
         ProgramTargetWindowStage.NormalizeImplicitDrawTwo => typeof(Func<ProgramTargetCardWindowQuery, bool>),
         ProgramTargetWindowStage.SoleTargetRedirectSource => typeof(Func<CardConversionSource, bool>),
         ProgramTargetWindowStage.SoleTargetReplacementFact => typeof(Func<CardUseFrame, SoleTargetReplacedEvent, IReadOnlyList<int>, bool>),
+        ProgramTargetWindowStage.FinalizedUseAdditions => typeof(Func<CardUseFrame, IReadOnlyList<int>>),
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 }
@@ -108,5 +110,12 @@ internal sealed class ProgramTargetWindowProtocols
         foreach (var callback in _callbacks[ProgramTargetWindowStage.SoleTargetReplacementFact])
             if (((Func<CardUseFrame, SoleTargetReplacedEvent, IReadOnlyList<int>, bool>)callback)(use, fact, before)) return true;
         return false;
+    }
+
+    internal IEnumerable<int> FinalizedUseAdditions(CardUseFrame use)
+    {
+        foreach (var callback in _callbacks[ProgramTargetWindowStage.FinalizedUseAdditions])
+            foreach (var target in ((Func<CardUseFrame, IReadOnlyList<int>>)callback)(use))
+                yield return target;
     }
 }

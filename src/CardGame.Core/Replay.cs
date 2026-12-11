@@ -84,7 +84,7 @@ public static class GameReplay
         var commandIndex = 0;
         foreach (var command in commands)
         {
-            var result = engine.Submit(command);
+            var result = engine.SubmitRecordedCommand(command);
             if (!result.Accepted)
             {
                 var error = result.Error;
@@ -105,8 +105,9 @@ public static class GameReplay
                       $"{engine.PendingDecision?.PromptId.Value.ToString() ?? "none"} " +
                       $"({engine.PendingDecision?.Kind.ToString() ?? "none"}) at revision {engine.Revision}."
                     : string.Empty;
+                var commandName = command?.GetType().Name ?? "<null>";
                 throw new InvalidOperationException(
-                    $"Replay command {commandIndex} ({command.GetType().Name}) was rejected " +
+                    $"Replay command {commandIndex} ({commandName}) was rejected " +
                     $"({error?.Code}): {error?.Message}{promptContext}");
             }
 

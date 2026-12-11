@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wen-chou",
+  "skills": [
+    {
+      "registrationOrder": 920800,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:shi-lunzhan",
+        "name": "轮战",
+        "description": "出牌阶段，你以其他方式使用的牌结算后，若它和你上一张牌有共同目标，你可以弃置一种基本牌名的全部手牌，对所有共同目标使用一张无实体【决斗】，并按指定人数增加手牌上限。决斗期间若失去最后的手牌，则摸至手牌上限。若整张决斗结束时未失去过最后的手牌，你回复1点体力并清除轮战增加的手牌上限。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 920801,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:shi-juexing",
+        "name": "绝行",
+        "description": "锁定技。你的回合内，你用手牌使用伤害牌时，将本回合未受伤害且符合用牌条件的其他角色加入目标。本回合未受伤害的角色只能将非基本手牌当普通【杀】使用或打出。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 920802,
+      "pools": { "current": 920802 },
+      "definition": {
+        "id": "card:shi-wen-chou",
+        "name": "势文丑",
+        "portraitKey": "card-shi-wen-chou",
+        "skillId": "card:shi-lunzhan",
+        "additionalSkillIds": ["card:shi-juexing"],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:wen-chou",
+        "variantId": "card-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

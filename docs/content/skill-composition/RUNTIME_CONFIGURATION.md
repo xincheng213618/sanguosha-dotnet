@@ -6,6 +6,10 @@
 
 `activations[]` 用稳定 `id` 定位主动绑定。`minCards`/`maxCards` 限定初始材料数量，`sourceZones` 限定拥有者来源区，`minTargets`/`maxTargets` 与 `targetKind` 限定目标；`usesPerTurn` 等显式额度限定其使用作用域。数量、来源和目标组合必须被对应能力接受。
 
+`cardCountExpression: "previousPhaseActivationsUpToMaxCards"` 用本次实际出牌阶段中该主动额度组已经发动的次数确定当前材料数，并以 `maxCards` 为上限。`minCards` 为 0，`maxCards` 为有限正数，首步使用无条件、无 `amount` 的 `discardSelected` 弃置全部选中材料。当前材料数为 0 时直接进行后续效果。进入新的实际出牌阶段后从 0 开始计算，即使两个出牌阶段属于同一回合。 [界顾雍配置](../../../src/Characters/gu-yong/card-anniversary-jie/Skills/card-anniversary-jie-gu-yong.rules.json)
+
+`selectedCardCountMatchesTargets: true` 要求一次主动提交选取等量的牌和目标，数量至少为一。初始选牌与选目标区间须有正数交集，实际最大数量还受双方当时的合法候选限制。
+
 例如，青囊的效果片段先支付真实手牌，再令所选受伤角色回复：
 
 ```json
@@ -27,17 +31,23 @@
 
 该片段来自[主动技能演示规则](../../../src/Characters/_shared/Skills/standard-active-cutover.rules.json)。同名正式人物规则可能具有不同的次数或效果，应引用各自稳定 ID。
 
+主动绑定可声明 `otherCharactersOnly: true`，将入口提供给其他当前出牌角色。共用入口要求零初始选牌、零初始选目标、`usesPerPhase` 和无条件的 `activator` 效果。`activator` 指发动者，原帧的 `owner` 指技能拥有者。
+
+`offerRandomPlayPhaseSkill` 用 `skillIds` 声明技能候选池，`amount` 指一次抽取的候选数，`target` 可为 `owner` 或 `activator`。触发器使用该节点时只接受本人的实际出牌阶段开始窗。技能拥有者从冻结的私有候选中选择，结果公开授予并绑定该阶段期限。[注册与阶段授予](../../../src/CardGame.Core/SharedPhaseSkills.cs) · [钟琰配置](../../../src/Characters/zhong-yan/ol/Skills/ol-zhong-yan.rules.json)
+
 ## 规则条件
 
 条件通过 `kind` 声明。基础条件包括 `always`、`ownTurn`、`notOwnTurn`、`wounded`、`hpAtLeast`、`handCountAtLeast`；`all`、`any`、`not` 通过 `children` 组合。主体通常是技能拥有者，指定事件/目标事实的条件按各自定义读取。
 
-条件按其实际求值时点读取状态，不把当前 HP、手牌数量或目标资格写成一个会永久失真的绑定。`hasOwnedCardCategory` 仅用于拥有牌选项条件，要求非空 `zones`，且区域只能是 `hand`、`equipment`；不能把它作为裸主动或触发条件。它支持 `cardCategories` 与 `cardKinds`：至少一项非空，两者同时给出时取交集；支付步骤也必须使用相同牌过滤。选项可用不等于已经支付。
+拥有牌选项的 `hasOwnedCardCategory` 要求非空 `zones`，只接受 `hand`、`equipment`。`cardCategories` 和 `cardKinds` 至少一项非空，同时声明时取交集，付款步骤沿用相同过滤。
 
 效果步骤的 `condition` 还可以使用 `{"kind":"expression","expr":[...]}` 读取参与者的体力、手牌、装备与存活等当前状态并组合比较，见[表达式条件](RUNTIME_EXPRESSIONS.md)。只是判断“是否执行已有操作”时优先用它，不新增人物专用操作。
 
 `condition` 与触发器 `condition` 的可用种类不同。触发条件可读取冻结的 CardAction、Damage、Death、移动及实际阶段事实；不得把宿主输出事件或相邻移动拼成不存在的原生动作。
 
 移动触发器（`cardsMoved`、`cardsGained`）可加 `ownerZoneLoss` 资格，例如 `{"zones":["hand","equipment"],"expectedValue":true}`。它读取原移动批，判断是否有牌从拥有者指定区域集合移到集合之外；集合内转移不算损失，同批获得新牌也不抵消损失。`expectedValue:false` 要求没有这种损失，缺少移动批时两种期望都拒绝。区域支持手牌、装备和判定区，在可选询问和支付之前检查。
+
+`nativeDrawActualTurnOrdinalIs` 读取当前实际回合的原生摸牌调用序号。初始发牌、零请求及没有真实牌堆摸牌的结果不计入序号。[事实采集契约](contracts/RUNTIME_BOUNDARIES.md#native-fact-demand)
 
 ## 值与对象引用
 
@@ -47,18 +57,43 @@
 
 `resultBind` 产生具名的牌或参与者结果，`sourceBind`/`exceptBind` 等引用已经产生的结果。解析与资源验证拒绝前向引用、类型错误、重复消费以及不符合操作合同的引用。
 
+`draw` 的 `numberExpression: "targetLostHp"` 在指令开始时取实际摸牌目标的体力上限减当前体力，最少为零。体力未知时按数量操作的取消与清理协议处理。
+
+`revealHandColorDiscardAndTake` 可用 `resultBind` 保存展示时有效颜色的个数，后续通过 `["number", "绑定名"]` 取值。这个入口在双色时继续原生选色、弃牌和取牌，单色时把原帧交回后续效果。原展示窗口结算期间新获得的手牌不计入所展示的颜色费用。 [界公孙渊配置](../../../src/Characters/gongsun-yuan/card-jie/Skills/card-jie-gongsun-yuan.rules.json)
+
+无条件的 `moveBoundCards` 向 `ownerHand` 移动牌并声明 `awaitMovementTriggers: true` 时，可以用 `receivedRankSumBind` 记录这次实际送达的实体牌点数之和。使用 `["number", "绑定名"]` 在后续步骤读取。没有牌送达时记录为 0，移动子结算中的转移和获得沿用原数值。 [界曹冲配置](../../../src/Characters/cao-chong/card-anniversary-jie/Skills/card-anniversary-jie-cao-chong.rules.json)
+
 ## 顺序与子流程
 
-`effects` 按数组顺序执行。`draw`、`recover`、`loseHp`、`giveSelected`、`discardSelected`、区域支付、判定及原生用牌均通过对应核心流程执行。可能暂停的步骤把结果和返回点保存在原程序帧；继续时读取原收据，不重新执行整段。
+`effects` 按数组顺序执行。需要等待原生移动等子结算时使用对应续接能力。[原帧支付与续接](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
 
-`selectTargets` 可使用效果条件；为假时不发布选择提示。依赖这次选择的后续效果应受同一资格约束，不能把未发生的选择当成已有结果。带 `replaceSelection:true` 的替换选择仍要求无条件执行。
+在本人的可选 `drawPhaseStarting` 触发中，可以用单独的 `skipTurnPhases` 步骤跳过当前摸牌阶段。步骤须指定 `target:"owner"`、`phases:["draw"]`，触发分支采用默认的追加模式，触发器自身可声明发动条件。原生摸牌阶段保存已确认的跳过结果。
 
-材料移动、装备离场、获牌、回复、伤害、濒死等都可能开启子窗口。需要等待这些后果的操作必须显式使用相应续接能力；不能因为一次 `MoveBatch` 返回就假设全部原生后果已经完成。
+`scheduleAdditionalEndingPhases` 可在本人的 `turnEnding` 中为 `owner` 排入 `["draw"]`、`["play"]` 或 `["draw","play"]`。同一次发动确认的阶段按顺序排队，等原结束阶段和它的观察者全部结算后，在当前实际回合中依次进入相应原生阶段。 [界郭淮配置](../../../src/Characters/guo-huai/card-anniversary-jie/Skills/card-anniversary-jie-guo-huai.rules.json)
 
-`optional` 决定触发询问是否可跳过，`condition` 决定资格，两者不是同一含义。已发行效果的续接也不等同于再次检查初始发动资格。
+`selectTargets` 的条件不成立时不会创建选择，消费目标的后续步骤需要同一资格。`replaceSelection:true` 接受无条件的空集可用连环目标选择，或 `allTargets:true` 的单一表达式目标选择。`setChainedState` 的 `selectedTargets` 接受已经提交的空集合，加载器仍要求前置生产者。
+
+具名 `boundCardCount` 选人可将 `anyLiving` 的最少目标设为 0，并使用 `stable` 顺序。紧接的 `draw` 选择 `selectedTargets` 时，可接受已经确认的空集合并继续结算。加载器要求前置选择无条件，或与摸牌使用相同的绑定同色条件或布尔表达式。
+
+`optional` 决定触发询问能否跳过，`condition` 决定资格。已签发调用的时点与续接权限见[调用与续接](#调用与续接)。
+
+## 调用与续接
+
+用牌和响应触发可声明 `"invocation":{"source":"cardAction"}`，移动触发可声明 `"invocation":{"source":"movement"}`，实际回合后触发可声明 `"invocation":{"source":"afterTurnEnded"}`。权限随原候选实际接受而生效，允许失源后的本次续接，拥有者死亡默认停止新步骤。[原帧调用契约](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
+
+下例在原公开展示窗口签发调用。
+
+```json
+{
+  "id":"first-public-heart", "window":"publicHandRevealed", "subject":"owner", "optional":false,
+  "suits":["heart"], "usageScope":"round", "usageLimit":1, "namedUsageGroup":"first-public-heart",
+  "invocation":{"source":"publicHandReveal","ownerDeath":"retain"},
+  "effects":[{"op":"draw","target":"owner","amount":1,"awaitMovementTriggers":true}]
+}
+```
+
+公开展示签发只接受必发、`subject:"owner"` 的触发器，不支持标记付款、Event 次数预留或 `evaluateConditionAtResolution:true`。`suits` 匹配有效花色，次数在展示签发时占用一次，恢复或重新获得技能不刷新次数。`ownerDeath` 默认 `stop`，`retain` 保留已签发权限，已死者不会开始尚未执行的奖励。[展示窗口契约](contracts/RESPONSES_AND_VISIBILITY.md#public-reveal-windows-and-history)
 
 ## 展示与 AI
 
-展示 JSON 提供名称、说明、发动选项、触发/主动标签与布尔状态文字。展示不声明规则，也不改变玩法指纹。WPF 消费已发布的私有 `SkillPrompt`、材料和目标选择，不复制技能名规则。
-
-AI 从自己的合法动作和当前选择评估成本/收益。新的操作必须声明足够的资源和交互语义；不能让 AI 读取可信诊断或他人私有牌面来补足描述符缺失。
+展示 JSON 提供名称、说明、选项及状态文字，独立于玩法指纹。AI 估值和桌面选择使用各自座位的合法动作与提示。[命令与投影契约](contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)

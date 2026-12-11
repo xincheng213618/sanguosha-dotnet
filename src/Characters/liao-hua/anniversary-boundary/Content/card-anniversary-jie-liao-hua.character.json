@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:liao-hua",
+  "skills": [
+    {
+      "registrationOrder": 924127,
+      "programBundle": "anniversary-boundary-liao-hua.skills",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-dangxian",
+        "name": "当先",
+        "description": "锁定技，你在回合开始时执行一个额外的出牌阶段。该阶段开始时，你失去1点体力，然后获得弃牌堆里的一张【杀】（若有）。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924128,
+      "programBundle": "anniversary-boundary-liao-hua.skills",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-fuli",
+        "name": "伏枥",
+        "description": "限定技，当你处于濒死状态时，你可以将体力回复至X点，并将手牌补至X张（X为全场存活角色的势力数）。此后，你可以选择是否执行【当先】中失去体力并获得【杀】的效果。若X至少为3，你翻面。",
+        "tags": "Limited",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924129,
+      "pools": { "current": 924129 },
+      "definition": {
+        "id": "card:anniversary-jie-liao-hua",
+        "name": "界廖化·一将成名",
+        "portraitKey": "boundary-liao-hua",
+        "skillId": "card:anniversary-jie-dangxian",
+        "additionalSkillIds": ["card:anniversary-jie-fuli"],
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:liao-hua",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

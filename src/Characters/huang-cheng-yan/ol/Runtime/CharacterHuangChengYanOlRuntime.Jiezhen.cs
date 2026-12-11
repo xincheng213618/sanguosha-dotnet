@@ -146,7 +146,10 @@ internal sealed partial class CharacterHuangChengYanOlRuntime
         var pick = candidates[_randomOperations._random.Next(candidates.Length)];
         var reason = new CardMoveReason($"skill-program.{(frame.SkillId)}.jiezhen-take");
         _corePhysicalMovementFacadesOperations.MoveCard(pick.Card, pick.Location, CardLocation.Processing, reason, movement => _characterBianFuRenOlOperations.RecordBianFuRenOwnedTransferProducer(movement, frame.OwnerSeat, frame.Id));
-        if (!_coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(pick.Card, CardLocation.Hand(frame.OwnerSeat), reason))
+        var continued = false;
+        _ownedCardAcquisitions.Deliver(frame.Id, pick.Card, pick.Location, frame.OwnerSeat, reason,
+            () => continued = _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(pick.Card, CardLocation.Hand(frame.OwnerSeat), reason));
+        if (!continued)
             return -1;
         _coreMatchLogOperations.AddLog("CardGained", $"{(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].Name)} 获得 {(target.Name)} 区域里的【{(pick.Card.DisplayName)}】。", frame.OwnerSeat, targetSeat);
         return pick.Card.Id;

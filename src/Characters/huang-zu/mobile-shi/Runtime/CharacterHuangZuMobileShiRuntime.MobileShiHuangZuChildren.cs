@@ -5,7 +5,7 @@ internal sealed partial class CharacterHuangZuMobileShiRuntime
 {
     internal bool ShiHzFirstChild(ProgramSkillFrame f, ResolutionFrame child)
     {
-        if (f.ShiHuangZu is not { } r || r.ActualTurn != _coreActualTurnProgressTurnNumberAccess._turnNumber || r.GameplayHash != f.GameplayHash || f.WindowContext?.ParentFrameId != r.WindowId || r.Source.OwnerSeat != f.OwnerSeat || f.SkillId != ShiHzDuanyang)
+        if (f.ShiHuangZu is not { } r || r.ActualTurn != _coreActualTurnProgressTurnNumberAccess._turnNumber || r.GameplayHash != f.GameplayHash || f.WindowContext?.ParentFrameId != r.WindowId || r.Source.OwnerSeat != f.OwnerSeat || !ShiHuangZuComposition.IsDuanyang(f.SkillId) || r.Source.SkillId != f.SkillId)
             return false;
         if (child is CardUseFrame use)
             return ShiHzUseRidesOn(use, f);

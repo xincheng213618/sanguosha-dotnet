@@ -207,7 +207,8 @@ internal sealed partial class CoreNativeJudgmentRuntime
         }
 
         var frame = GetJudgmentFrame(pending.Id);
-        var judgmentSuit = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(pending, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat], judgmentCard));
+        var subject = _coreMatchParticipantsPlayersAccess._players[pending.TargetSeat];
+        var judgmentSuit = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentSuit(pending, _coreNativeCardAppearanceOperations.EffectiveSuit(subject, judgmentCard));
         if (_coreZhenyiJudgmentWindowsOperations.TryBeginZhenyiBeforeResultWindow(pending, judgmentCard, judgmentSuit))
             return null;
         var judgmentRank = _characterZhangQiYingOlOperations.EffectiveZhenyiJudgmentRank(pending, judgmentCard.Rank);
@@ -222,9 +223,12 @@ internal sealed partial class CoreNativeJudgmentRuntime
             JudgmentContinuationKind.SupplyShortage => judgmentSuit == Suit.Club,
             _ => CoreNativeCardClassificationsRuntime.IsRedSuit(judgmentSuit)};
         succeeded = _corePassiveRulePoliciesOperations.ApplyDelayedJudgmentOutcomePolicies(pending, succeeded);
+        var effectiveKind = _coreNativeCardAppearanceOperations.ChangedJudgmentResultKind(subject, judgmentCard);
         ReplaceJudgmentFrame(frame with { CardId = judgmentCard.Id, CardKind = judgmentCard.Kind, Suit = judgmentSuit,
-            FinalRank = judgmentRank, Succeeded = succeeded, Step = ResolutionFrameStep.Completed });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new JudgmentResolvedEvent(pending.Id, frame.ParentFrameId, pending.TargetSeat, pending.Reason, judgmentCard.Id, judgmentCard.Kind, judgmentSuit, judgmentRank, succeeded));
+            EffectiveCardKind = effectiveKind, FinalRank = judgmentRank, Succeeded = succeeded, Step = ResolutionFrameStep.Completed });
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new JudgmentResolvedEvent(pending.Id, frame.ParentFrameId,
+            pending.TargetSeat, pending.Reason, judgmentCard.Id, judgmentCard.Kind, judgmentSuit, judgmentRank, succeeded)
+            { EffectiveCardKind = effectiveKind });
         var abilityName = pending.Continuation switch
         {
             JudgmentContinuationKind.Bagua or JudgmentContinuationKind.FactionDefenseBagua => "八卦阵",
@@ -235,7 +239,8 @@ internal sealed partial class CoreNativeJudgmentRuntime
             _ => pending.Reason
         };
         var judgmentResult = pending.Continuation == JudgmentContinuationKind.Lightning ? succeeded ? "命中" : "未命中" : succeeded ? "成功" : "失败";
-        _coreMatchLogOperations.AddLog("Judgment", pending.ZhenyiOverride is null ? $"{(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat].Name)} 发动【{(abilityName)}】判定：最终为【{(judgmentCard.DisplayName)}】（{(judgmentCard.Suit)} {(judgmentCard.RankText)}），判定{(judgmentResult)}。" : $"{(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat].Name)} 发动【{(abilityName)}】判定：最终为【{(judgmentCard.DisplayName)}】（{(judgmentSuit)} {(judgmentRank)}），判定{(judgmentResult)}。", pending.TargetSeat, pending.SourceSeat);
+        var name = effectiveKind is { } kind ? CardCatalog.Get(kind).DisplayName : judgmentCard.DisplayName;
+        _coreMatchLogOperations.AddLog("Judgment", pending.ZhenyiOverride is null ? $"{subject.Name} 发动【{abilityName}】判定：最终为【{name}】（{judgmentCard.Suit} {judgmentCard.RankText}），判定{judgmentResult}。" : $"{subject.Name} 发动【{abilityName}】判定：最终为【{name}】（{judgmentSuit} {judgmentRank}），判定{judgmentResult}。", pending.TargetSeat, pending.SourceSeat);
         pending = GetJudgmentFrame(pending.Id);
         if (_coreJudgmentProgramsOperations.Value.TryBeginProgramJudgmentWindow(pending))
         {

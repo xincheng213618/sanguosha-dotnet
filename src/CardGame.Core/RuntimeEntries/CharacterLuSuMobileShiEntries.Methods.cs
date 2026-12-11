@@ -42,7 +42,8 @@ internal sealed partial class CharacterLuSuMobileShiEntries
     internal bool ShiLsMovementProof(ProgramSkillFrame f, SkillProgramEffect? e, ProgramMovementContinuation p) => _resolve().ShiLsMovementProof(f, e, p);
     internal ProgramSkillFrame? ShiLsObserverRoot() => _resolve().ShiLsObserverRoot();
     internal bool ShiLsRecastBan(ProgramLegalActionQuery q) => _resolve().ShiLsRecastBan(q);
-    internal ShiLsHandGrantEvent? ShiLsRefillGrant(int owner, string instance, CardMovementBatchContext? b) => _resolve().ShiLsRefillGrant(owner, instance, b);
+    internal ShiLsHandGrantEvent? ShiLsRefillGrant(int owner, string skillId, string instance, CardMovementBatchContext? batch) =>
+        _resolve().ShiLsRefillGrant(owner, skillId, instance, batch);
     internal bool ShiLsUseMaterialsMatch(CardUseFrame use, CardMovementBatchContext b) => _resolve().ShiLsUseMaterialsMatch(use, b);
     internal bool TryShiLsHandLocation(CharacterState actor, Card card, scoped out CardLocation from) => _resolve().TryShiLsHandLocation(actor, card, out from);
     internal IEnumerable<ShiLsHandGrantEvent> UnexpiredShiLsGrants() => _resolve().UnexpiredShiLsGrants();

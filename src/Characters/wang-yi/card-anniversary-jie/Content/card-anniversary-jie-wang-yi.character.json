@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-yi",
+  "skills": [],
+  "generals": [
+    {
+      "registrationOrder": 924124,
+      "pools": { "current": 924124 },
+      "definition": {
+        "id": "card:anniversary-jie-wang-yi",
+        "name": "界王异·一将成名",
+        "portraitKey": "boundary-wang-yi",
+        "skillId": "boundary:zhenlie-current",
+        "additionalSkillIds": ["boundary:miji-current"],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Female",
+        "characterId": "character:wang-yi",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

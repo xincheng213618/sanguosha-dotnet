@@ -7,7 +7,8 @@ internal sealed partial class CoreGameEngineMovementEquipmentEffectsRuntime
 
     bool IMovementEquipmentFacts.UsesRecoveryArmor => _coreNativeDamageHandlesOperations.Value.UsesFormalSilverLion;
 
-    CardMovementRecord? IMovementEquipmentFacts.LastMovement(int cardId, CardLocation from, CardLocation to) => _coreCardMovementJournalCardMovementsAccess._cardMovements.LastOrDefault(move => move.CardId == cardId && move.From == from && move.To == to);
+    int IMovementEquipmentFacts.MovementSequence => _coreCardMovementJournalAccess._movementSequence;
+    CardMovementRecord? IMovementEquipmentFacts.LastMovement(int cardId, CardLocation from, CardLocation to) => _coreCardMovementJournalAccess._cardMovements.LastOrDefault(move => move.CardId == cardId && move.From == from && move.To == to);
     bool IMovementEquipmentFacts.WasBoneAt(int cardId, CardLocation location, int sequence) => _characterWeiYanHappyGodOperations.HappyBoneAt(cardId, location, sequence)is not null;
     int IMovementEquipmentFacts.Count(CardLocation location) => _cardZonesOperations._cardZones.Count(location);
     IMovementArmorOwner IMovementEquipmentOperations.ArmorOwner(int seat) => _kernelCoreGameEngineMovementEquipmentEffectsOperations.CreateMovementArmorOwner(_coreMatchParticipantsPlayersAccess._players[seat]);

@@ -59,11 +59,16 @@ internal sealed class ShiCaoZHandler(SkillProgramEffectOp operation) : ISkillPro
 }
 internal static class ShiCaoZComposition
 {
+    internal const string MobileSifeng = "mobile:shi-sifeng";
+    internal const string OverseasSifeng = "card:overseas-shi-sifeng";
+
+    internal static bool IsSifeng(string skillId) => skillId is MobileSifeng or OverseasSifeng;
+
     [ProgramCatalogValidation(49900)] internal static void Validate(string path, SkillProgram p)
     {
         var operations = new[] { SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengPlace, SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengUse, SkillProgramEffectOp.ResolveMobileShiCaoZhenSifengEnd };
         if (!p.Triggers.SelectMany(t => t.Effects).Concat(p.Activations.SelectMany(a => a.Effects)).Any(e => operations.Contains(e.Op))) return;
-        if (p.Id != "mobile:shi-sifeng" || p.Triggers.Count != 3 || p.Activations.Count != 0 || p.ViewAs.Count != 0 || p.CardPolicies.Count != 0 ||
+        if (!IsSifeng(p.Id) || p.Triggers.Count != 3 || p.Activations.Count != 0 || p.ViewAs.Count != 0 || p.CardPolicies.Count != 0 ||
             p.Triggers.Any(t => t.Effects is not [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always }] || t.Condition.Kind != SkillProgramTriggerConditionKind.Always) ||
             !p.Triggers.Any(t => t.Id == "place-forecast" && t.Window == SkillProgramTriggerWindow.TurnEnding && t.Optional && t.Subject == SkillProgramTriggerSubject.Owner && t.Effects[0].Op == operations[0]) ||
             !p.Triggers.Any(t => t.Id == "issued-use" && t.Window == SkillProgramTriggerWindow.CardUseCompleted && !t.Optional && t.OwnerRelation == SkillProgramCardActionOwnerRelation.Observer && t.IncludeResponseUses && t.Effects[0].Op == operations[1]) ||

@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:gongsun-yuan",
+  "skills": [
+    {
+      "registrationOrder": 922300,
+      "programBundle": "card-jie-gongsun-yuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-huaiyi",
+        "name": "怀异",
+        "description": "出牌阶段限一次，你可以展示所有手牌。若只有一种颜色，你摸一张牌，本阶段此技能的上限改为两次。若有两种颜色，你弃置其中一种颜色的所有牌，然后从至多等同于弃牌数的其他角色处各获得一张牌。若你因此获得至少两张牌，你失去1点体力。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 922301,
+      "pools": { "current": 922302 },
+      "definition": {
+        "id": "card:jie-gongsun-yuan",
+        "name": "界公孙渊",
+        "portraitKey": "card-jie-gongsun-yuan",
+        "skillId": "card:jie-huaiyi",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:gongsun-yuan",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

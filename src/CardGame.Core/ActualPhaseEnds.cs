@@ -2,7 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
-public sealed record ActualPhaseEndItem(ProgramTriggerCandidate Candidate, long EntitlementId);
+public sealed record ActualPhaseEndItem(ProgramTriggerCandidate Candidate, long EntitlementId)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RetainAfterSkillLoss { get; init; }
+}
 public sealed record ActualPhaseEndContext(ActualDiscardRecoveryPhaseKey Phase, long EntitlementId, long BoundaryFrameId);
 public enum ActualPhaseEndContinuation
 {
@@ -14,7 +18,11 @@ public sealed record ActualPhaseEndFrame(long Id, ActualDiscardRecoveryPhaseKey 
     int DelayedEffects = 0, bool AfterNormalDrawProgramsCompleted = false,
     bool DrawPhaseEndedProgramsCompleted = false, bool ActualDrawCompletionCompleted = false,
     long? ParentFrameId = null, long? ActiveWindowFrameId = null)
-    : ResolutionFrame(Id, ResolutionFrameKind.ActualPhaseEnd, ResolutionFrameStep.ResolvingEffect);
+    : ResolutionFrame(Id, ResolutionFrameKind.ActualPhaseEnd, ResolutionFrameStep.ResolvingEffect)
+{
+    internal bool PendingDiscardPhaseEndedWindow { get; init; }
+    internal IReadOnlyList<ProgramAdditionalEndingPhase>? AdditionalEndingPhases { get; init; }
+}
 
 public sealed record ActualPhaseEndingEvent(long BoundaryFrameId, ActualDiscardRecoveryPhaseKey Phase) : IGameEvent;
 public sealed record ActualPhaseEndedEvent(long BoundaryFrameId, ActualDiscardRecoveryPhaseKey Phase) : IGameEvent;
@@ -40,9 +48,16 @@ public sealed partial record ProgramLifecycleTriggerWindowFrame
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActualPhaseEndContext? ActualPhaseEnd { get; init; }
+    internal long? ResumeDiscardActualPhaseEndFrameId { get; init; }
 }
 public sealed partial record CardsMovedTriggerWindowFrame
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? ResumeActualPhaseEndFrameId { get; init; }
+}
+
+public sealed partial class SkillProgramEffect
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PhaseEndIfNoDamage { get; internal init; }
 }

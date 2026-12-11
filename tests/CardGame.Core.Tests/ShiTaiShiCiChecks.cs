@@ -8,6 +8,8 @@ internal static partial class ShiTaiShiCiChecks
     private const string Hero = "mobile:shi-tai-shi-ci", Hanzhan = "mobile:shi-hanzhan", Zhanlie = "mobile:shi-zhanlie",
         Zhenfeng = "mobile:shi-zhenfeng", Quiet = "fixture:shi-tai-shi-ci-quiet", Peer = "fixture:shi-tai-shi-ci-peer",
         HandKeeper = "fixture:shi-tai-shi-ci-keeper", RangeBoost = "fixture:shi-tai-shi-ci-range", Deck = "fixture:shi-tai-shi-ci-deck";
+    private const string Overseas = "card:overseas-shi-tai-shi-ci", OverseasHanzhan = "card:overseas-shi-hanzhan",
+        OverseasZhanlie = "card:overseas-shi-zhanlie", OverseasZhenfeng = "card:overseas-shi-zhenfeng";
 
     private sealed class Scene(GameEngine game, ContentRegistry registry)
     {
@@ -36,12 +38,12 @@ internal static partial class ShiTaiShiCiChecks
                 if (P is { } p)
                 {
                     if (p.Kind == DecisionKind.SelectFaction) { Answer(_ => true); continue; }
-                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId == Zhanlie && p.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "activate"))
+                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId is (Zhanlie or OverseasZhanlie) && p.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "activate"))
                     { Answer(c => c.Parameters.GetValueOrDefault("program-action") == "activate"); continue; }
-                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId is not (Zhanlie or Zhenfeng) &&
+                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId is not (Zhanlie or OverseasZhanlie or Zhenfeng or OverseasZhenfeng) &&
                         p.Kind is DecisionKind.RespondDodge or DecisionKind.RespondSlash or DecisionKind.Nullification or DecisionKind.RescueDying)
                     { Answer(c => c.Cards.Count == 0); continue; }
-                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId is not (Zhanlie or Zhenfeng) && p.Choices.Any(c => c.Parameters.GetValueOrDefault("action") == "end-play"))
+                    if (p.PlayerSeat == 0 && p.SkillPrompt?.SkillId is not (Zhanlie or OverseasZhanlie or Zhenfeng or OverseasZhenfeng) && p.Choices.Any(c => c.Parameters.GetValueOrDefault("action") == "end-play"))
                     { Answer(c => c.Parameters.GetValueOrDefault("action") == "end-play"); continue; }
                     if (p.PlayerSeat == 0 && p.Kind == DecisionKind.PlayCard) { End(); continue; }
                     if (p.PlayerSeat == 0) throw new InvalidOperationException("Unexpected Shi Tai Shi Ci boundary. " + Dump());
@@ -53,11 +55,13 @@ internal static partial class ShiTaiShiCiChecks
         }
         public void Slash(int target)
         {
-            var a = G.GetHumanLegalActions().First(a => a.Kind == LegalActionKind.Slash && a.TargetSeats.SequenceEqual([target]));
-            Accept0(new PlayCardCommand(0, a.CardId!.Value, a.TargetSeats, G.Revision, P!.PromptId, a.PlayedCardKind));
+            var action = G.GetHumanLegalActions().FirstOrDefault(item => item.Kind == LegalActionKind.Slash && item.TargetSeats.SequenceEqual([target]));
+            Need(action is not null, $"The prepared owner hand has a legal physical Slash for seat {target}.");
+            Accept0(new PlayCardCommand(0, action!.CardId!.Value, action.TargetSeats, G.Revision, P!.PromptId, action.PlayedCardKind));
         }
         public void Cold()
         { var before = State(); G = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(G.CreateCheckpoint())), registry); Need(State() == before, "Cold restore preserves exact phase identity, lie ledger and virtual slash children."); }
+        public Scene Fork() => new(GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(G.CreateCheckpoint())), registry), registry);
         public void Replay()
         {
             var before = State(); G = GameReplay.Replay(G.CreateCheckpoint().Options, G.AcceptedCommands, registry);
@@ -74,18 +78,25 @@ internal static partial class ShiTaiShiCiChecks
             Rally = E<ShiTzHanzhanStartedEvent>(), Draws = E<ShiTzHanzhanRallyDrawnEvent>(), Lies = E<ShiTzLieGainedEvent>(),
             Issued = E<ShiTzSlashIssuedEvent>(), Damage = E<DamageAppliedEvent>().Select(e => new { e.TargetSeat, e.Amount }),
             Last = G.Events.TakeLast(6).Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray() });
-        public static Scene Start(string nodeId, int heroHp = 4, bool recoveryWatch = false)
+        public static Scene Start(string nodeId, int heroHp = 4, bool recoveryWatch = false, string general = Hero, int rangeBonus = 2,
+            bool fourStartingSlashes = false, bool responseGatePeers = false)
         {
-            var packages = new List<IGameContentPackage> { new StandardContentPackage(), new Fixture() };
+            var packages = new List<IGameContentPackage> { new StandardContentPackage(), new Fixture(general, rangeBonus) };
             if (recoveryWatch) packages.Add(new ZhenfengRecoveryWatchPackage());
             var registry = ContentRegistry.Build(packages.ToArray());
-            ShanheStartingCard[] opening =
-            [
+            var opening = new List<ShanheStartingCard>
+            {
                 new(CardKind.Slash, Suit.Heart, 4), new(CardKind.Slash, Suit.Club, 5), new(CardKind.Slash, Suit.Spade, 6)
-            ];
+            };
+            if (fourStartingSlashes)
+                opening.Add(new(CardKind.Slash, Suit.Diamond, 7));
             ShanheStartingCard[] PeerHand(int seat) => Enumerable.Range(0, 6).Select(i => new ShanheStartingCard(CardKind.Peach, Suit.Heart, 3 + i)).ToArray();
-            ShanheCombatantDefinition Combatant(int seat) => new(Peer, Hp: 8, ExtraSkillIds: [Quiet]) { StartingHand = PeerHand(seat) };
-            var setup = new ShanheBattleSetup(96, 1, nodeId, Hero, heroHp, 0, 0, 0, 0,
+            ShanheCombatantDefinition Combatant(int seat) => new(Peer, Hp: 8, ExtraSkillIds: [Quiet])
+            {
+                StartingHand = responseGatePeers && seat is (1 or 2) ? [] : PeerHand(seat),
+                StartingEquipment = responseGatePeers && seat == 1 ? [new(CardKind.Crossbow, Suit.Club, 1)] : null,
+            };
+            var setup = new ShanheBattleSetup(96, 1, nodeId, general, heroHp, 0, 0, 0, 0,
                 recoveryWatch ? [HandKeeper, RangeBoost, RecoveryWatch] : [HandKeeper, RangeBoost], opening, [],
                 [Combatant(1), Combatant(2), Combatant(3)], [], new string('e', 64));
             var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null,
@@ -95,12 +106,12 @@ internal static partial class ShiTaiShiCiChecks
         }
     }
 
-    private sealed class Fixture : IGameContentPackage
+    private sealed class Fixture(string general, int rangeBonus) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-shi-tai-shi-ci", new(1, 0, 0));
         public void Register(IContentRegistryBuilder b)
         {
-            CharacterFixtureContent.Register(b, Hero);
+            CharacterFixtureContent.Register(b, Hero, general);
             var rules = $$"""
             {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[
               {"id":"{{Quiet}}","revision":1,"triggers":[{"id":"no-draw","window":"drawPhaseStarting","subject":"owner","optional":false,"isSkillInvocation":false,
@@ -109,14 +120,14 @@ internal static partial class ShiTaiShiCiChecks
                 "effects":[{"op":"skipTurnPhases","target":"owner","phases":["play"]}]}]},
               {"id":"{{HandKeeper}}","revision":1,"modifiers":[{"id":"keep","query":"handLimit","operation":"add","value":10,"priority":0},{"id":"many","query":"slashLimit","operation":"add","value":10,"priority":0}],
                 "activations":[{"id":"keep-hand","minCards":0,"maxCards":0,"minTargets":0,"maxTargets":0,"targetKind":"anyLiving","usesPerTurn":1,"effects":[{"op":"draw","target":"owner","amount":1}]}]},
-              {"id":"{{RangeBoost}}","revision":1,"modifiers":[{"id":"reach","query":"attackRange","operation":"add","value":2,"priority":0}]}
+              {"id":"{{RangeBoost}}","revision":1,"modifiers":[{"id":"reach","query":"attackRange","operation":"add","value":{{rangeBonus}},"priority":0}]}
             ]}
             """;
             var presentations = new Dictionary<string, object>
             {
                 [Quiet] = new { name = Quiet, description = "安静真实回合并跳过普通摸牌出牌。" },
                 [HandKeeper] = new { name = HandKeeper, description = "保持手牌与无限制出杀。" },
-                [RangeBoost] = new { name = RangeBoost, description = "攻击范围+2，供战烈范围记录与距离判定。" },
+                [RangeBoost] = new { name = RangeBoost, description = $"攻击范围+{rangeBonus}，供战烈范围记录与距离判定。" },
             };
             var catalog = SkillProgramCatalog.Load(rules, JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion, skills = presentations }));
             foreach (var (id, program) in catalog.Programs) b.AddSkill(new(id, catalog.Presentations[id].Name, catalog.Presentations[id].Description)
@@ -126,7 +137,7 @@ internal static partial class ShiTaiShiCiChecks
             b.AddDeck(new(Deck, "固定真实杀牌堆", 0, 0, []) { PhysicalCards = Enumerable.Range(0, 100)
                 .Select(i => new ContentDeckPhysicalCard("fixture:shi-tai-shi-ci-slash", i % 2 == 0 ? Suit.Heart : Suit.Club, 5)).ToArray() });
             b.AddMode(new(ShanheBattleSetup.BattleModeId, "势太史慈酣战战烈实际检查", 4, 4, new Dictionary<string, int>(), Deck,
-                GeneralPoolIds: [Hero, Peer], ModeKind: ContentModeKind.Team,
+                GeneralPoolIds: [general, Peer], ModeKind: ContentModeKind.Team,
                 TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));
         }
     }

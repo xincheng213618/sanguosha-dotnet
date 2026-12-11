@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:dian-wei",
+  "skills": [
+    {
+      "registrationOrder": 921000,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:shi-kuangji",
+        "name": "狂戟",
+        "description": "出牌阶段，对每名有牌的角色各限一次。你可以弃置其中一名角色的一张牌，然后使用一张无实体且无距离限制的【杀】。这张【杀】结算后，若弃的是你自己的牌且这张【杀】造成过伤害，你回复1点体力并摸一张牌，否则你失去1点体力。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 921001,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "card:shi-huirui",
+        "name": "隳锐",
+        "description": "锁定技。你以伤害类牌指定角色后，分别比较你本回合以伤害类牌指定其的次数与其当前体力和手牌数。达到其体力时，其手牌上限减1，持续到其回合结束。达到其手牌数时，你摸一张牌。若同一目标满足两项条件，这张牌不能被响应。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 921002,
+      "pools": { "current": 921002 },
+      "definition": {
+        "id": "card:shi-dian-wei",
+        "name": "势典韦",
+        "portraitKey": "card-shi-dian-wei",
+        "skillId": "card:shi-kuangji",
+        "additionalSkillIds": ["card:shi-huirui"],
+        "factionId": "wei",
+        "baseHp": 5,
+        "gender": "Male",
+        "characterId": "character:dian-wei",
+        "variantId": "card-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

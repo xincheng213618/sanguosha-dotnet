@@ -28,7 +28,9 @@ internal enum ProgramCardLegalityStage
     NativeSlashOutputBan,
     UnspecifiedNativeSlashBan,
     SelectedNativeSlashKind,
-    AiNativeSlashKind
+    AiNativeSlashKind,
+    MandatoryHandActionIdentity,
+    IssuedSingleCardViewAs
 }
 
 internal readonly record struct ProgramCardUseQuery(
@@ -59,6 +61,10 @@ internal readonly record struct ProgramNativeSlashConversionQuery(
 internal readonly record struct ProgramSelectedNativeSlashQuery(
     CharacterState Owner, Card Card, CardKind Fallback, CardConversionSource? Source);
 internal readonly record struct ProgramAiNativeSlashQuery(PendingDecision Decision, Card Card, CardKind Fallback);
+internal readonly record struct ProgramHandActionIdentityQuery(CharacterState Holder, Card Card);
+internal readonly record struct ProgramIssuedSingleCardViewAsQuery(CharacterState Holder, Card Card, CardKind? RequestedKind,
+    bool ForResponse, bool DyingUse, int? RequestedUseTarget);
+internal readonly record struct ProgramIssuedSingleCardViewAsMatch(CardKind OutputKind, CardConversionSource Source);
 
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
 internal sealed class ProgramCardLegalityAttribute(ProgramCardLegalityStage stage, int order) : Attribute
@@ -123,6 +129,10 @@ internal sealed class ProgramCardLegalityCatalog
             typeof(Func<ProgramNativeSlashConversionQuery, bool>),
         ProgramCardLegalityStage.SelectedNativeSlashKind => typeof(Func<ProgramSelectedNativeSlashQuery, CardKind>),
         ProgramCardLegalityStage.AiNativeSlashKind => typeof(Func<ProgramAiNativeSlashQuery, CardKind>),
+        ProgramCardLegalityStage.MandatoryHandActionIdentity =>
+            typeof(Func<ProgramHandActionIdentityQuery, GameEngine.ProgramCardIdentityMatch?>),
+        ProgramCardLegalityStage.IssuedSingleCardViewAs =>
+            typeof(Func<ProgramIssuedSingleCardViewAsQuery, IReadOnlyList<ProgramIssuedSingleCardViewAsMatch>>),
         _ => throw new ArgumentOutOfRangeException(nameof(stage))
     };
 }
@@ -160,6 +170,21 @@ internal sealed class ProgramCardLegality
             action = projected;
         }
         return action;
+    }
+
+    internal GameEngine.ProgramCardIdentityMatch? MandatoryHandActionIdentity(ProgramHandActionIdentityQuery query)
+    {
+        foreach (var callback in _callbacks[ProgramCardLegalityStage.MandatoryHandActionIdentity])
+            if (((Func<ProgramHandActionIdentityQuery, GameEngine.ProgramCardIdentityMatch?>)callback)(query) is { } identity)
+                return identity with { ActionOnly = true };
+        return null;
+    }
+
+    internal IEnumerable<ProgramIssuedSingleCardViewAsMatch> FindIssuedSingleCardViewAs(ProgramIssuedSingleCardViewAsQuery query)
+    {
+        foreach (var callback in _callbacks[ProgramCardLegalityStage.IssuedSingleCardViewAs])
+            foreach (var match in ((Func<ProgramIssuedSingleCardViewAsQuery, IReadOnlyList<ProgramIssuedSingleCardViewAsMatch>>)callback)(query))
+                yield return match;
     }
 
     internal bool IsActionForbidden(ProgramCardLegalityStage stage, ProgramLegalActionQuery query)

@@ -10,6 +10,7 @@ internal interface IProgramSelectionSourceQuery : IProgramSelectionQuery
     IReadOnlyList<Card> Equipment(int seat);
     CardLocation Location(int cardId);
     bool IsHandRestricted(int seat, Card card);
+    bool IsHandGroupRestricted(int seat, IReadOnlyList<Card> cards);
     bool HasCardIdentity(int seat, Card card);
     bool IsUseForbidden(int seat, CardKind kind);
     bool IsPhysicalUseForbidden(int seat, int cardId);
@@ -102,7 +103,7 @@ internal sealed class AllHandTrickSelectionSource : IProgramSelectionSourceProvi
         var query = queries.Get<IProgramSelectionSourceQuery>();
         var hand = query.Hand(context.OwnerSeat);
         candidates.AllHandInput = true;
-        candidates.Cards = hand.Any(card => query.IsHandRestricted(context.OwnerSeat, card)) ? [] : hand.Select(card => card.Id).Order().ToArray();
+        candidates.Cards = query.IsHandGroupRestricted(context.OwnerSeat, hand) ? [] : hand.Select(card => card.Id).Order().ToArray();
         return true;
     }
     public void BuildTargets(ProgramSelectionContext context, ProgramSelectionCandidates candidates, IProgramSelectionQueries queries) =>

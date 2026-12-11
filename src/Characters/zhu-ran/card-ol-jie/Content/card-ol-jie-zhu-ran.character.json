@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhu-ran",
+  "skills": [
+    {
+      "registrationOrder": 921030,
+      "programBundle": "card-ol-jie-zhu-ran",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-danshou",
+        "name": "胆守",
+        "description": "出牌阶段，你有牌时可以选择一名其他角色并执行一项，每项限一次。①弃置其一张牌。②获得其一张牌。③对其造成1点伤害。④你与其各摸两张牌。随后你按所选项序号弃牌，不足则全部弃置。若本次弃牌使你失去最后的手牌，你可以令一名角色只执行一次刚才的选项。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 921031,
+      "pools": {
+        "current": 921031
+      },
+      "definition": {
+        "id": "card:ol-jie-zhu-ran",
+        "name": "界朱然（OL）",
+        "portraitKey": "card-ol-jie-zhu-ran",
+        "skillId": "card:ol-jie-danshou",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhu-ran",
+        "variantId": "card-ol-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

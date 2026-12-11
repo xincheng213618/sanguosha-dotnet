@@ -10,8 +10,10 @@ internal sealed partial class ProgramPaidCardRuntime
             throw new InvalidOperationException("A named program choice cannot be answered twice.");
         var chooser = _facts.Seat(chooserSeat);
         var plan = ProgramInstructionResolver.Default.Resolve(active, _facts.Skill(active.SkillId).Program!);
+        var effect = plan.GetPausedInstruction(active.InstructionIndex).Effect;
+        var lastOption = LastParticipantChoice(active, effect);
         var choices = options.Where(option => IsProgramOptionAvailable(active, chooserSeat, option,
-            BoundEquipmentUseForOption(plan, active.InstructionIndex, option.Id))).Select(option =>
+            BoundEquipmentUseForOption(plan, active.InstructionIndex, option.Id), lastOption)).Select(option =>
             new PromptChoice(new ChoiceId($"program-option.frame-{frame.Id}.{resultBind}.{option.Id}"),
                 option.Label, [], [], new Dictionary<string, string>
                 {
@@ -58,8 +60,10 @@ internal sealed partial class ProgramPaidCardRuntime
             throw new InvalidOperationException("The choice does not match its suspended instruction.");
         var option = effect.Options.SingleOrDefault(item => item.Id == selected.Parameters.GetValueOrDefault("option-id")) ??
             throw new InvalidOperationException("The selected program option is unavailable.");
+        var memoryKey = ChoiceMemoryKey(frame, effect);
+        var lastOption = memoryKey is { } key ? _skillRuntimeState._skillRuntimeState.LastParticipantChoice(key) : null;
         var stillAvailable = IsProgramOptionAvailable(frame, chooserSeat, option,
-            BoundEquipmentUseForOption(plan, frame.InstructionIndex, option.Id));
+            BoundEquipmentUseForOption(plan, frame.InstructionIndex, option.Id), lastOption);
         if (!stillAvailable && option.RequiredTargetKind is not null)
             throw new InvalidOperationException("The selected option's required targets are no longer available.");
         if (!stillAvailable && (option.Condition.ContainsHasClaimableDamageCards() ||
@@ -78,6 +82,8 @@ internal sealed partial class ProgramPaidCardRuntime
             ChoiceBindings = Array.AsReadOnly(frame.ChoiceBindings.Append(
                 new ProgramChoiceResultBinding(effect.ResultBind!, option.Id, chooserSeat) { Number = option.Number }).ToArray())
         });
+        if (memoryKey is { } committed)
+            _skillRuntimeState._skillRuntimeState.RememberParticipantChoice(committed, option.Id);
         _events.AdvanceFact(new ProgramOptionChosenEvent(frame.Id, frame.SkillId, RuntimeSkills.RuntimeRules_Core_ProgramLifecycle.GetProgramBindingId(frame),
             frame.OwnerSeat, effect.ResultBind!, option.Id, chooserSeat, option.Label));
         _frames.AdvanceProgram(frame.Id);
@@ -94,21 +100,35 @@ internal sealed partial class ProgramPaidCardRuntime
         var option = effect.Options.SingleOrDefault(item => item.Id == selected.Parameters.GetValueOrDefault("option-id"));
         if (option is null) return true;
         var equipmentUse = BoundEquipmentUseForOption(plan, frame.InstructionIndex, option.Id);
-        if (equipmentUse is null && option.RequiredTargetKind is null && !option.Condition.ContainsHasClaimableDamageCards() &&
+        if (effect.ChoiceMemorySubject is null && equipmentUse is null && option.RequiredTargetKind is null && !option.Condition.ContainsHasClaimableDamageCards() &&
             !option.Condition.ContainsBoundCardCountAtLeast() && !option.Condition.ContainsHasOwnedCardCategory() &&
             !option.Condition.ContainsBoundCardsMatchCategories() && !option.Condition.ContainsExpression()) return true;
         var chooserSeat = effect.ChooserRef is { } chooser
             ? ResolveProgramParticipant(frame, chooser)
             : ResolveProgramEffectTarget(frame, effect.Target);
-        return IsProgramOptionAvailable(frame, chooserSeat, option, equipmentUse);
+        return IsProgramOptionAvailable(frame, chooserSeat, option, equipmentUse, LastParticipantChoice(frame, effect));
     }
 
     internal bool IsProgramOptionAvailable(ProgramSkillFrame frame, int chooserSeat, SkillProgramChoiceOption option)
     {
         var plan = ProgramInstructionResolver.Default.Resolve(frame, _facts.Skill(frame.SkillId).Program!);
         return IsProgramOptionAvailable(frame, chooserSeat, option,
-            BoundEquipmentUseForOption(plan, frame.InstructionIndex, option.Id));
+            BoundEquipmentUseForOption(plan, frame.InstructionIndex, option.Id),
+            LastParticipantChoice(frame, plan.GetPausedInstruction(frame.InstructionIndex).Effect));
     }
+
+    private ProgramChoiceMemoryKey? ChoiceMemoryKey(ProgramSkillFrame frame, SkillProgramEffect effect)
+    {
+        if (effect.ChoiceMemorySubject is null)
+            return null;
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } subject } ||
+            !_facts.IsValidSeat(subject) || frame.TriggerId is not { } trigger)
+            throw new InvalidOperationException("A remembered damage option requires its original recipient and trigger.");
+        return new(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, trigger, effect.ResultBind!, subject);
+    }
+
+    private string? LastParticipantChoice(ProgramSkillFrame frame, SkillProgramEffect effect) =>
+        ChoiceMemoryKey(frame, effect) is { } key ? _skillRuntimeState._skillRuntimeState.LastParticipantChoice(key) : null;
 
     internal static SkillProgramEffect? BoundEquipmentUseForOption(ProgramExecutionPlan plan, int nextIndex, string optionId)
     {
@@ -122,8 +142,9 @@ internal sealed partial class ProgramPaidCardRuntime
     }
 
     private bool IsProgramOptionAvailable(ProgramSkillFrame frame, int chooserSeat, SkillProgramChoiceOption option,
-        SkillProgramEffect? equipmentUse)
+        SkillProgramEffect? equipmentUse, string? lastOption)
     {
+        if (string.Equals(option.Id, lastOption, StringComparison.Ordinal)) return false;
         if (equipmentUse is not null && !_facts.CanUseBoundEquipment(frame,
             ResolveProgramEffectTarget(frame, equipmentUse.Target), equipmentUse.SourceBind!)) return false;
         if (option.RequiredTargetKind is { } kind && (chooserSeat != frame.OwnerSeat ||

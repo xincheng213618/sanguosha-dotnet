@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:huan-jie",
+  "skills": [
+    {
+      "registrationOrder": 923500,
+      "programBundle": "card-overseas-shi-huan-jie",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:overseas-shi-gongmou",
+        "name": "共谋",
+        "description": "准备阶段开始时，你可以与一名其他角色交换手牌。若你没有手牌，只能选择有手牌的角色。交换后，你于本回合获得【奇策】。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 923501,
+      "pools": { "current": 923501 },
+      "definition": {
+        "id": "card:overseas-shi-huan-jie",
+        "name": "势桓阶·海外服",
+        "portraitKey": "mobile-shi-huan-jie",
+        "skillId": "card:overseas-shi-gongmou",
+        "additionalSkillIds": ["mobile:shi-zhengshuo"],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:huan-jie",
+        "variantId": "card-overseas-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

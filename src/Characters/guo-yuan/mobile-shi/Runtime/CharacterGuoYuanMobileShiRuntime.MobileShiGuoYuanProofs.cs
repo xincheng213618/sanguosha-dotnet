@@ -17,7 +17,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         if (f.ShiGuoYuan is not { } r || !ValidShiGy(f))
             return false;
         if (child is NativeDrawAttemptFrame draw)
-            return r.Stage == ShiGyStage.Drawing && CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, r.Victim, 2);
+            return r.Stage == ShiGyStage.Drawing && CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, r.Victim, ShiGyDrawCount(f));
         if (child is CardUseFrame use)
             return r.Stage == ShiGyStage.NativeUse && IsShiGyNative(use);
         if (child is CardDeclarationFrame d)
@@ -63,7 +63,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiGuoYuanPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId is not (ShiGyXiugeng or ShiGyQingdao or ShiGyChenshe))
+        if (!IsShiGyQingdao(skillId) && skillId is not (ShiGyXiugeng or ShiGyChenshe))
             return[];
         var states = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
@@ -75,7 +75,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
                     states.AddRange(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyHandRecordedEvent>().Where(e => e.FrameId == record.FrameId).Select(e => new ProgramPublicRuleStateSnapshot(instance.SkillInstanceId, "xiugeng-seat-" + e.Target, ProgramPublicRuleStateKind.GameActivationProgress, e.HandCount)));
             }
             else
-                states.Add(new(instance.SkillInstanceId, skillId == ShiGyQingdao ? "qingdao-ready" : "chenshe-ready", ProgramPublicRuleStateKind.GameActivationProgress, 1));
+                states.Add(new(instance.SkillInstanceId, IsShiGyQingdao(skillId) ? "qingdao-ready" : "chenshe-ready", ProgramPublicRuleStateKind.GameActivationProgress, 1));
         }
 
         return states.ToArray();

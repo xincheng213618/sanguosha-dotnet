@@ -4,21 +4,89 @@
 
 ## 来源优先级
 
-1. 所选产品线的官方武将页、公告、FAQ 与精确客户端技能条目。
-2. [BWIKI 武将图鉴](https://wiki.biligame.com/sgs/%E6%AD%A6%E5%B0%86%E5%9B%BE%E9%89%B4)用于发现和区分版本；页面修订号与快照用于复核当时文本。
-3. [BWIKI 技能概念介绍](https://wiki.biligame.com/sgs/%E6%8A%80%E8%83%BD%E6%A6%82%E5%BF%B5%E4%BB%8B%E7%BB%8D)用于标签、执行形态和术语。
-4. 第三方规则重印与开源实现作为补充，注明来源等级和适用边界。
+1. 以对应平台的 BWIKI 武将页和技能页为版本依据。记录所采用的栏目和页面修订，区分同名武将、历史版本和测试服记录。 [三国杀 BWIKI](https://wiki.biligame.com/sgs/%E9%A6%96%E9%A1%B5)
+2. 用萌娘百科的跨平台武将目录查找缺漏和交叉核对。遇到同名技能差异时，记录各百科的版本栏目和待确认的裁定。 [萌娘百科跨平台武将导航](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%BC%A0%E8%8A%9D)
+3. 技能标签、结算形态和术语可参照百科的规则说明。 [BWIKI 技能概念介绍](https://wiki.biligame.com/sgs/%E6%8A%80%E8%83%BD%E6%A6%82%E5%BF%B5%E4%BB%8B%E7%BB%8D)
 
 离线参考数据及刷新命令见[参考数据](BWIKI_REFERENCE_DATA.md)。每个人物的来源 JSON、合同与工程默认保存于 `sources/`、`generals/` 和 `skill-composition/`。
 
 ## 记录内容
 
-- 稳定人物/技能 ID、产品线、规则版本或页面日期、人物属性、技能顺序与原文。
-- 实际来源 URL、抓取状态、页面/客户端条目、原始证据及需要的内容哈希。
-- 官方 FAQ、来源之间的差别、已选择口径和无法由资料证明的工程解释。
+- 稳定人物和技能 ID、产品线、规则版本或页面日期、人物属性、技能顺序与结算摘要。
+- 实际来源 URL、抓取状态、百科栏目、证据及需要的内容哈希。
+- 百科之间的差别、采用的裁定和需要另行注明的工程解释。
 - 头像/立绘来源、资源键和哈希；素材下载、绑定与规则行为分别核实。
 
-当前页面与历史公告的同名技能不自动继承。原文完整也不证明派生技能、随机池、选项顺序、期限和特殊牌区处理已经明确。
+同名技能的派生技能、随机池、选项顺序、期限和特殊牌区处理分别按所选版本核对。
+
+## 优先补界、势
+
+- 界钟会（OL）。Card 八人经典身份将池已收录本地界钟会，采用现版【权计】【自立】【排异】机制。原有移动界钟会有自己的选将条目。 [Card 规则说明](sources/card-jie-zhong-hui.md) · [界钟会百科修订 34876](https://wiki.biligame.com/sgsol/index.php?title=%E7%95%8C%E9%92%9F%E4%BC%9A&oldid=34876)
+- 界钟会（一将成名）。魏势力、4 体力，【权计】可因实际受伤或被取得牌触发，【自立】同时回复和摸牌，【排异】的摸牌、伤害各有独立额度。 [Card 规则说明](sources/card-anniversary-jie-zhong-hui.md) · [界钟会百科修订 9147](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%92%9F%E4%BC%9A&oldid=9147)
+- 界郭皇后（移动）。Card 八人经典身份将池收录独立的魏势力、3 体力的移动界郭皇后，采用百科修订 41000 的【矫诏】【殚心】。 [Card 规则说明](sources/card-mobile-jie-guo-huang-hou.md) · [移动界郭皇后百科](https://wiki.biligame.com/msgs/%E7%95%8C%E9%83%AD%E7%9A%87%E5%90%8E)
+- 界郭皇后（一将成名）。魏势力、3 体力，先展示自己的牌并由最近的其他角色声明，【殚心】依次改写声明者、目标限制和类别额度。 [Card 规则说明](sources/card-anniversary-jie-guo-huang-hou.md) · [界郭皇后百科修订 36036](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%83%AD%E7%9A%87%E5%90%8E&oldid=36036)
+- 界马谡（一将成名）。Card 八人经典身份将池收录蜀势力、3 体力的界马谡，采用百科的多目标【散谣】和【制蛮】。 [Card 规则说明](sources/card-jie-ma-su.md) · [界马谡百科修订 17182](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%A9%AC%E8%B0%A1&oldid=17182)
+- 界朱然（OL）。Card 八人经典身份将池收录吴势力、4 体力的独立界朱然，采用萌娘百科收录的 2026 上线版【胆守】，含尾弃清空手牌后的委托。 [Card 规则说明](sources/card-ol-jie-zhu-ran.md) · [界朱然百科](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E6%9C%B1%E7%84%B6#OL%E7%95%8C%E9%99%90%E7%AA%81%E7%A0%B42026)
+- 界朱桓（OL）。吴势力、4 体力，采用萌娘百科收录的 2026 上线版【奋励】与【平寇】。奋励按三项场上最大值分别确认资格，平寇的伤害结算后可摸两张并补行本回合跳过的一个阶段。 [Card 规则说明](sources/card-ol-jie-zhu-huan.md) · [界朱桓百科](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E6%9C%B1%E6%A1%93#OL%E7%95%8C%E9%99%90%E7%AA%81%E7%A0%B42026)
+- 界荀攸（一将成名）。Card 八人经典身份将池收录魏势力、3 体力的独立界荀攸，采用 BWIKI 记载的【奇策】与【智愚】。 [Card 规则说明](sources/card-jie-xun-you.md) · [界荀攸百科](https://wiki.biligame.com/sgs/%E7%95%8C%E8%8D%80%E6%94%B8)
+- 界诸葛诞（一将成名）。Card 八人经典身份将池收录魏势力、4 体力的独立界诸葛诞，采用其他角色首次进入濒死时发动的【功獒】、【举义】和摸两张牌的【威重】。 [Card 规则说明](sources/card-jie-zhuge-dan.md) · [界诸葛诞百科修订 54183](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E8%AF%B8%E8%91%9B%E8%AF%9E&oldid=54183)
+- 界马忠（一将成名）。蜀势力、4 体力，采用弃一张牌、从弃牌堆随机获得【杀】并追踪该牌离手的【抚蛮】。 [Card 规则说明](sources/card-jie-ma-zhong.md) · [界马忠百科修订 39310](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%A9%AC%E5%BF%A0&oldid=39310)
+- 界韩浩史涣（一将成名）。魏势力、4 体力，【慎断】以黑色非锦囊实体转化无距离限制的【兵粮寸断】，【勇略】采用六阶段入口与三传统区域。 [Card 规则说明](sources/card-jie-han-hao-shi-huan.md) · [界韩浩史涣百科修订 32231](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%9F%A9%E6%B5%A9%E5%8F%B2%E6%B6%A3&oldid=32231)
+- 界公孙渊（一将成名）。群势力、4 体力，【怀异】展示单色手牌时摸一张并放宽本阶段发动上限，展示双色手牌时按实际弃牌数确定取牌上限。 [Card 规则说明](sources/card-jie-gongsun-yuan.md) · [BWIKI 界公孙渊](https://wiki.biligame.com/sgs/%E7%95%8C%E5%85%AC%E5%AD%99%E6%B8%8A)
+- 界郭图逢纪（一将成名）。群势力、3 体力，采用出牌阶段结束时判定回复的【急攻】和先摸牌再确定弃牌目标的【饰非】。 [Card 规则说明](sources/card-jie-guo-tu-feng-ji.md) · [界郭图逢纪百科修订 32239](https://wiki.biligame.com/sgs/%E7%95%8C%E9%83%AD%E5%9B%BE%E9%80%A2%E7%BA%AA)
+- 界马岱（一将成名）。蜀势力、4 体力，【潜袭】在本回合封同色手牌、无视目标的同色防具，并在目标每次实际回复体力后摸两张牌。 [Card 规则说明](sources/card-jie-ma-dai.md) · [界马岱百科修订 35327](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%A9%AC%E5%B2%B1&oldid=35327)
+- 界马岱（移动海外服）。蜀势力、4 体力，【潜袭】先封同色手牌。本回合用【杀】伤到同一目标后，结束阶段追加另一种颜色的限制，持续至目标下回合结束。 [Card 规则说明](sources/card-overseas-jie-ma-dai.md) · [萌娘百科马岱](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%A9%AC%E5%B2%B1#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E7%95%8C%E9%99%90%E7%AA%81%E7%A0%B42022)
+- 界曹冲（一将成名）。魏势力、3 体力，【称象】取牌点数恰为 13 时恢复正面并解除连环，【仁心】可防止其他 1 体力角色即将受到的伤害。 [Card 规则说明](sources/card-anniversary-jie-cao-chong.md) · [界曹冲百科修订 54960](https://wiki.biligame.com/sgs/%E7%95%8C%E6%9B%B9%E5%86%B2)
+- 界郭淮（一将成名）。魏势力、4 体力，【精策】按本回合用牌数和花色数，在结束阶段结算后获得一个或两个额外阶段。 [Card 规则说明](sources/card-anniversary-jie-guo-huai.md) · [界郭淮百科修订 26819](https://wiki.biligame.com/sgs/%E7%95%8C%E9%83%AD%E6%B7%AE)
+- 界文聘（一将成名）。魏势力、5 体力，【镇卫】可以保护体力相同的其他角色，文聘、受保护者和用牌者须为三名不同角色。 [Card 规则说明](sources/card-anniversary-jie-wen-pin.md) · [界文聘百科修订 51645](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E6%96%87%E8%81%98&oldid=51645)
+- 界全琮（一将成名）。吴势力、4 体力，【邀名】拥有独立的三项回合额度，可弃他人手牌、令他人摸牌，或由任一角色弃牌后摸等量牌。 [Card 规则说明](sources/card-anniversary-jie-quan-cong.md) · [界全琮百科修订 32236](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E5%85%A8%E7%90%AE&oldid=32236)
+- 界顾雍（一将成名）。吴势力、3 体力，【慎行】按本出牌阶段此前发动次数弃零至两张牌，【秉壹】展示同色手牌可令数名角色摸牌，同点数时顾雍再摸一张。 [Card 规则说明](sources/card-anniversary-jie-gu-yong.md) · [界顾雍百科修订 32232](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%A1%BE%E9%9B%8D&oldid=32232)
+- 界曹彰（一将成名）。魏势力、4 体力，【将驰】在出牌阶段开始时可摸二并封【杀】、单独摸一，或弃牌获得该阶段的额外【杀】次数与距离效果。 [Card 规则说明](sources/card-anniversary-jie-cao-zhang.md) · [BWIKI·界曹彰](https://wiki.biligame.com/sgs/%E7%95%8C%E6%9B%B9%E5%BD%B0)
+- 界吴国太（一将成名）。吴势力、3 体力，【甘露】先交换装备再判断是否弃手牌，【补益】弃掉最后一张手牌后让濒死角色摸一张。 [Card 规则说明](sources/card-anniversary-jie-wu-guo-tai.md) · [BWIKI·界吴国太修订 36463](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E5%90%B4%E5%9B%BD%E5%A4%AA&oldid=36463)
+- 界周仓（一将成名）。蜀势力、4 体力，【忠勇】一并交出结算的【杀】和目标响应的【闪】，按实际受领牌的颜色分别结算摸牌和追加用【杀】。 [Card 规则说明](sources/card-anniversary-jie-zhou-cang.md) · [BWIKI·界周仓修订 32230](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E5%91%A8%E4%BB%93&oldid=32230)
+- 界朱治（一将成名）。吴势力、4 体力，【安国】按全场最低的手牌数、体力值和装备区牌数分别结算，目标与朱治合计完成三项时，朱治可选牌重铸。[Card 规则说明](sources/card-anniversary-jie-zhu-zhi.md) · [BWIKI·界朱治修订 52861](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E6%9C%B1%E6%B2%BB&oldid=52861)
+- 界王异（一将成名）。魏势力、4 体力，按项目指定规则，【贞烈】可获得用牌者的一张牌或在该回合结束阶段发动【秘计】。【秘计】按已损失体力摸牌，再交出至多等量自己的牌。 [Card 规则说明](sources/card-anniversary-jie-wang-yi.md)
+- 界廖化（一将成名）。蜀势力、4 体力，【当先】在额外出牌阶段开始时失去体力并从弃牌堆获得【杀】。【伏枥】按势力数回复和补牌，并将这项【当先】效果改为可选。 [Card 规则说明](sources/card-anniversary-jie-liao-hua.md) · [BWIKI 界廖化修订 32215](https://wiki.biligame.com/sgs/%E7%95%8C%E5%BB%96%E5%8C%96)
+- 界韩当（一将成名）。吴势力、4 体力，【弓骑】的无限攻击范围与同花色【杀】免次数持续至当前出牌阶段结束。【解烦】复用已登记技能。 [Card 规则说明](sources/card-anniversary-jie-han-dang.md) · [BWIKI 一将成名界韩当修订 32219](https://wiki.biligame.com/sgs/%E7%95%8C%E9%9F%A9%E5%BD%93)
+- 界张嶷（一将成名）。蜀势力、5 体力，【怃戎】同时展示手牌后按牌名结算伤害或取牌，展示本身无需弃牌。【矢志】视为【杀】的【闪】造成伤害后回复体力。 [Card 规则说明](sources/card-anniversary-jie-zhang-ni.md) · [BWIKI 一将成名界张嶷修订 32234](https://wiki.biligame.com/sgs/%E7%95%8C%E5%BC%A0%E5%B6%B7)
+- 界关兴张苞（一将成名）。蜀势力、4 体力，【父魂】用两张手牌转化普通【杀】，在自己的出牌阶段以此造成伤害后，本回合获得界【武圣】和界【咆哮】。【同心】使攻击范围加 2。 [Card 规则说明](sources/card-anniversary-jie-guan-xing-zhang-bao.md) · [BWIKI 一将成名界关兴张苞修订 51651](https://wiki.biligame.com/sgs/%E7%95%8C%E5%85%B3%E5%85%B4%E5%BC%A0%E8%8B%9E)
+- 界张松（一将成名）。蜀势力、3 体力，【强识】沿用实际出牌阶段的同类别摸牌。【献图】固定摸二、交二，若受领者在该阶段没有造成伤害，张松失去 1 点体力。 [Card 规则说明](sources/card-anniversary-jie-zhang-song.md) · [BWIKI 一将成名界张松修订 54185](https://wiki.biligame.com/sgs/%E7%95%8C%E5%BC%A0%E6%9D%BE)
+- 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
+- 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
+- 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)
+- 势典韦（移动）。Card 八人经典身份将池收录魏势力、5 体力的势典韦，采用 BWIKI 收录的爆料版【狂戟】【隳锐】。 [Card 规则说明](sources/card-shi-dian-wei.md) · [势典韦百科](https://wiki.biligame.com/msgs/%E5%8A%BF%E5%85%B8%E9%9F%A6)
+- 势孙峻（移动海外服）。吴势力、3 体力，【凶图】每次发动后的下一次其他来源伤害使其摸两张。 [Card 规则说明](sources/card-overseas-shi-sun-jun.md) · [萌娘百科孙峻](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%AD%99%E5%B3%BB#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势邓艾（移动海外服）。魏势力、4 体力，【凿险】按一次消耗的蓄力判定 2、5、7 点三档。 [Card 规则说明](sources/card-overseas-shi-deng-ai.md) · [萌娘百科邓艾](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%82%93%E8%89%BE#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势邓艾（巅峰斗地主）。魏势力、4 体力，【屯田】消耗蓄力后令所选角色各摸一张牌，【凿险】按附注从弃牌堆取牌，【急袭】沿用已有技能。 [Card 规则说明](sources/card-peak-doudizhu-shi-deng-ai.md) · [萌娘百科邓艾注 9](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%82%93%E8%89%BE#cite_note-qpd-9)
+- 势陈到（移动海外服）。蜀势力、4 体力，【弘毅】开局 4 个「毅」，上限 5 个，按实际伤害点数累积。 [Card 规则说明](sources/card-overseas-shi-chen-dao.md) · [萌娘百科陈到](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%99%88%E5%88%B0#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势桓阶（移动海外服）。魏势力、4 体力，【共谋】换手后只由桓阶在本回合获得【奇策】，【正朔】沿用全员弃手牌、洗牌再摸四张。 [Card 规则说明](sources/card-overseas-shi-huan-jie.md) · [萌娘百科桓阶](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E6%A1%93%E9%98%B6#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势太史慈（移动海外服）。吴势力、4 体力，【战烈】的选项数上限为消耗「烈」数的一半，选摸牌时在【杀】结算后摸三张。 [Card 规则说明](sources/card-overseas-shi-tai-shi-ci.md) · [萌娘百科太史慈](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%A4%AA%E5%8F%B2%E6%85%88#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92025)
+- 势曹真（移动海外服）。魏势力、4 体力，【伺锋】按顺序移去扣置牌，并以用牌的有效花色决定是否弃手牌。 [Card 规则说明](sources/card-overseas-shi-cao-zhen.md) · [萌娘百科曹真](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E6%9B%B9%E7%9C%9F#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势孙綝（移动海外服）。吴势力、4 体力，【逆固】在同时承诺后结算交牌，【戮连】乘势的火焰伤害可选择任意存活角色。 [Card 规则说明](sources/card-overseas-shi-sun-chen.md) · [萌娘百科孙綝](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%AD%99%E7%B6%9D#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势陆郁生（移动海外服）。吴势力、3 体力，沿用【润微】，【霜怀】可在自己受到伤害时发动。 [Card 规则说明](sources/card-overseas-shi-lu-yu-sheng.md) · [萌娘百科陆郁生](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%99%86%E9%83%81%E7%94%9F#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92026)
+- 势于吉（移动海外服）。群势力、3 体力，沿用【道转】，【符济】将展示牌按一人一张分配，交牌后手牌数为全场最少时摸两张。 [Card 规则说明](sources/card-overseas-shi-yu-ji.md) · [萌娘百科于吉](https://zh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E4%BA%8E%E5%90%89#%E7%A7%BB%E5%8A%A8%E7%89%88%EF%BC%88%E6%B5%B7%E5%A4%96%E6%9C%8D%EF%BC%89%E4%BF%AE%E6%94%B92025)
+- 势钟会（春秋演墨）。魏势力、4 体力，首回合开始时获得四点蓄力，【挟志】溢出时按本次体力实际变化值增加两个上限。【迂难】觉醒时已有【克昌】则立即升级。 [Card 规则说明](sources/card-spring-autumn-shi-zhong-hui.md) · [萌娘百科钟会](https://zh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%92%9F%E4%BC%9A#2026%E7%89%88_2)
+- 势张燕（春秋演墨）。群势力、4 体力，【飞径】沿一条路径逐人选牌并弃置，结算后可按弃牌颜色追加【杀】的目标。【骁戈】沿用移动版规则。 [Card 规则说明](sources/card-spring-autumn-shi-zhang-yan.md) · [萌娘百科张燕](https://zh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%BC%A0%E7%87%95#%E6%B3%A8%E9%87%8A)
+- 势黄祖（春秋演墨）。群势力、4 体力，【断鞅】由黄祖选取本次进入弃牌堆的一张【杀】，在该阶段结束时使用。【鸱张】复用移动版规则。 [Card 规则说明](sources/card-spring-autumn-shi-huang-zu.md) · [萌娘百科黄祖注释](https://zh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%BB%84%E7%A5%96#%E6%B3%A8%E9%87%8A)
+- 势庞羲（春秋演墨）。蜀势力、3 体力，以【匡襄】交换手牌后，若任一参与者失去最后的手牌，庞羲可执行【蓄业】的效果。【蓄业】复用已登记技能。 [Card 规则说明](sources/card-spring-autumn-shi-pang-xi.md) · [萌娘百科庞羲 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%BA%9E%E7%BE%B2#2026%E7%89%88)
+- 势鲁肃（精英测试 III）。吴势力、3 体力，【好施】前两次因借牌失去最后的手牌时摸至四张。【缔盟】沿用已登记技能。 [Card 规则说明](sources/card-elite-iii-shi-lu-su.md) · [BWIKI 势鲁肃版本记录，修订 40483](https://wiki.biligame.com/msgs/%E6%AD%A6%E5%B0%86%E4%BF%AE%E6%94%B9%E7%9B%B8%E5%85%B3%E8%AE%B0%E5%BD%95%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%85%B5%E5%8A%BF%E7%AF%87%EF%BC%89#%E5%8A%BF%E9%B2%81%E8%82%83)
+- 势国渊（巅峰斗地主）。魏势力、3 体力，【清蹈】只从弃牌堆取符合要求的【闪】或【杀】，缺少时摸一张。【修耕】【陈赦】沿用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-guo-yuan.md) · [萌娘百科国渊巅峰斗地主 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%9B%BD%E6%B8%8A#2026%E7%89%88)
+
+## 待补的渠道版本
+
+| 渠道 | 本批范围 |
+| --- | --- |
+| 一将成名（15） | 陈式、司马孚、陈泰、段巧笑、郤正、骆统、王悦、王桃、吴班、薛灵芸、陈矫、卞喜、曹安民、董绾、费曜 |
+| 移动版（13） | 邴原、苏越、星马岱、界郭皇后、崔琰毛玠、星王朗、彻里吉、司马伷、孟达、SP 孙策、骥张辽、骥乐进、骥李典 |
+| OL（12） | 皇甫嵩、界钟会、王皑、族荀灌、曹金玉、裴秀、刘晔、族陆郁生、谋张让、张曼成、闪朱儁、闪刘宏 |
+
+Card 八人经典身份将池已有司马孚及【蹒襄】。移动版条目还有【臣节】。上表的一将成名司马孚仍按【备预】【督持】跟踪。 [Card 规则说明](sources/card-sima-fu-panxiang.md) · [移动版司马孚](https://wiki.biligame.com/msgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A) · [一将成名司马孚](https://wiki.biligame.com/sgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A)
+
+Card 八人经典身份将池已收录蜀势力、3 体力的陈式，采用百科记载的【擎北】机制。 [Card 规则说明](sources/card-chen-shi-qingbei.md) · [陈式百科条目](https://wiki.biligame.com/sgs/%E9%99%88%E5%BC%8F)
+
+Card 八人经典身份将池已收录魏势力、4 体力的段巧笑，采用百科记载的原版【华衣】。【彩妆】仍在清单中。 [Card 规则说明](sources/card-duan-qiao-xiao-huayi.md) · [段巧笑百科条目](https://wiki.biligame.com/sgs/%E6%AE%B5%E5%B7%A7%E7%AC%91)
+
+Card 八人经典身份将池已收录吴势力、4 体力的骆统，采用百科记载的【进谏】机制。【仁政】仍在清单中。 [Card 规则说明](sources/card-luo-tong-jinjian.md) · [骆统百科条目](https://wiki.biligame.com/sgs/%E9%AA%86%E7%BB%9F)
 
 ## 当前几个独立版本的规则入口
 

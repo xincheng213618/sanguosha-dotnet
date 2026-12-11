@@ -5,14 +5,20 @@ internal sealed partial class CoreGameEngineProgramEquipmentExchangesRuntime
 {
     internal bool IsProgramEquipmentExchangePair(int ownerSeat, int firstSeat, int secondSeat)
     {
-        if (!_coreTableSeatQueriesOperations.IsValidPlayerSeat(firstSeat) || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(secondSeat) || firstSeat == secondSeat || !_coreMatchParticipantsPlayersAccess._players[firstSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[secondSeat].IsAlive)
+        if (!IsDistinctLivingPair(firstSeat, secondSeat))
             return false;
         var firstCount = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[firstSeat]).Count;
         var secondCount = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[secondSeat]).Count;
         return firstCount + secondCount > 0 && Math.Abs(firstCount - secondCount) <= Math.Max(0, _coreMatchParticipantsPlayersAccess._players[ownerSeat].MaxHp - _coreMatchParticipantsPlayersAccess._players[ownerSeat].Hp);
     }
 
-    internal SkillProgramStepOutcome ExchangeProgramSelectedTargetEquipment(ProgramSkillFrame frame)
+    private bool IsDistinctLivingPair(int firstSeat, int secondSeat) =>
+        firstSeat != secondSeat && _coreTableSeatQueriesOperations.IsValidPlayerSeat(firstSeat) &&
+        _coreTableSeatQueriesOperations.IsValidPlayerSeat(secondSeat) &&
+        _coreMatchParticipantsPlayersAccess._players[firstSeat].IsAlive &&
+        _coreMatchParticipantsPlayersAccess._players[secondSeat].IsAlive;
+
+    internal SkillProgramStepOutcome ExchangeProgramSelectedTargetEquipment(ProgramSkillFrame frame, SkillProgramTargetKind? targetKind)
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         if (active.EquipmentPairPayment is not null)
@@ -29,10 +35,16 @@ internal sealed partial class CoreGameEngineProgramEquipmentExchangesRuntime
         }
         else
         {
-            var legalPair = active.SelectedTargetSeats.Count == 2 && (active.SkillId == "boundary:ganlu-mobile" ? _characterWuGuoTaiBoundaryMobileOperations.IsBoundaryWuGuoTaiGanluPair(active.OwnerSeat, active.SelectedTargetSeats[0], active.SelectedTargetSeats[1]) : IsProgramEquipmentExchangePair(active.OwnerSeat, active.SelectedTargetSeats[0], active.SelectedTargetSeats[1]));
+            var legalPair = active.SelectedTargetSeats is [var firstSeat, var secondSeat] && (targetKind switch
+            {
+                SkillProgramTargetKind.LivingPairDistinct => IsDistinctLivingPair(firstSeat, secondSeat),
+                null when active.SkillId == "boundary:ganlu-mobile" => _characterWuGuoTaiBoundaryMobileOperations.IsBoundaryWuGuoTaiGanluPair(active.OwnerSeat, firstSeat, secondSeat),
+                null => IsProgramEquipmentExchangePair(active.OwnerSeat, firstSeat, secondSeat),
+                _ => false
+            });
             if (!legalPair)
                 throw new InvalidOperationException("Equipment exchange requires a current legal equipment pair.");
-            if (active.SkillId == "boundary:ganlu-mobile" && active.SelectedTargetSeats.All(seat => _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[seat]).Count == 0))
+            if (active.SelectedTargetSeats.All(seat => _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[seat]).Count == 0))
                 return SkillProgramStepOutcome.Continue;
         }
 
@@ -53,7 +65,11 @@ internal sealed partial class CoreGameEngineProgramEquipmentExchangesRuntime
         }).ToArray();
         // Freeze both Ox stores before either transfers, so swapping two treasures
         // never merges one owner's grains into the other owner's outgoing store.
-        var moves = equipmentMoves.Concat(equipmentMoves.Where(move => _coreNativeDamageHandlesOperations.Value.UsesFormalWoodenOx && move.Card.Kind == CardKind.WoodenOx).SelectMany(move => _cardZonesOperations._cardZones.CardsAt(CardLocation.WoodenOxGrain(move.From.OwnerSeat!.Value)).Select(card => (Card: card, From: CardLocation.WoodenOxGrain(move.From.OwnerSeat.Value), To: move.To.Zone == CardZoneKind.Equipment ? CardLocation.WoodenOxGrain(move.To.OwnerSeat!.Value) : CardLocation.DiscardPile)))).ToArray();
+        var grainMoves = new List<(Card Card, CardLocation From, CardLocation To)>();
+        foreach (var move in equipmentMoves)
+            if (_corePhysicalMovementFacadesOperations.PlanWoodenOxGrainMove(move.Card, move.From, move.To) is { } grain)
+                grainMoves.AddRange(_cardZonesOperations._cardZones.CardsAt(grain.From).Select(card => (card, grain.From, grain.To)));
+        var moves = equipmentMoves.Concat(grainMoves).ToArray();
         var reason = new CardMoveReason($"skill-program.{(frame.SkillId)}.equipment-exchange");
         _coreRuntimeOperations.ReplaceRuntimeTop(active with { PendingMovementContinuation = new ProgramMovementContinuation(frame.OwnerSeat, 0, null) });
         var batch = _coreCardMovementProgramsOperations.BeginCardMovementBatch(moves.Select(move => move.From), moves.Select(move => move.To));
@@ -69,9 +85,10 @@ internal sealed partial class CoreGameEngineProgramEquipmentExchangesRuntime
                 _cardZonesOperations._cardZones.Move(move.Card.Id, CardLocation.Processing, move.To);
             foreach (var move in moves)
             {
-                records.Add(_corePhysicalMovementFacadesOperations.RecordMovement(move.Card, move.From, move.To, reason));
+                var movement = _corePhysicalMovementFacadesOperations.RecordMovement(move.Card, move.From, move.To, reason);
+                records.Add(movement);
                 _coreEquipmentSkillsOperations.ResolveEquipmentSkillGrant(move.Card, move.From, move.To);
-                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(move.Card, move.From, reason);
+                _corePhysicalMovementFacadesOperations.ResolveSilverLionRemoval(movement);
             }
 
             committed = true;

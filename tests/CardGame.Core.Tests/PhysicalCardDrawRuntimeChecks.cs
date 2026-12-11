@@ -69,7 +69,7 @@ internal static class PhysicalCardDrawRuntimeChecks
             .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Single(field => field.FieldType == type)
             .GetValue(phaseRuntime);
         Require(ReferenceEquals(PhaseDependency(typeof(IPhysicalCardDrawOperations)), production) &&
-                ReferenceEquals(PhaseDependency(typeof(IGuanduDrawWindowCandidates)), game.GetRuntimeModule<ProgramDrawDiscardWindowEntryRuntime>()),
+                ReferenceEquals(PhaseDependency(typeof(IProgramForeignDrawStartingCandidates)), game.GetRuntimeModule<ProgramDrawDiscardWindowEntryRuntime>()),
             "Actual Draw phases compose the same physical draw and foreign observer services directly.");
         var phaseRules = game.GetRuntimeModule<ActualDiscardRecoveryPhaseRuntime>();
         var phaseEnds = game.GetRuntimeModule<ActualPhaseEndRuntime>();
