@@ -53,6 +53,7 @@ internal sealed partial class CoreGameEngineDamagePreventionProgramsRuntime
             var facts = _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(owner)with
             {
                 EventTargetHp = _coreHealthQueriesOperations.UnambiguousHp(target) ?? 0,
+                DamageSourceIsOwner = sourceSeat == owner.Seat && _coreProgramAttackAttemptOperations.CurrentDamageAttempt?.IsSourceLess == false,
                 EventTargetHpUndefined = _coreHealthQueriesOperations.UnambiguousHp(target)is null,
                 EventTargetRuleWounded = _coreTreatedWoundedOperations.UsesTreatedWounded ? _coreTreatedWoundedOperations.IsRuleWounded(target) : null,
                 DamageNature = _contentRegistryOperations._contentRegistry.ProgramDependencies.UsesTriggerCondition(SkillProgramTriggerConditionKind.DamageNatureIs) ? nature : null,
@@ -148,8 +149,7 @@ internal sealed partial class CoreGameEngineDamagePreventionProgramsRuntime
                     return;
                 if (_characterCaiYangAnniversaryOperations.Value.ResumeAnniversaryCaiYangJiaofengSourceWindow(frame, attack))
                     return;
-                if (frame.RedirectedTargetSeat is null)
-                    attack.MarkBeforeDamageProgramsResolved();
+                attack.MarkDamageWindowReturned(frame.RedirectedTargetSeat is not null);
                 if (frame.Prevented)
                 {
                     _coreNativeDamageCompletionOperations.CompleteDamageAttack(attack);

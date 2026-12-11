@@ -1,0 +1,22 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-jueqing",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "double-and-rewrite",
+          "window": "beforeDamageApplied",
+          "subject": "any",
+          "optional": true,
+          "condition": { "kind": "damageSourceIsOwner" },
+          "effects": [
+            { "op": "loseHp", "target": "owner", "amountExpr": ["windowAmount"], "onUnknownAmount": "cancelBinding" },
+            { "op": "adjustCurrentDamage", "target": "owner", "amountExpr": ["windowAmount"] },
+            { "op": "loseOwnerSkillsAndGrant", "target": "owner", "skillIds": ["card:anniversary-jie-jueqing"], "sourceBind": "classic:jueqing" }
+          ]
+        }
+      ]
+    }
+  ]
+}

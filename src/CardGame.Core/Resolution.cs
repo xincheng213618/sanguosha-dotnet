@@ -512,6 +512,8 @@ public sealed partial record AttackAttemptState(
 {
     // A chained recipient starts fresh. A later increase cannot erase an executed reduction.
     [JsonIgnore]
+    internal bool SourceHpLossChecked { get; init; }
+    [JsonIgnore]
     internal bool DamageSegmentWasApplied { get; init; }
     [JsonIgnore]
     internal bool DamageWasReduced { get; init; }
@@ -594,6 +596,8 @@ public sealed partial record CardAttackState
     public bool PendingRedBladeDamageBonus { get; init; }
     public bool DamageRedirected { get; init; }
     public bool BeforeDamageProgramsResolved { get; init; }
+    [JsonIgnore]
+    internal bool SourceHpLossChecked { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProgramSlashSuitCancellationRestriction? JudgmentSuitDodgeRestriction { get; init; }
     public bool ProhibitsDodge { get; init; }

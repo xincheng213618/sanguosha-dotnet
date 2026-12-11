@@ -72,7 +72,8 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
     public bool CardUseCausedDamage { get => getCoreGameEngineCardAttackStateRuntime().GetCardUseCausedDamage(ResolutionId); private set => getCoreGameEngineCardAttackStateRuntime().SetCardUseCausedDamage(ResolutionId, value); }
     public bool PendingRedBladeDamageBonus { get => State.PendingRedBladeDamageBonus; set => Update(state => state with { PendingRedBladeDamageBonus = value }); }
     public bool DamageRedirected { get => State.DamageRedirected; private set => Update(state => state with { DamageRedirected = value }); }
-    public bool BeforeDamageProgramsResolved { get => State.BeforeDamageProgramsResolved; private set => Update(state => state with { BeforeDamageProgramsResolved = value }); }
+    public bool BeforeDamageProgramsResolved => State.BeforeDamageProgramsResolved;
+    public bool SourceHpLossChecked => State.SourceHpLossChecked;
     private GameEngine.ProgramDamageTransferFollowup? DamageTransferFollowup { get => State.DamageTransferFollowup is { } receipt ? new(receipt.SkillId, receipt.OwnerSeat, receipt.TargetSeat, receipt.DrawLostHp) : null; set => Update(state => state with { DamageTransferFollowup = value is { } receipt ? new(receipt.SkillId, receipt.OwnerSeat, receipt.TargetSeat, receipt.DrawLostHp) : null }); }
     public bool ProhibitsDodge { get => State.ProhibitsDodge; private set => Update(state => state with { ProhibitsDodge = value }); }
     public bool ProhibitsTargetHandResponses { get => State.ProhibitsTargetHandResponses; private set => Update(state => state with { ProhibitsTargetHandResponses = value }); }
@@ -119,7 +120,11 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
         CardUserSeat = actorSeat;
     }
 
-    public void MarkBeforeDamageProgramsResolved() => BeforeDamageProgramsResolved = true;
+    public void MarkDamageWindowReturned(bool redirected) => Update(state => state with
+    {
+        BeforeDamageProgramsResolved = state.BeforeDamageProgramsResolved || !redirected,
+        SourceHpLossChecked = true
+    });
     public void ReduceFinalizedDamageAmount(int amount)
     {
         if (!DamageAmountFinalized || amount <= 0 || amount > DamageAmount)
@@ -273,6 +278,7 @@ internal sealed class CardAttackHandle : GameEngine.IDamageAttempt
                 IsSourceLess = sourceLess,
                 DamageAmountFinalized = !resetDamageForTargetModifiers && state.DamageAmountFinalized,
                 DamageSegmentWasApplied = false,
+                SourceHpLossChecked = false,
                 DamageWasReduced = false,
                 DamageWasPrevented = false,
                 DamageEndingDispatched = false

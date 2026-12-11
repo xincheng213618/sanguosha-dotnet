@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-chun-hua",
+  "skills": [
+    {
+      "registrationOrder": 924233,
+      "programBundle": "card-anniversary-jie-zhang-chun-hua",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jueqing",
+        "name": "绝情",
+        "description": "当你造成伤害时，你可以失去等同于伤害值的体力，令此次伤害翻倍，然后将【绝情】改为锁定技。此后你即将造成的伤害视为失去体力。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924234,
+      "pools": { "current": 924234 },
+      "definition": {
+        "id": "card:anniversary-jie-zhang-chun-hua",
+        "name": "界张春华·一将成名",
+        "portraitKey": "boundary_zhang_chun_hua",
+        "skillId": "card:anniversary-jie-jueqing",
+        "additionalSkillIds": ["classic:shangshi"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:zhang-chun-hua",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -53,6 +53,7 @@ internal interface IDamageAttempt
         bool DamageWasPrevented { get; }
         bool DamageEndingDispatched { get; }
         bool BeforeDamageProgramsResolved { get; }
+        bool SourceHpLossChecked { get; }
         bool DamageRedirected { get; }
         bool PendingRedBladeDamageBonus { get; set; }
         int SourceToTargetDistanceAtDamage { get; }
@@ -60,7 +61,7 @@ internal interface IDamageAttempt
         void FinalizeDamageAmount(int bonus, int? maximum = null);
         void ReduceFinalizedDamageAmount(int amount);
         void IncreaseFinalizedDamageAmount(int amount);
-        void MarkBeforeDamageProgramsResolved();
+        void MarkDamageWindowReturned(bool redirected);
         void MarkDamageApplied();
         void MarkDamageReduced();
         void MarkDamagePrevented();

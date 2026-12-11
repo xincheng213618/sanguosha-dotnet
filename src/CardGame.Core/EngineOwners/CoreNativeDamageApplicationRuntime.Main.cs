@@ -19,7 +19,9 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
             return false;
         }
 
-        if (!attack.IsSourceLess && source.IsAlive && _coreProgramCardPoliciesOperations.HasCardPolicy(source, SkillProgramCardPolicyKind.DamageBecomesHpLoss))
+        // A source policy gained inside the before-damage window starts with the next segment.
+        if (!attack.SourceHpLossChecked && !attack.IsSourceLess && source.IsAlive &&
+            _coreProgramCardPoliciesOperations.HasCardPolicy(source, SkillProgramCardPolicyKind.DamageBecomesHpLoss))
             return _coreHealthReplacementProgramsOperations.Value.ApplyAttackAsHpLoss(attack);
         if (_coreOtherParticipantHealthReplacementOperations.Value.TryGetOtherParticipantHpReplacement(attack, out var replacementSource))
         {

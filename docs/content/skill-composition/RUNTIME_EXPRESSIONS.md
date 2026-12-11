@@ -159,6 +159,10 @@
 
 ## 数量表达式
 
+在 `beforeDamageApplied` 中，`damageSourceIsOwner` 可与 `subject: "any"` 配合，包含自己对自己造成的伤害，排除无来源伤害。`adjustCurrentDamage` 可使用非零固定增减量，或用 `"amountExpr": ["windowAmount"]` 将当前窗口的伤害量再加一次。两种写法互斥。此处的表达式仅接受 `windowAmount`。
+
+无条件调整后可以用 `loseOwnerSkillsAndGrant` 作为最后一步无条件换技，授予的技能必须在失去的技能列表之外。参见[界张春华](../../../src/Characters/zhang-chun-hua/card-anniversary-jie/Skills/card-anniversary-jie-zhang-chun-hua.rules.json)。
+
 `draw`、`recover`、`loseHp`、`revealTopCards` 接受可选的 `amountExpr`，与 `amount`、`numberExpression` 按字段是否出现互斥；`damage` 仍保持原协议。表达式必须返回整数，使用与条件相同的节点、类型、深度与只读事实。
 
 `draw` 可在 `cardUseCompleted` 中用 `ownRoundProhibitedSuitCount` 向技能拥有者摸牌。该数量读取同一技能实例通过 `chooseRoundSuitUseProhibition` 在真实轮首登记的有效花色。

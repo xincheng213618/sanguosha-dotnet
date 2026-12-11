@@ -120,8 +120,16 @@ internal static class ProgramCompositionValidator
                  activationCardCategories is null || !activationCardCategories.SequenceEqual([SkillProgramCardCategory.Equipment])))
                 throw Error(nodePath, "Equipment placement requires one captured owner HE equipment and one initial target.");
             if (effect.Op == SkillProgramEffectOp.LoseOwnerSkillsAndGrant &&
-                (window is not null and not SkillProgramTriggerWindow.DyingEntering || index != effects.Count - 1))
-                throw Error(nodePath, "Owner skill replacement must terminate an activation.");
+                (window is not null and not (SkillProgramTriggerWindow.DyingEntering or SkillProgramTriggerWindow.BeforeDamageApplied) ||
+                 index != effects.Count - 1))
+                throw Error(nodePath, "Owner skill replacement must terminate an activation, dying entry, or damage adjustment.");
+            if (effect.Op == SkillProgramEffectOp.LoseOwnerSkillsAndGrant &&
+                window == SkillProgramTriggerWindow.BeforeDamageApplied &&
+                (index == 0 || effects[index - 1] is not { Op: SkillProgramEffectOp.AdjustCurrentDamage,
+                    Condition.Kind: SkillProgramConditionKind.Always } ||
+                 effect.Condition.Kind != SkillProgramConditionKind.Always ||
+                 effect.SkillIds.Contains(effect.SourceBind!, StringComparer.Ordinal)))
+                throw Error(nodePath, "Before-damage replacement must grant a distinct skill after an unconditional adjustment.");
             if (effect.Op == SkillProgramEffectOp.LoseOwnerSkillsAndGrant &&
                 window == SkillProgramTriggerWindow.DyingEntering &&
                 (effect.Condition.Kind != SkillProgramConditionKind.Always ||

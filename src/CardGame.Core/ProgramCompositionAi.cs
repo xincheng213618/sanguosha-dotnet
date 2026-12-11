@@ -879,8 +879,9 @@ internal sealed partial class ProgramAiEstimateContext
     internal void PreventCurrentDamage(SkillProgramEffect effect) =>
         _otherAdjustment += 32d;
 
-    internal void AdjustDamageReceived(int delta)
+    internal void AdjustDamageReceived(SkillProgramEffect effect)
     {
+        var delta = AdjustCurrentDamageDescriptor.Delta(effect, _publicContext.PendingDamage?.Amount ?? 0);
         if (_publicContext.PendingDamage is { } pendingDamage)
         {
             _otherAdjustment += pendingDamage.ScoreAdjustment(delta);

@@ -6220,11 +6220,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             window != SkillProgramTriggerWindow.AfterDamageApplied)
             Fail(path + ".condition", "damageFromOwnerTrickUse requires an afterDamageApplied trigger");
         if (EnumerateTriggerConditions(condition).Any(item =>
-                item.Kind is SkillProgramTriggerConditionKind.DamageSourceIsOwner or
-                    SkillProgramTriggerConditionKind.DamageSourceFactionIs) &&
+                item.Kind == SkillProgramTriggerConditionKind.DamageSourceFactionIs ||
+                item.Kind == SkillProgramTriggerConditionKind.DamageSourceIsOwner && window != SkillProgramTriggerWindow.BeforeDamageApplied) &&
             window is not (SkillProgramTriggerWindow.AfterDamageApplied or
                 SkillProgramTriggerWindow.DamageAppliedBeforeDying))
-            Fail(path + ".condition", "damage-source facts require a damage-applied trigger");
+            Fail(path + ".condition", "damage-source facts require applied damage, except damageSourceIsOwner also supports beforeDamageApplied");
         if (EnumerateTriggerConditions(condition).Any(item =>
                 item.Kind == SkillProgramTriggerConditionKind.CardUseCausedDamage) &&
             window != SkillProgramTriggerWindow.CardUseCompleted)

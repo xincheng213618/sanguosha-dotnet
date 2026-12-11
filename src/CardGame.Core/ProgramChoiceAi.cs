@@ -28,7 +28,7 @@ internal static class ProgramChoiceAi
             {
                 if (effect.Op == SkillProgramEffectOp.AdjustCurrentDamage)
                 {
-                    score += damage.ScoreAdjustment(effect.Amount);
+                    score += damage.ScoreAdjustment(AdjustCurrentDamageDescriptor.Delta(effect, damage.Amount));
                     continue;
                 }
                 if (effect.Op == SkillProgramEffectOp.Draw && damage.TryScoreDraw(effect, effect.Amount, out _, out var award))

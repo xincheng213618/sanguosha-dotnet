@@ -27,6 +27,7 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
     public bool DamageWasPrevented => State.DamageWasPrevented;
     public bool DamageEndingDispatched => State.DamageEndingDispatched;
     public bool BeforeDamageProgramsResolved => State.BeforeDamageProgramsResolved;
+    public bool SourceHpLossChecked => State.SourceHpLossChecked;
     public bool DamageRedirected => State.DamageRedirected;
     public int SourceToTargetDistanceAtDamage => State.SourceToTargetDistanceAtDamage;
 
@@ -73,7 +74,11 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
             DamageAmount = checked(state.DamageAmount + amount)
         };
     });
-    public void MarkBeforeDamageProgramsResolved() => Update(state => state with { BeforeDamageProgramsResolved = true });
+    public void MarkDamageWindowReturned(bool redirected) => Update(state => state with
+    {
+        BeforeDamageProgramsResolved = state.BeforeDamageProgramsResolved || !redirected,
+        SourceHpLossChecked = true
+    });
     public void MarkDamageApplied() => Update(state => state with { DamageWasApplied = true, DamageSegmentWasApplied = true });
     public void MarkDamageReduced() => Update(state => state with { DamageWasReduced = true });
     public void MarkDamagePrevented() => Update(state => state with { DamageWasPrevented = true });
@@ -134,6 +139,7 @@ internal sealed class ProgramAttackHandle(Func<RuntimeEntries.CoreGameEngineProg
                 TargetSeat = next, ChainedTargetIndex = cursor, IsChainPropagation = true, SourceLess = sourceLess,
                 DamageAmountFinalized = !resetDamageForTargetModifiers && current.DamageAmountFinalized,
                 DamageSegmentWasApplied = false,
+                SourceHpLossChecked = false,
                 DamageWasReduced = false,
                 DamageWasPrevented = false,
                 DamageEndingDispatched = false

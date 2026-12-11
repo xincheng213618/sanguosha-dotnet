@@ -5,6 +5,38 @@ using static BoundaryLiDianChecks;
 
 internal static class ProgramExactDamageAdjustmentChecks
 {
+    public static void PendingAmountAndReplacementValidateTogether()
+    {
+        const string increase = """{"op":"adjustCurrentDamage","target":"owner","amountExpr":["windowAmount"]}""";
+        const string replace = """{"op":"loseOwnerSkillsAndGrant","target":"owner","skillIds":["fixture:source"],"sourceBind":"fixture:locked"}""";
+        static SkillProgramCatalog Load(string effects) => SkillProgramCatalog.LoadCurrent(
+            $$$"""
+            {"skills":[{"id":"fixture:source","revision":1,"triggers":[{
+              "id":"change","window":"beforeDamageApplied","subject":"any","optional":true,
+              "condition":{"kind":"damageSourceIsOwner"},"effects":[{{{effects}}}]}]}]}
+            """,
+            $$$"""
+            {"schemaVersion":{{{SkillProgramCatalog.PresentationSchemaVersion}}},"skills":{
+              "fixture:source":{"name":"Source","description":"Adjust the current damage."}
+            }}
+            """);
+        static void Reject(string effects, string reason)
+        {
+            try { Load(effects); }
+            catch (InvalidOperationException error) when (error.Message.Contains(reason, StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException($"Expected {reason} for {effects}.");
+        }
+        var scaled = Load($"{increase},{replace}").Programs["fixture:source"];
+        var fixedDelta = Load("""{"op":"adjustCurrentDamage","target":"owner","amount":1},""" + replace);
+        Require(scaled.GameplayHash != fixedDelta.Programs["fixture:source"].GameplayHash,
+            "The pending amount must fingerprint differently from a constant increment.");
+        Reject("""{"op":"adjustCurrentDamage","target":"owner","amountExpr":["lostHp","owner"]}""", "only the pending windowAmount");
+        Reject("""{"op":"adjustCurrentDamage","target":"owner","amount":1,"amountExpr":["windowAmount"]}""", "mutually exclusive");
+        Reject(replace, "after an unconditional adjustment");
+        Reject($"{increase},{replace}," + """{"op":"draw","target":"owner","amount":1}""", "must terminate");
+        Reject($"{increase},{replace.Replace("fixture:locked", "fixture:source")}", "distinct skill");
+    }
+
     private const string Adjust = "fixture:exact-damage-adjust", Watch = "fixture:exact-damage-draw-watch";
     private const string Binding = "adjust-attempt", Award = "skill-program.fixture:exact-damage-adjust.Draw";
     private const string Driver = "fixture:exact-damage-source-less", ReceiveDamage = "receive-damage";
