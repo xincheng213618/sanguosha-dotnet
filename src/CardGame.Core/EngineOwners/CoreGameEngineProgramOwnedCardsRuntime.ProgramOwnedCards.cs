@@ -38,6 +38,7 @@ internal sealed partial class CoreGameEngineProgramOwnedCardsRuntime
             SkillProgramNumberExpression.OwnerLostHp => GetProgramOwnerLostHp(active),
             SkillProgramNumberExpression.AllOwnedZoneCards => candidates.Length,
             SkillProgramNumberExpression.HandHalfFloor => _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[cardOwnerSeat]).Count / 2,
+            SkillProgramNumberExpression.HandHalfCeiling => (_corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[cardOwnerSeat]).Count + 1) / 2,
             SkillProgramNumberExpression.HandCountMinusFour => Math.Max(0, _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[cardOwnerSeat]).Count - 4),
             SkillProgramNumberExpression.LivingPlayersMinHp => _coreRuleQueriesOperations.GetLivingPlayersMinHp(),
             SkillProgramNumberExpression.LivingFactionCount => _coreRuleQueriesOperations.GetLivingFactionCount(),
@@ -46,7 +47,7 @@ internal sealed partial class CoreGameEngineProgramOwnedCardsRuntime
             _ => throw new InvalidOperationException("Unsupported owned-card selection amount.")};
         _corePindianHandReturnsOperations.FreezePindianHalfReturn(active, requested);
         active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-        var exact = GetOwnedSelectionEffect(active).RequireExactCount == true;
+        var exact = expression == SkillProgramNumberExpression.HandHalfCeiling || GetOwnedSelectionEffect(active).RequireExactCount == true;
         if (exact && requested > candidates.Length)
         {
             _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(active, "没有足额的合法区域牌，未支付缩水费用。");

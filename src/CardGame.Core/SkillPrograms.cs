@@ -288,6 +288,7 @@ public enum SkillProgramEffectOp
 {
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
+    IssueJiuxianDuel = 923420,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,
@@ -2025,7 +2026,8 @@ public enum SkillProgramNumberExpression
     AfterDamageAmount = 56100,
     BoundaryWangYiMijiCount = 57400,
     TargetLostHp = 77200,
-    OwnRoundProhibitedSuitCount = 77201
+    OwnRoundProhibitedSuitCount = 77201,
+    HandHalfCeiling = 923420
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination
@@ -6553,9 +6555,15 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
              effects.Count != 1 || !optional || damageOccurrence != SkillProgramDamageOccurrence.PerDamage))
             Fail(path, "damage-target obtain requires one optional per-damage actual after-damage source operation");
         if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount) &&
-            (window != SkillProgramTriggerWindow.PlayEnding || subject != SkillProgramTriggerSubject.Owner ||
-             turnOwnerScope is not (SkillProgramTurnOwnerScope.Own or SkillProgramTurnOwnerScope.OtherLiving or SkillProgramTurnOwnerScope.AnyLiving)))
-            Fail(path, "actual turn type-count draw requires a Play-ending owner window");
+            (subject != SkillProgramTriggerSubject.Owner ||
+             (window switch
+             {
+                 SkillProgramTriggerWindow.PlayEnding => turnOwnerScope is not (SkillProgramTurnOwnerScope.Own or
+                     SkillProgramTurnOwnerScope.OtherLiving or SkillProgramTurnOwnerScope.AnyLiving),
+                 SkillProgramTriggerWindow.TurnEnding => turnOwnerScope != SkillProgramTurnOwnerScope.Own,
+                 _ => true
+             })))
+            Fail(path, "actual turn type-count draw requires a Play-ending owner window or the owner's Ending");
         SourceCurseComposition.ValidateTrigger(path, effects, window, subject, turnOwnerScope, optional, ownerRelation, includeResponseUses);
         GameActivationAwakeningComposition.ValidateTrigger(path, effects, window, subject, optional, usageScope, usageLimit, turnOwnerScope);
         PublicPilePreparationComposition.ValidateTrigger(path, effects, window, subject, turnOwnerScope, optional, damageCardKinds, damageOccurrence);

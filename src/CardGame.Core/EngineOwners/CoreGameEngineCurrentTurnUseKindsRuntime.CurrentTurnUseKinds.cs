@@ -118,11 +118,43 @@ internal sealed partial class CoreGameEngineCurrentTurnUseKindsRuntime
 
     internal int CurrentTurnCategoryDrawCount(ProgramSkillFrame frame, int targetSeat)
     {
-        var context = frame.WindowContext;
-        var window = _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().SingleOrDefault(w => w.Id == context?.ParentFrameId);
-        var ownerFacts = window?.ParticipantFacts?.GetValueOrDefault(frame.OwnerSeat) ?? window?.Facts;
-        if (targetSeat != frame.OwnerSeat || context?.Window != SkillProgramTriggerWindow.PlayEnding || window is null || window.Window != SkillProgramTriggerWindow.PlayEnding || window.OwnerSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat || context.SourceSeat != window.OwnerSeat || context.TargetSeat != window.OwnerSeat || window.CandidateIndex < 0 || window.CandidateIndex >= window.Candidates.Count || window.Candidates[window.CandidateIndex] is not { } candidate || candidate.OwnerSeat != frame.OwnerSeat || candidate.SkillId != frame.SkillId || candidate.SkillInstanceId != frame.SkillInstanceId || candidate.BindingId != frame.TriggerId || candidate.GameplayHash != frame.GameplayHash || context.OwnerSeat != frame.OwnerSeat || candidate.OccurrenceIndex != context.OccurrenceIndex || context.Facts?.CurrentTurnUsedCardCategoryCount is not { } count || ownerFacts?.CurrentTurnUsedCardCategoryCount != count || count is < 0 or > 3)
-            throw new InvalidOperationException("Type-count draw requires its exact Play-ending candidate and frozen owner count.");
+        if (targetSeat != frame.OwnerSeat || frame.WindowContext is not { Facts.CurrentTurnUsedCardCategoryCount: { } count } context ||
+            context.OwnerSeat != frame.OwnerSeat || count is < 0 or > 3 ||
+            (context.Window switch
+            {
+                SkillProgramTriggerWindow.PlayEnding => !MatchesPlayEndingCategoryDraw(frame, context, count),
+                SkillProgramTriggerWindow.TurnEnding => !MatchesTurnEndingCategoryDraw(frame, context, count),
+                _ => true
+            }))
+            throw new InvalidOperationException("Type-count draw requires its exact phase candidate and frozen owner count.");
         return count;
+    }
+
+    private bool MatchesPlayEndingCategoryDraw(ProgramSkillFrame frame, ProgramSkillWindowContext context, int count)
+    {
+        var window = _resolutionStackOperations._resolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>()
+            .SingleOrDefault(candidate => candidate.Id == context.ParentFrameId);
+        var ownerFacts = window?.ParticipantFacts?.GetValueOrDefault(frame.OwnerSeat) ?? window?.Facts;
+        return window is { Window: SkillProgramTriggerWindow.PlayEnding } &&
+            window.OwnerSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat &&
+            context.SourceSeat == window.OwnerSeat && context.TargetSeat == window.OwnerSeat &&
+            window.CandidateIndex >= 0 && window.CandidateIndex < window.Candidates.Count &&
+            window.Candidates[window.CandidateIndex] is { } candidate &&
+            CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(frame, candidate) &&
+            ownerFacts?.CurrentTurnUsedCardCategoryCount == count;
+    }
+
+    private bool MatchesTurnEndingCategoryDraw(ProgramSkillFrame frame, ProgramSkillWindowContext context, int count)
+    {
+        var index = _resolutionStackOperations._resolutionStack.FindIndex(item => item.Id == frame.Id);
+        return index > 0 && _resolutionStackOperations._resolutionStack[index - 1] is TurnEndingBoundaryFrame ending &&
+            ending.Id == context.ParentFrameId && ending.OwnerSeat == frame.OwnerSeat &&
+            ending.OwnerSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat &&
+            ending.TurnNumber == _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber &&
+            context.SourceSeat == ending.OwnerSeat && context.TargetSeat == ending.OwnerSeat &&
+            ending.ItemIndex >= 0 && ending.ItemIndex < ending.Items.Count &&
+            ending.Items[ending.ItemIndex] is { Kind: TurnEndingBoundaryItemKind.Program, Candidate: { } candidate } item &&
+            CoreGameEngineDamageTargetMountObserverRuntime.MountObserverCandidateMatches(frame, candidate) &&
+            (item.Facts ?? ending.Facts).CurrentTurnUsedCardCategoryCount == count;
     }
 }

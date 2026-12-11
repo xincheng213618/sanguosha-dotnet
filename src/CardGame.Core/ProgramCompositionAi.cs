@@ -760,6 +760,7 @@ internal sealed partial class ProgramAiEstimateContext
             {
                 SkillProgramNumberExpression.OwnerLostHp => Math.Max(0, _player.MaxHp - _player.Hp),
                 SkillProgramNumberExpression.HandHalfFloor => (int)(_estimatedHandCount / 2d),
+                SkillProgramNumberExpression.HandHalfCeiling => (int)Math.Ceiling(_estimatedHandCount / 2d),
                 SkillProgramNumberExpression.LivingFactionCount => _publicContext.LivingFactionCount,
                 SkillProgramNumberExpression.LivingPlayersMinHp =>
                     _publicContext.LivingPlayersMinHp ?? _player.Hp,

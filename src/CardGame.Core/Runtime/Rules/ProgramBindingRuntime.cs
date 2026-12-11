@@ -61,7 +61,7 @@ internal sealed class ProgramBindingRuntime(IProgramRuntimeFrames frames, IProgr
         native.RecordPublicPileColorOffer(candidate, context);
         var skill = facts.Skill(candidate.SkillId);
         var triggerFacts = context.Facts;
-        var typeDrawCount = context.Window == SkillProgramTriggerWindow.PlayEnding &&
+        var typeDrawCount = context.Window is SkillProgramTriggerWindow.PlayEnding or SkillProgramTriggerWindow.TurnEnding &&
             facts.Trigger(candidate).Effects is [{ Op: SkillProgramEffectOp.Draw,
                 NumberExpression: SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount }]
             ? triggerFacts?.CurrentTurnUsedCardCategoryCount : null;
@@ -69,7 +69,7 @@ internal sealed class ProgramBindingRuntime(IProgramRuntimeFrames frames, IProgr
             facts.Trigger(candidate).Effects.Any(effect => effect.Op == SkillProgramEffectOp.PrepareMobileGuoHuaiJingce)
             ? facts.ActualPlayPhaseUseCount(candidate.OwnerSeat) : (int?)null;
         var prompt = typeDrawCount is { } count
-            ? $"出牌阶段结束：你本回合使用过的牌有 {count} 种类型。是否发动【{skill.Name}】摸 {count} 张牌？"
+            ? $"{(context.Window == SkillProgramTriggerWindow.TurnEnding ? "结束阶段" : "出牌阶段结束")}：你本回合使用过的牌有 {count} 种类型。是否发动【{skill.Name}】摸 {count} 张牌？"
             : actualPlayUses is { } phaseUses && triggerFacts is not null
             ? $"出牌阶段结束：本出牌阶段已使用 {phaseUses} 张牌，当前体力为 {triggerFacts.CurrentHp}。是否发动【{skill.Name}】？"
             : context.Window == SkillProgramTriggerWindow.PlayEnding &&

@@ -412,13 +412,15 @@ internal static class ProgramCompositionValidator
                             owned.Name == effects[3].ResultBind;
                         var optionalRecast = effect.Op == SkillProgramEffectOp.RecastBoundCards &&
                             RecastBoundCardsDescriptor.IsOptionalUnlimited(effect);
-                        if (optionalRecast && (producer is not
+                        var halfHandRecast = optionalRecast && producer is
+                            { Op: SkillProgramEffectOp.SelectOwnedCards, NumberExpression: SkillProgramNumberExpression.HandHalfCeiling };
+                        if (optionalRecast && (!halfHandRecast && producer is not
                                 { Op: SkillProgramEffectOp.SelectOwnedCards, MinimumCards: 0, MaximumCards: int.MaxValue } ||
                             index == 0 || !ReferenceEquals(producer, effects[index - 1]) ||
                             !SameCondition(producer.Condition, effect.Condition)))
-                            Fail("an optional unlimited recast requires the immediately preceding zero-to-unlimited selection with the same condition");
+                            Fail("an unlimited recast requires the immediately preceding zero-to-unlimited or rounded-up half-hand selection with the same condition");
                         if (producer is null || producer.Target != owned.Owner || producer.TargetReference is not null ||
-                            !exactPindianHalfReturn && (producer.NumberExpression is not null ||
+                            !exactPindianHalfReturn && (producer.NumberExpression is not null && !halfHandRecast ||
                                 !optionalRecast && producer.Condition.Kind != SkillProgramConditionKind.Always) ||
                             source.CardOwner != owned.Owner || owned.MaximumCount is { } cap && source.MaximumCount > cap ||
                             owned.MinimumCount > 0 && (producer.MaximumCards > 0 ? producer.MinimumCards : producer.Amount) < owned.MinimumCount ||

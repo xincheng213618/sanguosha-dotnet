@@ -28,6 +28,8 @@
 
 可选重铸用 `selectOwnedCards` 声明 `minimumCards: 0`、`maximumCards: null`，并选择拥有者手牌或装备区。下一步用 `recastBoundCards` 声明 `maximumCards: null`，沿用选牌绑定和同一条件。选零张直接结束，非空集合按一次原生重铸结算。
 
+固定重铸一半手牌（向上取整）用 `selectOwnedCards` 的 `numberExpression: "handHalfCeiling"`，选牌只限拥有者手牌。数量在原选牌提示签发时确定。后续无张数上限的 `recastBoundCards` 沿用该绑定，原生重铸的移动、摸牌及子窗口完成后才继续下一步。
+
 `exchangeSelectedTargetEquipment` 可声明 `targetKind: "livingPairDistinct"`，对已选的两名不同存活角色结算交换。原交换帧负责真实装备移动及其子结算，后续步骤再读取现场装备数或体力。交换后的表达式分支可用 `selectOwnedCards` 选择本人的可弃牌，紧接一个等待子窗的 `moveBoundCards` 弃置步骤；两步须使用同一个表达式条件和对应绑定。
 
 ## 公开与私有牌堆

@@ -474,6 +474,14 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(duanQiaoXiao.GeneralId),
                 "Duan Qiao Xiao's roster entry exposes both original skills.");
 
+            model.GeneralGallerySearchText = "陈泰";
+            var chenTai = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:chen-tai");
+            Program.Assert(chenTai.IsPlayable && chenTai.SeriesId == "sp" && chenTai.HealthImages.Count == 4 &&
+                content.Generals[chenTai.GeneralId].SkillIds.SequenceEqual(["card:jiuxian", "card:shenyong"]) &&
+                chenTai.Skills.Select(skill => skill.Name).SequenceEqual(["救陷", "沉勇"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(chenTai.GeneralId),
+                "Chen Tai's SP roster entry exposes both 2023 skills and is selectable in classic identity.");
+
             timer.Restart();
             model.GeneralGallerySearchText = firstEntry.Name;
             Program.Render(panel, 1440, 900, null);

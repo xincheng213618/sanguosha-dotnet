@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-tai",
+  "skills": [
+    {
+      "registrationOrder": 924182,
+      "programBundle": "card-chen-tai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jiuxian",
+        "name": "救陷",
+        "description": "出牌阶段限一次，你可以重铸手牌的一半（向上取整），再以虚拟【决斗】指定一名其他角色。若你因此对其造成伤害，可以选择其攻击范围内的另一名角色，令其回复1点体力。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924183,
+      "programBundle": "card-chen-tai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shenyong",
+        "name": "沉勇",
+        "description": "结束阶段，你可以按本回合使用过的牌的类别数摸牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924184,
+      "pools": { "current": 924184 },
+      "definition": {
+        "id": "card:chen-tai",
+        "name": "陈泰",
+        "portraitKey": "card-chen-tai",
+        "skillId": "card:jiuxian",
+        "additionalSkillIds": ["card:shenyong"],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:chen-tai",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

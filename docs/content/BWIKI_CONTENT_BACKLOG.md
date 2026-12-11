@@ -88,11 +88,13 @@
 | 移动版（13） | 邴原、苏越、星马岱、界郭皇后、崔琰毛玠、星王朗、彻里吉、司马伷、孟达、SP 孙策、骥张辽、骥乐进、骥李典 |
 | OL（12） | 皇甫嵩、界钟会、王皑、族荀灌、曹金玉、裴秀、刘晔、族陆郁生、谋张让、张曼成、闪朱儁、闪刘宏 |
 
-已完整入池的名单条目包括一将成名陈式、段巧笑、移动界郭皇后和 OL 界钟会。其余条目仍须核对对应渠道的技能。例如项目已有 OL 司马伷和 OL 孟达，移动版各有独立技能。
+已完整入池的名单条目包括一将成名陈式、陈泰、段巧笑、移动界郭皇后和 OL 界钟会。其余条目仍须核对对应渠道的技能。例如项目已有 OL 司马伷和 OL 孟达，移动版各有独立技能。
 
 Card 八人经典身份将池已有司马孚及【蹒襄】。移动版条目还有【臣节】。上表的一将成名司马孚仍按【备预】【督持】跟踪。 [Card 规则说明](sources/card-sima-fu-panxiang.md) · [移动版司马孚](https://wiki.biligame.com/msgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A) · [一将成名司马孚](https://wiki.biligame.com/sgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A)
 
 Card 八人经典身份将池已收录蜀势力、3 体力的陈式，采用百科记载的【擎北】机制。 [Card 规则说明](sources/card-chen-shi-qingbei.md) · [陈式百科条目](https://wiki.biligame.com/sgs/%E9%99%88%E5%BC%8F)
+
+Card 八人经典身份将池已收录一将成名 2023 版陈泰，魏势力、4 体力。【救陷】重铸向上取整的一半手牌后使用虚拟【决斗】，【沉勇】按本回合实际用过的牌类别数摸牌。 [Card 规则说明](sources/card-chen-tai.md) · [BWIKI 陈泰](https://wiki.biligame.com/sgs/%E9%99%88%E6%B3%B0)
 
 Card 八人经典身份将池已收录段巧笑的原版【彩妆】【华衣】。【彩妆】以实际弃牌张数为目标，逐张摸牌至手牌达到对应花色种数。 [Card 规则说明](sources/card-duan-qiao-xiao-huayi.md) · [段巧笑百科条目](https://wiki.biligame.com/sgs/%E6%AE%B5%E5%B7%A7%E7%AC%91)
 

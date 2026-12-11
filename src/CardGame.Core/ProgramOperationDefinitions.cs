@@ -621,7 +621,10 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                 : Array.Empty<ProgramResourceOperation>())),
             .. ParticipantResources(effect.TargetReference),
             .. effect.NumberExpression == SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount
-                ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.PlayEnding) }
+                ? new ProgramResourceOperation[]
+                {
+                    new RequireTriggerWindows([SkillProgramTriggerWindow.PlayEnding, SkillProgramTriggerWindow.TurnEnding])
+                }
                 : Array.Empty<ProgramResourceOperation>(),
             .. effect.NumberExpression == SkillProgramNumberExpression.ActualTurnDeathBenefits
                 ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.AfterTurnEnded) }

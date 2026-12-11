@@ -1,0 +1,56 @@
+{
+  "skills": [
+    {
+      "id": "card:jiuxian",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "jiuxian",
+          "minCards": 0, "maxCards": 0,
+          "minTargets": 0, "maxTargets": 0,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "numberExpression": "handHalfCeiling", "zones": ["hand"], "resultBind": "recast" },
+            { "op": "recastBoundCards", "target": "owner", "sourceBind": "recast", "maximumCards": null },
+            { "op": "issueJiuxianDuel", "target": "owner", "sourceBind": "recast" }
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "jiuxian-damage",
+          "window": "afterDamageApplied",
+          "subject": "damageSource",
+          "damageOccurrence": "perDamage",
+          "optional": true,
+          "isSkillInvocation": false,
+          "condition": { "kind": "expression", "expr": [">", ["count", "living",
+            ["and", ["not", ["same", "eventTarget", "it"]], ["ruleWounded", "it"], ["withinAttackRange", "eventTarget", "it"]]], 0] },
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "anyLiving", "skipIfNoTarget": true,
+              "targetSetExpr": ["filter", "living", ["and", ["not", ["same", "eventTarget", "it"]], ["ruleWounded", "it"], ["withinAttackRange", "eventTarget", "it"]]] },
+            { "op": "recover", "target": "selectedTarget", "amount": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:shenyong",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "shenyong-ending",
+          "window": "turnEnding",
+          "subject": "owner",
+          "optional": true,
+          "turnOwnerScope": "own",
+          "effects": [
+            { "op": "draw", "target": "owner", "numberExpression": "currentTurnUsedCardCategoryCount" }
+          ]
+        }
+      ]
+    }
+  ]
+}

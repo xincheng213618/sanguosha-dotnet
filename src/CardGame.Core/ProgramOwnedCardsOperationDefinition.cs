@@ -33,10 +33,11 @@ internal sealed class SelectOwnedCardsProgramOperationDescriptor : ProgramOperat
             ? r.RequiredEnum<SkillProgramNumberExpression>("numberExpression") : (SkillProgramNumberExpression?)null;
         if (expression is not null && (r.Has("amount") || expression is not
                 (SkillProgramNumberExpression.CategoryTargetTurnUsage or SkillProgramNumberExpression.OwnerLostHp or SkillProgramNumberExpression.AllOwnedZoneCards or
-                 SkillProgramNumberExpression.HandHalfFloor or SkillProgramNumberExpression.HandCountMinusFour or SkillProgramNumberExpression.SelectedPairHandDifference or
+                 SkillProgramNumberExpression.HandHalfFloor or SkillProgramNumberExpression.HandHalfCeiling or
+                 SkillProgramNumberExpression.HandCountMinusFour or SkillProgramNumberExpression.SelectedPairHandDifference or
                  SkillProgramNumberExpression.LivingPlayersMinHp or SkillProgramNumberExpression.LivingPlayerCount or SkillProgramNumberExpression.LivingFactionCount)))
             throw new InvalidOperationException(
-                $"Invalid skill program at {r.Path}: selection accepts a constant, ownerLostHp, allOwnedZoneCards, handHalfFloor, livingPlayersMinHp or selectedPairHandDifference.");
+                $"Invalid skill program at {r.Path}: unsupported owned-card selection count.");
         var zones = r.RequiredEnumArray<CardZoneKind>("zones");
         if (zones.Count == 0 || zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment or CardZoneKind.PrivateReserve)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.zones: requires owned hand, equipment or judgment zones.");
@@ -46,6 +47,11 @@ internal sealed class SelectOwnedCardsProgramOperationDescriptor : ProgramOperat
                 $"Invalid skill program at {r.Path}: handHalfFloor counts the owner hand and requires the hand zone only.");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         var targetRef = r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null;
+        if (expression == SkillProgramNumberExpression.HandHalfCeiling &&
+            (variable || target != SkillProgramEffectTarget.Owner || targetRef is not null ||
+             !zones.SequenceEqual([CardZoneKind.Hand]) || r.Has("allowDecline")))
+            throw new InvalidOperationException(
+                $"Invalid skill program at {r.Path}: handHalfCeiling requires exactly half the owner's hand (rounded up), without partial selection.");
         if (targetRef is not null && (target != SkillProgramEffectTarget.Owner ||
             targetRef.Kind is not (ProgramParticipantRef.EventSource or ProgramParticipantRef.EventTarget)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.targetRef: owned-card selection requires an event participant and owner placeholder.");
