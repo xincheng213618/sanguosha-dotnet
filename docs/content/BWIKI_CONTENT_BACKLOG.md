@@ -56,6 +56,7 @@
 - 界关平（一将成名）。蜀势力、4 体力，【竭忠】在出牌阶段开始时补手牌至体力上限。【龙吟】弃牌与原【杀】点数相同时可以恢复已用掉的【竭忠】次数。 [Card 规则说明](sources/card-anniversary-jie-guan-ping.md) · [BWIKI 界关平](https://wiki.biligame.com/sgs/%E7%95%8C%E5%85%B3%E5%B9%B3)
 - 界于禁（一将成名）。魏势力、4 体力，【镇军】可在准备或结束阶段发动。若实弃牌均为非装备牌，于禁弃一张牌或令原目标立即摸等量牌。 [Card 规则说明](sources/card-anniversary-jie-yu-jin.md) · [BWIKI 镇军](https://wiki.biligame.com/sgs/%E9%95%87%E5%86%9B)
 - 界钟繇（一将成名）。魏势力、3 体力。复用移动版【活墨】的每回合各基本牌名限一次，以及经典【佐定】的本出牌阶段全场无人受伤条件。 [BWIKI 钟繇界限突破](https://wiki.biligame.com/sgs/%E9%92%9F%E7%B9%87#%E7%95%8C%E9%99%90%E7%AA%81%E7%A0%B4%E7%89%88%E6%9C%AC) · [活墨](https://wiki.biligame.com/sgs/%E6%B4%BB%E5%A2%A8) · [佐定](https://wiki.biligame.com/sgs/%E4%BD%90%E5%AE%9A)
+- 界沮授（一将成名）。群势力、3 体力。【渐营】跨回合比较前后两张实际使用的牌。【矢北】只在本回合首次和第二次受到伤害后结算。 [Card 规则说明](sources/card-anniversary-jie-ju-shou.md) · [BWIKI 沮授](https://wiki.biligame.com/sgs/%E6%B2%AE%E6%8E%88)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)

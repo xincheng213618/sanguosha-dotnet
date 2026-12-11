@@ -240,6 +240,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:yu-jin-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-yu-jin", "boundary-fame");
         groups.Add("card:anniversary-jie-zhong-yao", "boundary-fame");
+        groups.Add("card:anniversary-jie-ju-shou", "boundary-fame");
         groups.Add("boundary:gongsun-zan-mobile", "boundary");
         groups.Add("boundary:ju-shou-mobile", "boundary-fame");
         groups.Add("boundary:hua-xiong-mobile", "boundary");

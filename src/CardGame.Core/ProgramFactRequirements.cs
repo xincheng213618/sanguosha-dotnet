@@ -25,7 +25,8 @@ public enum ProgramTrackedFact
     ActualPlayPhase = 262144,
     OwnedCardAcquisition = 524288,
     ActualTurnOwnerSlashDamage = 1048576,
-    ActualCardUseSuit = 2097152
+    ActualCardUseSuit = 2097152,
+    ActualCardUseRank = 4194304
 }
 
 // Definition-only demand for shared native facts. Keep trigger and activation
@@ -44,7 +45,7 @@ internal readonly record struct ProgramFactRequirements(
         if ((facts & ProgramTrackedFact.HandGainOccurrence) != 0) facts |= ProgramTrackedFact.NativeDrawInvocation;
         if ((facts & ProgramTrackedFact.PublicCardRevealHistory) != 0) facts |= ProgramTrackedFact.ActualDiscardRecoveryPhase;
         if ((facts & ProgramTrackedFact.OwnedCardAcquisition) != 0) facts |= ProgramTrackedFact.NativeGive;
-        if ((facts & ProgramTrackedFact.ActualCardUseSuit) != 0)
+        if ((facts & (ProgramTrackedFact.ActualCardUseSuit | ProgramTrackedFact.ActualCardUseRank)) != 0)
             facts |= ProgramTrackedFact.ActualCardUseHistory | ProgramTrackedFact.NativeActionAppearance;
         return facts;
     }
@@ -60,7 +61,7 @@ internal readonly record struct ProgramFactRequirements(
           ProgramTrackedFact.NativeProgramDiscardSource | ProgramTrackedFact.NativeSettledActionDiscard |
           ProgramTrackedFact.NativeLegacyActualUseCompletion | ProgramTrackedFact.ActualPlayPhase |
           ProgramTrackedFact.OwnedCardAcquisition | ProgramTrackedFact.ActualTurnOwnerSlashDamage |
-          ProgramTrackedFact.ActualCardUseSuit)) == ProgramTrackedFact.None;
+          ProgramTrackedFact.ActualCardUseSuit | ProgramTrackedFact.ActualCardUseRank)) == ProgramTrackedFact.None;
 }
 
 // Boundary consumers declare their own immutable lifetime data. Capture demand

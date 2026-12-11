@@ -24,6 +24,11 @@ internal sealed class ActualCardUseHistoryCaptureRuntime(IProgramContentQueries 
         if (content.RequiresFact(ProgramTrackedFact.ActualCardUseSuit))
             snapshot = snapshot with { DeclaredSuit = use.Action is { } action
                 ? action.EffectiveSuit ?? Suit.None : use.NativeRepresentation?.Suit ?? Suit.None };
+        if (content.RequiresFact(ProgramTrackedFact.ActualCardUseRank))
+        {
+            var rank = use.Action is null ? use.NativeRepresentation?.Rank : use.Action.EffectiveRank;
+            if (rank is > 0) snapshot = snapshot with { DeclaredRank = rank };
+        }
         events.AdvanceFact(new NativeCardUseHistoryRecordedEvent(snapshot));
     }
 

@@ -12,6 +12,7 @@
 
 | 规则 | 生产入口 | 当前消费者 |
 | --- | --- | --- |
+| 上一次实际用牌 | [实际用牌历史](../../../src/CardGame.Core/Session/ProgramEventHistoryIndex.CardUseFacts.cs)、[声明顺序与牌面](contracts/USE_RESOLUTION.md#actual-use-and-phase-history) | [郤正](../sources/card-xi-zheng.md) 比较共同目标，[一将成名界沮授](../sources/card-anniversary-jie-ju-shou.md) 比较花色和点数。 |
 | 实体与移动 | [AtomicCardMovementRuntime](../../../src/CardGame.Core/Runtime/Rules/AtomicCardMovementRuntime.cs)、[实际弃牌阶段查询](../../../src/CardGame.Core/Runtime/Rules/ActualDiscardRecoveryPhaseRuntime.cs) | [移动界固政](../../../src/Characters/zhang-zhao-zhang-hong/boundary-mobile/Runtime/CharacterZhangZhaoZhangHongBoundaryMobileRuntime.BoundaryZhangZhaoMobile.cs) 从原阶段取弃牌，并在归还子流程后确认余牌仍可领取。 |
 | 持续牌区 | [精确选牌后移动](../../../src/CardGame.Core/ProgramCardActionOperationDefinitions.cs)、[随机绑定区内实体](../../../src/CardGame.Core/Runtime/Rules/BindRandomOwnedZoneCards.cs) | 界钟会【权计】由实际回合角色选牌置入「权」。【排异】在原发动帧抽取样本，由实际移动提交费用。 [Card 界钟会](../sources/card-jie-zhong-hui.md) |
 | 移动后的追加结算 | [移动窗口](../../../src/CardGame.Core/Runtime/Rules/CardsMovedWindowRuntime.cs)、[移动契约](contracts/MATERIALS_AND_MOVEMENT.md#acquisition-give-and-exact-movement-requests) | [界马忠](../sources/card-jie-ma-zhong.md) 记录赠牌首次实体离手，随原移动窗口结算摸牌。 |

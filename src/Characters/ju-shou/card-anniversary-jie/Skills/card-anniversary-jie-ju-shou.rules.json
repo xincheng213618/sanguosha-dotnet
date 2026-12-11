@@ -1,0 +1,55 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-jianying",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "draw-on-matching-card",
+          "window": "cardUseCommitted",
+          "ownerRelation": "actor",
+          "includeResponseUses": true,
+          "optional": true,
+          "condition": { "kind": "cardActionMatchesPreviousActualUse" },
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-shibei",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "first-injury",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamage",
+          "optional": false,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "damageInstancesTakenThisTurn" },
+            "operator": "equal",
+            "right": { "kind": "integerConstant", "value": 1 }
+          },
+          "effects": [{ "op": "recover", "target": "owner", "amount": 1 }]
+        },
+        {
+          "id": "second-injury",
+          "window": "afterDamageApplied",
+          "subject": "owner",
+          "damageOccurrence": "perDamage",
+          "optional": false,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "damageInstancesTakenThisTurn" },
+            "operator": "equal",
+            "right": { "kind": "integerConstant", "value": 2 }
+          },
+          "effects": [{ "op": "loseHp", "target": "owner", "amount": 1 }]
+        }
+      ]
+    }
+  ]
+}

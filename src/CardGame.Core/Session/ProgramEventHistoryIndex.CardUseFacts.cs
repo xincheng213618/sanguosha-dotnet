@@ -97,6 +97,38 @@ internal sealed partial class ProgramEventHistoryIndex
         if (cutoff < declaration.Cursor || cutoff > Cursor)
             return null;
 
+        var previous = FindPreviousActualUse(declaration.Cursor, declarerSeat);
+        // Use membership comes from declarations and genuine self-supplied responses.
+        // The target set is the previous use's latest accepted or confirmed target set.
+        if (previous?.ActionId is { } actionId && _factAcceptedActions.TryGetValue(actionId, out var accepted) &&
+            FactAt(accepted, cutoff)?.PrimaryTargets is { } primary)
+            return primary;
+        return previous?.NativeUseId is { } previousId && _factNativeUses.TryGetValue(previousId, out var stream)
+            ? FactAt(stream.Versions, cutoff)?.PrimaryTargets : null;
+    }
+
+    public bool MatchesPreviousActualUse(long actionId, int declarerSeat)
+    {
+        SynchronizeNativeHistory();
+        if (!_factActions.TryGetValue(actionId, out var stream) ||
+            !_factActualUses.TryGetValue((stream.Turn, stream.Owner), out var uses))
+            return false;
+        var nativeId = stream.Versions[^1].Fact.NativeUseId;
+        var declaration = uses.Find(item => item.Fact.ActionId == actionId ||
+            nativeId is not null && item.Fact.NativeUseId == nativeId);
+        if (declaration.Fact?.DeclarerSeat != declarerSeat ||
+            declaration.Cursor <= _actualTurnStartCursors.GetValueOrDefault((stream.Turn, stream.Owner)))
+            return false;
+
+        // A use with no suit or rank still occupies its place in declaration order.
+        var previous = FindPreviousActualUse(declaration.Cursor, declarerSeat);
+        return previous is not null &&
+            (declaration.Fact.DeclaredSuit is { } suit && suit != Suit.None && previous.DeclaredSuit == suit ||
+             declaration.Fact.DeclaredRank is > 0 and var rank && previous.DeclaredRank == rank);
+    }
+
+    private CardUseHistoryFact? FindPreviousActualUse(long declarationCursor, int declarerSeat)
+    {
         CardUseHistoryFact? previous = null;
         long previousCursor = 0;
         foreach (var (turn, uses) in _factActualUses)
@@ -105,20 +137,14 @@ internal sealed partial class ProgramEventHistoryIndex
             for (var index = uses.Count - 1; index >= 0 && uses[index].Cursor > minimumCursor; index--)
             {
                 var (cursor, fact) = uses[index];
-                if (cursor >= declaration.Cursor || fact.DeclarerSeat != declarerSeat)
+                if (cursor >= declarationCursor || fact.DeclarerSeat != declarerSeat)
                     continue;
                 (previousCursor, previous) = (cursor, fact);
                 break;
             }
         }
 
-        // Use membership comes from declarations and genuine self-supplied responses.
-        // The target set is the previous use's latest accepted or confirmed target set.
-        if (previous?.ActionId is { } actionId && _factAcceptedActions.TryGetValue(actionId, out var accepted) &&
-            FactAt(accepted, cutoff)?.PrimaryTargets is { } primary)
-            return primary;
-        return previous?.NativeUseId is { } previousId && _factNativeUses.TryGetValue(previousId, out var stream)
-            ? FactAt(stream.Versions, cutoff)?.PrimaryTargets : null;
+        return previous;
     }
 
     private CardKind? ActualUseEffectiveKind(CardUseHistoryFact fact, long cursor) =>
@@ -248,6 +274,8 @@ internal sealed partial class ProgramEventHistoryIndex
             EffectiveKind = effectiveKind,
             DeclaredSuit = nativeFact?.Snapshot.DeclaredSuit ?? previous?.DeclaredSuit ??
                 (action is null ? null : action.EffectiveSuit ?? Suit.None),
+            DeclaredRank = nativeFact?.Snapshot.DeclaredRank ?? previous?.DeclaredRank ??
+                (selfResponse && action?.EffectiveRank is > 0 ? action.EffectiveRank : null),
             Phase = confirmation?.Phase ?? previous?.Phase,
             ConfirmedTargets = confirmation?.Targets ?? previous?.ConfirmedTargets,
             PrimaryTargets = confirmation is not null

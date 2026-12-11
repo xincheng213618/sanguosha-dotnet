@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ju-shou",
+  "skills": [
+    {
+      "registrationOrder": 924206,
+      "programBundle": "card-anniversary-jie-ju-shou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jianying",
+        "name": "渐营",
+        "description": "你使用牌时，若它与你上一次使用的牌同点数或同花色，你可以摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924207,
+      "programBundle": "card-anniversary-jie-ju-shou",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-shibei",
+        "name": "矢北",
+        "description": "锁定技，每回合你第一次受到伤害后回复1点体力，第二次受到伤害后失去1点体力。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924208,
+      "pools": { "current": 924208 },
+      "definition": {
+        "id": "card:anniversary-jie-ju-shou",
+        "name": "界沮授·一将成名",
+        "portraitKey": "boundary-ju-shou",
+        "skillId": "card:anniversary-jie-jianying",
+        "additionalSkillIds": ["card:anniversary-jie-shibei"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:ju-shou",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

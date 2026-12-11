@@ -83,6 +83,8 @@ internal sealed class SkillProgramDependencies
                 ? ProgramTrackedFact.ActualCardUseHistory : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("useSuitCount"))
                 ? ProgramTrackedFact.ActualCardUseSuit : ProgramTrackedFact.None) |
+            (triggers.Any(trigger => resolver.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.CardActionMatchesPreviousActualUse))
+                ? ProgramTrackedFact.ActualCardUseSuit | ProgramTrackedFact.ActualCardUseRank : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("publicRevealCards"))
                 ? ProgramTrackedFact.PublicCardRevealHistory : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).Any(expression => expression.Reads("givenCards"))

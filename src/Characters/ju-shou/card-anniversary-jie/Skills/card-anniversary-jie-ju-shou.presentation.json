@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-jianying": {
+      "name": "渐营",
+      "description": "你使用牌时，若它与你上一次使用的牌同点数或同花色，你可以摸一张牌。"
+    },
+    "card:anniversary-jie-shibei": {
+      "name": "矢北",
+      "description": "锁定技，每回合你第一次受到伤害后回复1点体力，第二次受到伤害后失去1点体力。"
+    }
+  }
+}

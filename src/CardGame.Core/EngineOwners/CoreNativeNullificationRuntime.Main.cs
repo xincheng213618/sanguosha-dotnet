@@ -249,7 +249,8 @@ internal sealed partial class CoreNativeNullificationRuntime
         var responseRank = _characterGuanYuWumiaoOperations.CaptureJuewuResponseRank(responder, responseCosts) ??
             _characterLuXunWumiaoOperations.CaptureWuLuXunResponseRank(responder, CardKind.Nullification, responseCosts, selectedConversionSource) ??
             _characterZhangFeiWumiaoOperations.CaptureWuZhangFeiResponseRank(responder, CardKind.Nullification, responseCosts, selectedConversionSource) ??
-            (_characterMiHengLeOperations.IsSiruiSource(selectedConversionSource) ||
+            (_contentRegistryOperations._contentRegistry.ProgramDependencies.RequiresFact(ProgramTrackedFact.ActualCardUseRank) && card.Rank > 0 ||
+                _characterMiHengLeOperations.IsSiruiSource(selectedConversionSource) ||
                 _characterLiFengOlOperations.HasLiFengCapability && responseFrom.Zone == CardZoneKind.PublicPersistentPile ? card.Rank : (int?)null);
         var responseAction = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(
             responseActionId, parentActionId, CardActionType.Response, responder.Seat, responder.Seat, null, responder.Seat,

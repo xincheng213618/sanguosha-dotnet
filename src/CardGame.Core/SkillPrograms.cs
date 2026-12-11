@@ -60,6 +60,7 @@ public enum SkillProgramTriggerConditionKind
     CardActionMatchesPreviousPlayCard = 28,
     DamageTargetIsPublicTeamEnemy = 29,
     DamageFromOwnerTrickUse = 30,
+    CardActionMatchesPreviousActualUse = 31,
     CardActionCardIsBlack = 800,
     DamageSourceGenderIs = 801,
     DamageNatureIs = 804,
@@ -2409,6 +2410,8 @@ public sealed record SkillProgramTriggerFacts(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardUseHistoryPoint? HistoryPoint { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CardActionMatchesPreviousActualUse { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? EventTargetDamageInstancesTakenThisTurn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AppliedDamageAmount { get; init; }
@@ -2694,6 +2697,7 @@ public sealed class SkillProgramTriggerCondition
             facts.CardActionActorIsOwner == true,
         SkillProgramTriggerConditionKind.CardActionPhaseIsPlay => facts.CardActionPhaseIsPlay == true,
         SkillProgramTriggerConditionKind.CardActionMatchesPreviousPlayCard => facts.CardActionMatchesPreviousPlayCard == true,
+        SkillProgramTriggerConditionKind.CardActionMatchesPreviousActualUse => facts.CardActionMatchesPreviousActualUse == true,
         SkillProgramTriggerConditionKind.CardUseCausedDamage => facts.CardUseCausedDamage == true,
         SkillProgramTriggerConditionKind.CardUseConversionSkillIs =>
             facts.CardUseConversionSkillIds?.Contains(ConversionSkillId!, StringComparer.Ordinal) == true,
@@ -6094,6 +6098,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 item.Kind == SkillProgramTriggerConditionKind.CardActionMatchesPreviousPlayCard) &&
             window != SkillProgramTriggerWindow.CardUseCommitted)
             Fail(path + ".condition", "previous play-card comparison requires cardUseCommitted");
+        if (EnumerateTriggerConditions(condition).Any(item =>
+                item.Kind == SkillProgramTriggerConditionKind.CardActionMatchesPreviousActualUse) &&
+            (window != SkillProgramTriggerWindow.CardUseCommitted || ownerRelation != SkillProgramCardActionOwnerRelation.Actor ||
+                node.TryGetProperty("evaluateConditionAtResolution", out var lateComparison) && lateComparison.ValueKind == JsonValueKind.True))
+            Fail(path + ".condition", "previous actual-use comparison requires an actor's frozen cardUseCommitted condition");
         if (EnumerateTriggerConditions(condition).Any(item =>
                 item.Kind == SkillProgramTriggerConditionKind.CardActionActualTurnUseOrdinalIs) &&
             window != SkillProgramTriggerWindow.CardUseCompleted)

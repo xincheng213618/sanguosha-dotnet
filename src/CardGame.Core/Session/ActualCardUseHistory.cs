@@ -43,6 +43,8 @@ public sealed record CardUseHistoryFact(long? NativeUseId, long? ActionId, int A
     public CardKind? EffectiveKind { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Suit? DeclaredSuit { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? DeclaredRank { get; init; }
     public TurnPhase? Phase { get; init; }
     public long? ConfirmationCursor { get; init; }
     private readonly IReadOnlyList<int>? _confirmedTargets;
@@ -67,6 +69,7 @@ internal interface IActualCardUseHistoryQueries : IProgramSelectionQuery
     IReadOnlyList<CardUseHistoryFact> ReadCardUseFacts(CardUseHistoryPoint point, CardUseHistoryView view);
     CardKind? FindLatestActualUseKind(int declarerSeat, Predicate<CardKind> acceptsKind);
     IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat, long? atCursor = null);
+    bool MatchesPreviousActualUse(long actionId, int declarerSeat);
     ActualCardUseHistoryEntry? FindAction(long actionId);
     CardActionContext? FindLatestAction(long actionId);
     ActualCardUseHistoryEntry? FindFinalizedUse(long nativeUseId);
@@ -83,6 +86,8 @@ public sealed record NativeCardUseHistorySnapshot(long NativeUseId, int ActualTu
     public CardKind DeclaredKind { get; init; } = EffectiveKind;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Suit? DeclaredSuit { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? DeclaredRank { get; init; }
 }
 
 public sealed record CardUseConfirmation(IReadOnlyList<int> Targets, TurnPhase Phase, int PlayPhaseInstanceId)

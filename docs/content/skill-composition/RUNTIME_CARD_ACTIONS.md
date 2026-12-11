@@ -58,6 +58,8 @@
 
 ## 观察与收益
 
+`cardActionMatchesPreviousActualUse` 用于 `cardUseCommitted` 的 `actor` 条件。比较本人此次与上一次实际用牌声明时的有效花色或正点数，任一相同即满足。沿用跨回合的[实际用牌顺序](contracts/USE_RESOLUTION.md#actual-use-and-phase-history)，在候选生成时固定结果。已登记响应使用契约的技能可用 `includeResponseUses: true` 将本人响应使用的牌也作为触发时机。只在出牌阶段比较的技能继续使用 `cardActionMatchesPreviousPlayCard`。
+
 `cardUseTargetsFinalized`、`cardResponseAccepted` 等窗口消费规范化动作与对抗主体。冲阵的“对方”来自原生请求上下文，供牌者、伤害来源和回合角色都不能直接替代它。
 
 `restoreLimitedTriggerOnMatchingDiscardRank` 在 `cardUseCommitted` 窗口结束本次技能。`sourceBind` 引用本帧已支付且等完移动子结算的单张本人手牌或装备弃置。比较支付牌的牌面点数与原用牌动作冻结的有效点数。`skillId` 和 `triggerId` 指向有 `Limited` 标签且每局只能发动一次的独立可选触发。两牌同点时，清除持有实例已消耗的本局次数。 [界关平规则](../sources/card-anniversary-jie-guan-ping.md)

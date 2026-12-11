@@ -495,6 +495,16 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(jieZhongYao.GeneralId),
                 "Jie Zhong Yao combines the per-name Huomo with the phase-wide Zuoding.");
 
+            model.GeneralGallerySearchText = "界沮授";
+            var jieJuShou = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-ju-shou");
+            Program.Assert(jieJuShou.IsPlayable && jieJuShou.SeriesId == "boundary-fame" && jieJuShou.HealthImages.Count == 3 &&
+                jieJuShou.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(jieJuShou.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary-ju-shou")?.LocalPath &&
+                content.Generals[jieJuShou.GeneralId].SkillIds.SequenceEqual(["card:anniversary-jie-jianying", "card:anniversary-jie-shibei"]) &&
+                jieJuShou.Skills.Select(skill => skill.Name).SequenceEqual(["渐营", "矢北"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(jieJuShou.GeneralId),
+                "Anniversary Jie Ju Shou has a separate playable edition with the shared portrait.");
+
             model.SelectGeneralGallerySeriesCommand.Execute("all");
             model.GeneralGallerySearchText = "段巧笑";
             var duanQiaoXiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:duan-qiao-xiao");
