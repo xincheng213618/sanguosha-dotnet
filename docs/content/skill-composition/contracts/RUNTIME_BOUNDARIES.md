@@ -169,6 +169,7 @@ Required when changing these mechanisms or their consumers. See the
 - Expression card sets carry only known frozen facts and original physical residency. Derived bindings inherit source locations and entry tokens, including unknown tokens, rather than sampling a new origin; use the shared zone-entry query. Accepted after-turn-ended calls retain only their declared original-frame invocation permission, independently of owner-death draining.
 
 - Coupled target and card-payment constraints share one material-target decision for qualification, prompts and submission. Compile their instruction relationship from rule data, retain selection and paid children on the original frame, and use shared native legality; do not rediscover the relationship through character callbacks, ancestor searches or repeated effect scans.
+- The category and target ledger checks the same declared activation for previews and commitment. Target usage resets at each actual Play phase. Category usage follows the declaration's phase or turn scope. The amount based on activations counts accepted uses in the actual turn, including the current use.
 
 ## Native fact demand
 

@@ -1,0 +1,14 @@
+{
+  "skills": [
+    {
+      "id": "card:peak-doudizhu-shi-miaolue",
+      "revision": 1,
+      "triggers": [
+        { "id": "opening-two", "window": "gameStarting", "subject": "owner", "optional": false,
+          "effects": [{ "op": "resolveMobileShiDongZhaoMiaolue", "target": "owner" }] },
+        { "id": "damage-benefit", "window": "afterDamageApplied", "subject": "owner", "damageOccurrence": "perDamage", "optional": true,
+          "effects": [{ "op": "resolveMobileShiDongZhaoMiaolue", "target": "owner", "discardOnly": true }] }
+      ]
+    }
+  ]
+}

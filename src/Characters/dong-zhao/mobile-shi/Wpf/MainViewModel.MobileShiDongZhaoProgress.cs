@@ -8,6 +8,8 @@ public sealed partial class MainViewModel
     {
         if (skill.ContentId == "mobile:shi-miaolue")
             return skill with { ProgressText = "受伤可选", StateText = "开局获得两张实体瞒天过海（不计手牌上限）。\n受到一次伤害后选择摸2张，或指定无中生有、过河拆桥、无懈可击的一种牌名，从牌堆或弃牌堆获得1张。" };
+        if (skill.ContentId == "card:peak-doudizhu-shi-miaolue")
+            return skill with { ProgressText = "受伤可选", StateText = "开局获得两张实体瞒天过海（不计手牌上限）。\n受到伤害后可以摸2张，或从弃牌堆获得一张指定牌名的智囊。" };
         if (skill.ContentId != "mobile:shi-yingjia" || _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?
             .SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var used = runtime.PublicRuleStates?.FirstOrDefault(s => s.StateId == "same-tricks-ended")?.Used ?? 0;

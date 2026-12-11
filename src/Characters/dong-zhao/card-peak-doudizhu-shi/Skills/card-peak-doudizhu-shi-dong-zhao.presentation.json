@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:peak-doudizhu-shi-miaolue": {
+      "name": "妙略",
+      "description": "开局获得两张【瞒天过海】。每次受到伤害后，可以摸两张牌，或从弃牌堆获得一张指定牌名的智囊。"
+    }
+  }
+}

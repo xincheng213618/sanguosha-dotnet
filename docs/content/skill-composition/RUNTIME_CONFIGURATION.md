@@ -6,6 +6,8 @@
 
 `activations[]` 用稳定 `id` 定位主动绑定。`minCards`/`maxCards` 限定初始材料数量，`sourceZones` 限定拥有者来源区，`minTargets`/`maxTargets` 与 `targetKind` 限定目标；`usesPerTurn` 等显式额度限定其使用作用域。数量、来源和目标组合必须被对应能力接受。
 
+`categoryTargetLedgerId` 为一张材料与一名目标的组合分别记用量。类别与目标默认每个实际出牌阶段各限一次，声明 `categoryTargetLedgerCategoryScope: "turn"` 后，只有类别额度改按实际回合计算。`targetKind` 决定能否选自己。`categoryTargetTurnUsage` 读取本回合累计发动数，包含本次已接受的发动。
+
 `cardCountExpression: "previousPhaseActivationsUpToMaxCards"` 用本次实际出牌阶段中该主动额度组已经发动的次数确定当前材料数，并以 `maxCards` 为上限。`minCards` 为 0，`maxCards` 为有限正数，首步使用无条件、无 `amount` 的 `discardSelected` 弃置全部选中材料。当前材料数为 0 时直接进行后续效果。进入新的实际出牌阶段后从 0 开始计算，即使两个出牌阶段属于同一回合。 [界顾雍配置](../../../src/Characters/gu-yong/card-anniversary-jie/Skills/card-anniversary-jie-gu-yong.rules.json)
 
 `selectedCardCountMatchesTargets: true` 要求一次主动提交选取等量的牌和目标，数量至少为一。初始选牌与选目标区间须有正数交集，实际最大数量还受双方当时的合法候选限制。

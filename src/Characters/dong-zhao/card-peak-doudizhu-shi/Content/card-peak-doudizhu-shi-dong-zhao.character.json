@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:dong-zhao",
+  "skills": [
+    {
+      "registrationOrder": 924152,
+      "programBundle": "card-peak-doudizhu-shi-dong-zhao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:peak-doudizhu-shi-miaolue",
+        "name": "妙略",
+        "description": "开局获得两张【瞒天过海】。每次受到伤害后，可以摸两张牌，或从弃牌堆获得一张指定牌名的智囊。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924153,
+      "pools": { "current": 924153 },
+      "definition": {
+        "id": "card:peak-doudizhu-shi-dong-zhao",
+        "name": "势董昭·巅峰斗地主",
+        "portraitKey": "mobile-shi-dong-zhao",
+        "skillId": "card:peak-doudizhu-shi-miaolue",
+        "additionalSkillIds": ["mobile:shi-yingjia"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:dong-zhao",
+        "variantId": "card-peak-doudizhu-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

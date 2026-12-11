@@ -101,6 +101,15 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakGuoYuan.GeneralId),
                 "The 势 gallery shows Peak Dou Dizhu Guo Yuan with discard-only Qingdao, shared skills and existing portrait.");
 
+            model.GeneralGallerySearchText = "势董昭";
+            var peakDongZhao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:peak-doudizhu-shi-dong-zhao");
+            Program.Assert(peakDongZhao.Name == "势董昭·巅峰斗地主" && peakDongZhao.SeriesId == "shi" && peakDongZhao.IsPlayable &&
+                peakDongZhao.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(peakDongZhao.GeneralId)?.LocalPath == GeneralArt.GetSkin("mobile:shi-dong-zhao")?.LocalPath &&
+                content.Generals[peakDongZhao.GeneralId].SkillIds.SequenceEqual(["card:peak-doudizhu-shi-miaolue", "mobile:shi-yingjia"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakDongZhao.GeneralId),
+                "The 势 gallery shows Peak Dou Dizhu Dong Zhao with the shared Yingjia and his existing portrait.");
+
             model.GeneralGallerySearchText = "势桓阶";
             var mobileHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-huan-jie");
             var overseasHuanJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-huan-jie");
@@ -383,6 +392,16 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Generals[anniversaryZhangSong.GeneralId].SkillIds.SequenceEqual(["mobile:qiangzhi", "card:anniversary-jie-xiantu"]) &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryZhangSong.GeneralId),
                 "The 界一将 gallery shows Zhang Song with the original portrait and shared phase-limited Qiangzhi.");
+
+            model.GeneralGallerySearchText = "界陈群";
+            var anniversaryChenQun = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-chen-qun");
+            Program.Assert(anniversaryChenQun.Name == "界陈群·一将成名" && anniversaryChenQun.IsPlayable &&
+                anniversaryChenQun.SeriesId == "boundary-fame" && anniversaryChenQun.HealthImages.Count == 3 &&
+                anniversaryChenQun.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(anniversaryChenQun.GeneralId)?.LocalPath == GeneralArt.GetSkin("boundary-chen-qun-mobile")?.LocalPath &&
+                content.Generals[anniversaryChenQun.GeneralId].SkillIds.SequenceEqual(["card:anniversary-jie-pindi", "classic:faen"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryChenQun.GeneralId),
+                "The 界一将 gallery lists Chen Qun with his turn-scoped Pindi, shared Faen, and existing portrait.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
             timer.Restart();

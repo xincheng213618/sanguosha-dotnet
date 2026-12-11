@@ -3,7 +3,7 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterDongZhaoMobileShiRuntime
 {
-    internal const string ShiDzMiaolue = "mobile:shi-miaolue", ShiDzYingjia = "mobile:shi-yingjia";
+    internal const string ShiDzMiaolue = "mobile:shi-miaolue", ShiDzPeakMiaolue = "card:peak-doudizhu-shi-miaolue", ShiDzYingjia = "mobile:shi-yingjia";
     internal const string ShiDzGain = "skill-program.mobile-shi-dong-zhao.gain", ShiDzDraw = "skill-program.mobile-shi-dong-zhao.draw", ShiDzDiscard = "skill.mobile-shi-dong-zhao.discard";
     internal static CardConversionSource ShiDzSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IMobileShiDongZhaoHost.Resolve(ProgramSkillFrame frame, SkillProgramEffectOp op) => BeginShiDz(frame, op);
@@ -79,12 +79,37 @@ internal sealed partial class CharacterDongZhaoMobileShiRuntime
         var r = f.MobileShiDongZhao!;
         PromptChoice C(string branch, string label, int? target = null) => new(new($"shi-dong-zhao.{(f.Id)}.{(r.Stage)}.{(branch)}.{(target ?? -1)}"), label, [], target is { } seat ? [seat] : [], new Dictionary<string, string> { ["program-action"] = "mobile-shi-dong-zhao", ["branch"] = branch });
         if (r.Stage == MobileShiDongZhaoStage.Benefit)
-            return[C("draw", "摸两张牌"), C("DrawTwo", "获得一张【无中生有】"), C("Dismantlement", "获得一张【过河拆桥】"), C("Nullification", "获得一张【无懈可击】")];
+        {
+            var choices = new List<PromptChoice> { C("draw", "摸两张牌") };
+            (CardKind Kind, string Label)[] wisdom =
+            [
+                (CardKind.DrawTwo, "获得一张【无中生有】"),
+                (CardKind.Dismantlement, "获得一张【过河拆桥】"),
+                (CardKind.Nullification, "获得一张【无懈可击】")
+            ];
+            var discardOnly = ShiDzWisdomFromDiscardOnly(f);
+            choices.AddRange(wisdom.Where(candidate => !discardOnly || FindShiDzWisdom(candidate.Kind, discardOnly) is not null)
+                .Select(candidate => C(candidate.Kind.ToString(), candidate.Label)));
+            return choices;
+        }
         if (r.Stage == MobileShiDongZhaoStage.Target)
             return Array.AsReadOnly(_coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).Select(p => C("target", "令 " + p.Name + " 执行额外回合（开始时摸两张牌）", p.Seat)).ToArray());
         if (r.Stage != MobileShiDongZhaoStage.Payment)
             return[];
         return Array.AsReadOnly(ShiDzPayments(f).Select(c => c with { Parameters = new Dictionary<string, string>(c.Parameters) { ["program-action"] = "mobile-shi-dong-zhao", ["branch"] = "payment" } }).ToArray());
+    }
+
+    private bool ShiDzWisdomFromDiscardOnly(ProgramSkillFrame frame) =>
+        _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!.Triggers
+            .Single(trigger => trigger.Id == frame.TriggerId).Effects[0].MiaolueDiscardOnly;
+
+    private Card? FindShiDzWisdom(CardKind kind, bool discardOnly)
+    {
+        var discard = _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile);
+        var candidates = discardOnly
+            ? discard
+            : _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Reverse().Concat(discard);
+        return candidates.FirstOrDefault(card => card.Kind == kind);
     }
 
     internal void PublishShiDz(ProgramSkillFrame f)
@@ -151,7 +176,7 @@ internal sealed partial class CharacterDongZhaoMobileShiRuntime
         else
         {
             var kind = Enum.Parse<CardKind>(branch, false);
-            var card = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Reverse().FirstOrDefault(c => c.Kind == kind) ?? _cardZonesOperations._cardZones.CardsAt(CardLocation.DiscardPile).FirstOrDefault(c => c.Kind == kind);
+            var card = FindShiDzWisdom(kind, ShiDzWisdomFromDiscardOnly(f));
             if (card is not null)
             {
                 _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiDongZhao = r with { CardId = card.Id } });

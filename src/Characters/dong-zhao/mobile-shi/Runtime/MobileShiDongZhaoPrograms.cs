@@ -2,6 +2,12 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
+public sealed partial class SkillProgramEffect
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MiaolueDiscardOnly { get; internal init; }
+}
+
 public enum MobileShiDongZhaoStage { Benefit, Payment, Target, GainChildren, CostChildren, ExtraDrawChildren, Finished }
 public sealed record MobileShiDongZhaoReceipt(CardConversionSource Source, string GameplayHash, long WindowId,
     int ActualTurn, MobileShiDongZhaoStage Stage)
@@ -43,7 +49,19 @@ internal abstract class MobileShiDongZhaoDescriptor(SkillProgramEffectOp op) : P
         ? [new RequireTriggerWindows([SkillProgramTriggerWindow.GameStarting, SkillProgramTriggerWindow.AfterDamageApplied])]
         : [new RequireTriggerWindows([SkillProgramTriggerWindow.AfterTurnEnded, SkillProgramTriggerWindow.TurnBeforeStart])];
 }
-internal sealed class ResolveMobileShiDongZhaoMiaolueDescriptor() : MobileShiDongZhaoDescriptor(SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue);
+internal sealed class ResolveMobileShiDongZhaoMiaolueDescriptor() : MobileShiDongZhaoDescriptor(SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue)
+{
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "condition", "discardOnly");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0, reader.Condition())
+        {
+            MiaolueDiscardOnly = reader.Has("discardOnly") && reader.RequiredBool("discardOnly")
+        };
+        RequireAlways(effect, reader.Path);
+        return effect;
+    }
+}
 internal sealed class ResolveMobileShiDongZhaoYingjiaDescriptor() : MobileShiDongZhaoDescriptor(SkillProgramEffectOp.ResolveMobileShiDongZhaoYingjia);
 internal sealed class MobileShiDongZhaoHandler(SkillProgramEffectOp op) : ISkillProgramEffectHandler
 {
@@ -58,12 +76,15 @@ internal static class MobileShiDongZhaoComposition
     internal static void Validate(string path, SkillProgram program)
     {
         if (!program.Triggers.SelectMany(t => t.Effects).Any(e => e.Op is SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue or SkillProgramEffectOp.ResolveMobileShiDongZhaoYingjia)) return;
-        static bool Plain(SkillProgramTrigger t, SkillProgramEffectOp op) => t.Subject == SkillProgramTriggerSubject.Owner &&
-            t.Effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] && e.Op == op;
-        var valid = program.Id == "mobile:shi-miaolue" ? program.Triggers.Count == 2 &&
+        static bool Plain(SkillProgramTrigger t, SkillProgramEffectOp op, bool discardOnly = false) => t.Subject == SkillProgramTriggerSubject.Owner &&
+            t.Effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] &&
+            e.Op == op && e.MiaolueDiscardOnly == discardOnly;
+        var valid = program.Id is EngineOwners.CharacterDongZhaoMobileShiRuntime.ShiDzMiaolue or
+            EngineOwners.CharacterDongZhaoMobileShiRuntime.ShiDzPeakMiaolue ? program.Triggers.Count == 2 &&
             program.Triggers.Any(t => t.Id == "opening-two" && t.Window == SkillProgramTriggerWindow.GameStarting && !t.Optional && Plain(t, SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue)) &&
             program.Triggers.Any(t => t.Id == "damage-benefit" && t.Window == SkillProgramTriggerWindow.AfterDamageApplied && t.Optional &&
-                t.DamageOccurrence == SkillProgramDamageOccurrence.PerDamage && Plain(t, SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue)) :
+                t.DamageOccurrence == SkillProgramDamageOccurrence.PerDamage && Plain(t, SkillProgramEffectOp.ResolveMobileShiDongZhaoMiaolue,
+                    discardOnly: program.Id == EngineOwners.CharacterDongZhaoMobileShiRuntime.ShiDzPeakMiaolue)) :
             program.Id == "mobile:shi-yingjia" && program.Triggers.Count == 2 &&
             program.Triggers.Any(t => t.Id == "same-tricks-ended" && t.Window == SkillProgramTriggerWindow.AfterTurnEnded && t.Optional &&
                 t.UsageScope == SkillUsageScope.Game && t.UsageLimit == 1 && Plain(t, SkillProgramEffectOp.ResolveMobileShiDongZhaoYingjia)) &&

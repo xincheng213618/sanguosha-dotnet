@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-qun",
+  "skills": [
+    {
+      "registrationOrder": 924150,
+      "programBundle": "card-anniversary-jie-chen-qun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-pindi",
+        "name": "品第",
+        "description": "出牌阶段，你可以弃置一张牌，令一名角色摸或弃置X张牌（X为本回合此技能发动次数）。同类别的牌每回合限弃一次，同一角色每阶段限选一次。若该角色已受伤，你切换连环状态。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924151,
+      "pools": { "current": 924151 },
+      "definition": {
+        "id": "card:anniversary-jie-chen-qun",
+        "name": "界陈群·一将成名",
+        "portraitKey": "boundary-chen-qun-mobile",
+        "skillId": "card:anniversary-jie-pindi",
+        "additionalSkillIds": ["classic:faen"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:chen-qun",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

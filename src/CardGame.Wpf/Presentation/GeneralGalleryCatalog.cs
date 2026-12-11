@@ -212,6 +212,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:guan-xing-zhang-bao-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-guan-xing-zhang-bao", "boundary-fame");
         groups.Add("card:anniversary-jie-zhang-song", "boundary-fame");
+        groups.Add("card:anniversary-jie-chen-qun", "boundary-fame");
         groups.Add("boundary:cai-wen-ji-mobile", "boundary");
         groups.Add("boundary:cheng-pu-mobile", "boundary-fame");
         groups.Add("boundary:fu-huang-hou-mobile", "boundary-fame");
@@ -342,6 +343,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:spring-autumn-shi-pang-xi", "shi");
         groups.Add("mobile:shi-guo-yuan", "shi");
         groups.Add("card:peak-doudizhu-shi-guo-yuan", "shi");
+        groups.Add("card:peak-doudizhu-shi-dong-zhao", "shi");
         groups.Add("mobile:shi-xin-xian-ying", "shi");
         groups.Add("mobile:shi-huan-jie", "shi");
         groups.Add("card:overseas-shi-huan-jie", "shi");

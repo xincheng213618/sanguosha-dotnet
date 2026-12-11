@@ -1,0 +1,42 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-pindi",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "rank-category-target",
+          "categoryTargetLedgerId": "rank-category-target",
+          "categoryTargetLedgerCategoryScope": "turn",
+          "minCards": 1,
+          "maxCards": 1,
+          "sourceZones": ["hand", "equipment"],
+          "minTargets": 1,
+          "maxTargets": 1,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null,
+          "effects": [
+            { "op": "consumeCategoryTargetLedger", "target": "owner", "usageId": "rank-category-target" },
+            { "op": "captureSelectedCards", "target": "owner", "resultBind": "cost" },
+            { "op": "moveBoundCards", "target": "owner", "sourceBind": "cost", "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "chooseOption", "target": "owner", "resultBind": "rank-effect", "options": [{ "id": "draw" }, { "id": "discard" }] },
+            { "op": "draw", "target": "selectedTarget", "numberExpression": "categoryTargetTurnUsage", "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "rank-effect", "optionId": "draw" } },
+            { "op": "selectOwnedCards", "target": "selectedTarget", "zones": ["hand", "equipment"], "numberExpression": "categoryTargetTurnUsage", "resultBind": "discard-cards",
+              "condition": { "kind": "choiceIs", "sourceBind": "rank-effect", "optionId": "discard" } },
+            { "op": "moveBoundCards", "target": "owner", "sourceBind": "discard-cards", "destination": "discardPile", "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "rank-effect", "optionId": "discard" } },
+            { "op": "captureNumber", "target": "owner", "resultBind": "chained-before",
+              "valueExpr": ["count", "living", ["and", ["same", "it", "owner"], ["chained", "it"]]] },
+            { "op": "setChainedState", "target": "owner", "chained": true,
+              "condition": { "kind": "all", "children": [{ "kind": "selectedTargetWounded" },
+                { "kind": "expression", "expr": ["==", ["number", "chained-before"], 0] }] } },
+            { "op": "setChainedState", "target": "owner", "chained": false,
+              "condition": { "kind": "all", "children": [{ "kind": "selectedTargetWounded" },
+                { "kind": "expression", "expr": ["==", ["number", "chained-before"], 1] }] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

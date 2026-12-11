@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-pindi": {
+      "name": "品第",
+      "description": "出牌阶段，你可以弃置一张牌，令一名角色摸或弃置X张牌（X为本回合此技能发动次数）。同类别的牌每回合限弃一次，同一角色每阶段限选一次。若该角色已受伤，你切换连环状态。",
+      "activationLabels": { "rank-category-target": "弃牌品第" },
+      "optionLabels": { "draw": "令其摸牌", "discard": "令其弃牌" }
+    }
+  }
+}

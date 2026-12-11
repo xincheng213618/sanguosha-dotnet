@@ -3294,6 +3294,8 @@ public sealed partial class SkillProgramActivation
     public IReadOnlyList<SkillProgramEffect> Effects { get; }
     public IReadOnlyList<CardZoneKind> SourceZones { get; }
     public string? CategoryTargetLedgerId { get; internal init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SkillUsageScope? CategoryTargetLedgerCategoryScope { get; internal init; }
     public string? TargetPhaseLedgerId { get; internal init; }
     public bool SelectedCardsSameSuit { get; }
     public IReadOnlyList<EquipmentSlot> EquipmentSlots { get; }
@@ -5014,7 +5016,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         CheckProperties(node, path, "id", "minCards", "maxCards", "sourceZones", "minTargets", "maxTargets",
             "targetKind", "usesPerTurn", "usesPerPhase", "usesPerGame", "condition", "effects",
             "selectedCardCountMatchesTargets",
-            "selectedCardsSameSuit", "equipmentSlots", "usageGroup", "targetRequiresEmptyEquipmentSlot", "markerCost", "continueAfterOwnerDeath", "continueAfterSkillLossAfter", "selectedCardsDistinctSuits", "cardCountExpression", "cardKinds", "cardSuits", "cardCategories", "categoryTargetLedgerId", "targetPhaseLedgerId", "otherCharactersOnly", "pindianHandReturn", "usesPerPhaseExpression");
+            "selectedCardsSameSuit", "equipmentSlots", "usageGroup", "targetRequiresEmptyEquipmentSlot", "markerCost", "continueAfterOwnerDeath", "continueAfterSkillLossAfter", "selectedCardsDistinctSuits", "cardCountExpression", "cardKinds", "cardSuits", "cardCategories", "categoryTargetLedgerId", "categoryTargetLedgerCategoryScope", "targetPhaseLedgerId", "otherCharactersOnly", "pindianHandReturn", "usesPerPhaseExpression");
         var id = Identifier(node, "id", path);
         var minCards = NonNegativeInt(node, "minCards", path);
         var allAvailableCards = node.TryGetProperty("maxCards", out var maximumNode) &&
@@ -5154,13 +5156,20 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 SkillProgramEffectOp.StartPindian or SkillProgramEffectOp.UseAllHandCardsAsOrdinaryTrick ||
                 effect.Op == SkillProgramEffectOp.UseSelectedCardsAs && cardCountExpression != SkillProgramCardCountExpression.OwnerHpAtLeastOne)))
             Fail(path + ".cardCountExpression", "has incompatible card bounds, suit filters, marker cost or input-consuming effect");
-        if (node.TryGetProperty("categoryTargetLedgerId", out _) &&
+        var categoryTargetLedgerId = node.TryGetProperty("categoryTargetLedgerId", out _)
+            ? Identifier(node, "categoryTargetLedgerId", path) : null;
+        var categoryTargetLedgerCategoryScope = node.TryGetProperty("categoryTargetLedgerCategoryScope", out _)
+            ? EnumValue<SkillUsageScope>(node, "categoryTargetLedgerCategoryScope", path) : (SkillUsageScope?)null;
+        if (categoryTargetLedgerCategoryScope is not null &&
+            (categoryTargetLedgerId is null || categoryTargetLedgerCategoryScope != SkillUsageScope.Turn))
+            Fail(path + ".categoryTargetLedgerCategoryScope", "requires a category/target ledger and the turn scope");
+        if (categoryTargetLedgerId is not null &&
             (minCards != 1 || maxCards != 1 || minTargets != 1 || maxTargets != 1 ||
+             targetKind is not (SkillProgramTargetKind.OtherLiving or SkillProgramTargetKind.AnyLiving) ||
              !sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) ||
              effects.FirstOrDefault() is not { Op: SkillProgramEffectOp.ConsumeCategoryTargetLedger } ledgerEffect ||
-             ledgerEffect.StateId != Identifier(node, "categoryTargetLedgerId", path) ||
-             Identifier(node, "categoryTargetLedgerId", path) != id))
-            Fail(path + ".categoryTargetLedgerId", "requires one owned card, one other target and a matching first ledger instruction");
+             ledgerEffect.StateId != categoryTargetLedgerId || categoryTargetLedgerId != id))
+            Fail(path + ".categoryTargetLedgerId", "requires one owned card, one living target and a matching first ledger instruction");
         var ledgerHasSelectedDiscard = minCards == 1 && maxCards == 1 && effects.Count >= 2 && effects[1] is
             { Op: SkillProgramEffectOp.DiscardSelected, Condition.Kind: SkillProgramConditionKind.Always };
         if (node.TryGetProperty("targetPhaseLedgerId", out _) && !effects.Any(e => e.Op == SkillProgramEffectOp.RecastMatchingCardsThenPeerChoice) &&
@@ -5249,7 +5258,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             OptionalCondition(node, path, allowOwnedCardCategory: true), effects, sourceZones, usesPerPhase, usesPerGame,
             selectedCardsSameSuit, equipmentSlots,
             node.TryGetProperty("usageGroup", out _) ? Identifier(node, "usageGroup", path) : null,
-            targetRequiresEmptyEquipmentSlot) { TargetPhaseLedgerId = node.TryGetProperty("targetPhaseLedgerId", out _) ? Identifier(node, "targetPhaseLedgerId", path) : null, CategoryTargetLedgerId = node.TryGetProperty("categoryTargetLedgerId", out _) ? Identifier(node, "categoryTargetLedgerId", path) : null, MarkerCost = ParseMarkerCost(node, path),
+            targetRequiresEmptyEquipmentSlot) { TargetPhaseLedgerId = node.TryGetProperty("targetPhaseLedgerId", out _) ? Identifier(node, "targetPhaseLedgerId", path) : null, CategoryTargetLedgerId = categoryTargetLedgerId, CategoryTargetLedgerCategoryScope = categoryTargetLedgerCategoryScope, MarkerCost = ParseMarkerCost(node, path),
                 ContinueAfterOwnerDeath = node.TryGetProperty("continueAfterOwnerDeath", out _) && RequiredBool(node, "continueAfterOwnerDeath", path),
                 ContinueAfterSkillLossAfter = node.TryGetProperty("continueAfterSkillLossAfter", out _) ? Identifier(node, "continueAfterSkillLossAfter", path) : null,
                 SelectedCardsDistinctSuits = node.TryGetProperty("selectedCardsDistinctSuits", out _) && RequiredBool(node, "selectedCardsDistinctSuits", path),
