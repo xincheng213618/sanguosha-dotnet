@@ -1,0 +1,36 @@
+{
+  "skills": [
+    {
+      "id": "card:danyi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "danyi-common-targets",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "actor",
+          "optional": true,
+          "effects": [
+            { "op": "draw", "target": "owner", "numberExpression": "previousActualUseCommonTargetCount", "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:wencan",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "wencan",
+          "minCards": 0, "maxCards": 0,
+          "minTargets": 1, "maxTargets": 2,
+          "targetKind": "otherLiving",
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "resolveXiZhengWencan", "target": "owner" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -289,6 +289,7 @@ public enum SkillProgramEffectOp
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
+    ResolveXiZhengWencan = 923431,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,
@@ -2027,7 +2028,8 @@ public enum SkillProgramNumberExpression
     BoundaryWangYiMijiCount = 57400,
     TargetLostHp = 77200,
     OwnRoundProhibitedSuitCount = 77201,
-    HandHalfCeiling = 923420
+    HandHalfCeiling = 923420,
+    PreviousActualUseCommonTargetCount = 923421
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination
@@ -6564,6 +6566,10 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                  _ => true
              })))
             Fail(path, "actual turn type-count draw requires a Play-ending owner window or the owner's Ending");
+        if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.PreviousActualUseCommonTargetCount) &&
+            (window != SkillProgramTriggerWindow.CardUseTargetsFinalized ||
+             ownerRelation != SkillProgramCardActionOwnerRelation.Actor || includeResponseUses || !optional || effects.Count != 1))
+            Fail(path, "previous-use target-count draw requires one optional actor binding on actual finalized targets");
         SourceCurseComposition.ValidateTrigger(path, effects, window, subject, turnOwnerScope, optional, ownerRelation, includeResponseUses);
         GameActivationAwakeningComposition.ValidateTrigger(path, effects, window, subject, optional, usageScope, usageLimit, turnOwnerScope);
         PublicPilePreparationComposition.ValidateTrigger(path, effects, window, subject, turnOwnerScope, optional, damageCardKinds, damageOccurrence);

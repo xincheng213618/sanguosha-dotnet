@@ -482,6 +482,14 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(chenTai.GeneralId),
                 "Chen Tai's SP roster entry exposes both 2023 skills and is selectable in classic identity.");
 
+            model.GeneralGallerySearchText = "郤正";
+            var xiZheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:xi-zheng");
+            Program.Assert(xiZheng.IsPlayable && xiZheng.SeriesId == "sp" && xiZheng.HealthImages.Count == 3 &&
+                content.Generals[xiZheng.GeneralId].SkillIds.SequenceEqual(["card:danyi", "card:wencan"]) &&
+                xiZheng.Skills.Select(skill => skill.Name).SequenceEqual(["耽意", "文灿"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(xiZheng.GeneralId),
+                "Xi Zheng's SP roster entry exposes both 2024 skills and is selectable in classic identity.");
+
             timer.Restart();
             model.GeneralGallerySearchText = firstEntry.Name;
             Program.Render(panel, 1440, 900, null);

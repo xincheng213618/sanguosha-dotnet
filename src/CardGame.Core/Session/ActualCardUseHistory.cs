@@ -66,7 +66,7 @@ internal interface IActualCardUseHistoryQueries : IProgramSelectionQuery
     CardUseHistoryPoint? FindTurnEndPoint(int actualTurn, int turnOwnerSeat);
     IReadOnlyList<CardUseHistoryFact> ReadCardUseFacts(CardUseHistoryPoint point, CardUseHistoryView view);
     CardKind? FindLatestActualUseKind(int declarerSeat, Predicate<CardKind> acceptsKind);
-    IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat);
+    IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat, long? atCursor = null);
     ActualCardUseHistoryEntry? FindAction(long actionId);
     CardActionContext? FindLatestAction(long actionId);
     ActualCardUseHistoryEntry? FindFinalizedUse(long nativeUseId);

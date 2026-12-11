@@ -40,6 +40,8 @@ internal sealed class ProgramDrawRuntime(IProgramRuntimeFrames frames, IProgramC
                 participants.Seats.Where(participants.IsAlive).All(seat =>
                     zones.Count(CardLocation.Hand(seat)) >= zones.Count(CardLocation.Hand(targetSeat))) ? 2 : 1,
             SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount => facts.CurrentTurnCategoryDrawCount(frame, targetSeat),
+            SkillProgramNumberExpression.PreviousActualUseCommonTargetCount =>
+                PreviousUseTargetDrawRuntime.ReadCommittedCount(frames, frame, targetSeat),
             SkillProgramNumberExpression.ActualTurnDeathBenefits => facts.ActualTurnDeathDrawCount(frame, targetSeat),
             SkillProgramNumberExpression.OwnRoundProhibitedSuitCount =>
                 restrictions.CountOwnRoundUseSuits(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId),

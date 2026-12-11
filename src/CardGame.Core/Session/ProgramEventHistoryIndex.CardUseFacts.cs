@@ -86,12 +86,15 @@ internal sealed partial class ProgramEventHistoryIndex
         return latest;
     }
 
-    public IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat)
+    public IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat, long? atCursor = null)
     {
         SynchronizeNativeHistory();
         if (!_nativeUses.TryGetValue(nativeUseId, out var current) ||
             !_factActualUses.TryGetValue((current.ActualTurn, current.TurnOwnerSeat), out var currentTurn) ||
             currentTurn.Find(item => item.Fact.NativeUseId == nativeUseId) is not { Fact: not null } declaration)
+            return null;
+        var cutoff = atCursor ?? Cursor;
+        if (cutoff < declaration.Cursor || cutoff > Cursor)
             return null;
 
         CardUseHistoryFact? previous = null;
@@ -112,10 +115,10 @@ internal sealed partial class ProgramEventHistoryIndex
         // Use membership comes from declarations and genuine self-supplied responses.
         // The target set is the previous use's latest accepted or confirmed target set.
         if (previous?.ActionId is { } actionId && _factAcceptedActions.TryGetValue(actionId, out var accepted) &&
-            FactAt(accepted, Cursor)?.PrimaryTargets is { } primary)
+            FactAt(accepted, cutoff)?.PrimaryTargets is { } primary)
             return primary;
         return previous?.NativeUseId is { } previousId && _factNativeUses.TryGetValue(previousId, out var stream)
-            ? FactAt(stream.Versions, Cursor)?.PrimaryTargets : null;
+            ? FactAt(stream.Versions, cutoff)?.PrimaryTargets : null;
     }
 
     private CardKind? ActualUseEffectiveKind(CardUseHistoryFact fact, long cursor) =>

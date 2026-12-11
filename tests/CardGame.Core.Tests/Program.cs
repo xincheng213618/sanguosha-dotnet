@@ -528,6 +528,8 @@ var tests = new (string Name, Action Body)[]
     ("Card Duan Qiao Xiao Caizhuang: paid discard and individual native draws to distinct suits cold", CardDuanQiaoXiaoCaizhuangChecks.CaizhuangCountsActualPaidCardsAndRepeatsNativeDrawOneCold),
     ("Card Duan Qiao Xiao Caizhuang: redirected material keeps drawing to distinct suits cold", CardDuanQiaoXiaoCaizhuangChecks.CaizhuangContinuesAfterARealDrawMaterialIsRedirected),
     ("Card Chen Tai: exact recast, original Duel damage and Ending use-category draw cold", CardChenTaiChecks.JiuxianRecastsAndUsesOriginalDuelBeforeShenyongCold),
+    ("Card Xi Zheng Danyi: immediate actual use targets and awaited Draw cold", CardXiZhengChecks.DanyiUsesOnlyImmediateActualUseTargetsCold),
+    ("Card Xi Zheng Wencan: per-target discard and directed actual-turn allowance cold", CardXiZhengChecks.WencanSettlesEachTargetAndExpiresWithOriginalTurnCold),
     ("Anniversary Jie Yu Jin Zhenjun: both own phases and actual paid card categories cold", AnniversaryJieYuJinChecks.Run),
     ("Card Luo Tong: matching damage reversals expire on actual turn and replay cold", CardLuoTongDamageChecks.MatchingDamageReversalsAndActualTurnResetReplayCold),
     ("Card Jie Zhong Hui: foreign turn actor and tied owner place authority", CardJieZhongHuiAuthorityChecks.ForeignTurnActorAndTiedOwnerPlaceExactAuthority),

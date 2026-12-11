@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:xi-zheng",
+  "skills": [
+    {
+      "registrationOrder": 924190,
+      "programBundle": "card-xi-zheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:danyi",
+        "name": "耽意",
+        "description": "你使用一张牌指定目标后，若上一张由你使用的牌也指定过其中的角色，你可以按两张牌的共同目标数摸牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924191,
+      "programBundle": "card-xi-zheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:wencan",
+        "name": "文灿",
+        "description": "出牌阶段限一次，选择一至两名其他角色。选两人时，他们的当前体力须不同。每人依次选择弃置两张花色不同的牌，或让你在本回合对其用牌时无视距离和次数限制。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924192,
+      "pools": { "current": 924192 },
+      "definition": {
+        "id": "card:xi-zheng",
+        "name": "郤正",
+        "portraitKey": "card-xi-zheng",
+        "skillId": "card:danyi",
+        "additionalSkillIds": ["card:wencan"],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:xi-zheng",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

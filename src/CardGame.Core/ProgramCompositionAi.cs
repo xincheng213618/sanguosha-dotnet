@@ -338,6 +338,8 @@ internal sealed partial class ProgramAiEstimateContext
             // Zero is always tied for least; this composition estimate has no peer hand-count context.
             SkillProgramNumberExpression.OwnerLeastHandTwoOtherwiseOne => _estimatedHandCount == 0 ? 2 : 1,
             SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount => _publicContext.CurrentTurnUsedCardCategoryCount ?? 0,
+            // The native offer exists only when there is at least one common target.
+            SkillProgramNumberExpression.PreviousActualUseCommonTargetCount => 1,
             SkillProgramNumberExpression.ActualTurnDeathBenefits => _publicContext.ActualTurnDeathBenefits ?? 0,
             SkillProgramNumberExpression.OwnerLostHp or SkillProgramNumberExpression.BoundaryWangYiMijiCount => Math.Max(0, _player.MaxHp - _player.Hp),
             SkillProgramNumberExpression.LivingFactionCount => _publicContext.LivingFactionCount,

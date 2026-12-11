@@ -70,6 +70,8 @@ internal sealed class ProgramBindingRuntime(IProgramRuntimeFrames frames, IProgr
             ? facts.ActualPlayPhaseUseCount(candidate.OwnerSeat) : (int?)null;
         var prompt = typeDrawCount is { } count
             ? $"{(context.Window == SkillProgramTriggerWindow.TurnEnding ? "结束阶段" : "出牌阶段结束")}：你本回合使用过的牌有 {count} 种类型。是否发动【{skill.Name}】摸 {count} 张牌？"
+            : context.PreviousActualUseCommonTargetCount is { } commonTargetCount
+            ? $"这张牌与上一张牌有 {commonTargetCount} 名共同目标。是否发动【{skill.Name}】摸 {commonTargetCount} 张牌？"
             : actualPlayUses is { } phaseUses && triggerFacts is not null
             ? $"出牌阶段结束：本出牌阶段已使用 {phaseUses} 张牌，当前体力为 {triggerFacts.CurrentHp}。是否发动【{skill.Name}】？"
             : context.Window == SkillProgramTriggerWindow.PlayEnding &&
