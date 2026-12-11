@@ -11,7 +11,7 @@ internal sealed partial class CoreGameEngineCurrentCardEnhancementsRuntime
 
     internal bool TryContinueEnhancedSlashTargets(NativeOwners.CardAttackHandle attack)
     {
-        if (!HasRemainingEnhancedSlashTargets(attack.ResolutionId) || _coreForeignPublicPileSlashesOperations.IsForeignPublicPileSlashUse(attack.ResolutionId) || _coreNativeCardContinuationCursorsOperations.ActiveFangtianHalberd?.ResolutionId == attack.ResolutionId)
+        if (!HasRemainingEnhancedSlashTargets(attack.ResolutionId) || _coreForeignPublicPileSlashesOperations.IsPaidPublicPileSlashUse(attack.ResolutionId) || _coreNativeCardContinuationCursorsOperations.ActiveFangtianHalberd?.ResolutionId == attack.ResolutionId)
             return false;
         var use = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Single(frame => frame.Id == attack.ResolutionId);
         if (!ReferenceEquals(use, _resolutionStackOperations._resolutionStack.LastOrDefault()))

@@ -100,7 +100,12 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
         }
 
         if (!d.Issued)
-            choices.AddRange(_coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(frame, actor.Seat, [target.Seat]).Concat(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(frame, actor.Seat, [target.Seat])).Concat(_characterChengJiChengCuiOlOperations.TousuiProgramSlashChoices(frame, actor.Seat, [target.Seat])));
+        {
+            choices.AddRange(_pileSlashes.RequestedPileSlashes(frame, actor.Seat, [target.Seat]));
+            choices.AddRange(_coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(frame, actor.Seat, [target.Seat]));
+            choices.AddRange(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(frame, actor.Seat, [target.Seat]));
+            choices.AddRange(_characterChengJiChengCuiOlOperations.TousuiProgramSlashChoices(frame, actor.Seat, [target.Seat]));
+        }
         choices.Add(new(new($"fixed-slash.{(frame.Id)}.decline"), "不使用【杀】", [], [], Parameters("decline")));
         return choices.Where(choice => choice.Parameters.GetValueOrDefault("request-option") != "use" || !_coreWuJingQueriesOperations.IsTurnSlashChoiceUseForbidden(actor.Seat, choice)).ToArray();
     }

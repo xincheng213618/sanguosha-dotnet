@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:liu-feng",
+  "skills": [
+    {
+      "registrationOrder": 924235,
+      "programBundle": "classic-liu-feng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-xiansi",
+        "name": "陷嗣",
+        "description": "准备阶段，你可以从至多两名角色处各取一张牌，置于你的武将牌上，称为“逆”。其他角色需要对你使用【杀】时，可以移去两张“逆”，视为对你使用一张【杀】。你需要使用【杀】时，若“逆”的数量大于你的体力值，你可以移去一张“逆”，视为使用一张【杀】。",
+        "executionForms": "State, Trigger",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924236,
+      "pools": { "current": 924236 },
+      "definition": {
+        "id": "card:anniversary-jie-liu-feng",
+        "name": "界刘封·一将成名",
+        "portraitKey": "boundary-liu-feng",
+        "skillId": "card:anniversary-jie-xiansi",
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:liu-feng",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

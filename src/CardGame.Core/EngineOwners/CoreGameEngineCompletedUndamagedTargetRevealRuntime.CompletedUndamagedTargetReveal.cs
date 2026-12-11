@@ -16,13 +16,11 @@ internal sealed partial class CoreGameEngineCompletedUndamagedTargetRevealRuntim
     internal static string CompletedUndamagedDiscardReason(ProgramSkillFrame f) => RuntimeSkills.RuntimeRules_Core_CompletedUndamagedTargetReveal.CompletedUndamagedDiscardReason(f);
     internal bool HasExactCompletedUndamagedPublicPileCost(CardUseFrame use, CardActionContext action)
     {
-        // Xiansi pays two public Authority entities to issue a zero-material
-        // Slash. Those activation costs are recorded on Action, but they are
-        // deliberately absent from the native Slash's physical materials.
-        if (!_coreForeignPublicPileSlashesOperations.IsForeignPublicPileSlashUse(use.Id) || use.CardId != 0 || use.PhysicalCardIds is not { Count: 0 } || !CoreNativeCardClassificationsRuntime.IsSlashCard(use.CardKind) || action.PhysicalCards is not [var first, var second] || first.CardId <= 0 || second.CardId <= 0 || first.CardId == second.CardId || first.From != second.From || first.From is not { Zone: CardZoneKind.Authority, OwnerSeat: { } owner } || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(owner) || owner == action.ProviderSeat || action.RequesterSeat is not null || action.ResponderSeat is not null || action.OpponentSeat is not null || action.ParentActionId is not null)
+        if (!_coreForeignPublicPileSlashesOperations.IsPaidPublicPileSlashUse(use.Id) ||
+            !CoreNativeCardClassificationsRuntime.IsSlashCard(use.CardKind) || action.RequesterSeat is not null ||
+            action.ResponderSeat is not null || action.OpponentSeat is not null)
             return false;
-        var sources = action.ConversionChain.Where(s => s.OwnerSeat == owner && !string.IsNullOrWhiteSpace(s.SkillInstanceId) && _contentRegistryOperations._contentRegistry.Skills.GetValueOrDefault(s.SkillId)?.Program?.CardPolicies.Any(p => p.Id == s.BindingId && p.Kind == SkillProgramCardPolicyKind.ForeignPublicPileSlash) == true).ToArray();
-        return sources.Length == 1 && action.PhysicalCards.All(c => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(m => m.CardId == c.CardId && m.CardKind == c.CardKind && m.From == c.From && m.To == CardLocation.DiscardPile && m.Reason.Value == "program.public-pile.slash-payment"));
+        return action.PhysicalCards.All(c => _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Any(m => m.CardId == c.CardId && m.CardKind == c.CardKind && m.From == c.From && m.To == CardLocation.DiscardPile && m.Reason.Value == "program.public-pile.slash-payment"));
     }
 
     internal bool HasExactAcceptedCompletedUndamagedUse(CardUseFrame use, CardActionContext action)

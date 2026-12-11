@@ -21,7 +21,7 @@ internal sealed partial class CoreGameEngineActorHandLimitPenaltiesRuntime
         // must remain equal here.
         if (action.PhysicalCards.Count > 0)
         {
-            if (_coreForeignPublicPileSlashesOperations.IsForeignPublicPileSlashUse(actual.Id))
+            if (_coreForeignPublicPileSlashesOperations.IsPaidPublicPileSlashUse(actual.Id))
             {
                 if (actual.PhysicalCardIds is not { Count: 0 } || action.PhysicalCards.Any(cost => _cardZonesOperations._cardZones.GetLocation(cost.CardId) != CardLocation.DiscardPile))
                     return false;

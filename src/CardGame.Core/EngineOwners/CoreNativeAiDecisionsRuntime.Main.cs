@@ -223,6 +223,12 @@ internal sealed partial class CoreNativeAiDecisionsRuntime
             return;
         }
 
+        if (useSlash && decision.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("response") == CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash) is { } pileSlash)
+        {
+            _pileSlashes.ResolveForcedPileSlash(pileSlash, false);
+            return;
+        }
+
         if (useSlash && decision.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("response") == "round-once-cardless-forced-slash")is { } roundForced)
         {
             _coreRoundOnceCardlessNativeUsesOperations.TryResolveRoundOnceCardlessForcedSlash(roundForced, false);

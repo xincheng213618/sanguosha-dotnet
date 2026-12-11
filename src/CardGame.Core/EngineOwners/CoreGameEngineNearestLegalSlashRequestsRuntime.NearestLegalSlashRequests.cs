@@ -101,6 +101,7 @@ internal sealed partial class CoreGameEngineNearestLegalSlashRequestsRuntime
             }
         }
 
+        choices.AddRange(_pileSlashes.RequestedPileSlashes(frame, draft.ActorSeat, draft.NearestSeats));
         choices.AddRange(_coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(frame, draft.ActorSeat, draft.NearestSeats).Concat(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(frame, draft.ActorSeat, draft.NearestSeats)).Concat(_characterChengJiChengCuiOlOperations.TousuiProgramSlashChoices(frame, draft.ActorSeat, draft.NearestSeats)));
         choices.Add(new(new ChoiceId($"nearest.{(frame.Id)}.{(draft.ActorSeat)}.decline"), "失去1点体力。", [], [], new Dictionary<string, string> { ["program-action"] = "nearest-legal-slash", ["request-option"] = "decline", ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
         return choices;

@@ -10,5 +10,12 @@
     }],
     "cardPolicies": [{"id": "public-pile-slash", "kind": "foreignPublicPileSlash"}],
     "contributions": [], "cardIdentities": [], "states": []
+  }, {
+    "id": "card:anniversary-jie-xiansi", "revision": 1,
+    "reuse": { "from": "classic:xiansi", "sections": ["triggers"] },
+    "cardPolicies": [
+      { "id": "public-pile-slash", "kind": "foreignPublicPileSlash" },
+      { "id": "own-pile-slash", "kind": "ownPublicPileSlashAboveHp" }
+    ]
   }]
 }

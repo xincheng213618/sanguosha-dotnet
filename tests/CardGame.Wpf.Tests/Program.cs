@@ -98,6 +98,7 @@ internal static class Program
             Check("general gallery realizes visible rows and opens with bounded portrait cost", () => GeneralGalleryPerformanceChecks.VisibleRowsAndPortraitCost(output));
             Check("Table order UI: public moved positions change panels and seat numbers", () => TableOrderUiChecks.MovedPositionsUpdatePanelsAndNumbers(output));
             Check("Native public pile UI: original grain play rail and response faces", NativePublicPileUiChecks.OriginalGrainPlayRailAndResponseFaces);
+            Check("Anniversary Jie Liu Feng UI: Xiansi selects the second legal target and one Inverse", AnniversaryJieLiuFengUiChecks.SelectSecondTargetAndOneInverse);
             Check("Identity concealment UI: ActualProjectedConcealmentAndAppearanceBridge", () => IdentityConcealmentViewChecks.ActualProjectedConcealmentAndAppearanceBridge(output));
             Check("overlapping hand cards keep stable pointer targets", () => HandPointerChecks.OverlapAndPointer(output));
             Check("Dense hand UI: 78 cards single row selection and native confirmation", () => MultiCardDraftUiChecks.DenseHandStaysInOneRowAndPreservesNativeSelection(output));

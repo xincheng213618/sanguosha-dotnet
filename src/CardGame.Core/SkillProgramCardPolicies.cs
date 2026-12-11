@@ -93,6 +93,7 @@ public enum SkillProgramCardPolicyKind
     WoundedInRangeHandLimitPenalty = 454,
     DamageBecomesHpLoss = 600,
     ForeignPublicPileSlash = 781,
+    OwnPublicPileSlashAboveHp = 782,
     PindianClaim = 784,
     PindianClaimAllWhenSourceWins = 785,
     ConvertedSlashSameColorResponseOnly = 786,

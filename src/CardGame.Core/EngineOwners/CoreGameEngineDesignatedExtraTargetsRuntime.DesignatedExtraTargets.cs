@@ -19,9 +19,9 @@ internal sealed partial class CoreGameEngineDesignatedExtraTargetsRuntime
             return false;
         if (action.PhysicalCards.Count > 0)
         {
-            if (_coreForeignPublicPileSlashesOperations.IsForeignPublicPileSlashUse(foundUse.Id))
+            if (_coreForeignPublicPileSlashesOperations.IsPaidPublicPileSlashUse(foundUse.Id))
             {
-                // This native producer already paid two exact Authority entities
+                // This native producer already paid its exact Authority entities
                 // to Discard; its existing paid-virtual target loop owns the tail.
                 if (foundUse.PhysicalCardIds is not { Count: 0 } || action.PhysicalCards.Any(c => _cardZonesOperations._cardZones.GetLocation(c.CardId) != CardLocation.DiscardPile))
                     return false;

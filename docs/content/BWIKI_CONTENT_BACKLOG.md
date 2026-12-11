@@ -62,6 +62,7 @@
 - 界曹植（一将成名）。魏势力、3 体力。【落英】沿用经典版。【酒诗】每使用一张【酒】增加一次出牌阶段使用【杀】的额度，持续到曹植自己的回合结束。 [Card 规则说明](sources/card-anniversary-jie-cao-zhi.md) · [BWIKI 界曹植](https://wiki.biligame.com/sgs/界曹植)
 - 界曹叡（一将成名）。魏势力、3 体力。【明鉴】的受赠者在其下个回合第一次造成伤害后，曹叡可以额外发动一次【恢拓】。 [Card 规则说明](sources/card-anniversary-jie-cao-rui.md) · [BWIKI 界曹叡](https://wiki.biligame.com/sgs/界曹叡)
 - 界张春华（一将成名）。魏势力、3 体力。【绝情】可失去等量体力让此次伤害翻倍，此后造成的伤害视为失去体力。沿用经典【伤逝】。 [Card 规则说明](sources/card-anniversary-jie-zhang-chun-hua.md) · [BWIKI 界张春华](https://wiki.biligame.com/sgs/界张春华)
+- 界刘封（一将成名）。蜀势力、4 体力。【陷嗣】沿用经典版的收取“逆”和其他角色移去两张“逆”对刘封用【杀】的规则。“逆”多于刘封当前体力值时，他也可以移去一张“逆”视为使用【杀】。 [Card 规则说明](sources/card-anniversary-jie-liu-feng.md) · [BWIKI 界刘封](https://wiki.biligame.com/sgs/界刘封)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)

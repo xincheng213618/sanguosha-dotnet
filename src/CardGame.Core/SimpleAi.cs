@@ -910,6 +910,8 @@ public sealed partial class SimpleAiBrain
                           prompt.Choices.Any(choice =>
                               choice.Parameters.GetValueOrDefault("response") is
                                   "borrowed-sword-slash" or "faction-slash-request" ||
+                              choice.Parameters.GetValueOrDefault("response") == "public-pile-forced-slash" &&
+                              choice.Cards.Count is 1 or 2 && choice.Targets.SequenceEqual([slashTargetSeat]) ||
                               choice.Parameters.GetValueOrDefault("response") == "kenshang-request-open" &&
                               choice.Cards.Count == 0 && choice.Targets.SequenceEqual([slashTargetSeat]) &&
                               choice.Parameters.GetValueOrDefault("conversion-owner-seat") == Seat.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
@@ -1170,7 +1172,9 @@ public sealed partial class SimpleAiBrain
                 choice.Parameters.GetValueOrDefault("forced-use") == "qinglong" && choice.Cards.Count == 0 &&
                 choice.Targets.SequenceEqual([targetSeat]) && choice.Parameters.GetValueOrDefault("conversion-owner-seat") == Seat.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var requestsFactionSlash = action == "qinglong-jijiang";
-            var continuesAttack = usesOwnSlash || requestsFactionSlash;
+            var usesPile = action == "public-pile-forced-slash" && choice.Cards.Count is 1 or 2 &&
+                choice.Targets.SequenceEqual([targetSeat]);
+            var continuesAttack = usesOwnSlash || requestsFactionSlash || usesPile;
             var cardCost = usesOwnSlash && choice.Cards.Count == 1 && ownedCards.TryGetValue(choice.Cards[0], out var card)
                 ? CardCatalog.Get(card.Kind).HandKeepValue
                 : usesKenshang ? ownedCards.Values.Select(card => CardCatalog.Get(card.Kind).HandKeepValue).Order().Take(action == "tousui-request-open" ? 1 : 2).Sum() : 0;

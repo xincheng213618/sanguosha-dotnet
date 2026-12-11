@@ -1,1 +1,15 @@
-{"schemaVersion":3,"skills":{"classic:xiansi":{"name":"陷嗣","authorityName":"逆","description":"准备阶段，你可以将至多两名角色的各一张牌置于你的武将牌上，称为“逆”。其他角色可以移去两张“逆”视为对你使用一张【杀】。"}}}
+{
+  "schemaVersion": 3,
+  "skills": {
+    "classic:xiansi": {
+      "name": "陷嗣",
+      "authorityName": "逆",
+      "description": "准备阶段，你可以将至多两名角色的各一张牌置于你的武将牌上，称为“逆”。其他角色可以移去两张“逆”视为对你使用一张【杀】。"
+    },
+    "card:anniversary-jie-xiansi": {
+      "name": "陷嗣",
+      "authorityName": "逆",
+      "description": "准备阶段，你可以从至多两名角色处各取一张牌，置于你的武将牌上，称为“逆”。其他角色需要对你使用【杀】时，可以移去两张“逆”，视为对你使用一张【杀】。你需要使用【杀】时，若“逆”的数量大于你的体力值，你可以移去一张“逆”，视为使用一张【杀】。"
+    }
+  }
+}

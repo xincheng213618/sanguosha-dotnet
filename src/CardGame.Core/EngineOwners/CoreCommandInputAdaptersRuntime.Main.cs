@@ -504,6 +504,8 @@ internal sealed partial class CoreCommandInputAdaptersRuntime
                 if (_coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)
                     _kernelCoreGameEngineRuntimeOperations.AdvanceToHumanBoundary();
             }),
+            CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash when selected.Cards.Count is 1 or 2 && selected.Targets.Count == 1 =>
+                _kernelCoreMainOperations.Accept(() => _pileSlashes.ResolveForcedPileSlash(selected, _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)),
             "round-once-cardless-forced-slash" when selected.Cards.Count == 0 && selected.Targets.Count == 1 => _kernelCoreMainOperations.Accept(() => _coreRoundOnceCardlessNativeUsesOperations.TryResolveRoundOnceCardlessForcedSlash(selected, _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)),
             "tiered-round-zero-forced-slash" when selected.Cards.Count == 0 && selected.Targets.Count == 1 => _kernelCoreMainOperations.Accept(() => _coreTieredRoundZeroUsesOperations.TryResolveTieredRoundZeroForcedSlash(selected, _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)),
             "qinglong-slash" when selected.Cards.Count == 1 && selected.Targets.Count == 1 => _kernelCoreMainOperations.Accept(() => _coreHumanNativeCommandsOperations.HumanQinglongCrescentBladeCore(selected, advanceToHumanBoundary: _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)),
@@ -595,6 +597,8 @@ internal sealed partial class CoreCommandInputAdaptersRuntime
                 if (_coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands)
                     _kernelCoreGameEngineRuntimeOperations.AdvanceToHumanBoundary();
             });
+        if (selected.Parameters.GetValueOrDefault("response") == CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash)
+            return _kernelCoreMainOperations.Accept(() => _pileSlashes.ResolveForcedPileSlash(selected, _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands));
         if (selected.Parameters.GetValueOrDefault("response") == "round-once-cardless-forced-slash")
             return _kernelCoreMainOperations.Accept(() => _coreRoundOnceCardlessNativeUsesOperations.TryResolveRoundOnceCardlessForcedSlash(selected, _coreMatchDefinitionOptionsPlayerCountAccess._options.AdvanceAfterHumanCommands));
         if (selected.Parameters.GetValueOrDefault("response") == "tiered-round-zero-forced-slash")
