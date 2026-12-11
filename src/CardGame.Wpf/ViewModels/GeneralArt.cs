@@ -16,6 +16,7 @@ public static partial class GeneralArt
             ["card:anniversary-jie-quan-cong"] = "boundary-quan-cong",
             ["card:anniversary-jie-cao-zhang"] = "boundary-cao-zhang-mobile",
             ["card:anniversary-jie-cao-zhi"] = "boundary-cao-zhi",
+            ["card:anniversary-jie-cao-rui"] = "cao-rui",
             ["card:anniversary-jie-gu-yong"] = "boundary-gu-yong-mobile",
             ["card:anniversary-jie-guo-huai"] = "boundary-guo-huai",
             ["card:anniversary-jie-wu-guo-tai"] = "boundary-wu-guo-tai",

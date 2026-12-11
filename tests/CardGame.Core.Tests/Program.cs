@@ -543,6 +543,7 @@ var tests = new (string Name, Action Body)[]
     ("Anniversary Jie Xu Sheng: stop early, no damage bonus and trick-only draw", AnniversaryJieXuShengChecks.BasicOnlyStopsEarlyWithoutDamageBonus),
     ("Anniversary Jie Cao Zhi: play Wine adds one Slash cold", AnniversaryJieCaoZhiChecks.PlayWineAddsOneSlashCold),
     ("Anniversary Jie Cao Zhi: dying Wine carries to own turn cold", AnniversaryJieCaoZhiChecks.DyingWineCarriesToOwnTurnCold),
+    ("Anniversary Jie Cao Rui: first Mingjian damage offers the giver Huituo cold", AnniversaryJieCaoRuiChecks.MingjianFirstDamageBelongsToGiverCold),
     ("Elite Shi Yu Ji: split gift and Dodge rewards stay with their edition cold", EliteShiYuJiChecks.SplitGiftAndDodgeRewardsStayWithTheirEditionCold),
     ("Skill program reuse: sections retain inline semantics and hashes", SkillProgramReuseChecks.ReusesSectionsWithInlineSemantics),
     ("Card Xi Zheng Wencan: per-target discard and directed actual-turn allowance cold", CardXiZhengChecks.WencanSettlesEachTargetAndExpiresWithOriginalTurnCold),

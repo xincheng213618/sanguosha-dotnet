@@ -8,5 +8,6 @@ public sealed partial record ActualTurnProgression(ActualTurnKind Kind, int Owne
 {
     internal IReadOnlyList<int>? HpChangedSeats { get; init; }
     internal IReadOnlyList<int>? DamageRecipientSeats { get; init; }
+    internal long? OwnerFirstDamageFrameId { get; init; }
     internal IReadOnlyList<int>? OwnerSlashDamageRecipientSeats { get; init; }
 }

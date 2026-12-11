@@ -60,6 +60,7 @@
 - 界徐盛（一将成名）。吴势力、4 体力。【破军】扣置的牌中若有装备牌，徐盛选择其中一张弃置。若有锦囊牌，徐盛摸一张牌。回合结束时，剩余牌回到原持有者手中。 [Card 规则说明](sources/card-anniversary-jie-xu-sheng.md) · [BWIKI 界徐盛，修订 32213](https://wiki.biligame.com/sgs/%E7%95%8C%E5%BE%90%E7%9B%9B)
 - 界伏皇后（一将成名）。群势力、3 体力。【惴恐】沿用其他角色回合开始时的拼点规则。【求援】仅在成为【杀】的目标时发动，只有因未交牌而新增的目标不能响应此【杀】。 [Card 规则说明](sources/card-anniversary-jie-fu-huang-hou.md) · [BWIKI 界伏皇后，修订 9572](https://wiki.biligame.com/sgs/%E7%95%8C%E4%BC%8F%E7%9A%87%E5%90%8E)
 - 界曹植（一将成名）。魏势力、3 体力。【落英】沿用经典版。【酒诗】每使用一张【酒】增加一次出牌阶段使用【杀】的额度，持续到曹植自己的回合结束。 [Card 规则说明](sources/card-anniversary-jie-cao-zhi.md) · [BWIKI 界曹植](https://wiki.biligame.com/sgs/界曹植)
+- 界曹叡（一将成名）。魏势力、3 体力。【明鉴】的受赠者在其下个回合第一次造成伤害后，曹叡可以额外发动一次【恢拓】。 [Card 规则说明](sources/card-anniversary-jie-cao-rui.md) · [BWIKI 界曹叡](https://wiki.biligame.com/sgs/界曹叡)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)

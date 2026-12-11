@@ -555,6 +555,10 @@ internal static class GeneralGalleryPerformanceChecks
             CheckEdition("card:anniversary-jie-cao-zhi", "界曹植·一将成名", "boundary-fame", "wei", 3, "boundary-cao-zhi",
                 "classic:luoying", "card:anniversary-jie-jiushi");
 
+            model.GeneralGallerySearchText = "界曹叡";
+            CheckEdition("card:anniversary-jie-cao-rui", "界曹叡", "boundary-fame", "wei", 3, "classic:cao-rui",
+                "classic:huituo", "card:anniversary-jie-mingjian", "classic:xingshuai");
+
             GeneralGalleryEntryViewModel CheckEdition(string id, string name, string series, string faction, int hp,
                 string portraitKey, params string[] skillIds)
             {

@@ -148,12 +148,12 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
                 SourceDamageParticipationOccurrence = sourceOccurrence,
                 TargetDamageParticipationOccurrence = targetOccurrence
             });
+            if (amount > 0 && !attack.IsSourceLess)
+                _actualTurnDamageRecorder.RecordAppliedDamage(damage,
+                    attack.EffectiveCardKind is { } channel && CoreNativeCardClassificationsRuntime.IsSlashCard(channel));
             if (qiaoHealthOwner is { } qiaoParent)
                 _characterDaQiaoXiaoQiaoHappyGodOperations.CompleteHappyQiaoHealthPayment(qiaoParent, target.Seat, HpChangeKind.Damage, healthBefore, target.Hp);
             attack.MarkDamageApplied();
-            if (amount > 0 && !attack.IsSourceLess && attack.EffectiveCardKind is { } channel &&
-                CoreNativeCardClassificationsRuntime.IsSlashCard(channel))
-                _actualTurnSlashDamageRecorder.RecordAppliedSlashDamage(source.Seat, target.Seat);
             _coreCompletedUndamagedTargetRevealOperations.RecordCompletedUndamagedTargetDamage(attack, damageFrameId, amount);
             _characterMaXiuMaTieOlOperations.RecordKenshangDamage(attack, damageFrameId, amount);
             if (amount > 0)

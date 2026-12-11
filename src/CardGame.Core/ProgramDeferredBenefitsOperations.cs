@@ -46,6 +46,10 @@ internal sealed class RequestFactionRecoveryDescriptor : ProgramOperationDescrip
 internal sealed class SetNextTurnRuleModifierDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.SetNextTurnRuleModifier;
+    // Follow-up opportunities bind to the original next-turn hand-limit grant.
+    public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
+        effect.RuleQuery == SkillRuleQuery.HandLimit
+            ? new(Activated: ProgramTrackedFact.FirstActualTurnOwnerDamage) : default;
     public override ISkillProgramEffectHandler Handler { get; } = new SetNextTurnRuleModifierHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GrantTurnRuleModifier,
         static (_, _) => { });

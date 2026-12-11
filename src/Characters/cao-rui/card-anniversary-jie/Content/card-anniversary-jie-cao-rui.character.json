@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-rui",
+  "skills": [
+    {
+      "registrationOrder": 924225,
+      "programBundle": "classic-cao-rui",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-mingjian",
+        "name": "明鉴",
+        "description": "出牌阶段限一次，你可以将所有手牌交给一名其他角色。其下个回合内，手牌上限和出牌阶段使用【杀】的次数上限各加一。其在该回合首次造成伤害后，你可以发动一次【恢拓】。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924226,
+      "pools": { "current": 924226 },
+      "definition": {
+        "id": "card:anniversary-jie-cao-rui",
+        "name": "界曹叡",
+        "portraitKey": "card_anniversary_jie_cao_rui",
+        "skillId": "classic:huituo",
+        "additionalSkillIds": ["card:anniversary-jie-mingjian", "classic:xingshuai"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:cao-rui",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

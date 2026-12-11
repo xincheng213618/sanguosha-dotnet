@@ -59,6 +59,7 @@ internal sealed partial class CoreActualTurnsRuntime
             TurnNumber = _coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._turnNumber,
             HpChangedSeats = null,
             DamageRecipientSeats = null,
+            OwnerFirstDamageFrameId = null,
             OwnerSlashDamageRecipientSeats = null
         };
         _coreCardUseModulesOperations.ExpireOwnerTurnStartDamageModifiers(current.Seat);

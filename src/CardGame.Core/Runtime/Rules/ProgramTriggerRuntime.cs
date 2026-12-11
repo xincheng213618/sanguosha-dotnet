@@ -365,7 +365,10 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
                 SkillProgramTriggerWindow.AfterDamageApplied =>
                 context.Amount > 0 && trigger.Subject switch
                 {
-                    SkillProgramTriggerSubject.Owner => context.TargetSeat == owner.Seat,
+                    SkillProgramTriggerSubject.Owner => context.TargetSeat == owner.Seat ||
+                        context.Window == SkillProgramTriggerWindow.AfterDamageApplied &&
+                        query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow,
+                            new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) == true,
                     SkillProgramTriggerSubject.DamageTarget => context.Window == SkillProgramTriggerWindow.DamageAppliedBeforeDying &&
                         features.HasOperation(SkillProgramEffectOp.DrawByDamageCardColor) && context.TargetSeat == owner.Seat,
                     SkillProgramTriggerSubject.Source =>
