@@ -5,24 +5,40 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLuYuShengMobileShiRuntime
 {
-    internal const string ShiLysRunweiSkill = MobileShiLuYuShengComposition.RunweiSkill;
     internal static CardConversionSource ShiLysSource(ProgramSkillFrame frame) => new(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId);
-    internal GameEngine.MobileShiLuYuShengTrack MobileShiLuYuShengTrackAt(int seat)
+    private GameEngine.MobileShiLuYuShengTrack MobileShiLuYuShengTrackAt(int seat, string skillId)
     {
         var phase = _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase();
-        var all = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiGrantIssuedEvent>().Where(e => e.Source.OwnerSeat == seat && e.ActualTurn == _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber).ToArray();
+        var all = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiGrantIssuedEvent>()
+            .Where(e => e.Source.OwnerSeat == seat && e.Source.SkillId == skillId &&
+                e.ActualTurn == _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber).ToArray();
         var grant = all.FirstOrDefault(e => e.Phase == phase && e.GainedCount > 0);
-        var marked = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiCardGrantedEvent>().Where(e => e.OwnerSeat == seat && e.TargetSeat == seat && e.Phase == phase).Select(e => e.CardId).Distinct().ToArray();
-        var refunded = phase is not null && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiDebtRefundedEvent>().Any(e => e.Source.OwnerSeat == seat && e.Phase == phase);
+        var marked = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiCardGrantedEvent>()
+            .Where(e => e.OwnerSeat == seat && e.TargetSeat == seat && e.Phase == phase && all.Any(g => g.FrameId == e.FrameId))
+            .Select(e => e.CardId).Distinct().ToArray();
+        var refunded = phase is not null && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiDebtRefundedEvent>()
+            .Any(e => e.Source.OwnerSeat == seat && e.Source.SkillId == skillId && e.Phase == phase);
         var progress = grant is null ? 0 : _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > grant.SequenceAfter && m.TurnNumber == _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber && m.From.OwnerSeat == seat && m.From.Zone is CardZoneKind.Hand or CardZoneKind.Equipment);
         return new(phase, all.Where(e => e.GainedCount > 0).Select(e => e.TargetSeat).Distinct().ToArray(), marked, grant?.GainedCount ?? 0, progress, refunded);
     }
 
-    internal GameEngine.MobileShiLuYuShengTrack? PeekMobileShiLuYuSheng(int seat) => MobileShiLuYuShengTrackAt(seat);
     internal MobileShiRunweiGrantIssuedEvent? ShiLysRunweiGrant(long id) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiGrantIssuedEvent>().SingleOrDefault(e => e.FrameId == id);
-    internal IReadOnlyList<ActualPhaseEndItem> CollectShiLysPhaseEndCandidates(ActualDiscardRecoveryPhaseKey phase) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiGrantIssuedEvent>().Where(e => e.Phase == phase && e.TargetSeat == e.Source.OwnerSeat && e.GainedCount > 0 && _coreMatchParticipantsPlayersAccess._players[e.Source.OwnerSeat].IsAlive).GroupBy(e => (e.Source.OwnerSeat, e.Source.SkillInstanceId)).Select(g => g.First()).Where(e => !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiPhaseEndConsumedEvent>().Any(c => c.GrantId == e.FrameId && c.Phase == phase)).Select(e => new ActualPhaseEndItem(new(e.Source.OwnerSeat, ShiLysRunweiSkill, MobileShiLuYuShengComposition.RunweiPhaseEndTrigger, e.Source.SkillInstanceId, e.GameplayHash, 0), e.FrameId)).ToArray();
+    internal IReadOnlyList<ActualPhaseEndItem> CollectShiLysPhaseEndCandidates(ActualDiscardRecoveryPhaseKey phase) =>
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiGrantIssuedEvent>()
+            .Where(e => e.Phase == phase && e.TargetSeat == e.Source.OwnerSeat && e.GainedCount > 0 &&
+                _coreMatchParticipantsPlayersAccess._players[e.Source.OwnerSeat].IsAlive)
+            .GroupBy(e => (e.Source.OwnerSeat, e.Source.SkillId, e.Source.SkillInstanceId)).Select(g => g.First())
+            .Where(e => !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiPhaseEndConsumedEvent>()
+                .Any(c => c.GrantId == e.FrameId && c.Phase == phase))
+            .Select(e => new ActualPhaseEndItem(new(e.Source.OwnerSeat, e.Source.SkillId, MobileShiLuYuShengComposition.RunweiPhaseEndTrigger,
+                e.Source.SkillInstanceId, e.GameplayHash, 0), e.FrameId)).ToArray();
     [ProgramPipelineHook(ProgramPipelinePhase.IssuedTriggerCandidate, 67400)]
-    internal bool IsIssuedShiLysPhaseEnd(ProgramTriggerCandidate c, ProgramSkillWindowContext context) => c.SkillId == ShiLysRunweiSkill && c.BindingId == MobileShiLuYuShengComposition.RunweiPhaseEndTrigger && _coreActualPhaseEndsOperations.IsExactActualPhaseEndCandidate(c, context) && context.ActualPhaseEnd is { } due && ShiLysRunweiGrant(due.EntitlementId)is { } grant && grant.Source.OwnerSeat == c.OwnerSeat && grant.Source.SkillInstanceId == c.SkillInstanceId && grant.GameplayHash == c.GameplayHash && grant.Phase == due.Phase && grant.TargetSeat == c.OwnerSeat && grant.GainedCount > 0;
+    internal bool IsIssuedShiLysPhaseEnd(ProgramTriggerCandidate c, ProgramSkillWindowContext context) =>
+        MobileShiLuYuShengComposition.IsRunwei(c.SkillId) && c.BindingId == MobileShiLuYuShengComposition.RunweiPhaseEndTrigger &&
+        _coreActualPhaseEndsOperations.IsExactActualPhaseEndCandidate(c, context) && context.ActualPhaseEnd is { } due &&
+        ShiLysRunweiGrant(due.EntitlementId) is { } grant && grant.Source.OwnerSeat == c.OwnerSeat && grant.Source.SkillId == c.SkillId &&
+        grant.Source.SkillInstanceId == c.SkillInstanceId && grant.GameplayHash == c.GameplayHash &&
+        grant.Phase == due.Phase && grant.TargetSeat == c.OwnerSeat && grant.GainedCount > 0;
     SkillProgramStepOutcome IMobileShiLuYuShengProgramHost.ResolveRunweiGrant(ProgramSkillFrame frame) => BeginMobileShiRunweiGrant(frame);
     SkillProgramStepOutcome IMobileShiLuYuShengProgramHost.ResolveRunweiLossDebt(ProgramSkillFrame frame) => ResolveMobileShiRunweiLossDebt(frame);
     SkillProgramStepOutcome IMobileShiLuYuShengProgramHost.ResolveRunweiPhaseEnd(ProgramSkillFrame frame) => ResolveMobileShiRunweiPhaseEnd(frame);
@@ -30,11 +46,13 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 67400)]
     internal bool CanOfferMobileShiLuYuSheng(ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, ProgramSkillWindowContext context)
     {
-        if (candidate.SkillId == ShiLysRunweiSkill)
+        if (MobileShiLuYuShengComposition.IsRunwei(candidate.SkillId))
         {
-            var track = PeekMobileShiLuYuSheng(candidate.OwnerSeat);
             if (trigger.Id == MobileShiLuYuShengComposition.RunweiLossDebtTrigger)
+            {
+                var track = MobileShiLuYuShengTrackAt(candidate.OwnerSeat, candidate.SkillId);
                 return _coreActualTurnProgressPhaseTurnNumberAccess._phase == TurnPhase.Play && track is { DebtRequired: > 0, Refunded: false } && context.MovementBatch?.DiscardRecoveryPhase == track.Phase;
+            }
             if (trigger.Id == MobileShiLuYuShengComposition.RunweiPhaseEndTrigger)
                 return IsIssuedShiLysPhaseEnd(candidate, context);
             return true;
@@ -60,14 +78,14 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
 
     internal int[] MobileShiRunweiRecipientSeats(ProgramSkillFrame f)
     {
-        var track = PeekMobileShiLuYuSheng(f.OwnerSeat);
-        return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && (track is null || !track.Refunded || !track.GainedSeats.Contains(p.Seat))).Select(p => p.Seat).ToArray();
+        var track = MobileShiLuYuShengTrackAt(f.OwnerSeat, f.SkillId);
+        return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && (!track.Refunded || !track.GainedSeats.Contains(p.Seat))).Select(p => p.Seat).ToArray();
     }
 
-    internal void RefundMobileShiRunweiPhaseUse(int ownerSeat)
+    private void RefundMobileShiRunweiPhaseUse(ProgramSkillFrame f)
     {
-        var activation = _contentRegistryOperations._contentRegistry.GetSkill(ShiLysRunweiSkill).Program!.Activations.Single(item => item.Id == MobileShiLuYuShengComposition.RunweiActivation);
-        var key = (ownerSeat, ShiLysRunweiSkill, activation.UsageGroup);
+        var activation = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!.Activations.Single(item => item.Id == MobileShiLuYuShengComposition.RunweiActivation);
+        var key = (f.OwnerSeat, f.SkillId, activation.UsageGroup);
         _coreGameEngineSkillProgramsProgramPhaseUsesAccess._programPhaseUses[key] = Math.Max(0, _coreGameEngineSkillProgramsProgramPhaseUsesAccess._programPhaseUses.GetValueOrDefault(key) - 1);
     }
 
@@ -76,7 +94,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         if (f.MobileShiLuYuSheng is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != f.Id)
             throw new InvalidOperationException("Runwei requires its original unpaid instruction.");
-        if (f.SkillId != ShiLysRunweiSkill || f.ActivationId != MobileShiLuYuShengComposition.RunweiActivation || f.TriggerId != null)
+        if (!MobileShiLuYuShengComposition.IsRunwei(f.SkillId) || f.ActivationId != MobileShiLuYuShengComposition.RunweiActivation || f.TriggerId != null)
             throw new InvalidOperationException("Runwei requires its exact reveal-grant activation.");
         var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
         var pileCount = _cardZonesOperations._cardZones.Count(CardLocation.DrawPile);
@@ -86,7 +104,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         {
             // Nothing can be revealed or nobody is targetable: refund the spent
             // activation exactly like the friend-event maximum-cost refund.
-            RefundMobileShiRunweiPhaseUse(f.OwnerSeat);
+            RefundMobileShiRunweiPhaseUse(f);
             return SkillProgramStepOutcome.Continue;
         }
 
@@ -99,14 +117,17 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     }
 
     internal static bool ShiLysIsRed(Card card) => card.Suit is Suit.Heart or Suit.Diamond;
+    private int[] RunweiRevealCounts(ProgramSkillFrame frame) => Enumerable.Range(1,
+        Math.Min(MobileShiLuYuShengComposition.RunweiRevealLimit(frame.SkillId),
+            _cardZonesOperations._cardZones.Count(CardLocation.DrawPile))).ToArray();
+
     internal void ContinueMobileShiRunwei(long id)
     {
         if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { MobileShiLuYuSheng: { Operation: "runwei" } r } f || f.Id != id)
             return;
         if (r.Stage == 0)
         {
-            var pileCount = _cardZonesOperations._cardZones.Count(CardLocation.DrawPile);
-            var counts = Enumerable.Range(1, Math.Min(5, pileCount)).ToArray();
+            var counts = RunweiRevealCounts(f);
             if (counts.Length == 0)
             {
                 FinishShiLys(f);
@@ -126,6 +147,8 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
 
         if (r.Stage == 1)
         {
+            if (!RunweiRevealCounts(f).Contains(r.RevealedCount))
+                throw new InvalidOperationException("Runwei reveal exceeds its available cards or edition limit.");
             _coreProgramLifecycleOperations.RevealProgramTopCards(f.Id, f.OwnerSeat, r.RevealedCount, null, MobileShiLuYuShengComposition.RunweiRevealBind, SkillProgramCardSetVisibility.Public);
             f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
             r = f.MobileShiLuYuSheng!;
@@ -176,6 +199,9 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     internal (Card Card, CardLocation Location)[] ShiLysRunweiRevealedCards(ProgramSkillFrame f)
     {
         var set = _coreProgramLifecycleOperations.GetProgramCardSet(f, MobileShiLuYuShengComposition.RunweiRevealBind);
+        if (set.CardIds.Count != f.MobileShiLuYuSheng?.RevealedCount || set.CardIds.Count < 1 ||
+            set.CardIds.Count > MobileShiLuYuShengComposition.RunweiRevealLimit(f.SkillId))
+            throw new InvalidOperationException("Runwei lost its original reveal count.");
         var pairs = new (Card, CardLocation)[set.CardIds.Count];
         for (var i = 0; i < set.CardIds.Count; i++)
         {
@@ -197,7 +223,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = r with { Stage = 9 }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         StampShiLysBefore(f.Id);
         if (leftovers.Length > 0)
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(leftovers.Select(p => p.Card.Id).ToArray(), CardLocation.DiscardPile, new(MobileShiLuYuShengComposition.RunweiLeftoverMoveReason));
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(leftovers.Select(p => p.Card.Id).ToArray(), CardLocation.DiscardPile, new($"skill-program.{f.SkillId}.leftover"));
         SealShiLys(f.Id);
         ContinueMobileShiRunwei(f.Id);
     }
@@ -211,7 +237,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         if (r.Phase is null || !MobileShiRunweiRecipientSeats(f).Contains(r.TargetSeat) || matched.Length == 0)
             throw new InvalidOperationException("Runwei lost its original phase, legal recipient or chosen real color group.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = r with { Stage = 9, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(matched, CardLocation.Hand(r.TargetSeat), new(MobileShiLuYuShengComposition.RunweiGrantMoveReason), (batch, moves) =>
+        _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(matched, CardLocation.Hand(r.TargetSeat), new($"skill-program.{f.SkillId}.grant"), (batch, moves) =>
         {
             var gained = moves.Where(m => m.To == CardLocation.Hand(r.TargetSeat)).ToArray();
             foreach (var m in gained)
@@ -219,7 +245,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiRunweiGrantIssuedEvent(f.Id, ShiLysSource(f), f.GameplayHash, _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, r.TargetSeat, cards.Length, gained.Length, red) { Phase = r.Phase, SequenceAfter = moves.Max(m => m.Sequence) });
         });
         if (leftovers.Length > 0)
-            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(leftovers, CardLocation.DiscardPile, new(MobileShiLuYuShengComposition.RunweiLeftoverMoveReason));
+            _coreProgramAtomicCardMovesOperations.MoveProgramCardsFromMultipleSources(leftovers, CardLocation.DiscardPile, new($"skill-program.{f.SkillId}.leftover"));
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 润微：展示 {(cards.Length)} 张，令 {(_coreMatchParticipantsPlayersAccess._players[r.TargetSeat].Name)} 获得其中{((red ? "红色" : "黑色"))}牌。", f.OwnerSeat, r.TargetSeat);
         SealShiLys(f.Id);
         ContinueMobileShiRunwei(f.Id);
@@ -291,7 +317,7 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         var branch = selected.Parameters["branch"];
         IReadOnlyList<PromptChoice> current = branch switch
         {
-            "count" => ShiLysRunweiCountChoices(f, Enumerable.Range(1, Math.Min(5, _cardZonesOperations._cardZones.Count(CardLocation.DrawPile))).ToArray()),
+            "count" => ShiLysRunweiCountChoices(f, RunweiRevealCounts(f)),
             "target" => ShiLysRunweiRecipientChoices(f, MobileShiRunweiRecipientSeats(f)),
             "color" => ShiLysRunweiColorChoices(f, ShiLysRunweiRevealedCards(f).Any(pair => ShiLysIsRed(pair.Card)), ShiLysRunweiRevealedCards(f).Any(pair => !ShiLysIsRed(pair.Card))),
             _ => throw new InvalidOperationException("Runwei choice lost its known native branch.")};
@@ -320,12 +346,12 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     internal SkillProgramStepOutcome ResolveMobileShiRunweiLossDebt(ProgramSkillFrame input)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
-        var track = MobileShiLuYuShengTrackAt(f.OwnerSeat);
-        if (f.SkillId != ShiLysRunweiSkill || f.TriggerId != MobileShiLuYuShengComposition.RunweiLossDebtTrigger || f.WindowContext?.MovementBatch is not { } batch)
+        if (!MobileShiLuYuShengComposition.IsRunwei(f.SkillId) || f.TriggerId != MobileShiLuYuShengComposition.RunweiLossDebtTrigger || f.WindowContext?.MovementBatch is not { } batch)
             throw new InvalidOperationException("Runwei refund needs the exact native owner-loss batch.");
+        var track = MobileShiLuYuShengTrackAt(f.OwnerSeat, f.SkillId);
         if (_coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _coreActualTurnProgressPhaseTurnNumberAccess._phase != TurnPhase.Play || batch.DiscardRecoveryPhase != track.Phase || track.Phase?.ActorSeat != f.OwnerSeat || track.Refunded || track.DebtRequired <= 0 || track.DebtProgress < track.DebtRequired)
             return SkillProgramStepOutcome.Continue;
-        RefundMobileShiRunweiPhaseUse(f.OwnerSeat);
+        RefundMobileShiRunweiPhaseUse(f);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiRunweiDebtRefundedEvent(f.Id, ShiLysSource(f), f.GameplayHash, _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, track.DebtRequired, track.DebtProgress) { Phase = track.Phase });
         _coreMatchLogOperations.AddLog("SkillEffect", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 润微：本阶段失去牌数已达到 X={(track.DebtRequired)}，本阶段唯一一次重新发动机会已解锁。", f.OwnerSeat);
         return SkillProgramStepOutcome.Continue;
@@ -337,14 +363,17 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
         var candidate = new ProgramTriggerCandidate(f.OwnerSeat, f.SkillId, f.TriggerId!, f.SkillInstanceId, f.GameplayHash, 0);
         if (f.WindowContext is not { } context || !IsIssuedShiLysPhaseEnd(candidate, context) || context.ActualPhaseEnd is not { } due || ShiLysRunweiGrant(due.EntitlementId)is not { Phase: { } phase } grant)
             throw new InvalidOperationException("Runwei cleanup requires its original issued actual-phase grant.");
-        var marked = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiCardGrantedEvent>().Where(e => e.OwnerSeat == f.OwnerSeat && e.TargetSeat == f.OwnerSeat && e.Phase == phase && ShiLysRunweiGrant(e.FrameId)?.Source.SkillInstanceId == f.SkillInstanceId).Select(e => e.CardId).Distinct().ToArray();
+        var marked = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiRunweiCardGrantedEvent>()
+            .Where(e => e.OwnerSeat == f.OwnerSeat && e.TargetSeat == f.OwnerSeat && e.Phase == phase &&
+                ShiLysRunweiGrant(e.FrameId) is { } source && source.Source.SkillId == f.SkillId &&
+                source.Source.SkillInstanceId == f.SkillInstanceId).Select(e => e.CardId).Distinct().ToArray();
         var allowed = _coreTurnHandCategoryRestrictionsOperations.GetSelfDiscardableOwnedHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Select(c => c.Id).ToHashSet();
         var hands = marked.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == CardLocation.Hand(f.OwnerSeat) && allowed.Contains(id)).ToArray();
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { MobileShiLuYuSheng = new("runwei-end", _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, Stage: 9, Discarded: hands.Length) { Source = grant.Source, GameplayHash = grant.GameplayHash, Phase = phase, GrantId = grant.FrameId, Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiRunweiPhaseEndConsumedEvent(f.Id, grant.FrameId, phase));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiRunweiPhaseEndDiscardedEvent(f.Id, grant.Source, grant.GameplayHash, _coreActualTurnProgressPhaseTurnNumberAccess._turnNumber, hands.Length, marked.Length - hands.Length) { Phase = phase });
         if (hands.Length > 0)
-            _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, hands, new(MobileShiLuYuShengComposition.RunweiPhaseEndMoveReason));
+            _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, hands, new($"skill-program.{f.SkillId}.phase-end"));
         SealShiLys(f.Id);
         ResumeShiLysLuYuSheng(f.Id);
         return SkillProgramStepOutcome.AwaitChild;
@@ -609,14 +638,14 @@ internal sealed partial class CharacterLuYuShengMobileShiRuntime
     internal PromptChoice ChooseShiLysShuanghuai(PendingDecision prompt) => prompt.Choices[0];
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiLuYuShengPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId != ShiLysRunweiSkill && !MobileShiLuYuShengComposition.IsShuanghuai(skillId))
+        if (!MobileShiLuYuShengComposition.IsRunwei(skillId) && !MobileShiLuYuShengComposition.IsShuanghuai(skillId))
             return[];
         var result = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
         {
-            if (skillId == ShiLysRunweiSkill)
+            if (MobileShiLuYuShengComposition.IsRunwei(skillId))
             {
-                var state = MobileShiLuYuShengTrackAt(owner.Seat);
+                var state = MobileShiLuYuShengTrackAt(owner.Seat, skillId);
                 result.Add(new(instance.SkillInstanceId, "runwei-required", ProgramPublicRuleStateKind.GameActivationProgress, state.DebtRequired));
                 result.Add(new(instance.SkillInstanceId, "runwei-progress", ProgramPublicRuleStateKind.GameActivationProgress, Math.Min(state.DebtRequired, state.DebtProgress)));
                 result.Add(new(instance.SkillInstanceId, "runwei-refunded", ProgramPublicRuleStateKind.GameActivationProgress, state.Refunded ? 1 : 0));

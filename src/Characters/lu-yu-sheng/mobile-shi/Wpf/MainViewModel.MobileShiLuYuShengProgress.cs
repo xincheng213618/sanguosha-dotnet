@@ -4,11 +4,12 @@ public sealed partial class MainViewModel
 {
     private HumanSkillViewModel ApplyMobileShiLuYuShengProgress(HumanSkillViewModel skill)
     {
-        if (skill.ContentId is not ("mobile:shi-runwei" or "mobile:shi-shuanghuai" or "card:overseas-shi-shuanghuai") ||
+        var runwei = skill.ContentId is "mobile:shi-runwei" or "card:elite-i-shi-runwei";
+        if ((!runwei && skill.ContentId is not ("mobile:shi-shuanghuai" or "card:overseas-shi-shuanghuai")) ||
             _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?.SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var states = runtime.PublicRuleStates ?? [];
         int Value(string id) => states.FirstOrDefault(s => s.StateId == id)?.Value ?? 0;
-        if (skill.ContentId == "mobile:shi-runwei")
+        if (runwei)
         {
             var required = Value("runwei-required"); var progress = Value("runwei-progress"); var refunded = Value("runwei-refunded") != 0;
             var repeatUsed = refunded && runtime.Usages.Any(u => u.Scope == SkillUsageScope.Phase && u.UsageId == "reveal-grant" && u.Count > 0);

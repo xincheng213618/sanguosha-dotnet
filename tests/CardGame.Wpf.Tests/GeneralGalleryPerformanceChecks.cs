@@ -185,6 +185,26 @@ internal static class GeneralGalleryPerformanceChecks
                 overseasLulian.Contains("存活角色", StringComparison.Ordinal) && overseasLulian.Contains("自己", StringComparison.Ordinal),
                 "The two Sun Chen entries show their own Nigu rewards and Lulian fire targets.");
 
+            foreach (var (search, edition, id, firstSkill, secondSkill) in new[]
+            {
+                ("势辛宪英", "精英测试I", "card:elite-i-shi-xin-xian-ying", "card:elite-i-shi-jiejie", "mobile:shi-qingshi"),
+                ("势陆郁生", "精英测试I", "card:elite-i-shi-lu-yu-sheng", "card:elite-i-shi-runwei", "mobile:shi-shuanghuai"),
+                ("势孙峻", "测试服", "card:test-shi-sun-jun", "card:test-shi-xiongtu", "mobile:shi-xianshuai")
+            })
+            {
+                model.GeneralGallerySearchText = search;
+                var entry = model.GeneralGalleryEntries.Single(item => item.GeneralId == id);
+                var mobile = model.GeneralGalleryEntries.Single(item => item.Name == search);
+                Program.Assert(entry.Name == $"{search}·{edition}" && entry.IsPlayable && entry.SeriesId == "shi" &&
+                    entry.HealthImages.Count == 3 && entry.Portrait.Image is BitmapSource &&
+                    GeneralArt.GetSkin(id)?.LocalPath == GeneralArt.GetSkin(mobile.GeneralId)?.LocalPath &&
+                    content.Generals[id].SkillIds.SequenceEqual([firstSkill, secondSkill]) &&
+                    entry.Skills[0].Description != mobile.Skills[0].Description &&
+                    entry.Skills[1].Description == mobile.Skills[1].Description &&
+                    content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
+                    $"{id} has its own first skill and shares the mobile second skill and portrait.");
+            }
+
             model.GeneralGallerySearchText = "势陆郁生";
             var mobileLuYuSheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-lu-yu-sheng");
             var overseasLuYuSheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-lu-yu-sheng");

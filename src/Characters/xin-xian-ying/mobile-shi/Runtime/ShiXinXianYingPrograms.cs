@@ -60,17 +60,22 @@ internal sealed class ShiXinXianYingHandler(SkillProgramEffectOp op) : ISkillPro
 }
 internal static class ShiXinXianYingComposition
 {
+    internal const string MobileJiejie = "mobile:shi-jiejie";
+    internal const string EliteJiejie = "card:elite-i-shi-jiejie";
+    internal const string Qingshi = "mobile:shi-qingshi";
+    internal static bool IsJiejie(string skillId) => skillId is MobileJiejie or EliteJiejie;
+
     [ProgramCatalogValidation(48200)] internal static void Validate(string path, SkillProgram p)
     {
-        if (!p.Activations.SelectMany(a => a.Effects).Concat(p.Triggers.SelectMany(t => t.Effects)).Any(e => e.Op is SkillProgramEffectOp.ResolveMobileShiXinXianYingJiejie or SkillProgramEffectOp.ResolveMobileShiXinXianYingQingshi)) return;
+        if (!IsJiejie(p.Id) && p.Id != Qingshi && !p.Activations.SelectMany(a => a.Effects).Concat(p.Triggers.SelectMany(t => t.Effects)).Any(e => e.Op is SkillProgramEffectOp.ResolveMobileShiXinXianYingJiejie or SkillProgramEffectOp.ResolveMobileShiXinXianYingQingshi)) return;
         static bool E(SkillProgramEffect e, SkillProgramEffectOp op, SkillProgramEffectTarget target) => e.Op == op && e.Target == target && e.TargetReference is null && e.Condition.Kind == SkillProgramConditionKind.Always;
-        var okay = p.Id == "mobile:shi-jiejie" ? p.Triggers.Count == 0 && p.Activations.Count == 2 && p.Activations.All(a =>
+        var okay = IsJiejie(p.Id) ? p.Triggers.Count == 0 && p.Activations.Count == 2 && p.Activations.All(a =>
             a.MinCards == 0 && a.MaxCards == 0 && a.MinTargets == 0 && a.MaxTargets == 0 && a.TargetKind == SkillProgramTargetKind.AnyLiving &&
             a.UsesPerTurn is null && a.UsesPerGame is null && a.UsesPerPhase == 1 && a.UsageGroup == a.Id && a.Condition.Kind == SkillProgramConditionKind.Always &&
             a.CardKinds.Count == 0 && a.CardSuits.Count == 0 && a.CardCategories.Count == 0 && a.CardCountExpression is null &&
             a.EquipmentSlots.Count == 0 && a.MarkerCost is null && !a.ContinueAfterOwnerDeath && !a.SelectedCardsSameSuit && !a.SelectedCardsDistinctSuits && a.Effects is [var e] &&
             E(e, SkillProgramEffectOp.ResolveMobileShiXinXianYingJiejie, a.OtherCharactersOnly ? SkillProgramEffectTarget.Activator : SkillProgramEffectTarget.Owner) &&
-            a.Id == (a.OtherCharactersOnly ? "other-play-phase" : "own-play-phase")) : p.Id == "mobile:shi-qingshi" && p.Activations.Count == 0 &&
+            a.Id == (a.OtherCharactersOnly ? "other-play-phase" : "own-play-phase")) : p.Id == Qingshi && p.Activations.Count == 0 &&
             p.Triggers is [{ Id: "damage-qingshi", Window: SkillProgramTriggerWindow.AfterDamageApplied, Subject: SkillProgramTriggerSubject.Owner, Optional: true,
                 DamageOccurrence: SkillProgramDamageOccurrence.PerDamage, Effects: [var q] }] && E(q, SkillProgramEffectOp.ResolveMobileShiXinXianYingQingshi, SkillProgramEffectTarget.Owner);
         if (!okay || p.ViewAs.Count != 0 || p.CardPolicies.Count != 0 || p.Modifiers.Count != 0 || p.CardIdentities.Count != 0 || p.BooleanStates.Count != 0)

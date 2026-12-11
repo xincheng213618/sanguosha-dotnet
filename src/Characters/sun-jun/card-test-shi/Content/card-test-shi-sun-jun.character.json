@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sun-jun",
+  "skills": [
+    {
+      "registrationOrder": 924213,
+      "programBundle": "card-test-shi-sun-jun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:test-shi-xiongtu",
+        "name": "凶图",
+        "description": "出牌阶段限一次。你可以展示另一名角色的一张手牌，然后选择弃置该牌，或弃置X张牌并对该角色造成1点伤害。X为本回合尚未进入弃牌堆的花色数。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924214,
+      "pools": { "current": 924214 },
+      "definition": {
+        "id": "card:test-shi-sun-jun",
+        "name": "势孙峻·测试服",
+        "portraitKey": "mobile-shi-sun-jun",
+        "skillId": "card:test-shi-xiongtu",
+        "additionalSkillIds": ["mobile:shi-xianshuai"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:sun-jun",
+        "variantId": "card-test-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:lu-yu-sheng",
+  "skills": [
+    {
+      "registrationOrder": 924211,
+      "programBundle": "card-elite-i-shi-lu-yu-sheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-runwei",
+        "name": "润微",
+        "description": "出牌阶段限一次，你可以展示牌堆顶至多三张牌，令一名角色获得其中一种颜色的所有牌。本阶段你再失去等量的牌后，可以再次发动此技能，每阶段仅可重发一次，且不能选择本回合已因润微获得过牌的角色。本阶段结束时，你弃置手牌中以此法获得的牌。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924212,
+      "pools": { "current": 924212 },
+      "definition": {
+        "id": "card:elite-i-shi-lu-yu-sheng",
+        "name": "势陆郁生·精英测试I",
+        "portraitKey": "mobile-shi-lu-yu-sheng",
+        "skillId": "card:elite-i-shi-runwei",
+        "additionalSkillIds": ["mobile:shi-shuanghuai"],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:lu-yu-sheng",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

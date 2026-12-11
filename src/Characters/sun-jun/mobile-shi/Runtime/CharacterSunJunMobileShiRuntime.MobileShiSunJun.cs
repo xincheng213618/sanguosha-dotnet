@@ -6,18 +6,26 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterSunJunMobileShiRuntime
 {
     internal const string ShiSjXiongtu = "mobile:shi-xiongtu", ShiSjXianshuai = "mobile:shi-xianshuai";
+    internal const string TestShiSjXiongtu = "card:test-shi-xiongtu";
     internal const string OverseasShiSjXiongtu = "card:overseas-shi-xiongtu";
     internal const string OverseasShiSjXianshuai = "card:overseas-shi-xianshuai";
     internal const string ShiSjRewardedInPlay = "rewarded-in-play";
     internal const string ShiSjDiscard = "skill.mobile-shi-sun-jun.discard", ShiSjDraw = "skill-program.mobile-shi-sun-jun.draw";
 
-    internal static bool IsShiSjXiongtu(string skillId) => skillId is ShiSjXiongtu or OverseasShiSjXiongtu;
-    internal static int ShiSjDrawCount(string skillId) => skillId == OverseasShiSjXiongtu ? 2 : 1;
+    internal static bool IsShiSjXiongtu(string skillId) => skillId is ShiSjXiongtu or OverseasShiSjXiongtu or TestShiSjXiongtu;
+    internal static int ShiSjDrawCount(string skillId) => skillId switch
+    {
+        ShiSjXiongtu => 1,
+        OverseasShiSjXiongtu => 2,
+        _ => 0
+    };
     internal static CardConversionSource ShiSjSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IShiSunJunHost.Resolve(ProgramSkillFrame f, bool benefit) => BeginShiSj(f, benefit);
 
     internal int ShiSjPhaseLimit(CharacterState owner, string skillId, string? skillInstanceId = null)
     {
+        if (skillId == TestShiSjXiongtu)
+            return 1;
         var phase = _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase();
         if (phase is not { Kind: ActualDiscardRecoveryPhaseKind.Play } || phase.ActorSeat != owner.Seat)
             return 1;
@@ -40,7 +48,8 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
 
     internal bool ShiSjDamageBenefitEligible(int owner, string skillId, string instance, ProgramSkillWindowContext context)
     {
-        if (context is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, SourceSeat: { } source,
+        if (ShiSjDrawCount(skillId) == 0 ||
+            context is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, SourceSeat: { } source,
                 DamageFrameId: { } damageId, Amount: > 0 } || source != owner ||
             !_coreProgramPersistentStateOperations.GetProgramBooleanState2(owner, skillId, instance, "armed") ||
             _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == damageId) is not DamageFrame damage)
@@ -275,7 +284,7 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
     [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiXiongtuDamageBenefit)]
     internal void ReturnShiSjDraw(ProgramSkillFrame f, NativeDrawOutcome outcome)
     {
-        if (f.ShiSunJun is not { Stage: ShiSunJunStage.Drawing } r || outcome.RecipientSeat != f.OwnerSeat ||
+        if (f.ShiSunJun is not { Stage: ShiSunJunStage.Drawing } r || outcome.RecipientSeat != f.OwnerSeat || outcome.RequestedCount <= 0 ||
             outcome.RequestedCount != ShiSjDrawCount(f.SkillId) ||
             (f.SkillId == ShiSjXiongtu && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiSunJunDrawReturnedEvent>().Any(e => e.FrameId == f.Id)))
             throw new InvalidOperationException("Xiongtu reward lost its once-issued exact native draw return.");
@@ -342,18 +351,18 @@ internal sealed partial class CharacterSunJunMobileShiRuntime
             return [];
 
         var cost = 4 - System.Numerics.BitOperations.PopCount((uint)(_coreTurnDiscardSuitHistoryOperations.Value.CurrentTurnDiscardSuitMask & 15));
-        return _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances
-            .Where(instance => instance.SkillId == id)
-            .SelectMany(instance => new[]
-            {
-                new ProgramPublicRuleStateSnapshot(instance.SkillInstanceId, "show-hand", ProgramPublicRuleStateKind.ActivationLimit,
-                    ShiSjPhaseLimit(owner, id, instance.SkillInstanceId),
-                    _coreGameEngineSkillProgramsProgramPhaseUsesAccess._programPhaseUses.GetValueOrDefault(
-                        (owner.Seat, id, instance.Program.Activations.Single().UsageGroup)), SkillUsageScope.Phase),
-                new ProgramPublicRuleStateSnapshot(instance.SkillInstanceId, "xiongtu-cost", ProgramPublicRuleStateKind.GameActivationProgress, cost),
-                new ProgramPublicRuleStateSnapshot(instance.SkillInstanceId, "xiongtu-armed", ProgramPublicRuleStateKind.GameActivationProgress,
-                    _coreProgramPersistentStateOperations.GetProgramBooleanState2(owner.Seat, id, instance.SkillInstanceId, "armed") ? 1 : 0)
-            })
-            .ToArray();
+        var states = new List<ProgramPublicRuleStateSnapshot>();
+        foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(instance => instance.SkillId == id))
+        {
+            states.Add(new(instance.SkillInstanceId, "show-hand", ProgramPublicRuleStateKind.ActivationLimit,
+                ShiSjPhaseLimit(owner, id, instance.SkillInstanceId),
+                _coreGameEngineSkillProgramsProgramPhaseUsesAccess._programPhaseUses.GetValueOrDefault(
+                    (owner.Seat, id, instance.Program.Activations.Single().UsageGroup)), SkillUsageScope.Phase));
+            states.Add(new(instance.SkillInstanceId, "xiongtu-cost", ProgramPublicRuleStateKind.GameActivationProgress, cost));
+            if (ShiSjDrawCount(id) > 0)
+                states.Add(new(instance.SkillInstanceId, "xiongtu-armed", ProgramPublicRuleStateKind.GameActivationProgress,
+                    _coreProgramPersistentStateOperations.GetProgramBooleanState2(owner.Seat, id, instance.SkillInstanceId, "armed") ? 1 : 0));
+        }
+        return states;
     }
 }

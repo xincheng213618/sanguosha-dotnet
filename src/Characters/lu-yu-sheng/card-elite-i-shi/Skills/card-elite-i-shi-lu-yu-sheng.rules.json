@@ -1,0 +1,38 @@
+{
+  "skills": [
+    {
+      "id": "card:elite-i-shi-runwei",
+      "revision": 1,
+      "activations": [
+        {
+          "id": "reveal-grant",
+          "minCards": 0, "maxCards": 0,
+          "minTargets": 0, "maxTargets": 0,
+          "targetKind": "anyLiving",
+          "usesPerTurn": null, "usesPerPhase": 1,
+          "condition": { "kind": "always" },
+          "effects": [{ "op": "resolveMobileShiRunweiGrant", "target": "owner" }]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "loss-debt",
+          "window": "cardsMoved",
+          "subject": "owner",
+          "optional": false,
+          "sourceZones": ["hand", "equipment"],
+          "movementOccurrence": "perOwnerBatch",
+          "effects": [{ "op": "resolveMobileShiRunweiLossDebt", "target": "owner" }]
+        },
+        {
+          "id": "phase-end-return",
+          "window": "actualPhaseEnded",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveMobileShiRunweiPhaseEnd", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

@@ -29,8 +29,8 @@ internal sealed partial class CharacterXinXianYingMobileShiEntries
     internal ProgramSkillFrame? ShiXxyObserverRoot() => _resolve().ShiXxyObserverRoot();
     internal IEnumerable<CardSnapshot> ShiXxyPrivateCards(int viewer) => _resolve().ShiXxyPrivateCards(viewer);
     internal bool ShiXxyRecoveryParent(ProgramSkillFrame f, RecoveryReplacementFrame recovery) => _resolve().ShiXxyRecoveryParent(f, recovery);
-    internal int ShiXxyRoundMask(int owner, int actor) => _resolve().ShiXxyRoundMask(owner, actor);
-    internal int ShiXxyRoundUsed(int owner) => _resolve().ShiXxyRoundUsed(owner);
+    internal int ShiXxyRoundMask(int owner, int actor, string skillId) => _resolve().ShiXxyRoundMask(owner, actor, skillId);
+    internal int ShiXxyRoundUsed(int owner, string skillId) => _resolve().ShiXxyRoundUsed(owner, skillId);
     internal bool ShiXxySameCamp(int owner, int target) => _resolve().ShiXxySameCamp(owner, target);
     internal bool ShiXxySlashQuota(ProgramSlashQuotaQuery q) => _resolve().ShiXxySlashQuota(q);
 }

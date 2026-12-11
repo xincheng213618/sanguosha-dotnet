@@ -355,9 +355,11 @@ public static class GeneralGalleryCatalog
         groups.Add("card:peak-doudizhu-shi-guo-yuan", "shi");
         groups.Add("card:peak-doudizhu-shi-dong-zhao", "shi");
         groups.Add("mobile:shi-xin-xian-ying", "shi");
+        groups.Add("card:elite-i-shi-xin-xian-ying", "shi");
         groups.Add("mobile:shi-huan-jie", "shi");
         groups.Add("card:overseas-shi-huan-jie", "shi");
         groups.Add("mobile:shi-lu-yu-sheng", "shi");
+        groups.Add("card:elite-i-shi-lu-yu-sheng", "shi");
         groups.Add("card:overseas-shi-lu-yu-sheng", "shi");
         groups.Add("mobile:shi-lu-su", "shi");
         groups.Add("card:elite-iii-shi-lu-su", "shi");
@@ -370,6 +372,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:elite-i-shi-yang-hong", "shi");
         groups.Add("card:overseas-shi-sun-chen", "shi");
         groups.Add("mobile:shi-sun-jun", "shi");
+        groups.Add("card:test-shi-sun-jun", "shi");
         groups.Add("card:overseas-shi-sun-jun", "shi");
         groups.Add("mobile:shi-cao-zhen", "shi");
         groups.Add("card:overseas-shi-cao-zhen", "shi");

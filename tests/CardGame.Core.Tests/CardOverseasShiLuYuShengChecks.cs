@@ -5,10 +5,94 @@ using static BoundaryLiDianChecks;
 internal static class CardOverseasShiLuYuShengChecks
 {
     private const string Overseas = "card:overseas-shi-lu-yu-sheng", Mobile = "mobile:shi-lu-yu-sheng";
+    private const string Elite = "card:elite-i-shi-lu-yu-sheng", EliteRunwei = "card:elite-i-shi-runwei";
     private const string OverseasGuard = "card:overseas-shi-shuanghuai", MobileGuard = "mobile:shi-shuanghuai";
     private const string Mode = "identity:classic-fixture-shuanghuai", Deck = "fixture:shuanghuai-deck";
     private const int Owner = 0, First = 1, Middle = 2, Last = 3;
     private static readonly string[] Peers = ["fixture:shuanghuai-first", "fixture:shuanghuai-middle", "fixture:shuanghuai-last"];
+
+    public static void EliteRunweiCapsRevealAndRenewsOnce()
+    {
+        var classic = StandardContentRegistry.CreateWithClassicGenerals();
+        Require(classic.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(Elite) &&
+                classic.Generals[Elite] is { CharacterId: "character:lu-yu-sheng", FactionId: "wu", BaseHp: 3 } hero &&
+                hero.SkillIds.SequenceEqual([EliteRunwei, MobileGuard]),
+            "Elite I uses the three-card Runwei and shares the mobile Shuanghuai binding.");
+
+        var stock = Enumerable.Range(0, 36).Select(index => new ContentDeckPhysicalCard("standard:crossbow", Suit.Heart, index % 13 + 1)).ToArray();
+        var (game, registry) = Start(Elite, stock);
+        var original = View(game, Owner).Hand[0].Id;
+        BeginRunwei(game, EliteRunwei, 3);
+        var prompt = P(game)!;
+        var revision = game.Revision;
+        var invalid = new ChoiceId($"shi-lu-yu-sheng.{Frame(game).Id}.n4");
+        Require(!game.Submit(new AnswerPromptCommand(Owner, prompt.PromptId, invalid, revision)).Accepted &&
+                game.Revision == revision && P(game)!.PromptId == prompt.PromptId,
+            "Elite I rejects an unpublished fourth card without advancing the reveal.");
+        ChooseRunweiCount(game, "1", First);
+        Require(Facts<MobileShiRunweiGrantIssuedEvent>(game).Single() is
+                { Source.SkillId: EliteRunwei, TargetSeat: First, GainedCount: 1 } &&
+                !game.GetLegalActions(Owner).Any(action => action.ProgramSkillId == EliteRunwei),
+            "The first real grant spends the activation and sets the renewal cost to one.");
+
+        Equip(game, original);
+        Require(Facts<MobileShiRunweiDebtRefundedEvent>(game).Single() is
+                { Source.SkillId: EliteRunwei, Required: 1, Counted: 1 },
+            "The owner's next hand loss renews the same edition's activation.");
+        BeginRunwei(game, EliteRunwei, 3);
+        var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
+        AssertSame(game, restored);
+        game = restored;
+        ChooseRunweiCount(game, "3", Owner, excluded: First);
+        var granted = Facts<MobileShiRunweiCardGrantedEvent>(game).Where(e => e.TargetSeat == Owner).Select(e => e.CardId).ToArray();
+        Require(granted.Length == 3 && Facts<MobileShiRunweiGrantIssuedEvent>(game).Last() is
+                { Source.SkillId: EliteRunwei, RevealedCount: 3, GainedCount: 3 },
+            "The renewed reveal grants all three red cards to the new recipient.");
+        Equip(game, granted[0]);
+        Require(Facts<MobileShiRunweiDebtRefundedEvent>(game).Count() == 1 &&
+                !game.GetLegalActions(Owner).Any(action => action.ProgramSkillId == EliteRunwei),
+            "More losses cannot open a third Runwei in the same Play phase.");
+        EndPlay(game, Owner, First);
+        Require(Facts<MobileShiRunweiPhaseEndDiscardedEvent>(game).Single() is
+                { Source.SkillId: EliteRunwei, DiscardedCount: 2, LeftHandCount: 1 } &&
+                View(game, Owner).Equipment.Any(card => card.Id == granted[0]) &&
+                granted.Skip(1).All(id => game.CardMovements.Any(move => move.CardId == id &&
+                    move.From == CardLocation.Hand(Owner) && move.To == CardLocation.DiscardPile &&
+                    move.Reason.Value == $"skill-program.{EliteRunwei}.phase-end")),
+            "Phase end discards only Runwei cards still in the owner's hand.");
+        AssertSame(game, GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, registry));
+
+        var (mobile, _) = Start(Mobile, stock);
+        BeginRunwei(mobile, "mobile:shi-runwei", 5);
+        ChooseRunweiCount(mobile, "5", First);
+        Require(Facts<MobileShiRunweiGrantIssuedEvent>(mobile).Single() is { RevealedCount: 5, GainedCount: 5 },
+            "The mobile edition keeps its five-card reveal and grant.");
+    }
+
+    private static void BeginRunwei(GameEngine game, string skill, int limit)
+    {
+        Accept(game, new UseProgramSkillCommand(Owner, skill, "reveal-grant", [], [], game.Revision, P(game)!.PromptId));
+        Reach(game, prompt => prompt.SkillPrompt?.SkillId == skill && prompt.Choices.Any(c => c.Parameters.ContainsKey("count")));
+        Require(P(game)!.Choices.Select(c => c.Parameters["count"]).SequenceEqual(Enumerable.Range(1, limit).Select(n => n.ToString())),
+            "The published counts must match the active Runwei edition.");
+    }
+
+    private static void ChooseRunweiCount(GameEngine game, string count, int target, int? excluded = null)
+    {
+        Answer(game, c => c.Parameters.GetValueOrDefault("count") == count);
+        Reach(game, prompt => prompt.Choices.Any(c => c.Parameters.GetValueOrDefault("branch") == "target"));
+        if (excluded is { } seat)
+            Require(!P(game)!.Choices.Any(c => c.Targets.Contains(seat)), "The previous recipient cannot be chosen again.");
+        Answer(game, c => c.Targets.SequenceEqual([target]));
+        Settle(game);
+    }
+
+    private static void Equip(GameEngine game, int card)
+    {
+        var action = game.GetLegalActions(Owner).Single(entry => entry.Kind == LegalActionKind.Equip && entry.CardId == card);
+        Accept(game, new PlayCardCommand(Owner, card, action.TargetSeats, game.Revision, P(game)!.PromptId));
+        Settle(game);
+    }
 
     public static void ShuanghuaiGuardsSelfAndRepeatsDrawsCold()
     {
@@ -173,10 +257,7 @@ internal static class CardOverseasShiLuYuShengChecks
 
         public void Register(IContentRegistryBuilder builder)
         {
-            if (generals[Owner] == Overseas)
-                CharacterFixtureContent.Register(builder, Overseas, Mobile);
-            else
-                CharacterFixtureContent.Register(builder, Mobile);
+            CharacterFixtureContent.Register(builder, generals[Owner], Mobile);
             foreach (var peer in Peers)
                 builder.AddGeneral(new(peer, peer, "", "standard:none", "wu", 4));
             builder.AddDeck(new(Deck, "霜怀测试牌堆", 4, 0, []) { PhysicalCards = stock });

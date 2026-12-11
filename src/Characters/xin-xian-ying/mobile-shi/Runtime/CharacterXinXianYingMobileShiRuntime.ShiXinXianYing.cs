@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterXinXianYingMobileShiRuntime
 {
-    internal const string ShiXxyJiejie = "mobile:shi-jiejie", ShiXxyQingshi = "mobile:shi-qingshi";
+    internal const string ShiXxyQingshi = ShiXinXianYingComposition.Qingshi;
     internal static int ShiXxyMask(IEnumerable<Suit> suits) => suits.Aggregate(0, (n, s) => n | (s switch
     {
         Suit.Spade => 1,
@@ -16,8 +16,15 @@ internal sealed partial class CharacterXinXianYingMobileShiRuntime
     }));
     internal static int ShiXxySuitCount(int mask) => System.Numerics.BitOperations.PopCount((uint)mask);
     internal static CardConversionSource ShiXxySource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
-    internal int ShiXxyRoundMask(int owner, int actor) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingViewedEvent>().Where(e => e.Source.OwnerSeat == owner && e.Actor == actor && e.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber).Aggregate(0, (n, e) => n | e.SuitMask);
-    internal int ShiXxyRoundUsed(int owner) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingQingshiIssuedEvent>().Count(e => e.Source.OwnerSeat == owner && e.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber && e.FromJiejie);
+    internal int ShiXxyRoundMask(int owner, int actor, string skillId) =>
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingViewedEvent>()
+            .Where(e => e.Source.OwnerSeat == owner && e.Source.SkillId == skillId && e.Actor == actor &&
+                e.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber)
+            .Aggregate(0, (n, e) => n | e.SuitMask);
+    internal int ShiXxyRoundUsed(int owner, string skillId) =>
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingQingshiIssuedEvent>()
+            .Count(e => e.FromJiejie && e.Source.OwnerSeat == owner && e.Source.SkillId == skillId &&
+                e.Round == _coreActualRoundProgressRoundNumberAccess._roundNumber);
     internal bool ShiXxySameCamp(int owner, int target)
     {
         if (owner == target)
@@ -40,7 +47,7 @@ internal sealed partial class CharacterXinXianYingMobileShiRuntime
         if (f.ShiXinXianYing is not null || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
             throw new InvalidOperationException("Shi Xin Xian Ying requires her original unpaid instruction.");
         var jiejie = op == SkillProgramEffectOp.ResolveMobileShiXinXianYingJiejie;
-        if (jiejie ? f.SkillId != ShiXxyJiejie || f.TriggerId is not null || actor != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || actor != (f.ActivatingSeat ?? f.OwnerSeat) : op != SkillProgramEffectOp.ResolveMobileShiXinXianYingQingshi || f.SkillId != ShiXxyQingshi || f.TriggerId != "damage-qingshi" || f.WindowContext is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, Amount: > 0 } c || c.TargetSeat != f.OwnerSeat)
+        if (jiejie ? !ShiXinXianYingComposition.IsJiejie(f.SkillId) || f.TriggerId is not null || actor != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || actor != (f.ActivatingSeat ?? f.OwnerSeat) : op != SkillProgramEffectOp.ResolveMobileShiXinXianYingQingshi || f.SkillId != ShiXxyQingshi || f.TriggerId != "damage-qingshi" || f.WindowContext is not { Window: SkillProgramTriggerWindow.AfterDamageApplied, Amount: > 0 } c || c.TargetSeat != f.OwnerSeat)
             throw new InvalidOperationException("Jiejie needs its real current-phase activator; Qingshi needs its actual damage victim.");
         var hand = jiejie ? _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[actor]).Select(c => new ShiXinXianYingViewedCard(c.Id, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[actor], c))).ToArray() : [];
         var receipt = new ShiXinXianYingReceipt(ShiXxySource(f), f.GameplayHash, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreActualRoundProgressRoundNumberAccess._roundNumber, actor, jiejie ? ShiXinXianYingStage.Suit : ShiXinXianYingStage.Target)

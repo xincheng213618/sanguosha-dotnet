@@ -6,8 +6,11 @@ internal sealed partial class CharacterXinXianYingMobileShiRuntime
     internal void CompleteShiXxyJiejie(ProgramSkillFrame f)
     {
         var r = f.ShiXinXianYing!;
-        var count = ShiXxySuitCount(ShiXxyRoundMask(f.OwnerSeat, r.Actor));
-        if (_coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[r.Actor].IsAlive && ShiXxyRoundUsed(f.OwnerSeat) < 2 && _coreMatchParticipantsPlayersAccess._players.Where(p => p.Seat != r.Actor).All(p => ShiXxySuitCount(ShiXxyRoundMask(f.OwnerSeat, p.Seat)) < count))
+        var count = ShiXxySuitCount(ShiXxyRoundMask(f.OwnerSeat, r.Actor, f.SkillId));
+        var players = _coreMatchParticipantsPlayersAccess._players;
+        if (_coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && players[f.OwnerSeat].IsAlive && players[r.Actor].IsAlive &&
+            (f.SkillId == ShiXinXianYingComposition.EliteJiejie || ShiXxyRoundUsed(f.OwnerSeat, f.SkillId) < 2) &&
+            players.Where(p => p.Seat != r.Actor).All(p => ShiXxySuitCount(ShiXxyRoundMask(f.OwnerSeat, p.Seat, f.SkillId)) < count))
         {
             IssueShiXxyQingshi(f, r.Actor);
             return;
@@ -197,8 +200,17 @@ internal sealed partial class CharacterXinXianYingMobileShiRuntime
     internal bool ShiXxyAlcoholDebit(long id, int actor) => _coreCardUseLifecycleOperations.LifecycleCardUse(id)is { Action: { Type: CardActionType.Use, EffectiveKind: CardKind.Alcohol } action } && action.ActorSeat == actor && HasShiXxySuitAllowance(actor, action.EffectiveSuit);
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> ShiXinXianYingPublicStates(CharacterState owner, string skillId)
     {
-        if (skillId != ShiXxyJiejie)
+        if (!ShiXinXianYingComposition.IsJiejie(skillId))
             return[];
-        return _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId).SelectMany(i => new[] { new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "qingshi-round", ProgramPublicRuleStateKind.GameActivationProgress, ShiXxyRoundUsed(owner.Seat)), new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "jiejie-active-suits", ProgramPublicRuleStateKind.GameActivationProgress, ShiXxyMask(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingSuitAllowanceEvent>().Where(e => e.Actor == owner.Seat && e.ActualTurn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber).Select(e => e.Suit))) }).ToArray();
+        var used = ShiXxyRoundUsed(owner.Seat, skillId);
+        var suits = ShiXxyMask(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiXinXianYingSuitAllowanceEvent>()
+            .Where(e => e.Actor == owner.Seat && e.ActualTurn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber)
+            .Select(e => e.Suit));
+        return _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId)
+            .SelectMany(i => new[]
+            {
+                new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "qingshi-round", ProgramPublicRuleStateKind.GameActivationProgress, used),
+                new ProgramPublicRuleStateSnapshot(i.SkillInstanceId, "jiejie-active-suits", ProgramPublicRuleStateKind.GameActivationProgress, suits)
+            }).ToArray();
     }
 }

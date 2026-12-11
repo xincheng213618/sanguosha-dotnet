@@ -6,6 +6,7 @@ internal static class CardOverseasShiSunJunChecks
 {
     private const string Overseas = "card:overseas-shi-sun-jun", Mobile = "mobile:shi-sun-jun";
     private const string OverseasXiongtu = "card:overseas-shi-xiongtu", MobileXiongtu = "mobile:shi-xiongtu";
+    private const string TestServer = "card:test-shi-sun-jun", TestXiongtu = "card:test-shi-xiongtu";
     private const string Mode = "identity:classic-fixture-overseas-shi-sun-jun", Deck = "fixture:overseas-shi-sun-jun-deck";
     private const int Owner = 0, Target = 1;
     private static readonly string[] Peers = ["fixture:xiongtu-target", "fixture:xiongtu-peer-a", "fixture:xiongtu-peer-b"];
@@ -22,6 +23,16 @@ internal static class CardOverseasShiSunJunChecks
 
         CheckEdition(Overseas, OverseasXiongtu, drawCount: 2, repeatBeforeRearming: 0);
         CheckEdition(Mobile, MobileXiongtu, drawCount: 1, repeatBeforeRearming: 1);
+    }
+
+    public static void TestServerXiongtuKeepsOneUsePerPhaseCold()
+    {
+        var classic = StandardContentRegistry.CreateWithClassicGenerals();
+        Require(classic.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(TestServer) &&
+            classic.Generals[TestServer] is { CharacterId: "character:sun-jun", BaseHp: 3, FactionId: "wu" } general &&
+            general.SkillIds.SequenceEqual([TestXiongtu, "mobile:shi-xianshuai"]),
+            "The June test server entry shares mobile Xianshuai and has its own fixed-limit Xiongtu.");
+        CheckEdition(TestServer, TestXiongtu, drawCount: 0, repeatBeforeRearming: 0);
     }
 
     private static void CheckEdition(string general, string skill, int drawCount, int repeatBeforeRearming)
@@ -54,9 +65,27 @@ internal static class CardOverseasShiSunJunChecks
             "The native Xiongtu damage pays its original branch but does not award a draw or reset the phase quota.");
 
         PlaySlash(0, drawCount);
-        Require(CanUseXiongtu(), "The first qualifying damage opens a second Xiongtu activation in the same phase.");
+        if (skill == TestXiongtu)
+            VerifyFixedLimit(used: 1);
+        else
+            Require(CanUseXiongtu(), "The first qualifying damage opens a second Xiongtu activation in the same phase.");
         RestoreCold();
         PlaySlash(1, repeatBeforeRearming);
+        if (skill == TestXiongtu)
+        {
+            VerifyFixedLimit(used: 1);
+            var revision = game.Revision;
+            var rejected = game.Submit(new UseProgramSkillCommand(Owner, skill, "show-hand", [], [Target], revision, P(game)!.PromptId));
+            Require(!rejected.Accepted && game.Revision == revision,
+                "A second activation is rejected even after two real Slash damage events.");
+            for (var seat = 0; seat < game.PlayerCount; seat++)
+            {
+                Accept(game, new EndPlayPhaseCommand(seat, game.Revision, P(game)!.PromptId));
+                Reach(game, prompt => prompt.Kind == DecisionKind.PlayCard && prompt.PlayerSeat == (seat + 1) % game.PlayerCount);
+            }
+            RestoreCold();
+            VerifyFixedLimit(used: 0);
+        }
         ActivateXiongtu();
         Reach(game, prompt => HasBranch(prompt, "hand"));
         Answer(game, choice => Branch(choice) == "hand");
@@ -64,9 +93,23 @@ internal static class CardOverseasShiSunJunChecks
         Answer(game, choice => Branch(choice) == "discard");
         Settle(game);
         PlaySlash(2, drawCount);
-        Require(!CanUseXiongtu(), "The second Xiongtu consumes the widened quota even when it arms a fresh qualifying draw.");
+        if (skill == TestXiongtu)
+            VerifyFixedLimit(used: 1);
+        else
+            Require(!CanUseXiongtu(), "The second Xiongtu consumes the widened quota even when it arms a fresh qualifying draw.");
         RestoreCold();
         AssertSame(game, GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, registry));
+
+        void VerifyFixedLimit(int used)
+        {
+            var state = game.CreateSnapshot(Owner).Players[Owner].SkillRuntimeStates!.Single(item => item.SkillId == skill);
+            var progress = state.PublicRuleStates!;
+            Require(progress.Single(item => item.StateId == "show-hand") is { Value: 1, Scope: SkillUsageScope.Phase } limit &&
+                limit.Used == used && CanUseXiongtu() == (used == 0) &&
+                progress.Any(item => item.StateId == "xiongtu-cost") && progress.All(item => item.StateId != "xiongtu-armed") &&
+                state.BooleanStates is not { Count: > 0 } && !Facts<ShiSunJunBenefitIssuedEvent>(game).Any(),
+                "The test edition exposes its cost and one actual Play use with no pending reward or damage bonus.");
+        }
 
         void PlaySlash(int index, int expectedDraw)
         {
@@ -141,7 +184,10 @@ internal static class CardOverseasShiSunJunChecks
 
         public void Register(IContentRegistryBuilder builder)
         {
-            CharacterFixtureContent.Register(builder, general);
+            if (general == TestServer)
+                CharacterFixtureContent.Register(builder, general, Mobile);
+            else
+                CharacterFixtureContent.Register(builder, general);
             foreach (var peer in Peers)
                 builder.AddGeneral(new(peer, peer, "", "standard:none", "qun", 6));
             builder.AddDeck(new(Deck, "凶图回归牌堆", InitialHandSize: 7, DrawPerTurn: 0, Cards: []) { PhysicalCards = stock });

@@ -48,6 +48,7 @@ public sealed partial record ProgramSkillFrame
 internal static class MobileShiLuYuShengComposition
 {
     internal const string RunweiSkill = "mobile:shi-runwei";
+    internal const string EliteIRunweiSkill = "card:elite-i-shi-runwei";
     internal const string ShuanghuaiSkill = "mobile:shi-shuanghuai";
     internal const string OverseasShuanghuaiSkill = "card:overseas-shi-shuanghuai";
     internal const string RunweiActivation = "reveal-grant";
@@ -55,18 +56,23 @@ internal static class MobileShiLuYuShengComposition
     internal const string RunweiPhaseEndTrigger = "phase-end-return";
     internal const string ShuanghuaiGuardTrigger = "shuanghuai-guard";
     internal const string RunweiRevealBind = "runwei-revealed";
-    internal const string RunweiGrantMoveReason = "skill-program.mobile:shi-runwei.grant";
-    internal const string RunweiLeftoverMoveReason = "skill-program.mobile:shi-runwei.leftover";
-    internal const string RunweiPhaseEndMoveReason = "skill-program.mobile:shi-runwei.phase-end";
     internal const string ShuanghuaiPeachMoveReason = "skill-program.mobile:shi-shuanghuai.peach";
     internal const string ShuanghuaiDrawMoveReason = "skill-program.mobile:shi-shuanghuai.draw";
+
+    internal static bool IsRunwei(string skillId) => skillId is RunweiSkill or EliteIRunweiSkill;
+    internal static int RunweiRevealLimit(string skillId) => skillId switch
+    {
+        RunweiSkill => 5,
+        EliteIRunweiSkill => 3,
+        _ => throw new InvalidOperationException("An unknown skill cannot reveal Runwei cards.")
+    };
 
     internal static bool IsShuanghuai(string skillId) => skillId is ShuanghuaiSkill or OverseasShuanghuaiSkill;
 
     [ProgramCatalogValidation(67400)]
     internal static void ValidateProgram(string path, SkillProgram program)
     {
-        if (program.Id == RunweiSkill)
+        if (IsRunwei(program.Id))
         {
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||

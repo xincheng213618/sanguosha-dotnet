@@ -4,6 +4,8 @@ using CardGame.Core;
 using CardGame.Core.Campaigns;
 internal static class ShiXinXianYingChecks
 {
+    private const string EliteHero = "card:elite-i-shi-xin-xian-ying", EliteJiejie = "card:elite-i-shi-jiejie",
+        QuotaMode = "identity:classic-shi-xxy-quota";
     private const string Hero = "mobile:shi-xin-xian-ying", Jiejie = "mobile:shi-jiejie", Qingshi = "mobile:shi-qingshi",
         Driver = "fixture:shi-xxy-driver", Watch = "fixture:shi-xxy-watch", Peer = "fixture:shi-xxy-peer", Quiet = "fixture:shi-xxy-quiet", Deck = "fixture:shi-xxy-deck";
     public static void OwnPrivateViewAtomicDiscardSuitQuotaAndSelfQingshiCold()
@@ -47,6 +49,60 @@ internal static class ShiXinXianYingChecks
         s.Need(s.G.GetHumanLegalActions().All(a => a.ProgramSkillId != Jiejie), "The actual own Play phase consumes its single Jiejie activation.");
         s.Replay();
     }
+    public static void EliteJiejieThirdUniqueLeaderAndTieCold()
+    {
+        foreach (var (hero, skill) in new[] { (Hero, Jiejie), (EliteHero, EliteJiejie) })
+        {
+            var stock = Enumerable.Range(0, 48)
+                .Select(i => new ContentDeckPhysicalCard("standard:crossbow", Suit.Heart, i % 13 + 1)).ToArray();
+            var probe = Scene.StartQuota(hero, stock);
+            // Keep every normal draw a heart. Successive views now have 1, 2, 2 and 3 distinct suits.
+            for (var seat = 1; seat < 4; seat++)
+                stock[probe.V(seat).Hand[0].Id - 1] = new("standard:crossbow", Suit.Spade, 5);
+            stock[probe.V(3).Hand[1].Id - 1] = new("standard:crossbow", Suit.Club, 7);
+            var s = Scene.StartQuota(hero, stock);
+            int[] suitCounts = [1, 2, 2, 3];
+            for (var actor = 0; actor < 4; actor++)
+            {
+                s.Reach(() => s.P is { Kind: DecisionKind.PlayCard } p && p.PlayerSeat == actor);
+                var hand = s.V(actor).Hand;
+                s.Need(hand.Select(card => card.Suit).Distinct().Count() == suitCounts[actor],
+                    "The actual hand contains the expected distinct suits before viewing.");
+                s.ActivateJiejie(actor, skill);
+                s.Need(s.P is { PlayerSeat: 0, IsPrivate: true } prompt && prompt.SkillPrompt?.SkillId == skill &&
+                    s.G.CreateSnapshot(0).PrivateRevealedCards!.Select(c => c.Id).Order().SequenceEqual(hand.Select(c => c.Id).Order()) &&
+                    Enumerable.Range(1, 3).All(seat => s.G.CreateSnapshot(seat) is { PendingDecision: null } view &&
+                        view.PrivateRevealedCards?.Count is null or 0),
+                    "Only Xin Xian Ying sees the exact private hand and can choose a suit.");
+                if (actor == 3) s.Cold();
+                s.Answer(c => Branch(c) == "Heart");
+                var enemyQingshi = actor == 1 || (actor == 3 && skill == EliteJiejie);
+                if (enemyQingshi)
+                {
+                    s.ReachDiscard(skill);
+                    s.Answer(c => Branch(c) == "discard" && c.Targets.SequenceEqual([0]));
+                    s.ReachDiscard(skill);
+                    s.Need(s.P!.Choices.All(c => c.Cards.Count == 0), "Enemy hand payment exposes positions only.");
+                    if (actor == 3) s.Cold();
+                    s.Answer(c => Branch(c) == "discard" && c.Targets.SequenceEqual([actor]));
+                }
+                s.Reach(() => s.P is { Kind: DecisionKind.PlayCard } p && p.PlayerSeat == actor);
+                var expected = actor == 0 ? 1 : actor == 3 && skill == EliteJiejie ? 3 : 2;
+                var issued = s.E<ShiXinXianYingQingshiIssuedEvent>();
+                var progress = s.V(0).SkillRuntimeStates!.Single(state => state.SkillId == skill).PublicRuleStates!
+                    .Single(state => state.StateId == "qingshi-round");
+                s.Need(issued.Length == expected && progress.Value == expected &&
+                    issued.All(e => e.FromJiejie && e.Source.SkillId == skill && e.Round == issued[0].Round) &&
+                    issued[^1].Target == (expected == 3 ? 3 : expected - 1) &&
+                    s.G.GetLegalActions(actor).All(a => a.ProgramSkillId != skill),
+                    "A tie never triggers Qingshi. Only Elite I grants a third unique leader, still once per Play phase.");
+                if (actor < 3) s.EndPlay(actor);
+            }
+            s.Cold();
+            s.Replay();
+        }
+    }
+
     private static string? Branch(PromptChoice c) => c.Parameters.GetValueOrDefault("branch");
     private static string? Key(PromptChoice c) => c.Parameters.GetValueOrDefault("program-action");
     private sealed class Scene(GameEngine game, ContentRegistry registry)
@@ -58,10 +114,13 @@ internal static class ShiXinXianYingChecks
         public void Play() => Reach(() => P is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });
         public void AtWatch() => Reach(() => P?.SkillPrompt?.SkillId == Watch);
         public void Incoming() => Accept(new UseProgramSkillCommand(0, Driver, "incoming", [], [], G.Revision, P!.PromptId));
-        public void ActivateJiejie()
+        public void EndPlay(int actor) => Accept(new EndPlayPhaseCommand(actor, G.Revision, P!.PromptId));
+        public void ReachDiscard(string skill) => Reach(() => P is { PlayerSeat: 0 } p &&
+            p.SkillPrompt?.SkillId == skill && p.Choices.Any(c => Branch(c) == "discard"));
+        public void ActivateJiejie(int actor = 0, string skill = Jiejie)
         {
-            var a = G.GetHumanLegalActions().Single(a => a.ProgramSkillId == Jiejie);
-            Accept(new UseProgramSkillCommand(0, Jiejie, a.ProgramActivationId!, [], [], G.Revision, P!.PromptId) { SkillOwnerSeat = a.ProgramSkillOwnerSeat });
+            var a = G.GetLegalActions(actor).Single(a => a.ProgramSkillId == skill);
+            Accept(new UseProgramSkillCommand(actor, skill, a.ProgramActivationId!, [], [], G.Revision, P!.PromptId) { SkillOwnerSeat = a.ProgramSkillOwnerSeat });
         }
         public void UseAlcohol(int card)
         { var a = G.GetHumanLegalActions().First(a => a.Kind == LegalActionKind.Alcohol && a.CardId == card); Accept(new PlayCardCommand(0, card, a.TargetSeats, G.Revision, P!.PromptId, a.PlayedCardKind)); }
@@ -99,6 +158,28 @@ internal static class ShiXinXianYingChecks
             SuitGrants = E<ShiXinXianYingSuitAllowanceEvent>(), Draws = E<ShiXinXianYingDrawReturnedEvent>(),
             AlcoholActions = E<CardActionAcceptedEvent>().Where(e => e.Action.EffectiveKind == CardKind.Alcohol).Select(e => new { e.Action.ActionId, e.Action.ActorSeat, e.Action.EffectiveSuit }).ToArray(),
             Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
+        public static Scene StartQuota(string hero, ContentDeckPhysicalCard[] stock)
+        {
+            string[] generals = [hero, Peer + "-1", Peer + "-2", Peer + "-3"];
+            var registry = ContentRegistry.Build(new StandardContentPackage(), new QuotaFixture(generals, stock));
+            var game = GameEngine.CreateStandard(new GameOptions
+            {
+                Seed = 47, PlayerCount = 4, HumanSeat = 0, HumanSeats = [0, 1, 2, 3],
+                HumanRole = Role.Lord, ModeId = QuotaMode, UseInteractiveSetup = true,
+                UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
+            }, registry);
+            var scene = new Scene(game, registry);
+            scene.Need(registry.Generals[hero].SkillIds.SequenceEqual([hero == Hero ? Jiejie : EliteJiejie, Qingshi]),
+                "Both editions use the same Qingshi and their own Jiejie.");
+            scene.Accept(new StartGameCommand());
+            scene.Reach(() => scene.P?.Kind is DecisionKind.SelectGeneral or DecisionKind.PlayCard);
+            while (scene.P is { Kind: DecisionKind.SelectGeneral } p)
+            {
+                scene.Accept(new SelectGeneralCommand(p.PlayerSeat, generals[p.PlayerSeat], game.Revision, p.PromptId));
+                scene.Reach(() => scene.P?.Kind is DecisionKind.SelectGeneral or DecisionKind.PlayCard);
+            }
+            return scene;
+        }
         public static Scene Start(bool shared = false)
         {
             var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(shared));
@@ -110,6 +191,20 @@ internal static class ShiXinXianYingChecks
                 HumanRole = null, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false,
                 AdvanceAfterHumanCommands = false, MaxTurns = 6 }, registry);
             var scene = new Scene(game, registry); scene.Accept(new StartGameCommand()); return scene;
+        }
+    }
+    private sealed class QuotaFixture(string[] generals, ContentDeckPhysicalCard[] stock) : IGameContentPackage
+    {
+        public PackageManifest Manifest { get; } = new("fixture-shi-xxy-quota", new(1, 0));
+        public void Register(IContentRegistryBuilder b)
+        {
+            CharacterFixtureContent.Register(b, Hero, EliteHero);
+            for (var seat = 1; seat < generals.Length; seat++)
+                b.AddGeneral(new(generals[seat], $"测试座位{seat}", "", "standard:none", "qun", 4));
+            b.AddDeck(new(Deck, "诫节固定牌堆", 4, 0, []) { PhysicalCards = stock });
+            b.AddMode(new(QuotaMode, "诫节轮次", 4, 4,
+                new Dictionary<string, int> { [nameof(Role.Lord)] = 1, [nameof(Role.Rebel)] = 3 },
+                Deck, GeneralCandidateCount: 4, GeneralPoolIds: generals));
         }
     }
     private sealed class Fixture(bool shared) : IGameContentPackage

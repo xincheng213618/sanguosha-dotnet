@@ -213,6 +213,7 @@ var tests = new (string Name, Action Body)[]
 
     ("Shi Guo Yuan: frozen comparison permanent limit and latest record cold", ShiGuoYuanChecks.FrozenComparisonPersistentLimitAndLatestRecordCold),
     ("Shi Xin Xian Ying: own private view atomic discard suit quota and self Qingshi cold", ShiXinXianYingChecks.OwnPrivateViewAtomicDiscardSuitQuotaAndSelfQingshiCold),
+    ("Elite Shi Xin Xian Ying: third unique leader and tie cold", ShiXinXianYingChecks.EliteJiejieThirdUniqueLeaderAndTieCold),
     ("Shi Huan Jie: atomic exchange paid source loss derived skills and turn expiry cold", ShiHuanJieChecks.AtomicHandExchangePaidSourceLossDerivedSkillsAndActualTurnExpiryCold),
     ("Card Overseas Shi Huan Jie: Gongmou exchanges exact hands and grants only Qice cold", ShiHuanJieChecks.OverseasGongmouExchangesHandsAndGrantsOnlyQiceCold),
     ("Card Overseas Shi Cao Zhen: Sifeng uses native suit and settles private queue cold", CardOverseasShiCaoZhenChecks.SifengUsesNativeSuitAndSettlesPrivateQueueCold),
@@ -243,6 +244,7 @@ var tests = new (string Name, Action Body)[]
     ("Card Overseas Shi Deng Ai: exact two five and seven charge rewards cold", ShiDengAiChecks.OverseasSpendsAtTwoFiveAndSevenCold),
     ("Peak Doudizhu Shi Deng Ai: exact discard rewards then ordinary recipient draws cold", ShiDengAiChecks.PeakAutomaticDiscardRewardsThenTwoOrdinaryDrawsCold),
     ("Card Overseas Shi Sun Jun: native damage pays armed edition quota cold", CardOverseasShiSunJunChecks.RealDamagePaysEachEditionAndWidensPhaseLimitCold),
+    ("Test Shi Sun Jun: Xiongtu retains its single phase use cold", CardOverseasShiSunJunChecks.TestServerXiongtuKeepsOneUsePerPhaseCold),
     ("Card Overseas Shi Chen Dao: real damage adjusts Yi and frozen preparation draws cold", CardOverseasShiChenDaoChecks.RealDamageAndFrozenPreparationDrawCold),
     ("Shi Sun Chen Lulian: Duel draw and momentum return cold", ShiSunChenChecks.LulianDuelDrawAndMomentumReturnCold),
     ("Card Overseas Shi Sun Chen: Lulian can target either tied minimum including self", ShiSunChenChecks.OverseasLulianCanChooseEitherTiedMinimumIncludingSelf),
@@ -1266,6 +1268,7 @@ var tests = new (string Name, Action Body)[]
     ("OL Cao Teng Yongzu: first skill grant returns original SkillsChanged child cold", OlCaoTengYongzuHandLimitChecks.FirstSkillGrantReturnsOriginalSkillsChangedChildCold),
     ("OL Lu Yu Sheng Runwei: foreign draw reduces only original Discard hand limit cold", OlLuYuShengRunweiHandLimitChecks.ForeignDrawReducesOnlyOriginalDiscardHandLimitCold),
     ("Card Overseas Shi Lu Yu Sheng: native Shuanghuai guards self and repeats draws cold", CardOverseasShiLuYuShengChecks.ShuanghuaiGuardsSelfAndRepeatsDrawsCold),
+    ("Elite Shi Lu Yu Sheng: Runwei reveals at most three cards and renews once", CardOverseasShiLuYuShengChecks.EliteRunweiCapsRevealAndRenewsOnce),
     ("OL Du Xi Quxi: issued holders modify actual Draw cold", OlDuXiQuxiDrawChecks.IssuedFengAndQianModifyTheirActualHoldersNormalDrawCold),
     ("OL Gao Gan Juguan: native Duel grants the next actual Draw once cold", OlGaoGanJuguanDrawChecks.NativeDuelGrantsTheNextActualDrawOnceCold),
     ("OL Du Fu Ren Shunshi: paid preparation gift funds three actual phases cold", OlDuFuRenShunshiNumericChecks.PreparationGiftFundsThreeActualPhasesCold),
