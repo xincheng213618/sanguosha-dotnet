@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-yan",
+  "skills": [
+    {
+      "registrationOrder": 924198,
+      "programBundle": "card-elite-i-shi-zhang-yan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-feijing",
+        "name": "飞径",
+        "description": "你可把一张伤害类锦囊当【杀】使用或打出。当你使用【杀】只指定一个目标时，可选取你与目标之间的一条路径。沿途角色同时展示各自选出的一张手牌，再依次弃置。你可指定一种颜色，将弃置该颜色牌的角色追加为此【杀】的目标。",
+        "executionForms": "Trigger, State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924199,
+      "pools": {
+        "current": 924199
+      },
+      "definition": {
+        "id": "card:elite-i-shi-zhang-yan",
+        "name": "势张燕·精英测试I",
+        "portraitKey": "mobile-shi-zhang-yan",
+        "skillId": "card:elite-i-shi-feijing",
+        "additionalSkillIds": [
+          "mobile:shi-xiaoge"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhang-yan",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ using CardGame.Core.Campaigns;
 internal static class ShiLuSuChecks
 {
     private const string Hero = "mobile:shi-lu-su", Haoshi = "mobile:shi-haoshi", Dimeng = "mobile:shi-dimeng",
+        EliteIiHero = "card:elite-ii-shi-lu-su", EliteIiHaoshi = "card:elite-ii-shi-haoshi",
         EliteHero = "card:elite-iii-shi-lu-su", EliteHaoshi = "card:elite-iii-shi-haoshi",
         Qizhou = "mobile:shi-qizhou", Shanxi = "mobile:shi-shanxi",
         Driver = "fixture:shi-lu-su-driver", Quiet = "fixture:shi-lu-su-quiet", Aggressor = "fixture:shi-lu-su-aggro", Watch = "fixture:shi-lu-su-watch",
@@ -45,9 +46,38 @@ internal static class ShiLuSuChecks
     public static void EliteIiiRefillsToFourForTheFirstTwoNativeUsesCold() =>
         CheckActualForeignHandRefillsAndExpiry(EliteHero, EliteHaoshi, 4);
 
+    public static void EliteIiChecksCurrentHpOnlyWhenSharingCold()
+    {
+        var blocked = Scene.Start(hero: EliteIiHero);
+        blocked.Play();
+        blocked.End();
+        blocked.Reach(() => blocked.P?.SkillPrompt?.SkillId == EliteIiHaoshi || blocked.G.State.TurnNumber > 1);
+        blocked.Need(blocked.G.State.TurnNumber > 1 && blocked.E<ShiLsHandGrantEvent>().Length == 0,
+            "Without another character at or below Lu Su's current HP there is no grant prompt.");
+
+        var owner = Scene.Start(hero: EliteIiHero, playerHp: 3);
+        owner.Play();
+        owner.End();
+        owner.Reach(() => owner.P?.SkillPrompt?.SkillId == EliteIiHaoshi);
+        owner.Answer(choice => choice.Parameters.GetValueOrDefault("program-action") == "activate");
+        owner.Reach(() => owner.P?.Choices.Any(choice => Branch(choice) == "share") == true);
+        owner.Need(owner.P!.Choices.SelectMany(choice => choice.Targets).SequenceEqual([1]) &&
+            owner.V(1).Hp == owner.V(0).Hp && owner.V(1).MaxHp > owner.V(0).MaxHp,
+            "Current HP equality permits the other character even with a higher maximum. Healthier seats are excluded.");
+        owner.Cold();
+        owner.Answer(choice => choice.Targets.SequenceEqual([1]));
+        owner.Reach(() => owner.E<ShiLsHandGrantEvent>().Length != 0);
+        owner.Need(owner.E<ShiLsHandGrantEvent>().Single().Beneficiary == 1,
+            "The restored selection issues the original grant to the eligible seat.");
+
+        CheckActualForeignHandRefillsAndExpiry(EliteIiHero, EliteIiHaoshi, 4);
+    }
+
     private static void CheckActualForeignHandRefillsAndExpiry(string hero, string skill, int refillCount)
     {
-        var s = Scene.Start(shared: true, hero: hero);
+        var s = skill == EliteIiHaoshi
+            ? Scene.Start(shared: true, hero: hero, playerHp: 3, startingCards: [new(CardKind.Peach, Suit.Heart, 3)])
+            : Scene.Start(shared: true, hero: hero);
         s.Play();
         IReadOnlyList<ProgramPublicRuleStateSnapshot> Progress() =>
             s.V(1).SkillRuntimeStates?.SingleOrDefault(entry => entry.SkillId == skill)?.PublicRuleStates ?? [];
@@ -59,6 +89,12 @@ internal static class ShiLuSuChecks
         s.Need(grant.Source.OwnerSeat == 1 && grant.Source.SkillId == skill && grant.Beneficiary == 0 &&
             s.V(1).Skills!.Any(entry => entry.ContentId == Dimeng),
             "The selected edition grants actual foreign-hand access from its own Haoshi and retains the shared Dimeng.");
+        if (skill == EliteIiHaoshi)
+        {
+            s.Native(s.V(0).Hand.Single(card => card.Kind == CardKind.Peach).Id);
+            s.Play();
+            s.Need(s.V(0).Hp > s.V(1).Hp, "The beneficiary recovers above Lu Su's HP after the grant.");
+        }
         var id = s.V(1).Hand.Single().Id;
         s.Need(s.G.CreateSnapshot(0).Players.Single(p => p.Seat == 1).Hand.Select(c => c.Id).SequenceEqual([id]) &&
             s.G.CreateSnapshot(2).Players.Single(p => p.Seat == 1).Hand.Count == 0 && s.V(0).Hand.All(c => c.Id != id),
@@ -188,7 +224,8 @@ internal static class ShiLuSuChecks
         private void Accept(GameCommand c) { var result = G.Submit(CommandJson.Deserialize(CommandJson.Serialize([c])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected native Lu Su command."); }
         private string State() => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(i => SnapshotJson.Serialize(G.CreateSnapshot(i))).ToArray(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray(), G.CardMovements, Events = G.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(G.AcceptedCommands) });
         private string Dump() => JsonSerializer.Serialize(new { G.State.TurnNumber, P, Grants = E<ShiLsHandGrantEvent>(), Refills = E<ShiLsRefillIssuedEvent>(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
-        public static Scene Start(bool shared = false, bool response = false, bool wusheng = false, bool shanxi = false, string hero = Hero)
+        public static Scene Start(bool shared = false, bool response = false, bool wusheng = false, bool shanxi = false, string hero = Hero,
+            int? playerHp = null, ShanheStartingCard[]? startingCards = null)
         {
             var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(shanxi, response, hero));
             ShanheStartingCard[] own = shanxi ? [new(CardKind.BaguaFormation, Suit.Club, 2)] : shared ? [] : [new(CardKind.Slash, Suit.Spade, 5), new(CardKind.Peach, Suit.Heart, 3)];
@@ -196,7 +233,7 @@ internal static class ShiLuSuChecks
                 { StartingHand = shared ? [new(response ? CardKind.Dodge : CardKind.DrawTwo, Suit.Heart, 7)] : [new(CardKind.Dodge), new(CardKind.Dodge), new(CardKind.Peach), new(CardKind.Alcohol)] },
                 new ShanheCombatantDefinition(Peer, Hp: 8) { StartingHand = [new(CardKind.Peach)] },
                 new ShanheCombatantDefinition(response ? Foe : Peer, Hp: 8) { StartingHand = response ? [new(CardKind.Slash, Suit.Spade, 7)] : [] } };
-            var setup = new ShanheBattleSetup(638, 1, "shi-lu-su-native", shared ? Foe : hero, shared ? 8 : 1, 0, 0, 0, 0, wusheng ? [Driver, Watch, "standard:wusheng"] : shanxi ? [Driver, Watch, Qizhou, Shanxi] : [Driver, Watch], own, [], foes, [], new string('b', 64));
+            var setup = new ShanheBattleSetup(638, 1, "shi-lu-su-native", shared ? Foe : hero, playerHp ?? (shared ? 8 : 1), 0, 0, 0, 0, wusheng ? [Driver, Watch, "standard:wusheng"] : shanxi ? [Driver, Watch, Qizhou, Shanxi] : [Driver, Watch], startingCards ?? own, [], foes, [], new string('b', 64));
             var g = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0, HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId,
                 ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup, UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12 }, registry);
             var s = new Scene(g, registry); s.Accept(new StartGameCommand()); return s;

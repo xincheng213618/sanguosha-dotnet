@@ -102,10 +102,17 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         parent.Candidates[parent.CandidateIndex] == c && parent.Batch.Id == batch.Id &&
         parent.Batch.Movements.SequenceEqual(batch.Movements) &&
         ShiLsRefillGrant(c.OwnerSeat, c.SkillId, c.SkillInstanceId, batch) is { } grant && grant.Hash == c.GameplayHash;
+    private IEnumerable<CharacterState> ShiLsShareTargets(int ownerSeat, string skillId)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
+        return _coreMatchParticipantsPlayersAccess._players.Where(target => target.IsAlive && target.Seat != ownerSeat &&
+            (skillId != ShiLuSuComposition.EliteIIHaoshi || owner.HasHpValue && target.HasHpValue && target.Hp <= owner.Hp));
+    }
+
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48900)]
     internal bool CanOfferShiLs(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w) =>
         !ShiLuSuComposition.IsHaoshi(c.SkillId) || (t.Id == "share-hand"
-            ? _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != c.OwnerSeat)
+            ? ShiLsShareTargets(c.OwnerSeat, c.SkillId).Any()
             : ShiLsRefillGrant(c.OwnerSeat, c.SkillId, c.SkillInstanceId, w.MovementBatch) is not null);
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCardCount, 48900, SkillProgramEffectOp.ResolveMobileShiLuSuDimeng)]
     internal bool CanActivateShiLs(ProgramActivationLegalityContext c) => _coreMatchParticipantsPlayersAccess._players.Any(a => a.IsAlive && _coreMatchParticipantsPlayersAccess._players.Any(b => b.IsAlive && b.Seat != a.Seat && Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(a).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(b).Count) <= 3));
@@ -162,7 +169,7 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         var r = f.ShiLuSu!;
         PromptChoice C(string branch, string text, int? seat = null) => new(new($"shi-lu-su.{(f.Id)}.{(r.Stage)}.{(branch)}.{(seat ?? -1)}"), text, [], seat is { } s ? [s] : [], new Dictionary<string, string> { ["program-action"] = "shi-lu-su", ["branch"] = branch });
         if (r.Stage == ShiLsStage.Target)
-            return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != f.OwnerSeat).Select(p => C("share", "授权 " + p.Name + " 使用或打出你的手牌", p.Seat)).ToArray();
+            return ShiLsShareTargets(f.OwnerSeat, f.SkillId).Select(p => C("share", "授权 " + p.Name + " 使用或打出你的手牌", p.Seat)).ToArray();
         if (r.Stage == ShiLsStage.Pair)
             return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && !r.Seats.Contains(p.Seat) && (r.Seats.Count == 0 ? _coreMatchParticipantsPlayersAccess._players.Any(b => b.IsAlive && b.Seat != p.Seat && Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(b).Count) <= 3) : Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[r.Seats[0]]).Count) <= 3)).Select(p => C("pair", "选择 " + p.Name + $"（{(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count)}张手牌）", p.Seat)).Concat(r.Seats.Count == 1 ? [C("reset", "重新选择角色")] : Array.Empty<PromptChoice>()).ToArray();
         if (r.Stage == ShiLsStage.Benefit)
@@ -195,6 +202,8 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, r.Stage switch
         {
+            ShiLsStage.Target when f.SkillId == ShiLuSuComposition.EliteIIHaoshi =>
+                "好施：选择一名体力值不高于你的其他角色，授权持续至你的下个回合开始。",
             ShiLsStage.Target => "好施：选择另一名角色，授权持续至你的下个回合开始。",
             ShiLsStage.Pair => $"缔盟：选择两名手牌数之差至多3的角色（已选{(r.Seats.Count)}/2，可以包含自己）。",
             ShiLsStage.Discard => $"缔盟：多选{(r.Required)}张手牌或装备牌后确认（已选{(r.Cards.Count)}/{(r.Required)}）。",

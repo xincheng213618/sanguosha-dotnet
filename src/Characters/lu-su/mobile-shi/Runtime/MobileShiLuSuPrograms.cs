@@ -59,14 +59,15 @@ internal sealed class ShiLuSuHandler(SkillProgramEffectOp op) : ISkillProgramEff
 internal static class ShiLuSuComposition
 {
     internal const string MobileHaoshi = "mobile:shi-haoshi";
+    internal const string EliteIIHaoshi = "card:elite-ii-shi-haoshi";
     internal const string EliteIIIHaoshi = "card:elite-iii-shi-haoshi";
 
-    internal static bool IsHaoshi(string skillId) => skillId is MobileHaoshi or EliteIIIHaoshi;
+    internal static bool IsHaoshi(string skillId) => skillId is MobileHaoshi or EliteIIHaoshi or EliteIIIHaoshi;
 
     internal static int RefillTarget(string skillId) => skillId switch
     {
         MobileHaoshi => 3,
-        EliteIIIHaoshi => 4,
+        EliteIIHaoshi or EliteIIIHaoshi => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(skillId), skillId, "The skill must be a registered Shi Lu Su Haoshi.")
     };
 

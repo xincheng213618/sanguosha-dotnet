@@ -55,6 +55,7 @@
 - 界步练师（一将成名）。吴势力、3 体力，【安恤】使两名目标的手牌数因转移而相等时回复体力，【追忆】按存活角色数摸牌。 [Card 规则说明](sources/card-anniversary-jie-bu-lian-shi.md) · [BWIKI 步练师修订 77795](https://wiki.biligame.com/sgs/index.php?title=%E6%AD%A5%E7%BB%83%E5%B8%88&oldid=77795)
 - 界关平（一将成名）。蜀势力、4 体力，【竭忠】在出牌阶段开始时补手牌至体力上限。【龙吟】弃牌与原【杀】点数相同时可以恢复已用掉的【竭忠】次数。 [Card 规则说明](sources/card-anniversary-jie-guan-ping.md) · [BWIKI 界关平](https://wiki.biligame.com/sgs/%E7%95%8C%E5%85%B3%E5%B9%B3)
 - 界于禁（一将成名）。魏势力、4 体力，【镇军】可在准备或结束阶段发动。若实弃牌均为非装备牌，于禁弃一张牌或令原目标立即摸等量牌。 [Card 规则说明](sources/card-anniversary-jie-yu-jin.md) · [BWIKI 镇军](https://wiki.biligame.com/sgs/%E9%95%87%E5%86%9B)
+- 界钟繇（一将成名）。魏势力、3 体力。复用移动版【活墨】的每回合各基本牌名限一次，以及经典【佐定】的本出牌阶段全场无人受伤条件。 [BWIKI 钟繇界限突破](https://wiki.biligame.com/sgs/%E9%92%9F%E7%B9%87#%E7%95%8C%E9%99%90%E7%AA%81%E7%A0%B4%E7%89%88%E6%9C%AC) · [活墨](https://wiki.biligame.com/sgs/%E6%B4%BB%E5%A2%A8) · [佐定](https://wiki.biligame.com/sgs/%E4%BD%90%E5%AE%9A)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)
@@ -77,6 +78,8 @@
 - 势王昶（精英测试 III）。魏势力、3 体力，【开济】按存活且曾进入濒死的人数给出目标上限，受益者摸到方块牌才使王昶摸一张。【慑叛】沿用已登记技能。 [Card 规则说明](sources/card-elite-iii-shi-wang-chang.md)
 - 势孙韶（精英测试 I）。吴势力、4 体力，【筑墼】达成条件后可选择摸两张牌或回复 1 点体力。【敢决】沿用已登记技能。 [Card 规则说明](sources/card-elite-i-shi-sun-shao.md)
 - 势杨弘（精英测试 I）。群势力、3 体力，【远谟】按原持有者实际减少的攻击范围人数摸牌。【间计】沿用移动版。 [Card 规则说明](sources/card-elite-i-shi-yang-hong.md)
+- 势张燕（精英测试 I、II）。群势力、4 体力。【飞径】在精英测试 I 中不限选路次数，在精英测试 II 中每回合可选路一次。两版均沿用移动版的同时展示、依次弃置和【骁戈】。测试服原版与精英测试 I 合并登记，精英测试 III 由移动版收录。 [BWIKI 势张燕修订 40483](https://wiki.biligame.com/msgs/%E6%AD%A6%E5%B0%86%E4%BF%AE%E6%94%B9%E7%9B%B8%E5%85%B3%E8%AE%B0%E5%BD%95%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%85%B5%E5%8A%BF%E7%AF%87%EF%BC%89#%E5%8A%BF%E5%BC%A0%E7%87%95)
+- 势鲁肃（精英测试 II）。吴势力、3 体力。【好施】授权时，受益人的当前体力须不高于鲁肃。授权后体力变化不影响借牌，前两次借空手牌均补到四张。【缔盟】沿用移动版。 [BWIKI 势鲁肃修订 40483](https://wiki.biligame.com/msgs/%E6%AD%A6%E5%B0%86%E4%BF%AE%E6%94%B9%E7%9B%B8%E5%85%B3%E8%AE%B0%E5%BD%95%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%85%B5%E5%8A%BF%E7%AF%87%EF%BC%89#%E5%8A%BF%E9%B2%81%E8%82%83)
 - 势国渊（巅峰斗地主）。魏势力、3 体力，【清蹈】只从弃牌堆取符合要求的【闪】或【杀】，缺少时摸一张。【修耕】【陈赦】沿用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-guo-yuan.md) · [萌娘百科国渊巅峰斗地主 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%9B%BD%E6%B8%8A#2026%E7%89%88)
 - 势董昭（巅峰斗地主）。魏势力、3 体力，【妙略】的智囊从弃牌堆取得，受伤摸两张及开局获得【瞒天过海】沿用共用结算。【迎驾】复用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-dong-zhao.md) · [萌娘百科董昭注 4](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E8%91%A3%E6%98%AD#cite_note-4)
 

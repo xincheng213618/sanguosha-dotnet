@@ -239,6 +239,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:fa-zheng-mobile", "boundary-fame");
         groups.Add("boundary:yu-jin-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-yu-jin", "boundary-fame");
+        groups.Add("card:anniversary-jie-zhong-yao", "boundary-fame");
         groups.Add("boundary:gongsun-zan-mobile", "boundary");
         groups.Add("boundary:ju-shou-mobile", "boundary-fame");
         groups.Add("boundary:hua-xiong-mobile", "boundary");
@@ -359,6 +360,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:overseas-shi-lu-yu-sheng", "shi");
         groups.Add("mobile:shi-lu-su", "shi");
         groups.Add("card:elite-iii-shi-lu-su", "shi");
+        groups.Add("card:elite-ii-shi-lu-su", "shi");
         groups.Add("mobile:shi-he-qi", "shi");
         groups.Add("mobile:shi-sun-chen", "shi");
         groups.Add("mobile:shi-sun-shao", "shi");
@@ -373,6 +375,8 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:shi-xiao-qiao", "shi");
         groups.Add("mobile:shi-zhang-yan", "shi");
         groups.Add("card:spring-autumn-shi-zhang-yan", "shi");
+        groups.Add("card:elite-i-shi-zhang-yan", "shi");
+        groups.Add("card:elite-ii-shi-zhang-yan", "shi");
         groups.Add("mobile:shi-deng-ai", "shi");
         groups.Add("card:overseas-shi-deng-ai", "shi");
         groups.Add("card:peak-doudizhu-shi-deng-ai", "shi");

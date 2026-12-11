@@ -4,7 +4,17 @@ internal static class ShiZhangYanComposition
 {
     internal const string MobileFeijing = "mobile:shi-feijing";
     internal const string SpringAutumnFeijing = "card:spring-autumn-shi-feijing";
-    internal static bool IsFeijing(string id) => id is MobileFeijing or SpringAutumnFeijing;
+    internal const string EliteIFeijing = "card:elite-i-shi-feijing";
+    internal const string EliteIIFeijing = "card:elite-ii-shi-feijing";
+    internal static bool IsFeijing(string id) => id is MobileFeijing or SpringAutumnFeijing or EliteIFeijing or EliteIIFeijing;
+
+    private static bool ValidPathQuota(string id, SkillProgramTrigger trigger) => id switch
+    {
+        EliteIFeijing => trigger is { UsageScope: null, UsageLimit: null },
+        EliteIIFeijing => trigger is { UsageScope: SkillUsageScope.Turn, UsageLimit: 1 },
+        MobileFeijing or SpringAutumnFeijing => trigger is { UsageScope: SkillUsageScope.Turn, UsageLimit: 2 },
+        _ => false
+    };
 
     [ProgramCatalogValidation(50500)] internal static void Validate(string path, SkillProgram p)
     {
@@ -18,10 +28,12 @@ internal static class ShiZhangYanComposition
         var valid = IsFeijing(p.Id) ? p.ViewAs is [{ Id: "damage-trick-slash", OutputKind: CardKind.Slash, ForPlay: true, ForResponse: true } view] &&
             view.InputKinds.Count == damageTricks.Length && view.InputKinds.ToHashSet().SetEquals(damageTricks) && view.InputSuits.Count == 0 &&
             view.SourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
-            p.Triggers is [{ Id: "sole-slash-path", Window: SkillProgramTriggerWindow.CardUseTargetsFinalized, Optional: true, UsageScope: SkillUsageScope.Turn, UsageLimit: 2 } t] && One(t, operations[0]) && SlashFamily(t) :
+            p.Triggers is [{ Id: "sole-slash-path", Window: SkillProgramTriggerWindow.CardUseTargetsFinalized,
+                OwnerRelation: SkillProgramCardActionOwnerRelation.Actor, Optional: true } t] &&
+            ValidPathQuota(p.Id, t) && One(t, operations[0]) && SlashFamily(t) :
             p.Id == "mobile:shi-xiaoge" && p.ViewAs.Count == 0 && p.Triggers.Count == 2 && p.Triggers.Any(t => t.Id == "extra-target-prevent" && t.Window == SkillProgramTriggerWindow.BeforeDamageApplied && !t.Optional && One(t, operations[1])) &&
             p.Triggers.Any(t => t.Id == "sole-slash-duel" && t.Window == SkillProgramTriggerWindow.CardUseCompleted && !t.Optional && One(t, operations[2]) && SlashFamily(t));
         if (!valid || p.Activations.Count != 0 || p.BooleanStates.Count != 0 || p.Modifiers.Count != 0 || p.CardPolicies.Count != 0)
-            throw new InvalidOperationException(path + ": Shi Zhang Yan requires damage-trick Slash conversion, twice-turn sole-target paths, exact extra-target prevention and completed-Slash native Duel.");
+            throw new InvalidOperationException(path + ": Shi Zhang Yan requires damage-trick Slash conversion, the edition's path quota, exact extra-target prevention and completed-Slash native Duel.");
     }
 }

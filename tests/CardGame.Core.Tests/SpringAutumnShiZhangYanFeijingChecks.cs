@@ -106,10 +106,91 @@ internal static class SpringAutumnShiZhangYanFeijingChecks
         _ = Cold(game, content);
     }
 
+    internal static void ElitePathsRespectTheirTurnLimitsCold()
+    {
+        CheckElitePaths("card:elite-i-shi-zhang-yan", "card:elite-i-shi-feijing", oncePerTurn: false);
+        CheckElitePaths("card:elite-ii-shi-zhang-yan", "card:elite-ii-shi-feijing", oncePerTurn: true);
+    }
+
+    private static void CheckElitePaths(string hero, string feijing, bool oncePerTurn)
+    {
+        var stock = Enumerable.Range(0, 32)
+            .Select(index => new ContentDeckPhysicalCard("standard:duel", Suit.Spade, index % 13 + 1)).ToArray();
+        var (probe, _) = StartAtPlay(hero, stock, 4);
+        var crossbow = Seat(probe, Owner).Hand[0].Id;
+        stock[crossbow - 1] = new("standard:crossbow", Suit.Club, 1);
+        var (game, content) = StartAtPlay(hero, stock, 4);
+        Require(content.Generals[hero].SkillIds.SequenceEqual([feijing, "mobile:shi-xiaoge"]),
+            "Each Elite edition shares the original Xiaoge skill.");
+        Play(game, game.GetHumanLegalActions().Single(action => action.Kind == LegalActionKind.Equip && action.CardId == crossbow));
+        Settle(game);
+
+        for (var use = 1; use <= 3; use++)
+        {
+            var slash = game.GetHumanLegalActions().First(action => action.Kind == LegalActionKind.Slash &&
+                action.ConversionSource?.SkillId == feijing && action.TargetSeats.SequenceEqual([OriginalTarget]));
+            Play(game, slash);
+            Reach(game, prompt => prompt.SkillPrompt?.SkillId == feijing || IsSetupOrPlay(prompt));
+            if (oncePerTurn && use == 2)
+            {
+                Require(IsSetupOrPlay(P(game)!) && Payments(game).Count() == 2 &&
+                    Facts<ShiZyDuelIssuedEvent>(game).Count() == 1,
+                    "Elite II can still convert a second Duel after restoring the spent path, and Xiaoge issues its sole-target Duel.");
+                break;
+            }
+
+            Require(P(game)!.SkillPrompt?.SkillId == feijing,
+                $"The converted Slash on use {use} offers the path for {hero}.");
+            Activate(game);
+            Answer(game, choice => Branch(choice) == "path" && Token(choice) == "1");
+            Reach(game, prompt => IsPathPick(prompt, First, feijing));
+            var firstCard = Seat(game, First).Hand[0].Id;
+            var secondCard = Seat(game, Second).Hand[0].Id;
+            Answer(game, choice => Branch(choice) == "commit" && choice.Cards.SequenceEqual([firstCard]));
+            Reach(game, prompt => IsPathPick(prompt, Second, feijing));
+            Require(Seat(game, First).Hand.Any(card => card.Id == firstCard) && Payments(game).Count() == (use - 1) * 2,
+                "Both Elite editions wait for the second commitment before paying the first card.");
+            Answer(game, choice => Branch(choice) == "commit" && choice.Cards.SequenceEqual([secondCard]));
+            Reach(game, prompt => prompt.PlayerSeat == First && prompt.SkillPrompt?.SkillId == Watch);
+            Require(Facts<ProgramCardsRevealedEvent>(game).Last().Cards.Select(card => card.Id).SequenceEqual([firstCard, secondCard]) &&
+                Payments(game).Last().CardId == firstCard && Seat(game, Second).Hand.Any(card => card.Id == secondCard),
+                "Both hands are revealed together before the first discard child and before the second payment.");
+            Answer(game, choice => choice.Targets.SequenceEqual([Second]));
+            Reach(game, prompt => IsColorChoice(prompt, feijing));
+            Answer(game, choice => Branch(choice) == "color" && Token(choice) == "black");
+            Settle(game);
+            Require(Payments(game).Last().CardId == secondCard && Facts<ShiZyPreventedEvent>(game).Count() == use * 2,
+                "The shared Xiaoge prevents damage to the two added targets of each converted Slash.");
+            if (use == 1) game = Cold(game, content);
+        }
+        _ = Cold(game, content);
+    }
+
+    private static void Play(GameEngine game, LegalAction action) => Accept(game,
+        new PlayCardCommand(Owner, action.CardId!.Value, action.TargetSeats, game.Revision, P(game)!.PromptId, action.PlayedCardKind)
+        { ConversionSource = action.ConversionSource });
+
     private static (GameEngine Game, ContentRegistry Content) Start(string hero, string feijing)
     {
+        var stock = Enumerable.Range(1, 12).Select(rank => new ContentDeckPhysicalCard("standard:slash", Suit.Spade, rank)).ToArray();
+        var (game, content) = StartAtPlay(hero, stock, 1);
+        var slash = game.GetHumanLegalActions().First(action => action.Kind == LegalActionKind.Slash &&
+            action.TargetSeats.SequenceEqual([OriginalTarget]));
+        Play(game, slash);
+        Reach(game, prompt => prompt.SkillPrompt?.SkillId == feijing && prompt.Choices.Any(choice =>
+            choice.Parameters.GetValueOrDefault("program-action") == "activate"));
+        Activate(game);
+        Answer(game, choice => Branch(choice) == "path" && Token(choice) == "1");
+        Reach(game, prompt => IsPathPick(prompt, First, feijing));
+        Require(Facts<ShiZyPathSeatEvent>(game).Select(item => item.Seat).SequenceEqual([First, Second]),
+            "The original user and target are excluded from the selected forward path.");
+        return (game, content);
+    }
+
+    private static (GameEngine Game, ContentRegistry Content) StartAtPlay(string hero, ContentDeckPhysicalCard[] stock, int startingHand)
+    {
         var generals = new[] { hero, FirstHero, SecondHero, TargetHero };
-        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(generals));
+        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(generals, stock, startingHand));
         var game = GameEngine.CreateStandard(new GameOptions
         {
             Seed = 47, PlayerCount = 4, HumanSeat = Owner, HumanSeats = [Owner, First, Second, OriginalTarget],
@@ -127,16 +208,6 @@ internal static class SpringAutumnShiZhangYanFeijingChecks
         Require(game.CreateSnapshot(Owner).TableOrder?.SequenceEqual([Owner, First, Second, OriginalTarget]) == true &&
             game.GetCombatDistance(Owner, OriginalTarget) == 1,
             "The last seat is a legal adjacent Slash target, and the forward path visits both intermediate seats.");
-        var slash = game.GetHumanLegalActions().First(action => action.Kind == LegalActionKind.Slash &&
-            action.TargetSeats.SequenceEqual([OriginalTarget]));
-        Accept(game, new PlayCardCommand(Owner, slash.CardId!.Value, slash.TargetSeats, game.Revision, P(game)!.PromptId));
-        Reach(game, prompt => prompt.SkillPrompt?.SkillId == feijing && prompt.Choices.Any(choice =>
-            choice.Parameters.GetValueOrDefault("program-action") == "activate"));
-        Activate(game);
-        Answer(game, choice => Branch(choice) == "path" && Token(choice) == "1");
-        Reach(game, prompt => IsPathPick(prompt, First, feijing));
-        Require(Facts<ShiZyPathSeatEvent>(game).Select(item => item.Seat).SequenceEqual([First, Second]),
-            "The original user and target are excluded from the selected forward path.");
         return (game, content);
     }
 
@@ -180,16 +251,13 @@ internal static class SpringAutumnShiZhangYanFeijingChecks
         return restored;
     }
 
-    private sealed class Fixture(string[] generals) : IGameContentPackage
+    private sealed class Fixture(string[] generals, ContentDeckPhysicalCard[] stock, int startingHand) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-feijing-two-actor", new(1, 0));
 
         public void Register(IContentRegistryBuilder builder)
         {
-            if (generals[Owner] == SpringAutumnHero)
-                CharacterFixtureContent.Register(builder, SpringAutumnHero, MobileHero);
-            else
-                CharacterFixtureContent.Register(builder, MobileHero);
+            CharacterFixtureContent.Register(builder, generals[Owner], MobileHero);
 
             var rules = $$"""
                 {"skills":[{"id":"{{Watch}}","revision":1,"triggers":[{"id":"draw-after-discard","window":"cardsMoved",
@@ -209,10 +277,7 @@ internal static class SpringAutumnShiZhangYanFeijingChecks
             builder.AddGeneral(new(FirstHero, "路径首位", "supporter", Watch, "qun", 4));
             builder.AddGeneral(new(SecondHero, "路径次位", "supporter", "standard:none", "qun", 4));
             builder.AddGeneral(new(TargetHero, "原始目标", "supporter", "standard:none", "qun", 4));
-            builder.AddDeck(new(Deck, "飞径回归牌堆", 1, 0, [])
-            {
-                PhysicalCards = Enumerable.Range(1, 12).Select(rank => new ContentDeckPhysicalCard("standard:slash", Suit.Spade, rank)).ToArray()
-            });
+            builder.AddDeck(new(Deck, "飞径回归牌堆", startingHand, 0, []) { PhysicalCards = stock });
             builder.AddMode(new(Mode, "飞径双路径角色", 4, 4, new Dictionary<string, int>
                 { [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2 }, Deck,
                 GeneralCandidateCount: 4, GeneralPoolIds: generals));

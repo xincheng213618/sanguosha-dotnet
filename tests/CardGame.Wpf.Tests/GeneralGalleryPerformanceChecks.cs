@@ -224,6 +224,18 @@ internal static class GeneralGalleryPerformanceChecks
                 mobileZhangYan.Skills.Single(skill => skill.Name == "飞径").Description.Contains("同时展示", StringComparison.Ordinal) &&
                 springAutumnZhangYan.Skills.Single(skill => skill.Name == "骁戈").Description == mobileZhangYan.Skills.Single(skill => skill.Name == "骁戈").Description,
                 "The 势 gallery shows the different Feijing orders and shared Xiaoge with the local Zhang Yan portrait.");
+            foreach (var (version, limit) in new[] { ("i", (int?)null), ("ii", 1) })
+            {
+                var edition = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == $"card:elite-{version}-shi-zhang-yan");
+                var feijingId = $"card:elite-{version}-shi-feijing";
+                Program.Assert(edition.IsPlayable && edition.SeriesId == "shi" && edition.HealthImages.Count == 4 &&
+                    edition.Portrait.Image is BitmapSource &&
+                    GeneralArt.GetSkin(edition.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileZhangYan.GeneralId)?.LocalPath &&
+                    content.Generals[edition.GeneralId].SkillIds.SequenceEqual([feijingId, "mobile:shi-xiaoge"]) &&
+                    content.Skills[feijingId].Program!.Triggers.Single().UsageLimit == limit &&
+                    content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(edition.GeneralId),
+                    "The two Elite Zhang Yan editions have distinct path limits and share Xiaoge.");
+            }
 
             model.GeneralGallerySearchText = "势黄祖";
             var mobileHuangZu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-huang-zu");
@@ -259,6 +271,13 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Generals[eliteLuSu.GeneralId].SkillIds.Contains("mobile:shi-dimeng") &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteLuSu.GeneralId),
                 "The 势 gallery lists the Elite III Haoshi refill with shared Dimeng and Lu Su's local portrait.");
+            var eliteIILuSu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:elite-ii-shi-lu-su");
+            Program.Assert(eliteIILuSu.IsPlayable && eliteIILuSu.SeriesId == "shi" && eliteIILuSu.HealthImages.Count == 3 &&
+                eliteIILuSu.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(eliteIILuSu.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileLuSu.GeneralId)?.LocalPath &&
+                content.Generals[eliteIILuSu.GeneralId].SkillIds.SequenceEqual(["card:elite-ii-shi-haoshi", "mobile:shi-dimeng"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteIILuSu.GeneralId),
+                "The Elite II Lu Su entry exposes the HP-limited Haoshi and the shared Dimeng.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("boundary-fame");
             model.GeneralGallerySearchText = "界曹冲";
@@ -465,6 +484,16 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Generals[anniversaryYuJin.GeneralId].SkillIds.SequenceEqual(["card:anniversary-jie-zhenjun"]) &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversaryYuJin.GeneralId),
                 "The 界一将 gallery shows the four-HP Yu Jin with the anniversary Zhenjun and existing portrait.");
+
+            model.GeneralGallerySearchText = "界钟繇";
+            var jieZhongYao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:anniversary-jie-zhong-yao");
+            Program.Assert(jieZhongYao.IsPlayable && jieZhongYao.SeriesId == "boundary-fame" && jieZhongYao.HealthImages.Count == 3 &&
+                jieZhongYao.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(jieZhongYao.GeneralId)?.LocalPath == GeneralArt.GetSkin("zhong-yao")?.LocalPath &&
+                content.Generals[jieZhongYao.GeneralId].SkillIds.SequenceEqual(["mobile:huomo", "classic:zuoding"]) &&
+                jieZhongYao.Skills.Select(skill => skill.Name).SequenceEqual(["活墨", "佐定"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(jieZhongYao.GeneralId),
+                "Jie Zhong Yao combines the per-name Huomo with the phase-wide Zuoding.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
             model.GeneralGallerySearchText = "段巧笑";

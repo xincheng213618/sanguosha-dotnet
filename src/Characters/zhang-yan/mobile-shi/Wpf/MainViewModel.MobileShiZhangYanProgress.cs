@@ -4,7 +4,8 @@ public sealed partial class MainViewModel
 {
     private HumanSkillViewModel ApplyMobileShiZhangYanProgress(HumanSkillViewModel skill)
     {
-        if (skill.ContentId is not ("mobile:shi-feijing" or "card:spring-autumn-shi-feijing" or "mobile:shi-xiaoge")) return skill;
+        if (skill.ContentId is not ("mobile:shi-feijing" or "card:spring-autumn-shi-feijing" or
+            "card:elite-i-shi-feijing" or "card:elite-ii-shi-feijing" or "mobile:shi-xiaoge")) return skill;
         var states = _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?.SingleOrDefault(s => s.SkillId == skill.ContentId)?.PublicRuleStates ?? [];
         int Value(string id) => states.FirstOrDefault(s => s.StateId == id)?.Value ?? 0;
         if (skill.ContentId == "mobile:shi-xiaoge")
@@ -16,6 +17,9 @@ public sealed partial class MainViewModel
         var pathProgress = pathCount == 0 ? string.Empty : sequential
             ? $"\n本路径 {pathCount} 人，已有 {processed} 人完成选牌或跳过。"
             : $"\n本路径 {pathCount} 人，已完成 {processed} 人的承诺。";
-        return skill with { ProgressText = $"本回合 {Value("feijing-used")}/2", StateText = "伤害类锦囊可当杀使用或打出。路径不含你和原目标。" + order + pathProgress };
+        if (CurrentPresentationRegistry.Skills.GetValueOrDefault(skill.ContentId)?.Program?.Triggers
+            is not [{ Id: "sole-slash-path", UsageLimit: var limit }]) return skill;
+        var progress = limit.HasValue ? $"本回合 {Value("feijing-used")}/{limit}" : "不限次数";
+        return skill with { ProgressText = progress, StateText = "伤害类锦囊可当杀使用或打出。路径不含你和原目标。" + order + pathProgress };
     }
 }
