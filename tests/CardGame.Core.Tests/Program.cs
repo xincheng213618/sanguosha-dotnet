@@ -523,6 +523,8 @@ var tests = new (string Name, Action Body)[]
     ("Card damage adjustments: source-less reduction skips the missing award and replays cold", ProgramExactDamageAdjustmentChecks.SourceLessAdjustmentSkipsOnlyMissingSourceAwardCold),
     ("Card damage adjustments: AI reduces own damage and declines the remembered increase", ProgramExactDamageAdjustmentChecks.AiReducesOwnDamageThenDeclinesRememberedIncrease),
     ("Card Sima Fu: embedded Panxiang registration, awards and memory replay cold", CardSimaFuDamageChecks.EmbeddedAdjustmentLeavesExactAwardsAndMemoryAfterColdReplay),
+    ("Card Sima Fu: Chenjie remembers adjusted victims cold", CardSimaFuDamageChecks.ChenjieRemembersAdjustedVictimsCold),
+    ("Card Sima Fu: Chenjie draws with empty zones cold", CardSimaFuDamageChecks.ChenjieDrawsWithEmptyZonesCold),
     ("Card Chen Shi: round suit choice restricts actual use and resets cold", CardChenShiSuitChecks.RoundSuitChoicesPreserveUseResponseAndResetCold),
     ("Card Chen Shi: grouped Dodge observes the round use suit restriction", CardChenShiGroupedResponseChecks.TwoMaterialDodgeRespectsRoundSuitChoice),
     ("Card Duan Qiao Xiao: judgment branches and next actual turn expiry", CardDuanQiaoXiaoJudgmentChecks.JudgmentGrantsOneBranchUntilNextOwnActualStart),

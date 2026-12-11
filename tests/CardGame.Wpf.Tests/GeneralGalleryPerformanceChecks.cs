@@ -506,6 +506,14 @@ internal static class GeneralGalleryPerformanceChecks
                 "Anniversary Jie Ju Shou has a separate playable edition with the shared portrait.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
+            model.GeneralGallerySearchText = "司马孚";
+            var simaFu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:sima-fu");
+            Program.Assert(simaFu.IsPlayable && simaFu.HealthImages.Count == 3 &&
+                simaFu.Skills.Select(skill => skill.Name).SequenceEqual(["蹒襄", "臣节"]) &&
+                content.Generals[simaFu.GeneralId].SkillIds.SequenceEqual(["card:panxiang", "card:chenjie"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(simaFu.GeneralId),
+                "The existing Sima Fu entry has both Panxiang and its locked death trigger.");
+
             model.GeneralGallerySearchText = "段巧笑";
             var duanQiaoXiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:duan-qiao-xiao");
             Program.Assert(duanQiaoXiao.IsPlayable &&

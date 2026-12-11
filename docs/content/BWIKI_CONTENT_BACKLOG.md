@@ -94,7 +94,7 @@
 
 已完整入池的名单条目包括一将成名陈式、陈泰、段巧笑、郤正、骆统、陈矫，移动界郭皇后和 OL 界钟会。其余条目仍须核对对应渠道的技能。例如项目已有 OL 司马伷和 OL 孟达，移动版各有独立技能。
 
-Card 八人经典身份将池已有司马孚及【蹒襄】。移动版条目还有【臣节】。上表的一将成名司马孚仍按【备预】【督持】跟踪。 [Card 规则说明](sources/card-sima-fu-panxiang.md) · [移动版司马孚](https://wiki.biligame.com/msgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A) · [一将成名司马孚](https://wiki.biligame.com/sgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A)
+Card 八人经典身份将池的司马孚已具备移动版【蹒襄】【臣节】。上表的一将成名司马孚仍按【备预】【督持】跟踪。 [Card 规则说明](sources/card-sima-fu-panxiang.md) · [移动版司马孚](https://wiki.biligame.com/msgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A) · [一将成名司马孚](https://wiki.biligame.com/sgs/%E5%8F%B8%E9%A9%AC%E5%AD%9A)
 
 Card 八人经典身份将池已收录蜀势力、3 体力的陈式，采用百科记载的【擎北】机制。 [Card 规则说明](sources/card-chen-shi-qingbei.md) · [陈式百科条目](https://wiki.biligame.com/sgs/%E9%99%88%E5%BC%8F)
 

@@ -54,6 +54,22 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:chenjie",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "remembered-victim",
+          "window": "characterDied",
+          "subject": "owner",
+          "optional": false,
+          "effects": [
+            { "op": "discardOwnedZoneCards", "target": "owner", "zones": ["hand", "equipment", "judgment"] },
+            { "op": "draw", "target": "owner", "amount": 4, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
     }
   ]
 }

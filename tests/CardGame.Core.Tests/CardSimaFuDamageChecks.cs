@@ -5,8 +5,9 @@ using static BoundaryLiDianChecks;
 internal static class CardSimaFuDamageChecks
 {
     private const string SimaFu = "card:sima-fu", Skill = "card:panxiang", Binding = "adjust-incoming-damage";
+    private const string Chenjie = "card:chenjie";
     private const string Mode = "identity:classic-card-sima-fu", Deck = "fixture:card-sima-fu-deck";
-    private const int Owner = 0, Source = 1, Target = 2;
+    private const int Owner = 0, Source = 1, Target = 2, Peer = 3;
     private static readonly string[] Generals = [SimaFu, "fixture:sima-fu-duelist", "fixture:sima-fu-target", "fixture:sima-fu-peer"];
 
     public static void EmbeddedAdjustmentLeavesExactAwardsAndMemoryAfterColdReplay()
@@ -84,6 +85,159 @@ internal static class CardSimaFuDamageChecks
         }
     }
 
+    public static void ChenjieRemembersAdjustedVictimsCold()
+    {
+        var stock = Enumerable.Range(0, 40)
+            .Select(index => new ContentDeckPhysicalCard("standard:dodge", Suit.Club, index % 13 + 1)).ToArray();
+        var (probe, _) = Start(stock, vulnerableTargets: true);
+        var owner = Opening(Owner);
+        var source = Opening(Source);
+        var laterDuel = Opening(Peer)[0];
+        stock[owner[0] - 1] = new("standard:crossbow", Suit.Club, 1);
+        stock[owner[1] - 1] = new("standard:lightning", Suit.Spade, 1);
+        foreach (var id in new[] { source[0], source[1], laterDuel })
+            stock[id - 1] = new("standard:duel", Suit.Diamond, 1);
+
+        var (game, registry) = Start(stock, vulnerableTargets: true);
+        Require(registry.Generals[SimaFu].SkillIds.SequenceEqual([Skill, Chenjie]) &&
+            registry.Skills[Chenjie].Tags.HasFlag(SkillTag.Locked),
+            "Sima Fu pairs the existing Panxiang with locked Chenjie.");
+        Play(game, Owner, owner[0]);
+        Settle(game);
+        Play(game, Owner, owner[1], Owner);
+        Settle(game);
+        (int CardId, CardLocation Location)[] owned =
+        [
+            (owner[0], CardLocation.Equipment(Owner)),
+            (owner[1], CardLocation.Judgment(Owner)),
+            (owner[2], CardLocation.Hand(Owner))
+        ];
+        Require(OriginalZonesIntact(game),
+            "All three zones contain a distinct owned entity before the first damage.");
+        EndTurn(game, Source);
+        Play(game, Source, source[0], Target);
+        Reach(game, IsSimaFuPrompt);
+
+        var fatal = Cold(game);
+        ChooseDirection(fatal, "add");
+        Reach(fatal, IsSourcePlay);
+        Require(Facts<DamageAppliedEvent>(fatal).Single() is { TargetSeat: Target, Amount: 2 },
+            "Panxiang increases the very damage that kills its first recipient.");
+        VerifyChenjie(fatal, Source);
+
+        ChooseDirection(game, "reduce");
+        Reach(game, IsSourcePlay);
+        Require(!Facts<DamageAppliedEvent>(game).Any() && game.CreateSnapshot(Target).Players[Target].Hp == 1,
+            "An accepted reduction that prevents all damage still records the recipient.");
+        Play(game, Source, source[1], Peer);
+        Reach(game, IsSimaFuPrompt);
+        var skipped = Cold(game);
+        Skip(skipped);
+        Reach(skipped, IsSourcePlay);
+        Require(Facts<PlayerDiedEvent>(skipped).Single().VictimSeat == Peer &&
+            !Facts<ProgramBindingStartedEvent>(skipped).Any(item => item.SkillId == Chenjie) &&
+            OriginalZonesIntact(skipped),
+            "Declining Panxiang on a different character's fatal injury leaves Sima Fu's three zones untouched.");
+        _ = Cold(skipped);
+
+        ChooseDirection(game, "reduce");
+        Reach(game, IsSourcePlay);
+        EndTurn(game, Target);
+        EndTurn(game, Peer);
+        game = Cold(game);
+        Play(game, Peer, laterDuel, Target);
+        Reach(game, IsSimaFuPrompt);
+        Skip(game);
+        Reach(game, prompt => prompt is { PlayerSeat: Peer, Kind: DecisionKind.PlayCard });
+        VerifyChenjie(game, Peer);
+
+        int[] Opening(int seat) => probe.CreateSnapshot(seat).Players[seat].Hand.Select(card => card.Id).ToArray();
+
+        bool OriginalZonesIntact(GameEngine current)
+        {
+            var cards = current.CreateCardZoneDiagnostics();
+            return owned.All(item => cards.Single(card => card.CardId == item.CardId).Location == item.Location);
+        }
+
+        GameEngine Cold(GameEngine original)
+        {
+            var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(original.CreateCheckpoint())), registry);
+            AssertSame(original, restored);
+            return restored;
+        }
+
+        void VerifyChenjie(GameEngine resolved, int killer)
+        {
+            Require(Facts<PlayerDiedEvent>(resolved).Single() is { VictimSeat: Target } death && death.KillerSeat == killer &&
+                Facts<ProgramBindingResolvedEvent>(resolved).Count(item => item.SkillId == Chenjie && item.Completed) == 1,
+                "A previous Panxiang recipient's death resolves one locked Chenjie for its living owner.");
+            var discards = resolved.CardMovements.Where(move => move.To == CardLocation.DiscardPile &&
+                owned.Contains((move.CardId, move.From))).ToArray();
+            Require(discards.Length == 3 && discards.Select(move => move.CardId).ToHashSet().SetEquals(owner),
+                "The owner's hand, equipment and judgment entities each reach the discard pile once.");
+            var lastDiscard = discards.Max(move => move.Sequence);
+            var draws = resolved.CardMovements.Where(move =>
+                move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(Owner) &&
+                move.Sequence > lastDiscard).ToArray();
+            var final = resolved.CreateSnapshot(Owner).Players[Owner];
+            Require(draws.Length == 4 && final.Hand.Select(card => card.Id).ToHashSet().SetEquals(draws.Select(move => move.CardId)) &&
+                final.Equipment.Count == 0 && final.Judgment.Count == 0,
+                "Sima Fu discards his entire original hand, equipment and judgment area before receiving exactly four new cards.");
+            _ = Cold(resolved);
+        }
+    }
+
+    public static void ChenjieDrawsWithEmptyZonesCold()
+    {
+        var stock = Enumerable.Range(0, 40)
+            .Select(index => new ContentDeckPhysicalCard("standard:dodge", Suit.Club, index % 13 + 1)).ToArray();
+        var (probe, _) = Start(stock, vulnerableTargets: true);
+        var hand = probe.CreateSnapshot(Owner).Players[Owner].Hand.Select(card => card.Id).ToArray();
+        var fatal = probe.CreateSnapshot(Source).Players[Source].Hand[0].Id;
+        foreach (var id in hand.Append(fatal))
+            stock[id - 1] = new("standard:duel", Suit.Spade, 1);
+        var (game, registry) = Start(stock, vulnerableTargets: true);
+        foreach (var card in hand)
+        {
+            Play(game, Owner, card, Source);
+            Reach(game, IsSimaFuPrompt);
+            Skip(game);
+            Settle(game);
+        }
+        EndTurn(game, Source);
+        Require(game.CreateSnapshot(Owner).Players[Owner] is { Hand.Count: 0, Equipment.Count: 0, Judgment.Count: 0 },
+            "Sima Fu has no cards left to discard.");
+        Play(game, Source, fatal, Target);
+        Reach(game, IsSimaFuPrompt);
+        ChooseDirection(game, "add");
+        Reach(game, IsSourcePlay);
+        Require(Facts<ProgramOwnedZoneCardsDiscardedEvent>(game).Single(item => item.SkillId == Chenjie).CardCount == 0 &&
+            game.CreateSnapshot(Owner).Players[Owner].Hand.Count == 4,
+            "Chenjie still draws four when the original three zones are empty.");
+        AssertSame(game, GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry));
+    }
+
+    private static void Play(GameEngine game, int seat, int card, int? target = null)
+    {
+        var action = game.GetLegalActions(seat).Single(item => item.CardId == card &&
+            (target is null || item.TargetSeats.SequenceEqual([target.Value])));
+        Accept(game, new PlayCardCommand(seat, card, action.TargetSeats, game.Revision, P(game)!.PromptId, action.PlayedCardKind));
+    }
+
+    private static void EndTurn(GameEngine game, int next)
+    {
+        var prompt = P(game)!;
+        Accept(game, new EndPlayPhaseCommand(prompt.PlayerSeat, game.Revision, prompt.PromptId));
+        Reach(game, current => current.Kind == DecisionKind.PlayCard && current.PlayerSeat == next);
+    }
+
+    private static void ChooseDirection(GameEngine game, string option)
+    {
+        Activate(game);
+        Reach(game, prompt => IsSimaFuPrompt(prompt) && prompt.Choices.Any(choice => Option(choice) == option));
+        Answer(game, choice => Option(choice) == option);
+    }
+
     private static bool IsSourcePlay(PendingDecision prompt) => prompt is { PlayerSeat: Source, Kind: DecisionKind.PlayCard };
     private static bool IsSimaFuPrompt(PendingDecision prompt) => prompt is { PlayerSeat: Owner, SkillPrompt.SkillId: Skill };
     private static string? Option(PromptChoice choice) => choice.Parameters.GetValueOrDefault("option-id");
@@ -96,9 +250,9 @@ internal static class CardSimaFuDamageChecks
             "Replay preserves the accepted selections, exact card movements and every seat's view.");
     }
 
-    private static (GameEngine Game, ContentRegistry Registry) Start(ContentDeckPhysicalCard[] stock)
+    private static (GameEngine Game, ContentRegistry Registry) Start(ContentDeckPhysicalCard[] stock, bool vulnerableTargets = false)
     {
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(stock));
+        var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(stock, vulnerableTargets));
         var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 4, HumanSeat = Owner,
             HumanSeats = [0, 1, 2, 3], HumanRole = Role.Lord, ModeId = Mode, UseInteractiveSetup = true,
             UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false }, registry);
@@ -113,15 +267,16 @@ internal static class CardSimaFuDamageChecks
         return (game, registry);
     }
 
-    private sealed class Fixture(ContentDeckPhysicalCard[] stock) : IGameContentPackage
+    private sealed class Fixture(ContentDeckPhysicalCard[] stock, bool vulnerableTargets) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-card-sima-fu", new(1, 0));
 
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, SimaFu);
-            foreach (var id in Generals.Skip(1))
-                builder.AddGeneral(new(id, id, "", "standard:none", "qun", 4));
+            for (var seat = 1; seat < Generals.Length; seat++)
+                builder.AddGeneral(new(Generals[seat], Generals[seat], "", "standard:none", "qun", 4)
+                    { InitialHp = vulnerableTargets && seat is Target or Peer ? 1 : null });
             builder.AddDeck(new(Deck, "司马孚测试牌堆", 3, 0, []) { PhysicalCards = stock });
             builder.AddMode(new(Mode, "司马孚回归场景", 4, 4, new Dictionary<string, int>
             {
