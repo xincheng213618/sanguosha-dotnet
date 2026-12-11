@@ -87,6 +87,8 @@ issuance. Those rules and their receipts stay with their producers.
 
 ### Damage adjustments
 
+- Native damage freezes `TargetWasFaceDownAtApplication` on the same `DamageFrame` as the applied HP. A post-damage trigger can check both this value and the current orientation after dying and recovery have returned. A flip paid for a rescue cannot retroactively change the original damage condition.
+
 - The native damage application records the target's HP on the original `DamageFrame` immediately after its armor and HP changes. A dying observer such as Shajue reads this value through the original dying parent. Its card causes and non-damage dying eligibility retain their own rules.
 
 - Shanhe Sanshou armor admits its damage-prevention candidate through the effective field equipment and its original equipment skill instance. Armor suppression and bypass qualify against the actual damage attempt. The issued skill finishes its reveal and cleanup on the original frame.

@@ -100,6 +100,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:elite-iv-shi-fuji",
+      "revision": 1,
+      "reuse": {
+        "from": "card:overseas-shi-fuji",
+        "sections": ["states", "triggers"]
+      },
+      "activations": [
+        {
+          "id": "gift",
+          "minCards": 1,
+          "maxCards": null,
+          "sourceZones": ["hand"],
+          "minTargets": 1,
+          "maxTargets": 7,
+          "targetKind": "otherLiving",
+          "selectedCardCountMatchesTargets": true,
+          "usesPerTurn": null,
+          "usesPerPhase": 1,
+          "effects": [
+            { "op": "captureSelectedCards", "target": "owner", "resultBind": "shown" },
+            { "op": "revealBoundCards", "target": "owner", "sourceBind": "shown" },
+            {
+              "op": "distributeOwnedCards",
+              "target": "owner",
+              "sourceBind": "shown",
+              "zones": ["hand"],
+              "numberExpression": "boundCardCount",
+              "targetKind": "otherLiving",
+              "allowDeclineBeforeFirst": false,
+              "onePerSelectedTarget": true,
+              "resultBind": "delivered"
+            },
+            { "op": "resolveMobileShiFujiGift", "target": "owner", "sourceBind": "delivered", "amount": 1 }
+          ]
+        }
+      ]
     }
   ]
 }

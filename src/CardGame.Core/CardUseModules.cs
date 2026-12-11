@@ -129,9 +129,12 @@ public sealed record TurnRuleModifier(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public SkillProgramDamageModifierExpiration Expiration { get; init; }
     internal ActualDiscardRecoveryPhaseKey? PlayPhase { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UntilAffectedTurnEnd { get; init; }
 
     internal bool AppliesIn(int turnNumber, int turnSeat, ActualDiscardRecoveryPhaseKey? activePlayPhase) =>
-        (Expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart || TurnNumber == turnNumber && TurnSeat == turnSeat) &&
+        (UntilAffectedTurnEnd || Expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart ||
+            TurnNumber == turnNumber && TurnSeat == turnSeat) &&
         (PlayPhase is null || PlayPhase == activePlayPhase);
 }
 
@@ -416,8 +419,10 @@ internal sealed partial class TurnCardUseEffectStore
         IReadOnlyList<CardKind>? cardKinds = null,
         int? affectedSeat = null, ProgramHpLossModifierOrigin? hpLossOrigin = null,
         SkillProgramDamageModifierExpiration expiration = SkillProgramDamageModifierExpiration.CurrentTurnEnd,
-        ActualDiscardRecoveryPhaseKey? playPhase = null)
+        ActualDiscardRecoveryPhaseKey? playPhase = null, bool untilAffectedTurnEnd = false)
     {
+        if (untilAffectedTurnEnd && (playPhase is not null || expiration != SkillProgramDamageModifierExpiration.CurrentTurnEnd))
+            throw new InvalidOperationException("An affected-turn grant cannot also have a phase or turn-start expiry.");
         if (playPhase is { } phase &&
             (query is not (SkillRuleQuery.SlashLimit or SkillRuleQuery.SlashDistanceLimit) &&
                 !(query == SkillRuleQuery.AttackRange && operation == SkillRuleOperation.Unlimited && amount == 0) ||
@@ -432,7 +437,8 @@ internal sealed partial class TurnCardUseEffectStore
             if (existing.TurnNumber != turnNumber || existing.TurnSeat != turnSeat ||
                 existing.Source != source || existing.Query != query ||
                 existing.Operation != operation || existing.Amount != amount || existing.AffectedSeat != affectedSeat || existing.PaidHpLossOrigin != hpLossOrigin || existing.Expiration != expiration ||
-                existing.PlayPhase != playPhase || !(existing.CardKinds ?? []).SequenceEqual(frozenKinds))
+                existing.PlayPhase != playPhase || existing.UntilAffectedTurnEnd != untilAffectedTurnEnd ||
+                !(existing.CardKinds ?? []).SequenceEqual(frozenKinds))
                 throw new InvalidOperationException("A turn rule-modifier grant key changed its meaning.");
             return existing;
         }
@@ -440,7 +446,7 @@ internal sealed partial class TurnCardUseEffectStore
         var granted = new TurnRuleModifier(
             ++_grantSequence, turnNumber, turnSeat, parentFrameId, effectIndex, source,
             query, operation, amount, frozenKinds, affectedSeat, hpLossOrigin)
-            { Expiration = expiration, PlayPhase = playPhase };
+            { Expiration = expiration, PlayPhase = playPhase, UntilAffectedTurnEnd = untilAffectedTurnEnd };
         _ruleModifiers.Add(granted);
         return granted;
     }
@@ -729,8 +735,10 @@ internal sealed partial class TurnCardUseEffectStore
                 .Where(item => item.Lifetime is null && item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
                 .Select(item => item.GrantSequence))
             .Concat(_ruleModifiers
-                .Where(item => item.Expiration == SkillProgramDamageModifierExpiration.CurrentTurnEnd &&
-                               item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
+                .Where(item => item.UntilAffectedTurnEnd
+                    ? (item.AffectedSeat ?? item.Source.OwnerSeat) == turnSeat && item.TurnNumber <= turnNumber
+                    : item.Expiration == SkillProgramDamageModifierExpiration.CurrentTurnEnd &&
+                        item.TurnNumber == turnNumber && item.TurnSeat == turnSeat)
                 .Select(item => item.GrantSequence))
             .Concat(_recoveryModifiers
                 .Where(item => item.Expiration == SkillProgramDamageModifierExpiration.CurrentTurnEnd &&

@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yu-ji",
+  "skills": [
+    {
+      "registrationOrder": 924221,
+      "programBundle": "card-overseas-shi-yu-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-iv-shi-fuji",
+        "name": "符济",
+        "description": "出牌阶段限一次。你可以展示若干张手牌，分给等量名其他角色，每人一张。其他角色使用这些“符济”牌时，获得一张同花色牌。若为【杀】，基础伤害加一。若为【闪】，使用者在结算结束后摸两张牌。分牌后，若你的手牌数为全场最少，你摸一张牌，且直到你的下回合开始前，你使用的首张【杀】和首张【闪】也有“符济”效果。",
+        "actionForms": "Active",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924222,
+      "pools": { "current": 924222 },
+      "definition": {
+        "id": "card:elite-iv-shi-yu-ji",
+        "name": "势于吉·精英测试IV",
+        "portraitKey": "mobile-shi-yu-ji",
+        "skillId": "card:elite-iv-shi-fuji",
+        "additionalSkillIds": ["mobile:shi-daozhuan"],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:yu-ji",
+        "variantId": "card-elite-iv-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

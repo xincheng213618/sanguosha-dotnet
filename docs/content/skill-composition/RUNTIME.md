@@ -12,6 +12,20 @@
 
 未知字段、重复属性/ID、错误类型、越界数值、无效绑定、能力资源冲突及含糊的字段组合在加载时拒绝。数量、深度、绑定引用和每种操作允许的字段由当前解析器及操作描述符约束。
 
+### 同包技能复用
+
+技能完整相同时，武将直接引用同一技能 ID。不同版本仅在部分规则上有差别时，可以在同一个 `*.rules.json` 中复用已经声明的整段配置。例如[势陈到测试版](../../../src/Characters/chen-dao/card-overseas-shi/Skills/card-overseas-shi-chen-dao.rules.json)与海外服共用按伤害点数触发的【弘毅】，各自保留初始数量和上限。
+
+```json
+{
+  "id": "card:test-shi-hongyi",
+  "revision": 1,
+  "reuse": { "from": "card:overseas-shi-hongyi", "sections": ["triggers"] }
+}
+```
+
+`from` 指向本文件前面一项没有使用 `reuse` 的技能。`sections` 可选非空的 `states`、`activations`、`triggers` 数组。每段只能声明一次，接收方不能再覆盖同名段。加载器按接收技能的 ID 展开并重新校验状态、条件、操作和绑定。玩法指纹等同于在接收技能中直接声明这些内容。未引用的段、展示文字和来源技能的版本号互不传递。见[复用校验用例](../../../tests/CardGame.Core.Tests/SkillProgramReuseChecks.cs)。
+
 ## 配置入口
 
 | 技能字段 | 职责 | 详细说明 |

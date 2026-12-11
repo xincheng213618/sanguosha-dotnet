@@ -7,7 +7,8 @@ internal sealed partial class CharacterChenDaoMobileShiRuntime
 {
     internal const string ShiCdWanglie = "mobile:shi-wanglie", ShiCdHongyi = "mobile:shi-hongyi";
     internal const string OverseasShiCdHongyi = "card:overseas-shi-hongyi";
-    internal static bool IsShiCdHongyi(string skillId) => skillId is ShiCdHongyi or OverseasShiCdHongyi;
+    internal const string TestShiCdHongyi = "card:test-shi-hongyi";
+    internal static bool IsShiCdHongyi(string skillId) => skillId is ShiCdHongyi or OverseasShiCdHongyi or TestShiCdHongyi;
     internal static int ShiCdHongyiMarkLimit(string skillId) => skillId == OverseasShiCdHongyi ? 5 : 4;
 
     internal static CardConversionSource ShiCdSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
@@ -84,6 +85,8 @@ internal sealed partial class CharacterChenDaoMobileShiRuntime
     internal void BindShiCdDraw(ProgramSkillFrame supplied, int count)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
+        if (!IsShiCdHongyi(f.SkillId) || count < 0 || count > ShiCdHongyiMarkLimit(f.SkillId))
+            throw new InvalidOperationException("Hongyi draw count exceeds the edition's Yi range.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { ChoiceBindings = f.ChoiceBindings.Append(new ProgramChoiceResultBinding("hongyi-draw", "draw-" + count, f.OwnerSeat)).ToArray() });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiHongyiDrawBoundEvent(f.Id, f.OwnerSeat, count));
     }

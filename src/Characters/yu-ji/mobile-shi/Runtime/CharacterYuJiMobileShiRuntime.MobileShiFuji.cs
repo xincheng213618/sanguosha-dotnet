@@ -184,9 +184,10 @@ internal sealed partial class CharacterYuJiMobileShiRuntime
             item.Name == CardKind.Dodge && IsFujiSource(f, item.Source)).ToArray();
         if (used.Length == 0 || !user.IsAlive || !owner.IsAlive || history.OfType<MobileShiFujiDodgeDrawIssuedEvent>().Any(item => item.ActionId == completedFact.ActionId))
             return SkillProgramStepOutcome.Continue;
+        var reward = MobileShiYuJiComposition.FujiDodgeDrawCount(f.SkillId);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new MobileShiFujiDodgeDrawIssuedEvent(completedFact.ActionId, user.Seat, used[0].CardId, used[0].Empowered));
-        _coreMatchLogOperations.AddLog("SkillEffect", $"{(user.Name)} 符济：【闪】结算完毕后摸一张牌。", f.OwnerSeat);
-        _corePhysicalDrawFacadesOperations.DrawCards(user, 1, true, new($"skill-program.{f.SkillId}.dodge-draw"));
+        _coreMatchLogOperations.AddLog("SkillEffect", $"{user.Name} 符济：【闪】结算完毕后摸{(reward == 1 ? "一" : "两")}张牌。", f.OwnerSeat);
+        _corePhysicalDrawFacadesOperations.DrawCards(user, reward, true, new($"skill-program.{f.SkillId}.dodge-draw"));
         if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
             _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
         return SkillProgramStepOutcome.AwaitChild;

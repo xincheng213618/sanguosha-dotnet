@@ -77,16 +77,17 @@ internal sealed partial class TurnCardUseEffectStore
     internal IReadOnlyList<long> ExpireRecoveryAndRuleModifiersAtOwnerTurnStart(int ownerSeat, int turnNumber) =>
         ExpireRecoveryAndRuleModifiers(ownerSeat, grantedTurn => grantedTurn < turnNumber);
     internal IReadOnlyList<long> ExpireRecoveryAndRuleModifiersOnDeath(int ownerSeat) =>
-        ExpireRecoveryAndRuleModifiers(ownerSeat, _ => true);
+        ExpireRecoveryAndRuleModifiers(ownerSeat, _ => true, ownerDied: true);
 
-    private IReadOnlyList<long> ExpireRecoveryAndRuleModifiers(int ownerSeat, Func<int, bool> expiredTurn)
+    private IReadOnlyList<long> ExpireRecoveryAndRuleModifiers(int ownerSeat, Func<int, bool> expiredTurn, bool ownerDied = false)
     {
         bool Expires(CardUseEffectSource source, int turn, SkillProgramDamageModifierExpiration expiration) =>
             expiration == SkillProgramDamageModifierExpiration.NextOwnerTurnStart &&
             source.OwnerSeat == ownerSeat && expiredTurn(turn);
         var ids = _recoveryModifiers.Where(item => Expires(item.Source, item.TurnNumber, item.Expiration))
             .Select(item => item.GrantSequence)
-            .Concat(_ruleModifiers.Where(item => Expires(item.Source, item.TurnNumber, item.Expiration))
+            .Concat(_ruleModifiers.Where(item => Expires(item.Source, item.TurnNumber, item.Expiration) ||
+                    ownerDied && item.UntilAffectedTurnEnd && (item.AffectedSeat ?? item.Source.OwnerSeat) == ownerSeat)
                 .Select(item => item.GrantSequence)).Order().ToArray();
         var expired = ids.ToHashSet();
         _recoveryModifiers.RemoveAll(item => expired.Contains(item.GrantSequence));

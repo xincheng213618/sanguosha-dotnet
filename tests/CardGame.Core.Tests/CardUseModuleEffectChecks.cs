@@ -111,6 +111,21 @@ internal static class CardUseModuleEffectChecks
                 state.Prohibitions.Count == 1 && state.Prohibitions[0] == later &&
                 !state.TargetAdjustments.Any() && !state.DamageModifiers.Any(),
             "True turn end must expire exactly that turn's grants without touching a later turn.");
+
+        var lasting = state.GrantRuleModifier(4, 1, 105, 0, firstSource, SkillRuleQuery.SlashLimit,
+            SkillRuleOperation.Add, 1, affectedSeat: 2, untilAffectedTurnEnd: true);
+        Require(!state.ExpireTurn(4, 1).Contains(lasting.GrantSequence) &&
+            !state.ExpireRecoveryAndRuleModifiersAtOwnerTurnStart(2, 5).Any() &&
+            state.GetRuleModifiers(5, 2, 2, SkillRuleQuery.SlashLimit).SequenceEqual([lasting]) &&
+            !state.GetRuleModifiers(5, 2, 0, SkillRuleQuery.SlashLimit).Any() &&
+            state.ExpireTurn(5, 2).SequenceEqual([lasting.GrantSequence]),
+            "An affected-turn allowance survives the issuer's turn and lasts through the recipient's actual turn.");
+        var replacement = state.GrantRuleModifier(6, 1, 106, 0, firstSource, SkillRuleQuery.SlashLimit,
+            SkillRuleOperation.Add, 1, affectedSeat: 2, untilAffectedTurnEnd: true);
+        Require(!state.ExpireRecoveryAndRuleModifiersOnDeath(firstSource.OwnerSeat).Any() &&
+            state.ExpireRecoveryAndRuleModifiersOnDeath(2).SequenceEqual([replacement.GrantSequence]) &&
+            !state.RuleModifiers.Any(),
+            "Issued allowances outlive the issuing source but cannot survive the recipient's death.");
     }
 
     private static void Require(bool condition, string message)

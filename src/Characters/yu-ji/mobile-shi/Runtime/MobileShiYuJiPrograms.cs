@@ -29,6 +29,7 @@ internal static class MobileShiYuJiComposition
 {
     internal const string FujiSkill = "mobile:shi-fuji";
     internal const string OverseasFujiSkill = "card:overseas-shi-fuji";
+    internal const string EliteIVFujiSkill = "card:elite-iv-shi-fuji";
     internal const string DaozhuanSkill = "mobile:shi-daozhuan";
     internal const string FujiEmpoweredState = "fuji-empowered";
     internal const string FujiGiftActivation = "gift";
@@ -37,6 +38,13 @@ internal static class MobileShiYuJiComposition
 
     internal static CardKind Name(CardKind kind) =>
         RuntimeSkills.RuntimeRules_Mobile_Shi_Yu_Ji.NormalizedName(kind);
+
+    internal static int FujiDodgeDrawCount(string skillId) => skillId switch
+    {
+        FujiSkill or OverseasFujiSkill => 1,
+        EliteIVFujiSkill => 2,
+        _ => throw new InvalidOperationException("Unknown Fuji Dodge reward source.")
+    };
 
     private static bool IsSingleCommittedUse(SkillProgramTrigger trigger) =>
         trigger.Window == SkillProgramTriggerWindow.CardUseCommitted && trigger.Subject is null &&
@@ -56,14 +64,14 @@ internal static class MobileShiYuJiComposition
     [ProgramCatalogValidation(67200)]
     internal static void ValidateProgram(string path, SkillProgram program)
     {
-        if (program.Id is FujiSkill or OverseasFujiSkill)
+        if (program.Id is FujiSkill or OverseasFujiSkill or EliteIVFujiSkill)
         {
             if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
                 program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
                 program.Contributions.Count != 0 || program.Activations is not [{ Id: FujiGiftActivation }] ||
                 program.BooleanStates is not [{ Id: FujiEmpoweredState }] ||
                 program.Triggers is not [{ Id: "empowered-expire" }, { Id: FujiUseEffectsTrigger }, { Id: FujiDodgeDrawTrigger }] ||
-                !IsFujiGiftActivation(program.Activations[0], program.Id == OverseasFujiSkill) ||
+                !IsFujiGiftActivation(program.Activations[0], program.Id) ||
                 !IsFujiUseTrigger(program.Triggers[1]) ||
                 program.Triggers[2] is not { Window: SkillProgramTriggerWindow.CardResponseCompleted,
                     OwnerRelation: SkillProgramCardActionOwnerRelation.Observer, Subject: null, Optional: false,
@@ -89,7 +97,7 @@ internal static class MobileShiYuJiComposition
             throw new InvalidOperationException(path + ": Daozhuan requires exactly its six one-card basic conversions with native ledger quotas.");
     }
 
-    private static bool IsFujiGiftActivation(SkillProgramActivation activation, bool overseas) => !overseas
+    private static bool IsFujiGiftActivation(SkillProgramActivation activation, string skillId) => skillId == FujiSkill
         ? activation.Effects is
             [{ Op: SkillProgramEffectOp.GiveSelected, Target: SkillProgramEffectTarget.SelectedTarget },
              { Op: SkillProgramEffectOp.ResolveMobileShiFujiGift, Target: SkillProgramEffectTarget.Owner, SourceBind: null, Amount: 0 }]
@@ -101,7 +109,8 @@ internal static class MobileShiYuJiComposition
              { Op: SkillProgramEffectOp.DistributeOwnedCards, TargetKind: SkillProgramTargetKind.OtherLiving,
                  SourceBind: { } distributed, ResultBind: { } delivered },
              { Op: SkillProgramEffectOp.ResolveMobileShiFujiGift, Target: SkillProgramEffectTarget.Owner,
-                 SourceBind: { } received, Amount: 2 }] &&
+                 SourceBind: { } received, Amount: var reward }] &&
+          reward == (skillId == OverseasFujiSkill ? 2 : 1) &&
           shown == revealed && shown == distributed && delivered == received;
 }
 
@@ -118,6 +127,7 @@ internal abstract class ShiFujiCommittedUseContract(string skillId) : IProgramCo
 
 internal sealed class MobileShiFujiCommittedUseContract() : ShiFujiCommittedUseContract(MobileShiYuJiComposition.FujiSkill);
 internal sealed class OverseasShiFujiCommittedUseContract() : ShiFujiCommittedUseContract(MobileShiYuJiComposition.OverseasFujiSkill);
+internal sealed class EliteIVShiFujiCommittedUseContract() : ShiFujiCommittedUseContract(MobileShiYuJiComposition.EliteIVFujiSkill);
 
 public interface IMobileShiYuJiProgramHost
 {

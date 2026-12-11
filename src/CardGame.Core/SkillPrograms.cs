@@ -3603,6 +3603,35 @@ public sealed class SkillProgramCatalog
         }
     }
 
+    // Reparse shared sections in the receiving skill's context. Its normal validators
+    // and gameplay hash must see exactly the same JSON as an inline declaration.
+    private static JsonElement ExpandReusedSections(JsonElement declaration, string path,
+        IReadOnlyDictionary<string, JsonElement> earlier)
+    {
+        if (!declaration.TryGetProperty("reuse", out var reuse)) return declaration;
+        var reusePath = path + ".reuse";
+        RequireObject(reuse, reusePath);
+        CheckProperties(reuse, reusePath, "from", "sections");
+        var from = Identifier(reuse, "from", reusePath);
+        if (!earlier.TryGetValue(from, out var source) || source.TryGetProperty("reuse", out _))
+            Fail(reusePath, "source must be an earlier, self-contained skill in the same bundle");
+        var sections = Required(reuse, "sections", JsonValueKind.Array, reusePath);
+        if (sections.GetArrayLength() is < 1 or > 3)
+            Fail(reusePath, "expected one to three sections");
+        var merged = declaration.EnumerateObject().Where(property => property.Name != "reuse")
+            .ToDictionary(property => property.Name, property => property.Value, StringComparer.Ordinal);
+        foreach (var section in sections.EnumerateArray())
+        {
+            if (section.ValueKind != JsonValueKind.String || section.GetString() is not ("states" or "triggers" or "activations"))
+                Fail(reusePath, "only states, triggers and activations can be reused");
+            var name = section.GetString()!;
+            var values = Required(source, name, JsonValueKind.Array, reusePath);
+            if (values.GetArrayLength() == 0 || !merged.TryAdd(name, values))
+                Fail(reusePath, $"section '{name}' must be nonempty and declared exactly once");
+        }
+        return JsonSerializer.SerializeToElement(merged);
+    }
+
     private static Dictionary<string, SkillProgram> LoadPrograms(JsonElement root, bool requireVersion)
     {
         RequireObject(root, "rules");
@@ -3619,16 +3648,19 @@ public sealed class SkillProgramCatalog
         CheckCount(skills.GetArrayLength(), "rules.skills");
         var result = new Dictionary<string, SkillProgram>(StringComparer.Ordinal);
         var index = 0;
-        foreach (var skill in skills.EnumerateArray())
+        var declarations = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var declaration in skills.EnumerateArray())
         {
             var path = $"rules.skills[{index++}]";
-            RequireObject(skill, path);
+            RequireObject(declaration, path);
+            var skill = ExpandReusedSections(declaration, path, declarations);
             CheckProperties(skill, path, "id", "revision", "minimumRulesVersion", "modifiers",
                 "damageModifiers", "viewAs", "activations", "triggers", "contributions",
                 "cardIdentities", "states", "cardPolicies", "lordSkillProjection", "cannotChallengeDeclarations", "skillGrants", "skillStates", "attackRangeRelations");
             var id = Identifier(skill, "id", path);
             var skillPath = $"skill '{id}' ({path})";
             if (result.ContainsKey(id)) Fail(skillPath, $"duplicate skill id '{id}'");
+            declarations.Add(id, declaration);
             var revision = PositiveInt(skill, "revision", skillPath);
             var skillMinimumRulesVersion = minimumRulesVersion;
             if (skill.TryGetProperty("minimumRulesVersion", out _))

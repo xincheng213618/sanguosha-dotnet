@@ -67,13 +67,26 @@ internal static class GeneralGalleryPerformanceChecks
                 "A large single series must also virtualize its rows.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("shi");
-            foreach (var (name, id) in new[] { ("势陈到", "chen-dao"), ("势孙峻", "sun-jun"), ("势邓艾", "deng-ai") })
+            foreach (var (name, id) in new[] { ("势孙峻", "sun-jun"), ("势邓艾", "deng-ai") })
             {
                 model.GeneralGallerySearchText = name;
                 var matchingIds = model.GeneralGalleryEntries.Select(entry => entry.GeneralId).ToHashSet(StringComparer.Ordinal);
                 Program.Assert(matchingIds.Contains($"mobile:shi-{id}") && matchingIds.Contains($"card:overseas-shi-{id}"),
-                    $"The 势 series search must show both {name} editions as separate entries.");
+                    $"The 势 series search must show the mobile and overseas editions of {name} separately.");
             }
+
+            model.GeneralGallerySearchText = "势陈到";
+            var mobileChenDao = CheckEdition("mobile:shi-chen-dao", "势陈到", "shi", "shu", 4, "mobile-shi-chen-dao",
+                "mobile:shi-wanglie", "mobile:shi-hongyi");
+            var overseasChenDao = CheckEdition("card:overseas-shi-chen-dao", "势陈到·海外服", "shi", "shu", 4, "mobile-shi-chen-dao",
+                "mobile:shi-wanglie", "card:overseas-shi-hongyi");
+            var testChenDao = CheckEdition("card:test-shi-chen-dao", "势陈到·测试版", "shi", "shu", 4, "mobile-shi-chen-dao",
+                "mobile:shi-wanglie", "card:test-shi-hongyi");
+            Program.Assert(mobileChenDao.Skills[1].Description.Contains("造成或受到伤害后", StringComparison.Ordinal) &&
+                overseasChenDao.Skills[1].Description.Contains("至多拥有5枚", StringComparison.Ordinal) &&
+                testChenDao.Skills[1].Description.Contains("至多拥有4枚", StringComparison.Ordinal) &&
+                testChenDao.Skills[1].Description.Contains("每造成或受到1点伤害", StringComparison.Ordinal),
+                "The three Hongyi descriptions distinguish the mark caps and the per-point damage rule.");
 
             model.GeneralGallerySearchText = "势邓艾";
             var mobileDengAi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-deng-ai");
@@ -215,14 +228,17 @@ internal static class GeneralGalleryPerformanceChecks
                 "The 势 gallery shows both Lu Yu Sheng editions with their shared portrait and edition-specific Shuanghuai targets.");
 
             model.GeneralGallerySearchText = "势于吉";
-            var mobileYuJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-yu-ji");
-            var overseasYuJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:overseas-shi-yu-ji");
-            Program.Assert(mobileYuJi.Name == "势于吉" && overseasYuJi.Name == "势于吉·海外服" &&
-                overseasYuJi.SeriesId == "shi" && overseasYuJi.Portrait.Image is BitmapSource &&
-                GeneralArt.GetSkin(overseasYuJi.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileYuJi.GeneralId)?.LocalPath &&
-                mobileYuJi.Skills.Single(skill => skill.Name == "符济").Description.Contains("最少，你摸一张牌", StringComparison.Ordinal) &&
-                overseasYuJi.Skills.Single(skill => skill.Name == "符济").Description.Contains("摸两张牌", StringComparison.Ordinal),
-                "The 势 gallery lists both Yu Ji editions with their shared portrait and each edition's Fuji draw reward.");
+            var mobileYuJi = CheckEdition("mobile:shi-yu-ji", "势于吉", "shi", "qun", 3, "mobile-shi-yu-ji",
+                "mobile:shi-fuji", "mobile:shi-daozhuan");
+            var overseasYuJi = CheckEdition("card:overseas-shi-yu-ji", "势于吉·海外服", "shi", "qun", 3, "mobile-shi-yu-ji",
+                "card:overseas-shi-fuji", "mobile:shi-daozhuan");
+            var eliteYuJi = CheckEdition("card:elite-iv-shi-yu-ji", "势于吉·精英测试IV", "shi", "qun", 3, "mobile-shi-yu-ji",
+                "card:elite-iv-shi-fuji", "mobile:shi-daozhuan");
+            Program.Assert(mobileYuJi.Skills[0].Description.Contains("最少，你摸一张牌", StringComparison.Ordinal) &&
+                overseasYuJi.Skills[0].Description.Contains("最少，你摸两张牌", StringComparison.Ordinal) &&
+                eliteYuJi.Skills[0].Description.Contains("最少，你摸一张牌", StringComparison.Ordinal) &&
+                eliteYuJi.Skills[0].Description.Contains("结算结束后摸两张牌", StringComparison.Ordinal),
+                "The three Fuji descriptions distinguish the minimum-hand draw from the Dodge reward.");
 
             model.GeneralGallerySearchText = "势钟会";
             var mobileZhongHui = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-zhong-hui");
@@ -530,6 +546,29 @@ internal static class GeneralGalleryPerformanceChecks
                 ["boundary:zhuikong-current", "card:anniversary-jie-qiuyuan"], ["惴恐", "求援"]);
             CheckJieEditions("界徐盛", "boundary:xu-sheng", "card:anniversary-jie-xu-sheng", 4,
                 ["boundary:pojun"], ["card:anniversary-jie-pojun"], ["破军"]);
+
+            model.GeneralGallerySearchText = "界曹植";
+            CheckEdition("boundary:cao-zhi", "界曹植", "boundary-fame", "wei", 3, "boundary-cao-zhi",
+                "boundary:luoying", "boundary:jiushi");
+            CheckEdition("boundary:cao-zhi-mobile", "界曹植·移动版", "boundary-fame", "wei", 3, "boundary-cao-zhi-mobile",
+                "boundary:luoying-mobile", "boundary:jiushi-mobile", "boundary:chengzhang-mobile");
+            CheckEdition("card:anniversary-jie-cao-zhi", "界曹植·一将成名", "boundary-fame", "wei", 3, "boundary-cao-zhi",
+                "classic:luoying", "card:anniversary-jie-jiushi");
+
+            GeneralGalleryEntryViewModel CheckEdition(string id, string name, string series, string faction, int hp,
+                string portraitKey, params string[] skillIds)
+            {
+                var entry = model.GeneralGalleryEntries.Single(item => item.GeneralId == id);
+                Program.Assert(entry.Name == name && entry.IsPlayable && entry.SeriesId == series && entry.FactionId == faction &&
+                    entry.HealthImages.Count == hp && entry.Portrait.Image is BitmapSource &&
+                    GeneralArt.GetSkin(portraitKey) is { } portrait && GeneralArt.GetSkin(id)?.LocalPath == portrait.LocalPath &&
+                    content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id) &&
+                    content.Generals[id].SkillIds.SequenceEqual(skillIds) &&
+                    entry.Skills.Select(skill => (skill.Name, skill.Description))
+                        .SequenceEqual(skillIds.Select(content.GetSkill).Select(skill => (skill.Name, skill.Description))),
+                    $"{name} appears as a playable {series} edition with the expected faction, health, portrait and skills.");
+                return entry;
+            }
 
             void CheckJieEditions(string name, string originalId, string anniversaryId, int hp,
                 string[] originalSkills, string[] anniversarySkills, string[] skillNames)

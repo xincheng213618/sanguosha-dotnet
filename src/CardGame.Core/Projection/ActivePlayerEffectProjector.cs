@@ -82,6 +82,7 @@ internal sealed class ActivePlayerEffectProjector(IActivePlayerTurnEffectQueries
                 Add(item.Source.SkillId, item.Source.OwnerSeat, item.Query == SkillRuleQuery.CardEffectImmunity
                     ? $"{EffectCardNames(item.CardKinds ?? [])}对你无效。"
                     : $"{(item.CardKinds is { Count: > 0 } ? EffectCardNames(item.CardKinds) + "的" : "")}{EffectRuleName(item.Query)}{(item.Operation == SkillRuleOperation.Unlimited ? "不受限制" : item.Operation == SkillRuleOperation.Set ? $"设为{item.Amount}" : $"{item.Amount:+0;-0;0}")}。",
+                    item.UntilAffectedTurnEnd ? ActivePlayerEffectExpiry.AffectedNextTurnEnd :
                     item.PlayPhase is not null ? ActivePlayerEffectExpiry.PlayPhaseEnd : Expiry(item.Expiration));
         foreach (var item in turnEffects.TargetAdjustments)
             if (item.Source.OwnerSeat == player.Seat && Current(item.TurnNumber, item.TurnSeat))

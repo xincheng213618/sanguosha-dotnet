@@ -59,6 +59,7 @@
 - 界沮授（一将成名）。群势力、3 体力。【渐营】跨回合比较前后两张实际使用的牌。【矢北】只在本回合首次和第二次受到伤害后结算。 [Card 规则说明](sources/card-anniversary-jie-ju-shou.md) · [BWIKI 沮授](https://wiki.biligame.com/sgs/%E6%B2%AE%E6%8E%88)
 - 界徐盛（一将成名）。吴势力、4 体力。【破军】扣置的牌中若有装备牌，徐盛选择其中一张弃置。若有锦囊牌，徐盛摸一张牌。回合结束时，剩余牌回到原持有者手中。 [Card 规则说明](sources/card-anniversary-jie-xu-sheng.md) · [BWIKI 界徐盛，修订 32213](https://wiki.biligame.com/sgs/%E7%95%8C%E5%BE%90%E7%9B%9B)
 - 界伏皇后（一将成名）。群势力、3 体力。【惴恐】沿用其他角色回合开始时的拼点规则。【求援】仅在成为【杀】的目标时发动，只有因未交牌而新增的目标不能响应此【杀】。 [Card 规则说明](sources/card-anniversary-jie-fu-huang-hou.md) · [BWIKI 界伏皇后，修订 9572](https://wiki.biligame.com/sgs/%E7%95%8C%E4%BC%8F%E7%9A%87%E5%90%8E)
+- 界曹植（一将成名）。魏势力、3 体力。【落英】沿用经典版。【酒诗】每使用一张【酒】增加一次出牌阶段使用【杀】的额度，持续到曹植自己的回合结束。 [Card 规则说明](sources/card-anniversary-jie-cao-zhi.md) · [BWIKI 界曹植](https://wiki.biligame.com/sgs/界曹植)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)
@@ -88,6 +89,8 @@
 - 势孙峻（2025 年 6 月测试服）。吴势力、3 体力。【凶图】每个出牌阶段限一次，保留弃牌或支付费用造成伤害的选择。之后通过其他途径造成伤害没有额外摸牌或追加次数。沿用移动版【先率】。 [BWIKI 势孙峻修订 40483](https://wiki.biligame.com/msgs/%E6%AD%A6%E5%B0%86%E4%BF%AE%E6%94%B9%E7%9B%B8%E5%85%B3%E8%AE%B0%E5%BD%95%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%85%B5%E5%8A%BF%E7%AF%87%EF%BC%89#%E5%8A%BF%E5%AD%99%E5%B3%BB)
 - 势国渊（巅峰斗地主）。魏势力、3 体力，【清蹈】只从弃牌堆取符合要求的【闪】或【杀】，缺少时摸一张。【修耕】【陈赦】沿用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-guo-yuan.md) · [萌娘百科国渊巅峰斗地主 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%9B%BD%E6%B8%8A#2026%E7%89%88)
 - 势董昭（巅峰斗地主）。魏势力、3 体力，【妙略】的智囊从弃牌堆取得，受伤摸两张及开局获得【瞒天过海】沿用共用结算。【迎驾】复用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-dong-zhao.md) · [萌娘百科董昭注 4](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E8%91%A3%E6%98%AD#cite_note-4)
+- 势陈到（测试版）。蜀势力、4 体力。【弘毅】开局 2 枚「毅」，上限 4 枚，按造成或受到的伤害点数增加。 [Card 规则说明](sources/card-test-shi-chen-dao.md) · [BWIKI 兵势篇修改记录](https://wiki.biligame.com/msgs/武将修改相关记录页面（兵势篇）#势陈到)
+- 势于吉（精英测试 IV）。群势力、3 体力。历史回退版【符济】分牌后手牌数最少的于吉摸一张，使用「符济」【闪】的人结算后摸两张。 [Card 规则说明](sources/card-elite-iv-shi-yu-ji.md) · [BWIKI 兵势篇修改记录](https://wiki.biligame.com/msgs/武将修改相关记录页面（兵势篇）#势于吉)
 
 ## 待补的渠道版本
 

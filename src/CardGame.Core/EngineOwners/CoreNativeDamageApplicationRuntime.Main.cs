@@ -144,6 +144,7 @@ internal sealed partial class CoreNativeDamageApplicationRuntime
             _coreRuntimeOperations.ReplaceRuntimeTop(damage with
             {
                 AppliedHpAfter = target.Hp,
+                TargetWasFaceDownAtApplication = target.IsFaceDown,
                 SourceDamageParticipationOccurrence = sourceOccurrence,
                 TargetDamageParticipationOccurrence = targetOccurrence
             });

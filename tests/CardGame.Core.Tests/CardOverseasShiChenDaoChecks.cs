@@ -6,6 +6,7 @@ internal static class CardOverseasShiChenDaoChecks
 {
     private const string Overseas = "card:overseas-shi-chen-dao", Mobile = "mobile:shi-chen-dao";
     private const string OverseasHongyi = "card:overseas-shi-hongyi", MobileHongyi = "mobile:shi-hongyi";
+    private const string Test = "card:test-shi-chen-dao", TestHongyi = "card:test-shi-hongyi";
     private const string Wanglie = "mobile:shi-wanglie";
     private const string Mode = "identity:classic-fixture-overseas-shi-chen-dao", Deck = "fixture:overseas-shi-chen-dao-deck";
     private const int Owner = 0, Next = 1, Across = 2, Previous = 3;
@@ -15,13 +16,19 @@ internal static class CardOverseasShiChenDaoChecks
     {
         var classic = StandardContentRegistry.CreateWithClassicGenerals();
         var pool = classic.Modes["identity:classic-8"].GeneralSelectionPoolIds!;
-        Require(pool.Contains(Overseas) && pool.Contains(Mobile) &&
-            classic.Generals[Overseas] is { CharacterId: "character:chen-dao", FactionId: "shu", SkillId: Wanglie, BaseHp: 4 } overseas &&
-            overseas.SkillIds.Contains(OverseasHongyi) && classic.Generals[Mobile].SkillIds.Contains(MobileHongyi),
-            "Classic identity drafts both editions with shared Wanglie and separate Hongyi definitions.");
-
-        CheckEdition(Overseas, OverseasHongyi, initial: 4, gain: 2, cap: 5);
-        CheckEdition(Mobile, MobileHongyi, initial: 2, gain: 1, cap: 4);
+        foreach (var (general, hongyi, initial, gain, cap) in new[]
+        {
+            (Overseas, OverseasHongyi, 4, 2, 5),
+            (Mobile, MobileHongyi, 2, 1, 4),
+            (Test, TestHongyi, 2, 2, 4)
+        })
+        {
+            Require(pool.Contains(general) &&
+                classic.Generals[general] is { CharacterId: "character:chen-dao", FactionId: "shu", BaseHp: 4 } edition &&
+                edition.SkillIds.SequenceEqual([Wanglie, hongyi]),
+                $"Classic identity drafts {general} with shared Wanglie and its own Hongyi.");
+            CheckEdition(general, hongyi, initial, gain, cap);
+        }
     }
 
     private static void CheckEdition(string general, string hongyi, int initial, int gain, int cap)
@@ -42,7 +49,7 @@ internal static class CardOverseasShiChenDaoChecks
 
         var (game, registry) = Start(general, hongyi, stock);
         Require(State(game, hongyi, "hongyi-marks") == initial &&
-            State(game, hongyi, "hongyi-cap") == (hongyi == OverseasHongyi ? cap : (int?)null),
+            State(game, hongyi, "hongyi-cap") == (hongyi == MobileHongyi ? (int?)null : cap),
             $"{general} starts with {initial} public Yi marks before choosing a preparation effect.");
         var drawFirst = Cold(game, registry);
         var beforeClear = Draws(game);
@@ -71,16 +78,17 @@ internal static class CardOverseasShiChenDaoChecks
         Attack(game, Previous, Owner, attackers[Previous], suppressesResponse: false);
         var afterDamage = Math.Min(cap, 3 * gain);
         Require(State(game, hongyi, "hongyi-marks") == afterDamage,
-            "Further two-point damage gains saturate at the overseas Yi cap.");
+            $"{general} gains Yi for further two-point damage up to its own limit of {cap}.");
         EndPlay(game, Previous);
         Reach(game, prompt => prompt.SkillPrompt?.SkillId == hongyi && prompt.Choices.Any(choice => Branch(choice) == "clear"));
+        game = Cold(game, registry);
         var beforeCappedDraw = Draws(game);
         UsePreparation(game, "clear");
         ReachPlayAfterWanglie(game);
         EndPlay(game, Owner);
         ReachPlay(game, Next);
         Require(Draws(game) - beforeCappedDraw == afterDamage && State(game, hongyi, "hongyi-marks") == 0,
-            "The next preparation and ending settle the full five-card overseas draw at the cap.");
+            $"{general} clears the marks and draws the captured {afterDamage} cards after cold restore.");
         AssertSame(game, GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, registry));
 
         var beforeDraw = Draws(drawFirst);
@@ -91,7 +99,7 @@ internal static class CardOverseasShiChenDaoChecks
         Attack(drawFirst, Owner, Across, attackers[Owner], suppressesResponse: true);
         Require(!drawFirst.GetLegalActions(Owner).Any(action => action.CardId == ownerDuel && action.TargetSeats.Contains(Next)) &&
             State(drawFirst, hongyi, "hongyi-marks") == Math.Min(cap, initial + gain),
-            "Both editions share the chosen Wanglie Slash exemption and its settled ban on using other-target cards.");
+            $"{general} shares the chosen Wanglie Slash exemption and its settled ban on using other-target cards.");
         drawFirst = Cold(drawFirst, registry);
         EndPlay(drawFirst, Owner);
         ReachPlay(drawFirst, Next);
@@ -197,7 +205,7 @@ internal static class CardOverseasShiChenDaoChecks
 
         public void Register(IContentRegistryBuilder builder)
         {
-            CharacterFixtureContent.Register(builder, general == Overseas ? [Overseas, Mobile] : [Mobile]);
+            CharacterFixtureContent.Register(builder, general, Mobile);
             foreach (var peer in Peers)
                 builder.AddGeneral(new(peer, peer, "", "standard:none", "qun", 6));
             builder.AddDeck(new(Deck, "弘毅回归牌堆", InitialHandSize: 4, DrawPerTurn: 0, Cards: []) { PhysicalCards = stock });

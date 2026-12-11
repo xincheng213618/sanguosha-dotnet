@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-zhi",
+  "skills": [
+    {
+      "registrationOrder": 924223,
+      "programBundle": "classic-cao-zhi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jiushi",
+        "name": "酒诗",
+        "description": "武将牌正面朝上时，你可以翻至背面，视为使用一张【酒】。受到伤害后，若你受伤时和现在都背面朝上，可以翻回正面。每使用一张【酒】后，你在出牌阶段使用【杀】的次数上限加一，直到你的回合结束。",
+        "executionForms": "Trigger",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924224,
+      "pools": { "current": 924224 },
+      "definition": {
+        "id": "card:anniversary-jie-cao-zhi",
+        "name": "界曹植·一将成名",
+        "portraitKey": "boundary_cao_zhi",
+        "skillId": "classic:luoying",
+        "additionalSkillIds": ["card:anniversary-jie-jiushi"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:cao-zhi",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

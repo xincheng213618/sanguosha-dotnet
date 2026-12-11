@@ -6,16 +6,18 @@ public sealed partial class MainViewModel
 {
     private HumanSkillViewModel ApplyMobileShiChenDaoProgress(HumanSkillViewModel skill)
     {
-        if (skill.ContentId is not ("mobile:shi-wanglie" or "mobile:shi-hongyi" or "card:overseas-shi-hongyi") ||
+        var perPoint = skill.ContentId is "card:overseas-shi-hongyi" or "card:test-shi-hongyi";
+        var hongyi = perPoint || skill.ContentId == "mobile:shi-hongyi";
+        if ((!hongyi && skill.ContentId != "mobile:shi-wanglie") ||
             _snapshot?.Players.SingleOrDefault(p => p.IsHuman)?.SkillRuntimeStates?.SingleOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
         var states = runtime.PublicRuleStates ?? [];
-        if (skill.ContentId is "mobile:shi-hongyi" or "card:overseas-shi-hongyi")
+        if (hongyi)
         {
             var count = states.FirstOrDefault(s => s.StateId == "hongyi-marks")?.Value ?? 0;
             var cap = states.FirstOrDefault(s => s.StateId == "hongyi-cap")?.Value ?? 4;
             var frozen = states.FirstOrDefault(s => s.StateId == "hongyi-frozen-x");
             var drew = states.FirstOrDefault(s => s.StateId == "hongyi-draw-first")?.Value == 1;
-            var gain = skill.ContentId == "card:overseas-shi-hongyi"
+            var gain = perPoint
                 ? "每造成或受到1点伤害，获得1个“毅”。"
                 : "每次造成或受到伤害后获得1个“毅”。";
             var next = frozen is null ? "准备阶段选择先摸牌或先清空，并固定摸牌数。" :

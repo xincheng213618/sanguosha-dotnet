@@ -111,6 +111,12 @@
       ],
       "contributions": [],
       "cardIdentities": []
+    },
+    {
+      "id": "card:anniversary-jie-jiushi",
+      "revision": 1,
+      "minimumRulesVersion": 189,
+      "reuse": { "from": "classic:jiushi", "sections": ["activations", "triggers"] }
     }
   ]
 }

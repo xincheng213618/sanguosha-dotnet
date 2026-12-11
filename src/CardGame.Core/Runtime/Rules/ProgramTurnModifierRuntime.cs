@@ -17,7 +17,10 @@ internal interface IProgramTurnModifiers : IProgramRuntimeOperations
 
 internal interface ITurnRuleModifierStore : IProgramRuntimeOperations
 {
-    TurnRuleModifier GrantRuleModifier(int turnNumber, int turnSeat, long parentFrameId, int effectIndex, CardUseEffectSource source, SkillRuleQuery query, SkillRuleOperation operation, int amount, IReadOnlyList<CardKind>? cardKinds, int? affectedSeat, SkillProgramDamageModifierExpiration expiration);
+    TurnRuleModifier GrantRuleModifier(int turnNumber, int turnSeat, long parentFrameId, int effectIndex,
+        CardUseEffectSource source, SkillRuleQuery query, SkillRuleOperation operation, int amount,
+        IReadOnlyList<CardKind>? cardKinds, int? affectedSeat, SkillProgramDamageModifierExpiration expiration,
+        bool untilAffectedTurnEnd = false);
 }
 
 // The original turn-effect store owns grant keys and expiry. This runtime owns
@@ -38,5 +41,9 @@ internal sealed class ProgramTurnModifierRuntime(IProgramRuntimeFrames frames, I
 
 internal sealed partial class TurnCardUseEffectStore : ITurnRuleModifierStore
 {
-    TurnRuleModifier ITurnRuleModifierStore.GrantRuleModifier(int turnNumber, int turnSeat, long parentFrameId, int effectIndex, CardUseEffectSource source, SkillRuleQuery query, SkillRuleOperation operation, int amount, IReadOnlyList<CardKind>? cardKinds, int? affectedSeat, SkillProgramDamageModifierExpiration expiration) => GrantRuleModifier(turnNumber, turnSeat, parentFrameId, effectIndex, source, query, operation, amount, cardKinds, affectedSeat, expiration: expiration);
+    TurnRuleModifier ITurnRuleModifierStore.GrantRuleModifier(int turnNumber, int turnSeat, long parentFrameId, int effectIndex,
+        CardUseEffectSource source, SkillRuleQuery query, SkillRuleOperation operation, int amount,
+        IReadOnlyList<CardKind>? cardKinds, int? affectedSeat, SkillProgramDamageModifierExpiration expiration,
+        bool untilAffectedTurnEnd) => GrantRuleModifier(turnNumber, turnSeat, parentFrameId, effectIndex, source,
+            query, operation, amount, cardKinds, affectedSeat, expiration: expiration, untilAffectedTurnEnd: untilAffectedTurnEnd);
 }

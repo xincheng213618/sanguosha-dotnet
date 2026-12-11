@@ -80,7 +80,7 @@ internal sealed partial class CharacterChenDaoMobileShiRuntime
             if (IsShiCdHongyi(skillId))
             {
                 states.Add(new(instance.SkillInstanceId, "hongyi-marks", ProgramPublicRuleStateKind.GameActivationProgress, ShiCdMarks(owner.Seat, skillId)));
-                if (skillId == OverseasShiCdHongyi)
+                if (skillId is OverseasShiCdHongyi or TestShiCdHongyi)
                     states.Add(new(instance.SkillInstanceId, "hongyi-cap", ProgramPublicRuleStateKind.GameActivationProgress, ShiCdHongyiMarkLimit(skillId)));
                 if (ShiCdPendingEnding(owner.Seat, skillId, instance.SkillInstanceId) is { } pending)
                 {

@@ -57,6 +57,11 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:test-shi-hongyi",
+      "revision": 1,
+      "reuse": { "from": "card:overseas-shi-hongyi", "sections": ["triggers"] }
     }
   ]
 }

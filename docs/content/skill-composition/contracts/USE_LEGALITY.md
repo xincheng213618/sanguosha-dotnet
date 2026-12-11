@@ -35,6 +35,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Quotas, directed rights and attack range
 
+- A `TurnRuleModifier` with `UntilAffectedTurnEnd` applies immediately through the end of the affected seat's actual turn, including the current turn when it belongs to that seat. The grant survives intervening turns and expires on the affected seat's death. It cannot also have a Play-phase or next-turn-start expiry. The original use and effect index identify a grant. Separate uses stack.
+- Anniversary Jie Cao Zhi issues one such Slash allowance during native Wine completion. Both a real Wine and a virtual self-rescue pass through this boundary. An actionless rescue must match its original dying producer. The allowance is independent of any Wine damage bonus.
+
 - A group Slash request can waive the requesting actor's distance for additional native targets while still requiring one chosen target inside another participant's attack range. The original instruction accepts that live in-range target as its anchor. The native Slash keeps the complete selected target set and checks that the accepted anchor belongs to its declaration. The waiver follows this actual use and never grants another use or an additional target slot.
 
 - `IActualTurnDamageRecipients` reads positive applied damage from the original actual turn progression. Prevented or zero damage and direct HP loss leave the membership unchanged. A new actual turn starts with an empty membership, including extra turns. Eligibility for a per-target quota allowance reads this fact in the current turn. The native debit uses the admitted use's original targets and preserves outer distance, use and targeting guards.
