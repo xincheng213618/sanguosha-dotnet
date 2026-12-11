@@ -224,6 +224,8 @@ var tests = new (string Name, Action Body)[]
     ("Shi Lu Su: real foreign hand use two refills conversion and next-turn expiry cold", ShiLuSuChecks.ActualForeignHandUseTwoRefillsAndNextTurnExpiryCold),
     ("Shi Lu Su Elite III: first two native borrowed-hand refills reach four cold", ShiLuSuChecks.EliteIiiRefillsToFourForTheFirstTwoNativeUsesCold),
     ("Shi Lu Su Elite II: current HP gates grants and the first two refills reach four cold", ShiLuSuChecks.EliteIiChecksCurrentHpOnlyWhenSharingCold),
+    ("Shi Lu Su early Haoshi: use current max HP and versioned refill limits cold", ShiLuSuChecks.EarlyHaoshiUsesMaxHpAndVersionedRefillLimitsCold),
+    ("Shi Lu Su early Dimeng: separate pair limit from lost HP cold", ShiLuSuChecks.EarlyDimengSeparatesPairLimitAndLostHpCold),
     ("Shi Lu Su Dimeng: original lesser hand receives the native draw cold", ShiLuSuChecks.DimengDrawUsesTheOriginalLesserHandRecipientCold),
     ("Anniversary Qingren: one actual Yizan Use returns the original native Draw cold", AnniversaryQingrenDrawChecks.OneYizanUseReturnsOriginalQingrenDrawCold),
     ("Shi He Qi: issued global Yingji cleanup uses physical move after source loss cold", ShiHeQiChecks.IssuedGlobalYingjiCleanupUsesPhysicalMoveAfterSourceLossCold),

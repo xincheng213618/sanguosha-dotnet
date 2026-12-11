@@ -6,6 +6,8 @@ using CardGame.Core.Campaigns;
 internal static class ShiLuSuChecks
 {
     private const string Hero = "mobile:shi-lu-su", Haoshi = "mobile:shi-haoshi", Dimeng = "mobile:shi-dimeng",
+        TestHero = "card:test-shi-lu-su", TestHaoshi = "card:test-shi-haoshi", TestDimeng = "card:test-shi-dimeng",
+        EliteIHero = "card:elite-i-shi-lu-su", EliteIHaoshi = "card:elite-i-shi-haoshi", EliteIDimeng = "card:elite-i-shi-dimeng",
         EliteIiHero = "card:elite-ii-shi-lu-su", EliteIiHaoshi = "card:elite-ii-shi-haoshi",
         EliteHero = "card:elite-iii-shi-lu-su", EliteHaoshi = "card:elite-iii-shi-haoshi",
         Qizhou = "mobile:shi-qizhou", Shanxi = "mobile:shi-shanxi",
@@ -48,17 +50,31 @@ internal static class ShiLuSuChecks
 
     public static void EliteIiChecksCurrentHpOnlyWhenSharingCold()
     {
-        var blocked = Scene.Start(hero: EliteIiHero);
+        CheckSharingEligibility(EliteIiHero, EliteIiHaoshi);
+        CheckActualForeignHandRefillsAndExpiry(EliteIiHero, EliteIiHaoshi, 4);
+    }
+
+    public static void EarlyHaoshiUsesMaxHpAndVersionedRefillLimitsCold()
+    {
+        CheckSharingEligibility(TestHero, TestHaoshi);
+        CheckSharingEligibility(EliteIHero, EliteIHaoshi);
+        CheckActualForeignHandRefillsAndExpiry(TestHero, TestHaoshi, 5, TestDimeng, maxHpBonus: 2);
+        CheckActualForeignHandRefillsAndExpiry(EliteIHero, EliteIHaoshi, 5, EliteIDimeng, maxHpBonus: 2);
+    }
+
+    private static void CheckSharingEligibility(string hero, string skill)
+    {
+        var blocked = Scene.Start(hero: hero);
         blocked.Play();
         blocked.End();
-        blocked.Reach(() => blocked.P?.SkillPrompt?.SkillId == EliteIiHaoshi || blocked.G.State.TurnNumber > 1);
+        blocked.Reach(() => blocked.P?.SkillPrompt?.SkillId == skill || blocked.G.State.TurnNumber > 1);
         blocked.Need(blocked.G.State.TurnNumber > 1 && blocked.E<ShiLsHandGrantEvent>().Length == 0,
             "Without another character at or below Lu Su's current HP there is no grant prompt.");
 
-        var owner = Scene.Start(hero: EliteIiHero, playerHp: 3);
+        var owner = Scene.Start(hero: hero, playerHp: 3);
         owner.Play();
         owner.End();
-        owner.Reach(() => owner.P?.SkillPrompt?.SkillId == EliteIiHaoshi);
+        owner.Reach(() => owner.P?.SkillPrompt?.SkillId == skill);
         owner.Answer(choice => choice.Parameters.GetValueOrDefault("program-action") == "activate");
         owner.Reach(() => owner.P?.Choices.Any(choice => Branch(choice) == "share") == true);
         owner.Need(owner.P!.Choices.SelectMany(choice => choice.Targets).SequenceEqual([1]) &&
@@ -69,27 +85,29 @@ internal static class ShiLuSuChecks
         owner.Reach(() => owner.E<ShiLsHandGrantEvent>().Length != 0);
         owner.Need(owner.E<ShiLsHandGrantEvent>().Single().Beneficiary == 1,
             "The restored selection issues the original grant to the eligible seat.");
-
-        CheckActualForeignHandRefillsAndExpiry(EliteIiHero, EliteIiHaoshi, 4);
     }
 
-    private static void CheckActualForeignHandRefillsAndExpiry(string hero, string skill, int refillCount)
+    private static void CheckActualForeignHandRefillsAndExpiry(string hero, string skill, int refillCount,
+        string dimeng = Dimeng, int maxHpBonus = 0)
     {
-        var s = skill == EliteIiHaoshi
-            ? Scene.Start(shared: true, hero: hero, playerHp: 3, startingCards: [new(CardKind.Peach, Suit.Heart, 3)])
+        var limitedByHp = skill is TestHaoshi or EliteIHaoshi or EliteIiHaoshi;
+        var s = limitedByHp
+            ? Scene.Start(shared: true, hero: hero, playerHp: 3, startingCards: [new(CardKind.Peach, Suit.Heart, 3)], sharedMaxHpBonus: maxHpBonus)
             : Scene.Start(shared: true, hero: hero);
         s.Play();
+        if (maxHpBonus > 0)
+            s.Need(s.V(1) is { Hp: 3, MaxHp: 5 }, "Lu Su's modified maximum differs from his current HP and the later fixed refill targets.");
         IReadOnlyList<ProgramPublicRuleStateSnapshot> Progress() =>
             s.V(1).SkillRuntimeStates?.SingleOrDefault(entry => entry.SkillId == skill)?.PublicRuleStates ?? [];
         s.Need((Progress().SingleOrDefault(state => state.StateId == "haoshi-refill-target")?.Value ?? 3) == refillCount,
-            "The starting skill view has the edition's fixed refill target before any grant is active.");
+            "The starting skill view has the edition's refill target before any grant is active.");
         s.End();
         s.Play();
         var grant = s.E<ShiLsHandGrantEvent>().Single();
         s.Need(grant.Source.OwnerSeat == 1 && grant.Source.SkillId == skill && grant.Beneficiary == 0 &&
-            s.V(1).Skills!.Any(entry => entry.ContentId == Dimeng),
-            "The selected edition grants actual foreign-hand access from its own Haoshi and retains the shared Dimeng.");
-        if (skill == EliteIiHaoshi)
+            s.V(1).Skills!.Any(entry => entry.ContentId == dimeng),
+            "The selected edition grants actual foreign-hand access from its own Haoshi and retains its exact Dimeng.");
+        if (limitedByHp)
         {
             s.Native(s.V(0).Hand.Single(card => card.Kind == CardKind.Peach).Id);
             s.Play();
@@ -110,14 +128,19 @@ internal static class ShiLuSuChecks
         s.Need(s.V(1).HandCount == refillCount && s.E<ShiLsRefillIssuedEvent>().Length == 2, "The second authorized empty-Hand payment refills exactly once.");
         s.Cold(); foreach (var next in s.V(1).Hand.Select(c => c.Id).ToArray()) { s.Native(next); s.Play(); }
         var refills = s.E<ShiLsRefillIssuedEvent>();
-        s.Need(s.V(1).HandCount == 0 && refills.Length == 2 &&
+        var unlimited = skill == TestHaoshi;
+        var expected = unlimited ? 3 : 2;
+        s.Need(s.V(1).HandCount == (unlimited ? refillCount : 0) && refills.Length == expected &&
             refills.All(refill => refill.GrantId == grant.GrantId && refill.Requested == refillCount) &&
             s.G.CardMovements.Count(move => move.Reason.Value == "skill.mobile-shi-lu-su.haoshi.refill" &&
-                move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(1)) == 2 * refillCount,
-            "Exactly the first two authorized last-hand payments refill with real cards.");
-        s.Need(Progress().Single(state => state.StateId == "haoshi-refill") is { Value: 2, Used: 2 } &&
+                move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(1)) == expected * refillCount,
+            "Only the original test edition refills Lu Su's hand after the third authorized last-card payment.");
+        s.Need((unlimited
+                ? Progress().Single(state => state.StateId == "haoshi-refill-count").Value == 3 &&
+                  Progress().All(state => state.StateId != "haoshi-refill")
+                : Progress().Single(state => state.StateId == "haoshi-refill") is { Value: 2, Used: 2 }) &&
             (Progress().SingleOrDefault(state => state.StateId == "haoshi-refill-target")?.Value ?? 3) == refillCount,
-            "The active player view reports two used refills and the exact edition-specific target.");
+            "The active player view reports the actual refill count and target without imposing a cap on the original test edition.");
         bool IsNextGrantOwnerTurn(EventEnvelope entry) => entry.Payload is TurnStartedEvent turn &&
             turn.ActorSeat == grant.Source.OwnerSeat && turn.TurnNumber > grant.Turn;
         s.End();
@@ -160,6 +183,72 @@ internal static class ShiLuSuChecks
             "The original lower hand after exchange receives Lu Su's full missing-HP draw on the paid frame.");
     }
 
+    public static void EarlyDimengSeparatesPairLimitAndLostHpCold()
+    {
+        var full = Scene.Start(hero: TestHero, playerHp: 3);
+        full.Play();
+        var prompt = full.P!.PromptId;
+        full.Need(full.G.GetHumanLegalActions().All(a => a.ProgramSkillId != TestDimeng) &&
+            !full.G.Submit(new UseProgramSkillCommand(0, TestDimeng, "exchange-hands", [], [], full.G.Revision, prompt)).Accepted &&
+            full.P?.PromptId == prompt && full.E<ShiLsExchangeIssuedEvent>().Length == 0,
+            "With four different hand counts, Lu Su at full HP cannot start the original test edition's exchange.");
+
+        CheckEarlyDimeng(TestHero, TestDimeng, lost: 1, gap: 1);
+        CheckEarlyDimeng(TestHero, TestDimeng, lost: 2, gap: 2);
+        CheckEarlyDimeng(EliteIHero, EliteIDimeng, lost: 1, gap: 2);
+    }
+
+    private static void CheckEarlyDimeng(string hero, string skill, int lost, int gap)
+    {
+        var s = Scene.Start(hero: hero, playerHp: 3 - lost);
+        s.Play();
+        int[] Hand(int seat) => s.V(seat).Hand.Select(card => card.Id).Order().ToArray();
+        int[] Pairs() => s.P!.Choices.Where(c => Branch(c) == "pair").SelectMany(c => c.Targets).Order().ToArray();
+        s.Need(s.V(0).MaxHp == 3 && Enumerable.Range(0, 4).Select(i => s.V(i).HandCount).SequenceEqual([2, 4, 1, 0]),
+            "The same four hands offer gaps of one, two and three for both editions.");
+        var (first, second) = gap == 1 ? (0, 2) : (1, 0);
+        var beforeFirst = Hand(first);
+        var beforeSecond = Hand(second);
+        s.Skill(skill);
+        s.Need(s.P?.SkillPrompt?.SkillId == skill && Pairs().SequenceEqual(gap == 1 ? [0, 2, 3] : [0, 1, 2, 3]),
+            "Only characters with at least one eligible partner can be selected first.");
+        s.Answer(choice => Branch(choice) == "pair" && choice.Targets.SequenceEqual([first]));
+        s.Cold();
+        s.Need(Pairs().SequenceEqual([second]), "Only the partner at the exact limit remains after restoring the first choice.");
+        s.Answer(choice => Branch(choice) == "pair" && choice.Targets.SequenceEqual([second]));
+        s.Reach(() => s.P?.Choices.Any(choice => Branch(choice) == "draw") == true);
+        var frame = s.E<ShiLsExchangeCompletedEvent>().Single().FrameId;
+        s.Need(Hand(first).SequenceEqual(beforeSecond) && Hand(second).SequenceEqual(beforeFirst),
+            "Both physical hands are exchanged before selecting a benefit.");
+
+        var discard = s.Fork();
+        s.Answer(choice => Branch(choice) == "draw" && choice.Targets.SequenceEqual([first]));
+        s.Play();
+        var draws = s.G.CardMovements.Where(move => move.Reason.Value == "skill.mobile-shi-lu-su.dimeng.draw").ToArray();
+        s.Need(s.E<ShiLsBenefitBoundEvent>().SequenceEqual([new(frame, first, lost, true)]) &&
+            draws.Length == lost && draws.All(move => move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(first)),
+            "The smaller hand after the exchange gains exactly Lu Su's lost HP in cards, even when the gap is larger.");
+        s.Replay();
+
+        discard.Answer(choice => Branch(choice) == "discard");
+        var ids = discard.V(0).Hand.Select(card => card.Id).Order().Take(lost).ToArray();
+        foreach (var id in ids)
+            discard.Answer(choice => Branch(choice) == "add" && choice.Cards.SequenceEqual([id]));
+        discard.Cold();
+        discard.Answer(choice => Branch(choice) == "pay");
+        discard.Reach(() => discard.P?.SkillPrompt?.SkillId == Watch);
+        discard.Cold();
+        discard.Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
+        discard.Play();
+        var paid = discard.G.CardMovements.Where(move => move.Reason.Value == "skill.mobile-shi-lu-su.dimeng.discard").ToArray();
+        discard.Need(discard.E<ShiLsBenefitBoundEvent>().SequenceEqual([new(frame, 0, lost, false)]) &&
+            discard.E<ShiLsDiscardPaidEvent>() is [var payment] && payment.FrameId == frame && payment.Count == lost &&
+            paid.All(move => move.From == CardLocation.Hand(0) && move.To == CardLocation.DiscardPile) &&
+            paid.Select(move => move.CardId).Order().SequenceEqual(ids),
+            "Lu Su pays the lost-HP discard exactly once, including across the restored movement observer.");
+        discard.Replay();
+    }
+
     private static string? Branch(PromptChoice c) => c.Parameters.GetValueOrDefault("branch");
     private sealed class Scene(GameEngine game, ContentRegistry registry)
     {
@@ -169,7 +258,7 @@ internal static class ShiLuSuChecks
         public T[] E<T>() => G.Events.Select(e => e.Payload).OfType<T>().ToArray();
         public void Play() => Reach(() => P is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });
         public void End() => Accept(new EndPlayPhaseCommand(0, G.Revision, P!.PromptId));
-        public void Skill() => Accept(new UseProgramSkillCommand(0, Dimeng, "exchange-hands", [], [], G.Revision, P!.PromptId));
+        public void Skill(string skill = Dimeng) => Accept(new UseProgramSkillCommand(0, skill, "exchange-hands", [], [], G.Revision, P!.PromptId));
         public void Native(int id)
         {
             var a = G.GetHumanLegalActions().FirstOrDefault(a => a.CardId == id && a.Kind != LegalActionKind.Recast && a.ConversionSource is null);
@@ -218,18 +307,24 @@ internal static class ShiLuSuChecks
             }
             Need(false, "Missing bounded native boundary.");
         }
-        public void Cold() { var expected = State(); G = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(G.CreateCheckpoint())), registry); Need(expected == State(), "Cold recovery preserves original hand authorization and paid native continuation."); }
+        public Scene Fork()
+        {
+            var copy = new Scene(GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(G.CreateCheckpoint())), registry), registry);
+            Need(State() == copy.State(), "Cold recovery preserves original hand authorization and paid native continuation.");
+            return copy;
+        }
+        public void Cold() => G = Fork().G;
         public void Replay() { var expected = State(); G = GameReplay.Replay(G.CreateCheckpoint().Options, G.AcceptedCommands, registry); Need(expected == State(), "Accepted native commands reproduce physical actor/provider payments and grants."); }
         public void Need(bool okay, string why) { if (!okay) throw new InvalidOperationException(why + " " + Dump()); }
         private void Accept(GameCommand c) { var result = G.Submit(CommandJson.Deserialize(CommandJson.Serialize([c])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected native Lu Su command."); }
         private string State() => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(i => SnapshotJson.Serialize(G.CreateSnapshot(i))).ToArray(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray(), G.CardMovements, Events = G.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())).ToArray(), Commands = CommandJson.Serialize(G.AcceptedCommands) });
         private string Dump() => JsonSerializer.Serialize(new { G.State.TurnNumber, P, Grants = E<ShiLsHandGrantEvent>(), Refills = E<ShiLsRefillIssuedEvent>(), Frames = G.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())).ToArray() });
         public static Scene Start(bool shared = false, bool response = false, bool wusheng = false, bool shanxi = false, string hero = Hero,
-            int? playerHp = null, ShanheStartingCard[]? startingCards = null)
+            int? playerHp = null, ShanheStartingCard[]? startingCards = null, int sharedMaxHpBonus = 0)
         {
             var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(shanxi, response, hero));
             ShanheStartingCard[] own = shanxi ? [new(CardKind.BaguaFormation, Suit.Club, 2)] : shared ? [] : [new(CardKind.Slash, Suit.Spade, 5), new(CardKind.Peach, Suit.Heart, 3)];
-            var foes = new[] { new ShanheCombatantDefinition(shared ? hero : Peer, Hp: 3, ExtraSkillIds: shared ? [Quiet] : [])
+            var foes = new[] { new ShanheCombatantDefinition(shared ? hero : Peer, MaxHpBonus: sharedMaxHpBonus, Hp: 3, ExtraSkillIds: shared ? [Quiet] : [])
                 { StartingHand = shared ? [new(response ? CardKind.Dodge : CardKind.DrawTwo, Suit.Heart, 7)] : [new(CardKind.Dodge), new(CardKind.Dodge), new(CardKind.Peach), new(CardKind.Alcohol)] },
                 new ShanheCombatantDefinition(Peer, Hp: 8) { StartingHand = [new(CardKind.Peach)] },
                 new ShanheCombatantDefinition(response ? Foe : Peer, Hp: 8) { StartingHand = response ? [new(CardKind.Slash, Suit.Spade, 7)] : [] } };

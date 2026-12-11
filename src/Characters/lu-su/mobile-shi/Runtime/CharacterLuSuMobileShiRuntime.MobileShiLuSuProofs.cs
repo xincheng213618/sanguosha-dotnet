@@ -3,7 +3,16 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLuSuMobileShiRuntime
 {
-    internal bool ValidShiLs(ProgramSkillFrame f) => f.ShiLuSu is { } r && f.InstructionIndex == 1 && r.Source == ShiLsSource(f) && r.Hash == f.GameplayHash && r.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber && r.WindowId == f.WindowContext?.ParentFrameId && Enum.IsDefined(r.Stage) && r.Before >= 0 && r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsStartedEvent>().Count(e => e == new ShiLsStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.WindowId)) == 1;
+    internal bool ValidShiLs(ProgramSkillFrame f) =>
+        f.ShiLuSu is { } r && f.InstructionIndex == 1 && r.Source == ShiLsSource(f) && r.Hash == f.GameplayHash &&
+        r.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber &&
+        r.WindowId == f.WindowContext?.ParentFrameId && Enum.IsDefined(r.Stage) && r.Before >= 0 &&
+        r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence &&
+        // Once the exchange is issued, its children may change hands or HP. Only recheck an open pair selection.
+        (r.Stage != ShiLsStage.Pair || ShiLuSuComposition.IsDimeng(f.SkillId) &&
+            ShiLsPairTargets(f.OwnerSeat, f.SkillId, r.Seats).Any()) &&
+        _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsStartedEvent>().Count(e =>
+            e == new ShiLsStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.WindowId)) == 1;
     [ProgramCardLegality(ProgramCardLegalityStage.AfterLegalActionKind, 48900)]
     internal bool ShiLsRecastBan(ProgramLegalActionQuery q) => q.Action.Kind == LegalActionKind.Recast && q.Action.CardId is { } id && IsShiLsHandAccess(q.Actor, id);
     internal bool ShiLsMovementProof(ProgramSkillFrame f, SkillProgramEffect? e, ProgramMovementContinuation p) => f.ShiLuSu is { } r && ValidShiLs(f) && p == f.PendingMovementContinuation && p.SubjectSeat == f.OwnerSeat && p.BeforeCount == 0 && p.CoverageResultBind is null && r.Stage is ShiLsStage.ExchangeChildren or ShiLsStage.DiscardChildren or ShiLsStage.DrawChildren && e?.Op is SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi or SkillProgramEffectOp.ResolveMobileShiLuSuDimeng or SkillProgramEffectOp.ResolveMobileShiLuSuHaoshiRefill;
@@ -41,14 +50,17 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         {
             var instance = grant.Source.SkillInstanceId;
             states.Add(new(instance, "haoshi-beneficiary", ProgramPublicRuleStateKind.GameActivationProgress, grant.Beneficiary));
-            states.Add(new(instance, "haoshi-refill", ProgramPublicRuleStateKind.ActivationLimit, 2,
-                _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>()
-                    .Count(e => e.GrantId == grant.GrantId), SkillUsageScope.Game));
+            var used = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>()
+                .Count(e => e.GrantId == grant.GrantId);
+            if (ShiLuSuComposition.RefillLimit(id) is { } limit)
+                states.Add(new(instance, "haoshi-refill", ProgramPublicRuleStateKind.ActivationLimit, limit, used, SkillUsageScope.Game));
+            else
+                states.Add(new(instance, "haoshi-refill-count", ProgramPublicRuleStateKind.GameActivationProgress, used));
         }
 
-        var refillTarget = ShiLuSuComposition.RefillTarget(id);
-        if (refillTarget != 3)
+        if (id != ShiLuSuComposition.MobileHaoshi)
         {
+            var refillTarget = ShiLuSuComposition.RefillTarget(id, owner);
             var instances = _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances
                 .Where(instance => instance.SkillId == id).Select(instance => instance.SkillInstanceId)
                 .Concat(grants.Select(grant => grant.Source.SkillInstanceId)).Distinct(StringComparer.Ordinal);

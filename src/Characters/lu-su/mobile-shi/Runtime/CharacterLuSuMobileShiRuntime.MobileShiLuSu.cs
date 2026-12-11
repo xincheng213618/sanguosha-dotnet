@@ -3,7 +3,6 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLuSuMobileShiRuntime
 {
-    internal const string ShiLsDimeng = "mobile:shi-dimeng";
     internal static CardConversionSource ShiLsSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     internal static CardMoveReason ShiLsDiscardReason => new("skill.mobile-shi-lu-su.dimeng.discard");
 
@@ -76,8 +75,13 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
     {
         if (b is null || !b.SourceCounts.Any(c => c.Location == CardLocation.Hand(owner) && c.CountBefore > 0 && c.CountAfter == 0))
             return null;
+        var refills = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>();
+        var limit = ShiLuSuComposition.RefillLimit(skillId);
         return LiveShiLsGrants().LastOrDefault(g => g.Source.OwnerSeat == owner &&
-            g.Source.SkillId == skillId && g.Source.SkillInstanceId == instance && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Count(e => e.GrantId == g.GrantId) < 2 && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsRefillIssuedEvent>().Any(e => e.GrantId == g.GrantId && e.BatchId == b.Id) && b.Movements.Any(m => m.From == CardLocation.Hand(owner) && m.To.Zone is CardZoneKind.Processing or CardZoneKind.DiscardPile && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsMaterialAuthorizedEvent>().Any(e => e.GrantId == g.GrantId && e.CardId == m.CardId && e.From == m.From && (e.PaidSequence == m.Sequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Any(a => a.Action.ActionId == e.ActionId && a.Action.Type == CardActionType.Response && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From)) || e.UseId > 0 && b.ParentFrameId == e.UseId && m.Sequence > e.Before && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(a => a.Id == e.UseId && a.Action?.ActionId == e.ActionId && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From))))));
+            g.Source.SkillId == skillId && g.Source.SkillInstanceId == instance &&
+            (limit is null || refills.Count(e => e.GrantId == g.GrantId) < limit.Value) &&
+            !refills.Any(e => e.GrantId == g.GrantId && e.BatchId == b.Id) &&
+            b.Movements.Any(m => m.From == CardLocation.Hand(owner) && m.To.Zone is CardZoneKind.Processing or CardZoneKind.DiscardPile && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLsMaterialAuthorizedEvent>().Any(e => e.GrantId == g.GrantId && e.CardId == m.CardId && e.From == m.From && (e.PaidSequence == m.Sequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<CardActionAcceptedEvent>().Any(a => a.Action.ActionId == e.ActionId && a.Action.Type == CardActionType.Response && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From)) || e.UseId > 0 && b.ParentFrameId == e.UseId && m.Sequence > e.Before && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(a => a.Id == e.UseId && a.Action?.ActionId == e.ActionId && a.Action.PhysicalCards.Any(c => c.CardId == m.CardId && c.From == m.From))))));
     }
 
     internal IReadOnlyList<ProgramTriggerCandidate> CollectShiLsIssuedMovementCandidates(CardMovementBatchContext batch)
@@ -106,7 +110,25 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
     {
         var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
         return _coreMatchParticipantsPlayersAccess._players.Where(target => target.IsAlive && target.Seat != ownerSeat &&
-            (skillId != ShiLuSuComposition.EliteIIHaoshi || owner.HasHpValue && target.HasHpValue && target.Hp <= owner.Hp));
+            (!ShiLuSuComposition.RequiresHpComparison(skillId) || owner.HasHpValue && target.HasHpValue && target.Hp <= owner.Hp));
+    }
+
+    private IEnumerable<CharacterState> ShiLsPairTargets(int ownerSeat, string skillId, IReadOnlyList<int> selected)
+    {
+        var players = _coreMatchParticipantsPlayersAccess._players;
+        var gap = ShiLuSuComposition.DimengGap(skillId, players[ownerSeat]);
+        bool Matches(CharacterState first, CharacterState second) =>
+            first.IsAlive && second.IsAlive && first.Seat != second.Seat &&
+            Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(first).Count -
+                _corePhysicalOwnedCardQueriesOperations.GetHand(second).Count) <= gap;
+
+        return selected switch
+        {
+            [] => players.Where(first => players.Any(second => Matches(first, second))),
+            [var seat] when _coreTableSeatQueriesOperations.IsValidPlayerSeat(seat) =>
+                players.Where(second => Matches(players[seat], second)),
+            _ => []
+        };
     }
 
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48900)]
@@ -115,7 +137,8 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
             ? ShiLsShareTargets(c.OwnerSeat, c.SkillId).Any()
             : ShiLsRefillGrant(c.OwnerSeat, c.SkillId, c.SkillInstanceId, w.MovementBatch) is not null);
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCardCount, 48900, SkillProgramEffectOp.ResolveMobileShiLuSuDimeng)]
-    internal bool CanActivateShiLs(ProgramActivationLegalityContext c) => _coreMatchParticipantsPlayersAccess._players.Any(a => a.IsAlive && _coreMatchParticipantsPlayersAccess._players.Any(b => b.IsAlive && b.Seat != a.Seat && Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(a).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(b).Count) <= 3));
+    internal bool CanActivateShiLs(ProgramActivationLegalityContext c) =>
+        ShiLuSuComposition.IsDimeng(c.SkillId) && ShiLsPairTargets(c.OwnerSeat, c.SkillId, []).Any();
     internal SkillProgramStepOutcome BeginShiLs(ProgramSkillFrame input, SkillProgramEffectOp op)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
@@ -126,7 +149,11 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
             Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence,
             After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence
         };
-        if (op == SkillProgramEffectOp.ResolveMobileShiLuSuDimeng && (f.SkillId != ShiLsDimeng || f.WindowContext is not null || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat != f.OwnerSeat || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play))
+        if (op == SkillProgramEffectOp.ResolveMobileShiLuSuDimeng &&
+            (!ShiLuSuComposition.IsDimeng(f.SkillId) || f.WindowContext is not null ||
+             _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat != f.OwnerSeat ||
+             _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play ||
+             !ShiLsPairTargets(f.OwnerSeat, f.SkillId, []).Any()))
             throw new InvalidOperationException("Dimeng requires the actual owner's Play activation.");
         if (op == SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi &&
             (!ShiLuSuComposition.IsHaoshi(f.SkillId) || f.WindowContext?.Window != SkillProgramTriggerWindow.TurnEnding))
@@ -135,14 +162,15 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         {
             var g = ShiLsRefillGrant(f.OwnerSeat, f.SkillId, f.SkillInstanceId, f.WindowContext?.MovementBatch)
                 ?? throw new InvalidOperationException("Haoshi refill lost its actual authorized last-Hand payment.");
+            var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
             r = r with
             {
                 Stage = ShiLsStage.Drawing,
                 GrantId = g.GrantId,
                 BatchId = f.WindowContext!.MovementBatch!.Id,
                 Target = f.OwnerSeat,
-                X = Math.Max(0, ShiLuSuComposition.RefillTarget(f.SkillId) -
-                    _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count)
+                X = Math.Max(0, ShiLuSuComposition.RefillTarget(f.SkillId, owner) -
+                    _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Count)
             };
         }
 
@@ -171,13 +199,16 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         if (r.Stage == ShiLsStage.Target)
             return ShiLsShareTargets(f.OwnerSeat, f.SkillId).Select(p => C("share", "授权 " + p.Name + " 使用或打出你的手牌", p.Seat)).ToArray();
         if (r.Stage == ShiLsStage.Pair)
-            return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && !r.Seats.Contains(p.Seat) && (r.Seats.Count == 0 ? _coreMatchParticipantsPlayersAccess._players.Any(b => b.IsAlive && b.Seat != p.Seat && Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(b).Count) <= 3) : Math.Abs(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count - _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[r.Seats[0]]).Count) <= 3)).Select(p => C("pair", "选择 " + p.Name + $"（{(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count)}张手牌）", p.Seat)).Concat(r.Seats.Count == 1 ? [C("reset", "重新选择角色")] : Array.Empty<PromptChoice>()).ToArray();
+            return ShiLsPairTargets(f.OwnerSeat, f.SkillId, r.Seats)
+                .Select(p => C("pair", $"选择 {p.Name}（{_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count}张手牌）", p.Seat))
+                .Concat(r.Seats.Count == 1 ? [C("reset", "重新选择角色")] : Array.Empty<PromptChoice>()).ToArray();
         if (r.Stage == ShiLsStage.Benefit)
         {
+            var x = ShiLuSuComposition.LostHp(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]);
             var choices = new List<PromptChoice>();
             if (r.Lesser >= 0 && _coreMatchParticipantsPlayersAccess._players[r.Lesser].IsAlive)
-                choices.Add(C("draw", _coreMatchParticipantsPlayersAccess._players[r.Lesser].Name + $" 摸{(Math.Max(0, _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].MaxHp - _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Hp))}张牌", r.Lesser));
-            choices.Add(C("discard", $"你弃置{(Math.Max(0, _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].MaxHp - _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Hp))}张牌（不足全弃）"));
+                choices.Add(C("draw", _coreMatchParticipantsPlayersAccess._players[r.Lesser].Name + $" 摸{x}张牌", r.Lesser));
+            choices.Add(C("discard", $"你弃置{x}张牌（不足全弃）"));
             return choices;
         }
 
@@ -202,10 +233,10 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, r.Stage switch
         {
-            ShiLsStage.Target when f.SkillId == ShiLuSuComposition.EliteIIHaoshi =>
+            ShiLsStage.Target when ShiLuSuComposition.RequiresHpComparison(f.SkillId) =>
                 "好施：选择一名体力值不高于你的其他角色，授权持续至你的下个回合开始。",
             ShiLsStage.Target => "好施：选择另一名角色，授权持续至你的下个回合开始。",
-            ShiLsStage.Pair => $"缔盟：选择两名手牌数之差至多3的角色（已选{(r.Seats.Count)}/2，可以包含自己）。",
+            ShiLsStage.Pair => $"缔盟：选择两名手牌数之差至多{ShiLuSuComposition.DimengGap(f.SkillId, _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat])}的角色（已选{r.Seats.Count}/2，可以包含自己）。",
             ShiLsStage.Discard => $"缔盟：多选{(r.Required)}张手牌或装备牌后确认（已选{(r.Cards.Count)}/{(r.Required)}）。",
             _ => "缔盟：交换完成，选择摸牌或由你弃牌。"
         }, choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
@@ -273,7 +304,7 @@ internal sealed partial class CharacterLuSuMobileShiRuntime
 
         if (branch is "draw" or "discard")
         {
-            var x = Math.Max(0, _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].MaxHp - _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Hp);
+            var x = ShiLuSuComposition.LostHp(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]);
             var drawing = branch == "draw";
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiLsBenefitBoundEvent(f.Id, drawing ? r.Lesser : f.OwnerSeat, x, drawing));
             r = r with

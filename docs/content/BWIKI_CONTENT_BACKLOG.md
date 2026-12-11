@@ -91,6 +91,7 @@
 - 势国渊（巅峰斗地主）。魏势力、3 体力，【清蹈】只从弃牌堆取符合要求的【闪】或【杀】，缺少时摸一张。【修耕】【陈赦】沿用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-guo-yuan.md) · [萌娘百科国渊巅峰斗地主 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%9B%BD%E6%B8%8A#2026%E7%89%88)
 - 势董昭（巅峰斗地主）。魏势力、3 体力，【妙略】的智囊从弃牌堆取得，受伤摸两张及开局获得【瞒天过海】沿用共用结算。【迎驾】复用移动版。 [Card 规则说明](sources/card-peak-doudizhu-shi-dong-zhao.md) · [萌娘百科董昭注 4](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E8%91%A3%E6%98%AD#cite_note-4)
 - 势陈到（测试版）。蜀势力、4 体力。【弘毅】开局 2 枚「毅」，上限 4 枚，按造成或受到的伤害点数增加。 [Card 规则说明](sources/card-test-shi-chen-dao.md) · [BWIKI 兵势篇修改记录](https://wiki.biligame.com/msgs/武将修改相关记录页面（兵势篇）#势陈到)
+- 势鲁肃（测试版、精英测试 I）。吴势力、3 体力。两版【好施】均补牌至体力上限，精英测试 I 限前两次。【缔盟】手牌差上限依次为已损失体力值和两张。 [测试版说明](sources/card-test-shi-lu-su.md) · [精英测试 I 说明](sources/card-elite-i-shi-lu-su.md) · [BWIKI 兵势篇修改记录](https://wiki.biligame.com/msgs/武将修改相关记录页面（兵势篇）#势鲁肃)
 - 势于吉（精英测试 IV）。群势力、3 体力。历史回退版【符济】分牌后手牌数最少的于吉摸一张，使用「符济」【闪】的人结算后摸两张。 [Card 规则说明](sources/card-elite-iv-shi-yu-ji.md) · [BWIKI 兵势篇修改记录](https://wiki.biligame.com/msgs/武将修改相关记录页面（兵势篇）#势于吉)
 
 ## 待补的渠道版本

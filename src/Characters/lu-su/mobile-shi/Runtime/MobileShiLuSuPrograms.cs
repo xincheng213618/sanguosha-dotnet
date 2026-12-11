@@ -59,28 +59,52 @@ internal sealed class ShiLuSuHandler(SkillProgramEffectOp op) : ISkillProgramEff
 internal static class ShiLuSuComposition
 {
     internal const string MobileHaoshi = "mobile:shi-haoshi";
+    internal const string TestHaoshi = "card:test-shi-haoshi";
+    internal const string EliteIHaoshi = "card:elite-i-shi-haoshi";
     internal const string EliteIIHaoshi = "card:elite-ii-shi-haoshi";
     internal const string EliteIIIHaoshi = "card:elite-iii-shi-haoshi";
+    private const string MobileDimeng = "mobile:shi-dimeng";
+    private const string TestDimeng = "card:test-shi-dimeng";
+    private const string EliteIDimeng = "card:elite-i-shi-dimeng";
 
-    internal static bool IsHaoshi(string skillId) => skillId is MobileHaoshi or EliteIIHaoshi or EliteIIIHaoshi;
+    internal static bool IsHaoshi(string skillId) =>
+        skillId is MobileHaoshi or TestHaoshi or EliteIHaoshi or EliteIIHaoshi or EliteIIIHaoshi;
 
-    internal static int RefillTarget(string skillId) => skillId switch
+    internal static bool RequiresHpComparison(string skillId) => skillId is TestHaoshi or EliteIHaoshi or EliteIIHaoshi;
+    internal static int? RefillLimit(string skillId) => skillId == TestHaoshi ? null : 2;
+    internal static int RefillTarget(string skillId, CharacterState owner) => skillId switch
     {
         MobileHaoshi => 3,
+        TestHaoshi or EliteIHaoshi => owner.MaxHp,
         EliteIIHaoshi or EliteIIIHaoshi => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(skillId), skillId, "The skill must be a registered Shi Lu Su Haoshi.")
+    };
+
+    internal static bool IsDimeng(string skillId) => skillId is MobileDimeng or TestDimeng or EliteIDimeng;
+    internal static int LostHp(CharacterState owner) => Math.Max(0, owner.MaxHp - owner.Hp);
+    internal static int DimengGap(string skillId, CharacterState owner) => skillId switch
+    {
+        TestDimeng => LostHp(owner),
+        EliteIDimeng => 2,
+        MobileDimeng => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(skillId), skillId, "The skill must be a registered Shi Lu Su Dimeng.")
     };
 
     [ProgramCatalogValidation(48900)] internal static void Validate(string path, SkillProgram p)
     {
         var ops = new[] { SkillProgramEffectOp.ResolveMobileShiLuSuHaoshi, SkillProgramEffectOp.ResolveMobileShiLuSuDimeng, SkillProgramEffectOp.ResolveMobileShiLuSuHaoshiRefill };
-        if (!p.Triggers.SelectMany(t => t.Effects).Concat(p.Activations.SelectMany(a => a.Effects)).Any(e => ops.Contains(e.Op))) return;
+        if (!IsHaoshi(p.Id) && !IsDimeng(p.Id) &&
+            !p.Triggers.SelectMany(t => t.Effects).Concat(p.Activations.SelectMany(a => a.Effects)).Any(e => ops.Contains(e.Op))) return;
         static bool Plain(IReadOnlyList<SkillProgramEffect> effects, SkillProgramEffectOp op) => effects is [{ Target: SkillProgramEffectTarget.Owner, TargetReference: null, Condition.Kind: SkillProgramConditionKind.Always } e] && e.Op == op;
         var valid = IsHaoshi(p.Id) ? p.Activations.Count == 0 && p.Triggers.Count == 2 &&
             p.Triggers.Any(t => t.Id == "share-hand" && t.Window == SkillProgramTriggerWindow.TurnEnding && t.Subject == SkillProgramTriggerSubject.Owner && t.Optional && Plain(t.Effects, ops[0])) &&
             p.Triggers.Any(t => t.Id == "shared-last-hand" && t.Window == SkillProgramTriggerWindow.CardsMoved && t.Subject == SkillProgramTriggerSubject.Owner && !t.Optional &&
                 t.SourceZones.SequenceEqual([CardZoneKind.Hand]) && t.MovementOccurrence == SkillProgramMovementOccurrence.PerBatch && Plain(t.Effects, ops[2])) :
-            p.Id == "mobile:shi-dimeng" && p.Triggers.Count == 0 && p.Activations is [{ Id: "exchange-hands", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0, UsesPerPhase: 1, UsesPerTurn: null } a] && Plain(a.Effects, ops[1]);
+            IsDimeng(p.Id) && p.Triggers.Count == 0 && p.Activations is [{
+                Id: "exchange-hands", MinCards: 0, MaxCards: 0, MinTargets: 0, MaxTargets: 0,
+                TargetKind: SkillProgramTargetKind.AnyLiving, SourceZones: [CardZoneKind.Hand],
+                UsesPerPhase: 1, UsesPerTurn: null, UsesPerGame: null, Condition.Kind: SkillProgramConditionKind.Always
+            } a] && Plain(a.Effects, ops[1]);
         if (!valid || p.ViewAs.Count != 0 || p.BooleanStates.Count != 0 || p.CardPolicies.Count != 0)
             throw new InvalidOperationException(path + ": Shi Lu Su requires the ending hand grant, actual Hand movement refill and once-Play activation.");
     }

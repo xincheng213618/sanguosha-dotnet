@@ -371,6 +371,8 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:shi-lu-su", "shi");
         groups.Add("card:elite-iii-shi-lu-su", "shi");
         groups.Add("card:elite-ii-shi-lu-su", "shi");
+        groups.Add("card:elite-i-shi-lu-su", "shi");
+        groups.Add("card:test-shi-lu-su", "shi");
         groups.Add("mobile:shi-he-qi", "shi");
         groups.Add("mobile:shi-sun-chen", "shi");
         groups.Add("mobile:shi-sun-shao", "shi");

@@ -297,6 +297,10 @@ internal static class GeneralGalleryPerformanceChecks
 
             model.GeneralGallerySearchText = "势鲁肃";
             var mobileLuSu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-lu-su");
+            CheckEdition("card:test-shi-lu-su", "势鲁肃·测试版", "shi", "wu", 3, "mobile-shi-lu-su",
+                "card:test-shi-haoshi", "card:test-shi-dimeng");
+            CheckEdition("card:elite-i-shi-lu-su", "势鲁肃·精英测试I", "shi", "wu", 3, "mobile-shi-lu-su",
+                "card:elite-i-shi-haoshi", "card:elite-i-shi-dimeng");
             var eliteLuSu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:elite-iii-shi-lu-su");
             Program.Assert(eliteLuSu.Name == "势鲁肃·精英测试III" && eliteLuSu.SeriesId == "shi" &&
                 eliteLuSu.IsPlayable && eliteLuSu.HealthImages.Count == 3 &&

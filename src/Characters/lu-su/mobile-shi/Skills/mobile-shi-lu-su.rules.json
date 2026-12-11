@@ -6,6 +6,10 @@
     ] },
     { "id": "mobile:shi-dimeng", "revision": 1, "activations": [
       { "id": "exchange-hands", "minCards": 0, "maxCards": 0, "sourceZones": ["hand"], "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1, "effects": [{ "op": "resolveMobileShiLuSuDimeng", "target": "owner" }] }
-    ] }
+    ] },
+    { "id": "card:test-shi-haoshi", "revision": 1, "reuse": { "from": "mobile:shi-haoshi", "sections": ["triggers"] } },
+    { "id": "card:test-shi-dimeng", "revision": 1, "reuse": { "from": "mobile:shi-dimeng", "sections": ["activations"] } },
+    { "id": "card:elite-i-shi-haoshi", "revision": 1, "reuse": { "from": "mobile:shi-haoshi", "sections": ["triggers"] } },
+    { "id": "card:elite-i-shi-dimeng", "revision": 1, "reuse": { "from": "mobile:shi-dimeng", "sections": ["activations"] } }
   ]
 }
