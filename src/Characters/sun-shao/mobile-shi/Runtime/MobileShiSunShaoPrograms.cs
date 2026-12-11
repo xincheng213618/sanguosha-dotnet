@@ -2,6 +2,13 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
+internal enum ShiSsZhujiReward { Draw, Recover, Armor }
+
+public sealed partial class SkillProgramEffect
+{
+    internal IReadOnlyList<ShiSsZhujiReward> ZhujiRewards { get; init; } = ShiSunShaoComposition.MobileZhujiRewards;
+}
+
 public sealed record ShiSsGanjueIssuedEvent(long FrameId, int OwnerSeat, int ActualTurn, long UseId,
     long ActionId, int EquipmentCardId, Suit StrikeSuit, int TargetSeat) : IGameEvent;
 public sealed record ShiSsGanjueSettledEvent(long FrameId, int OwnerSeat, int ActualTurn, long UseId,
@@ -13,7 +20,12 @@ public sealed record ShiSsZhujiEquippedEvent(long FrameId, int OwnerSeat, int Ac
 public sealed record ShiSsZhujiBonusEvent(long FrameId, int OwnerSeat, int ActualTurn, string Choice,
     int Amount) : IGameEvent;
 
-public enum ShiSsStage { GanjueMaterial = 0, GanjueIssued = 1, ZhujiAsk = 2, ZhujiHand = 3, ZhujiBonus = 4, ZhujiRecovery = 5, GanjueIssuing = 6 }
+public enum ShiSsStage
+{
+    GanjueMaterial = 0, GanjueIssued = 1, ZhujiAsk = 2, ZhujiHand = 3, ZhujiBonus = 4, ZhujiRecovery = 5, GanjueIssuing = 6,
+    ZhujiDiscardChildren = 7, ZhujiGainChildren = 8, ZhujiEquipmentUse = 9, ZhujiEquipmentChildren = 10,
+    ZhujiDrawing = 11, ZhujiDrawChildren = 12
+}
 
 public sealed record ShiSsReceipt(string Operation, int ActualTurn, ShiSsStage Stage)
 {
@@ -39,11 +51,19 @@ internal static class ShiSunShaoComposition
 {
     internal const string GanjueSkill = "mobile:shi-ganjue";
     internal const string ZhujiSkill = "mobile:shi-zhuji";
+    internal const string EliteZhujiSkill = "card:elite-i-shi-zhuji";
     internal const string GanjueActivation = "ganjue-use";
     internal const string ZhujiTrigger = "zhuji-play-ending";
     internal const string ProgramAction = "mobile-shi-sun-shao";
-    internal const string ZhujiDiscardReason = "skill-program.mobile:shi-zhuji.discard";
-    internal const string ZhujiGainReason = "skill-program.mobile:shi-zhuji.gain";
+    internal static CardMoveReason ZhujiDiscardReason(string skillId) => new($"skill-program.{skillId}.discard");
+    internal static CardMoveReason ZhujiGainReason(string skillId) => new($"skill-program.{skillId}.gain");
+    internal static CardMoveReason ZhujiDrawReason(string skillId) => new($"skill-program.{skillId}.bonus-draw");
+
+    internal static IReadOnlyList<ShiSsZhujiReward> MobileZhujiRewards { get; } =
+        Array.AsReadOnly(new[] { ShiSsZhujiReward.Draw, ShiSsZhujiReward.Recover, ShiSsZhujiReward.Armor });
+    private static IReadOnlyList<ShiSsZhujiReward> EliteZhujiRewards { get; } =
+        Array.AsReadOnly(new[] { ShiSsZhujiReward.Draw, ShiSsZhujiReward.Recover });
+    internal static bool IsZhuji(string skillId) => skillId is ZhujiSkill or EliteZhujiSkill;
 
     [ProgramCatalogValidation(68400)]
     internal static void ValidateProgram(string path, SkillProgram program)
@@ -60,7 +80,8 @@ internal static class ShiSunShaoComposition
                     ": GanJue requires exactly its once-per-play-phase activation selecting one other living target at start.");
             return;
         }
-        if (program.Id != ZhujiSkill) return;
+        if (!IsZhuji(program.Id)) return;
+        var expectedRewards = program.Id == EliteZhujiSkill ? EliteZhujiRewards : MobileZhujiRewards;
         if (program.ViewAs.Count != 0 || program.Modifiers.Count != 0 || program.DamageModifiers.Count != 0 ||
             program.CardPolicies.Count != 0 || program.CardIdentities.Count != 0 || program.SkillGrants.Count != 0 ||
             program.Contributions.Count != 0 || program.BooleanStates.Count != 0 || program.Activations.Count != 0 ||
@@ -68,10 +89,10 @@ internal static class ShiSunShaoComposition
             [
                 { Id: ZhujiTrigger, Window: SkillProgramTriggerWindow.PlayEnding, Subject: SkillProgramTriggerSubject.Owner,
                     TurnOwnerScope: SkillProgramTurnOwnerScope.Own, Optional: false, IsSkillInvocation: false,
-                    Effects: [{ Op: SkillProgramEffectOp.ResolveShiSsZhuji, Target: SkillProgramEffectTarget.Owner }] }
-            ])
+                    Effects: [{ Op: SkillProgramEffectOp.ResolveShiSsZhuji, Target: SkillProgramEffectTarget.Owner } effect] }
+            ] || !effect.ZhujiRewards.SequenceEqual(expectedRewards))
             throw new InvalidOperationException(path +
-                ": ZhuJi requires exactly its own play-ending trigger resolving the owner operation.");
+                ": ZhuJi requires its own play-ending trigger and the edition's ordered reward choices.");
     }
 }
 
@@ -97,7 +118,16 @@ internal sealed class ResolveShiSsZhujiDescriptor : ProgramOperationDescriptorBa
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveShiSsZhuji;
     public override ISkillProgramEffectHandler Handler { get; } = new ShiSsHandler(SkillProgramEffectOp.ResolveShiSsZhuji);
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader r) => ParseOwnerAlways(r);
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "condition", "rewards");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0, reader.Condition())
+        {
+            ZhujiRewards = reader.OptionalEnumArray<ShiSsZhujiReward>("rewards") ?? ShiSunShaoComposition.MobileZhujiRewards
+        };
+        RequireAlways(effect, reader.Path);
+        return effect;
+    }
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.DiscardSelected,
         static (_, context) => context.PublicControlValue(1));
     public override ProgramFactRequirements FactRequirements => new();

@@ -411,6 +411,8 @@ public interface ISkillProgramEffectHost
         ProgramParticipantReference chooser,
         ProgramParticipantReference phaseOwner);
     void RefundCardUseDebit(ProgramSkillFrame frame);
+    void RestoreLimitedTriggerOnMatchingDiscardRank(ProgramSkillFrame frame, string sourceBind, string skillId, string triggerId) =>
+        throw new NotSupportedException("This host does not restore limited trigger usage.");
     SkillProgramStepOutcome StartPindian(
         ProgramSkillFrame frame,
         ProgramParticipantReference opponentReference,

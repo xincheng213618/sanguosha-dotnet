@@ -60,6 +60,8 @@
 
 `cardUseTargetsFinalized`、`cardResponseAccepted` 等窗口消费规范化动作与对抗主体。冲阵的“对方”来自原生请求上下文，供牌者、伤害来源和回合角色都不能直接替代它。
 
+`restoreLimitedTriggerOnMatchingDiscardRank` 在 `cardUseCommitted` 窗口结束本次技能。`sourceBind` 引用本帧已支付且等完移动子结算的单张本人手牌或装备弃置。比较支付牌的牌面点数与原用牌动作冻结的有效点数。`skillId` 和 `triggerId` 指向有 `Limited` 标签且每局只能发动一次的独立可选触发。两牌同点时，清除持有实例已消耗的本局次数。 [界关平规则](../sources/card-anniversary-jie-guan-ping.md)
+
 材料申领、回收及无效化分别见[材料所有权](contracts/MATERIALS_AND_MOVEMENT.md#claims-deliveries-and-retirement)和[响应及失效](contracts/RESPONSES_AND_VISIBILITY.md#card-action-invalidation)。
 
 ## 已签发的用牌加伤

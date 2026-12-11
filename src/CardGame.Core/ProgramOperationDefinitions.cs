@@ -38,7 +38,8 @@ internal enum ProgramOperationAiSemantic
     JuanxiaTrickUse,
     JuanxiaRetaliationChoice,
     FengjiRoundChoice,
-    XuanhuiSwapEffects
+    XuanhuiSwapEffects,
+    RestoreLimitedTriggerUsage
 }
 internal sealed record ProgramOperationAiPolicy(
     ProgramOperationAiSemantic Semantic,

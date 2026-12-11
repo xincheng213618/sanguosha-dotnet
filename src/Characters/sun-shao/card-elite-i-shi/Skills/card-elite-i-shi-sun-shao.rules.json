@@ -1,0 +1,20 @@
+{
+  "skills": [
+    {
+      "id": "card:elite-i-shi-zhuji",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "zhuji-play-ending",
+          "window": "playEnding",
+          "subject": "owner",
+          "optional": false,
+          "isSkillInvocation": false,
+          "effects": [
+            { "op": "resolveShiSsZhuji", "target": "owner", "rewards": ["draw", "recover"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

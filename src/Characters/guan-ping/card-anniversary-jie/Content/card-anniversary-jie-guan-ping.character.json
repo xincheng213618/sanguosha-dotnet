@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guan-ping",
+  "skills": [
+    {
+      "registrationOrder": 924159,
+      "programBundle": "card-anniversary-jie-guan-ping",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-longyin",
+        "name": "龙吟",
+        "description": "有角色在自己的出牌阶段使用【杀】时，你可以弃一张牌，免计这次用杀次数。红色【杀】令你摸一张牌。弃牌与这张【杀】点数相同时，恢复本局已用的“竭忠”次数。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924160,
+      "programBundle": "card-anniversary-jie-guan-ping",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-jiezhong",
+        "name": "竭忠",
+        "description": "限定技。你的出牌阶段开始时，若手牌数低于体力上限，你可以摸牌补足差额。",
+        "tags": "Limited",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924161,
+      "pools": { "current": 924161 },
+      "definition": {
+        "id": "card:anniversary-jie-guan-ping",
+        "name": "界关平·一将成名",
+        "portraitKey": "boundary-guan-ping",
+        "skillId": "card:anniversary-jie-longyin",
+        "additionalSkillIds": ["card:anniversary-jie-jiezhong"],
+        "factionId": "shu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:guan-ping",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

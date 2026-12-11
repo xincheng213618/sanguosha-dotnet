@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterSunShaoMobileShiRuntime
 {
-    internal const string ShiSsGanjue = ShiSunShaoComposition.GanjueSkill, ShiSsZhuji = ShiSunShaoComposition.ZhujiSkill;
+    internal const string ShiSsGanjue = ShiSunShaoComposition.GanjueSkill;
     internal static CardConversionSource ShiSsSource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IShiSunShaoHost.ResolveGanjue(ProgramSkillFrame frame) => BeginShiSsGanjue(frame);
     SkillProgramStepOutcome IShiSunShaoHost.ResolveZhuji(ProgramSkillFrame frame) => BeginShiSsZhuji(frame);
@@ -48,7 +48,7 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         if (f.SunShao is not null)
             throw new InvalidOperationException("Shi Sun Shao restarted a running operation.");
-        if (f.SkillId != ShiSsZhuji || f.TriggerId != ShiSunShaoComposition.ZhujiTrigger || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count == 0)
+        if (!ShiSunShaoComposition.IsZhuji(f.SkillId) || f.TriggerId != ShiSunShaoComposition.ZhujiTrigger || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive || _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count == 0)
             return SkillProgramStepOutcome.Continue;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { SunShao = new("zhuji", _coreActualTurnProgressTurnNumberAccess._turnNumber, ShiSsStage.ZhujiAsk) });
         PublishShiSs(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
@@ -60,53 +60,21 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
         var r = f.SunShao!;
         var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
         var chosen = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).SingleOrDefault(card => card.Id == chosenCardId) ?? throw new InvalidOperationException("ZhuJi lost its chosen hand card.");
-        var sameSuit = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card => card.Suit == chosen.Suit).ToArray();
-        foreach (var card in sameSuit)
-            _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(card.Id), CardLocation.DiscardPile, new CardMoveReason(ShiSunShaoComposition.ZhujiDiscardReason));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiDiscardedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, chosenCardId, chosen.Suit, sameSuit.Length));
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 的“筑墼”弃置了 {(sameSuit.Length)} 张 {(CharacterZhangRenMobileShiRuntime.DescribeSuit(chosen.Suit))} 手牌。", f.OwnerSeat);
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { SunShao = r with { ChosenCardId = chosenCardId, StrikeSuit = chosen.Suit, DiscardedCount = sameSuit.Length } });
-        ApplyShiSsZhujiEquip(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-    }
-
-    internal void ApplyShiSsZhujiEquip(ProgramSkillFrame f)
-    {
-        var r = f.SunShao!;
-        var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
-        var candidates = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Where(card => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind) && card.Suit == r.StrikeSuit).ToArray();
-        if (candidates.Length > 0)
+        var sameSuit = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card => card.Suit == chosen.Suit).Select(card => card.Id).ToArray();
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with
         {
-            var card = candidates[_randomOperations._random.Next(candidates.Length)];
-            _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.DrawPile, CardLocation.Hand(f.OwnerSeat), new CardMoveReason(ShiSunShaoComposition.ZhujiGainReason));
-            EquipShiSsZhujiGain(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), card.Id);
-        }
-
-        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        if (ShiSsZhujiBonusQualified(f))
+            SunShao = r with { Stage = ShiSsStage.ZhujiDiscardChildren, ChosenCardId = chosenCardId, StrikeSuit = chosen.Suit },
+            PendingMovementContinuation = new(f.OwnerSeat, 0, null)
+        });
+        _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, sameSuit, ShiSunShaoComposition.ZhujiDiscardReason(f.SkillId), (_, records) =>
         {
-            _coreRuntimeOperations.ReplaceRuntimeTop(f with { SunShao = f.SunShao!with { Stage = ShiSsStage.ZhujiBonus } });
-            ContinueShiSs(f.Id);
-            return;
-        }
-
-        FinishShiSsOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-    }
-
-    internal void EquipShiSsZhujiGain(ProgramSkillFrame f, int cardId)
-    {
-        var r = f.SunShao!;
-        var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(cardId);
-        var slot = _coreFieldEquipmentOperations.FieldEquipmentSlot(card);
-        var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
-        var equipped = _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner).Where(item => _coreFieldEquipmentOperations.FieldEquipmentSlot(item) == slot).ToArray();
-        var replaced = equipped.Length >= owner.EquipmentSlotCapacity(slot) ? equipped[0] : null;
-        if (replaced is not null)
-            _corePhysicalMovementFacadesOperations.MoveCard(replaced, CardLocation.Equipment(f.OwnerSeat), CardLocation.DiscardPile, CardMoveReasons.EquipmentReplace);
-        _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.Equipment(f.OwnerSeat), CardMoveReasons.EquipmentEnter);
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentChangedEvent(f.Id, f.OwnerSeat, slot, cardId, card.Kind, replaced?.Id));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiEquippedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, cardId, replaced?.Id));
-        _coreMatchLogOperations.AddLog("EquipmentChanged", $"{(owner.Name)} 的“筑墼”获得并使用了【{(card.DisplayName)}】。", f.OwnerSeat);
-        _coreRuntimeOperations.ReplaceRuntimeTop(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id)with { SunShao = r with { EquipmentCardId = cardId } });
+            var paid = records.Count(record => record.From == CardLocation.Hand(f.OwnerSeat) && record.To == CardLocation.DiscardPile);
+            var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
+            _coreRuntimeOperations.ReplaceRuntimeTop(active with { SunShao = active.SunShao! with { DiscardedCount = paid } });
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiDiscardedEvent(f.Id, f.OwnerSeat, r.ActualTurn, chosenCardId, chosen.Suit, paid));
+            _coreMatchLogOperations.AddLog("SkillTriggered", $"{owner.Name} 的“筑墼”弃置了 {paid} 张 {CharacterZhangRenMobileShiRuntime.DescribeSuit(chosen.Suit)} 手牌。", f.OwnerSeat);
+        });
+        ResumeShiSs(f.Id);
     }
 
     internal bool ShiSsZhujiBonusQualified(ProgramSkillFrame f) => f.SunShao is { DiscardedCount: var discarded } && discarded > 0 && discarded >= _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Count;
@@ -117,9 +85,9 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
         switch (choice)
         {
             case "draw":
-                _coreProgramLifecycleOperations.DrawProgramCards(f.Id, f.OwnerSeat, 2, null, null, SkillProgramCardSetVisibility.Private, new CardMoveReason("skill-program.mobile:shi-zhuji.bonus-draw"));
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiBonusEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, "draw", 2));
-                break;
+                _coreRuntimeOperations.ReplaceRuntimeTop(active = active with { SunShao = r with { Stage = ShiSsStage.ZhujiDrawing } });
+                _coreProgramNativeDrawOperations.BeginOperationProgramDraw(active, f.OwnerSeat, 2, ShiSunShaoComposition.ZhujiDrawReason(f.SkillId));
+                return;
             case "recover":
                 BeginShiSsZhujiRecovery(active, r);
                 return;
@@ -187,7 +155,14 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
             case ("zhuji", ShiSsStage.ZhujiHand):
                 return _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Select(card => new PromptChoice(new($"shi-sun-shao.{(f.Id)}.hand.{(card.Id)}"), $"选择这张手牌，弃置所有{(CharacterZhangRenMobileShiRuntime.DescribeSuit(card.Suit))}手牌（{(DescribeShiSsCard(card))}）", [card.Id], [], new Dictionary<string, string> { ["program-action"] = ShiSunShaoComposition.ProgramAction, ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture), ["branch"] = "hand", ["card-id"] = card.Id.ToString(CultureInfo.InvariantCulture), })).ToArray();
             case ("zhuji", ShiSsStage.ZhujiBonus):
-                return[MakeShiSsChoice(f, "draw", "摸两张牌"), MakeShiSsChoice(f, "recover", "回复1点体力"), MakeShiSsChoice(f, "armor", "获得1点护甲"), ];
+                var rewards = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId).Program!.Triggers.Single().Effects.Single().ZhujiRewards;
+                return rewards.Select(reward => reward switch
+                {
+                    ShiSsZhujiReward.Draw => MakeShiSsChoice(f, "draw", "摸两张牌"),
+                    ShiSsZhujiReward.Recover => MakeShiSsChoice(f, "recover", "回复1点体力"),
+                    ShiSsZhujiReward.Armor => MakeShiSsChoice(f, "armor", "获得1点护甲"),
+                    _ => throw new InvalidOperationException("ZhuJi has an unsupported declared reward.")
+                }).ToArray();
             default:
                 return[];
         }
@@ -269,13 +244,31 @@ internal sealed partial class CharacterSunShaoMobileShiRuntime
         if (DrainShiSs(_coreProgramLifecycleOperations.GetActiveProgramFrame(id)))
             return true;
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id);
-        if (f.SunShao is { Stage: ShiSsStage.ZhujiRecovery } recovery)
+        switch (f.SunShao!.Stage)
         {
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiBonusEvent(f.Id, f.OwnerSeat, recovery.ActualTurn, "recover", recovery.Recovered));
-            FinishShiSsOperation(f);
-            return true;
+            case ShiSsStage.ZhujiDiscardChildren:
+                BeginShiSsZhujiGain(f);
+                break;
+            case ShiSsStage.ZhujiGainChildren:
+                BeginShiSsZhujiEquipmentUse(f);
+                break;
+            case ShiSsStage.ZhujiEquipmentChildren:
+                OfferShiSsZhujiBonus(f);
+                break;
+            case ShiSsStage.ZhujiDrawChildren:
+                FinishShiSsZhujiDraw(f);
+                break;
+            case ShiSsStage.ZhujiRecovery:
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiSsZhujiBonusEvent(f.Id, f.OwnerSeat, f.SunShao.ActualTurn, "recover", f.SunShao.Recovered));
+                FinishShiSsOperation(f);
+                break;
+            case ShiSsStage.ZhujiDrawing:
+            case ShiSsStage.ZhujiEquipmentUse:
+                return false;
+            default:
+                PublishShiSs(f);
+                break;
         }
-        PublishShiSs(f);
         return true;
     }
 

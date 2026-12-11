@@ -95,4 +95,7 @@ internal static class ProgramTriggerUsageRules
     internal static int? Limit(SkillProgramTrigger trigger, int alivePlayerCount) =>
         trigger.DynamicUsageLimit is { Kind: SkillProgramDynamicUsageLimitKind.AlivePlayersCapped } dynamic
             ? Math.Min(dynamic.Cap, alivePlayerCount) : trigger.UsageLimit;
+
+    internal static bool RestoreGameUse(SkillRuntimeStateStore state, SkillProgramTrigger trigger, ProgramTriggerCandidate candidate) =>
+        state.ClearUsage(candidate.OwnerSeat, candidate.SkillId, Id(trigger, candidate), SkillUsageScope.Game);
 }

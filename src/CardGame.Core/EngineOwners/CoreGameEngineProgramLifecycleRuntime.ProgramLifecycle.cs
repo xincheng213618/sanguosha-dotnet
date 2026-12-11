@@ -75,6 +75,39 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
     internal void SetProgramCardSet(long frameId, string bind, IReadOnlyList<int> cardIds, SkillProgramCardSetVisibility visibility, IReadOnlyList<CardLocation>? sourceLocations = null, Suit? frozenRevealedSuit = null, int? selectionActorSeat = null, long? observedJudgmentId = null) =>
         _programBoundCardOperations.Get().SetProgramCardSet(frameId, bind, cardIds, visibility, sourceLocations, frozenRevealedSuit, selectionActorSeat, observedJudgmentId: observedJudgmentId);
     internal ProgramSkillCardSetBinding GetProgramCardSet(ProgramSkillFrame frame, string bind) => ProgramBoundCardRuntime.GetProgramCardSet(frame, bind);
+    internal void RestoreLimitedTriggerOnMatchingDiscardRank(ProgramSkillFrame supplied, string sourceBind, string skillId, string triggerId)
+    {
+        var frame = GetActiveProgramFrame(supplied.Id);
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.CardUseCommitted, CardUse: { } use } context ||
+            _resolutionStackOperations._resolutionStack.Count < 2 ||
+            _resolutionStackOperations._resolutionStack[^2] is not ProgramCardTriggerWindowFrame parent ||
+            parent.Id != context.ParentFrameId || parent.ParentFrameId != use.ParentCardUseFrameId ||
+            parent.Action.ActionId != use.CardActionId || parent.Action.Type != CardActionType.Use)
+            throw new InvalidOperationException("A rank-matched discard requires its original committed use.");
+
+        if (parent.Action.EffectiveRank is not > 0 ||
+            GetProgramCardSet(frame, sourceBind) is not { CardIds: [var cardId], SourceLocations: [{ Zone: CardZoneKind.DiscardPile }] })
+            return;
+        var cards = _cardZonesOperations._cardZones;
+        var discarded = cards.CardsAt(cards.GetLocation(cardId)).Single(card => card.Id == cardId);
+        if (discarded.Rank != parent.Action.EffectiveRank)
+            return;
+
+        var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        if (!owner.IsAlive || !CanInvokeProgramSkill(frame))
+            return;
+        var program = _contentRegistryOperations._contentRegistry.GetSkill(skillId).Program!;
+        var trigger = program.Triggers.Single(item => item.Id == triggerId);
+        foreach (var grant in _coreNationalSkillsOperations.GetOwnedSkillGrants(owner).Where(grant => grant.SkillId == skillId)
+                     .OrderBy(grant => grant.SkillInstanceId, StringComparer.Ordinal))
+        {
+            var candidate = new ProgramTriggerCandidate(owner.Seat, skillId, triggerId, grant.SkillInstanceId, program.GameplayHash, trigger.Priority);
+            if (ProgramTriggerUsageRules.RestoreGameUse(_damageChoiceState._skillRuntimeState, trigger, candidate))
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                    new LimitedSkillTriggerUsageRestoredEvent(owner.Seat, skillId, triggerId, grant.SkillInstanceId, use.CardActionId, cardId));
+        }
+    }
+
     internal SkillProgramStepOutcome ScheduleProgramPhase(ProgramSkillFrame frame, TurnPhase phase, SkillProgramPhaseContinuation continuation, int? beneficiarySeat = null) => _programPhaseSchedulingOperations.Get().ScheduleProgramPhase(frame, phase, continuation, beneficiarySeat);
     internal bool IsEndOwnedExtraPlayPhase() => _programPhaseSchedulingOperations.Get().IsEndOwnedExtraPlayPhase();
     internal void ExpireEndOwnedPlayEffects(ProgramSkillFrame frame) => _programPhaseSchedulingOperations.Get().ExpireEndOwnedPlayEffects(frame);

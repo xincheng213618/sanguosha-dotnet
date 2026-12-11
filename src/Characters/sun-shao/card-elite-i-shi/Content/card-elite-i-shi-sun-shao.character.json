@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sun-shao",
+  "skills": [
+    {
+      "registrationOrder": 924162,
+      "programBundle": "card-elite-i-shi-sun-shao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-zhuji",
+        "name": "筑墼",
+        "description": "出牌阶段结束时，你可挑一张手牌作参照，弃掉手上所有同花色的牌，再从牌堆取得并使用一件该花色的装备。结算后，若这次弃牌的张数至少等于你装备区的牌数，你选择摸两张牌或回复1点体力。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924163,
+      "pools": { "current": 924163 },
+      "definition": {
+        "id": "card:elite-i-shi-sun-shao",
+        "name": "势孙韶·精英测试I",
+        "portraitKey": "mobile-shi-sun-shao",
+        "skillId": "mobile:shi-ganjue",
+        "additionalSkillIds": ["card:elite-i-shi-zhuji"],
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:sun-shao",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

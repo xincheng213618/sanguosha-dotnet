@@ -229,6 +229,53 @@ internal sealed class RefundCardUseDebitProgramOperationDescriptor : ProgramOper
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => [];
 }
 
+internal sealed class RestoreLimitedTriggerOnMatchingDiscardRankDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.RestoreLimitedTriggerOnMatchingDiscardRank;
+    public override ISkillProgramEffectHandler Handler => this;
+    public override ProgramContextCapability RequiredCapabilities => ProgramContextCapability.CardAction;
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.NativeActionAppearance);
+    public override ProgramOperationAiPolicy AiPolicy { get; } =
+        new(ProgramOperationAiSemantic.RestoreLimitedTriggerUsage, static (_, _) => { });
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "sourceBind", "skillId", "triggerId");
+        var target = reader.RequiredEnum<SkillProgramEffectTarget>("target");
+        if (target != SkillProgramEffectTarget.Owner)
+            throw new InvalidOperationException($"Invalid skill program at {reader.Path}.target: must be owner.");
+        return new(Op, target, 0, reader.Condition(), sourceBind: reader.RequiredIdentifier("sourceBind"),
+            stateId: reader.RequiredIdentifier("triggerId"), skillIds: [reader.RequiredIdentifier("skillId")]);
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.CardUseCommitted), new ReadSingleCardSet(effect.SourceBind!)];
+
+    internal static void Validate(ContentSkillDefinition source, IReadOnlyDictionary<string, ContentSkillDefinition> skills)
+    {
+        foreach (var trigger in source.Program!.Triggers)
+        foreach (var effect in trigger.Effects.Where(effect => effect.Op == SkillProgramEffectOp.RestoreLimitedTriggerOnMatchingDiscardRank))
+        {
+            if (trigger.Effects[^1] != effect || !trigger.Effects.Take(trigger.Effects.Count - 1).Any(payment => payment is
+                { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, Destination: SkillProgramCardDestination.DiscardPile,
+                  Amount: 1, CountExpression: null, Condition.Kind: SkillProgramConditionKind.Always, SkipIfNoCards: false,
+                  AwaitMovementTriggers: true, ChooserRef.Kind: ProgramParticipantRef.Owner, CardOwnerRef.Kind: ProgramParticipantRef.Owner } &&
+                payment.ResultBind == effect.SourceBind && payment.Zones.All(zone => zone is CardZoneKind.Hand or CardZoneKind.Equipment)))
+                throw new InvalidOperationException($"Skill '{source.Id}' must restore limited usage after its awaited owner discard.");
+            if (!skills.TryGetValue(effect.SkillIds.Single(), out var target) || !target.Tags.HasFlag(SkillTag.Limited) ||
+                target.Program?.Triggers.SingleOrDefault(candidate => candidate.Id == effect.StateId) is not
+                    { Optional: true, UsageScope: SkillUsageScope.Game, UsageLimit: 1, NamedUsageGroup: null, ChoiceGroup: null })
+                throw new InvalidOperationException($"Skill '{source.Id}' must restore a known limited trigger's once-per-game usage.");
+        }
+    }
+
+    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat, ISkillProgramEffectHost host)
+    {
+        host.RestoreLimitedTriggerOnMatchingDiscardRank(frame, effect.SourceBind!, effect.SkillIds.Single(), effect.StateId!);
+        return SkillProgramStepOutcome.Continue;
+    }
+}
+
 internal sealed class ChooseOtherOwnedCardDiscardProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ChooseOtherOwnedCardDiscard;

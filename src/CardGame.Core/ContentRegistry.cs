@@ -735,6 +735,7 @@ public sealed partial class ContentRegistry
                         throw new InvalidOperationException($"Skill '{skill.Id}' requires a known leaf with exactly its phase use restriction policy.");
                 }
                 Bao2025Contract.ValidateReferences(skill, _skills);
+                RestoreLimitedTriggerOnMatchingDiscardRankDescriptor.Validate(skill, _skills);
                 foreach (var offeredSkill in skill.Program!.Triggers.SelectMany(trigger => trigger.Effects)
                              .Where(effect => effect.Op == SkillProgramEffectOp.OfferRandomPlayPhaseSkill).SelectMany(effect => effect.SkillIds))
                     if (!_skills.ContainsKey(offeredSkill))

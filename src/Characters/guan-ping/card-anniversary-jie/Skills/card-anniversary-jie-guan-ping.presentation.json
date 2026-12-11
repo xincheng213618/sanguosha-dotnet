@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:anniversary-jie-longyin": {
+      "name": "龙吟",
+      "description": "有角色在自己的出牌阶段使用【杀】时，你可以弃一张牌，免计这次用杀次数。红色【杀】令你摸一张牌。弃牌与这张【杀】点数相同时，恢复本局已用的“竭忠”次数。"
+    },
+    "card:anniversary-jie-jiezhong": {
+      "name": "竭忠",
+      "description": "限定技。你的出牌阶段开始时，若手牌数低于体力上限，你可以摸牌补足差额。"
+    }
+  }
+}

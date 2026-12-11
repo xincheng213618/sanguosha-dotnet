@@ -260,6 +260,10 @@ public sealed record SkillUsageConsumedEvent(
     SkillUsageScope Scope,
     int Count) : IGameEvent;
 
+public sealed record LimitedSkillTriggerUsageRestoredEvent(
+    int OwnerSeat, string SkillId, string TriggerId, string SkillInstanceId,
+    long CardActionId, int DiscardedCardId) : IGameEvent;
+
 /// <summary>Public result of Han Dang establishing unlimited range for the turn.</summary>
 public sealed record GongqiResolvedEvent(
     long ResolutionId,

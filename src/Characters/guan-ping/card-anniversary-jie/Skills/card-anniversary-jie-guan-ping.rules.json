@@ -1,0 +1,80 @@
+{
+  "skills": [
+    {
+      "id": "card:anniversary-jie-longyin",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "committed-slash",
+          "window": "cardUseCommitted",
+          "ownerRelation": "observer",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": true,
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "cardActionActorIsCurrentTurn" },
+              { "kind": "cardActionPhaseIsPlay" }
+            ]
+          },
+          "effects": [
+            {
+              "op": "selectAndMoveOwnedCard",
+              "target": "owner",
+              "chooserRef": { "kind": "owner" },
+              "cardOwnerRef": { "kind": "owner" },
+              "zones": ["hand", "equipment"],
+              "count": 1,
+              "destination": "discardPile",
+              "resultBind": "paid-discard",
+              "awaitMovementTriggers": true
+            },
+            { "op": "refundCardUseDebit", "target": "owner" },
+            {
+              "op": "draw",
+              "target": "owner",
+              "amount": 1,
+              "awaitMovementTriggers": true,
+              "condition": { "kind": "cardUseIsRed" }
+            },
+            {
+              "op": "restoreLimitedTriggerOnMatchingDiscardRank",
+              "target": "owner",
+              "sourceBind": "paid-discard",
+              "skillId": "card:anniversary-jie-jiezhong",
+              "triggerId": "play-start-fill-hand"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-jiezhong",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "play-start-fill-hand",
+          "window": "playPhaseStarting",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "usageScope": "game",
+          "usageLimit": 1,
+          "condition": {
+            "kind": "expression",
+            "expr": ["and", ["hasHp", "owner"], ["<", ["handCount", "owner"], ["maxHp", "owner"]]]
+          },
+          "effects": [
+            {
+              "op": "draw",
+              "target": "owner",
+              "amountExpr": ["when", ["hasHp", "owner"], ["-", ["maxHp", "owner"], ["handCount", "owner"]]],
+              "onUnknownAmount": "cancelBinding",
+              "awaitMovementTriggers": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

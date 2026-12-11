@@ -30,6 +30,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The `TriggerCompletion` hook runs for a successful active trigger before its bindings are cleaned up and before its native window is released. A hook returning `true` owns the continuation. It records the issued child on the original frame before opening it and resumes that frame after the child returns. A synchronous hook that leaves the original frame active can return `false` to continue finalization.
 
+- Rank-matched restoration uses the successful discard binding on the original trigger frame and the effective rank frozen on its parent card-use window. The trigger usage rules clear only the named limited trigger's game use for the owner's currently owned instances. A declined or unpaid trigger supplies no discard binding. A rankless use or an unspent trigger produces no restoration event.
+
 - An ordinary activation can issue a borrowed effect prefix from its active, already-resolved cursor. `IProgramBorrowedActivation` binds the source instance and the delegated actor and target to that exact parent and a single child. The child uses the same effect plan with its own instruction boundary and no ordinary activation charge. After its native children return, the scheduler clears the authorization and resumes the issuer. Command replay reissues the receipt from the original accepted choices.
 
 - Keep pending resolution state on its owning frame. Use runtime push/replace/complete methods and typed parent returns; do not add parallel pending objects or use-ID sidecars for migrated state. A resumed child must not pay a completed cost twice.
