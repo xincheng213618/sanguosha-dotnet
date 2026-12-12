@@ -113,6 +113,8 @@ internal sealed partial class CharacterLiuZhangOlRuntime
             return false;
         var actor = _coreMatchParticipantsPlayersAccess._players[n.ActorSeat];
         var provider = _coreMatchParticipantsPlayersAccess._players[n.ProviderSeat];
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, n.ProviderSeat))
+            return false;
         var action = ZonghuIsPlayed(n) || n.Intent == ZonghuIntent.Dodge ? CardActionType.Response : CardActionType.Use;
         if (_coreCardUseModulesOperations.IsCardUseForbidden(n.ActorSeat, kind, action) || n.ProviderSeat != n.ActorSeat && _coreCardUseModulesOperations.IsCardUseForbidden(n.ProviderSeat, CoreNativeCardClassificationsRuntime.IsSlashCard(kind) ? CardKind.Slash : kind, action) || CoreNativeCardClassificationsRuntime.IsSlashCard(kind) && action == CardActionType.Response && _coreCardUseModulesOperations.IsCardUseForbidden(n.ActorSeat, CardKind.Slash, action))
             return false;

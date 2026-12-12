@@ -9,6 +9,8 @@ internal interface IProgramRuntimeFrames : IProgramRuntimeOperations
     ResolutionFrame? ParentOf(long id);
     ResolutionFrame? ChildOf(long id);
     IReadOnlyList<T> OfType<T>() where T : ResolutionFrame;
+    bool AnyCardUse<T>(T state, Func<CardUseFrame, T, bool> matches) =>
+        OfType<CardUseFrame>().Any(use => matches(use, state));
     ProgramSkillFrame ActiveProgram(long id);
     long NextId();
     void ReplaceTop(ResolutionFrame frame);

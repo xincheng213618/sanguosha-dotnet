@@ -1,0 +1,53 @@
+{
+  "skills": [
+    {
+      "id": "shan:fendi", "revision": 1,
+      "triggers": [
+        {
+          "id": "reveal", "window": "cardUseTargetsFinalized", "ownerRelation": "actor", "optional": true,
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "condition": {
+            "kind": "compare", "left": { "kind": "cardUseDesignatedTargetCount" },
+            "operator": "equal", "right": { "kind": "integerConstant", "value": 1 }
+          },
+          "effects": [{ "op": "revealFendi", "target": "owner" }]
+        },
+        {
+          "id": "collect", "window": "afterDamageApplied", "subject": "damageSource",
+          "damageOccurrence": "perDamage", "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "collectFendi", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "shan:jujiang", "revision": 1,
+      "triggers": [{
+        "id": "discard-gain", "window": "cardsGained", "subject": "owner",
+        "destinationZones": ["hand"], "movementOccurrence": "perBatch", "gainPhaseQualification": "outsideOwnerDraw",
+        "optional": true, "usageScope": "turn", "usageLimit": 1,
+        "condition": {
+          "kind": "expression", "expr": ["and", [">", ["gainActualTurn","owner"], 0],
+            ["gainRecipientAlive","owner"], ["gainHasSource","owner","completion"],
+            ["any", ["gainCards","owner","incoming"], "incoming", ["and",
+              ["cardActualGain","incoming"], ["cardStillAtSource","incoming"], ["cardAt","incoming","owner","hand"], ["cardCanDiscard","owner","incoming"]]]]
+        },
+        "effects": [
+          {
+            "op": "captureCards", "target": "owner", "resultBind": "gained",
+            "cardsExpr": ["filter", ["gainCards","owner","incoming"], "incoming", ["and",
+              ["cardActualGain","incoming"], ["cardStillAtSource","incoming"], ["cardAt","incoming","owner","hand"], ["cardCanDiscard","owner","incoming"]]]
+          },
+          {
+            "op": "acceptBoundCardMovement", "target": "owner", "sourceBind": "gained", "resultBind": "cost",
+            "destination": "discardPile", "continuation": { "sourceLoss": "retain", "ownerDeath": "drain" }
+          },
+          {
+            "op": "moveBoundCards", "target": "owner", "sourceBind": "cost", "destination": "discardPile",
+            "resultBind": "discarded", "awaitMovementTriggers": true
+          },
+          { "op": "grantTurnOwnerSlashFromDiscard", "target": "owner", "sourceBind": "discarded" }
+        ]
+      }]
+    }
+  ]
+}

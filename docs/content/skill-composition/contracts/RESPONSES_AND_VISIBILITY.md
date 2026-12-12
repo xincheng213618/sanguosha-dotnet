@@ -9,6 +9,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Response requirements and applied relations
 
+- An issued material restriction belongs to its original `CardUseFrame`. From acceptance to the completed step, the specified seat may use or play only cards with at least one physical material and every material must be permitted. This includes conversions, rescue and new actions during nested effects. Simultaneously active restrictions intersect. Ordinary costs remain independent. Check virtual providers before offering or issuing a cardless action. Source loss does not cancel an accepted restriction.
+- A hidden hand selection keeps the ordered physical hand and chosen positions on the private program frame. Publish only positions until the selection is complete. The use keeps the revealed identities through response and damage. A damage benefit reads the exact parent use, the affected target and current locations, so one movement can collect from both the target hand and discard pile.
+
 - A Zhangba Slash response validates the complete pair before paying it in a single movement batch. Keep each material's physical source and alternative destination, its individual response fact and the single ordered conversion. The original response continuation still owns both processing entries and their completion.
 
 - Issued target response requirements use the actual incoming frame's `ResponseRules` and the shared Lifecycle query; direct program uses retain their original instruction scope. Distinguish the card actor, current opponent, logical responder and material provider. Minimum requirements combine by max and prohibitions by OR. Never find a response rule by searching for a character-marked ancestor; keep current-attack cancellation, counter-Nullification and dying rescue boundaries distinct.

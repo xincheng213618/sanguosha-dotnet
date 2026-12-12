@@ -22,6 +22,7 @@ internal sealed class VirtualRescueUses(IProgramRuntimeFrames frames, IMatchPart
         players.At(actor).IsAlive && players.At(victim) is { IsAlive: true, Hp: <= 0 } target &&
         (kind == CardKind.Peach && rescue.CanUsePeachToRescue(actor, victim) ||
          kind == CardKind.Alcohol && actor == victim && !comparisons.HasSelfCardTargetProhibition(actor)) &&
+        !IssuedMaterialRestrictions.ForbidsCardless(frames, actor) &&
         !permissions.IsCardUseForbidden(actor, kind, CardActionType.Use) &&
         !directed.IsDirectedCardTargetProhibited(actor, victim, kind) &&
         !policies.IsCardTargetProhibited(target, kind, Suit.None) && !equipment.HasBeneficiarySuitShield(actor, victim, Suit.None);

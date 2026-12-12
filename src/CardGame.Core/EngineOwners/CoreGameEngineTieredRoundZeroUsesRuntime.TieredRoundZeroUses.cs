@@ -5,6 +5,8 @@ internal sealed partial class CoreGameEngineTieredRoundZeroUsesRuntime
 {
     internal IEnumerable<(CardConversionSource Source, SkillProgramViewAs Rule, string Hash)> TieredRoundZeroRules(CharacterState owner, CardKind? output = null, bool responseUse = false, bool dyingUse = false)
     {
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, owner.Seat))
+            yield break;
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances)
             foreach (var rule in instance.Program.ViewAs.Where(r => r.InputCount == 0 && r.TieredRoundConversion is not null))
                 if ((output is null || rule.OutputKind == output) && rule.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(owner)) && (dyingUse ? !rule.NoDying && (rule.ForResponse || rule.ForPlay && rule.UseOnly) : responseUse ? rule.ForResponse : rule.ForPlay) && _coreProgramTieredRoundConversionOperations.CanUseTieredRoundConversion(owner, instance, rule, responseUse, dyingUse) && !_coreCardUseModulesOperations.IsCardUseForbidden(owner.Seat, rule.OutputKind, CardActionType.Use) && _characterZhouYuOlMouOperations.IsMouGuquCardlessAllowed(owner, rule.OutputKind, responseUse, dyingUse))

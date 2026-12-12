@@ -64,6 +64,7 @@ internal sealed class AppliedCardActionRestrictionsRuntime(EngineOwners.IKernelT
 
     public bool IsMaterialUseForbidden(int actorSeat, IReadOnlyList<int> physicalCardIds, Suit? finalEffectiveSuit)
     {
+        if (IssuedMaterialRestrictions.Forbids(frames, actorSeat, physicalCardIds)) return true;
         if (finalEffectiveSuit is null or Suit.None) return false;
         var count = physicalCardIds.Count;
         return effects._turnCardUseEffects.ActionProhibitions.Any(item =>

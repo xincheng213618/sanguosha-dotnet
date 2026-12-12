@@ -51,6 +51,7 @@ public static class GeneralGalleryCatalog
         new("le", "le", "乐", "正音雅乐"),
         new("wumiao", "wumiao", "武庙", "武庙"),
         new("magic", "magic", "魔", "魔系列"),
+        new("shan", "other", "闪", "江山如故"),
         new("other", "other", "其他", "其他扩展")
     ];
 
@@ -71,6 +72,7 @@ public static class GeneralGalleryCatalog
                 "custom" => "custom",
                 "sp" => "sp",
                 "mou" => "mou",
+                "shan" => "shan",
                 "friend" => "friend",
                 "wumiao" => "wumiao",
                 "le" => "le",

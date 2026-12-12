@@ -138,6 +138,8 @@ internal sealed partial class CharacterGuoTuOlRuntime
             return false;
         var actor = _coreMatchParticipantsPlayersAccess._players[n.ActorSeat];
         var provider = _coreMatchParticipantsPlayersAccess._players[n.ProviderSeat];
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, n.ProviderSeat))
+            return false;
         var action = WeijieIsPlayed(n) || n.Intent == WeijieIntent.Dodge ? CardActionType.Response : CardActionType.Use;
         if (!WeijieIsPlayed(n) && !_coreProgramTargetRulesOperations.TargetRules.AllowsNativeUseMaterial(new(n.ActorSeat, kind, [])))
             return false;

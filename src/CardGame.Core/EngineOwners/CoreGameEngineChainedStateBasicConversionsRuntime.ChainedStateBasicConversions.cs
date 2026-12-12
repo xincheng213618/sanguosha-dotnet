@@ -9,6 +9,8 @@ internal sealed partial class CoreGameEngineChainedStateBasicConversionsRuntime
     internal bool CanPayChainedStateBasic(CharacterState actor, bool desired) => actor.IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None && actor.IsChained != desired && _coreEquipmentSlotGroupProgramsOperations.ResolveEnteringChain(actor, desired || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.ForceChained)) == desired;
     internal IEnumerable<(CardConversionSource Source, SkillProgramViewAs Rule, string Hash)> ChainedStateBasicRules(CharacterState actor, CardKind? output = null, bool dodge = false)
     {
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, actor.Seat))
+            yield break;
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(actor).ProgramInstances)
             foreach (var rule in instance.Program.ViewAs.Where(r => r.ChainedStateCost.HasValue))
                 if ((output is null || rule.OutputKind == output) && (dodge ? rule.ForResponse && rule.OutputKind == CardKind.Dodge : rule.ForPlay && CoreNativeCardClassificationsRuntime.IsSlashCard(rule.OutputKind)) && rule.UseOnly && rule.InputCount == 0 && rule.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(actor)) && CanPayChainedStateBasic(actor, rule.ChainedStateCost!.Value) && !_coreCardUseModulesOperations.IsCardUseForbidden(actor.Seat, rule.OutputKind, CardActionType.Use) && _characterZhouYuOlMouOperations.IsMouGuquCardlessAllowed(actor, rule.OutputKind, dodge))

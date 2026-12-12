@@ -8,6 +8,8 @@ internal sealed partial class CoreGameEngineRoundOnceCardlessBasicRuntime
     {
         if (rule.RoundOnceCardlessBasic is not { } p)
             return true;
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, actor.Seat))
+            return false;
         return rule.Condition.Evaluate(_coreNativeSkillContextQueriesOperations.CreateSkillContext(actor)) && _coreMatchOutcomeWinnerAccess._winner == Winner.None && actor.IsAlive && _coreActualRoundProgressRoundNumberAccess._roundNumber >= 1 && rule.InputCount == 0 && (rule.OutputKind is CardKind.Slash or CardKind.Dodge) && (forResponse ? rule.ForResponse : rule.ForPlay && rule.OutputKind == CardKind.Slash) && instance.SkillInstanceId is not null && _coreNationalSkillsOperations.HasRuntimeSkillInstance(actor, instance.SkillId, instance.SkillInstanceId) && !RoundOnceCardlessBasicUsed(actor.Seat, instance.SkillId, p.UsageGroup) && !_coreCardUseModulesOperations.IsCardUseForbidden(actor.Seat, rule.OutputKind, forResponse ? CardActionType.Response : CardActionType.Use) && _characterZhouYuOlMouOperations.IsMouGuquCardlessAllowed(actor, rule.OutputKind, forResponse);
     }
 

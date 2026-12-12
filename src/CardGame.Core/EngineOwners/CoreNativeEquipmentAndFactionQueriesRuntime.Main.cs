@@ -10,7 +10,10 @@ internal sealed partial class CoreNativeEquipmentAndFactionQueriesRuntime
     internal bool HasConditionalVirtualBaguaForAi(CharacterState player) => HasBagua(player) && _coreProgramCardPoliciesOperations.CardPolicies(player, SkillProgramCardPolicyKind.VirtualEquipment, CardKind.BaguaFormation).Any(item => item.Policy.CardKinds.Contains(CardKind.BaguaFormation) && item.Policy.Condition.ContainsEquipmentPresence());
     internal bool HasTengjia(CharacterState player) => !_coreExtendedViewAsOperations.IsArmorIneffectiveForTurn(player) && (_coreFieldEquipmentOperations.GetEquipmentWithPrintedEffects(player).Any(card => card.Kind == CardKind.Tengjia) || _coreProgramPipelineHooksOperations.ProgramVirtualEquipment(player.Seat, EquipmentSlot.Armor) == CardKind.Tengjia || _coreProgramCardPoliciesOperations.HasCardPolicy(player, SkillProgramCardPolicyKind.VirtualEquipment, CardKind.Tengjia) && !HasOccupiedArmorSlot(player));
     internal bool HasSilverLion(CharacterState player) => !_coreExtendedViewAsOperations.IsArmorIneffectiveForTurn(player) && (_coreFieldEquipmentOperations.GetEquipmentWithPrintedEffects(player).Any(card => card.Kind == CardKind.SilverLion) || _coreProgramPipelineHooksOperations.ProgramVirtualEquipment(player.Seat, EquipmentSlot.Armor) == CardKind.SilverLion);
-    internal bool CanRequestFactionDefense(CharacterState owner, NativeOwners.CardAttackHandle attack) => !attack.FactionDefenseAttempted && owner.IsAlive && _coreProgramFactionPoliciesOperations.GetFactionResponsePolicy(owner, CardKind.Dodge)is not null;
+    internal bool CanRequestFactionDefense(CharacterState owner, NativeOwners.CardAttackHandle attack) =>
+        !attack.FactionDefenseAttempted && owner.IsAlive &&
+        _coreProgramFactionPoliciesOperations.GetFactionResponsePolicy(owner, CardKind.Dodge) is not null &&
+        !IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, owner.Seat);
     internal int GetRequiredResponseCount(CharacterState skillOwner, int sourceSeat, int responderSeat, CardKind incomingCard, CardKind requiredCardKind, long? incomingFrameId = null)
     {
         var minimum = _coreProgramCardPoliciesOperations.GetProgramRequiredResponseCount(skillOwner, sourceSeat, responderSeat, incomingCard, requiredCardKind);

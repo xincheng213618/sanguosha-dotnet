@@ -5,6 +5,8 @@ internal sealed partial class CoreGameEngineProgramDodgeResponsesRuntime
 {
     internal IEnumerable<PromptChoice> ProgramDodgeResponseChoices(CharacterState owner)
     {
+        if (IssuedMaterialRestrictions.ForbidsCardless(_materialFrames, owner.Seat))
+            yield break;
         if (_coreIssuedPlayUsePoliciesOperations.HasIssuedPlayPhaseUseBan(owner.Seat) && _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(owner, CardKind.Dodge))
             yield break;
         foreach (var choice in _coreChainedStateBasicConversionsOperations.ChainedStateBasicDodgeChoices(owner))

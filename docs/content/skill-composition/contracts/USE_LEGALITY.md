@@ -43,6 +43,8 @@ For Borrowed Sword, only the holder is the principal target. A replacement holde
 
 ## Quotas, directed rights and attack range
 
+- A Slash grant measured by a completed discard uses the exact result binding of the preceding awaited movement. The actual turn owner receives the allowance for the rest of that turn. Attribute it to the original skill instance even when another player receives it. Movement children may move the paid cards again without changing the count.
+
 Fixed hand-card Slash conversions may opt into `eachInputSuitOncePerPhase`. The draft, payment validation and native declaration require distinct, unused printed suits. The original use consumes all input suits against the conversion instance's phase usage only when accepted. A Dodge or prevented damage leaves the payment spent. The next Play phase restores all suits.
 
 `distanceUnlimited` waives only distance. `ignoreSlashLimit` waives both the quota check and the ordinary Slash debit. Apply these flags to the named conversion and keep all other target and use restrictions in force. See [fixed conversions](../RUNTIME_CARD_ACTIONS.md#按花色限制转化次数).

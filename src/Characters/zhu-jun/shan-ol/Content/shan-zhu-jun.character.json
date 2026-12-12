@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhu-jun",
+  "skills": [
+    {
+      "registrationOrder": 925000,
+      "programBundle": "shan-zhu-jun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:fendi",
+        "name": "分敌",
+        "description": "你使用【杀】指定唯一目标后，可展示其一至X张手牌（X为你的体力上限）。此【杀】结算结束前，其只能使用或打出展示的牌。此【杀】对其造成伤害后，你获得其中仍在其手牌或弃牌堆中的牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925010,
+      "programBundle": "shan-zhu-jun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:jujiang",
+        "name": "拒降",
+        "description": "每回合限一次，你在摸牌阶段外获得牌后，可弃置此次获得的牌。每弃置一张，当前回合角色本回合使用【杀】的次数上限加一。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925020,
+      "pools": {
+        "current": 925020
+      },
+      "definition": {
+        "id": "shan:zhu-jun",
+        "name": "闪朱儁",
+        "portraitKey": "shan-zhu-jun",
+        "skillId": "shan:fendi",
+        "additionalSkillIds": [
+          "shan:jujiang"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhu-jun",
+        "variantId": "shan-ol",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

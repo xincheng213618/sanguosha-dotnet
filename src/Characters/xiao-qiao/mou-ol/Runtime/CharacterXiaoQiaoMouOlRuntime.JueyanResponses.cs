@@ -5,7 +5,8 @@ internal sealed partial class CharacterXiaoQiaoMouOlRuntime
 {
     internal IReadOnlyList<PromptChoice> MouXqJueyanResponseChoices(CharacterState actor, CardKind kind, bool dying = false)
     {
-        if (!actor.IsAlive || _coreCardUseModulesOperations.IsCardUseForbidden(actor.Seat, kind, CardActionType.Use))
+        if (!actor.IsAlive || _coreCardUseModulesOperations.IsCardUseForbidden(actor.Seat, kind, CardActionType.Use) ||
+            _appliedCardActionRestrictions.IsMaterialUseForbidden(actor.Seat, [], null))
             return[];
         if (dying)
         {
