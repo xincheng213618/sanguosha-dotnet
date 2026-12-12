@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:shengxi": {
+      "name": "生息",
+      "description": "结束阶段，若你本回合未造成过伤害，你可以摸两张牌。"
+    },
+    "card:shoucheng": {
+      "name": "守成",
+      "description": "每回合限一次，当一名角色在其回合外失去最后的手牌时，你可以令其摸两张牌。"
+    }
+  }
+}

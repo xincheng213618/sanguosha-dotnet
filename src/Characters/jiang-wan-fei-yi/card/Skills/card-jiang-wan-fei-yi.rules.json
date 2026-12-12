@@ -1,0 +1,41 @@
+{
+  "skills": [
+    {
+      "id": "card:shengxi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "undamaging-turn",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": true,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "turnOwnerDamageDealtThisTurn" },
+            "operator": "equal",
+            "right": { "kind": "integerConstant", "value": 0 }
+          },
+          "effects": [{ "op": "draw", "target": "owner", "amount": 2 }]
+        }
+      ]
+    },
+    {
+      "id": "card:shoucheng",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "help-empty-hand",
+          "window": "cardsMoved",
+          "subject": "owner",
+          "sourceZones": ["hand"],
+          "movementOccurrence": "perOffTurnLastHandLoss",
+          "usageScope": "turn",
+          "usageLimit": 1,
+          "optional": true,
+          "effects": [{ "op": "draw", "target": "owner", "targetRef": { "kind": "eventSource" }, "amount": 2 }]
+        }
+      ]
+    }
+  ]
+}

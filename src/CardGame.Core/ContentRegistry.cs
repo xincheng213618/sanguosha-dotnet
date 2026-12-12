@@ -349,7 +349,8 @@ public sealed partial class ContentRegistry
                 selectedCardCountMatchesTargets: activation.SelectedCardCountMatchesTargets);
         foreach (var trigger in program.Triggers)
             ProgramCompositionValidator.Validate($"registry.skills[{program.Id}].triggers[{trigger.Id}]", trigger.Effects,
-                initialSelectedTarget: trigger.DeferredTurnEndOnly, window: trigger.Window, drawPhaseMode: trigger.DrawPhaseMode, expandedCardDomain: true, cardActionRelation: trigger.OwnerRelation, cardKinds: trigger.CardKinds, turnOwnerScope: trigger.TurnOwnerScope);
+                initialSelectedTarget: trigger.DeferredTurnEndOnly, window: trigger.Window, drawPhaseMode: trigger.DrawPhaseMode, expandedCardDomain: true, cardActionRelation: trigger.OwnerRelation, cardKinds: trigger.CardKinds,
+                turnOwnerScope: trigger.TurnOwnerScope, movementOccurrence: trigger.MovementOccurrence);
         return true;
     }
 

@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:jiang-wan-fei-yi",
+  "skills": [
+    {
+      "registrationOrder": 926700,
+      "programBundle": "card-jiang-wan-fei-yi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shengxi",
+        "name": "生息",
+        "description": "结束阶段，若你本回合未造成过伤害，你可以摸两张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 926701,
+      "programBundle": "card-jiang-wan-fei-yi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shoucheng",
+        "name": "守成",
+        "description": "每回合限一次，当一名角色在其回合外失去最后的手牌时，你可以令其摸两张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926702,
+      "pools": {
+        "current": 926702
+      },
+      "definition": {
+        "id": "card:jiang-wan-fei-yi",
+        "name": "蒋琬费祎",
+        "portraitKey": "card-jiang-wan-fei-yi",
+        "skillId": "card:shengxi",
+        "additionalSkillIds": [
+          "card:shoucheng"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:jiang-wan-fei-yi",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

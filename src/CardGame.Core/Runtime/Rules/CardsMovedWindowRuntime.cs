@@ -393,7 +393,8 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                 {
                     var trigger = _facts.GetProgramTrigger(candidate);
                     if (trigger.MovementOccurrence.IsOwnerAcquisition() ||
-                        trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or SkillProgramMovementOccurrence.PerOtherOwnerLoss)
+                        trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or
+                            SkillProgramMovementOccurrence.PerOtherOwnerLoss or SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
                         continue;
                     if (trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
                         continue;
@@ -453,6 +454,8 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
         candidates.AddRange(CollectInitialHandGainCandidates(batch));
         candidates.AddRange(CollectNativeGiveCandidates(batch));
+        if (batch.MovementTiming is not null)
+            CollectOffTurnLastHandLosses(batch, candidates);
         candidates.AddRange(CollectOwnerCardsObtainedCandidates(batch));
         if (batch.CardLossGroups is not null && batch.MovementTiming is { ActualTurnOwnerSeat: var actor } &&
             _facts.IsAlive(actor) && batch.TurnNumber == _facts.TurnNumber)
@@ -525,6 +528,49 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         var source = batch.OwnedAcquisitionSource(batch.Movements[first]);
         var sourceCount = batch.SourceCounts.FirstOrDefault(item => item.Location == source) ?? new(source, 0, 0);
         return CaptureCardsMovedTriggerFacts(owner, count, sourceCount, trigger.Window, batch.MovementTiming);
+    }
+
+    private void CollectOffTurnLastHandLosses(CardMovementBatchContext batch, List<ProgramTriggerCandidate> candidates)
+    {
+        foreach (var count in batch.SourceCounts)
+        {
+            if (OffTurnLastHandDeparture(batch, count) is not { } index) continue;
+            for (var owner = 0; owner < _facts.PlayerCount; owner++)
+            {
+                if (!_facts.IsAlive(owner)) continue;
+                foreach (var candidate in _facts.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
+                    if (_facts.GetProgramTrigger(candidate).MovementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
+                        candidates.Add(candidate with { OccurrenceIndex = index });
+            }
+        }
+    }
+
+    private int? OffTurnLastHandDeparture(CardMovementBatchContext batch, CardMovementSourceCount count)
+    {
+        if (count.Location is not { Zone: CardZoneKind.Hand, OwnerSeat: { } holder } ||
+            count.CountBefore <= 0 || count.CountAfter != 0 ||
+            batch.TurnNumber <= 0 || batch.TurnNumber != _facts.TurnNumber ||
+            batch.MovementTiming is not { ActualTurnOwnerSeat: var actor } || !_facts.IsValidPlayerSeat(actor) ||
+            holder == actor || !_facts.IsValidPlayerSeat(holder) || !_facts.IsAlive(holder))
+            return null;
+
+        // All simultaneous departures from this hand form one opportunity, including the observer's own hand.
+        for (var index = 0; index < batch.Movements.Count; index++)
+            if (batch.Movements[index].From == count.Location && batch.Movements[index].To != count.Location)
+                return index;
+        return null;
+    }
+
+    [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 926700, ProgramTriggerProofMatch.Decision)]
+    private bool? MatchOffTurnLastHandLoss(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
+        ProgramSkillWindowContext context, CardMovementBatchContext batch)
+    {
+        if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOffTurnLastHandLoss) return null;
+        return _frames.Find(batch.Id) is CardsMovedTriggerWindowFrame active && active.Batch == batch &&
+            active.Candidates.ElementAtOrDefault(active.CandidateIndex) == candidate &&
+            context.SourceSeat is { } holder && context.OccurrenceIndex == candidate.OccurrenceIndex &&
+            context.MovementIndex == candidate.OccurrenceIndex && batch.SourceCounts.Any(count =>
+                count.Location == CardLocation.Hand(holder) && OffTurnLastHandDeparture(batch, count) == candidate.OccurrenceIndex);
     }
 
     private IEnumerable<ProgramTriggerCandidate> CollectNativeGiveCandidates(CardMovementBatchContext batch)
@@ -796,6 +842,15 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         if (frame.Contexts is { } contexts)
             return contexts[frame.CandidateIndex];
         var trigger = _facts.GetProgramTrigger(candidate);
+        if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
+        {
+            var index = candidate.OccurrenceIndex;
+            var hand = frame.Batch.Movements[index].From;
+            var handCount = frame.Batch.SourceCounts.Single(item => item.Location == hand);
+            return new(trigger.Window, frame.Id, candidate.OwnerSeat, SourceSeat: hand.OwnerSeat, OccurrenceIndex: index,
+                Facts: CaptureCardsMovedTriggerFacts(candidate.OwnerSeat, handCount.CountBefore, handCount, trigger.Window, frame.Batch.MovementTiming),
+                MovementBatch: frame.Batch, MovementIndex: index);
+        }
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss)
         {
             var group = frame.Batch.CardLossGroups!.Single(g => g.FirstIndex == candidate.OccurrenceIndex);

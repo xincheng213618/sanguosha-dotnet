@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:jiang-qin",
+  "skills": [
+    {
+      "registrationOrder": 926500,
+      "programBundle": "card-jiang-qin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shangyi",
+        "name": "尚义",
+        "description": "出牌阶段限一次，你可以令一名其他角色观看你的手牌，再观看其手牌。你可以弃置其手牌中任意张花色各不相同的黑色牌。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 926501,
+      "programBundle": "card-jiang-qin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:niaoxiang",
+        "name": "鸟翔",
+        "description": "锁定技，你使用【杀】指定其他角色为目标后，若你在其攻击范围内，该角色须使用两张【闪】才能抵消此【杀】。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926502,
+      "pools": { "current": 926502 },
+      "definition": {
+        "id": "card:jiang-qin",
+        "name": "蒋钦",
+        "portraitKey": "card-jiang-qin",
+        "skillId": "card:shangyi",
+        "additionalSkillIds": ["card:niaoxiang"],
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:jiang-qin",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

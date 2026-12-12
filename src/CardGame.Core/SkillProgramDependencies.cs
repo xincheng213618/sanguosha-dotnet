@@ -71,6 +71,8 @@ internal sealed class SkillProgramDependencies
                 ? ProgramTrackedFact.NativeGive : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.ObservesOwnedDiscardEntries)
                 ? ProgramTrackedFact.ActualTurnDiscardEntries : ProgramTrackedFact.None) |
+            (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
+                ? ProgramTrackedFact.MovementTiming : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss)
                 ? ProgramTrackedFact.ActualTurnCardLoss | ProgramTrackedFact.MovementTiming : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.MovementOccurrence.IsOwnerAcquisition())

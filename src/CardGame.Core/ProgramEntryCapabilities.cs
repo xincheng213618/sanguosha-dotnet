@@ -97,9 +97,12 @@ internal static class ProgramEntryCapabilities
         SkillProgramTriggerWindow.SlashDodgeCancelledBenefit or
         SkillProgramTriggerWindow.DamageMitigatedEnding;
 
-    internal static ProgramContextCapability For(SkillProgramTriggerWindow? window)
+    internal static ProgramContextCapability For(SkillProgramTriggerWindow? window,
+        SkillProgramMovementOccurrence? movementOccurrence = null)
     {
         var supplied = ExistingCapabilities(window);
+        if (window == SkillProgramTriggerWindow.CardsMoved && movementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
+            supplied |= ProgramContextCapability.MovementSource;
         return supplied.HasFlag(ProgramContextCapability.PhaseSubstitution) || window is null or SkillProgramTriggerWindow.RoundStarting
             ? supplied | ProgramContextCapability.VirtualSlashUse : supplied;
     }

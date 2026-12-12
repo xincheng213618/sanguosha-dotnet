@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:shushen": {
+      "name": "淑慎",
+      "description": "你每回复1点体力后，可以选择一名其他角色，令其回复1点体力，或与其各摸一张牌。",
+      "optionLabels": {
+        "recover": "令该角色回复1点体力",
+        "draw": "与该角色各摸一张牌"
+      }
+    },
+    "card:shenzhi": {
+      "name": "神智",
+      "description": "准备阶段，若你的手牌数大于体力值，你可以弃置一张手牌，回复1点体力。"
+    }
+  }
+}

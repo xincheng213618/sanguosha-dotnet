@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:shangyi", "revision": 1,
+      "activations": [{
+        "id": "inspect", "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 1,
+        "targetKind": "otherLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [{ "op": "inspectHandsAndDiscardBlackSuits", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "card:niaoxiang", "revision": 1,
+      "triggers": [{
+        "id": "reciprocal-range", "window": "slashBeforeResponse", "ownerRelation": "actor",
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"], "optional": false,
+        "condition": { "kind": "expression", "expr": ["and", ["not", ["same", "owner", "eventTarget"]],
+          ["withinAttackRange", "eventTarget", "owner"]] },
+        "effects": [{
+          "op": "issueCurrentResponseRule", "target": "owner", "minimum": 2,
+          "actorRef": { "kind": "owner" }, "responderRef": { "kind": "eventTarget" },
+          "requiredKinds": ["dodge"]
+        }]
+      }]
+    }
+  ]
+}

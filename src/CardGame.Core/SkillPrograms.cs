@@ -376,6 +376,8 @@ public enum SkillProgramEffectOp
     AppendMistakenSlashTargets = 926001,
     SelectFourPublicPileGifts = 926100,
     ResolveFourSuitGift = 926101,
+    InspectHandsAndDiscardBlackSuits = 926500,
+    IssueContestFactionSlash = 926600,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -2087,7 +2089,7 @@ public enum SkillProgramTriggerWindow
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
 public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033, PerOtherOwnerLoss = 1034,
-    PerOwnerCardsReceived = 924501 }
+    PerOwnerCardsReceived = 924501, PerOffTurnLastHandLoss = 926700 }
 public enum SkillProgramCardCountExpression
 {
     NextPhaseActivationOrdinal = 760,
@@ -6717,7 +6719,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 SkillProgramTriggerWindow.DiscardPhaseEnded or
                 SkillProgramTriggerWindow.OtherActualUseTargeted) &&
             !(window == SkillProgramTriggerWindow.CardsGained && movementOccurrence == SkillProgramMovementOccurrence.PerSourceOwner) &&
-            movementOccurrence != SkillProgramMovementOccurrence.PerOtherOwnerLoss &&
+            movementOccurrence is not (SkillProgramMovementOccurrence.PerOtherOwnerLoss or SkillProgramMovementOccurrence.PerOffTurnLastHandLoss) &&
             !contractedCommittedSingleAction && !isNativeGiveMovement)
             Fail(path + ".effects", "eventSource requires a source-bearing damage, death, judgment, movement or actual-use trigger");
         if (window == SkillProgramTriggerWindow.JudgmentReplacing &&
@@ -6804,6 +6806,14 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".movementOccurrence", "perThirdPartyHandGain requires a cardsGained boundary");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerSourceHandGain && window != SkillProgramTriggerWindow.CardsMoved)
             Fail(path + ".movementOccurrence", "perOwnerSourceHandGain requires a cardsMoved boundary");
+        if (movementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss &&
+            (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
+             !sourceZones.SequenceEqual([CardZoneKind.Hand]) || condition.Kind != SkillProgramTriggerConditionKind.Always ||
+             movementDiscardOnly || ignoreOwnSkillMovements || movementReasons.Count != 0 ||
+             excludedMovementReasons.Count != 0 || suits.Count != 0 || cardKinds.Count != 0 || cardCategories.Count != 0 ||
+             node.TryGetProperty("ownerZoneLoss", out _) || node.TryGetProperty("destinationZones", out _) ||
+             node.TryGetProperty("gainPhaseQualification", out _)))
+            Fail(path + ".movementOccurrence", "perOffTurnLastHandLoss requires an unfiltered hand departure outside the holder's actual turn");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss &&
             (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
              !sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) ||
@@ -6952,7 +6962,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path, "unique-HP peer is an optional real actual-Slash-target owner operation, with no declaration-only filters");
         PrepDiscardEndingComposition.Validate(path, effects, window, subject, turnOwnerScope, optional);
         SlashTargetBenefitComposition.Validate(path, effects, window, subject, optional);
-        ProgramCompositionValidator.Validate(path, effects, initialSelectedTarget: deferredOnly, window: window, drawPhaseMode: drawPhaseMode, cardActionRelation: ownerRelation, cardKinds: cardKinds, turnOwnerScope: turnOwnerScope);
+        ProgramCompositionValidator.Validate(path, effects, initialSelectedTarget: deferredOnly, window: window, drawPhaseMode: drawPhaseMode, cardActionRelation: ownerRelation,
+            cardKinds: cardKinds, turnOwnerScope: turnOwnerScope, movementOccurrence: movementOccurrence);
         if (node.TryGetProperty("onlyDesignatedCardTargets", out _) && ownerRelation != SkillProgramCardActionOwnerRelation.Target) Fail(path + ".onlyDesignatedCardTargets", "requires a target-owner card trigger");
         if (effects.Any(e => e.Op == SkillProgramEffectOp.ResolveDiscardBudgetParticipants) &&
             (window != SkillProgramTriggerWindow.DiscardPhaseEnded || subject != SkillProgramTriggerSubject.Owner || !allowOwnDiscardPhaseEnded || turnOwnerScope != SkillProgramTurnOwnerScope.Own))

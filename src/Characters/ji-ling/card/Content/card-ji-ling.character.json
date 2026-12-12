@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ji-ling",
+  "skills": [
+    {
+      "registrationOrder": 926600,
+      "programBundle": "card-ji-ling",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shuangren",
+        "name": "双刃",
+        "description": "出牌阶段开始时，你可以与一名其他角色拼点。若你赢，视为对其使用一张不计入次数的【杀】，并可将与其势力相同的另一名角色一并选为目标。若你没赢，本阶段你不能使用【杀】。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926601,
+      "pools": {
+        "current": 926601
+      },
+      "definition": {
+        "id": "card:ji-ling",
+        "name": "纪灵",
+        "portraitKey": "card-ji-ling",
+        "skillId": "card:shuangren",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:ji-ling",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "skills": [{
+    "id": "card:shuangren", "revision": 1,
+    "triggers": [{
+      "id": "contest", "window": "playPhaseStarting",
+      "subject": "owner", "turnOwnerScope": "own", "optional": true,
+      "effects": [
+        { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingWithHand" },
+        { "op": "startPindian", "target": "owner", "opponentRef": { "kind": "selectedTarget" },
+          "resultBind": "result", "visibility": "public" },
+        { "op": "grantTurnCardActionProhibition", "target": "owner",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "actionTypes": ["use"], "currentPlayPhase": true,
+          "condition": { "kind": "pindianNotWon", "sourceBind": "result" } },
+        { "op": "issueContestFactionSlash", "target": "owner",
+          "condition": { "kind": "pindianWon", "sourceBind": "result" } }
+      ]
+    }]
+  }]
+}

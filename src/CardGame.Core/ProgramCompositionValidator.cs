@@ -24,7 +24,7 @@ internal static class ProgramCompositionValidator
         SkillProgramTargetKind? activationTargetKind = null,
         IReadOnlyList<CardZoneKind>? activationSourceZones = null, int? activationMinimumCards = null,
         IReadOnlyList<SkillProgramCardCategory>? activationCardCategories = null, bool pindianHandReturn = false,
-        bool selectedCardCountMatchesTargets = false)
+        bool selectedCardCountMatchesTargets = false, SkillProgramMovementOccurrence? movementOccurrence = null)
     {
         ShanheS5JixianComposition.Validate(path, effects, window);
         ProgramTargetPaymentPlans.Validate(path, effects, window);
@@ -96,7 +96,7 @@ internal static class ProgramCompositionValidator
         var typedCardAtoms = effects.Any(effect => effect.Op == SkillProgramEffectOp.FilterBoundCards &&
             (effect.CardCategories.Count > 0 || effect.EquipmentSlots.Count > 0 || effect.CardKinds.Count > 0));
         var coverageResults = new HashSet<string>(StringComparer.Ordinal);
-        var capabilities = ProgramEntryCapabilities.For(window);
+        var capabilities = ProgramEntryCapabilities.For(window, movementOccurrence);
         var finalTargetGrant = window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
             ChangeParticipantMarkerDescriptor.IsFinalTargetGrant(effects, cardActionRelation, cardKinds);
         for (var index = 0; index < effects.Count; index++)

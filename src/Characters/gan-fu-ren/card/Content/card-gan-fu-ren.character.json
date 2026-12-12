@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:gan-fu-ren",
+  "skills": [
+    {
+      "registrationOrder": 926400,
+      "programBundle": "card-gan-fu-ren",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shushen",
+        "name": "淑慎",
+        "description": "你每回复1点体力后，可以选择一名其他角色，令其回复1点体力，或与其各摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 926401,
+      "programBundle": "card-gan-fu-ren",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shenzhi",
+        "name": "神智",
+        "description": "准备阶段，若你的手牌数大于体力值，你可以弃置一张手牌，回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926402,
+      "pools": { "current": 926402 },
+      "definition": {
+        "id": "card:gan-fu-ren",
+        "name": "甘夫人",
+        "portraitKey": "card-gan-fu-ren",
+        "skillId": "card:shushen",
+        "additionalSkillIds": ["card:shenzhi"],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:gan-fu-ren",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}
