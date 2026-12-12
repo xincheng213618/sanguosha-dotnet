@@ -193,6 +193,7 @@ At `drawPhaseStarting`, `obtainOwnPublicPile` requires a nonempty pile with the 
 
 - A hand-color reveal with a number result freezes the displayed entities and their effective colors before the reveal children. The selected color supplies an atomic logical discard of the original entities still in hand. The discard outcome sets the maximum number of selected participants. Count gains only when the typed request settlement records delivery to the skill owner's hand. A replaced gain still consumes that participant's selection.
 
+- `IProgramDiscardEntryClaim` identifies operations that accept an explicit discard occurrence. A per-batch claim requires an owner trigger restricted to true discards. The operation must recheck the original discard entry of each material, including after any intermediate allocation choice.
 - `claimMovedCards` with `discardPileReceived`, `movementDiscardOnly` and `perBatch` claims the matching entries of the original discard batch in one physical movement. Selection retains the original batch window, and execution rechecks each original entry at the discard pile after earlier effects such as HP payment.
 
 - Synchronous true-discard capture can read the original typed movement source and fall back to the physical reason classifier. After the native producer returns, a claim window can also use a completed logical discard receipt with the same card, destination and movement sequence.

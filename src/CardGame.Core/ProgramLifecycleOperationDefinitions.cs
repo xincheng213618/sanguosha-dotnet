@@ -8,13 +8,16 @@ internal sealed class DamageProgramOperationDescriptor : ProgramOperationDescrip
         static (effect, context) => context.Damage(effect));
     public override ProgramSkillInstruction Compile(SkillProgramEffect effect) =>
         new DamageProgramInstruction(effect.Amount, effect.ActorReference,
-            effect.TargetReference, effect.DamageNature);
+            effect.TargetReference, effect.DamageNature, effect.SourceLess);
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "amount", "condition", "sourceRef", "targetRef", "skipIfNoTarget", "nature");
+        r.AllowOnly("op", "target", "amount", "condition", "sourceRef", "sourceLess", "targetRef", "skipIfNoTarget", "nature");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target is not (SkillProgramEffectTarget.SelectedTarget or SkillProgramEffectTarget.Owner))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.target: damage requires selectedTarget or owner.");
+        if (r.Has("sourceLess") && r.Has("sourceRef"))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: sourceLess and sourceRef are mutually exclusive.");
+        var sourceLess = r.Has("sourceLess") && r.RequiredBool("sourceLess");
         var sourceRef = r.Has("sourceRef") ? r.RequiredParticipantReference("sourceRef") : null;
         var targetRef = r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null;
         if (targetRef is not null && (target != SkillProgramEffectTarget.Owner ||
@@ -30,7 +33,7 @@ internal sealed class DamageProgramOperationDescriptor : ProgramOperationDescrip
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.skipIfNoTarget: requires selectedTarget.");
         return new(Op, target, DrawProgramOperationDescriptor.Amount(r, 20), r.Condition(),
             actorReference: sourceRef, targetReference: targetRef, skipIfNoTarget: skip,
-            damageNature: nature);
+            damageNature: nature) { SourceLess = sourceLess };
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         (effect.Target == SkillProgramEffectTarget.SelectedTarget

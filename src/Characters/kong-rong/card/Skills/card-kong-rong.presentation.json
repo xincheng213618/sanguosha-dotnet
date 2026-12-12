@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:mingshi": {
+      "name": "名士",
+      "description": "锁定技，当你受到伤害时，若伤害来源的手牌数大于你，除非其弃置一张手牌，否则此伤害-1。"
+    },
+    "card:lirang": {
+      "name": "礼让",
+      "description": "当你的牌因弃置而置入弃牌堆时，你可以将其中的任意张牌交给其他角色。"
+    }
+  }
+}

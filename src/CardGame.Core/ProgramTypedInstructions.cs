@@ -37,7 +37,8 @@ internal sealed record DamageProgramInstruction(
     int Amount,
     ProgramParticipantReference? SourceReference,
     ProgramParticipantReference? TargetReference,
-    DamageNature? Nature) : ProgramSkillInstruction;
+    DamageNature? Nature,
+    bool SourceLess = false) : ProgramSkillInstruction;
 
 internal sealed record ChangeMaximumHpProgramInstruction(int Delta) : ProgramSkillInstruction;
 

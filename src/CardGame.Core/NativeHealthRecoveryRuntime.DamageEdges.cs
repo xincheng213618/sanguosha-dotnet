@@ -81,7 +81,7 @@ internal sealed partial class NativeHealthRecoveryRuntime
     {
         var effect = protocols.TypedRecoveryPausedEffect(frame);
         if (effect?.CompiledInstruction is DamageProgramInstruction instruction)
-            return instruction.Amount == amount && instruction.SourceReference == sourceReference &&
+            return !instruction.SourceLess && instruction.Amount == amount && instruction.SourceReference == sourceReference &&
                 (instruction.Nature ?? DamageNature.Normal) == (nature ?? DamageNature.Normal) &&
                 (instruction.TargetReference is { } reference ? facts.ResolveProgramParticipant(frame, reference) :
                     ProgramPaidCardRuntime.ResolveProgramEffectTarget(frame, effect.Target)) == target;

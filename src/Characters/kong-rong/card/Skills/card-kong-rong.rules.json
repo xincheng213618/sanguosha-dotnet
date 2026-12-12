@@ -1,0 +1,21 @@
+{
+  "skills": [
+    {
+      "id": "card:mingshi", "revision": 1,
+      "triggers": [{
+        "id": "source-choice", "window": "beforeDamageApplied", "subject": "damageTarget", "optional": false,
+        "condition": { "kind": "otherDamageSourceAlive" },
+        "effects": [{ "op": "offerSourceHandDiscardOrReduceDamage", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "card:lirang", "revision": 1,
+      "triggers": [{
+        "id": "share", "window": "discardPileReceived", "subject": "owner", "optional": true,
+        "movementDiscardOnly": true, "discardOwnerScope": "own", "movementOccurrence": "perBatch",
+        "sourceZones": ["hand", "equipment"],
+        "effects": [{ "op": "assignOwnDiscardEntries", "target": "owner" }]
+      }]
+    }
+  ]
+}

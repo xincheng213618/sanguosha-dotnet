@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:dong-cheng",
+  "skills": [
+    {
+      "registrationOrder": 928700,
+      "programBundle": "card-dong-cheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:xuezhao",
+        "name": "血诏",
+        "description": "出牌阶段限一次，你可以弃置一张手牌，选择至多X名其他角色（X为你的体力上限）。这些角色按你选择的顺序依次决定是否交给你一张牌。交牌者摸一张牌，且你本阶段使用【杀】的次数上限加1。未交牌者本阶段不能响应你使用的牌。若无人交牌，你将手牌摸至体力上限。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928701,
+      "pools": {
+        "current": 928701
+      },
+      "definition": {
+        "id": "card:dong-cheng",
+        "name": "董承",
+        "portraitKey": "card-dong-cheng",
+        "skillId": "card:xuezhao",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:dong-cheng",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

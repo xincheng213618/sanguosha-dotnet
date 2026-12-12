@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:kong-rong",
+  "skills": [
+    {
+      "registrationOrder": 928400,
+      "programBundle": "card-kong-rong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:mingshi",
+        "name": "名士",
+        "description": "锁定技，当你受到伤害时，若伤害来源的手牌数大于你，除非其弃置一张手牌，否则此伤害-1。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 928401,
+      "programBundle": "card-kong-rong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:lirang",
+        "name": "礼让",
+        "description": "当你的牌因弃置而置入弃牌堆时，你可以将其中的任意张牌交给其他角色。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928402,
+      "pools": {
+        "current": 928402
+      },
+      "definition": {
+        "id": "card:kong-rong",
+        "name": "孔融",
+        "portraitKey": "card-kong-rong",
+        "skillId": "card:mingshi",
+        "additionalSkillIds": [
+          "card:lirang"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:kong-rong",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

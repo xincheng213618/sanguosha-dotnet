@@ -127,6 +127,8 @@ internal sealed partial class ProgramSkillHost(INativeGivenCardOperations _nativ
     }
 
     public SkillProgramStepOutcome Damage(ProgramSkillFrame frame, int targetSeat, int amount, ProgramParticipantReference? sourceReference = null, DamageNature? nature = null) => getCoreGameEngineSkillProgramsRuntime().BeginProgramSkillDamage(frame, targetSeat, amount, sourceReference, nature);
+    public SkillProgramStepOutcome DamageWithoutSource(ProgramSkillFrame frame, int targetSeat, int amount, DamageNature? nature) =>
+        getCoreGameEngineSkillProgramsRuntime().BeginProgramSkillDamage(frame, targetSeat, amount, nature: nature, sourceLess: true);
     public void ReplaceJudgment(ProgramSkillFrame frame, SkillProgramEffect effect) => getCoreGameEngineJudgmentReplacementProgramsRuntime().ReplaceProgramJudgment(frame, effect);
     public SkillProgramStepOutcome ClaimJudgmentCard(ProgramSkillFrame frame) => getCoreGameEngineProgramJudgmentClaimsRuntime().Value.ClaimProgramJudgmentCard(frame);
     public SkillProgramStepOutcome ReorderTopCards(ProgramSkillFrame frame, int maximumCards, SkillProgramNumberExpression? numberExpression) => getCoreGameEngineProgramTopReorderRuntime().BeginProgramTopReorder(frame, maximumCards, numberExpression);

@@ -731,6 +731,14 @@ internal static class GeneralGalleryPerformanceChecks
             CheckEdition("card:zhao-ang", "赵昂", "sp", "wei", 4, null, "card:zhongjie", "card:sushou");
             model.GeneralGallerySearchText = "卞玥";
             CheckEdition("card:bian-yue", "卞玥", "sp", "wei", 3, null, "card:bizu", "card:wuxie");
+            model.GeneralGallerySearchText = "孔融";
+            CheckEdition("card:kong-rong", "孔融", "sp", "qun", 3, null, "card:mingshi", "card:lirang");
+            model.GeneralGallerySearchText = "田丰";
+            CheckEdition("card:tian-feng", "田丰", "sp", "qun", 3, null, "card:sijian", "card:suishi");
+            model.GeneralGallerySearchText = "蔡瑁张允";
+            CheckEdition("card:cai-mao-zhang-yun", "蔡瑁张允", "sp", "wei", 4, null, "card:lianzhou", "card:jinglan");
+            model.GeneralGallerySearchText = "董承";
+            CheckEdition("card:dong-cheng", "董承", "sp", "qun", 4, null, "card:xuezhao");
             model.GeneralGallerySearchText = "SP太史慈";
             CheckEdition("card:sp-taishi-ci", "SP太史慈", "sp", "qun", 4, "taishi-ci", "card:sp-jixu");
 

@@ -1,0 +1,40 @@
+{
+  "skills": [
+    {
+      "id": "card:sijian", "revision": 1,
+      "triggers": [{
+        "id": "last-hand", "window": "cardsMoved", "subject": "owner", "sourceZones": ["hand"],
+        "movementOccurrence": "perBatch", "optional": true,
+        "condition": { "kind": "all", "children": [
+          { "kind": "compare", "left": { "kind": "sourceZoneCountBefore" }, "operator": "greaterThan", "right": { "kind": "integerConstant", "value": 0 } },
+          { "kind": "compare", "left": { "kind": "sourceZoneCountAfter" }, "operator": "equal", "right": { "kind": "integerConstant", "value": 0 } }
+        ] },
+        "effects": [
+          { "op": "selectTarget", "target": "owner", "targetKind": "otherLivingWithDiscardableHandOrEquipment" },
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "selectedTarget" },
+            "zones": ["hand", "equipment"], "count": 1,
+            "destination": "discardPile", "awaitMovementTriggers": true }
+        ]
+      }]
+    },
+    {
+      "id": "card:suishi", "revision": 1,
+      "triggers": [
+        {
+          "id": "allied-source", "window": "dyingEntering", "subject": "any", "optional": false,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        },
+        {
+          "id": "allied-victim", "window": "characterDied", "subject": "owner", "optional": false,
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": null,
+              "zones": ["hand"], "resultBind": "loss" },
+            { "op": "moveBoundCards", "target": "owner", "sourceBind": "loss",
+              "destination": "discardPile", "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -30,6 +30,29 @@ internal static class SkillProgramExecutorChecks
                 ]),
             "Resuming after the child must continue at the next effect without paying LoseHp twice.");
         NativeUseResultsFollowInstructionOccurrences();
+        DamageSourceSelection();
+    }
+
+    private static void DamageSourceSelection()
+    {
+        var ordinary = Program("""{"op":"damage","target":"owner","amount":1,"nature":"fire"}""");
+        var same = Program("""{"op":"damage","target":"owner","amount":1,"nature":"fire","sourceLess":false}""");
+        var anonymous = Program("""{"op":"damage","target":"owner","amount":1,"nature":"fire","sourceLess":true}""");
+        Require(!ordinary.Activations.Single().Effects.Single().SourceLess && !same.Activations.Single().Effects.Single().SourceLess &&
+            ordinary.GameplayHash != anonymous.GameplayHash, "Only an explicit true flag removes the source from damage.");
+        Throws<InvalidOperationException>(() => Program(
+            """{"op":"damage","target":"owner","amount":1,"sourceRef":{"kind":"owner"},"sourceLess":true}"""),
+            "mutually exclusive");
+
+        var runtime = Runtime(anonymous);
+        var id = runtime.Frame!.Id;
+        var executor = new SkillProgramExecutor();
+        executor.Run(id, runtime, runtime);
+        Require(runtime.Frame is { InstructionIndex: 1 } && runtime.Calls.SequenceEqual(["sourceless:0:1:Fire"]),
+            "Sourceless damage passes the recipient and nature to a real suspended damage instruction.");
+        executor.Run(id, runtime, runtime);
+        Require(runtime.Completed is { Completed: true } && runtime.Calls.Count == 1,
+            "Returning from the damage child must not start a second attempt.");
     }
 
     private static void NativeUseResultsFollowInstructionOccurrences()
@@ -536,6 +559,13 @@ internal static class SkillProgramExecutorChecks
             ProgramParticipantReference? sourceReference = null, DamageNature? nature = null)
         {
             Calls.Add($"damage:{frame.OwnerSeat}:{targetSeat}:{amount}");
+            return SkillProgramStepOutcome.AwaitChild;
+        }
+
+        public SkillProgramStepOutcome DamageWithoutSource(ProgramSkillFrame frame, int targetSeat, int amount,
+            DamageNature? nature)
+        {
+            Calls.Add($"sourceless:{targetSeat}:{amount}:{nature}");
             return SkillProgramStepOutcome.AwaitChild;
         }
 

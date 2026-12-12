@@ -96,6 +96,8 @@ public interface ISkillProgramEffectHost
     SkillProgramStepOutcome Damage(ProgramSkillFrame frame, int targetSeat, int amount,
         ProgramParticipantReference? sourceReference = null,
         DamageNature? nature = null);
+    SkillProgramStepOutcome DamageWithoutSource(ProgramSkillFrame frame, int targetSeat, int amount,
+        DamageNature? nature) => throw new NotSupportedException("The host must support damage without a source.");
     void ReplaceJudgment(ProgramSkillFrame frame, SkillProgramEffect effect);
     SkillProgramStepOutcome ClaimJudgmentCard(ProgramSkillFrame frame);
     SkillProgramStepOutcome ReorderTopCards(ProgramSkillFrame frame, int maximumCards,
@@ -751,9 +753,10 @@ public sealed class DamageSkillProgramEffectHandler : ISkillProgramEffectHandler
     {
         if (effect.CompiledInstruction is not DamageProgramInstruction instruction)
             throw new InvalidOperationException("Damage has no compiled operation instruction.");
-        return host.Damage(frame,
-            instruction.TargetReference is { } reference ? host.ResolveParticipant(frame, reference) : targetSeat,
-            instruction.Amount, instruction.SourceReference, instruction.Nature);
+        var recipient = instruction.TargetReference is { } reference ? host.ResolveParticipant(frame, reference) : targetSeat;
+        return instruction.SourceLess
+            ? host.DamageWithoutSource(frame, recipient, instruction.Amount, instruction.Nature)
+            : host.Damage(frame, recipient, instruction.Amount, instruction.SourceReference, instruction.Nature);
     }
 }
 

@@ -406,6 +406,9 @@ public enum SkillProgramEffectOp
     CollectEqualHands = 928300,
     ExchangeHandsWithOwner = 928301,
     BottomHandDamageCards = 928302,
+    OfferSourceHandDiscardOrReduceDamage = 928400,
+    AssignOwnDiscardEntries = 928401,
+    RequestOrderedGifts = 928700,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -3409,6 +3412,8 @@ public sealed partial class SkillProgramEffect
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DeclineEndsBinding { get; internal init; }
     public DamageNature? DamageNature { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SourceLess { get; internal init; }
     public SkillProgramOldJudgmentCardDestination? OldCardDestination { get; }
     public IReadOnlyList<Suit> ReplacementSuits { get; }
     public int MinimumReplacementRank { get; }
@@ -6820,7 +6825,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 : effects.Any(e => e.Op is SkillProgramEffectOp.DrawFromOtherActualBasicDiscard or SkillProgramEffectOp.DiscardAfterActualOutsideDiscard or SkillProgramEffectOp.GiveOffTurnUsedCards)
                     ? SkillProgramMovementOccurrence.PerBatch : SkillProgramMovementOccurrence.PerCard;
         if (window == SkillProgramTriggerWindow.DiscardPileReceived && node.TryGetProperty("movementOccurrence", out _) &&
-            effects.Any(e => e.Op == SkillProgramEffectOp.ClaimMovedCards))
+            effects.Any(e => ProgramOperationCatalog.Default.Resolve(e.Op) is IProgramDiscardEntryClaim))
         {
             movementOccurrence = EnumValue<SkillProgramMovementOccurrence>(node, "movementOccurrence", path);
             if (movementOccurrence is not (SkillProgramMovementOccurrence.PerCard or SkillProgramMovementOccurrence.PerBatch) ||

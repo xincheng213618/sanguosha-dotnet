@@ -1,0 +1,42 @@
+{
+  "skills": [
+    {
+      "id": "card:lianzhou", "revision": 1,
+      "triggers": [{
+        "id": "chain", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": false,
+        "effects": [
+          { "op": "setChainedState", "target": "owner", "chained": true },
+          { "op": "selectTargets", "target": "owner", "targetKind": "otherLiving",
+            "minimumTargets": 0, "maximumTargets": 8, "targetAiOrder": "hostileThenHandCount",
+            "targetSetExpr": ["filter", "livingOthers", ["and", ["not", ["chained", "it"]], ["==", ["hp", "it"], ["hp", "owner"]]]] },
+          { "op": "setChainedState", "target": "selectedTargets", "chained": true }
+        ]
+      }]
+    },
+    {
+      "id": "card:jinglan", "revision": 1,
+      "triggers": [{
+        "id": "balance", "window": "afterDamageApplied", "subject": "damageSource",
+        "damageOccurrence": "perDamage", "optional": false,
+        "effects": [
+          { "op": "captureNumber", "target": "owner", "resultBind": "gap",
+            "valueExpr": ["-", ["handCount", "owner"], ["hp", "owner"]] },
+          { "op": "selectOwnedCards", "target": "owner", "zones": ["hand"], "amount": 4, "resultBind": "excess",
+            "condition": { "kind": "expression", "expr": [">", ["number", "gap"], 0] } },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "excess", "destination": "discardPile",
+            "awaitMovementTriggers": true, "condition": { "kind": "expression", "expr": [">", ["number", "gap"], 0] } },
+          { "op": "selectOwnedCards", "target": "owner", "zones": ["hand", "equipment"], "amount": 1,
+            "resultBind": "equal", "condition": { "kind": "expression", "expr": ["==", ["number", "gap"], 0] } },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "equal", "destination": "discardPile",
+            "awaitMovementTriggers": true, "condition": { "kind": "expression", "expr": ["==", ["number", "gap"], 0] } },
+          { "op": "recover", "target": "owner", "amount": 1,
+            "condition": { "kind": "expression", "expr": ["==", ["number", "gap"], 0] } },
+          { "op": "damage", "target": "owner", "amount": 1, "nature": "fire", "sourceLess": true,
+            "condition": { "kind": "expression", "expr": ["<", ["number", "gap"], 0] } },
+          { "op": "draw", "target": "owner", "amount": 5, "awaitMovementTriggers": true,
+            "condition": { "kind": "expression", "expr": ["<", ["number", "gap"], 0] } }
+        ]
+      }]
+    }
+  ]
+}

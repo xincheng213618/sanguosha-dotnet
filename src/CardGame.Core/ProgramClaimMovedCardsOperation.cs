@@ -1,7 +1,11 @@
 namespace CardGame.Core;
 
+// These operations claim current entries from the original discard window.
+// The loader enforces the common true-discard and owner requirements for a batch.
+internal interface IProgramDiscardEntryClaim { }
+
 /// <summary>Claims the discarded entity or matching true-discard batch from the original movement window.</summary>
-internal sealed class ClaimMovedCardsProgramOperationDescriptor : ProgramOperationDescriptorBase
+internal sealed class ClaimMovedCardsProgramOperationDescriptor : ProgramOperationDescriptorBase, IProgramDiscardEntryClaim
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ClaimMovedCards;
     public override ISkillProgramEffectHandler Handler { get; } = new ClaimMovedCardsSkillProgramEffectHandler();

@@ -1,0 +1,18 @@
+{
+  "skills": [{
+    "id": "card:xuezhao", "revision": 1,
+    "activations": [{
+      "id": "edict", "usesPerTurn": null, "usesPerPhase": 1,
+      "minCards": 1, "maxCards": 1, "sourceZones": ["hand"],
+      "minTargets": 0, "maxTargets": 0, "targetKind": "otherLiving",
+      "effects": [
+        { "op": "discardSelected", "target": "owner", "amount": 1 },
+        { "op": "requestOrderedGifts", "target": "owner" },
+        { "op": "draw", "target": "owner", "awaitMovementTriggers": true,
+          "condition": { "kind": "expression", "expr": ["==", ["number", "gifts"], 0] },
+          "amountExpr": ["max", 0, ["-", ["maxHp", "owner"], ["handCount", "owner"]]],
+          "onUnknownAmount": "cancelBinding" }
+      ]
+    }]
+  }]
+}

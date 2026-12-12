@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:tian-feng",
+  "skills": [
+    {
+      "registrationOrder": 928500,
+      "programBundle": "card-tian-feng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:sijian",
+        "name": "死谏",
+        "description": "当你失去最后的手牌时，你可以弃置一名其他角色的一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 928501,
+      "programBundle": "card-tian-feng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:suishi",
+        "name": "随势",
+        "description": "锁定技，当其他角色因伤害进入濒死状态时，若伤害来源与你势力相同，你摸一张牌。当其他角色死亡时，若其与你势力相同，你弃置至少一张手牌。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928502,
+      "pools": {
+        "current": 928502
+      },
+      "definition": {
+        "id": "card:tian-feng",
+        "name": "田丰",
+        "portraitKey": "card-tian-feng",
+        "skillId": "card:sijian",
+        "additionalSkillIds": [
+          "card:suishi"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:tian-feng",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

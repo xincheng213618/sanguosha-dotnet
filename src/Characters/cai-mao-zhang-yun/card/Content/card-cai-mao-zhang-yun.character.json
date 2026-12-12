@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cai-mao-zhang-yun",
+  "skills": [
+    {
+      "registrationOrder": 928600,
+      "programBundle": "card-cai-mao-zhang-yun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:lianzhou",
+        "name": "连舟",
+        "description": "锁定技，准备阶段，横置你的武将牌，然后横置任意名体力值与你相同的角色的武将牌。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 928601,
+      "programBundle": "card-cai-mao-zhang-yun",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jinglan",
+        "name": "惊澜",
+        "description": "锁定技，你造成伤害后，若你的手牌数大于体力值，弃置四张手牌；若等于体力值，弃置一张牌并回复1点体力；若小于体力值，受到1点无来源的火焰伤害，然后摸五张牌。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928602,
+      "pools": {
+        "current": 928602
+      },
+      "definition": {
+        "id": "card:cai-mao-zhang-yun",
+        "name": "蔡瑁张允",
+        "portraitKey": "card-cai-mao-zhang-yun",
+        "skillId": "card:lianzhou",
+        "additionalSkillIds": [
+          "card:jinglan"
+        ],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:cai-mao-zhang-yun",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

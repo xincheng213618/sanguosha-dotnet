@@ -143,6 +143,8 @@ issuance. Those rules and their receipts stay with their producers.
 
 ### Damage adjustments
 
+- The `damage` instruction accepts `sourceLess` or `sourceRef`, never both. The omitted flag defaults to false and is omitted from the gameplay fingerprint. With `sourceLess: true`, the native damage attempt still owns its nature, prevention, propagation and dying returns. The execution seat is not credited with dealing damage or a kill. A later effect waits for the entire attempt.
+
 - `grantNextDamageTakenBonus` issues a positive, stackable bonus to the movement source on the actual turn. Each target's attack attempt reserves only its matching grants. A nested hit cannot reuse those grants. Consume the reservation on positive applied damage to that recipient, preserving grants added in the meantime. Prevention leaves grants available, and the next actual turn clears all outstanding grants. Source loss does not revoke issued bonuses.
 
 - Native damage freezes `TargetWasFaceDownAtApplication` on the same `DamageFrame` as the applied HP. A post-damage trigger can check both this value and the current orientation after dying and recovery have returned. A flip paid for a rescue cannot retroactively change the original damage condition.

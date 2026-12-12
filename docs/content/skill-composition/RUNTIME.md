@@ -47,6 +47,10 @@
 
 执行、命令投影和待决状态见[运行时契约](contracts/RUNTIME_BOUNDARIES.md)，存档兼容与恢复见[存档说明](../../SAVE_AND_RESUME.md)。
 
+### 无来源伤害
+
+`damage` 可设置 `"sourceLess": true`，与 `sourceRef` 互斥。例如 `{"op":"damage","target":"owner","amount":1,"nature":"fire","sourceLess":true}` 表示拥有者受到 1 点无来源的火焰伤害。省略此字段时沿用原有伤害来源。结算与连环传导见[伤害调整](contracts/USE_RESOLUTION.md#damage-adjustments)。
+
 ## 来源与验证
 
 技能标签、状态和触发形态、主动入口分别显式声明，见 [技能元数据](SKILL_METADATA_V1.md)。规则版本、产品线和裁定依据见 [内容与来源入口](../CONTENT_MANIFEST.md#来源与素材) 及对应人物来源档案。
