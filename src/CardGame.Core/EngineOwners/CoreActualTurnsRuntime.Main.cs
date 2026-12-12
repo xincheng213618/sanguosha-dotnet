@@ -70,6 +70,7 @@ internal sealed partial class CoreActualTurnsRuntime
             TargetPredictions = [],
             DamageRecipientSeats = null,
             DamageAmountsBySeat = null,
+            RetainedCardSets = null,
             HasElementalDamage = false,
             OwnerFirstDamageFrameId = null,
             OwnerSlashDamageRecipientSeats = null

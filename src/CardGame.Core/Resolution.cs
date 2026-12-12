@@ -18,6 +18,7 @@ public static class JudgmentReasons
 
 public enum ResolutionFrameKind
 {
+    ZelieFollowUp = 924820,
     JieFumanReward = 922105,
     CardShiHuirui = 84210,
     ShanheMarketPurchase = 62030,

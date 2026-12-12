@@ -9,5 +9,5 @@ internal interface ICoreProgramOrdinaryTrickUsesCoreProgramTargetRulesOperations
 
 internal interface ICoreProgramOrdinaryTrickUsesCoreNativeRuleQueriesOperations : IProgramRuntimeOperations
 {
-    int GetCombatDistance(int sourceSeat, int targetSeat);
+    int GetCombatDistance(int sourceSeat, int targetSeat, int? excludedEquipmentId);
 }

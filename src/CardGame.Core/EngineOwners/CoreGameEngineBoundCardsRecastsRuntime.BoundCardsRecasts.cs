@@ -144,7 +144,7 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
         return true;
     }
 
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.RecastBoundCards, SkillProgramEffectOp.ResolveZhudian)]
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.RecastBoundCards)]
     internal void ReturnBoundCardsRecastDraw(ProgramSkillFrame frame, NativeDrawOutcome outcome)
     {
         if (frame.BoundCardsRecast is not { Stage: ProgramBoundCardsRecastStage.Drawing } receipt ||

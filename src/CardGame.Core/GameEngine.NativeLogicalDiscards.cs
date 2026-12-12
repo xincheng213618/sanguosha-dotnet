@@ -8,6 +8,8 @@ public sealed record NativeLogicalDiscardInvocationRecordedEvent(long Invocation
     int ActualCount, int HandCount, int SequenceBefore, int SequenceAfter,
     long? ParentFrameId, CardMoveReason Reason) : IGameEvent
 {
+    // Transient rule fact, reconstructed from the original primary material completions on replay.
+    internal long LastBatchId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActualDiscardRecoveryPhaseKey? Phase { get; init; }
 }

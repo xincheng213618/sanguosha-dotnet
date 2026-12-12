@@ -19,7 +19,9 @@ internal sealed partial class CoreNativeRuleQueriesRuntime
         return Math.Min(directDistance, _coreMatchDefinitionPlayerCountAccess._playerCount - directDistance);
     }
 
-    internal int GetCombatDistance(int sourceSeat, int targetSeat)
+    internal int GetCombatDistance(int sourceSeat, int targetSeat) => GetCombatDistance(sourceSeat, targetSeat, null);
+
+    internal int GetCombatDistance(int sourceSeat, int targetSeat, int? excludedEquipmentId)
     {
         _coreTableSeatQueriesOperations.ValidatePlayerSeat(sourceSeat, "sourceSeat");
         _coreTableSeatQueriesOperations.ValidatePlayerSeat(targetSeat, "targetSeat");
@@ -28,7 +30,7 @@ internal sealed partial class CoreNativeRuleQueriesRuntime
             return 0;
         }
 
-        return CoreGameEngineRuleQueriesRuntime.ConvertRuleValue(_coreActionQueriesOperations.EvaluateDistance(_coreMatchParticipantsPlayersAccess._players[sourceSeat], _coreMatchParticipantsPlayersAccess._players[targetSeat]));
+        return CoreGameEngineRuleQueriesRuntime.ConvertRuleValue(_coreActionQueriesOperations.EvaluateDistance(_coreMatchParticipantsPlayersAccess._players[sourceSeat], _coreMatchParticipantsPlayersAccess._players[targetSeat], excludedEquipmentId));
     }
 
     internal int GetAttackRange(int sourceSeat)

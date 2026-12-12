@@ -22,4 +22,6 @@ public sealed record ColdDamageReplacementFrame(long Id, long ParentFrameId, boo
     { get => _discards; init => _discards = Array.AsReadOnly(value.ToArray()); }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NativeLogicalDiscardInvocationDraft? LogicalDiscard { get; init; }
+    // A shortened sequence closes after its last material's child window has already returned.
+    internal long? CompletedDiscardInvocationId { get; init; }
 }

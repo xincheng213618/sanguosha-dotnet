@@ -60,6 +60,7 @@ internal sealed class NativeLogicalDiscardRuntime(IProgramRuntimeFrames frames, 
                     origins.GetProgramDiscardSource(move) == material.From))))
             throw new InvalidOperationException("A prepaid logical discard needs its exact completed native material proof.");
         admissions.Close(draft);
+        CardMovementRecord? lastCompletion = null;
         var actual = draft.Materials.Select(material =>
         {
             var move = prepaidMaterials?.SingleOrDefault(move => move.CardId == material.CardId) ?? movements.Read().FirstOrDefault(move =>
@@ -68,17 +69,19 @@ internal sealed class NativeLogicalDiscardRuntime(IProgramRuntimeFrames frames, 
                     origins.GetProgramDiscardSource(move) == material.From &&
                     (move.Reason == draft.Reason || move.Reason.Value == draft.Reason.Value + "-finished" ||
                         move.Reason.Value == draft.Reason.Value + "-discard")));
+            if (move is not null && (lastCompletion is null || move.Sequence > lastCompletion.Sequence))
+                lastCompletion = move;
             return move is null ? null : new NativeLogicalDiscardMaterialCompletedEvent(draft.InvocationId,
                 material.CardId, material.From, move.To, move.Sequence);
         }).OfType<NativeLogicalDiscardMaterialCompletedEvent>().ToArray();
         foreach (var material in actual) events.AdvanceFact(material);
-        if (actual.Length == 0) return;
+        if (lastCompletion is null) return;
         var owners = actual.Select(m => m.From.OwnerSeat).Distinct().ToArray();
         events.AdvanceFact(new NativeLogicalDiscardInvocationRecordedEvent(draft.InvocationId,
             draft.TurnNumber, draft.ActualTurnOwnerSeat, draft.InitiatorSeat, draft.ExecutorSeat,
             owners.Length == 1 ? owners[0] : null, actual.Length,
             actual.Count(m => m.From.Zone == CardZoneKind.Hand), draft.SequenceBefore, facts.MovementSequence,
-            draft.ParentFrameId, draft.Reason) { Phase = draft.Phase });
+            draft.ParentFrameId, draft.Reason) { Phase = draft.Phase, LastBatchId = lastCompletion.BatchId });
     }
 
     internal static bool IsDirectOwnedDiscardCompletion(CardMovementRecord movement, CardLocation source, CardMoveReason reason) =>

@@ -22,6 +22,13 @@ internal static readonly Lazy<IReadOnlyDictionary<SkillProgramEffectOp, MethodIn
                 throw new InvalidOperationException("A native program draw return has an unknown or duplicate operation.");
     }
 
+    // Typed recast selectors share the paid group's native return, including
+    // its draw count and original source validation. No selector may replace it.
+    var recast = returns[SkillProgramEffectOp.RecastBoundCards];
+    foreach (var operation in ProgramOperationCatalog.Default.BoundRecastSources)
+        if (!returns.TryAdd(operation, recast))
+            throw new InvalidOperationException($"Bound recast '{operation}' already has a native draw return.");
+
     return new ReadOnlyDictionary<SkillProgramEffectOp, MethodInfo>(returns);
 }, true);
 }

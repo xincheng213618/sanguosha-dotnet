@@ -45,9 +45,19 @@ internal sealed partial class CoreGameEngineColdDamageRuntime
                 return;
             // The previous discard is already paid. A child can change the next
             // available card, but cannot cause that first card to be charged twice.
-            if (frame.ChoiceMade && (!frame.Activated || frame.Discards.Count == 2 || !_coreMatchParticipantsPlayersAccess._players[frame.TargetSeat].IsAlive || _coreNativeIceSwordOperations.GetIceSwordTargetCardCount(_coreMatchParticipantsPlayersAccess._players[frame.TargetSeat], frame.SourceSeat) == 0))
+            if (frame.ChoiceMade && (!frame.Activated || frame.Discards.Count == 2 || frame.CompletedDiscardInvocationId is not null ||
+                !_coreMatchParticipantsPlayersAccess._players[frame.TargetSeat].IsAlive || _coreNativeIceSwordOperations.GetIceSwordTargetCardCount(_coreMatchParticipantsPlayersAccess._players[frame.TargetSeat], frame.SourceSeat) == 0))
             {
-                _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(frame.LogicalDiscard);
+                if (frame.LogicalDiscard is { } shortened)
+                {
+                    // No second material survived the first payment's children. The invoice now
+                    // belongs to this frame, without re-opening the first movement window.
+                    _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+                        { LogicalDiscard = null, CompletedDiscardInvocationId = shortened.InvocationId });
+                    _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(shortened);
+                    _coreRuntimeOperations.AdvanceRuntimeFrame(frame.Id);
+                    return;
+                }
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ColdDamageCompletedEvent(frame.Id, frame.ParentFrameId, frame.Activated, frame.Activated ? frame.Amount : 0, frame.Discards.Count));
                 var attack = ColdDamageAttack(frame);
                 _coreRuntimeOperations.PopResolutionFrame(frame.Id, ResolutionFrameKind.ColdDamageReplacement);
@@ -163,8 +173,14 @@ internal sealed partial class CoreGameEngineColdDamageRuntime
         var receipt = new ColdDamageDiscardedEvent(frame.Id, frame.Discards.Count + 1, material.Id, from, movement.Sequence);
         // Keep any recovery attempts enqueued by removing Silver Lion on this frame.
         var current = (ColdDamageReplacementFrame)_resolutionStackOperations._resolutionStack.Last();
-        _coreRuntimeOperations.ReplaceRuntimeTop(current with { Discards = frame.Discards.Append(receipt).ToArray() });
+        var fullyPaid = receipt.Ordinal == 2;
+        _coreRuntimeOperations.ReplaceRuntimeTop(current with { Discards = frame.Discards.Append(receipt).ToArray(),
+            LogicalDiscard = fullyPaid ? null : current.LogicalDiscard });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(receipt);
+        // Finish the two-card instruction before opening the final movement's children.
+        // If a first payment ends the sequence early, the original continuation closes it instead.
+        if (fullyPaid)
+            _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(current.LogicalDiscard);
         ContinueColdDamageReplacement(frame.Id);
     }
 

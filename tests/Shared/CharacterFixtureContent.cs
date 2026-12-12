@@ -39,10 +39,14 @@ internal static partial class CharacterFixtureContent
     {
         var sources = new List<(string Name, string Json)>();
         var packageIds = new HashSet<string>(StringComparer.Ordinal);
-        const string daojie = "clan:xun-chen-daojie";
-        var needsDaojie = false;
+        var shared = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["clan:xun-chen-daojie"] = "clan-xun-daojie",
+            ["clan:zelie"] = "clan-lu-zelie"
+        };
+        var required = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in generalIds) AddManifest(id.Replace(':', '-'), id);
-        if (needsDaojie) AddManifest("clan-xun-daojie");
+        foreach (var resource in required.Order(StringComparer.Ordinal)) AddManifest(resource);
         return new Selection(Invoke(LoadCatalog, null, [sources])!,
             Array.AsReadOnly(packageIds.OrderBy(id => id, StringComparer.Ordinal).ToArray()));
 
@@ -61,9 +65,14 @@ internal static partial class CharacterFixtureContent
                     .SingleOrDefault(general => general.GetProperty("id").GetString() == id);
                 if (definition.ValueKind == JsonValueKind.Undefined)
                     throw new InvalidOperationException($"Character fixture resource '{name}' does not declare '{id}'.");
-                needsDaojie |= definition.TryGetProperty("skillId", out var primary) && primary.GetString() == daojie ||
-                    definition.TryGetProperty("additionalSkillIds", out var additional) && additional.ValueKind == JsonValueKind.Array &&
-                    additional.EnumerateArray().Any(skill => skill.GetString() == daojie);
+                if (definition.TryGetProperty("skillId", out var primary)) Include(primary);
+                if (definition.TryGetProperty("additionalSkillIds", out var additional) && additional.ValueKind == JsonValueKind.Array)
+                    foreach (var skill in additional.EnumerateArray()) Include(skill);
+
+                void Include(JsonElement skill)
+                {
+                    if (skill.GetString() is { } key && shared.TryGetValue(key, out var bundle)) required.Add(bundle);
+                }
             }
             packageIds.Add(document.RootElement.GetProperty("packageId").GetString()!);
             sources.Add((name, json));

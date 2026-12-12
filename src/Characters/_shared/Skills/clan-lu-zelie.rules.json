@@ -1,0 +1,10 @@
+{
+  "skills": [{
+    "id": "clan:zelie", "revision": 1,
+    "triggers": [{
+      "id": "last-field", "window": "cardsMoved", "subject": "owner",
+      "sourceZones": ["equipment", "judgment"], "movementOccurrence": "perOwnerBatch", "optional": true,
+      "effects": [{ "op": "resolveZelie", "target": "owner" }]
+    }]
+  }]
+}

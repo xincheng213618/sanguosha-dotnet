@@ -13,5 +13,5 @@ internal sealed class CoreProgramOrdinaryTrickUsesCoreProgramTargetRulesAdapter(
 internal sealed class CoreProgramOrdinaryTrickUsesCoreNativeRuleQueriesAdapter(Func<CoreNativeRuleQueriesRuntime> targetFactory) : ICoreProgramOrdinaryTrickUsesCoreNativeRuleQueriesOperations
 {
     private readonly Func<CoreNativeRuleQueriesRuntime> _targetFactory = targetFactory;
-    public int GetCombatDistance(int sourceSeat, int targetSeat) => this._targetFactory().GetCombatDistance(sourceSeat, targetSeat);
+    public int GetCombatDistance(int sourceSeat, int targetSeat, int? excludedEquipmentId) => this._targetFactory().GetCombatDistance(sourceSeat, targetSeat, excludedEquipmentId);
 }

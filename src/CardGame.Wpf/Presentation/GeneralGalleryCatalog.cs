@@ -482,6 +482,7 @@ public static class GeneralGalleryCatalog
         groups.Add("ol:zhang-hu-yue-chen", "other");
         groups.Add("ol:wei-guan", "other");
         groups.Add("ol:wang-ai", "other");
+        groups.Add("clan:lu-yu-sheng", "other");
         groups.Add("clan:xun-guan", "other");
         groups.Add("ol:cao-jin-yu", "other");
         groups.Add("ol:huangfu-song", "other");

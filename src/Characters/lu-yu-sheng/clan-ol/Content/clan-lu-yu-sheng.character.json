@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:lu-yu-sheng",
+  "skills": [
+    {
+      "registrationOrder": 924800,
+      "programBundle": "clan-lu-yu-sheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "clan:shixi",
+        "name": "拾昔",
+        "description": "每局游戏每种花色限记录一次。你使用有花色的单目标普通锦囊牌时，记录其牌名和花色。需要使用记录的牌时，你可将对应花色的所有手牌和装备牌置入弃牌堆，视为使用该牌。",
+        "executionForms": "Trigger",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924810,
+      "programBundle": "clan-lu-yu-sheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "clan:jianbai",
+        "name": "坚白",
+        "description": "锁定技，每回合每种类别限一次。你使用牌后，选择你拥有的一种花色，保留该花色的牌并重铸其余牌。每回合结束时，若本回合发动过此技能，你交给一名其他角色一张牌，按此牌本回合被保留的次数摸牌。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924830,
+      "pools": {
+        "current": 924830
+      },
+      "definition": {
+        "id": "clan:lu-yu-sheng",
+        "name": "族陆郁生",
+        "portraitKey": "card-clan-lu-yu-sheng",
+        "skillId": "clan:shixi",
+        "additionalSkillIds": [
+          "clan:jianbai",
+          "clan:zelie"
+        ],
+        "factionId": "wu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:lu-yu-sheng",
+        "variantId": "clan-ol",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

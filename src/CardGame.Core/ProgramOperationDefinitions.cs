@@ -167,6 +167,9 @@ internal sealed class ProgramOperationCatalog
 
     internal static ProgramOperationCatalog Default => BuiltIn.Value;
 
+    internal IEnumerable<SkillProgramEffectOp> BoundRecastSources =>
+        _descriptors.Values.Where(descriptor => descriptor is IBoundRecastSource).Select(descriptor => descriptor.Op);
+
     internal SkillProgramEffect Parse(
         JsonElement node,
         string path,

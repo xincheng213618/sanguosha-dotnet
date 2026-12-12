@@ -64,8 +64,7 @@ internal sealed class HistoricalTrickResponseHandler(SkillProgramEffectOp op) : 
 internal sealed class HistoricalTrickResponses(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IMatchParticipantStateAccess participants, IProgramContentQueries content,
     IActualCardUseHistoryQueries useHistory, IProgramOperationDraws draws, IAppliedResponseRules responseRules,
-    CoreNativeCardUseEntries useCards, CoreNativeNullificationEntries nullification,
-    CoreGameEngineProgramOrdinaryTrickUsesEntries ordinaryTricks, INativeCursorSuspensions nativeCursors,
+    IRecordedTrickUses tricks,
     IProgramDrawOperations drawResults, IBoundCardMovementContinuationHost drawMovements) : IHistoricalTrickResponsePrograms
 {
     private const string PromptAction = "historical-trick-response-reward";
@@ -96,7 +95,7 @@ internal sealed class HistoricalTrickResponses(IProgramRuntimeFrames frames, IPr
 
         var lastTrick = useHistory.FindLatestActualUseKind(frame.OwnerSeat,
             EngineOwners.CoreNativeCardClassificationsRuntime.IsOrdinaryTrick);
-        if (lastTrick is null || Options(frame, lastTrick).Count == 0) return Draw(frame);
+        if (lastTrick is null || tricks.Options(frame.OwnerSeat, lastTrick.Value).Count == 0) return Draw(frame);
 
         frame = frame with { HistoricalTrickResponse = new(lastTrick.Value) };
         frames.ReplaceTop(frame);
@@ -122,13 +121,9 @@ internal sealed class HistoricalTrickResponses(IProgramRuntimeFrames frames, IPr
     private static CardConversionSource Source(ProgramSkillFrame frame) =>
         new(frame.SkillId, frame.TriggerId!, frame.OwnerSeat, frame.SkillInstanceId);
 
-    private IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Options(ProgramSkillFrame frame, CardKind? kind) =>
-        kind is null ? [] : ordinaryTricks.BuildProgramOrdinaryTrickUseOptions(participants.At(frame.OwnerSeat), kind,
-            Suit.None, enforceUsePermission: true, actualEffectiveColor: null, hasActualColor: true, physicalCardIds: []);
-
     private IReadOnlyList<PromptChoice> Choices(ProgramSkillFrame frame)
     {
-        var options = Options(frame, frame.HistoricalTrickResponse!.Kind);
+        var options = tricks.Options(frame.OwnerSeat, frame.HistoricalTrickResponse!.Kind);
         return Array.AsReadOnly(options.Select((option, index) => Choice(frame, index, option.Description, option.TargetSeats))
             .Append(Choice(frame, -1, "摸一张牌", [])).ToArray());
     }
@@ -156,22 +151,10 @@ internal sealed class HistoricalTrickResponses(IProgramRuntimeFrames frames, IPr
             return;
         }
 
-        var option = Options(frame, pending.Kind)[index];
-        var card = new Card(0, option.EffectiveCardKind, Suit.None, 0);
+        var option = tricks.Options(frame.OwnerSeat, pending.Kind)[index];
         var incoming = IncomingUse(frame.WindowContext) ??
             throw new InvalidOperationException("The trick reward lost its original completed card use.");
-        nativeCursors.Suspend(incoming.Id, frame.Id, NativeCursorScope.AttackAndContinuations);
-        var useId = useCards.BeginCardUse(card, frame.OwnerSeat, option.TargetSeats, option.EffectiveCardKind,
-            physicalCardIds: [], standardZeroEntityAttackCompletion: true,
-            designatedTargetSeats: option.EffectiveCardKind == CardKind.BorrowedSword
-                ? option.TargetSeats.Where((_, position) => position % 2 == 0).ToArray() : null);
-        var use = (CardUseFrame)frames.Find(useId)!;
-        var receipt = new HistoricalTrickResponseReturn(frame.Id, frame.InstructionIndex, Source(frame), frame.GameplayHash,
-            useId, use.Action?.ActionId);
-        frames.Replace(frame.Id, frame with { HistoricalTrickResponse = pending with { ChildUseId = useId } });
-        frames.ReplaceTop(use with { HistoricalTrickResponseReturn = receipt });
-        nullification.BeginJizhiOrNullificationWindow(useId, card, frame.OwnerSeat, use.TargetSeats, option.ActionKind,
-            option.TargetCardId, option.RequiredCardKind, option.EffectiveCardKind);
+        tricks.Issue(frame, option, incoming.Id);
     }
 
     private SkillProgramStepOutcome Draw(ProgramSkillFrame frame) =>
@@ -186,43 +169,5 @@ internal sealed class HistoricalTrickResponses(IProgramRuntimeFrames frames, IPr
             outcome.RequestedCount, outcome.ActualDrawIds.Count));
         if (drawMovements.AwaitBoundCardMovements(frame.Id, frame.OwnerSeat) == SkillProgramStepOutcome.Continue)
             frames.AdvanceProgram(frame.Id);
-    }
-
-    internal static bool MatchesIssuedUse(ProgramSkillFrame frame, CardUseFrame use) =>
-        frame.HistoricalTrickResponse is { ChildUseId: { } child, AwaitingAttackCleanup: false } pending &&
-        use.HistoricalTrickResponseReturn is { } receipt && receipt.ProgramId == frame.Id && receipt.Source == Source(frame) &&
-        receipt.InstructionIndex == frame.InstructionIndex && receipt.GameplayHash == frame.GameplayHash &&
-        child == use.Id && receipt.UseId == use.Id && use.CardId == 0 && use.PhysicalCardIds is { Count: 0 } &&
-        use.UsesStandardZeroEntityAttackCompletion && use.CardKind == pending.Kind &&
-        use.Action is { Type: CardActionType.Use, PhysicalCards.Count: 0 } action &&
-        receipt.ActionId == action.ActionId && action.EffectiveKind == pending.Kind;
-
-    [NativeUseReturn(78210)]
-    internal bool ReturnTrick(CardUseFrame use)
-    {
-        if (use.HistoricalTrickResponseReturn is null) return false;
-        if (frames.Top is not ProgramSkillFrame { HistoricalTrickResponse: { } pending } frame ||
-            use.Step != ResolutionFrameStep.Completed || !MatchesIssuedUse(frame, use))
-            throw new InvalidOperationException("The virtual trick lost its original response reward return.");
-        if (use.CardKind is CardKind.Duel or CardKind.FireAttack or CardKind.UnexpectedAssault or CardKind.QizhengXiangsheng &&
-            use.CardAttack is { Active: true })
-            frames.ReplaceTop(frame with { HistoricalTrickResponse = pending with { AwaitingAttackCleanup = true } });
-        else CompleteTrick(frame);
-        return true;
-    }
-
-    [NativeAttackReturn(NativeAttackReturnPhase.AfterCleanup, 78210)]
-    internal bool ReturnTrickAttack(GameEngine.AttackCompletionReceipt completion)
-    {
-        if (frames.Top is not ProgramSkillFrame { HistoricalTrickResponse: { ChildUseId: { } child, AwaitingAttackCleanup: true } } frame ||
-            child != completion.ResolutionId) return false;
-        CompleteTrick(frame);
-        return true;
-    }
-
-    private void CompleteTrick(ProgramSkillFrame frame)
-    {
-        nativeCursors.Release(frame.Id);
-        frames.AdvanceProgram(frame.Id);
     }
 }

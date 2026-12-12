@@ -143,7 +143,7 @@ internal sealed partial class CoreGameEngineVirtualOrdinaryTrickUsesRuntime
         if (use.HistoricalTrickResponseReturn is { } historical)
             return _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>()
                 .SingleOrDefault(frame => frame.Id == historical.ProgramId) is { } reward &&
-                HistoricalTrickResponses.MatchesIssuedUse(reward, use);
+                RecordedTrickUses.MatchesIssuedUse(reward, use);
         if (use.VirtualOrdinaryTrickOrigin?.SkillId == "shanhe:zhaogu-mirror-6018")
             return _coreZhaoguMirrorOperations.Value.IsZhaoguVirtualOrdinaryTrickUse(use);
         if (use.VirtualOrdinaryTrickOrigin?.SkillId == "mobile:shi-xiaoge")
