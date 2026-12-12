@@ -62,6 +62,42 @@ internal sealed class Maozhu(IProgramRuntimeFrames frames, IProgramContentQuerie
 {
     internal const string Skill = "ol:maozhu";
 
+    [ProgramViewContributor(ProgramViewContribution.VisibleSkillEffect, 925681)]
+    internal ActivePlayerEffectSnapshot? MapStatus(VisiblePlayerSkills skills)
+    {
+        if (skills.Seat != turn.CurrentSeat || players.At(skills.Seat).PeiXiuJourney is not { } journey ||
+            journey.Turn != turn.TurnNumber || turn.TurnOwnerSeat != skills.Seat ||
+            turn.TurnOwnerTurn != journey.Turn || !skills.Contains(Skill)) return null;
+        var map = journey.Map;
+        int cell = journey.Position;
+        List<string> lines =
+        [
+            $"{map.Name} · 第 {journey.Number} 幅 · 第 {cell} 格（第 {(cell - 1) / 5 + 1} 行，第 {(cell - 1) % 5 + 1} 列）"
+        ];
+        if (skills.Contains(CaifengRuntime.Skill))
+            lines.Add($"本图采风已用 {(journey.Exchanged ? 1 : 0)}/1 次");
+        for (int i = 0; i < map.Cities.Count; i++)
+        {
+            var city = map.Cities[i];
+            var drawn = (journey.Visited & (1 << i)) != 0;
+            lines.Add($"第 {city.Cell} 格 · {(drawn ? "已绘" : "未绘")} · {Jinlan.Describe(city)}");
+        }
+        if (journey.Visited == PeiXiuMap.AllCities)
+            lines.Add("四城已绘完，结算后展开新图。");
+        else if (skills.Contains(Jinlan.Skill))
+        {
+            foreach (var (suit, glyph) in new[] { (Suit.Spade, '♠'), (Suit.Heart, '♥'), (Suit.Club, '♣'), (Suit.Diamond, '♦') })
+            {
+                var direction = $"{glyph} {Jinlan.Direction(suit)}";
+                var route = map.Trace(cell, journey.Visited, suit);
+                if (route is null) { lines.Add($"{direction} · 无路"); continue; }
+                var cities = route.NewCities.Count == 0 ? "" : $"，新绘{string.Join("、", route.NewCities.Select(c => c.Name))}";
+                lines.Add($"{direction} · 到第 {route.End} 格{cities}{(route.Complete ? "，换图" : "")}");
+            }
+        }
+        return new(Skill, content.SkillName(Skill), string.Join("\n", lines), skills.Seat, ActivePlayerEffectExpiry.CurrentTurnEnd);
+    }
+
     public SkillProgramStepOutcome Open(ProgramSkillFrame frame)
     {
         frame = frames.ActiveProgram(frame.Id);

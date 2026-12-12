@@ -436,6 +436,16 @@ internal static class ProgramCompositionValidator
                             owned.Name == effects[3].ResultBind;
                         var optionalRecast = effect.Op == SkillProgramEffectOp.RecastBoundCards &&
                             RecastBoundCardsDescriptor.IsOptionalUnlimited(effect);
+                        // A fixed activation has already chosen its own cards. Accept only
+                        // the immediately captured, unspent group in the declared zones.
+                        if (effect.Op == SkillProgramEffectOp.RecastBoundCards && !optionalRecast && window is null &&
+                            index > 0 && effects[index - 1] is { Op: SkillProgramEffectOp.CaptureSelectedCards } recastInput &&
+                            recastInput.ResultBind == owned.Name && selectedCardCount == activationMinimumCards &&
+                            selectedCardCount >= owned.MinimumCount && selectedCardCount <= owned.MaximumCount &&
+                            activationSourceZones is { Count: > 0 } && activationSourceZones.All(owned.Zones.Contains) &&
+                            !source.Root.AlreadyMoved && !source.Atoms.Overlaps(source.Root.Consumed) &&
+                            !source.Atoms.Overlaps(source.Root.PossiblyGifted))
+                            break;
                         var halfHandRecast = optionalRecast && producer is
                             { Op: SkillProgramEffectOp.SelectOwnedCards, NumberExpression: SkillProgramNumberExpression.HandHalfCeiling };
                         if (optionalRecast && (!halfHandRecast && producer is not

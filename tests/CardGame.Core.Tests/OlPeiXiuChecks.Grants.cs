@@ -33,16 +33,18 @@ internal static partial class OlPeiXiuChecks
         var (game, registry) = ToReward(11, "→↑←", 6);
         var places = PeiXiuAtlas.Maps.SelectMany(m => m.Cities.Select(c => (c.SkillId, c.Name))
             .Prepend((m.SkillId, m.Name))).ToDictionary(p => p.SkillId, p => p.Name);
-        Require(places.Count == 80, "Every province and city has its own stable skill identity.");
+        Require(places.Count == 80 && places.Keys.All(registry.Skills.ContainsKey), "Every province and city has its own stable skill identity.");
         foreach (var skill in registry.Skills.Values.Where(s => s.Id.StartsWith("ol:map-", StringComparison.Ordinal)))
         {
             int handlers = new[] { PeiXiuCardRewards.Supports(skill.Id), PeiXiuDrawRewards.Supports(skill.Id),
                 PeiXiuHandRewards.Supports(skill.Id), PeiXiuHealthRewards.Supports(skill.Id),
                 PeiXiuExchangeRewards.Supports(skill.Id), PeiXiuTransferRewards.Supports(skill.Id),
                 PeiXiuRecastRewards.Supports(skill.Id), PeiXiuUseRewards.Supports(skill.Id),
+                PeiXiuContestRewards.Supports(skill.Id), PeiXiuPlacementRewards.Supports(skill.Id),
+                PeiXiuTreasureRewards.Supports(skill.Id),
                 PeiXiuDiscardRewards.Supports(skill.Id), PeiXiuVitalityRewards.Supports(skill.Id), PeiXiuSupportRewards.Supports(skill.Id),
                 skill.Program != null && skill.Id != "ol:map-xuzhou",
-                skill.Id is rencheng or "ol:map-langya" or "ol:map-yumen" or "ol:map-daifang" }.Count(x => x);
+                skill.Id is rencheng or "ol:map-langya" or "ol:map-yumen" or "ol:map-daifang" or "ol:map-jingzhao" }.Count(x => x);
             Require(handlers == 1 && places.GetValueOrDefault(skill.Id) == skill.Name,
                 $"{skill.Id} requires one implementation and its original place name.");
         }

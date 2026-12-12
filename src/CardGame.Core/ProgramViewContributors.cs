@@ -17,7 +17,8 @@ internal enum ProgramViewContribution
     PublicProcessingExclusion,
     ConcealedCardExclusion,
     NamedAmbushPiles,
-    PrivateWhirlPiles
+    PrivateWhirlPiles,
+    VisibleSkillEffect
 }
 
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
@@ -31,6 +32,12 @@ internal delegate IReadOnlyList<NamedAmbushPileSnapshot>? ProgramNamedAmbushView
     IReadOnlyList<NamedAmbushPileSnapshot>? existing, int holderSeat, int viewerSeat, bool revealAll);
 internal delegate IReadOnlyList<PrivateWhirlPileSnapshot>? ProgramPrivateWhirlViewTransform(
     IReadOnlyList<PrivateWhirlPileSnapshot>? existing, int ownerSeat, int viewerSeat, bool revealAll);
+internal readonly record struct VisiblePlayerSkills(int Seat, IReadOnlyList<GeneralSkillDefinition>? Primary,
+    IReadOnlyList<GeneralSkillDefinition>? Secondary)
+{
+    internal bool Contains(string id) => Primary?.Any(s => s.ContentId == id) == true ||
+        Secondary?.Any(s => s.ContentId == id) == true;
+}
 internal sealed record ProgramViewRegistration(MethodInfo Method, Type DelegateType);
 
 // Shared metadata contains neither match state nor match-bound delegates.
@@ -84,6 +91,7 @@ internal sealed class ProgramViewContributionCatalog
         ProgramViewContribution.PublicProcessingExclusion or ProgramViewContribution.ConcealedCardExclusion => typeof(Func<int, bool>),
         ProgramViewContribution.NamedAmbushPiles => typeof(ProgramNamedAmbushViewTransform),
         ProgramViewContribution.PrivateWhirlPiles => typeof(ProgramPrivateWhirlViewTransform),
+        ProgramViewContribution.VisibleSkillEffect => typeof(Func<VisiblePlayerSkills, ActivePlayerEffectSnapshot?>),
         _ => throw new ArgumentOutOfRangeException(nameof(contribution))
     };
 }
@@ -147,6 +155,22 @@ internal sealed class ProgramViewContributors
     internal int ProcessingCount(IReadOnlyList<Card> cards, bool revealAll) =>
         FilterProcessing(ProgramViewContribution.PublicProcessing, cards).Count(card =>
             !IsExcluded(ProgramViewContribution.PublicProcessingExclusion, card.Id) && IsPublicCardVisible(card.Id, revealAll));
+
+    // Compose only after general and skill visibility has been resolved for this viewer.
+    // A contributor cannot expose its source through a badge for a concealed skill.
+    internal IReadOnlyList<ActivePlayerEffectSnapshot>? VisibleSkillEffects(
+        IReadOnlyList<ActivePlayerEffectSnapshot>? existing, VisiblePlayerSkills skills)
+    {
+        if (skills.Primary is null && skills.Secondary is null) return existing;
+        List<ActivePlayerEffectSnapshot>? combined = null;
+        foreach (var project in Handlers<Func<VisiblePlayerSkills, ActivePlayerEffectSnapshot?>>(ProgramViewContribution.VisibleSkillEffect))
+            if (project(skills) is { } effect && effect.SourceSeat == skills.Seat && skills.Contains(effect.SkillId))
+            {
+                combined ??= existing is null ? [] : [.. existing];
+                combined.Add(effect);
+            }
+        return combined is null ? existing : combined.AsReadOnly();
+    }
 
     internal IReadOnlyList<NamedAmbushPileSnapshot>? NamedAmbushPiles(
         IReadOnlyList<NamedAmbushPileSnapshot>? existing, int holderSeat, int viewerSeat, bool revealAll)

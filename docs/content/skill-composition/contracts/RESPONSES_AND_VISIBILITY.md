@@ -46,6 +46,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - The ordinary program result binding, repeated judgment, and suit collection use the finalized suit after the judgment observers return. A later change to suit conversion cannot change the completed result. Each caller still owns the physical card transfers and cleanup at its existing boundary.
 
+- An operation implementing `IForcedRepeatedJudgmentSource` qualifies its own issued effect on the paused instruction. `ProgramJudgmentRuntime` admits public self-judgments for that exact reason, binding and suit set. `ProgramRepeatedJudgment` on the same parent retains the completed count and match until movement observers finish. The native repeated-judgment owner claims a matching card still in the judgment zone for the living owner and attributes it to the issued skill. If another observer took the card, the finalized suit still controls repetition. A match starts the next judgment automatically after movement, with no stop prompt. A miss, exhausted deck or dead owner ends the chain. Ordinary optional repeats and suit collection keep their existing decisions.
+
 - A plain judgment binds a movable card only when the native return transferred it to Processing. When a judgment observer already claimed the card, the original program frame keeps a read-only binding for the completed result and the claimant keeps the physical card. An exhausted judgment binds an empty read-only result with the original judgment ID. A color benefit skips that result and returns to its caller. Filters and subsets preserve the judgment source.
 
 - The native judgment return obtains the active program by the original judgment's parent ID. Lueming, suit payments, repeated judgments and declared outcomes receive that same frame. Recording an outcome checks that the frame remains active before binding the value or cleanup entity. Lueming's admission and continuation checks in `ProgramJudgmentRuntime` and its return in `CoreNativeJudgmentRuntime` still route through Zhang Ji explicitly.
@@ -87,6 +89,10 @@ Required when changing these mechanisms or their consumers. See the
 ## Private deck returns
 
 An owner returning the remainder of a private reveal to either pile end receives one original-order top choice and one bottom choice per permutation. Even a single remaining card has two destinations. Keep these choices and the processing cards private throughout selection and restore. The committed program cursor, source binding and excluded subset determine the exact remainder. Only bottom placement permits reordering.
+
+## Visible skill effects
+
+`ProgramViewContribution.VisibleSkillEffect` contributes a status to the seat's existing `ActiveEffects` after the viewer's primary and secondary skills are resolved. Both the contributor and the projector check the visible source skill. The source seat must match the projected seat. Include only information that can be shown to every viewer of that skill. Check each auxiliary skill separately and never include choices, hidden cards or future random results. Read the active rule state without advancing it. The contributor checks its own lifetime on each projection, including after restore.
 
 ## Public reveal windows and history
 

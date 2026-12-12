@@ -1,0 +1,25 @@
+{
+  "skills": [
+    {
+      "id": "equipment:chiwen-pendant",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "recover-after-play", "window": "playEnding", "subject": "owner", "optional": false,
+          "effects": [{ "op": "recover", "target": "owner", "amount": 1 }]
+        },
+        {
+          "id": "extra-draw", "window": "drawPhaseStarting", "subject": "owner", "optional": false,
+          "drawPhaseMode": "additive",
+          "condition": {
+            "kind": "not",
+            "children": [
+              { "kind": "compare", "left": { "kind": "currentHp" }, "operator": "lessThan", "right": { "kind": "currentMaxHp" } }
+            ]
+          },
+          "effects": [{ "op": "adjustNormalDraw", "target": "owner", "amount": 2 }]
+        }
+      ]
+    }
+  ]
+}

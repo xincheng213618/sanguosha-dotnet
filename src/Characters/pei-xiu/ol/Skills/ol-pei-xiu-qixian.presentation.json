@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "ol:map-qixian": {
+      "name": "祁县",
+      "description": "每回合限一次，你可以重铸一张装备牌，视为使用一张【杀】或【过河拆桥】。"
+    }
+  }
+}

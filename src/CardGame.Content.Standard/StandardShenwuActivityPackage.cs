@@ -27,7 +27,9 @@ public sealed class StandardShenwuActivityPackage : IGameContentPackage
             builder.AddCard(new($"shenwu:{id}", card.DisplayName, card.CategoryName, card.Description, kind));
         }
         EmbeddedSkillProgramCatalog.RegisterBundle(builder, "shenwu-npc", skill => skill with { Tags = SkillTag.Locked });
-        EmbeddedSkillProgramCatalog.RegisterBundle(builder, "shenwu-equipment", skill => skill with { Tags = SkillTag.Locked });
+        foreach (var id in EmbeddedSkillProgramCatalog.Catalog("shenwu-equipment").Programs.Keys)
+            if (id != "shenwu:delusion-crown")
+                builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("shenwu-equipment", id) with { Tags = SkillTag.Locked });
         EmbeddedSkillProgramCatalog.RegisterBundle(builder, "shenwu-activity", skill => skill with { Tags = SkillTag.Limited });
 
         Add("hundun", "混沌", 20, "xiongshou", "wuzang", "xiangde");

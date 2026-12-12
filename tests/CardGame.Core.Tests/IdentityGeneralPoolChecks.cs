@@ -34,6 +34,7 @@ internal static class IdentityGeneralPoolChecks
         var pool = registry.Modes["identity:classic-8"].GeneralPoolIds!;
         foreach (var ids in new[]
         {
+            new[] { "ol:pei-xiu", "mobile:pei-xiu" },
             new[] { "classic:sun-ce", "mobile:sun-ce" },
             new[] { "classic:pang-tong", "mobile:pang-tong" },
             new[] { "classic:xun-yu", "mobile:xun-yu" },

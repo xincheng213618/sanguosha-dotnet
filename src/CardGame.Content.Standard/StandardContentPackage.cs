@@ -23,6 +23,8 @@ public sealed class StandardContentPackage : IGameContentPackage
     public void Register(IContentRegistryBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // Shared by generated treasures, Shenwu and the Shanhe codex.
+        builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("shenwu-equipment", "shenwu:delusion-crown") with { Tags = SkillTag.Locked });
         builder.AddModeFeatureFactory(new CardGame.Modes.Standard.StandardModeSetupFactory());
         builder.AddModeFeatureFactory(new CardGame.Modes.Standard.StandardModeProfileFactory());
         builder.AddModeFeatureFactory(new CardGame.Modes.Activities.ActivityEncounterFeatureFactory());
@@ -30,6 +32,8 @@ public sealed class StandardContentPackage : IGameContentPackage
         builder.AddModeFeatureFactory(new CardGame.Modes.Activities.StandardBattleFeatureFactory());
         builder.AddModeFeatureFactory(new CardGame.Modes.Activities.ActivityBattleRulesFeatureFactory());
         EmbeddedSkillProgramCatalog.RegisterBundle(builder, "mobile-mantian-guohai");
+        EmbeddedSkillProgramCatalog.RegisterBundle(builder, "shanhe-chiwen-pendant",
+            definition => definition with { Tags = SkillTag.Locked });
         builder.AddCard(new ContentCardDefinition("mobile:mantian-guohai", "瞒天过海", "锦囊牌",
             CardCatalog.Get(CardKind.MantianGuohai).Description, CardKind.MantianGuohai,
             new Dictionary<string, string> { ["action"] = "targeted-obtain-then-give" }));

@@ -251,6 +251,11 @@ internal sealed partial class CoreNativeJudgmentRuntime
             JudgmentContinuationKind.Lightning => judgmentSuit == Suit.Spade && judgmentRank is >= 2 and <= 9,
             JudgmentContinuationKind.Indulgence => judgmentSuit == Suit.Heart,
             JudgmentContinuationKind.SupplyShortage => judgmentSuit == Suit.Club,
+            JudgmentContinuationKind.ProgramSkill when _resolutionStackOperations._resolutionStack.Count >= 2 &&
+                _resolutionStackOperations._resolutionStack[^2] is ProgramSkillFrame { RepeatedJudgment: { } repeat } owner &&
+                owner.Id == pending.ParentFrameId &&
+                ProgramJudgmentRuntime.ForcedRepeatSkill(owner, _contentRegistryOperations._contentRegistry) != null
+                => repeat.SuccessSuits.Contains(judgmentSuit),
             _ => CoreNativeCardClassificationsRuntime.IsRedSuit(judgmentSuit)};
         succeeded = _corePassiveRulePoliciesOperations.ApplyDelayedJudgmentOutcomePolicies(pending, succeeded);
         var effectiveKind = _coreNativeCardAppearanceOperations.ChangedJudgmentResultKind(subject, judgmentCard);

@@ -40,7 +40,8 @@ internal sealed partial class CoreGameEngineSequentialTrickTargetsRuntime
             return;
         if (_coreCardUseLifecycleOperations.LifecycleCardUse(frameId)is { } use && _characterXunXuAnniversaryOperations.TryFinishAnniversaryXunXuUseMaterials(use))
             return;
-        _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.UseFinished);
+        if (_coreNativeCardUseCompletionOperations.DiscardFinishedUseMaterial(card) is { } entry)
+            _coreNativeCardUseCompletionOperations.StoreFinishedUseDiscards(frameId, [entry]);
     }
 
     internal bool TryContinueSequentialTrick(long frameId, bool afterAttack = false)

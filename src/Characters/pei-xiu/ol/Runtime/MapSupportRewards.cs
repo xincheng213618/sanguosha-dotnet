@@ -23,11 +23,13 @@ public sealed partial class CharacterState
 internal sealed class PeiXiuSupportRewards(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IProgramContentQueries content, IMatchParticipantStateAccess players, IProgramTargetFacts facts,
     IProgramSkillGrantQueries grants, IProgramTurnQueries turn, IActualDiscardRecoveryPhaseQueries phases,
+    ICardZoneQueries zones,
     CoreGameEngineActionQueriesEntries queries, CoreMatchLogEntries log) : IPeiXiuSupportRewards
 {
     private const string Xuzhou = "ol:map-xuzhou", Donghai = "ol:map-donghai", Xuchang = "ol:map-xuchang";
+    internal const string Donglai = "ol:map-donglai", Qinzhou = "ol:map-qinzhou", Baxi = "ol:map-baxi";
     private const string Select = "map-support";
-    internal static bool Supports(string id) => id is Xuzhou or Donghai or Xuchang;
+    internal static bool Supports(string id) => id is Xuzhou or Donghai or Xuchang or Donglai or Qinzhou or Baxi;
 
     private int Range(CharacterState player) =>
         CoreGameEngineRuleQueriesRuntime.ConvertRuleValue(queries.EvaluateAttackRange(player));
@@ -38,7 +40,8 @@ internal sealed class PeiXiuSupportRewards(IProgramRuntimeFrames frames, IProgra
         var range = id == Xuchang ? Range(players.At(frame.OwnerSeat)) : 0;
         foreach (var player in players.Players)
         {
-            if (!player.IsAlive || id != Donghai && player.Seat == frame.OwnerSeat ||
+            if (!player.IsAlive || id is not (Donghai or Donglai) && player.Seat == frame.OwnerSeat ||
+                id == Baxi && zones.Count(CardLocation.Hand(player.Seat)) == 0 ||
                 id == Xuchang && Range(player) >= range) continue;
             yield return new(new($"{Select}.{frame.Id}.{player.Seat}"), player.Name, [], [player.Seat], action);
         }
@@ -64,7 +67,7 @@ internal sealed class PeiXiuSupportRewards(IProgramRuntimeFrames frames, IProgra
     public PromptChoice Choose(PendingDecision prompt, ProgramSkillFrame frame) =>
         prompt.Choices.FirstOrDefault(c => c.Targets.Contains(frame.OwnerSeat)) ??
         prompt.Choices.FirstOrDefault(c => c.Targets is [var seat] &&
-            facts.SamePublicTeam(players.At(frame.OwnerSeat), players.At(seat))) ??
+            facts.SamePublicTeam(players.At(frame.OwnerSeat), players.At(seat)) != (frame.MapReward?.SkillId == Qinzhou)) ??
         prompt.Choices.FirstOrDefault(c => c.Targets.Count == 0) ?? prompt.Choices.First();
 
     [ProgramAnswer(Select)]
@@ -85,6 +88,11 @@ internal sealed class PeiXiuSupportRewards(IProgramRuntimeFrames frames, IProgra
             switch (id)
             {
                 case Donghai: target.PendingDonghai++; break;
+                case Donglai: target.PendingDonglai = true; break;
+                case Qinzhou: (target.PendingQinzhou ??= []).Add(owner.Seat); break;
+                case Baxi:
+                    (target.BaxiHand ??= []).UnionWith(zones.CardsAt(CardLocation.Hand(seat)).Select(card => card.Id));
+                    break;
                 case Xuzhou: owner.XuzhouRecipient = new(grant, seat); break;
                 case Xuchang: owner.XuchangRecipient = new(grant, seat, Range(owner) - Range(target)); break;
             }

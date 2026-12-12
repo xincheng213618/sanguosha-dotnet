@@ -1,0 +1,12 @@
+{
+  "skills": [
+    {
+      "id": "ol:map-xuantu", "revision": 1,
+      "triggers": [{
+        "id": "claim", "window": "dyingEntering", "subject": "any", "optional": false,
+        "usageScope": "turn", "usageLimit": 1,
+        "effects": [{ "op": "claimDyingDamageCards", "target": "owner" }]
+      }]
+    }
+  ]
+}

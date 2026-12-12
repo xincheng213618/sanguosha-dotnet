@@ -101,7 +101,10 @@ internal sealed partial class CoreNativeHarvestRuntime
         {
             var cardLocation = _cardZonesOperations._cardZones.GetLocation(group.Card.Id);
             if (cardLocation == CardLocation.Processing)
-                _corePhysicalMovementFacadesOperations.MoveCard(group.Card, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.UseFinished);
+            {
+                if (_coreNativeCardUseCompletionOperations.DiscardFinishedUseMaterial(group.Card) is { } entry)
+                    _coreNativeCardUseCompletionOperations.StoreFinishedUseDiscards(group.ResolutionId, [entry]);
+            }
             else if (cardLocation != CardLocation.DiscardPile)
                 throw new InvalidOperationException($"A resolved {(group.Card.Kind)} left Processing through an unsupported destination: {(cardLocation)}.");
         }

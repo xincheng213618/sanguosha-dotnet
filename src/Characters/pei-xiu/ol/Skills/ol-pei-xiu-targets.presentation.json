@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "ol:map-wuwei": {
+      "name": "武威",
+      "description": "每回合限一次，你使用伤害牌时，可以为此牌额外指定一个目标。"
+    },
+    "ol:map-handan": {
+      "name": "邯郸",
+      "description": "每回合限一次，你使用非伤害普通锦囊牌后，令一名角色获得此牌。"
+    }
+  }
+}

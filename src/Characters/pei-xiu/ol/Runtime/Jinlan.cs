@@ -96,13 +96,13 @@ internal sealed class Jinlan(IProgramRuntimeFrames frames, IProgramContentQuerie
         return Settle(frame);
     }
 
-    private static string Direction(Suit suit) => suit switch
+    internal static string Direction(Suit suit) => suit switch
     {
         Suit.Spade => "向东", Suit.Heart => "向西", Suit.Club => "向南", Suit.Diamond => "向北",
         _ => throw new ArgumentOutOfRangeException(nameof(suit))
     };
 
-    private static string Describe(PeiXiuCity city) => city.Effect switch
+    internal static string Describe(PeiXiuCity city) => city.Effect switch
     {
         PeiXiuEffect.Draw => $"{city.Name}（摸 {city.Amount} 张牌）",
         PeiXiuEffect.Recover => $"{city.Name}（回复 {city.Amount} 点体力）",

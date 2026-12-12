@@ -447,6 +447,9 @@ public static class CardCatalog
                 CardKind.KunlunMirror, "昆仑镜", "装备牌",
                 "锁定技，当你受到锦囊牌的伤害后，防止同名锦囊牌本局对你造成的伤害。",
                 AiPlayValue: 38, AiResponseValue: 0, HandKeepValue: 45),
+            [CardKind.ChiwenPendant] = new(
+                CardKind.ChiwenPendant, "螭纹玉佩", "装备牌", BuiltInEquipmentContent.ChiwenPendantText,
+                AiPlayValue: 42, AiResponseValue: 0, HandKeepValue: 48),
             [CardKind.ZhaoguMirror] = new(
                 CardKind.ZhaoguMirror, "照骨镜", "装备牌",
                 "出牌阶段结束时，你可以展示手牌中一张基本牌或普通锦囊牌，视为你使用之。",

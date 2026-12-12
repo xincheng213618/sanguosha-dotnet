@@ -6,6 +6,7 @@ internal interface IProgramDamageCardClaims : IProgramRuntimeOperations
 {
     void Claim(long frameId, int ownerSeat, CardMoveReason reason, bool retainInvocationOnDelivery = false);
     bool ClaimIncoming(ProgramSkillFrame frame, GameEngine.IDamageAttempt attack, CardMoveReason reason);
+    void ClaimDying(ProgramSkillFrame frame, CardMoveReason reason);
 }
 
 /// <summary>Claims actual damage material through the existing atomic movement and original frame receipts.</summary>
@@ -80,6 +81,38 @@ internal sealed class ProgramDamageCardClaimRuntime(IProgramRuntimeFrames frames
         Deliver(attackOwner, recipient, cards, reason);
         RecordClaim(frame, recipient, cards);
         return true;
+    }
+
+    // A dying entry may have been caused by HP loss inside an unrelated card use.
+    // Only the direct damage continuation identifies the attack that supplied its cards.
+    private (ProgramDamageCardOwner Owner, Card[] Cards)? DyingMaterial(ProgramSkillWindowContext? context)
+    {
+        if (context is not { Window: SkillProgramTriggerWindow.DyingEntering, TargetSeat: { } victim } ||
+            frames.Find(context.ParentFrameId) is not ProgramLifecycleTriggerWindowFrame
+                { Window: SkillProgramTriggerWindow.DyingEntering, Continuation: ProgramLifecycleContinuation.ResumeDyingEntry,
+                  ResumeDyingFrameId: { } dyingId } window || window.OwnerSeat != victim ||
+            frames.ParentOf(window.Id) is not DyingFrame { DamageFrameId: { } damageId } dying ||
+            dying.Id != dyingId || dying.VictimSeat != victim ||
+            frames.ParentOf(dying.Id) is not DamageFrame { IsVirtual: false, Amount: > 0 } damage ||
+            damage.Id != damageId || damage.TargetSeat != victim ||
+            Read(damage.ParentFrameId) is not { Applied: true, CardIds.Count: > 0 } material)
+            return null;
+        var cards = material.CardIds.Where(id => zones.GetLocation(id) == CardLocation.Processing &&
+            !claims.WasClaimed(damage.ParentFrameId, id)).Select(PhysicalCard).ToArray();
+        return cards.Length == 0 ? null : (new ProgramDamageCardOwner(damage.ParentFrameId, true), cards);
+    }
+
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 925710, SkillProgramEffectOp.ClaimDyingDamageCards)]
+    internal bool CanClaimDying(ProgramTriggerLegalityContext gate) => DyingMaterial(gate.WindowContext) is not null;
+
+    public void ClaimDying(ProgramSkillFrame frame, CardMoveReason reason)
+    {
+        if (frames.Top?.Id != frame.Id || frame.WindowContext is not { } context ||
+            frame.OwnerSeat != context.OwnerSeat || frames.ParentOf(frame.Id)?.Id != context.ParentFrameId ||
+            DyingMaterial(context) is not { } material)
+            throw new InvalidOperationException("A dying-entry claim requires its original applied damage and unclaimed cards.");
+        Deliver(material.Owner, frame.OwnerSeat, material.Cards, reason);
+        RecordClaim(frame, frame.OwnerSeat, material.Cards);
     }
 
     private void Deliver(ProgramDamageCardOwner attackOwner, int ownerSeat, Card[] cards, CardMoveReason reason)

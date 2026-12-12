@@ -51,7 +51,9 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
             StoreCollectedJudgment(frame, state, pending, card);
             return;
         }
-        if (card is null || !_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive)
+        var forced = ProgramJudgmentRuntime.ForcedRepeatSkill(frame, _content);
+        var alive = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive;
+        if (card is null || !alive && forced is null)
         {
             _coreRuntimeOperations.ReplaceRuntimeTop(frame with { RepeatedJudgment = null });
             _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
@@ -59,14 +61,22 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
         }
 
         var suit = pending.FinalizedContext().Suit;
-        var matched = state.SuccessSuits.Contains(suit);
+        var matched = alive && state.SuccessSuits.Contains(suit);
         var location = _cardZonesOperations._cardZones.GetLocation(card.Id);
-        if (location != CardLocation.Judgment(pending.TargetSeat))
+        var available = location == CardLocation.Judgment(pending.TargetSeat);
+        if (!available && forced is null)
             throw new InvalidOperationException("Repeated judgment card left its resolution zone.");
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { RepeatedJudgment = state with { CompletedCount = checked(state.CompletedCount + 1), LastMatched = matched }, PendingMovementContinuation = new ProgramMovementContinuation(frame.OwnerSeat, 0, null) });
-        _corePhysicalMovementFacadesOperations.MoveCard(card, location, matched ? CardLocation.Hand(frame.OwnerSeat) : CardLocation.DiscardPile, new CardMoveReason($"skill-program.{(frame.SkillId)}.repeatJudgment"));
-        if (matched)
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramJudgmentCardClaimedEvent(pending.Id, frame.SkillId, frame.OwnerSeat, card.Id, card.Kind));
+        if (available)
+        {
+            var skill = forced ?? frame.SkillId;
+            _corePhysicalMovementFacadesOperations.MoveCard(card, location,
+                matched ? CardLocation.Hand(frame.OwnerSeat) : CardLocation.DiscardPile,
+                new CardMoveReason($"skill-program.{skill}.repeatJudgment"));
+            if (matched && _cardZonesOperations._cardZones.GetLocation(card.Id) == CardLocation.Hand(frame.OwnerSeat))
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                    new ProgramJudgmentCardClaimedEvent(pending.Id, skill, frame.OwnerSeat, card.Id, card.Kind));
+        }
         if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
             _coreRuntimeOperations.ReturnRuntimeProgramMovement(frame.Id);
     }
@@ -128,6 +138,14 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
             return;
         }
 
+        if (ProgramJudgmentRuntime.ForcedRepeatSkill(frame, _content) != null)
+        {
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { RepeatedJudgment = state with { LastMatched = null } });
+            _ = _coreProgramLifecycleOperations.StartProgramJudgment(frame, frame.OwnerSeat, state.Reason,
+                state.ResultBind, SkillProgramCardSetVisibility.Public, frame.OwnerSeat);
+            return;
+        }
+
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramRepeatJudgment, frame.OwnerSeat, "判定符合继续条件，是否再次判定？", [], [])
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
@@ -149,7 +167,8 @@ internal sealed partial class CoreGameEngineProgramRepeatedJudgmentRuntime
     {
         var frame = _resolutionStackOperations._resolutionStack.LastOrDefault() as ProgramSkillFrame ?? throw new InvalidOperationException("Repeated judgment has no active program frame.");
         var state = frame.RepeatedJudgment;
-        if (state?.LastMatched != true || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.ProgramRepeatJudgment, PlayerSeat: var seat } decision || seat != frame.OwnerSeat || !decision.Choices.Any(item => item.Id == choice.Id))
+        if (state?.LastMatched != true || ProgramJudgmentRuntime.ForcedRepeatSkill(frame, _content) != null ||
+            _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.ProgramRepeatJudgment, PlayerSeat: var seat } decision || seat != frame.OwnerSeat || !decision.Choices.Any(item => item.Id == choice.Id))
             throw new InvalidOperationException("Repeated judgment choice is no longer current.");
         var action = choice.Parameters.GetValueOrDefault("action");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();

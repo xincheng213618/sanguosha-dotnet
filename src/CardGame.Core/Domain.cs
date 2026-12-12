@@ -141,7 +141,8 @@ public enum CardKind
     Sanlue,
     TianjiDiagram,
     TaigongYinfu,
-    OlThunderChariot = 924350
+    OlThunderChariot = 924350,
+    ChiwenPendant = 925670
 }
 
 public enum Suit

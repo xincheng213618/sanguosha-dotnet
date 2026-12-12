@@ -1,0 +1,21 @@
+{
+  "skills": [
+    {
+      "id": "ol:map-wuwei", "revision": 1,
+      "triggers": [{
+        "id": "add", "window": "cardUseTargetsFinalized", "ownerRelation": "actor",
+        "singleActionInstance": true, "optional": true, "usageScope": "turn", "usageLimit": 1,
+        "effects": [{ "op": "addDamageCardTarget", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:map-handan", "revision": 1,
+      "triggers": [{
+        "id": "obtain", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "singleActionInstance": true, "includeResponseUses": true, "optional": false,
+        "usageScope": "turn", "usageLimit": 1,
+        "effects": [{ "op": "distributeCompletedTrick", "target": "owner" }]
+      }]
+    }
+  ]
+}

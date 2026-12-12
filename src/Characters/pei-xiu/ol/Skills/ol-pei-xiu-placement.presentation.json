@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "ol:map-mianzhu": {
+      "name": "绵竹",
+      "description": "结束阶段，你观看牌堆顶的三张牌，然后可以从中获得任意张类别各不相同的牌。"
+    }
+  }
+}

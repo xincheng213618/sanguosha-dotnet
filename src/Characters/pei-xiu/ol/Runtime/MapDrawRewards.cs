@@ -111,14 +111,22 @@ internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRu
         return Start(frame, new(frame.OwnerSeat, amount));
     }
 
+    private static bool ValidRecipient(ProgramSkillFrame frame, int seat, int amount) =>
+        amount == 2 && frame.MapReward?.SkillId switch
+        {
+            Jiangxia => frame.MapTransfer is { Step: PeiXiuTransferStep.Drawing, Target: { } recipient } &&
+                seat == recipient && seat != frame.OwnerSeat,
+            PeiXiuContestRewards.Lujiang => PeiXiuContestRewards.Winner(frame) == seat,
+            _ => false
+        };
+
     public SkillProgramStepOutcome DrawFor(ProgramSkillFrame frame, int target, int amount)
     {
         frame = frames.ActiveProgram(frame.Id);
         if (frame is not { SkillId: Maozhu.Skill, TriggerId: "reward", InstructionIndex: 1,
-                MapReward: { SkillId: Jiangxia, GrantId: not null }, MapDraw: null, PendingMovementContinuation: null,
-                MapTransfer: { Step: PeiXiuTransferStep.Drawing, Target: { } recipient } } ||
-            target != recipient || recipient == frame.OwnerSeat || amount != 2)
-            throw new InvalidOperationException("Jiangxia requires its original recipient and two cards.");
+                MapReward.GrantId: not null, MapDraw: null, PendingMovementContinuation: null } ||
+            !ValidRecipient(frame, target, amount))
+            throw new InvalidOperationException("The map draw requires the original recipient and two cards.");
         return players.At(target).IsAlive && outcome._winner == Winner.None
             ? Start(frame, new(target, amount)) : SkillProgramStepOutcome.Continue;
     }
@@ -140,7 +148,7 @@ internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRu
         if (frame.MapDraw is not { } request || frame.MapReward?.SkillId is not { } id ||
             id is not (Runan or Shangyong) &&
                 !(request.Recipient == frame.OwnerSeat && OwnerDraw(id, request.Amount)) &&
-                !(id == Jiangxia && request.Amount == 2 && request.Recipient == frame.MapTransfer?.Target) ||
+                !ValidRecipient(frame, request.Recipient, request.Amount) ||
             frame.NativeDraw is not null || frame.PendingMovementContinuation is not null ||
             draw.RecipientSeat != request.Recipient || draw.RequestedCount != request.Amount ||
             NativeDrawProducerRuntime.CompletedOperationDraw(frame, frame.InstructionIndex, Op, Reason(frame)) != draw)

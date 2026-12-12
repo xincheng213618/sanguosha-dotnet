@@ -1,11 +1,30 @@
 namespace CardGame.Core;
 
+// An issued effect may own a compulsory chain of self-judgments. Its descriptor
+// qualifies the original instruction and identifies the skill receiving the cards.
+internal interface IForcedRepeatedJudgmentSource
+{
+    string? ForcedRepeatSkill(ProgramSkillFrame frame, ProgramRepeatedJudgment state);
+}
+
 // Owns program judgment admission and continuation qualification. Native
 // judgments retain their current producer, frames and character-specific proofs.
 [ProgramRuntimeModule]
 internal sealed class ProgramJudgmentRuntime(IProgramRuntimeFrames frames, IProgramContentQueries content,
     IProgramJudgmentNativeProofs native, IProgramJudgmentProducer producer)
 {
+    internal static string? ForcedRepeatSkill(ProgramSkillFrame frame, IProgramContentQueries content)
+    {
+        if (frame.RepeatedJudgment is not { CollectDistinctSuits: false, ClaimHandLimitExemption: null,
+                CompletedCount: >= 0, SuccessSuits.Count: > 0 } state ||
+            content.FindSkill(frame.SkillId)?.Program is not { } program || frame.GameplayHash != program.GameplayHash)
+            return null;
+        var plan = ProgramInstructionResolver.Default.Resolve(frame, program);
+        return frame.InstructionIndex > 0 && frame.InstructionIndex <= plan.Instructions.Count &&
+            ProgramOperationCatalog.Default.Resolve(plan.GetPausedInstruction(frame.InstructionIndex).Effect.Op)
+                is IForcedRepeatedJudgmentSource source ? source.ForcedRepeatSkill(frame, state) : null;
+    }
+
     internal SkillProgramStepOutcome StartProgramJudgment(ProgramSkillFrame frame, int targetSeat,
         string reason, string resultBind, SkillProgramCardSetVisibility visibility, int sourceSeat)
     {
@@ -41,6 +60,7 @@ internal sealed class ProgramJudgmentRuntime(IProgramRuntimeFrames frames, IProg
             return false;
         if (!MatchesProgramJudgmentInstruction(frame, pending.TargetSeat, pending.Reason, bind, visibility))
             return false;
+        if (ForcedRepeatSkill(frame, content) != null) return pending.SourceSeat == frame.OwnerSeat;
         var judged = ProgramInstructionResolver.Default.Resolve(frame, content.Skill(frame.SkillId).Program!)
             .Instructions;
         if (frame.InstructionIndex < 1 || frame.InstructionIndex > judged.Count ||
@@ -75,6 +95,9 @@ internal sealed class ProgramJudgmentRuntime(IProgramRuntimeFrames frames, IProg
             return native.MatchesWeifuJudgmentInstruction(frame, targetSeat, reason, resultBind, visibility);
         if (frame.ZhangJi is not null)
             return native.CanBeginZhangJiJudgment(frame, targetSeat, reason, resultBind, visibility);
+        if (frame.RepeatedJudgment is { } state && ForcedRepeatSkill(frame, content) != null)
+            return state.LastMatched == null && state.Reason == reason && state.ResultBind == resultBind &&
+                targetSeat == frame.OwnerSeat && visibility == SkillProgramCardSetVisibility.Public;
         if (visibility != SkillProgramCardSetVisibility.Public || string.IsNullOrWhiteSpace(reason) ||
             string.IsNullOrWhiteSpace(resultBind) ||
             (ProgramEntryCapabilities.For(frame.WindowContext?.Window) & ProgramContextCapability.Judgment) == 0 ||

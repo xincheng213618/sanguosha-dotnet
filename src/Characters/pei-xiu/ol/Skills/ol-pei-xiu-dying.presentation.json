@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "ol:map-xuantu": {
+      "name": "玄菟",
+      "description": "每回合限一次，当一名角色进入濒死状态时，你获得令其进入濒死状态的牌。"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "equipment:chiwen-pendant": {
+      "name": "螭纹玉佩",
+      "description": "锁定技，出牌阶段结束时，你回复1点体力。摸牌阶段，若你未受伤，你多摸两张牌。"
+    }
+  }
+}

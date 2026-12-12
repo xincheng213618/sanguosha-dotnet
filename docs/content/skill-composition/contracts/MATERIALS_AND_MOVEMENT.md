@@ -66,6 +66,7 @@ Required when changing these mechanisms or their consumers. See the
 - `BindRandomOwnedZoneCards` samples distinct IDs from one of the program owner's persistent zones with the match RNG. It binds the actual source location for each selected entity to the original program frame. The subsequent movement owns payment and its children. Choice publication leaves the RNG untouched, and replay reconstructs the same sample from the same command prefix.
 
 - Actual damage-card claims are captured once on the original CardUseFrame by CardUseMaterialClaimRuntime from physical movement delivery. Extra-effect episodes do not copy claim ledgers; separate the persistent claim fact from current material-retirement destinations, and retain non-CardUse damage owners' own protocols.
+- `claimDyingDamageCards` follows the dying-entry window's direct damage continuation to its applied attack. Only unclaimed material still in Processing qualifies before trigger usage is charged. HP loss and cardless damage leave the use available. Delivery shares the original attack and group claim records and awaits movement observers before rescue resumes.
 
 - `claimIncomingDamageCards` runs in `beforeDamageApplied`. It moves the current attack's remaining physical material from Processing to the recipient's hand and waits for movement observers. It uses the same delivery and group receipts as the post-damage claim. Virtual damage with no material and later recipients of an already claimed group card still settle their other effects.
 

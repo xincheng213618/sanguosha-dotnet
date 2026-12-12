@@ -1,0 +1,15 @@
+{
+  "skills": [{
+    "id": "ol:map-qixian", "revision": 1,
+    "activations": [{
+      "id": "recast", "usesPerTurn": 1,
+      "minCards": 1, "maxCards": 1, "sourceZones": ["hand", "equipment"], "cardCategories": ["equipment"],
+      "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving",
+      "effects": [
+        { "op": "captureSelectedCards", "target": "owner", "resultBind": "equipment" },
+        { "op": "recastBoundCards", "target": "owner", "sourceBind": "equipment" },
+        { "op": "issueRecastCardUse", "target": "owner" }
+      ]
+    }]
+  }]
+}

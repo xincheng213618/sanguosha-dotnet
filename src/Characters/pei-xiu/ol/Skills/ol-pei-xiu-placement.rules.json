@@ -1,0 +1,11 @@
+{
+  "skills": [
+    {
+      "id": "ol:map-mianzhu", "revision": 1,
+      "triggers": [{
+        "id": "take", "window": "turnEnding", "subject": "owner", "optional": false,
+        "effects": [{ "op": "obtainTopByDistinctCategory", "target": "owner" }]
+      }]
+    }
+  ]
+}

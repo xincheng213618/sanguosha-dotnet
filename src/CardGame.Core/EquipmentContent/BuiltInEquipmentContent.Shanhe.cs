@@ -2,6 +2,9 @@ namespace CardGame.Core;
 
 public static partial class BuiltInEquipmentContent
 {
+    public const string ChiwenPendantSource = "equipment:chiwen-pendant";
+    internal const string ChiwenPendantText = "锁定技，出牌阶段结束时，你回复1点体力。摸牌阶段，若你未受伤，你多摸两张牌。";
+
     public static EquipmentContentPackage Shanhe { get; } = new("equipment:shanhe",
     [
         new EquipmentDefinition(CardKind.ShanheSanshou, "三首", EquipmentSlot.Armor,
@@ -16,6 +19,7 @@ public static partial class BuiltInEquipmentContent
             "当你受到大于1点的伤害或致命伤害时，你可以将装备区里的护心镜置入弃牌堆，若如此做，防止此伤害。出牌阶段，你可以将手牌中的护心镜置于其他角色的装备区。"),
         new EquipmentDefinition(CardKind.KunlunMirror, "昆仑镜", EquipmentSlot.Treasure,
             "锁定技，当你受到锦囊牌的伤害后，防止同名锦囊牌本局对你造成的伤害。"),
+        new EquipmentDefinition(CardKind.ChiwenPendant, "螭纹玉佩", EquipmentSlot.Treasure, ChiwenPendantText),
         new EquipmentDefinition(CardKind.ZhaoguMirror, "照骨镜", EquipmentSlot.Treasure,
             "出牌阶段结束时，你可以展示手牌中一张基本牌或普通锦囊牌，视为你使用之。"),
         new EquipmentDefinition(CardKind.ShanRangZhaoShu, "禅让诏书", EquipmentSlot.Treasure,
@@ -54,6 +58,7 @@ public static partial class BuiltInEquipmentContent
         new(CardKind.Duanhun, "shanhe:duanhun-14079", "equipment:shanhe-duanhun"),
         new(CardKind.HuxinMirror, "shanhe:huxin-mirror-2055", "equipment:shanhe-huxin-mirror"),
         new(CardKind.KunlunMirror, "shanhe:kunlun-mirror-14080", "equipment:shanhe-kunlun-mirror"),
+        new(CardKind.ChiwenPendant, ChiwenPendantSource, ChiwenPendantSource),
         new(CardKind.ZhaoguMirror, "shanhe:zhaogu-mirror-6018", "equipment:shanhe-zhaogu-mirror"),
         new(CardKind.ShanRangZhaoShu, "shanhe:chanrang-edict-1510", "equipment:shanhe-chanrang"),
         new(CardKind.ZhanhunDao, "shanhe:zhanhun-dao", "equipment:shanhe-zhanhun"),
@@ -61,5 +66,7 @@ public static partial class BuiltInEquipmentContent
         new(CardKind.YaodaoChitong, "shanhe:yaodao-chitong", "equipment:shanhe-yaodao"),
         new(CardKind.ShanheXingtianAxe, "shanhe:xingtian-axe-20766-effect", "equipment:shanhe-xingtian"),
         new(CardKind.Leizhen, "shanhe:leizhen", "equipment:shanhe-leizhen")
-    ]);
+    ],
+    destinationPolicies: [new(ChiwenPendantSource, RequiredEquipmentKind: CardKind.ChiwenPendant)],
+    operationDependencies: [new(SkillProgramEffectOp.ChooseMapSkill, CardKind.ChiwenPendant)]);
 }

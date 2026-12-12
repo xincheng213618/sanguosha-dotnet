@@ -2,6 +2,8 @@ namespace CardGame.Core;
 
 public static partial class BuiltInEquipmentContent
 {
+    public const string DelusionCrownSource = "equipment:delusion-crown";
+
     public static EquipmentContentPackage Shenwu { get; } = new("equipment:shenwu",
     [
         new EquipmentDefinition(CardKind.NationalStyleRobe, "国风玉袍", EquipmentSlot.Armor,
@@ -40,5 +42,7 @@ public static partial class BuiltInEquipmentContent
     [
         new(CardKind.ShuraInfernoHalberd, "shenwu:shura-inferno-halberd", "equipment:shenwu"),
         new(CardKind.DelusionCrown, "shenwu:delusion-crown", "equipment:shenwu")
-    ]);
+    ],
+    destinationPolicies: [new(DelusionCrownSource, RequiredEquipmentKind: CardKind.DelusionCrown)],
+    operationDependencies: [new(SkillProgramEffectOp.ChooseMapSkill, CardKind.DelusionCrown)]);
 }

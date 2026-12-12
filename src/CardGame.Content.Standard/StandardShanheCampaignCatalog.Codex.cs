@@ -230,7 +230,6 @@ public static partial class StandardShanheCampaignCatalog
             builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:wushuang-halberd"));
             builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:red-cotton-robe") with { Tags = SkillTag.Locked });
             builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("shenwu-equipment", "shenwu:shura-inferno-halberd") with { Tags = SkillTag.Locked });
-            builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("shenwu-equipment", "shenwu:delusion-crown") with { Tags = SkillTag.Locked });
         }
     }
 }

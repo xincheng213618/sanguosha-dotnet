@@ -361,6 +361,11 @@ public enum SkillProgramEffectOp
     ResolveOlCaifeng = 925420,
     ChooseMapSkill = 925440,
     DiscardOwnerAndDamageSource = 925660,
+    ObtainTopByDistinctCategory = 925680,
+    AddDamageCardTarget = 925690,
+    DistributeCompletedTrick = 925691,
+    ClaimDyingDamageCards = 925710,
+    IssueRecastCardUse = 925720,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -5816,6 +5821,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 designatedEffects.GetArrayLength() == 1 && designatedEffects[0].ValueKind == JsonValueKind.Object &&
                 designatedEffects[0].TryGetProperty("op", out var designatedOp) && designatedOp.ValueKind == JsonValueKind.String &&
                 (string.Equals(designatedOp.GetString(), "addOneDistanceFreeCurrentUseTarget", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(designatedOp.GetString(), "addDamageCardTarget", StringComparison.OrdinalIgnoreCase) ||
                  skillId == BoundaryWuYiComposition.Skill && id == BoundaryWuYiComposition.Targets &&
                     string.Equals(designatedOp.GetString(), "resolveBoundaryWuYiTargets", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(designatedOp.GetString(), "spendCategoryMarkForSlashTargets", StringComparison.OrdinalIgnoreCase) ||

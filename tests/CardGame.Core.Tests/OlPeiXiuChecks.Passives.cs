@@ -9,16 +9,17 @@ internal static partial class OlPeiXiuChecks
 
     // Hold only the relevant province and city skills. Award selection and
     // expiry are tested separately using the real general.
-    private sealed class PassiveSetup(ContentDeckPhysicalCard[] stock, int hand, string[] names) : IGameContentPackage
+    private sealed class PassiveSetup(ContentDeckPhysicalCard[] stock, int hand, string[] names, bool redirect = false) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-ol-map-passives", new(1, 0));
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
+            if (redirect) CharacterFixtureContent.Register(builder, "classic:da-qiao");
             var skills = names.Select(name => $"ol:map-{name}").ToArray();
             builder.AddGeneral(new(PassiveHero, "州城技能", "", skills[0], "wei", 4, skills[1..]) { InitialHp = 2 });
             foreach (var other in Seats.Skip(1))
-                builder.AddGeneral(new(other, other, "", "standard:none", "qun", 4));
+                builder.AddGeneral(new(other, other, "", redirect && other == Seats[3] ? "classic:liuli" : "standard:none", "qun", 4));
             const string deck = "fixture:ol-map-passives";
             builder.AddDeck(new(deck, "州城实牌", hand, 0, []) { PhysicalCards = stock });
             builder.AddMode(new(Mode, "州城", 4, 4, new Dictionary<string, int>

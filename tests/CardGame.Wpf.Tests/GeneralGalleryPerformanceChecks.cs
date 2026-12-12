@@ -851,6 +851,11 @@ internal static class GeneralGalleryPerformanceChecks
                 peiXiu.Skills.Select(skill => skill.Name).SequenceEqual(["行图", "爵制"]) &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peiXiu.GeneralId),
                 "Mobile Pei Xiu has Xingtu and Juezhi in the classic identity pool.");
+            var olPeiXiu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:pei-xiu");
+            Program.Assert(olPeiXiu.IsPlayable && olPeiXiu.SeriesId == "other" && olPeiXiu.HealthImages.Count == 4 &&
+                olPeiXiu.Skills.Select(skill => skill.Name).SequenceEqual(["茂著", "尽览", "采风"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(olPeiXiu.GeneralId),
+                "OL Pei Xiu retains his three map skills alongside the separate mobile edition.");
 
             model.GeneralGallerySearchText = "崔琰毛玠";
             var cuiMao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:cui-yan-mao-jie");

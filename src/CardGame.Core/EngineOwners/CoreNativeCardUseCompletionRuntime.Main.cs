@@ -91,7 +91,12 @@ internal sealed partial class CoreNativeCardUseCompletionRuntime
     {
         if (finished is not null)
             _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(frameId,
-                use => use with { NativeUseDiscardEntries = finished.AsReadOnly() });
+                use => use with
+                {
+                    // Some tricks finish the displayed material before FinishCardUse drains the rest.
+                    NativeUseDiscardEntries = use.NativeUseDiscardEntries is { Count: > 0 } earlier
+                        ? Array.AsReadOnly(earlier.Concat(finished).ToArray()) : finished.AsReadOnly()
+                });
     }
 
     internal void QueueCardUseFinishedWithoutPop(long frameId, Card card, CardKind? playedCardKind)

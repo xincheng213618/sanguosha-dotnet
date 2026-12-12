@@ -38,6 +38,8 @@
 
 一次性弃置多张时，原帧暂存已选未付的实体，选择完成后统一移动。规则规定逐张弃置时，每次支付后先处理该次子结算。[桌面选择方式](../../LOCAL_PLAY.md)
 
+主动技已从手牌或装备区选定固定一至两张牌时，`captureSelectedCards` 可以紧接一个同绑定的 `recastBoundCards`。牌的类别由主动技输入筛选。重铸保留每张牌的实际来源，等待移动、摸牌及其子窗口结束后，才继续下一条指令。
+
 可选重铸用 `selectOwnedCards` 声明 `minimumCards: 0`、`maximumCards: null`，并选择拥有者手牌或装备区。下一步用 `recastBoundCards` 声明 `maximumCards: null`，沿用选牌绑定和同一条件。选零张直接结束，非空集合按一次原生重铸结算。
 
 需要从指定公开牌堆重铸时，由带有 `IBoundRecastSource` 的类型化操作在原帧记录选择和准确来源。操作只授权本次选择的牌堆，重铸的执行者、摸牌角色和次数记录仍归发动者。[苏越](../../../src/Characters/su-yue/mobile/Runtime/Zhudian.cs)使用这条路径。普通 `recastBoundCards` 仍只接受自己的手牌和装备。

@@ -62,6 +62,13 @@ internal sealed class SkipTurnPhasesProgramOperationDescriptor : ProgramOperatio
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => [];
 }
 
+// Active instructions opting into a normal, counted zero-material Slash must
+// validate their own paid state before the native issuer checks targets again.
+internal interface ICountedPlayVirtualSlash
+{
+    bool CanIssueSlash(ProgramSkillFrame frame);
+}
+
 internal sealed class UseVirtualCardProgramOperationDescriptor : ProgramOperationDescriptorBase
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.UseVirtualCard;

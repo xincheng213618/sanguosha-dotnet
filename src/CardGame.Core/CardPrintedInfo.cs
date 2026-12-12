@@ -31,7 +31,7 @@ public static class CardPrintedInfo
             CardKind.QizhengXiangsheng, CardKind.QiBaoDao, CardKind.BaiBiDao, CardKind.YaodaoChitong, CardKind.Leizhen);
         Add(PrintedCardTerms.Hp, CardKind.Peach, CardKind.Alcohol, CardKind.PeachGarden, CardKind.SilverLion,
             CardKind.Zong, CardKind.Reinforcements, CardKind.StarShift, CardKind.WenheChaos, CardKind.Poison,
-            CardKind.SowBeans, CardKind.ShuraInfernoHalberd, CardKind.AllianceFeast, CardKind.ZhanhunDao);
+            CardKind.SowBeans, CardKind.ShuraInfernoHalberd, CardKind.AllianceFeast, CardKind.ZhanhunDao, CardKind.ChiwenPendant);
         Add(PrintedCardTerms.Weapon, CardKind.Crossbow, CardKind.QinggangSword, CardKind.StoneAxe,
             CardKind.ZhangbaSerpentSpear, CardKind.CixiongDoubleSwords, CardKind.QinglongCrescentBlade,
             CardKind.IceSword, CardKind.QilinBow, CardKind.FangtianHalberd, CardKind.GudingBlade,

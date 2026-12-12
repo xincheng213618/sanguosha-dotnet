@@ -88,6 +88,9 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
             var publicPileCards = publicPile is not null ? cards.PublicPileCards(publicPile) : Array.Empty<Card>();
             var deferredPileCards = zones.CardsAt(new CardLocation(CardZoneKind.PublicDeferredPile, player.Seat));
             var reserveCards = zones.CardsAt(new CardLocation(CardZoneKind.PrivateReserve, player.Seat));
+            var effects = activeEffects.Project(effectFacts, match, player, primarySkills, secondarySkills);
+            if (player.IsAlive)
+                effects = rules.ViewContributors.VisibleSkillEffects(effects, new(player.Seat, primarySkills, secondarySkills));
             playerSnapshots[playerIndex] = new PlayerSnapshot(
                 player.Seat,
                 player.Name,
@@ -124,7 +127,7 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
                     ? rules.GetHandLimit(player) : null,
                 AlcoholDamageBonus = player.AlcoholDamageBonus >= 2 ? player.AlcoholDamageBonus : null,
                 IsFaceDown = player.IsFaceDown,
-                ActiveEffects = activeEffects.Project(effectFacts, match, player, primarySkills, secondarySkills),
+                ActiveEffects = effects,
                 OriginalHandEntities = rules.ProjectOriginalHandEntities(player.Seat, viewerSeat, revealAll),
                 TeamId = visibility.Rules.ShowsPublicTeams && player.TeamRevealed ? player.TeamId : null,
                 IsTeamRevealed = visibility.Rules.ShowsPublicTeams && player.TeamRevealed,

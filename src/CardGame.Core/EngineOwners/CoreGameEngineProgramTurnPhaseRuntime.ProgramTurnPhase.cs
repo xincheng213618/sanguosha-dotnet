@@ -54,7 +54,10 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         var instruction = ProgramInstructionResolver.Default.Resolve(active, _contentRegistryOperations._contentRegistry.GetSkill(active.SkillId).Program!).GetPausedInstruction(active.InstructionIndex).Effect;
-        if (active.TriggerId is null && instruction.Op is not (SkillProgramEffectOp.OfferUnlimitedVirtualSlash or SkillProgramEffectOp.UseVirtualCard) ||
+        var countedPlay = active.TriggerId is null && useFullNativeProtocol && active.CommittedUseSlash is null &&
+            targetSeats.Count == 1 && ProgramOperationCatalog.Default.Resolve(instruction.Op) is ICountedPlayVirtualSlash issuer &&
+            issuer.CanIssueSlash(active);
+        if (active.TriggerId is null && !countedPlay && instruction.Op is not (SkillProgramEffectOp.OfferUnlimitedVirtualSlash or SkillProgramEffectOp.UseVirtualCard) ||
             targetSeats.Count == 0 || !useFullNativeProtocol && targetSeats.Count != 1 ||
             !active.SelectedTargetSeats.SequenceEqual(targetSeats) || targetSeats.Distinct().Count() != targetSeats.Count ||
             targetSeats.Any(seat => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(seat)) || cardKind != CardKind.Slash ||
@@ -65,7 +68,8 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
         var targetSeat = targetSeats[0];
         var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
         CardConversionSource Provenance() => new(active.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(active), active.OwnerSeat, active.SkillInstanceId);
-        var activeUse = active.TriggerId is null && instruction.Op == SkillProgramEffectOp.UseVirtualCard;
+        var activeUse = countedPlay || active.TriggerId is null && instruction.Op == SkillProgramEffectOp.UseVirtualCard;
+        var counted = countedPlay || active.CommittedUseSlash?.CountsTowardLimit == true;
         var phaseControlParticipant = _corePhaseStartControlPoliciesOperations.HasPhaseStartCardUseParticipant(source.Seat);
         if ((phaseControlParticipant || activeUse || _coreShanheS5ShensuOperations.IsShanheS5ShensuFrame(active) || _coreShanheXingtianOperations.HasShanheXingtianSeal(source.Seat)) && (_coreCardUseModulesOperations.IsCardUseForbidden(source.Seat, cardKind, CardActionType.Use) || _coreCardUseModulesOperations.HasTurnCardTargetRestriction(source.Seat, SkillProgramCardTargetRestriction.SelfOnly)))
             return SkillProgramStepOutcome.Continue;
@@ -75,7 +79,7 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             return SkillProgramStepOutcome.Continue;
         if (useFullNativeProtocol)
         {
-            var legalTargets = ProgramVirtualSlashTargets(Provenance(), active.CommittedUseSlash?.CountsTowardLimit == true);
+            var legalTargets = ProgramVirtualSlashTargets(Provenance(), counted);
             if (!targetSeats.All(legalTargets.Contains))
                 return SkillProgramStepOutcome.Continue;
         }
@@ -109,11 +113,11 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             // Freeze the original amount before a target window can add another seat.
             ProgramAdjustedSlashBaseDamage = action is null ? legacyBaseDamage : null,
             UsesStandardZeroEntityAttackCompletion = useFullNativeProtocol,
-            UnlimitedUse = useFullNativeProtocol && follow?.CountsTowardLimit != true,
+            UnlimitedUse = useFullNativeProtocol && !counted,
             ProgramResultSink = instruction.ResultBind is { } bind
                 ? new(active.Id, active.InstructionIndex, bind, source.Seat, source.Seat, declaredTargets) : null
         });
-        if (follow is { CountsTowardLimit: true })
+        if (counted)
             _coreCardUseDebitsOperations.RecordSlashUseDebit(resolutionId, source.Seat);
         if (action is not null)
             _corePhaseNamePredictionOperations.ObservePhaseNamePredictionUse(action);
