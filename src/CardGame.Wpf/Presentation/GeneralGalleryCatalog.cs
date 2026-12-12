@@ -365,6 +365,9 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:shi-pang-xi", "shi");
         groups.Add("card:spring-autumn-shi-pang-xi", "shi");
         groups.Add("mobile:shi-guo-yuan", "shi");
+        groups.Add("card:elite-i-shi-guo-yuan", "shi");
+        groups.Add("card:elite-ii-shi-guo-yuan", "shi");
+        groups.Add("card:elite-iii-shi-guo-yuan", "shi");
         groups.Add("card:peak-doudizhu-shi-guo-yuan", "shi");
         groups.Add("card:peak-doudizhu-shi-dong-zhao", "shi");
         groups.Add("mobile:shi-xin-xian-ying", "shi");

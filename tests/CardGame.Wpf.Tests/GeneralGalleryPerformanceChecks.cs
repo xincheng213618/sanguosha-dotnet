@@ -105,15 +105,31 @@ internal static class GeneralGalleryPerformanceChecks
                 "The 势 gallery shows Peak Dou Dizhu Deng Ai with his draw and automatic discard rewards, shared Jixi, and existing portrait.");
 
             model.GeneralGallerySearchText = "势国渊";
-            var mobileGuoYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-guo-yuan");
-            var peakGuoYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:peak-doudizhu-shi-guo-yuan");
-            Program.Assert(peakGuoYuan.Name == "势国渊·巅峰斗地主" && peakGuoYuan.SeriesId == "shi" &&
-                peakGuoYuan.IsPlayable && peakGuoYuan.HealthImages.Count == 3 && peakGuoYuan.Portrait.Image is BitmapSource &&
-                GeneralArt.GetSkin(peakGuoYuan.GeneralId)?.LocalPath == GeneralArt.GetSkin(mobileGuoYuan.GeneralId)?.LocalPath &&
-                peakGuoYuan.Skills.Single(skill => skill.Name == "清蹈").Description.Contains("没有则摸一张牌", StringComparison.Ordinal) &&
-                content.Generals[peakGuoYuan.GeneralId].SkillIds.SequenceEqual(["card:peak-doudizhu-shi-qingdao", "mobile:shi-xiugeng", "mobile:shi-chenshe"]) &&
-                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakGuoYuan.GeneralId),
-                "The 势 gallery shows Peak Dou Dizhu Guo Yuan with discard-only Qingdao, shared skills and existing portrait.");
+            var mobileGuoYuan = CheckEdition("mobile:shi-guo-yuan", "势国渊", "shi", "wei", 3, "mobile-shi-guo-yuan",
+                "mobile:shi-qingdao", "mobile:shi-xiugeng", "mobile:shi-chenshe");
+            var eliteIGuoYuan = CheckEdition("card:elite-i-shi-guo-yuan", "势国渊·精英测试I", "shi", "wei", 3, "mobile-shi-guo-yuan",
+                "mobile:shi-qingdao", "card:elite-i-shi-xiugeng", "card:elite-i-shi-chenshe");
+            var eliteIIGuoYuan = CheckEdition("card:elite-ii-shi-guo-yuan", "势国渊·精英测试II", "shi", "wei", 3, "mobile-shi-guo-yuan",
+                "mobile:shi-qingdao", "card:elite-ii-shi-xiugeng", "card:elite-ii-shi-chenshe");
+            var eliteIIIGuoYuan = CheckEdition("card:elite-iii-shi-guo-yuan", "势国渊·精英测试III", "shi", "wei", 3, "mobile-shi-guo-yuan",
+                "mobile:shi-qingdao", "card:elite-iii-shi-xiugeng", "card:elite-ii-shi-chenshe");
+            var peakGuoYuan = CheckEdition("card:peak-doudizhu-shi-guo-yuan", "势国渊·巅峰斗地主", "shi", "wei", 3, "mobile-shi-guo-yuan",
+                "card:peak-doudizhu-shi-qingdao", "mobile:shi-xiugeng", "mobile:shi-chenshe");
+            Program.Assert(peakGuoYuan.Skills.Single(skill => skill.Name == "清蹈").Description.Contains("没有则摸一张牌", StringComparison.Ordinal) &&
+                mobileGuoYuan.Skills[0].Description.Contains("牌堆或弃牌堆", StringComparison.Ordinal),
+                "The 势 gallery distinguishes the Peak Dou Dizhu Qingdao fallback from the mobile card search.");
+            Program.Assert(eliteIGuoYuan.Skills[1].Description.Contains("至多两名", StringComparison.Ordinal) &&
+                eliteIIGuoYuan.Skills[1].Description.Contains("至多三名", StringComparison.Ordinal) &&
+                eliteIIGuoYuan.Skills[1].Description.Contains("摸至记录值", StringComparison.Ordinal) &&
+                eliteIIIGuoYuan.Skills[1].Description.Contains("摸两张牌", StringComparison.Ordinal) &&
+                eliteIIIGuoYuan.Skills[1].Description.Contains("两项均执行", StringComparison.Ordinal),
+                "Elite Xiugeng descriptions show the participant limits and the effects at equal hand size.");
+            Program.Assert(!content.Skills["mobile:shi-chenshe"].Tags.HasFlag(SkillTag.Limited) &&
+                content.Skills["card:elite-i-shi-chenshe"].Tags.HasFlag(SkillTag.Limited) &&
+                content.Skills["card:elite-ii-shi-chenshe"].Tags.HasFlag(SkillTag.Limited) &&
+                eliteIGuoYuan.Skills[2].Description.Contains("花色", StringComparison.Ordinal) &&
+                eliteIIGuoYuan.Skills[2].Description.Contains("颜色", StringComparison.Ordinal),
+                "The two limited Chenshe rules compare suits in Elite I and colors in Elite II and III.");
 
             model.GeneralGallerySearchText = "势董昭";
             var peakDongZhao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:peak-doudizhu-shi-dong-zhao");

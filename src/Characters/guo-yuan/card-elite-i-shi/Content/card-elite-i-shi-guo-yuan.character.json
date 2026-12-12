@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-yuan",
+  "skills": [
+    {
+      "registrationOrder": 924254,
+      "programBundle": "mobile-shi-guo-yuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-xiugeng",
+        "name": "修耕",
+        "description": "回合开始时，你可以记录至多两名角色各自的手牌数。这些角色的摸牌阶段开始时，若其手牌数小于记录值，其将手牌摸至记录值。否则，其手牌上限+1。",
+        "executionForms": "State, Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924255,
+      "programBundle": "mobile-shi-guo-yuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-chenshe",
+        "name": "陈赦",
+        "description": "限定技，当一名其他角色进入濒死状态时，你可以依次弃置你、该角色和伤害来源各一张牌。若三者均因此被弃置了牌，且这些牌的花色均相同，该角色将体力回复至上限，然后你失去此技能。",
+        "tags": "Limited",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924256,
+      "pools": { "current": 924256 },
+      "definition": {
+        "id": "card:elite-i-shi-guo-yuan",
+        "name": "势国渊·精英测试I",
+        "portraitKey": "mobile-shi-guo-yuan",
+        "skillId": "mobile:shi-qingdao",
+        "additionalSkillIds": ["card:elite-i-shi-xiugeng", "card:elite-i-shi-chenshe"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:guo-yuan",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

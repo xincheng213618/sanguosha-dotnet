@@ -5,18 +5,18 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterGuoYuanMobileShiRuntime
 {
-    internal const string ShiGyQingdao = "mobile:shi-qingdao", ShiGyXiugeng = "mobile:shi-xiugeng", ShiGyChenshe = "mobile:shi-chenshe";
+    internal const string ShiGyQingdao = "mobile:shi-qingdao", ShiGyXiugeng = "mobile:shi-xiugeng";
     internal const string ShiGyPeakQingdao = "card:peak-doudizhu-shi-qingdao";
     internal static CardMoveReason ShiGyDiscardReason => new("skill.mobile-shi-guo-yuan.discard");
 
     private static bool IsShiGyQingdao(string skillId) => skillId is ShiGyQingdao or ShiGyPeakQingdao;
-    private static int ShiGyDrawCount(ProgramSkillFrame frame) => frame.SkillId == ShiGyPeakQingdao ? 1 : 2;
+    private SkillRuntimeStateStore SkillState => _skillState._skillRuntimeState;
+    private RecordedParticipantHand? RecordedHand(int owner, string skill, string instance, int target) =>
+        SkillState.RecordedHands(owner, skill, instance).SingleOrDefault(hand => hand.Target == target);
 
     internal static CardConversionSource ShiGySource(ProgramSkillFrame f) => new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId);
     SkillProgramStepOutcome IShiGuoYuanHost.Begin(ProgramSkillFrame f, SkillProgramEffectOp op) => BeginShiGy(f, op);
-    internal ShiGyRecordCommittedEvent? ShiGyRecord(int owner, string instance) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyRecordCommittedEvent>().LastOrDefault(e => e.Source.OwnerSeat == owner && e.Source.SkillInstanceId == instance);
-    internal ShiGyHandRecordedEvent? ShiGyRecordedHand(int owner, string instance, int target) => ShiGyRecord(owner, instance)is { } record ? _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyHandRecordedEvent>().SingleOrDefault(e => e.FrameId == record.FrameId && e.Target == target) : null;
-    internal int ShiGyHandLimitBonus(int target) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyHandLimitRaisedEvent>().Count(e => e.Target == target);
+    private int ShiGyHandLimitBonus(int target) => SkillState.IssuedHandLimitBonus(target, ShiGyXiugeng);
 
     [ProgramPipelineHook(ProgramPipelinePhase.AppendNumericRuleContributions, 20)]
     internal void AddXiugengHandLimitContribution(int seat, SkillRuleQuery query, List<RuleQueryContribution> contributions)
@@ -32,20 +32,20 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
     {
         if (!_contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng))
             return existing;
-        var extra = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != subject.Seat).SelectMany(p => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(p, SkillProgramTriggerWindow.DrawPhaseStarting)).Where(c => c.SkillId == ShiGyXiugeng && c.BindingId == "compare-record" && ShiGyRecordedHand(c.OwnerSeat, c.SkillInstanceId, subject.Seat)is not null);
+        var extra = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != subject.Seat).SelectMany(p => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(p, SkillProgramTriggerWindow.DrawPhaseStarting)).Where(c => ShiGuoYuanEditions.Xiugeng(c.SkillId) is not null && c.BindingId == "compare-record" && RecordedHand(c.OwnerSeat, c.SkillId, c.SkillInstanceId, subject.Seat)is not null);
         return existing.Concat(extra).Distinct().OrderByDescending(c => c.Priority).ThenBy(c => _coreTableOrderOperations.RelativeTableOrder(subject.Seat, c.OwnerSeat)).ThenBy(c => c.SkillId, StringComparer.Ordinal).ToArray();
     }
 
     [ProgramTriggerProof(ProgramTriggerProofPhase.ForeignDraw, 30)]
-    internal bool IsShiGyDrawContext(ProgramTriggerCandidate c, ProgramSkillWindowContext w) => c.SkillId == ShiGyXiugeng && c.BindingId == "compare-record" && w.Window == SkillProgramTriggerWindow.DrawPhaseStarting && w.OwnerSeat == c.OwnerSeat && w.SourceSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && w.TargetSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Draw && _coreMatchParticipantsPlayersAccess._players[c.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat].IsAlive && ShiGyRecordedHand(c.OwnerSeat, c.SkillInstanceId, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat)is not null && _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == w.ParentFrameId)is ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.DrawPhaseStarting, Continuation: ProgramLifecycleContinuation.CompleteDrawPhase, ActualPhaseSubstitution: null } parent && parent.OwnerSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && parent.CandidateIndex >= 0 && parent.CandidateIndex < parent.Candidates.Count && parent.Candidates[parent.CandidateIndex] == c;
+    internal bool IsShiGyDrawContext(ProgramTriggerCandidate c, ProgramSkillWindowContext w) => ShiGuoYuanEditions.Xiugeng(c.SkillId) is not null && c.BindingId == "compare-record" && w.Window == SkillProgramTriggerWindow.DrawPhaseStarting && w.OwnerSeat == c.OwnerSeat && w.SourceSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && w.TargetSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Draw && _coreMatchParticipantsPlayersAccess._players[c.OwnerSeat].IsAlive && _coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat].IsAlive && RecordedHand(c.OwnerSeat, c.SkillId, c.SkillInstanceId, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat)is not null && _resolutionStackOperations._resolutionStack.SingleOrDefault(f => f.Id == w.ParentFrameId)is ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.DrawPhaseStarting, Continuation: ProgramLifecycleContinuation.CompleteDrawPhase, ActualPhaseSubstitution: null } parent && parent.OwnerSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat && parent.CandidateIndex >= 0 && parent.CandidateIndex < parent.Candidates.Count && parent.Candidates[parent.CandidateIndex] == c;
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 48100)]
     internal bool CanOfferShiGy(ProgramTriggerCandidate c, SkillProgramTrigger t, ProgramSkillWindowContext w)
     {
         if (IsShiGyQingdao(c.SkillId))
             return w.CardUse is { } a && a.ActorSeat != c.OwnerSeat && CoreGameEngineMouLuMengRuntime.IsDamageCardKind(a.EffectiveKind);
-        if (c.SkillId == ShiGyXiugeng)
-            return t.Id == "record-hands" ? w.OwnerSeat == c.OwnerSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat == c.OwnerSeat : w.TargetSeat is { } target && ShiGyRecordedHand(c.OwnerSeat, c.SkillInstanceId, target)is not null;
-        return c.SkillId != ShiGyChenshe || w.TargetSeat is { } victim && victim != c.OwnerSeat && _coreMatchParticipantsPlayersAccess._players[victim].IsAlive && _coreMatchParticipantsPlayersAccess._players[victim].Hp <= 0;
+        if (ShiGuoYuanEditions.Xiugeng(c.SkillId) is not null)
+            return t.Id == "record-hands" ? w.OwnerSeat == c.OwnerSeat && _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat == c.OwnerSeat : w.TargetSeat is { } target && RecordedHand(c.OwnerSeat, c.SkillId, c.SkillInstanceId, target)is not null;
+        return ShiGuoYuanEditions.Chenshe(c.SkillId) is null || w.TargetSeat is { } victim && victim != c.OwnerSeat && _coreMatchParticipantsPlayersAccess._players[victim].IsAlive && _coreMatchParticipantsPlayersAccess._players[victim].Hp <= 0;
     }
 
     internal SkillProgramStepOutcome BeginShiGy(ProgramSkillFrame supplied, SkillProgramEffectOp op)
@@ -65,10 +65,10 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
                 OriginalUse = a.ParentCardUseFrameId,
                 Damaged = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DamageAppliedEvent>().Any(e => e.SourceCardUseResolutionId == a.ParentCardUseFrameId && e.TargetSeat == f.OwnerSeat && e.Amount > 0)
             };
-        else if (f.SkillId == ShiGyXiugeng && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng && w.Window is SkillProgramTriggerWindow.TurnBeforeStart or SkillProgramTriggerWindow.DrawPhaseStarting)
+        else if (ShiGuoYuanEditions.Xiugeng(f.SkillId) is not null && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng && w.Window is SkillProgramTriggerWindow.TurnBeforeStart or SkillProgramTriggerWindow.DrawPhaseStarting)
         {
         }
-        else if (f.SkillId == ShiGyChenshe && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanChenshe && _coreDyingOwnedCardSelectionsOperations.ExactDyingOwnedCardEntry(f, out var dying, out _) && dying.VictimSeat != f.OwnerSeat)
+        else if (ShiGuoYuanEditions.Chenshe(f.SkillId) is not null && op == SkillProgramEffectOp.ResolveMobileShiGuoYuanChenshe && _coreDyingOwnedCardSelectionsOperations.ExactDyingOwnedCardEntry(f, out var dying, out _) && dying.VictimSeat != f.OwnerSeat)
             r = r with
             {
                 DyingId = dying.Id,
@@ -80,18 +80,20 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
             throw new InvalidOperationException("Shi Guo Yuan lost its original card use, turn/draw boundary or other-dying entry.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.WindowId, f.TriggerId!));
-        if (f.SkillId == ShiGyXiugeng && f.TriggerId == "compare-record")
+        if (ShiGuoYuanEditions.Xiugeng(f.SkillId) is { } rule && f.TriggerId == "compare-record")
         {
             var target = w.TargetSeat!.Value;
-            var record = ShiGyRecordedHand(f.OwnerSeat, f.SkillInstanceId, target) ?? throw new InvalidOperationException("Xiugeng lost its current recorded target.");
+            var record = RecordedHand(f.OwnerSeat, f.SkillId, f.SkillInstanceId, target) ?? throw new InvalidOperationException("Xiugeng lost its current recorded target.");
             var actual = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[target]).Count;
-            var draw = actual <= record.HandCount;
+            var draw = rule.DrawCount(actual, record.HandCount);
             var limit = actual >= record.HandCount;
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyComparedEvent(f.Id, record.FrameId, target, actual, record.HandCount, draw, limit));
+            if (limit) SkillState.RaiseHandLimit(target, ShiGyXiugeng);
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new ShiGyComparedEvent(f.Id, record.FrameId, target, actual, record.HandCount, draw == 2, limit) { DrawCount = draw });
             if (limit)
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyHandLimitRaisedEvent(f.Id, target));
-            if (draw)
-                return BeginShiGyDraw(f, target, new("skill.mobile-shi-guo-yuan.xiugeng.draw"));
+            if (draw > 0)
+                return BeginShiGyDraw(f, target, draw, new("skill.mobile-shi-guo-yuan.xiugeng.draw"));
 
             FinishShiGy(f);
             return SkillProgramStepOutcome.AwaitChild;
@@ -123,7 +125,13 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         }
 
         if (r.Stage == ShiGyStage.Record)
-            return _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && !r.Seats.Contains(p.Seat) && r.Seats.Count < 2).Select(p => C("record", "记录 " + p.Name + $" 的手牌数（当前{(_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count)}张）", p.Seat)).Append(C("finish", $"确认记录（已选{(r.Seats.Count)}/2）")).ToArray();
+        {
+            var maximum = ShiGuoYuanEditions.Xiugeng(f.SkillId)!.Value.Maximum;
+            return _coreMatchParticipantsPlayersAccess._players
+                .Where(p => p.IsAlive && !r.Seats.Contains(p.Seat) && r.Seats.Count < maximum)
+                .Select(p => C("record", $"记录 {p.Name} 的手牌数（当前{_corePhysicalOwnedCardQueriesOperations.GetHand(p).Count}张）", p.Seat))
+                .Append(C("finish", $"确认记录（已选{r.Seats.Count}/{maximum}）")).ToArray();
+        }
         if (r.Stage == ShiGyStage.Discard && r.Index < r.Seats.Count && r.Seats[r.Index] is >= 0 and var payer && _coreMatchParticipantsPlayersAccess._players[payer].IsAlive)
             return ShiGyDiscardChoices(f, payer);
         if (r.Stage == ShiGyStage.UseChoice)
@@ -146,7 +154,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, r.Stage switch
         {
-            ShiGyStage.Record => "修耕：记录至多两名角色当前的手牌数；确认后替换上次记录。",
+            ShiGyStage.Record => $"修耕：记录至多{ShiGuoYuanEditions.Xiugeng(f.SkillId)!.Value.Maximum}名角色当前的手牌数。确认后替换上次记录。",
             ShiGyStage.Discard => $"陈赦：依次弃置本人、濒死角色、伤害来源各一张区域牌（第{(r.Index + 1)}/3项）。",
             ShiGyStage.UseChoice => "清蹈：可以无距离限制使用一张手牌。",
             ShiGyStage.Benefit when !r.Damaged && choices.Count == 1 => "清蹈：你未受此牌伤害，可以获得一张【杀】。",
@@ -180,9 +188,11 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
 
         if (r.Stage == ShiGyStage.Record && branch == "finish")
         {
+            SkillState.ReplaceRecordedHands(f, r.Seats, seat =>
+                _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[seat]).Count);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyRecordCommittedEvent(f.Id, r.Source, r.Seats.Count));
-            foreach (var seat in r.Seats)
-                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyHandRecordedEvent(f.Id, seat, _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[seat]).Count));
+            foreach (var hand in SkillState.RecordedHands(f.OwnerSeat, f.SkillId, f.SkillInstanceId))
+                _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyHandRecordedEvent(f.Id, hand.Target, hand.HandCount));
             FinishShiGy(f);
             return;
         }
@@ -196,7 +206,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
             var card = candidates.FirstOrDefault(c => kind == CardKind.Slash ? CoreNativeCardClassificationsRuntime.IsSlashCard(c.Kind) : c.Kind == kind);
             if (peak && card is null)
             {
-                BeginShiGyDraw(f, f.OwnerSeat, new("skill.card-peak-doudizhu-shi-guo-yuan.qingdao.draw"));
+                BeginShiGyDraw(f, f.OwnerSeat, 1, new("skill.card-peak-doudizhu-shi-guo-yuan.qingdao.draw"));
                 return;
             }
 
@@ -230,12 +240,17 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         var suit = _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[payer], cardToDiscard);
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r with { Stage = ShiGyStage.Movement, Before = before, After = before, Index = r.Index + 1 }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-        _coreNativeLogicalDiscardsOperations.MoveLogicalDiscard(f.OwnerSeat, f.OwnerSeat, cardToDiscard, from, ShiGyDiscardReason, movement => _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id), parentFrameId: f.Id);
-        var movement = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Single(m => m.Sequence > before && m.CardId == cardToDiscard.Id && m.From == from && m.Reason == ShiGyDiscardReason);
-        var paid = new ShiGyPaidCard(r.Index, payer, cardToDiscard.Id, from, movement.To, suit, movement.Sequence);
+        ShiGyPaidCard? paid = null;
+        _coreNativeLogicalDiscardsOperations.MoveLogicalDiscard(f.OwnerSeat, f.OwnerSeat, cardToDiscard, from, ShiGyDiscardReason, movement =>
+        {
+            _characterBianFuRenOlOperations.RecordBianFuRenForeignDiscardProducer(movement, f.OwnerSeat, f.Id);
+            if (movement.From == from && movement.To == CardLocation.DiscardPile && movement.CardId == cardToDiscard.Id)
+                paid = new ShiGyPaidCard(r.Index, payer, cardToDiscard.Id, from, movement.To, suit, movement.Sequence);
+        }, parentFrameId: f.Id);
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f with { ShiGuoYuan = f.ShiGuoYuan!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, Paid = r.Paid.Append(paid).ToArray() } });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyDiscardPaidEvent(f.Id, paid));
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with { ShiGuoYuan = f.ShiGuoYuan!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, Paid = paid is null ? r.Paid : r.Paid.Append(paid).ToArray() } });
+        if (paid is not null)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyDiscardPaidEvent(f.Id, paid));
         ContinueShiGy(f.Id);
     }
 
@@ -262,13 +277,13 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
             if (r.Stage == ShiGyStage.RecoveryChildren)
             {
                 _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r with { Stage = ShiGyStage.LostSkillChildren }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-                _coreProgramSkillChangesOperations.ReplaceProgramSkills(f, [ShiGyChenshe], [], ProgramSkillSourceRemoval.Enabled, acquireFirst: false);
+                _coreProgramSkillChangesOperations.ReplaceProgramSkills(f, [f.SkillId], [], ProgramSkillSourceRemoval.Enabled, acquireFirst: false);
                 _coreProgramSkillChangesOperations.CommitProgramSkillChangeFact(f, new ShiGyChensheLostEvent(f.Id, f.OwnerSeat));
                 ContinueShiGy(id);
                 return true;
             }
 
-            if (f.SkillId != ShiGyChenshe || r.Stage != ShiGyStage.Movement)
+            if (ShiGuoYuanEditions.Chenshe(f.SkillId) is null || r.Stage != ShiGyStage.Movement)
             {
                 FinishShiGy(f);
                 return true;
@@ -293,7 +308,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
 
             if (r.Index == r.Seats.Count)
             {
-                if (r.Paid.Count == 3 && r.Paid.Select(p => p.ParticipantIndex).SequenceEqual([0, 1, 2]) && r.Paid.Select(p => p.Suit).Distinct().Count() == 1 && _coreMatchParticipantsPlayersAccess._players[r.Victim].IsAlive)
+                if (ChensheMatches(f.SkillId, r.Paid) && _coreMatchParticipantsPlayersAccess._players[r.Victim].IsAlive)
                 {
                     _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiGuoYuan = r with { Stage = ShiGyStage.RecoveryChildren }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
                     _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiGyRescueIssuedEvent(f.Id, r.Victim, _coreMatchParticipantsPlayersAccess._players[r.Victim].MaxHp));
@@ -311,13 +326,27 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         return true;
     }
 
+    private static bool ChensheMatches(string skillId, IReadOnlyList<ShiGyPaidCard> cards)
+    {
+        if (cards is not [{ ParticipantIndex: 0 }, { ParticipantIndex: 1 }, { ParticipantIndex: 2 }] ||
+            cards.Any(card => card.Suit == Suit.None))
+            return false;
+        return ShiGuoYuanEditions.Chenshe(skillId) switch
+        {
+            ChensheRule.LimitedSameColor => cards.All(card =>
+                CoreNativeCardClassificationsRuntime.IsRedSuit(card.Suit) == CoreNativeCardClassificationsRuntime.IsRedSuit(cards[0].Suit)),
+            ChensheRule.SameSuit or ChensheRule.LimitedSameSuit => cards.All(card => card.Suit == cards[0].Suit),
+            _ => false
+        };
+    }
+
     [ProgramContinuation(ProgramContinuationKind.Movement, 48100)]
     internal bool ReturnShiGyMovement(ProgramSkillFrame f) => f.ShiGuoYuan is not null && ContinueShiGy(f.Id);
-    private SkillProgramStepOutcome BeginShiGyDraw(ProgramSkillFrame frame, int recipient, CardMoveReason reason)
+    private SkillProgramStepOutcome BeginShiGyDraw(ProgramSkillFrame frame, int recipient, int count, CardMoveReason reason)
     {
-        frame = frame with { ShiGuoYuan = frame.ShiGuoYuan! with { Stage = ShiGyStage.Drawing, Victim = recipient } };
+        frame = frame with { ShiGuoYuan = frame.ShiGuoYuan! with { Stage = ShiGyStage.Drawing, Victim = recipient, RequestedDraw = count } };
         _coreRuntimeOperations.ReplaceRuntimeTop(frame);
-        return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, recipient, ShiGyDrawCount(frame), reason);
+        return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, recipient, count, reason);
     }
 
     [ProgramNativeDrawReturn(SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng, SkillProgramEffectOp.ResolveMobileShiGuoYuanQingdao)]
@@ -325,7 +354,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
         var r = f.ShiGuoYuan!;
-        if (r.Stage != ShiGyStage.Drawing || d.RecipientSeat != r.Victim || d.RequestedCount != ShiGyDrawCount(f))
+        if (r.Stage != ShiGyStage.Drawing || d.RecipientSeat != r.Victim || d.RequestedCount != r.RequestedDraw)
             throw new InvalidOperationException("The draw lost its original recipient or amount.");
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { ShiGuoYuan = r with { Stage = ShiGyStage.DrawChildren, Before = d.SequenceBefore, After = d.SequenceAfter }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         ContinueShiGy(f.Id);

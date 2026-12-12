@@ -22,6 +22,30 @@
         { "id": "other-dying", "window": "dyingEntering", "subject": "any", "optional": true,
           "effects": [{ "op": "resolveMobileShiGuoYuanChenshe", "target": "owner" }] }
       ]
+    },
+    {
+      "id": "card:elite-i-shi-xiugeng", "revision": 1,
+      "reuse": { "from": "mobile:shi-xiugeng", "sections": ["triggers"] }
+    },
+    {
+      "id": "card:elite-ii-shi-xiugeng", "revision": 1,
+      "reuse": { "from": "mobile:shi-xiugeng", "sections": ["triggers"] }
+    },
+    {
+      "id": "card:elite-iii-shi-xiugeng", "revision": 1,
+      "reuse": { "from": "mobile:shi-xiugeng", "sections": ["triggers"] }
+    },
+    {
+      "id": "card:elite-i-shi-chenshe", "revision": 1,
+      "triggers": [
+        { "id": "other-dying", "window": "dyingEntering", "subject": "any", "optional": true,
+          "usageScope": "game", "usageLimit": 1,
+          "effects": [{ "op": "resolveMobileShiGuoYuanChenshe", "target": "owner" }] }
+      ]
+    },
+    {
+      "id": "card:elite-ii-shi-chenshe", "revision": 1,
+      "reuse": { "from": "card:elite-i-shi-chenshe", "sections": ["triggers"] }
     }
   ]
 }

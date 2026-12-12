@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:guo-yuan",
+  "skills": [
+    {
+      "registrationOrder": 924260,
+      "programBundle": "mobile-shi-guo-yuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-iii-shi-xiugeng",
+        "name": "修耕",
+        "description": "回合开始时，你可以记录至多三名角色各自的手牌数。这些角色的摸牌阶段开始时，若其手牌数不大于记录值，其摸两张牌。若其手牌数不小于记录值，其手牌上限+1。手牌数等于记录值时，两项均执行。",
+        "executionForms": "State, Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924261,
+      "pools": { "current": 924261 },
+      "definition": {
+        "id": "card:elite-iii-shi-guo-yuan",
+        "name": "势国渊·精英测试III",
+        "portraitKey": "mobile-shi-guo-yuan",
+        "skillId": "mobile:shi-qingdao",
+        "additionalSkillIds": ["card:elite-iii-shi-xiugeng", "card:elite-ii-shi-chenshe"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:guo-yuan",
+        "variantId": "card-elite-iii-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ public sealed record ShiGyPaidCard(int ParticipantIndex, int OwnerSeat, int Card
 public sealed record ShiGyNativeUse(long FrameId, CardConversionSource Source, string Hash, int Turn, int Actor, int CardId, LegalAction Action, long UseId, long ActionId);
 public sealed record ShiGyReceipt(CardConversionSource Source, string Hash, int Turn, long WindowId, ShiGyStage Stage)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RequestedDraw { get; init; }
     public bool Damaged { get; init; }
     public long OriginalUse { get; init; }
     public long DyingId { get; init; }
@@ -30,7 +31,10 @@ public sealed partial record CardUseFrame
 public sealed record ShiGyStartedEvent(long FrameId, CardConversionSource Source, string Hash, int Turn, long WindowId, string TriggerId) : IGameEvent;
 public sealed record ShiGyRecordCommittedEvent(long FrameId, CardConversionSource Source, int Count) : IGameEvent;
 public sealed record ShiGyHandRecordedEvent(long FrameId, int Target, int HandCount) : IGameEvent;
-public sealed record ShiGyComparedEvent(long FrameId, long RecordFrameId, int Target, int ActualHand, int RecordedHand, bool DrawTwo, bool RaiseLimit) : IGameEvent;
+public sealed record ShiGyComparedEvent(long FrameId, long RecordFrameId, int Target, int ActualHand, int RecordedHand, bool DrawTwo, bool RaiseLimit) : IGameEvent
+{
+    public int DrawCount { get; init; } = DrawTwo ? 2 : 0;
+}
 public sealed record ShiGyHandLimitRaisedEvent(long FrameId, int Target) : IGameEvent;
 public sealed record ShiGyDiscardPaidEvent(long FrameId, ShiGyPaidCard Card) : IGameEvent;
 public sealed record ShiGyBenefitObtainedEvent(long FrameId, CardKind RequestedKind, int? CardId) : IGameEvent;
@@ -63,6 +67,34 @@ internal sealed class ShiGuoYuanHandler(SkillProgramEffectOp op) : ISkillProgram
     public SkillProgramEffectOp Op => op;
     public SkillProgramStepOutcome Execute(SkillProgramEffect e, ProgramSkillFrame f, int target, ISkillProgramEffectHost host) => host.GetCapability<IShiGuoYuanHost>().Begin(f, op);
 }
+internal readonly record struct XiugengRule(int Maximum, bool Refill)
+{
+    internal int DrawCount(int current, int recorded) =>
+        Refill ? Math.Max(0, recorded - current) : current <= recorded ? 2 : 0;
+}
+
+internal enum ChensheRule { SameSuit, LimitedSameSuit, LimitedSameColor }
+
+internal static class ShiGuoYuanEditions
+{
+    internal static XiugengRule? Xiugeng(string skillId) => skillId switch
+    {
+        "card:elite-i-shi-xiugeng" => new(2, true),
+        "card:elite-ii-shi-xiugeng" => new(3, true),
+        "card:elite-iii-shi-xiugeng" => new(3, false),
+        "mobile:shi-xiugeng" => new(2, false),
+        _ => null
+    };
+
+    internal static ChensheRule? Chenshe(string skillId) => skillId switch
+    {
+        "card:elite-i-shi-chenshe" => ChensheRule.LimitedSameSuit,
+        "card:elite-ii-shi-chenshe" => ChensheRule.LimitedSameColor,
+        "mobile:shi-chenshe" => ChensheRule.SameSuit,
+        _ => null
+    };
+}
+
 internal static class ShiGuoYuanComposition
 {
     [ProgramCatalogValidation(48100)] internal static void Validate(string path, SkillProgram p)
@@ -73,8 +105,18 @@ internal static class ShiGuoYuanComposition
         var valid = p.Id switch
         {
             "mobile:shi-qingdao" or "card:peak-doudizhu-shi-qingdao" => p.Triggers is [{ Id: "damage-use-completed", Window: SkillProgramTriggerWindow.CardUseCompleted, OwnerRelation: SkillProgramCardActionOwnerRelation.Target, Optional: true } t] && Plain(t, ops[0]),
-            "mobile:shi-xiugeng" => p.Triggers.Count == 2 && p.Triggers.Any(t => t.Id == "record-hands" && t.Window == SkillProgramTriggerWindow.TurnBeforeStart && t.Optional && Plain(t, ops[1])) && p.Triggers.Any(t => t.Id == "compare-record" && t.Window == SkillProgramTriggerWindow.DrawPhaseStarting && t.Subject == SkillProgramTriggerSubject.Owner && t.TurnOwnerScope == SkillProgramTurnOwnerScope.AnyLiving && !t.Optional && Plain(t, ops[1])),
-            "mobile:shi-chenshe" => p.Triggers is [{ Id: "other-dying", Window: SkillProgramTriggerWindow.DyingEntering, Optional: true } t] && Plain(t, ops[2]),
+            _ when ShiGuoYuanEditions.Xiugeng(p.Id) is not null =>
+                p.Triggers.Count == 2 && p.Triggers.All(t => t.Subject == SkillProgramTriggerSubject.Owner &&
+                    t.UsageScope is null && t.UsageLimit is null && Plain(t, ops[1])) &&
+                p.Triggers.Any(t => t.Id == "record-hands" && t.Window == SkillProgramTriggerWindow.TurnBeforeStart && t.Optional) &&
+                p.Triggers.Any(t => t.Id == "compare-record" && t.Window == SkillProgramTriggerWindow.DrawPhaseStarting &&
+                    t.TurnOwnerScope == SkillProgramTurnOwnerScope.AnyLiving && !t.Optional),
+            _ when ShiGuoYuanEditions.Chenshe(p.Id) is { } rescue =>
+                p.Triggers is [{ Id: "other-dying", Window: SkillProgramTriggerWindow.DyingEntering,
+                    Subject: SkillProgramTriggerSubject.Any, Optional: true } t] && Plain(t, ops[2]) &&
+                (rescue == ChensheRule.SameSuit
+                    ? t.UsageScope is null && t.UsageLimit is null
+                    : t.UsageScope == SkillUsageScope.Game && t.UsageLimit == 1),
             _ => false
         };
         if (!valid || p.Activations.Count != 0 || p.ViewAs.Count != 0 || p.BooleanStates.Count != 0 || p.CardPolicies.Count != 0)

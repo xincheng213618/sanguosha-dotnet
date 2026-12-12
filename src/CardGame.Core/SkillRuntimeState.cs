@@ -41,6 +41,7 @@ public enum SkillPolarity
     Yin
 }
 
+internal sealed record RecordedParticipantHand(long FrameId, int Target, int HandCount);
 internal readonly record struct ProgramChoiceMemoryKey(
     int OwnerSeat, string SkillId, string SkillInstanceId, string TriggerId, string ChoiceBind, int SubjectSeat);
 
@@ -57,6 +58,25 @@ public sealed class SkillRuntimeStateStore
     private readonly Dictionary<SkillStateKey, SkillPolarity> _initialPolarities = [];
     private readonly Dictionary<SkillStateKey, SkillPolarity> _polarities = [];
     private readonly Dictionary<ProgramChoiceMemoryKey, string> _lastParticipantChoices = [];
+
+    private readonly Dictionary<(int OwnerSeat, string SkillId, string InstanceId), IReadOnlyList<RecordedParticipantHand>> _recordedHands = [];
+    private readonly Dictionary<(int RecipientSeat, string EffectId), int> _issuedHandLimits = [];
+
+    internal IReadOnlyList<RecordedParticipantHand> RecordedHands(int ownerSeat, string skillId, string instanceId) =>
+        _recordedHands.GetValueOrDefault((ownerSeat, skillId, instanceId)) ?? [];
+
+    internal void ReplaceRecordedHands(ProgramSkillFrame frame, IReadOnlyList<int> seats, Func<int, int> handCount)
+    {
+        var values = seats.Select(seat => new RecordedParticipantHand(frame.Id, seat, handCount(seat))).ToArray();
+        _recordedHands[(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId)] = Array.AsReadOnly(values);
+    }
+
+    // A granted increase belongs to its recipient even after the issuing skill disappears.
+    internal int IssuedHandLimitBonus(int recipientSeat, string effectId) =>
+        _issuedHandLimits.GetValueOrDefault((recipientSeat, effectId));
+
+    internal void RaiseHandLimit(int recipientSeat, string effectId) =>
+        _issuedHandLimits[(recipientSeat, effectId)] = checked(IssuedHandLimitBonus(recipientSeat, effectId) + 1);
 
     internal string? LastParticipantChoice(ProgramChoiceMemoryKey key) => _lastParticipantChoices.GetValueOrDefault(key);
 
@@ -133,6 +153,15 @@ public sealed class SkillRuntimeStateStore
     internal void ResetOwner(int ownerSeat)
     {
         foreach (var key in _usage.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _usage.Remove(key);
+        foreach (var key in _issuedHandLimits.Keys.Where(key => key.RecipientSeat == ownerSeat).ToArray())
+            _issuedHandLimits.Remove(key);
+        foreach (var (key, hands) in _recordedHands.ToArray())
+        {
+            if (key.OwnerSeat == ownerSeat)
+                _recordedHands.Remove(key);
+            else if (hands.Any(hand => hand.Target == ownerSeat))
+                _recordedHands[key] = Array.AsReadOnly(hands.Where(hand => hand.Target != ownerSeat).ToArray());
+        }
         foreach (var key in _initialPolarities.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _initialPolarities.Remove(key);
         foreach (var key in _polarities.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _polarities.Remove(key);
         foreach (var key in _lastParticipantChoices.Keys.Where(key => key.OwnerSeat == ownerSeat || key.SubjectSeat == ownerSeat).ToArray())
@@ -220,6 +249,8 @@ public sealed class SkillRuntimeStateStore
             _polarities[stateKey] = initialState;
         else
             _polarities.Remove(stateKey);
+        foreach (var key in _recordedHands.Keys.Where(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId).ToArray())
+            _recordedHands.Remove(key);
         foreach (var key in _lastParticipantChoices.Keys
                      .Where(key => key.OwnerSeat == ownerSeat && string.Equals(key.SkillId, skillId, StringComparison.Ordinal)).ToArray())
             _lastParticipantChoices.Remove(key);

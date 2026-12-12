@@ -211,6 +211,8 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Shi Guo Yuan Elite Xiugeng: record caps, three-card deficit and equal hands cold", EliteShiGuoYuanChecks.RecordCapsDeficitAndEqualHandsCold),
+    ("Shi Guo Yuan: elite Chenshe matches suit or color and spends its one attempt cold", EliteShiGuoYuanChensheChecks.SuitColorAndLimitedAttemptCold),
     ("Shi Guo Yuan: frozen comparison permanent limit and latest record cold", ShiGuoYuanChecks.FrozenComparisonPersistentLimitAndLatestRecordCold),
     ("Shi Xin Xian Ying: own private view atomic discard suit quota and self Qingshi cold", ShiXinXianYingChecks.OwnPrivateViewAtomicDiscardSuitQuotaAndSelfQingshiCold),
     ("Elite Shi Xin Xian Ying: third unique leader and tie cold", ShiXinXianYingChecks.EliteJiejieThirdUniqueLeaderAndTieCold),

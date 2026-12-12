@@ -6871,7 +6871,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         PublicPileCashOutContract.ValidateTrigger(path, parsedTrigger);
         GiftedSlashRewardContract.ValidateTrigger(path, parsedTrigger);
         DrawAdviceContract.ValidateTrigger(path, parsedTrigger);
-        var isXiugengRecordedDraw = skillId == "mobile:shi-xiugeng" && id == "compare-record" &&
+        var isXiugengRecordedDraw = id == "compare-record" &&
             subject == SkillProgramTriggerSubject.Owner && turnOwnerScope == SkillProgramTurnOwnerScope.AnyLiving && !optional &&
             drawPhaseMode == SkillProgramDrawPhaseMode.Additive && condition.Kind == SkillProgramTriggerConditionKind.Always &&
             usageScope is null && usageLimit is null && choiceGroup is null &&

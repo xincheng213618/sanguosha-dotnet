@@ -41,8 +41,6 @@ internal sealed partial class CharacterGuoYuanMobileShiEntries
     internal bool ShiGyMovement(ProgramSkillFrame f, SkillProgramEffect? effect, ProgramMovementContinuation p) => _resolve().ShiGyMovement(f, effect, p);
     internal ProgramSkillFrame? ShiGyObserverRoot() => _resolve().ShiGyObserverRoot();
     internal bool ShiGyOffTurnSlash(long id, int actor) => _resolve().ShiGyOffTurnSlash(id, actor);
-    internal ShiGyRecordCommittedEvent? ShiGyRecord(int owner, string instance) => _resolve().ShiGyRecord(owner, instance);
-    internal ShiGyHandRecordedEvent? ShiGyRecordedHand(int owner, string instance, int target) => _resolve().ShiGyRecordedHand(owner, instance, target);
     internal bool ShiGyRecoveryParent(ProgramSkillFrame f, RecoveryReplacementFrame recovery) => _resolve().ShiGyRecoveryParent(f, recovery);
     internal bool ShiGySlashDistance(ProgramSlashDistanceQuery q) => _resolve().ShiGySlashDistance(q);
     internal bool ShiGySlashQuota(ProgramSlashQuotaQuery q) => _resolve().ShiGySlashQuota(q);

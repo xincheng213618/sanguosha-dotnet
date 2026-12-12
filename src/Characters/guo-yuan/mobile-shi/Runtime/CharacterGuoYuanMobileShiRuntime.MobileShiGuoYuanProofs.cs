@@ -3,7 +3,12 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterGuoYuanMobileShiRuntime
 {
-    internal bool ValidShiGy(ProgramSkillFrame f) => f.ShiGuoYuan is { } r && f.InstructionIndex == 1 && r.Source == ShiGySource(f) && r.Hash == f.GameplayHash && r.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber && r.WindowId == f.WindowContext?.ParentFrameId && Enum.IsDefined(r.Stage) && r.Before >= 0 && r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyStartedEvent>().Count(e => e == new ShiGyStartedEvent(f.Id, r.Source, r.Hash, r.Turn, r.WindowId, f.TriggerId!)) == 1;
+    internal bool ValidShiGy(ProgramSkillFrame f) =>
+        f.ShiGuoYuan is { } r && f.InstructionIndex == 1 && r.Source == ShiGySource(f) &&
+        r.Hash == f.GameplayHash && r.Turn == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber &&
+        r.WindowId == f.WindowContext?.ParentFrameId && Enum.IsDefined(r.Stage) && r.Before >= 0 &&
+        r.After >= r.Before && r.After <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence &&
+        (r.Stage != ShiGyStage.Drawing || r.RequestedDraw > 0);
     internal bool ShiGyMovement(ProgramSkillFrame f, SkillProgramEffect? effect, ProgramMovementContinuation p)
     {
         if (f.ShiGuoYuan is not { } r || p != f.PendingMovementContinuation || p.SubjectSeat != f.OwnerSeat || p.BeforeCount != 0 || p.CoverageResultBind is not null || !ValidShiGy(f) || effect?.Op is not (SkillProgramEffectOp.ResolveMobileShiGuoYuanQingdao or SkillProgramEffectOp.ResolveMobileShiGuoYuanXiugeng or SkillProgramEffectOp.ResolveMobileShiGuoYuanChenshe))
@@ -17,7 +22,7 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
         if (f.ShiGuoYuan is not { } r || !ValidShiGy(f))
             return false;
         if (child is NativeDrawAttemptFrame draw)
-            return r.Stage == ShiGyStage.Drawing && CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, r.Victim, ShiGyDrawCount(f));
+            return r.Stage == ShiGyStage.Drawing && CoreGameEngineNativeDrawAttemptsRuntime.MatchesProgramDrawAttempt(f, draw, r.Victim, r.RequestedDraw);
         if (child is CardUseFrame use)
             return r.Stage == ShiGyStage.NativeUse && IsShiGyNative(use);
         if (child is CardDeclarationFrame d)
@@ -63,19 +68,26 @@ internal sealed partial class CharacterGuoYuanMobileShiRuntime
 
     internal IReadOnlyList<ProgramPublicRuleStateSnapshot> MobileShiGuoYuanPublicStates(CharacterState owner, string skillId)
     {
-        if (!IsShiGyQingdao(skillId) && skillId is not (ShiGyXiugeng or ShiGyChenshe))
-            return[];
+        var recordRule = ShiGuoYuanEditions.Xiugeng(skillId);
+        var rescue = ShiGuoYuanEditions.Chenshe(skillId);
+        if (!IsShiGyQingdao(skillId) && recordRule is null && rescue is null)
+            return [];
         var states = new List<ProgramPublicRuleStateSnapshot>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Where(i => i.SkillId == skillId))
         {
-            if (skillId == ShiGyXiugeng)
+            var id = instance.SkillInstanceId;
+            if (recordRule is { } rule)
             {
-                states.Add(new(instance.SkillInstanceId, "xiugeng-hand-limit", ProgramPublicRuleStateKind.PersistentHandLimit, ShiGyHandLimitBonus(owner.Seat)));
-                if (ShiGyRecord(owner.Seat, instance.SkillInstanceId)is { } record)
-                    states.AddRange(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiGyHandRecordedEvent>().Where(e => e.FrameId == record.FrameId).Select(e => new ProgramPublicRuleStateSnapshot(instance.SkillInstanceId, "xiugeng-seat-" + e.Target, ProgramPublicRuleStateKind.GameActivationProgress, e.HandCount)));
+                states.Add(new(id, "xiugeng-maximum", ProgramPublicRuleStateKind.GameActivationProgress, rule.Maximum));
+                states.Add(new(id, "xiugeng-hand-limit", ProgramPublicRuleStateKind.PersistentHandLimit, ShiGyHandLimitBonus(owner.Seat)));
+                foreach (var hand in SkillState.RecordedHands(owner.Seat, skillId, id))
+                    states.Add(new(id, "xiugeng-seat-" + hand.Target, ProgramPublicRuleStateKind.GameActivationProgress, hand.HandCount));
             }
+            else if (rescue is ChensheRule.LimitedSameSuit or ChensheRule.LimitedSameColor)
+                states.Add(new(id, "chenshe-ready", ProgramPublicRuleStateKind.ActivationLimit, 1,
+                    SkillState.GetUsage(owner.Seat, skillId, "other-dying@" + id, SkillUsageScope.Game), SkillUsageScope.Game));
             else
-                states.Add(new(instance.SkillInstanceId, IsShiGyQingdao(skillId) ? "qingdao-ready" : "chenshe-ready", ProgramPublicRuleStateKind.GameActivationProgress, 1));
+                states.Add(new(id, IsShiGyQingdao(skillId) ? "qingdao-ready" : "chenshe-ready", ProgramPublicRuleStateKind.GameActivationProgress, 1));
         }
 
         return states.ToArray();
