@@ -1,0 +1,33 @@
+{
+  "skills": [
+    { "id": "card:zhongjie", "revision": 1,
+      "triggers": [{
+        "id": "rescue", "window": "dyingEntering", "subject": "any", "optional": true,
+        "usageScope": "round", "usageLimit": 1,
+        "effects": [
+          { "op": "selectTarget", "target": "owner", "targetKind": "eventTarget" },
+          { "op": "recover", "target": "selectedTarget", "amount": 1 },
+          { "op": "draw", "target": "selectedTarget", "amount": 1, "awaitMovementTriggers": true }
+        ]
+      }]
+    },
+    { "id": "card:sushou", "revision": 1,
+      "triggers": [
+        { "id": "own", "window": "playPhaseStarting", "subject": "owner", "turnOwnerScope": "own", "optional": true,
+          "effects": [
+            { "op": "loseHp", "target": "owner", "amount": 1 },
+            { "op": "draw", "target": "owner", "amountExpr": ["lostHp", "owner"], "awaitMovementTriggers": true }
+          ]
+        },
+        { "id": "other", "window": "playPhaseStarting", "subject": "owner", "turnOwnerScope": "otherLiving", "optional": true,
+          "effects": [
+            { "op": "loseHp", "target": "owner", "amount": 1 },
+            { "op": "captureNumber", "target": "owner", "resultBind": "lost", "valueExpr": ["lostHp", "owner"] },
+            { "op": "draw", "target": "owner", "amountExpr": ["number", "lost"], "awaitMovementTriggers": true },
+            { "op": "exchangeViewedHandCards", "target": "owner" }
+          ]
+        }
+      ]
+    }
+  ]
+}

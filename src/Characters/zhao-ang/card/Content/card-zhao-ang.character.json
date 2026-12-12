@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhao-ang",
+  "skills": [
+    {
+      "registrationOrder": 928200,
+      "programBundle": "card-zhao-ang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:zhongjie",
+        "name": "忠节",
+        "description": "每轮限一次，当一名角色因失去体力进入濒死状态时，你可以令其回复1点体力并摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 928201,
+      "programBundle": "card-zhao-ang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:sushou",
+        "name": "夙守",
+        "description": "一名角色的出牌阶段开始时，若其手牌数为全场唯一最多，你可以失去1点体力，然后摸X张牌（X为你已损失的体力值）。若其为其他角色，你观看其一半的手牌（向下取整），并可以用至多X张手牌替换其中等量的牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [{
+    "registrationOrder": 928202,
+    "pools": { "current": 928202 },
+    "definition": {
+      "id": "card:zhao-ang",
+      "name": "赵昂",
+      "portraitKey": "card-zhao-ang",
+      "skillId": "card:zhongjie",
+      "additionalSkillIds": ["card:sushou"],
+      "factionId": "wei",
+      "baseHp": 4,
+      "initialHp": 3,
+      "gender": "Male",
+      "characterId": "character:zhao-ang",
+      "variantId": "card",
+      "rulesetId": "card"
+    }
+  }]
+}

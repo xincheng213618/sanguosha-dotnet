@@ -9,7 +9,9 @@ internal sealed class NativeCardEffectEpisodeRuntime(IProgramRuntimeFrames frame
     {
         var use = Use(useId);
         var spec = issue.Spec;
+        var requireOriginal = spec.TargetAdmission == NativeCardEffectEpisodeTargetAdmission.RequireOriginalTargetsIgnoringDistance;
         if (issue.IssuerFrameId <= 0 || issue.InstructionIndex < 0 || issue.IssuanceSlot < 0 || issue.Source is null ||
+            requireOriginal && (spec.Scope != NativeCardEffectEpisodeScope.WholeUse || use.TargetSeats.Count == 0) ||
             string.IsNullOrWhiteSpace(issue.GameplayHash) || !ValidSeat(issue.Source.OwnerSeat) || spec.Count <= 0 ||
             !Enum.IsDefined(spec.Scope) || !Enum.IsDefined(spec.Replay) || !Enum.IsDefined(spec.TargetAdmission) ||
             spec.Scope == NativeCardEffectEpisodeScope.FrozenTarget && (spec.TargetSeat is not { } target || !ValidSeat(target)) ||
@@ -29,7 +31,10 @@ internal sealed class NativeCardEffectEpisodeRuntime(IProgramRuntimeFrames frame
             if (previous.Issue != issue) throw new InvalidOperationException("An effect episode key cannot change its issued meaning.");
             return previous;
         }
-        var issued = new NativeCardEffectEpisode(frames.NextId(), issue);
+        var issued = new NativeCardEffectEpisode(frames.NextId(), issue)
+        {
+            OriginalTargets = requireOriginal ? use.TargetSeats : null
+        };
         var original = state.Original;
         if (original.Trick is null && trick is not null) original = original with { Trick = trick };
         if (original.Simple is null && simple is not null) original = original with { Simple = simple };
@@ -127,6 +132,21 @@ internal sealed class NativeCardEffectEpisodeRuntime(IProgramRuntimeFrames frame
             var next = state.Episodes.Where(episode => !Settled(episode))
                 .OrderBy(episode => episode.Issue.Spec.Priority).ThenBy(episode => episode.Id).FirstOrDefault();
             if (next is null) return false;
+            if (next.Issue.Spec.TargetAdmission == NativeCardEffectEpisodeTargetAdmission.RequireOriginalTargetsIgnoringDistance)
+            {
+                if (next.OriginalTargets is not { Count: > 0 } targets ||
+                    next.Issue.Spec.Scope != NativeCardEffectEpisodeScope.WholeUse)
+                    throw new InvalidOperationException("The episode lost its original target list.");
+                if (!targets.SequenceEqual(current.TargetSeats) || !native.TargetsRemainLegal(current, ignoreDistance: true))
+                {
+                    // Only this issuer loses its remaining copies. Other issuers retain their own target rules.
+                    var stopped = next with { Cancelled = true };
+                    frames.Replace(useId, current with { EffectEpisodes = state with { Episodes = Replace(state.Episodes, stopped) } });
+                    events.AdvanceFact(new NativeCardEffectEpisodeCancelledEvent(useId, state.Original.ActionId, stopped));
+                    if (frames.Top?.Id != useId) return true;
+                    continue;
+                }
+            }
             var cursor = ResolveCursor(current, state, next);
             var started = next with { Started = next.Started + 1 };
             var local = started.Issue.Spec.Scope != NativeCardEffectEpisodeScope.WholeUse;

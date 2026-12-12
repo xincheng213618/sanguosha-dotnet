@@ -25,7 +25,7 @@ internal sealed partial class CoreGameEngineProgramCardUseRolesRuntime
         return _coreMatchParticipantsPlayersAccess._players.Where(target => !action.EffectiveDesignatedTargetSeats.Contains(target.Seat) && CanBeProgramCardUseRoleTarget(use, target)).Select(target => target.Seat).ToArray();
     }
 
-    internal bool CanBeProgramCardUseRoleTarget(CardUseFrame use, CharacterState target)
+    internal bool CanBeProgramCardUseRoleTarget(CardUseFrame use, CharacterState target, bool ignoreDistance = false)
     {
         var action = use.Action!;
         var actor = _coreMatchParticipantsPlayersAccess._players[action.ActorSeat];
@@ -35,9 +35,9 @@ internal sealed partial class CoreGameEngineProgramCardUseRolesRuntime
         var physical = action.PhysicalCards.Count > 0 ? _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(action.PhysicalCards[0].CardId)).Single(card => card.Id == action.PhysicalCards[0].CardId) : new Card(-1, kind, action.EffectiveSuit ?? Suit.None, action.EffectiveRank ?? 0);
         return kind switch
         {
-            CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash => _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, target, physical, action.ConversionChain.FirstOrDefault(), kind, _coreIssuedPlayUsePoliciesOperations.HasIssuedFirstPlayUseDistance(use.Id), use.Id, physicalCardIds: action.PhysicalCards.Select(c => c.CardId).ToArray()),
+            CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash => _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, target, physical, action.ConversionChain.FirstOrDefault(), kind, ignoreDistance || _coreIssuedPlayUsePoliciesOperations.HasIssuedFirstPlayUseDistance(use.Id), use.Id, physicalCardIds: action.PhysicalCards.Select(c => c.CardId).ToArray()),
             CardKind.Duel => true,
-            CardKind.Snatch => _corePhysicalOwnedCardQueriesOperations.HasTargetCard(target) && (_coreProvenanceCardPoliciesOperations.HasIssuedProvenanceUseDistance(use.Id, actor.Seat) || _coreDirectedCardPolicyQueriesOperations.HasCardDistanceExemption(actor, target, kind, use.Id) || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.IgnoreUseDistance, kind) || _coreNativeRuleQueriesOperations.GetCombatDistance(actor.Seat, target.Seat) == 1),
+            CardKind.Snatch => _corePhysicalOwnedCardQueriesOperations.HasTargetCard(target) && (ignoreDistance || _coreProvenanceCardPoliciesOperations.HasIssuedProvenanceUseDistance(use.Id, actor.Seat) || _coreDirectedCardPolicyQueriesOperations.HasCardDistanceExemption(actor, target, kind, use.Id) || _coreProgramCardPoliciesOperations.HasCardPolicy(actor, SkillProgramCardPolicyKind.IgnoreUseDistance, kind) || _coreNativeRuleQueriesOperations.GetCombatDistance(actor.Seat, target.Seat) == 1),
             CardKind.Dismantlement => _corePhysicalOwnedCardQueriesOperations.HasTargetCard(target),
             CardKind.FireAttack or CardKind.UnexpectedAssault => _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0,
             CardKind.DrawTwo => _characterSunLuBanBoundaryMobileOperations.Value.AllowsBoundarySunLuBanDrawTwoRoleTarget(use),

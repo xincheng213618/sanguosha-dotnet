@@ -137,6 +137,8 @@ dependency direction in the rest of native card-use scheduling.
 
 ## Turn-end deposits and Draw replacements
 
+A draw from a selected set uses the bounds of the current `SelectTargetSet` producer. This includes automatic selections with no prompt. Narrowing or releasing the set clears its bounds. The issuing frame freezes the recipients before the first draw, and the native draw cursor retains their order through movement triggers. A zero minimum still requires the existing optional-recipient checks.
+
 At `afterTurnEnded`, `storeTopCardInPublicPile` without `amount` stores one physical top card in the invoking instance's public pile without a capacity limit. Card-action deposits still require a capacity of 1 to 16. The pile keeps the same source across turns and follows ordinary source-loss and death cleanup.
 
 For Suwang, `ActualTurnDamageAmounts` totals positive applied damage by seat on `ActualTurnProgression`. HP loss, prevention and effects after the turn ended do not add points. At the completed turn's cutoff, the turn owner must have used a card on the skill holder, who must have received at most one point of damage from all sources combined. A subsequent cancellation preserves an established designation. Several qualifying uses still produce only one deposit.
@@ -144,6 +146,8 @@ For Suwang, `ActualTurnDamageAmounts` totals positive applied damage by seat on 
 At `drawPhaseStarting`, `obtainOwnPublicPile` requires a nonempty pile with the same seat, skill and instance. A replacement takes the entire pile to hand in one acquisition batch and waits for movement observers before the next instruction. Declining the replacement keeps the pile and the normal draw. A following `selectTargets` with `otherLiving`, `supportDraw` and bounds zero to one can commit an empty selection. The adjacent `draw` for `selectedTargets` then does nothing and the accepted replacement still stands.
 
 ## Acquisition, Give and exact movement requests
+
+- `ExchangeEqualHandCards` accepts equal, nonempty subsets of two living players' hands. Both selections must contain distinct current entries before the first movement. The exchange uses the same Processing and movement continuation as a whole-hand exchange, with face-down disclosure and one movement window for both directions. The selecting rule owns any narrower private sample and cap until it issues the exchange.
 
 - The paid reveal at Play start stores its cost count and the equipment portion on the original program invoice before movement. Older equipment-only invoices omit the latter and count every paid card as equipment. The reveal uses the sum once after discard children return. Resolving the claim and discarding the remainder use only cards still in Processing, even when equipment loss created extra child windows.
 

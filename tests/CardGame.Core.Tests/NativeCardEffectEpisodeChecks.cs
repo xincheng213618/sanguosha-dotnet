@@ -103,6 +103,30 @@ internal static class NativeCardEffectEpisodeChecks
             runtime.CompleteCurrent(useId);
             Need(runtime.CanContinueAfterActorDeath(useId),
                 "Returning the constrained extra copy leaves the original-use permission on its own native scope.");
+
+            participants.At(0).IsAlive = true;
+            var strict = new NativeCardEffectEpisodeSpec(70, Count: 3,
+                TargetAdmission: NativeCardEffectEpisodeTargetAdmission.RequireOriginalTargetsIgnoringDistance);
+            Reject(() => runtime.Issue(useId, Issue(first, 5, strict with
+                { Scope = NativeCardEffectEpisodeScope.FrozenTarget, TargetSeat = 1 })));
+            var repeated = runtime.Issue(useId, Issue(first, 5, strict));
+            var independent = runtime.Issue(useId, Issue(second, 5, new(80)));
+            var saved = (CardUseFrame)frames.Find(useId)!;
+            frames.Replace(useId, JsonSerializer.Deserialize<CardUseFrame>(JsonSerializer.Serialize(saved))!);
+            Need(runtime.Get(useId, repeated.Id)?.OriginalTargets is System.Collections.IList { IsReadOnly: true } &&
+                runtime.TryBegin(useId) && execution.IgnoredDistance && runtime.Current(useId)?.EpisodeId == repeated.Id,
+                "The recovered target list remains immutable and the distance exemption applies to the strict copy.");
+            execution.Legal = false;
+            Need(runtime.TryBegin(useId) && runtime.Get(useId, repeated.Id) is { Started: 1, Completed: 1, Cancelled: true } &&
+                runtime.Current(useId)?.EpisodeId == independent.Id,
+                "Losing legality cancels the remaining copies without cancelling an unrelated issuer.");
+            runtime.CompleteCurrent(useId);
+            execution.Legal = true;
+            var changed = runtime.Issue(useId, Issue(first, 6, strict));
+            var changedUse = (CardUseFrame)frames.Find(useId)!;
+            frames.Replace(useId, changedUse with { TargetSeats = [1] });
+            Need(!runtime.TryBegin(useId) && runtime.Get(useId, changed.Id) is { Started: 0, Cancelled: true },
+                "A legal subset of the original targets cannot start a strict whole-use copy.");
         }
         finally
         {
@@ -125,7 +149,13 @@ internal static class NativeCardEffectEpisodeChecks
         public bool IsMatchCompleted => false;
         public bool HasPendingTargets(CardUseFrame use) => PendingTargets;
         public bool IsUseIneffective(CardUseFrame use) => Ineffective;
-        public bool TargetsRemainLegal(CardUseFrame use) => true;
+        internal bool Legal { get; set; } = true;
+        internal bool IgnoredDistance { get; private set; }
+        public bool TargetsRemainLegal(CardUseFrame use, bool ignoreDistance = false)
+        {
+            IgnoredDistance = ignoreDistance;
+            return Legal;
+        }
         public bool ContinueSlashTargets(CardUseFrame use, NativeCardEffectOriginalState original,
             NativeCardEffectEpisodeCursor cursor) => throw new InvalidOperationException("The queue probe does not execute native Slash targets.");
         public bool Begin(CardUseFrame use, NativeCardEffectOriginalState original, NativeCardEffectEpisode episode,

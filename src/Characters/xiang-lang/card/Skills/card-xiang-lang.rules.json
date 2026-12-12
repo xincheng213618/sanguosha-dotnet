@@ -1,0 +1,32 @@
+{
+  "skills": [
+    {
+      "id": "card:kanji", "revision": 1,
+      "activations": [{
+        "id": "show", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 2,
+        "condition": { "kind": "handCountAtLeast", "value": 1 },
+        "effects": [{ "op": "revealHandForDistinctSuits", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "card:qianzheng", "revision": 1,
+      "triggers": [
+        {
+          "id": "recast", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+          "optional": true, "usageScope": "turn", "usageLimit": 2,
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "minimumCards": 2, "maximumCards": 2,
+              "zones": ["hand", "equipment"], "resultBind": "materials" },
+            { "op": "recordRecastClaim", "target": "owner", "sourceBind": "materials" }
+          ]
+        },
+        {
+          "id": "obtain", "window": "cardUseCompleted", "ownerRelation": "target",
+          "optional": true, "isSkillInvocation": false,
+          "effects": [{ "op": "obtainFinishedUseMaterials", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

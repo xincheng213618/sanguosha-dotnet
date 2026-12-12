@@ -36,6 +36,9 @@ internal sealed class IssueCurrentCardEffectEpisodeDescriptor : ProgramOperation
             TargetAdmission: r.Has("targetAdmission") ? r.RequiredEnum<NativeCardEffectEpisodeTargetAdmission>("targetAdmission") : NativeCardEffectEpisodeTargetAdmission.RetainIssued,
             ContinueAfterActorDeath: !r.Has("continueAfterActorDeath") || r.RequiredBool("continueAfterActorDeath"),
             ContinueOriginalAfterActorDeath: r.Has("continueOriginalAfterActorDeath") && r.RequiredBool("continueOriginalAfterActorDeath"));
+        if (spec.TargetAdmission == NativeCardEffectEpisodeTargetAdmission.RequireOriginalTargetsIgnoringDistance &&
+            spec.Scope != NativeCardEffectEpisodeScope.WholeUse)
+            throw new InvalidOperationException("Requiring every original target needs a whole-use episode.");
         return new(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), count, r.Condition())
             { CardEffectEpisode = new(spec, target) };
     }

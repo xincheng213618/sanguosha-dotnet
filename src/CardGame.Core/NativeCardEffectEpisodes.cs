@@ -4,7 +4,12 @@ namespace CardGame.Core;
 
 public enum NativeCardEffectEpisodeScope { WholeUse, FrozenTarget, ExecutionOccurrence, ExecutionPair }
 public enum NativeCardEffectEpisodeReplay { Original, BoundSelfRescueRecovery, ConsumePhysicalPlacement }
-public enum NativeCardEffectEpisodeTargetAdmission { RetainIssued, RequireCurrentTargetsLegal }
+public enum NativeCardEffectEpisodeTargetAdmission
+{
+    RetainIssued,
+    RequireCurrentTargetsLegal,
+    RequireOriginalTargetsIgnoringDistance
+}
 
 public sealed record NativeCardEffectEpisodeSpec(int Priority, NativeCardEffectEpisodeScope Scope = NativeCardEffectEpisodeScope.WholeUse,
     int Count = 1, int? TargetSeat = null, int? TargetIndex = null,
@@ -18,7 +23,16 @@ public sealed record NativeCardEffectEpisodeIssue(long IssuerFrameId, int Instru
     CardConversionSource Source, string GameplayHash, NativeCardEffectEpisodeSpec Spec);
 
 public sealed record NativeCardEffectEpisode(long Id, NativeCardEffectEpisodeIssue Issue, int Started = 0, int Completed = 0,
-    bool Cancelled = false);
+    bool Cancelled = false)
+{
+    private readonly IReadOnlyList<int>? _originalTargets;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? OriginalTargets
+    {
+        get => _originalTargets;
+        init => _originalTargets = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
+}
 public sealed record NativeCardEffectAttackSeed(int TargetIndex, CardAttackState Attack);
 
 // One original native continuation and attack sample set belongs to the use.
@@ -109,7 +123,7 @@ internal interface INativeCardEffectEpisodeExecution : IProgramRuntimeOperations
     bool IsMatchCompleted { get; }
     bool HasPendingTargets(CardUseFrame use);
     bool IsUseIneffective(CardUseFrame use);
-    bool TargetsRemainLegal(CardUseFrame use);
+    bool TargetsRemainLegal(CardUseFrame use, bool ignoreDistance = false);
     bool Begin(CardUseFrame use, NativeCardEffectOriginalState original, NativeCardEffectEpisode episode,
         NativeCardEffectEpisodeCursor cursor, bool afterAttack);
     bool ContinueSlashTargets(CardUseFrame use, NativeCardEffectOriginalState original,

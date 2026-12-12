@@ -87,6 +87,7 @@ internal static class ProgramCompositionValidator
         var cardsConsumed = false;
         var selectedHandCardObserved = false;
         var targetSetAvailable = initialTargetSetCount > 0;
+        (SkillProgramEffect Producer, SelectTargetSet Bounds)? producedSet = null;
         var targetSetConsumed = false;
         var pindianResults = new HashSet<string>(StringComparer.Ordinal);
         var choiceResults = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
@@ -768,19 +769,15 @@ internal static class ProgramCompositionValidator
                     }
                     case ReadTargetSet read:
                     {
-                        var selection = effects.Take(index)
-                            .LastOrDefault(item => item.Op is SkillProgramEffectOp.SelectTargets or SkillProgramEffectOp.SelectAllPublicTeamTargets or SkillProgramEffectOp.SelectRandomPublicTeamTarget or
-                                SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair or SkillProgramEffectOp.SpendDeferredCardByUseSuit);
+                        var selection = producedSet?.Producer;
                         if (selection?.Op == SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair &&
                             !ImpliesChoiceBranch(effect.Condition, selection.Condition))
                             Fail("the equipment pair requires its original matching choice branch");
-                        if (selection is null && effects.Take(index)
-                                .Any(item => item.Op == SkillProgramEffectOp.SelectEquipmentPairAndPayment))
-                            break; // The paid pair selection produces exactly its two exchange targets.
                         if (selection is null && index == 0 && initialSelectedTarget && read.Minimum <= 1)
                             break; // The activation's own single target selection satisfies a one-target read.
-                        var minimum = selection?.MinimumTargets ?? initialTargetSetCount;
-                        var maximum = selection?.MaximumTargets ?? initialTargetSetMaximum;
+                        // An automatic producer can guarantee a nonempty set without a target prompt.
+                        var minimum = producedSet?.Bounds.Minimum ?? initialTargetSetCount;
+                        var maximum = producedSet?.Bounds.Maximum ?? initialTargetSetMaximum;
                         if (read.AllowEmptyChainedDraw && minimum == 0 &&
                             !BoundaryGuYongComposition.AllowsEmptyRecipientDraw(effects, index, window) &&
                             !MobileZhugeJinComposition.AllowsEmptyHongyuanDraw(effects, index, window) &&
@@ -878,15 +875,17 @@ internal static class ProgramCompositionValidator
                     case NarrowTargetSetToSingle:
                         if (!targetSetAvailable) Fail("narrowing a target set requires an existing selection");
                         targetSetAvailable = false;
+                        producedSet = null;
                         selectedTarget = true;
                         break;
                     case ReplaceSingleTarget:
                         if (!selectedTarget || targetSetAvailable)
                             Fail("a replacement target requires one existing single target");
                         break;
-                    case SelectTargetSet:
+                    case SelectTargetSet bounds:
                         if (selectedTarget || targetSetAvailable || choiceTargetSelections.Count > 0)
                             Fail("a composition may select its targets only once");
+                        producedSet = (effect, bounds);
                         targetSetAvailable = true;
                         break;
                     case ReplaceSingleTargetWithSet:
@@ -900,6 +899,7 @@ internal static class ProgramCompositionValidator
                                 MinimumTargets: 0, ReplaceSelection: true })
                             Fail("a chained replacement set requires one unconditional single target immediately after chaining it");
                         selectedTarget = false;
+                        producedSet = (effect, new SelectTargetSet(effect.MinimumTargets, effect.MaximumTargets));
                         targetSetAvailable = true;
                         targetSetConsumed = false;
                         break;
@@ -911,6 +911,7 @@ internal static class ProgramCompositionValidator
                     case ReleaseTargetSet:
                         if (!targetSetAvailable) Fail("a target set must be selected before it is released");
                         targetSetAvailable = false;
+                        producedSet = null;
                         targetSetConsumed = false;
                         break;
                     default:

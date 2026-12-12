@@ -387,7 +387,18 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
         _coreMatchLogOperations.AddLog("CardEffect", changes.Count == 0 ? $"{(source.Name)} 使用【铁索连环】，但目标已无存活角色。" : $"{(source.Name)} 使用【铁索连环】，" + string.Join("、", changes) + "。", source.Seat);
         var finishedIronChain = _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending);
         if (!_coreExtraCardEffectRoundsOperations.HasUnstartedExtraCardEffect(pending.ParentFrameId) && !_coreSequentialTrickTargetsOperations.HasRemainingSequentialTrickTargets(pending.ParentFrameId) && !_coreTieredRoundZeroReturnsOperations.SkipTieredRoundZeroFinishedMovement(pending.ParentFrameId, finishedIronChain) && !_characterDiaoChanLeOperations.SkipDiouFinishedMovement(pending.ParentFrameId, finishedIronChain) && !_characterXiaoQiaoMouOlOperations.SkipMouXqJueyanFinishedMovement(pending.ParentFrameId, finishedIronChain) && !_nativeMaterialClaims.PreservesMaterialAtCompletion(pending.ParentFrameId, finishedIronChain.Id) && !_coreVirtualOrdinaryTrickUsesOperations.IsProgramVirtualOrdinaryTrickUse(pending.ParentFrameId))
-            _corePhysicalMovementFacadesOperations.MoveCard(finishedIronChain, CardLocation.Processing, CardLocation.DiscardPile, CardMoveReasons.IronChainFinished);
+        {
+            // The displayed material leaves before FinishCardUse drains any remaining materials.
+            NativeUseDiscardEntry? finished = null;
+            _corePhysicalMovementFacadesOperations.MoveCard(finishedIronChain, CardLocation.Processing,
+                CardLocation.DiscardPile, CardMoveReasons.IronChainFinished, beforeFact: movement =>
+                {
+                    if (movement.To == CardLocation.DiscardPile && movement.Reason == CardMoveReasons.IronChainFinished)
+                        finished = new(movement.CardId, movement.Sequence);
+                });
+            if (finished is { } entry)
+                _coreNativeCardUseCompletionOperations.StoreFinishedUseDiscards(pending.ParentFrameId, [entry]);
+        }
         _coreNativeCardUseCompletionOperations.FinishCardUse(pending.ParentFrameId, _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending), pending.EffectCardKind);
     }
 }

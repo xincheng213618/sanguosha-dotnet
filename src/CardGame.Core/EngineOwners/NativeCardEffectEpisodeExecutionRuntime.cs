@@ -143,7 +143,7 @@ internal sealed class NativeCardEffectEpisodeExecutionRuntime(INativeCardActionI
         return true;
     }
 
-    public bool TargetsRemainLegal(CardUseFrame use)
+    public bool TargetsRemainLegal(CardUseFrame use, bool ignoreDistance = false)
     {
         if (use.Action is not { } action || !_coreMatchParticipantsPlayersAccess._players[use.SourceSeat].IsAlive || use.TargetSeats.Count == 0)
             return false;
@@ -178,7 +178,7 @@ internal sealed class NativeCardEffectEpisodeExecutionRuntime(INativeCardActionI
                 CardKind.Intoxication => !_coreGuanduActivitiesOperations.GuanduAllies(use.SourceSeat, seat),
                 CardKind.FireAttack => _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0,
                 CardKind.StoreGrain or CardKind.UnitedEffort or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.BarbarianAssault or CardKind.ArrowBarrage => true,
-                _ => _coreProgramCardUseRolesOperations.CanBeProgramCardUseRoleTarget(use, target)};
+                _ => _coreProgramCardUseRolesOperations.CanBeProgramCardUseRoleTarget(use, target, ignoreDistance)};
             if (!legal)
                 return false;
         }

@@ -1,0 +1,25 @@
+{
+  "skills": [
+    {
+      "id": "card:tongli", "revision": 1,
+      "triggers": [{
+        "id": "repeat", "window": "cardUseTargetsFinalized", "ownerRelation": "actor", "optional": true,
+        "cardCategories": ["basic", "instantTrick"],
+        "effects": [{ "op": "repeatByCurrentHandSuitOrdinal", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "card:shezang", "revision": 1,
+      "triggers": [{
+        "id": "collect", "window": "dyingEntering", "subject": "any",
+        "optional": true, "usageScope": "round", "usageLimit": 1,
+        "effects": [
+          { "op": "obtainFirstOfEachSuitFromBottom", "target": "owner" },
+          { "op": "obtainFirstOfEachSuitFromBottom", "target": "owner" },
+          { "op": "obtainFirstOfEachSuitFromBottom", "target": "owner" },
+          { "op": "obtainFirstOfEachSuitFromBottom", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

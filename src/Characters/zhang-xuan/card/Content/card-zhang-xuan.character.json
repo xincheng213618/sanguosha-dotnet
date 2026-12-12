@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-xuan",
+  "skills": [
+    {
+      "registrationOrder": 928000,
+      "programBundle": "card-zhang-xuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:tongli",
+        "name": "同礼",
+        "description": "出牌阶段，你使用牌指定目标后，若这是本阶段你使用的第X张牌，你可以令其效果额外执行X次。X为你此时手牌中的花色数。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 928001,
+      "programBundle": "card-zhang-xuan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shezang",
+        "name": "奢葬",
+        "description": "每轮限一次，你进入濒死状态时，或其他角色在你的回合内进入濒死状态时，你可以从牌堆底起依次获得每种花色的牌各一张。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928002,
+      "pools": {
+        "current": 928002
+      },
+      "definition": {
+        "id": "card:zhang-xuan",
+        "name": "张嫙",
+        "portraitKey": "card-zhang-xuan",
+        "skillId": "card:tongli",
+        "additionalSkillIds": [
+          "card:shezang"
+        ],
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Female",
+        "characterId": "character:zhang-xuan",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

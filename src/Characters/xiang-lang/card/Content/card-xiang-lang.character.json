@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:xiang-lang",
+  "skills": [
+    {
+      "registrationOrder": 928100,
+      "programBundle": "card-xiang-lang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:kanji",
+        "name": "勘集",
+        "description": "出牌阶段限两次。你可以展示全部手牌。若展示的牌花色各异，摸两张牌。摸牌后若手牌集齐四种花色，跳过本回合的弃牌阶段。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 928101,
+      "programBundle": "card-xiang-lang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:qianzheng",
+        "name": "愆正",
+        "description": "每回合限两次。其他角色使用【杀】或普通锦囊牌指定你为目标后，你可以重铸两张牌。若两张牌的类别均不同于使用牌，使用牌结算完毕进入弃牌堆时，你可以获得它。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 928102,
+      "pools": {
+        "current": 928102
+      },
+      "definition": {
+        "id": "card:xiang-lang",
+        "name": "向朗",
+        "portraitKey": "card-xiang-lang",
+        "skillId": "card:kanji",
+        "additionalSkillIds": [
+          "card:qianzheng"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:xiang-lang",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

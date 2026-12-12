@@ -1,0 +1,32 @@
+{
+  "skills": [
+    {
+      "id": "card:bizu", "revision": 1,
+      "activations": [{
+        "id": "share", "usesPerTurn": null, "minCards": 0, "maxCards": 0,
+        "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving",
+        "effects": [
+          { "op": "collectEqualHands", "target": "owner" },
+          { "op": "draw", "target": "selectedTargets", "amount": 1, "awaitMovementTriggers": true },
+          { "op": "skillState", "target": "owner", "action": "suppress", "match": { "skillIds": ["card:bizu"] },
+            "condition": { "kind": "expression", "expr": ["==", ["number", "repeated"], 1] },
+            "until": [{ "event": "turnCleanup", "participant": { "kind": "turnOwner" }, "timing": "before" }] },
+          { "op": "recover", "target": "owner", "amount": 1,
+            "condition": { "kind": "expression", "expr": ["==", ["number", "repeated"], 1] } }
+        ]
+      }]
+    },
+    {
+      "id": "card:wuxie", "revision": 1,
+      "triggers": [{
+        "id": "swap", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "own", "optional": true,
+        "effects": [
+          { "op": "selectTargets", "target": "owner", "targetKind": "otherLiving",
+            "minimumTargets": 1, "maximumTargets": 1, "targetAiOrder": "hostileThenHandCount" },
+          { "op": "exchangeHandsWithOwner", "target": "owner" },
+          { "op": "bottomHandDamageCards", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}
