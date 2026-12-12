@@ -12,13 +12,13 @@ internal interface IPeiXiuHealthRewards : IProgramRuntimeOperations
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class PeiXiuHealthRewards(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IProgramContentQueries content, IMatchParticipantStateAccess players, IProgramTargetFacts facts,
-    IKernelCreateProgramSkillHostOperations host, DeferredRuntime<ProgramHealthStateRuntime> health)
+    CoreGameEngineProgramCardPoliciesEntries policies, IKernelCreateProgramSkillHostOperations host, DeferredRuntime<ProgramHealthStateRuntime> health)
     : IPeiXiuHealthRewards
 {
     private const string Youzhou = "ol:map-youzhou", Shouchun = "ol:map-shouchun",
-        Yangzhou = "ol:map-yangzhou", Fengyi = "ol:map-fengyi", Action = "maozhu-health";
+        Yuzhou = "ol:map-yuzhou", Yangzhou = "ol:map-yangzhou", Fengyi = "ol:map-fengyi", Action = "maozhu-health";
 
-    internal static bool Supports(string skillId) => skillId is Youzhou or Shouchun or Yangzhou or Fengyi;
+    internal static bool Supports(string skillId) => skillId is Youzhou or Shouchun or Yangzhou or Yuzhou or Fengyi;
 
     private bool Current(ProgramSkillFrame frame, string skillId) =>
         frame is { SkillId: Maozhu.Skill, TriggerId: "reward", InstructionIndex: 1,
@@ -29,11 +29,15 @@ internal sealed class PeiXiuHealthRewards(IProgramRuntimeFrames frames, IProgram
 
     private PromptChoice[] Choices(ProgramSkillFrame frame, string skillId)
     {
+        var owner = players.At(frame.OwnerSeat);
+        if (skillId == Yuzhou && (!owner.HasHpValue || owner.IsChained ||
+            policies.HasCardPolicy(owner, SkillProgramCardPolicyKind.PreventEnteringChain))) return [];
         var choices = new List<PromptChoice>();
         foreach (var player in players.Players)
         {
             if (!player.IsAlive || !player.HasHpValue) continue;
             var self = player.Seat == frame.OwnerSeat;
+            if (skillId == Yuzhou && player.Hp >= owner.Hp) continue;
             if (skillId != Shouchun && (self != (skillId == Fengyi) || !facts.IsRuleWounded(player))) continue;
             var effect = skillId == Shouchun ? "增加1点体力上限" : "回复1点体力";
             choices.Add(new(new($"{Action}.{frame.Id}.{player.Seat}"), $"令{player.Name}{effect}",
@@ -82,7 +86,7 @@ internal sealed class PeiXiuHealthRewards(IProgramRuntimeFrames frames, IProgram
     {
         if (frames.Top is not ProgramSkillFrame frame ||
             prompts.Current is not { IsPrivate: true, SkillPrompt.SkillId: { } skillId } prompt ||
-            skillId is not (Shouchun or Yangzhou or Fengyi) || !Current(frame, skillId) ||
+            skillId is not (Shouchun or Yangzhou or Yuzhou or Fengyi) || !Current(frame, skillId) ||
             prompt.PlayerSeat != frame.OwnerSeat ||
             Choices(frame, skillId).SingleOrDefault(c => c.Id == supplied.Id) is not { } choice ||
             supplied.Cards.Count != 0 || !choice.Targets.SequenceEqual(supplied.Targets) ||
@@ -93,7 +97,12 @@ internal sealed class PeiXiuHealthRewards(IProgramRuntimeFrames frames, IProgram
         {
             // Shouchun belongs to the grant holder even when another player gains the maximum.
             if (skillId == Shouchun) health.Value.ApplyMaximumHp(frame.Id, players.At(target), 1, skillId);
-            else host.CreateProgramSkillHost().Recover(frame.Id, frame.OwnerSeat, target, 1, null, null);
+            else
+            {
+                var program = host.CreateProgramSkillHost();
+                if (skillId == Yuzhou) program.SetChainedState(frame, true);
+                program.Recover(frame.Id, frame.OwnerSeat, target, 1, null, null);
+            }
         }
         // No second effect follows. The issuer's normal post-instruction windows
         // drain the HP change or recovery replacement before the binding closes.

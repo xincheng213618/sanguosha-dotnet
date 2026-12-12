@@ -22,7 +22,8 @@ public sealed partial record ProgramSkillFrame
 internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IMatchParticipantStateAccess players, IProgramContentQueries content, ICardZoneQueries zones,
     IProgramOperationDraws draws, CoreNativeRuleQueriesEntries rules, IProgramChildWindows children,
-    ICoreMatchOutcomeWinnerAccess outcome, DeferredRuntime<PeiXiuTransferRewards> transfers) : IPeiXiuDrawRewards
+    ICoreMatchOutcomeWinnerAccess outcome, DeferredRuntime<PeiXiuTransferRewards> transfers,
+    DeferredRuntime<PeiXiuExchangeRewards> exchanges, IPeiXiuRecastRewards recasts) : IPeiXiuDrawRewards
 {
     private const string Beihai = "ol:map-beihai", Runan = "ol:map-runan", Shangyong = "ol:map-shangyong";
     private const string Juting = PeiXiuVitalityRewards.Juting, Jiangxia = "ol:map-jiangxia";
@@ -91,12 +92,19 @@ internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRu
         frames.AdvanceProgram(frame.Id);
     }
 
+    private static bool OwnerDraw(string id, int amount) => amount > 0 && id switch
+    {
+        Juting => amount == 3,
+        PeiXiuDiscardRewards.Tianshui or PeiXiuExchangeRewards.Yongzhou => amount == 2,
+        _ => id == Beihai || PeiXiuExchangeRewards.Supports(id)
+    };
+
     public SkillProgramStepOutcome Draw(ProgramSkillFrame frame, int amount)
     {
         frame = frames.ActiveProgram(frame.Id);
         if (frame is not { SkillId: Maozhu.Skill, TriggerId: "reward", InstructionIndex: 1,
                 MapReward: { SkillId: { } id, GrantId: not null }, MapDraw: null, PendingMovementContinuation: null } ||
-            amount <= 0 || id != Beihai && !(id == Juting && amount == 3) && !PeiXiuExchangeRewards.Supports(id))
+            !OwnerDraw(id, amount))
             throw new InvalidOperationException("The map draw requires a committed reward and its paid amount.");
         if (!players.At(frame.OwnerSeat).IsAlive || outcome._winner != Winner.None)
             return SkillProgramStepOutcome.Continue;
@@ -124,9 +132,14 @@ internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRu
     [ProgramNativeDrawReturn(Op)]
     internal void Returned(ProgramSkillFrame frame, NativeDrawOutcome draw)
     {
+        if (frame.MapRecast is not null)
+        {
+            recasts.Returned(frame, draw);
+            return;
+        }
         if (frame.MapDraw is not { } request || frame.MapReward?.SkillId is not { } id ||
-            !Supports(id) && !PeiXiuExchangeRewards.Supports(id) &&
-                !(id == Juting && request.Amount == 3 && request.Recipient == frame.OwnerSeat) &&
+            id is not (Runan or Shangyong) &&
+                !(request.Recipient == frame.OwnerSeat && OwnerDraw(id, request.Amount)) &&
                 !(id == Jiangxia && request.Amount == 2 && request.Recipient == frame.MapTransfer?.Target) ||
             frame.NativeDraw is not null || frame.PendingMovementContinuation is not null ||
             draw.RecipientSeat != request.Recipient || draw.RequestedCount != request.Amount ||
@@ -150,6 +163,8 @@ internal sealed class PeiXiuDrawRewards(IProgramRuntimeFrames frames, IProgramRu
         frames.ReplaceTop(frame);
         if (frame.MapReward?.SkillId == Jiangxia &&
             transfers.Value.AfterDraw(frame, request.Recipient) != SkillProgramStepOutcome.Continue) return true;
+        if (frame.MapReward?.SkillId == PeiXiuExchangeRewards.Yongzhou &&
+            exchanges.Value.AfterDraw(frame) != SkillProgramStepOutcome.Continue) return true;
         if (request.Second is { } second && players.At(second).IsAlive && outcome._winner == Winner.None &&
             Start(frame, new(second, 1)) != SkillProgramStepOutcome.Continue) return true;
         frames.AdvanceProgram(id);

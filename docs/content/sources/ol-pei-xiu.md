@@ -22,32 +22,39 @@
 - 【徐州】只让被指定者在自己的回合外使用牌后摸牌，含响应使用，不含打出。【许昌】以选择时双方攻击范围的差额增加目标的攻击范围。这两项按本次授技来源生效，来源到期后终止。【东海】在选定目标时就交付给目标，跳过摸牌阶段时保留，进入下个实际摸牌阶段时结算。
 - 【琅琊】沿用五张牌的私有排序。【汉中】在同一批次交换双方全部手牌。【彭城】交牌完成后回复，【江夏】先完成摸牌再由摸牌人选牌。交牌人可以选择自己的手牌或装备牌。
 - 【句町】先处理失去体力及濒死，存活才摸牌。【哀牢】由目标决定弃牌或失去体力。【范阳】以实际攻击范围确定目标。
+- 【豫州】需能横置自己，且目标已受伤、体力值比自己低。先横置，再令其回复。【雍州】等摸完两张牌及其触发效果后，用当前手牌数与手牌上限计算应弃数量，仅能弃手牌。
+- 【弘农】重铸至少一张装备牌，手牌和装备区可以混选。【南阳】重铸一张普通或延时锦囊牌，自己和另一名角色分别结算回复。
+- 【天水】按实际弃置的手牌判断，属性【杀】也算【杀】。【居巢】和【牂牁】由技能持有者选择本人和对方各一张牌，一起弃置。【临邛】由各名目标私下选牌，统一移动并分别记录弃牌人。
+- 【并州】与【南涪】分别使用无实体的【决斗】与【杀】。南涪先支付体力并处理濒死。【凉州】可以使用装备区内的黑色牌，计算目标距离时排除该装备的加成。【广陵】用两张不同的牌结算一次【五谷丰登】。
+- 【朱提】用本次属性伤害的点数结算回复，按整次伤害消耗次数。【宁州】的【杀】不能被抵消，其他牌造成的伤害也改为失去体力。【涪陵】保护手牌中的装备牌和装备区的装备牌。对于【过河拆桥】，暗手牌仍显示全部牌背，选中受保护的牌时不弃置。获得、交换或自行弃置不受这一限制。
 
 [逐州路线检查](../../../tests/CardGame.Core.Tests/OlPeiXiuMapChecks.cs)和[实牌对局检查](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Travel.cs)共用十六州的路线、逐步落点和城市顺序。[开图与响应](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.cs)和[采风](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Caifeng.cs)另查手牌可见性、随机取牌、冷恢复与命令重放。
 
 ## 州城技能进度
 
-回合结束时可获得的州城技能已接入 51/80 项。十六州的 64 项过城即时效果已全部接入。名称与标识见[地图](../../../src/Characters/pei-xiu/ol/Runtime/PeiXiuAtlas.cs)，可用技能见[内容清单](../../../src/Characters/pei-xiu/ol/Content/ol-pei-xiu.character.json)。
+回合结束时可获得的州城技能已接入 66/80 项。十六州的 64 项过城即时效果已全部接入。名称与标识见[地图](../../../src/Characters/pei-xiu/ol/Runtime/PeiXiuAtlas.cs)，可用技能见[内容清单](../../../src/Characters/pei-xiu/ol/Content/ol-pei-xiu.character.json)。
 
 | 地图 | 已接入 | 待接入 |
 | --- | --- | --- |
-| 司州 | 司州、闻喜 | 邯郸、弘农、温县 |
+| 司州 | 司州、闻喜、弘农 | 邯郸、温县 |
 | 兖州 | 兖州、陈留、任城 | 泰山、鄄城 |
 | 青州 | 青州、乐安、临淄、北海 | 东莱 |
 | 冀州 | 冀州、渤海、常山、巨鹿、平原 | — |
-| 豫州 | 许昌、沛县、谯县、汝南 | 豫州 |
-| 徐州 | 徐州、琅琊、彭城、东海 | 广陵 |
-| 荆州 | 荆州、上庸、江夏 | 南阳、襄阳 |
-| 扬州 | 扬州、寿春、合肥 | 居巢、庐江 |
-| 秦州 | 陇西、阴平、武都 | 秦州、天水 |
-| 益州 | 益州、成都 | 临邛、牂牁、朱提 |
-| 梁州 | 梁州、汉中 | 巴西、绵竹、涪陵 |
-| 雍州 | 安定、冯翊、扶风 | 雍州、京兆 |
+| 豫州 | 豫州、许昌、沛县、谯县、汝南 | — |
+| 徐州 | 徐州、琅琊、彭城、东海、广陵 | — |
+| 荆州 | 荆州、南阳、上庸、江夏 | 襄阳 |
+| 扬州 | 扬州、寿春、合肥、居巢 | 庐江 |
+| 秦州 | 陇西、天水、阴平、武都 | 秦州 |
+| 益州 | 益州、成都、临邛、牂牁、朱提 | — |
+| 梁州 | 梁州、汉中、涪陵 | 巴西、绵竹 |
+| 雍州 | 雍州、安定、冯翊、扶风 | 京兆 |
 | 幽州 | 幽州、北平、范阳、带方 | 玄菟 |
-| 并州 | 雁门、九原、武乡 | 并州、祁县 |
-| 凉州 | 居延、敦煌、玉门 | 凉州、武威 |
-| 宁州 | 滇池、哀牢、句町 | 宁州、南涪 |
+| 并州 | 并州、雁门、九原、武乡 | 祁县 |
+| 凉州 | 凉州、居延、敦煌、玉门 | 武威 |
+| 宁州 | 宁州、滇池、哀牢、句町、南涪 | — |
 
 [授技检查](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Grants.cs)覆盖选项、来源、失效和授技后摸牌。[牌堆检索](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapCards.cs)、[赠取手牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapHands.cs)、[弃牌换牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapExchange.cs)、[体力变化](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Health.cs)和[持续技能](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Passives.cs)分别检查相应的结算。
 
 [定向增益与排序](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Support.cs)、[交换与交付](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Transfers.cs)、[失去体力与救援](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Vitality.cs)和[响应与伤害](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Combat.cs)覆盖对应州城技能的实际对局。
+
+[重铸](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Recast.cs)、[多角色弃牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Discards.cs)、[转化与虚拟用牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Uses.cs)和[州城交互](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Provinces.cs)通过实牌、恢复和重放核对相应结果。

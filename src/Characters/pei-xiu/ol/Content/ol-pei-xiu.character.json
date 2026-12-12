@@ -60,6 +60,17 @@
       }
     },
     {
+      "registrationOrder": 925503,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-hongnong",
+        "name": "弘农",
+        "description": "获得此技能时，你可以重铸任意张装备牌，然后回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925505,
       "programBundle": "ol-pei-xiu-passive",
       "includeProgramPresentation": true,
@@ -192,6 +203,17 @@
       }
     },
     {
+      "registrationOrder": 925520,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-yuzhou",
+        "name": "豫州",
+        "description": "获得此技能时，你可以横置自己，令一名体力值低于你的角色回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925521,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -280,6 +302,17 @@
       }
     },
     {
+      "registrationOrder": 925529,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-guangling",
+        "name": "广陵",
+        "description": "获得此技能时，你可以用两张牌当【五谷丰登】使用。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925530,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -287,6 +320,17 @@
         "id": "ol:map-jingzhou",
         "name": "荆州",
         "description": "你获得此技能时，可以将任意张手牌交给一名其他角色。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925531,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-nanyang",
+        "name": "南阳",
+        "description": "获得此技能时，你可以重铸一张锦囊牌，令自己和另一名角色各回复1点体力。",
         "executionForms": "Trigger"
       }
     },
@@ -346,6 +390,17 @@
       }
     },
     {
+      "registrationOrder": 925538,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-juchao",
+        "name": "居巢",
+        "description": "获得此技能时，你可以分别弃置自己和另一名角色各一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925541,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -353,6 +408,17 @@
         "id": "ol:map-longxi",
         "name": "陇西",
         "description": "你获得此技能时，从牌堆中获得一张防御坐骑牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925542,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-tianshui",
+        "name": "天水",
+        "description": "获得此技能时，你可以弃置一名角色的一张手牌。若弃置的牌不是【杀】，你摸两张牌。",
         "executionForms": "Trigger"
       }
     },
@@ -401,6 +467,39 @@
       }
     },
     {
+      "registrationOrder": 925547,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-linqiong",
+        "name": "临邛",
+        "description": "获得此技能时，你可以选择任意名角色，令其同时各弃置一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925548,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-zangke",
+        "name": "牂牁",
+        "description": "受到伤害后，你可以弃置自己和伤害来源各一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925549,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-zhuti",
+        "name": "朱提",
+        "description": "每回合限一次，当你将受到属性伤害时，改为回复等量体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925550,
       "programBundle": "ol-pei-xiu-passive",
       "includeProgramPresentation": true,
@@ -419,6 +518,28 @@
         "id": "ol:map-hanzhong",
         "name": "汉中",
         "description": "获得此技能时，你可以与一名其他角色交换所有手牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925554,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-fuling",
+        "name": "涪陵",
+        "description": "其他角色不能弃置你的装备牌。",
+        "executionForms": "State"
+      }
+    },
+    {
+      "registrationOrder": 925555,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-yongzhou",
+        "name": "雍州",
+        "description": "获得此技能时，你可以先摸两张牌，再弃置超出手牌上限的手牌。",
         "executionForms": "Trigger"
       }
     },
@@ -500,6 +621,17 @@
       }
     },
     {
+      "registrationOrder": 925565,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-bingzhou",
+        "name": "并州",
+        "description": "获得此技能时，你可以视为使用一张【决斗】。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925566,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -529,6 +661,17 @@
         "id": "ol:map-wuxiang",
         "name": "武乡",
         "description": "你获得此技能时，从牌堆中获得一张【火攻】。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925570,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-liangzhou-xi",
+        "name": "凉州",
+        "description": "获得此技能时，你可以将一张黑色牌当【杀】使用。",
         "executionForms": "Trigger"
       }
     },
@@ -566,6 +709,17 @@
       }
     },
     {
+      "registrationOrder": 925575,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-ningzhou",
+        "name": "宁州",
+        "description": "你使用的【杀】无法被抵消。你将造成的伤害均改为失去等量体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925576,
       "programBundle": "ol-pei-xiu-passive",
       "includeProgramPresentation": true,
@@ -595,6 +749,17 @@
         "id": "ol:map-juting",
         "name": "句町",
         "description": "获得此技能时，你可以失去1点体力，然后摸三张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925579,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-nanfu",
+        "name": "南涪",
+        "description": "获得此技能时，你可以失去1点体力，视为使用一张【杀】。",
         "executionForms": "Trigger"
       }
     }

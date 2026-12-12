@@ -186,6 +186,12 @@ internal static partial class OlPeiXiuChecks
 
     internal static void Loader()
     {
+        SkillBundleChecks.RejectChanges("ol-pei-xiu-passive", 1,
+            s => s["triggers"]![0]!["subject"] = "damageSource",
+            s => s["triggers"]![0]!["damageOccurrence"] = "perDamagePoint",
+            s => s["triggers"]![0]!["optional"] = false);
+        SkillBundleChecks.RejectChanges("ol-pei-xiu-passive", 2,
+            s => s["cardPolicies"]![0]!["cardKinds"] = new System.Text.Json.Nodes.JsonArray("slash"));
         const string bundle = "ol-pei-xiu";
         SkillBundleChecks.RejectChanges(bundle, 0,
             s => s["triggers"]![0]!["optional"] = true,

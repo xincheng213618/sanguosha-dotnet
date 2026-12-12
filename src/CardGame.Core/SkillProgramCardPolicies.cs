@@ -54,6 +54,7 @@ public enum SkillProgramCardPolicyKind
     RedirectOwnTurnFactionRecovery = 2700,
     SlashRangeFromEffectiveRank = 2100,
     PreventForeignEquipmentDiscard = 1980,
+    PreventForeignDiscardOfEquipmentCards = 1981,
     IgnoreSlashUseDistanceBySuit = 1860,
     PreventEnteringChain = 1400,
     ProhibitPindianTarget = 1401,

@@ -71,6 +71,9 @@
 
 ## 顺序与子流程
 
+- `preventForeignEquipmentDiscard` 保护装备区的防具和宝物。`preventForeignDiscardOfEquipmentCards` 是无条件策略，保护手牌和装备区中的装备牌，适用于其他角色执行的弃置。
+- `discardOwnerAndDamageSource` 用于【牂牁】。在 `afterDamageApplied` 的 `owner`、`perDamage` 可选触发中，由受伤者选出自己和伤害来源各一张牌，再一起弃置。双方需为不同的存活角色，且均有可弃牌。
+
 在自己的 `turnEnding` 窗口，`draw` 可声明 `numberExpression: "assignedRecipientDraws"`。该绑定只包含这一条指令，使用 `target: "owner"` 和 `awaitMovementTriggers: true`，不设置结果绑定或目标引用。`IEndingDrawRule` 以技能和触发器 ID 注册，按入窗时的座次给每名存活角色分配张数。零张跳过，全为零时不生成候选。[诱战分配](../../../src/Characters/wu-ban/card/Runtime/Youzhan.cs)
 
 触发条件 `anyRecoveryThisTurn` 表示本实际回合已有角色因回复而增加体力。跨阶段生效，下一实际回合开始时清零。[鸣鸾配置](../../../src/Characters/wang-yue/card/Skills/card-wang-yue.rules.json)

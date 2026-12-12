@@ -360,6 +360,7 @@ public enum SkillProgramEffectOp
     ResolveJinlan = 925410,
     ResolveOlCaifeng = 925420,
     ChooseMapSkill = 925440,
+    DiscardOwnerAndDamageSource = 925660,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -4509,9 +4510,11 @@ public sealed class SkillProgramCatalog
                      SkillProgramCardPolicyKind.ChainedHandLimitAura or SkillProgramCardPolicyKind.MarkerTurnBonuses or
                      SkillProgramCardPolicyKind.WoundedPopulationBonuses or SkillProgramCardPolicyKind.WoundedInRangeHandLimitPenalty or
                      SkillProgramCardPolicyKind.NextCardUnlimitedAfterNonLockedSkill or SkillProgramCardPolicyKind.DamageBecomesHpLoss or SkillProgramCardPolicyKind.OtherParticipantDamageBecomesHpLoss or
-                     SkillProgramCardPolicyKind.ForeignPublicPileSlash or SkillProgramCardPolicyKind.OwnPublicPileSlashAboveHp or SkillProgramCardPolicyKind.PindianClaim or SkillProgramCardPolicyKind.IgnoreTurnObtainedHandCardsForDiscard or SkillProgramCardPolicyKind.PreventForeignEquipmentDiscard))
+                     SkillProgramCardPolicyKind.ForeignPublicPileSlash or SkillProgramCardPolicyKind.OwnPublicPileSlashAboveHp or SkillProgramCardPolicyKind.PindianClaim or SkillProgramCardPolicyKind.IgnoreTurnObtainedHandCardsForDiscard or SkillProgramCardPolicyKind.PreventForeignEquipmentDiscard or
+                     SkillProgramCardPolicyKind.PreventForeignDiscardOfEquipmentCards))
             Fail(path + ".cardKinds", "this policy requires effective card kinds");
-        if (kind is SkillProgramCardPolicyKind.SlashMustTargetOverHpHandOwner or SkillProgramCardPolicyKind.OtherParticipantDamageBecomesHpLoss or SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount or SkillProgramCardPolicyKind.ProhibitOthersResponse &&
+        if (kind is SkillProgramCardPolicyKind.PreventForeignDiscardOfEquipmentCards or
+            SkillProgramCardPolicyKind.SlashMustTargetOverHpHandOwner or SkillProgramCardPolicyKind.OtherParticipantDamageBecomesHpLoss or SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount or SkillProgramCardPolicyKind.ProhibitOthersResponse &&
             (cardKinds.Count != 0 || requiredKinds.Count != 0 || (value != 0 && kind != SkillProgramCardPolicyKind.ProhibitOthersResponse) || inputSuit is not null || outputSuit is not null ||
              ownerRole is not null || factionId is not null || OptionalCondition(node, path).Kind != SkillProgramConditionKind.Always))
             Fail(path, "This policy requires an unconditional unqualified definition.");

@@ -16,11 +16,11 @@ internal interface IOwnedCardMoveLegacyFacts : IProgramSelectionQuery
     bool GiftedHandDiscardForbidden(int actorSeat, Card card, CardLocation from, OwnedCardMoveIntent intent);
     bool TurnHandCategoryRestricted(int ownerSeat, Card card);
     bool Alive(int seat);
-    bool HasEquipmentDiscardProtection(int ownerSeat);
+    bool HasEquipmentDiscardProtection(int ownerSeat, SkillProgramCardPolicyKind policy);
 }
 
 // Intent and actor belong to the actual operation. These live queries preserve
-// both self-hand restrictions and the protected foreign armor/treasure policy.
+// both self-hand restrictions and the scope of each foreign discard policy.
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class OwnedCardMoveQueries(ICardZoneQueries cards, IOwnedCardMoveLegacyFacts facts) : IOwnedCardMoveQueries
 {
@@ -34,11 +34,13 @@ internal sealed class OwnedCardMoveQueries(ICardZoneQueries cards, IOwnedCardMov
     public bool IsForeignEquipmentDiscardPrevented(int actorSeat, Card card, CardLocation from, OwnedCardMoveIntent intent)
     {
         if (IsSelfHandCategoryDiscardForbidden(actorSeat, card, from, intent)) return true;
-        if (intent != OwnedCardMoveIntent.Discard || from.Zone != CardZoneKind.Equipment ||
-            from.OwnerSeat is not { } ownerSeat || actorSeat == ownerSeat ||
-            !facts.Alive(ownerSeat) || cards.GetLocation(card.Id) != from ||
-            !EquipmentCatalog.IsEquipment(card.Kind) ||
-            EquipmentCatalog.Get(card.Kind).Slot is not (EquipmentSlot.Armor or EquipmentSlot.Treasure)) return false;
-        return facts.HasEquipmentDiscardProtection(ownerSeat);
+        if (intent != OwnedCardMoveIntent.Discard || from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) ||
+            from.OwnerSeat is not { } ownerSeat || actorSeat == ownerSeat || !EquipmentCatalog.IsEquipment(card.Kind) ||
+            !facts.Alive(ownerSeat) || cards.GetLocation(card.Id) != from) return false;
+        if (facts.HasEquipmentDiscardProtection(ownerSeat, SkillProgramCardPolicyKind.PreventForeignDiscardOfEquipmentCards))
+            return true;
+        return from.Zone == CardZoneKind.Equipment &&
+            EquipmentCatalog.Get(card.Kind).Slot is EquipmentSlot.Armor or EquipmentSlot.Treasure &&
+            facts.HasEquipmentDiscardProtection(ownerSeat, SkillProgramCardPolicyKind.PreventForeignEquipmentDiscard);
     }
 }

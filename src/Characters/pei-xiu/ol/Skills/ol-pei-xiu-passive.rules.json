@@ -1,6 +1,39 @@
 {
   "skills": [
     {
+      "id": "ol:map-zhuti", "revision": 1,
+      "triggers": [{
+        "id": "elemental-recovery", "window": "beforeDamageApplied", "subject": "damageTarget", "optional": false,
+        "usageScope": "turn", "usageLimit": 1,
+        "condition": { "kind": "not", "children": [{ "kind": "damageNatureIs", "damageNature": "normal" }] },
+        "effects": [
+          { "op": "preventCurrentDamage", "target": "owner" },
+          { "op": "recover", "target": "owner", "amountExpr": ["windowAmount"], "onUnknownAmount": "cancelBinding" }
+        ]
+      }]
+    },
+    {
+      "id": "ol:map-zangke", "revision": 1,
+      "triggers": [{
+        "id": "pair", "window": "afterDamageApplied", "subject": "owner",
+        "damageOccurrence": "perDamage", "optional": true,
+        "effects": [{ "op": "discardOwnerAndDamageSource", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:map-fuling", "revision": 1,
+      "cardPolicies": [{ "id": "protect-equipment", "kind": "preventForeignDiscardOfEquipmentCards" }]
+    },
+    {
+      "id": "ol:map-ningzhou", "revision": 1,
+      "cardPolicies": [{ "id": "hp-loss", "kind": "damageBecomesHpLoss" }],
+      "triggers": [{
+        "id": "uncancelable", "window": "cardUseTargetsFinalized", "ownerRelation": "actor",
+        "cardKinds": ["slash", "fireSlash", "thunderSlash"], "optional": false,
+        "effects": [{ "op": "preventCurrentTargetSlashCancellation", "target": "owner", "comparison": "always" }]
+      }]
+    },
+    {
       "id": "ol:map-xuzhou", "revision": 1,
       "triggers": [{
         "id": "off-turn", "window": "cardUseCompleted", "ownerRelation": "observer",

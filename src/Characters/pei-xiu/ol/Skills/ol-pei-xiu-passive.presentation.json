@@ -1,6 +1,22 @@
 {
   "schemaVersion": 3,
   "skills": {
+    "ol:map-zhuti": {
+      "name": "朱提",
+      "description": "每回合限一次，当你将受到属性伤害时，改为回复等量体力。"
+    },
+    "ol:map-zangke": {
+      "name": "牂牁",
+      "description": "受到伤害后，你可以弃置自己和伤害来源各一张牌。"
+    },
+    "ol:map-fuling": {
+      "name": "涪陵",
+      "description": "其他角色不能弃置你的装备牌。"
+    },
+    "ol:map-ningzhou": {
+      "name": "宁州",
+      "description": "你使用的【杀】无法被抵消。你将造成的伤害均改为失去等量体力。"
+    },
     "ol:map-xuzhou": {
       "name": "徐州",
       "description": "获得此技能时，你可以选择一名其他角色。其在自己的回合外使用牌后摸一张牌。"

@@ -136,8 +136,9 @@ internal sealed class NativeProgramDuelUses(IProgramRuntimeFrames frames, IMatch
                 use.Action?.ConversionChain is [var source] && MatchesSource(program, source));
 
     private static bool MatchesSource(ProgramSkillFrame owner, CardConversionSource source) =>
-        owner.ActivationId is { } activation && owner.TriggerId is null && owner.OwnerSeat == source.OwnerSeat &&
-        owner.SkillId == source.SkillId && owner.SkillInstanceId == source.SkillInstanceId && activation == source.BindingId;
+        (owner.TriggerId is null || owner.TriggerId == owner.ActivationId) &&
+        owner.ActivationId == source.BindingId && owner.OwnerSeat == source.OwnerSeat &&
+        owner.SkillId == source.SkillId && owner.SkillInstanceId == source.SkillInstanceId;
 
     [NativeUseReturn(82000)]
     internal bool ReturnUse(CardUseFrame use)
