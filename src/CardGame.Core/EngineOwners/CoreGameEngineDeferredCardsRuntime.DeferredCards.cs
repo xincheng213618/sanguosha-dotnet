@@ -19,7 +19,6 @@ internal sealed partial class CoreGameEngineDeferredCardsRuntime
     }
 
     SkillProgramStepOutcome IDeferredCardProgramHost.ViewTopCardsAndObtainMatchingCards(ProgramSkillFrame frame, int seat, int amount, IReadOnlyList<SkillProgramCardCategory> categories) => BeginParticipantTopView(frame, seat, amount);
-    SkillProgramStepOutcome IDeferredCardProgramHost.DepositBoundCardsUntilNextTurn(ProgramSkillFrame frame, string bind) => DepositDeferredPile(frame, bind);
     SkillProgramStepOutcome IDeferredCardProgramHost.ObtainDeferredPile(ProgramSkillFrame frame) => ObtainDeferredPile(frame);
     void IDeferredCardProgramHost.RewardDeferredProviders(ProgramSkillFrame frame) => RewardDeferredProviders(frame);
     internal SkillProgramStepOutcome BeginParticipantTopView(ProgramSkillFrame frame, int seat, int amount)
@@ -70,8 +69,12 @@ internal sealed partial class CoreGameEngineDeferredCardsRuntime
             _coreRuntimeOperations.ReturnRuntimeProgramMovement(frame.Id);
     }
 
-    internal SkillProgramStepOutcome DepositDeferredPile(ProgramSkillFrame frame, string bind)
+    public SkillProgramStepOutcome DepositDeferredPile(ProgramSkillFrame frame, string bind, bool untilPlayEnd = false)
     {
+        var phase = untilPlayEnd ? _depositPhases.Current() : null;
+        if (untilPlayEnd && (phase is not { Kind: ActualDiscardRecoveryPhaseKind.Play } ||
+            phase.ActorSeat != frame.OwnerSeat || frame.WindowContext?.Window != SkillProgramTriggerWindow.PlayPhaseStarting))
+            throw new InvalidOperationException("A phase deposit requires the owner's actual Play entry.");
         var set = _coreProgramLifecycleOperations.GetProgramCardSet(frame, bind);
         var provider = frame.SelectedTargetSeats.Single();
         if (provider == frame.OwnerSeat || set.CardIds.Count > 3 || set.CardIds.Where((id, index) => set.SourceLocations[index].OwnerSeat != provider || set.SourceLocations[index].Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || _cardZonesOperations._cardZones.GetLocation(id) != set.SourceLocations[index]).Any())
@@ -83,7 +86,8 @@ internal sealed partial class CoreGameEngineDeferredCardsRuntime
         var realIds = set.CardIds.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == new CardLocation(CardZoneKind.PublicDeferredPile, frame.OwnerSeat)).ToArray();
         if (realIds.Length > 0)
         {
-            var deposit = new DeferredPublicPileDeposit(frame.Id, frame.OwnerSeat, provider, frame.SkillId, frame.SkillInstanceId, realIds, _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber);
+            var deposit = new DeferredPublicPileDeposit(frame.Id, frame.OwnerSeat, provider, frame.SkillId, frame.SkillInstanceId,
+                Array.AsReadOnly(realIds), _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber) { PlayPhase = phase };
             _coreGameEngineDeferredCardsDeferredPublicPileDepositsAccess._deferredPublicPileDeposits.Add(deposit);
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new DeferredPublicPileDepositedEvent(deposit));
         }
@@ -95,7 +99,7 @@ internal sealed partial class CoreGameEngineDeferredCardsRuntime
 
     internal SkillProgramStepOutcome ObtainDeferredPile(ProgramSkillFrame frame)
     {
-        var deposits = _coreGameEngineDeferredCardsDeferredPublicPileDepositsAccess._deferredPublicPileDeposits.Where(item => item.OwnerSeat == frame.OwnerSeat && item.SkillId == frame.SkillId && item.CreatedTurn < _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber).ToArray();
+        var deposits = _coreGameEngineDeferredCardsDeferredPublicPileDepositsAccess._deferredPublicPileDeposits.Where(item => item.OwnerSeat == frame.OwnerSeat && item.SkillId == frame.SkillId && item.PlayPhase is null && item.CreatedTurn < _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber).ToArray();
         if (deposits.Length == 0)
             return SkillProgramStepOutcome.Continue;
         var pile = new CardLocation(CardZoneKind.PublicDeferredPile, frame.OwnerSeat);
@@ -143,11 +147,11 @@ internal sealed partial class CoreGameEngineDeferredCardsRuntime
         }
     }
 
-    internal void DiscardDeferredDeposit(DeferredPublicPileDeposit deposit)
+    internal void DiscardDeferredDeposit(DeferredPublicPileDeposit deposit, string reason = "skill-program.deferred-pile.invalid-source")
     {
-        _coreGameEngineDeferredCardsDeferredPublicPileDepositsAccess._deferredPublicPileDeposits.Remove(deposit);
+        if (!Deposits.Remove(deposit)) return;
         var pile = new CardLocation(CardZoneKind.PublicDeferredPile, deposit.OwnerSeat);
         var cards = deposit.CardIds.Where(id => _cardZonesOperations._cardZones.GetLocation(id) == pile).Select(id => _cardZonesOperations._cardZones.CardsAt(pile).Single(card => card.Id == id)).ToArray();
-        _corePhysicalMovementFacadesOperations.MoveCards(cards, pile, CardLocation.DiscardPile, new("skill-program.deferred-pile.invalid-source"));
+        _corePhysicalMovementFacadesOperations.MoveCards(cards, pile, CardLocation.DiscardPile, new(reason));
     }
 }

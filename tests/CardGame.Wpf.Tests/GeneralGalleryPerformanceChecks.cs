@@ -584,6 +584,10 @@ internal static class GeneralGalleryPerformanceChecks
             CheckEdition("card:anniversary-jie-sima-lang", "界司马朗", "boundary", "wei", 3, "ol-sima-lang",
                 "card:anniversary-jie-junbing", "card:anniversary-jie-quji");
 
+            model.GeneralGallerySearchText = "界孙登";
+            CheckEdition("card:anniversary-jie-sun-deng", "界孙登", "boundary", "wu", 4, "classic:sun-deng",
+                "card:anniversary-jie-kuangbi");
+
             GeneralGalleryEntryViewModel CheckEdition(string id, string name, string series, string faction, int hp,
                 string portraitKey, params string[] skillIds)
             {
@@ -623,6 +627,9 @@ internal static class GeneralGalleryPerformanceChecks
 
             model.GeneralGallerySearchText = "司马朗";
             CheckEdition("ol:sima-lang", "司马朗", "other", "wei", 3, "ol-sima-lang", "ol:junbing", "ol:quji");
+
+            model.GeneralGallerySearchText = "孙登";
+            CheckEdition("classic:sun-deng", "孙登", "fame", "wu", 4, "sun-deng", "classic:kuangbi");
 
             model.GeneralGallerySearchText = "司马孚";
             var simaFu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:sima-fu");

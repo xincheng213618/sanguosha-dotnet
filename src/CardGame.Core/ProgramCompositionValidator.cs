@@ -729,7 +729,8 @@ internal static class ProgramCompositionValidator
                     case ReadTargetSet read:
                     {
                         var selection = effects.Take(index)
-                            .LastOrDefault(item => item.Op is SkillProgramEffectOp.SelectTargets or SkillProgramEffectOp.SelectAllPublicTeamTargets or SkillProgramEffectOp.SelectRandomPublicTeamTarget or SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair);
+                            .LastOrDefault(item => item.Op is SkillProgramEffectOp.SelectTargets or SkillProgramEffectOp.SelectAllPublicTeamTargets or SkillProgramEffectOp.SelectRandomPublicTeamTarget or
+                                SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair or SkillProgramEffectOp.SpendDeferredCardByUseSuit);
                         if (selection?.Op == SkillProgramEffectOp.SelectBoundaryLingTongEquipmentPair &&
                             !ImpliesChoiceBranch(effect.Condition, selection.Condition))
                             Fail("the equipment pair requires its original matching choice branch");

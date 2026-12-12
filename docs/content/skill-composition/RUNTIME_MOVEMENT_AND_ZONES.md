@@ -40,6 +40,17 @@ Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理
 
 牌堆顶/底的私有看牌与重排保存实际租约、顺序和来源。`drawPileBottom` 需要准确剩余集合及完整排列；牌源不足按明确配置处理。私有牌面只投影给有权角色，公开移动只发布允许的数量或牌面。
 
+公开寄存区 `publicDeferredPile` 可接收另一名角色用 `selectOwnedCards` 选定的至多三张手牌或装备。下一回合取回用 `depositBoundCardsUntilNextTurn`。仅在当前出牌阶段存放时，在 `playPhaseStarting` 用 `depositBoundCardsUntilPlayEnd`，同技能在本人 `cardUseCommitted` 时配对使用以下两步。
+
+```json
+[
+  { "op": "spendDeferredCardByUseSuit", "target": "owner" },
+  { "op": "draw", "target": "selectedTargets", "amount": 1, "awaitMovementTriggers": true }
+]
+```
+
+第一步按本次用牌的有效花色从对应公开寄存区移去一张牌。同花色时由使用者选择，摸牌名单为本人和存活的提供者。没有同花色时随机移去一张，只有本人摸牌。移动触发结算完后按名单逐人摸牌。该出牌阶段结束时将余牌置入弃牌堆。参见[界孙登](../../../src/Characters/sun-deng/classic/Skills/classic-sun-deng.rules.json)。
+
 七星、谦逊的查看与选择见[私有牌堆交互](PRIVATE_RESERVE_INTERACTION.md)。
 
 ## 绑定后分配

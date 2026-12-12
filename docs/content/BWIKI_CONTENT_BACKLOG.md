@@ -65,6 +65,7 @@
 - 界刘封（一将成名）。蜀势力、4 体力。【陷嗣】沿用经典版的收取“逆”和其他角色移去两张“逆”对刘封用【杀】的规则。“逆”多于刘封当前体力值时，他也可以移去一张“逆”视为使用【杀】。 [Card 规则说明](sources/card-anniversary-jie-liu-feng.md) · [BWIKI 界刘封](https://wiki.biligame.com/sgs/界刘封)
 - 界刘谌（一将成名）。蜀势力、4 体力。【战绝】在本阶段为刘谌累计摸到至少三张牌后失效。【勤王】让其他蜀势力角色依次选择是否交给他一张【杀】，这些【杀】在本回合发动【战绝】时保留。 [Card 规则说明](sources/card-anniversary-jie-liu-chen.md) · [BWIKI 界刘谌](https://wiki.biligame.com/sgs/界刘谌)
 - 界司马朗（星火燎原·天梁）。魏势力、3 体力。【郡兵】以回合角色当前体力值为门槛，司马朗可选择是否回赠等量的牌。【去疾】令回复后仍受伤的目标各摸一张牌。 [Card 规则说明](sources/card-anniversary-jie-sima-lang.md) · [BWIKI 界司马朗](https://wiki.biligame.com/sgs/界司马朗)
+- 界孙登（星火燎原·天府）。吴势力、4 体力。【匡弼】在出牌阶段开始时发动。孙登使用牌时，若有同花色的“匡弼”牌，移去一张，双方各摸一张牌。若无同花色的牌，随机移去一张，仅孙登摸一张牌。 [Card 规则说明](sources/card-anniversary-jie-sun-deng.md) · [BWIKI 界孙登](https://wiki.biligame.com/sgs/界孙登)
 - 界满宠（一将成名、移动版）。两版均为魏势力、3 体力，【峻刑】【御策】规则一致。现有移动版条目已覆盖两版玩法。 [Card 规则说明](sources/mobile-boundary-man-chong.md) · [BWIKI 一将成名界满宠修订 58598](https://wiki.biligame.com/sgs/%E7%95%8C%E6%BB%A1%E5%AE%A0)
 - 势颜良（移动）。Card 八人经典身份将池已收录本地势颜良，含【狭勇】和【急战】的连续同目标摸牌。「急战」牌的标记来源待百科补充。 [Card 规则说明](sources/card-shi-yan-liang.md) · [势颜良百科修订 41071](https://wiki.biligame.com/msgs/index.php?title=%E5%8A%BF%E9%A2%9C%E8%89%AF&oldid=41071)
 - 势文丑（移动）。Card 八人经典身份将池收录群势力、4 体力的势文丑，采用 2026 年 11 月测试服的【绝行】【轮战】。 [Card 规则说明](sources/card-shi-wen-chou.md) · [势文丑百科条目](https://wiki.biligame.com/msgs/%E5%8A%BF%E6%96%87%E4%B8%91)

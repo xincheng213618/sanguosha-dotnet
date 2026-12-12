@@ -9,7 +9,7 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
     ICardMovementBatchQueue movementBatches, IProgramMovementWindows movementWindows,
     IProgramWindowCandidateQueries candidates, IProgramWindowCursors cursors, IProgramContentQueries content,
     IActualDiscardRecoveryPhaseQueries actualPhases, IActualDiscardRecoveryPhaseOperations phaseOperations,
-    IProgramPhaseScheduleState schedule,
+    IProgramPhaseScheduleState schedule, RuntimeEntries.CoreGameEngineDeferredCardsEntries deposits,
     IActualPhaseEndFacts facts, IActualPhaseEndIssuedItems issuedItems, IActualPhaseEndNativeReturns native,
     IQuHuangPhaseEndQueries quHuang, IPlayDamageHandLimitPhaseEnd damageHandLimits,
     RuntimeEntries.DeferredRuntime<ProgramDrawDiscardWindowEntryRuntime> discardWindows,
@@ -129,7 +129,14 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
                 if (facts.Winner == Winner.None &&
                     discardWindows.Value.TryBeginDiscardPhaseEnded(participants.At(frame.Phase.ActorSeat), frame.Id))
                     return;
-                frames.ReplaceTop(frame = InheritRemainingDiscardMovements(frame));
+                frames.ReplaceTop(frame = InheritRemainingPhaseMovements(frame));
+                if (movementWindows.Begin(frame.Id)) return;
+            }
+            // Drain this phase's removals before capturing end items. The original deposit
+            // has already been retired if a movement observer returns to this boundary.
+            if (frame.Phase.Kind == ActualDiscardRecoveryPhaseKind.Play && deposits.DiscardPlayDeposits(frame.Phase))
+            {
+                frames.ReplaceTop(frame = InheritRemainingPhaseMovements(frame));
                 if (movementWindows.Begin(frame.Id)) return;
             }
             events.AdvanceFact(new ActualPhaseEndingEvent(frame.Id, frame.Phase));
@@ -201,7 +208,7 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             window.Window != SkillProgramTriggerWindow.DiscardPhaseEnded ||
             window.CandidateIndex != window.Candidates.Count)
             throw new InvalidOperationException("Discard phase ended lost its original actual phase return.");
-        frames.ReplaceTop(InheritRemainingDiscardMovements(parent with { ActiveWindowFrameId = null }));
+        frames.ReplaceTop(InheritRemainingPhaseMovements(parent with { ActiveWindowFrameId = null }));
         frames.Advance(parent.Id);
     }
 
@@ -282,7 +289,7 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
             (batch.ParentFrameId is not { } parent || parent == parentFrameId || frames.Find(parent) is null))
             .Select(batch => batch.Id);
 
-    private ActualPhaseEndFrame InheritRemainingDiscardMovements(ActualPhaseEndFrame frame) =>
+    private ActualPhaseEndFrame InheritRemainingPhaseMovements(ActualPhaseEndFrame frame) =>
         frame with { InheritedMovementBatchIds = Array.AsReadOnly(frame.InheritedMovementBatchIds
             .Concat(InheritableMovementBatchIds(frame.Id)).Distinct().ToArray()) };
 }

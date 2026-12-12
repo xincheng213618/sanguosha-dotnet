@@ -3,7 +3,8 @@ namespace CardGame.Core;
 internal interface IDeferredCardProgramHost
 {
     SkillProgramStepOutcome ViewTopCardsAndObtainMatchingCards(ProgramSkillFrame frame, int seat, int amount, IReadOnlyList<SkillProgramCardCategory> categories);
-    SkillProgramStepOutcome DepositBoundCardsUntilNextTurn(ProgramSkillFrame frame, string bind);
+    SkillProgramStepOutcome DepositDeferredPile(ProgramSkillFrame frame, string bind, bool untilPlayEnd);
+    SkillProgramStepOutcome SpendDeferredCardByUseSuit(ProgramSkillFrame frame);
     SkillProgramStepOutcome ObtainDeferredPile(ProgramSkillFrame frame);
     void RewardDeferredProviders(ProgramSkillFrame frame);
 }
@@ -27,10 +28,8 @@ internal sealed class ViewTopCardsAndObtainMatchingCardsDescriptor : ProgramOper
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => [new ReadSelectedTarget()];
 }
 
-internal sealed class DepositBoundCardsUntilNextTurnDescriptor : ProgramOperationDescriptorBase
+internal abstract class DepositBoundCardsDescriptor : ProgramOperationDescriptorBase
 {
-    public override SkillProgramEffectOp Op => SkillProgramEffectOp.DepositBoundCardsUntilNextTurn;
-    public override ISkillProgramEffectHandler Handler { get; } = new DepositBoundCardsUntilNextTurnHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Move, static (_, _) => { });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
@@ -41,6 +40,39 @@ internal sealed class DepositBoundCardsUntilNextTurnDescriptor : ProgramOperatio
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new ReadSelectedTarget(), new RequireOwnedCardSet(effect.SourceBind!, SkillProgramEffectTarget.SelectedTarget, 3, [CardZoneKind.Hand, CardZoneKind.Equipment]), new MoveCardSet(effect.SourceBind!, null, SkillProgramCardDestination.OwnerPersistentZone)];
+}
+
+internal sealed class DepositBoundCardsUntilNextTurnDescriptor : DepositBoundCardsDescriptor
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.DepositBoundCardsUntilNextTurn;
+    public override ISkillProgramEffectHandler Handler { get; } = new DepositBoundCardsUntilNextTurnHandler();
+}
+
+internal sealed class DepositBoundCardsUntilPlayEndDescriptor : DepositBoundCardsDescriptor
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.DepositBoundCardsUntilPlayEnd;
+    public override ISkillProgramEffectHandler Handler { get; } = new DepositBoundCardsUntilPlayEndHandler();
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualPhaseEnd);
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.PlayPhaseStarting), ..base.Resources(effect)];
+}
+
+internal sealed class SpendDeferredCardByUseSuitDescriptor : ProgramOperationDescriptorBase
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.SpendDeferredCardByUseSuit;
+    public override ISkillProgramEffectHandler Handler { get; } = new SpendDeferredCardByUseSuitHandler();
+    public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Move, static (_, _) => { });
+    public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualCardUseSuit);
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target");
+        return new(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0, reader.Condition(),
+            minimumTargets: 1, maximumTargets: 2);
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.CardUseCommitted), new SelectTargetSet(1, 2)];
 }
 
 internal sealed class ObtainDeferredPileDescriptor : ProgramOperationDescriptorBase
@@ -74,7 +106,10 @@ public abstract class DeferredCardHandler : ISkillProgramEffectHandler
             case SkillProgramEffectOp.ViewTopCardsAndObtainMatchingCards:
                 return deferred.ViewTopCardsAndObtainMatchingCards(frame, seat, effect.Amount, effect.CardCategories);
             case SkillProgramEffectOp.DepositBoundCardsUntilNextTurn:
-                return deferred.DepositBoundCardsUntilNextTurn(frame, effect.SourceBind!);
+            case SkillProgramEffectOp.DepositBoundCardsUntilPlayEnd:
+                return deferred.DepositDeferredPile(frame, effect.SourceBind!, Op == SkillProgramEffectOp.DepositBoundCardsUntilPlayEnd);
+            case SkillProgramEffectOp.SpendDeferredCardByUseSuit:
+                return deferred.SpendDeferredCardByUseSuit(frame);
             case SkillProgramEffectOp.ObtainDeferredPile: return deferred.ObtainDeferredPile(frame);
             case SkillProgramEffectOp.RewardDeferredProviders: deferred.RewardDeferredProviders(frame); return SkillProgramStepOutcome.Continue;
             default: throw new InvalidOperationException("Unsupported deferred-card instruction.");
@@ -90,6 +125,16 @@ public sealed class ViewTopCardsAndObtainMatchingCardsHandler : DeferredCardHand
 public sealed class DepositBoundCardsUntilNextTurnHandler : DeferredCardHandler
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.DepositBoundCardsUntilNextTurn;
+}
+
+internal sealed class DepositBoundCardsUntilPlayEndHandler : DeferredCardHandler
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.DepositBoundCardsUntilPlayEnd;
+}
+
+internal sealed class SpendDeferredCardByUseSuitHandler : DeferredCardHandler
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.SpendDeferredCardByUseSuit;
 }
 
 public sealed class ObtainDeferredPileHandler : DeferredCardHandler

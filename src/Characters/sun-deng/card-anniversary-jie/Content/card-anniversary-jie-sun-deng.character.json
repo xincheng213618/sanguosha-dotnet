@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sun-deng",
+  "skills": [
+    {
+      "registrationOrder": 924250,
+      "programBundle": "classic-sun-deng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-kuangbi",
+        "name": "匡弼",
+        "description": "出牌阶段开始时，你可以令一名其他角色将至多三张牌置于你的武将牌上，称为“匡弼”，直到本阶段结束。有“匡弼”牌时，每当你使用牌，若有同花色的“匡弼”牌，你移去其中一张，与该角色各摸一张牌。否则，你随机移去一张“匡弼”牌并摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924251,
+      "pools": { "current": 924251 },
+      "definition": {
+        "id": "card:anniversary-jie-sun-deng",
+        "name": "界孙登",
+        "portraitKey": "sun_deng",
+        "skillId": "card:anniversary-jie-kuangbi",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:sun-deng",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

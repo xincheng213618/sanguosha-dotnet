@@ -15,7 +15,7 @@ internal static class ProgramInstructionDeliveries
 
     internal static bool HasDeliveredMovement(ProgramSkillFrame frame) =>
         frame.InstructionDelivery is { } delivered && delivered.InstructionIndex == frame.InstructionIndex &&
-        (delivered.Operation == SkillProgramEffectOp.GiveBoundCard ||
+        (delivered.Operation is SkillProgramEffectOp.GiveBoundCard or SkillProgramEffectOp.SpendDeferredCardByUseSuit ||
          delivered.Operation == SkillProgramEffectOp.SelectAndMoveOwnedCard && HasSettledOwnedRequest(frame));
 
     internal static bool CanFinish(ProgramSkillFrame frame, SkillProgram program)

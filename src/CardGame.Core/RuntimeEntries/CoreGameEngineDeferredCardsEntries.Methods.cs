@@ -3,6 +3,8 @@ namespace CardGame.Core.RuntimeEntries;
 internal sealed partial class CoreGameEngineDeferredCardsEntries
 {
     internal SkillProgramStepOutcome BeginParticipantTopView(ProgramSkillFrame frame, int seat, int amount) => _resolve().BeginParticipantTopView(frame, seat, amount);
+    internal bool HasLivePlayDeposit(int seat) => _resolve().HasLivePlayDeposit(seat);
+    internal bool DiscardPlayDeposits(ActualDiscardRecoveryPhaseKey phase) => _resolve().DiscardPlayDeposits(phase);
     internal void CleanupLostDeferredPileSources() => _resolve().CleanupLostDeferredPileSources();
     internal void ConsumeSkippedNextTurnDrawBenefits(CharacterState current) => _resolve().ConsumeSkippedNextTurnDrawBenefits(current);
     internal SkillProgramStepOutcome DepositDeferredPile(ProgramSkillFrame frame, string bind) => _resolve().DepositDeferredPile(frame, bind);

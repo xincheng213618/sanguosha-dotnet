@@ -292,6 +292,8 @@ public enum SkillProgramEffectOp
     IssueJiuxianDuel = 923420,
     ResolveXiZhengWencan = 923431,
     CollectFactionGifts = 924241,
+    DepositBoundCardsUntilPlayEnd = 924250,
+    SpendDeferredCardByUseSuit = 924251,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,

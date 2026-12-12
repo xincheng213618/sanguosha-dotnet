@@ -52,6 +52,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:anniversary-jie-kuangbi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "store-until-play-ends", "window": "playPhaseStarting", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLiving", "zones": ["hand", "equipment"] },
+            {
+              "op": "selectOwnedCards", "target": "selectedTarget", "zones": ["hand", "equipment"],
+              "minimumCards": 1, "maximumCards": 3, "allowDecline": true, "resultBind": "provided"
+            },
+            { "op": "depositBoundCardsUntilPlayEnd", "target": "owner", "sourceBind": "provided" }
+          ]
+        },
+        {
+          "id": "spend-on-use", "window": "cardUseCommitted", "ownerRelation": "actor",
+          "includeResponseUses": true, "optional": false, "isSkillInvocation": false,
+          "effects": [
+            { "op": "spendDeferredCardByUseSuit", "target": "owner" },
+            { "op": "draw", "target": "selectedTargets", "amount": 1, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
     }
   ]
 }
