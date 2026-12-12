@@ -41,7 +41,42 @@ internal sealed partial class CoreGameEnginePlayCardHistoryRuntime
     internal string ViewAsUsageId(CardConversionSource source, SkillProgramViewAs rule) => $"view-as:{(rule.UsageGroup ?? rule.Id)}@{(source.SkillInstanceId)}";
     internal bool CanUsePhaseLimitedViewAs(IndexedSkillProgramInstance instance, SkillProgramViewAs rule, CharacterState owner) => rule.EqualNameLengthUse ? _characterMiHengLeOperations.CanUseSiruiPhase(owner, new(instance.SkillId, rule.Id, owner.Seat, instance.SkillInstanceId)) : rule.UsesPerPhase is not { } limit || (_coreActualTurnProgressCurrentSeatPhaseAccess._phase == TurnPhase.Play && owner.Seat == _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat && _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, instance.SkillId, ViewAsUsageId(new(instance.SkillId, rule.Id, owner.Seat, instance.SkillInstanceId), rule), SkillUsageScope.Phase) < limit);
     internal SkillProgramViewAs? ViewAsRule(CardConversionSource source) => _contentRegistryOperations._contentRegistry?.Skills.GetValueOrDefault(source.SkillId)?.Program is { } program ? _coreActivityOrdinaryTricksOperations.ActivityRuntimeProgram(program).ViewAs.SingleOrDefault(rule => rule.Id == source.BindingId) : null;
-    internal void ConsumeProgramViewAsUsage(IReadOnlyList<CardConversionSource> sources)
+    private string InputSuitUsage(CardConversionSource source, SkillProgramViewAs rule, Suit suit) =>
+        $"{ViewAsUsageId(source, rule)}:suit:{suit}";
+
+    internal bool CanPayInputSuits(CardConversionSource source, SkillProgramViewAs rule, IReadOnlyList<Card> cards)
+    {
+        if (!rule.EachInputSuitOncePerPhase || cards.Count != rule.InputCount ||
+            _coreActualTurnProgressCurrentSeatPhaseAccess._phase != TurnPhase.Play ||
+            _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat != source.OwnerSeat)
+            return false;
+        var seen = new HashSet<Suit>();
+        foreach (var card in cards)
+            if (card.Suit == Suit.None || !seen.Add(card.Suit) ||
+                _skillRuntimeStateOperations._skillRuntimeState.GetUsage(source.OwnerSeat, source.SkillId,
+                    InputSuitUsage(source, rule, card.Suit), SkillUsageScope.Phase) != 0)
+                return false;
+        return true;
+    }
+
+    private void ConsumeInputSuits(CardConversionSource source, SkillProgramViewAs rule, IReadOnlyList<int>? physicalIds)
+    {
+        var cards = (physicalIds ?? []).Select(id =>
+            _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id)).Single(card => card.Id == id)).ToArray();
+        if (!CanPayInputSuits(source, rule, cards))
+            throw new InvalidOperationException("A converted Slash requires distinct unused input suits in its owner's Play phase.");
+
+        // Check the whole set before spending either suit. Both debits precede all observers.
+        foreach (var card in cards)
+            if (!_skillRuntimeStateOperations._skillRuntimeState.TryConsumeUsage(source.OwnerSeat, source.SkillId,
+                    InputSuitUsage(source, rule, card.Suit), SkillUsageScope.Phase, 1))
+                throw new InvalidOperationException("A converted Slash input suit was already spent.");
+        foreach (var card in cards)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new SkillUsageConsumedEvent(
+                source.OwnerSeat, source.SkillId, InputSuitUsage(source, rule, card.Suit), SkillUsageScope.Phase, 1));
+    }
+
+    internal void ConsumeProgramViewAsUsage(IReadOnlyList<CardConversionSource> sources, IReadOnlyList<int>? physicalIds)
     {
         foreach (var source in sources)
         {
@@ -51,7 +86,10 @@ internal sealed partial class CoreGameEnginePlayCardHistoryRuntime
             _coreNamedUseConversionsOperations.Value.ConsumeNamedUseConversion(source);
             _coreGuanduEventProgramsOperations.ConsumeGuanduRoundConversion(source);
             _coreActualTurnViewAsOperations.Value.ConsumeActualTurnLimitedViewAs(source);
-            if (ViewAsRule(source)is not { UsesPerPhase: { } limit } rule)
+            var conversion = ViewAsRule(source);
+            if (conversion is { EachInputSuitOncePerPhase: true })
+                ConsumeInputSuits(source, conversion, physicalIds);
+            if (conversion is not { UsesPerPhase: { } limit } rule)
                 continue;
             if (rule.ActivationUsageGroup is { } activationGroup)
             {

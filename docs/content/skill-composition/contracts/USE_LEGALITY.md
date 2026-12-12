@@ -41,6 +41,10 @@ For Borrowed Sword, only the holder is the principal target. A replacement holde
 
 ## Quotas, directed rights and attack range
 
+Fixed hand-card Slash conversions may opt into `eachInputSuitOncePerPhase`. The draft, payment validation and native declaration require distinct, unused printed suits. The original use consumes all input suits against the conversion instance's phase usage only when accepted. A Dodge or prevented damage leaves the payment spent. The next Play phase restores all suits.
+
+`distanceUnlimited` waives only distance. `ignoreSlashLimit` waives both the quota check and the ordinary Slash debit. Apply these flags to the named conversion and keep all other target and use restrictions in force. See [fixed conversions](../RUNTIME_CARD_ACTIONS.md#按花色限制转化次数).
+
 - A `TurnRuleModifier` with `UntilAffectedTurnEnd` applies immediately through the end of the affected seat's actual turn, including the current turn when it belongs to that seat. The grant survives intervening turns and expires on the affected seat's death. It cannot also have a Play-phase or next-turn-start expiry. The original use and effect index identify a grant. Separate uses stack.
 - Anniversary Jie Cao Zhi issues one such Slash allowance during native Wine completion. Both a real Wine and a virtual self-rescue pass through this boundary. An actionless rescue must match its original dying producer. The allowance is independent of any Wine damage bonus.
 

@@ -140,6 +140,12 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
         var plan = ProgramInstructionResolver.Default.Resolve(program, ProgramInstructionSourceKind.Trigger, candidate.BindingId);
         var features = plan.Features;
         var legality = new ProgramTriggerLegalityContext(owner, program, plan, candidate, context);
+        // A missing snapshot must not satisfy a negated per-target damage condition.
+        if (features.UsesCondition(SkillProgramTriggerConditionKind.CardUseDamagedEventTarget) &&
+            (context.Facts?.CardUseDamagedEventTarget is null || context.TargetSeat is not { } recipient ||
+             context.CardUse?.EventTargetSeat != recipient || !query.IsValidPlayerSeat(recipient) ||
+             !query.Players[recipient].IsAlive))
+            return false;
         if (!query.CanTrigger(ProgramTriggerLegalityPhase.BeforeGainQualification, legality)) return false;
         if (trigger.OwnerZoneLoss is { } loss && !loss.Matches(candidate.OwnerSeat, context.MovementBatch)) return false;
         if (!query.IsGainPhaseQualified(trigger, candidate.OwnerSeat, context.MovementBatch?.MovementTiming)) return false;
@@ -385,7 +391,8 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
                     _ => false
                 } &&
                 CanRunAfterDamageProgramTrigger(query, owner, trigger, context),
-            SkillProgramTriggerWindow.OtherActualTurnStarted => (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
+            SkillProgramTriggerWindow.OwnActualTurnStarted or SkillProgramTriggerWindow.OtherActualTurnStarted =>
+                (query.DecideTriggerProof(ProgramTriggerProofPhase.NativeWindow, new NativeWindowTriggerProofRequest(owner, candidate, context, trigger)) ?? false),
             SkillProgramTriggerWindow.AfterHpLost or SkillProgramTriggerWindow.AfterHpRecovered or SkillProgramTriggerWindow.AfterHealthChanged =>
                 context.HpChange is { } change &&
                 (trigger.IssuedTurnTargetRecoveryOnly ? hasInvocationAuthorization :

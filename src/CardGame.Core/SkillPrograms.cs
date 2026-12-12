@@ -61,6 +61,7 @@ public enum SkillProgramTriggerConditionKind
     DamageTargetIsPublicTeamEnemy = 29,
     DamageFromOwnerTrickUse = 30,
     CardActionMatchesPreviousActualUse = 31,
+    CardUseDamagedEventTarget = 32,
     CardActionCardIsBlack = 800,
     DamageSourceGenderIs = 801,
     DamageNatureIs = 804,
@@ -290,6 +291,7 @@ public enum SkillProgramEffectOp
 {
     SelectTurnDiscards = 924270,
     ResetTurnTriggerGroup = 924271,
+    DrawForIssuedMarkers = 924279,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -1981,6 +1983,7 @@ public enum SkillProgramTriggerWindow
     DrawPhaseSkipped = 3800,
     CharacterEnteredChain = 821, DrawPhaseEnded = 1140, ProgramTargetCommitted = 1260,
     OtherActualUseTargeted = 5600,
+    OwnActualTurnStarted = 924277,
     OtherActualTurnStarted = 6400,
     ActualSlashTargetBenefit = 7000, SlashDodgeCancelledBenefit = 7001, ActualSlashTargetPenalty = 7340,
     RoundStarting,
@@ -2423,6 +2426,8 @@ public sealed record SkillProgramTriggerFacts(
     public CardUseHistoryPoint? HistoryPoint { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? CardActionMatchesPreviousActualUse { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CardUseDamagedEventTarget { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AnyRecoveryThisTurn { get; init; }
     internal IReadOnlyList<AssignedDraw>? AssignedDraws { get; init; }
@@ -2714,6 +2719,7 @@ public sealed class SkillProgramTriggerCondition
         SkillProgramTriggerConditionKind.CardActionMatchesPreviousPlayCard => facts.CardActionMatchesPreviousPlayCard == true,
         SkillProgramTriggerConditionKind.CardActionMatchesPreviousActualUse => facts.CardActionMatchesPreviousActualUse == true,
         SkillProgramTriggerConditionKind.CardUseCausedDamage => facts.CardUseCausedDamage == true,
+        SkillProgramTriggerConditionKind.CardUseDamagedEventTarget => facts.CardUseDamagedEventTarget == true,
         SkillProgramTriggerConditionKind.CardUseConversionSkillIs =>
             facts.CardUseConversionSkillIds?.Contains(ConversionSkillId!, StringComparer.Ordinal) == true,
         SkillProgramTriggerConditionKind.OtherDamageParticipantAlive =>
@@ -2967,6 +2973,12 @@ public sealed class SkillProgramViewAs
     public bool VariableInputCount { get; internal init; }
     public bool AllHandCardsOfSelectedSuit { get; internal init; }
     public bool DistanceUnlimited { get; internal init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IgnoreSlashLimit { get; internal init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EachInputSuitOncePerPhase { get; internal init; }
+    internal bool UsesFixedSlashRules => !VariableInputCount &&
+        (EachInputSuitOncePerPhase || DistanceUnlimited || IgnoreSlashLimit);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EqualNameLengthUse { get; internal init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -3815,6 +3827,16 @@ public sealed class SkillProgramCatalog
             EnsureUniqueIds(contributions.Select(item => item.Id), skillPath + ".contributions");
             EnsureUniqueIds(cardIdentities.Select(item => item.Id), skillPath + ".cardIdentities");
             EnsureUniqueIds(booleanStates.Select(item => item.Id), skillPath + ".states");
+            foreach (var rule in viewAs.Where(rule => rule.UsesFixedSlashRules))
+            {
+                var consumers = activations.Where(a => a.Effects.Any(e =>
+                    e.Op == SkillProgramEffectOp.UseSelectedCardsAs && e.SourceBind == rule.Id)).ToArray();
+                if (consumers is not [{ MinTargets: 1, MaxTargets: 1, TargetKind: SkillProgramTargetKind.OtherLiving,
+                        SourceZones: [CardZoneKind.Hand], SelectedCardsSameSuit: false,
+                        Effects: [{ Target: SkillProgramEffectTarget.SelectedTarget, Condition.Kind: SkillProgramConditionKind.Always }] } owner] ||
+                    rule.EachInputSuitOncePerPhase != owner.SelectedCardsDistinctSuits)
+                    Fail(skillPath + ".activations", "fixed Slash allowances require one matching hand-card activation with the same suit policy");
+            }
             foreach (var activation in activations)
                 foreach (var effect in activation.Effects.Where(item =>
                              item.Op == SkillProgramEffectOp.UseSelectedCardsAs))
@@ -4893,6 +4915,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         RequireObject(node, path);
         CheckProperties(node, path, "id", "inputKinds", "inputSuits", "inputCategories", "inputCount", "inputCountExpression", "sourceZones",
             "outputKind", "forPlay", "forResponse", "allowChainedInput", "sameSuit", "condition", "allHandCardsOfSelectedSuit",
+            "eachInputSuitOncePerPhase", "ignoreSlashLimit",
             "usesPerPhase", "usesPerActualTurn", "usageGroup", "inheritPreviousPlaySuit", "extendedUse", "damageBonus", "recoveryBonus",
             "costDestination", "unusedOutputThisTurn", "useOnly", "singleCardTrickUse", "excludeOwnerEffects", "conversionStateId", "minimumTier", "maximumTier", "declaredEntity", "activationUsageGroup", "allowSameKind", "noDying", "unusedOutputNameThisGame", "nameLedgerId", "declarationValidation", "useEffectiveInputSuit", "distanceUnlimited", "tieredRoundConversion", "drawFundedDistinctBasic", "disableSkillUntilTurnEndIfNoDamage", "roundDistinctBasicUse", "lastInSourceZone", "chainedStateCost", "nonBasicUnrespondableSlash", "roundOnceCardlessBasic", "roundGainedRedHandOnly", "kenshangUse", "sourcePileSkillId", "leiluanBasicUse", "xieweiBaitBasicUse", "equalNameLengthUse", "rankTwoDamageUse", "fieldMountConversion");
         var sourcePileSkillId = node.TryGetProperty("sourcePileSkillId", out _)
@@ -5096,12 +5119,20 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 usesPerPhase is not null || inheritPreviousPlaySuit || conversionState is not null ||
                 costDestination is not null || declaration is not null || activationGroup is not null))
             Fail(path, "variable-input viewAs supports plain hand-card slash conversions for play only");
-        if (distanceUnlimited && !variableInput)
-            Fail(path + ".distanceUnlimited", "requires a variable-input conversion");
+        var eachSuit = node.TryGetProperty("eachInputSuitOncePerPhase", out _) && RequiredBool(node, "eachInputSuitOncePerPhase", path);
+        var ignoreSlashLimit = node.TryGetProperty("ignoreSlashLimit", out _) && RequiredBool(node, "ignoreSlashLimit", path);
+        if ((eachSuit || ignoreSlashLimit || distanceUnlimited && !variableInput) &&
+            (variableInput || inputCount is < 2 or > 4 || !forPlay || forResponse || output != CardKind.Slash ||
+             !sourceZones.SequenceEqual([CardZoneKind.Hand]) || allowChainedInput || sameSuit || allHandSuit ||
+             extended || usesPerPhase is not null || usesPerActualTurn is not null || costDestination is not null ||
+             roundDistinct is not null || node.TryGetProperty("inputCountExpression", out _) ||
+             node.TryGetProperty("useEffectiveInputSuit", out _)))
+            Fail(path, "fixed Slash allowances require a play-only conversion of two to four hand cards with printed suits");
         var parsedViewAs = new SkillProgramViewAs(id, inputs, suits, output, forPlay, forResponse,
             OptionalCondition(node, path), inputCount, sourceZones, allowChainedInput, inputCategories, sameSuit,
             usesPerPhase, usageGroup, inheritPreviousPlaySuit)
         { InputCountExpression = inputCountExpression, FieldMountConversion = fieldMountConversion, RankTwoDamageUse = rankTwoDamageUse, EqualNameLengthUse = equalNameLengthUse, XieweiBaitBasicUse = xieweiBaitBasicUse, LeiluanBasicUse = leiluanBasicUse, SourcePileSkillId = sourcePileSkillId, RoundGainedRedHandOnly = node.TryGetProperty("roundGainedRedHandOnly", out _) ? RequiredBool(node, "roundGainedRedHandOnly", path) : null, UsesPerActualTurn = usesPerActualTurn, ChainedStateCost = chainedStateCost, LastInSourceZone = lastInSourceZone, DisableSkillUntilTurnEndIfNoDamage = node.TryGetProperty("disableSkillUntilTurnEndIfNoDamage", out _) ? RequiredBool(node, "disableSkillUntilTurnEndIfNoDamage", path) : null, TieredRoundConversion = tieredRound, RoundOnceCardlessBasic = roundOnceCardless, DrawFundedDistinctBasic = drawFunded, RoundDistinctBasicUse = roundDistinct, UseEffectiveInputSuit = node.TryGetProperty("useEffectiveInputSuit", out _) ? RequiredBool(node, "useEffectiveInputSuit", path) : null, DeclarationValidation = declaration, AllowSameKind = allowSameKind, NoDying = noDying, UnusedOutputNameThisGame = unusedName, NameLedgerId = nameLedger, ConversionStateId = conversionState, MinimumTier = minimumTier, MaximumTier = maximumTier, DeclaredEntity = declaredEntity, ActivationUsageGroup = activationGroup, SingleCardTrickUse = singleTrick, ExcludeOwnerEffects = excludeOwner, ExtendedUse = extended, UseOnly = useOnly, UnusedOutputThisTurn = unusedOutputThisTurn, CostDestination = costDestination,
+          EachInputSuitOncePerPhase = eachSuit, IgnoreSlashLimit = ignoreSlashLimit,
           KenshangUse = kenshangUse, VariableInputCount = variableInput, DistanceUnlimited = distanceUnlimited, AllHandCardsOfSelectedSuit = allHandSuit,
           NonBasicUnrespondableSlash = node.TryGetProperty("nonBasicUnrespondableSlash", out _) && RequiredBool(node, "nonBasicUnrespondableSlash", path),
           DamageBonus = node.TryGetProperty("damageBonus", out _) ? NonNegativeInt(node, "damageBonus", path) : 0,
@@ -5845,7 +5876,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             if (cardCategories.Count == 0 || cardCategories.Distinct().Count() != cardCategories.Count)
                 Fail(path + ".cardCategories", "must contain distinct card categories");
         }
-        var isLifecycleWindow = window == SkillProgramTriggerWindow.HappyPlanSettled || window == SkillProgramTriggerWindow.HappyGuardRemoved || window == SkillProgramTriggerWindow.DuelResponseFailed || window == SkillProgramTriggerWindow.PublicHandRevealed || window == SkillProgramTriggerWindow.WuLuKangPindian || window is SkillProgramTriggerWindow.WuLuKangPindian or SkillProgramTriggerWindow.PindianBeforeReveal or SkillProgramTriggerWindow.PindianResultDetermined || window == SkillProgramTriggerWindow.ActualPhaseSkipped || window == SkillProgramTriggerWindow.NativeDrawStarting || window == SkillProgramTriggerWindow.ActualPhaseEnded || window == SkillProgramTriggerWindow.TurnBeforeStart || window == SkillProgramTriggerWindow.IdentityGeneralAppeared || window == SkillProgramTriggerWindow.RoundEnding || window == SkillProgramTriggerWindow.RoundStarting || window is SkillProgramTriggerWindow.PindianCardsRevealed or SkillProgramTriggerWindow.ActualSlashTargetPenalty or SkillProgramTriggerWindow.ActualSlashTargetBenefit or SkillProgramTriggerWindow.SlashDodgeCancelledBenefit || window == SkillProgramTriggerWindow.OtherActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualUseTargeted || window == SkillProgramTriggerWindow.AfterTurnEnded || window == SkillProgramTriggerWindow.FirstGameDomainCrossing || window == SkillProgramTriggerWindow.ProgramTargetCommitted || isMovementWindow || isHpWindow || window is SkillProgramTriggerWindow.SkillsChanged or SkillProgramTriggerWindow.GameStarting or
+        var isLifecycleWindow = window == SkillProgramTriggerWindow.HappyPlanSettled || window == SkillProgramTriggerWindow.HappyGuardRemoved || window == SkillProgramTriggerWindow.DuelResponseFailed || window == SkillProgramTriggerWindow.PublicHandRevealed || window == SkillProgramTriggerWindow.WuLuKangPindian || window is SkillProgramTriggerWindow.WuLuKangPindian or SkillProgramTriggerWindow.PindianBeforeReveal or SkillProgramTriggerWindow.PindianResultDetermined || window == SkillProgramTriggerWindow.ActualPhaseSkipped || window == SkillProgramTriggerWindow.NativeDrawStarting || window == SkillProgramTriggerWindow.ActualPhaseEnded || window == SkillProgramTriggerWindow.TurnBeforeStart || window == SkillProgramTriggerWindow.IdentityGeneralAppeared || window == SkillProgramTriggerWindow.RoundEnding || window == SkillProgramTriggerWindow.RoundStarting || window is SkillProgramTriggerWindow.PindianCardsRevealed or SkillProgramTriggerWindow.ActualSlashTargetPenalty or SkillProgramTriggerWindow.ActualSlashTargetBenefit or SkillProgramTriggerWindow.SlashDodgeCancelledBenefit || window == SkillProgramTriggerWindow.OwnActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualUseTargeted || window == SkillProgramTriggerWindow.AfterTurnEnded || window == SkillProgramTriggerWindow.FirstGameDomainCrossing || window == SkillProgramTriggerWindow.ProgramTargetCommitted || isMovementWindow || isHpWindow || window is SkillProgramTriggerWindow.SkillsChanged or SkillProgramTriggerWindow.GameStarting or
             SkillProgramTriggerWindow.DyingEntering or SkillProgramTriggerWindow.DyingEntered or SkillProgramTriggerWindow.DyingExited or SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or
             SkillProgramTriggerWindow.DrawPhaseStarting or
             SkillProgramTriggerWindow.AfterNormalDraw or SkillProgramTriggerWindow.DrawPhaseEnded or SkillProgramTriggerWindow.DrawPhaseSkipped or
@@ -5864,7 +5895,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             SkillProgramTriggerWindow.CharacterDied or
             SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.JudgmentPhaseStarting or
             SkillProgramTriggerWindow.CharacterTurnedOver or SkillProgramTriggerWindow.CharacterTurnedFaceUp or SkillProgramTriggerWindow.CharacterEnteredChain;
-        var supportsTriggerCondition = window == SkillProgramTriggerWindow.HappyPlanSettled || window == SkillProgramTriggerWindow.HappyGuardRemoved || window == SkillProgramTriggerWindow.DuelResponseFailed || window == SkillProgramTriggerWindow.PublicHandRevealed || window == SkillProgramTriggerWindow.ActualPhaseSkipped || window == SkillProgramTriggerWindow.NativeDrawStarting || window == SkillProgramTriggerWindow.ActualPhaseEnded || window == SkillProgramTriggerWindow.TurnBeforeStart || window == SkillProgramTriggerWindow.RoundEnding || window == SkillProgramTriggerWindow.RoundStarting || window is SkillProgramTriggerWindow.PindianCardsRevealed or SkillProgramTriggerWindow.ActualSlashTargetPenalty or SkillProgramTriggerWindow.ActualSlashTargetBenefit or SkillProgramTriggerWindow.SlashDodgeCancelledBenefit || window == SkillProgramTriggerWindow.OtherActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualUseTargeted || window == SkillProgramTriggerWindow.AfterTurnEnded || window == SkillProgramTriggerWindow.FirstGameDomainCrossing || window == SkillProgramTriggerWindow.ProgramTargetCommitted || isCardActionWindow || isMovementWindow || isHpWindow || window is SkillProgramTriggerWindow.SkillsChanged or SkillProgramTriggerWindow.GameStarting or
+        var supportsTriggerCondition = window == SkillProgramTriggerWindow.HappyPlanSettled || window == SkillProgramTriggerWindow.HappyGuardRemoved || window == SkillProgramTriggerWindow.DuelResponseFailed || window == SkillProgramTriggerWindow.PublicHandRevealed || window == SkillProgramTriggerWindow.ActualPhaseSkipped || window == SkillProgramTriggerWindow.NativeDrawStarting || window == SkillProgramTriggerWindow.ActualPhaseEnded || window == SkillProgramTriggerWindow.TurnBeforeStart || window == SkillProgramTriggerWindow.RoundEnding || window == SkillProgramTriggerWindow.RoundStarting || window is SkillProgramTriggerWindow.PindianCardsRevealed or SkillProgramTriggerWindow.ActualSlashTargetPenalty or SkillProgramTriggerWindow.ActualSlashTargetBenefit or SkillProgramTriggerWindow.SlashDodgeCancelledBenefit || window == SkillProgramTriggerWindow.OwnActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualTurnStarted || window == SkillProgramTriggerWindow.OtherActualUseTargeted || window == SkillProgramTriggerWindow.AfterTurnEnded || window == SkillProgramTriggerWindow.FirstGameDomainCrossing || window == SkillProgramTriggerWindow.ProgramTargetCommitted || isCardActionWindow || isMovementWindow || isHpWindow || window is SkillProgramTriggerWindow.SkillsChanged or SkillProgramTriggerWindow.GameStarting or
             SkillProgramTriggerWindow.DyingEntering or SkillProgramTriggerWindow.DyingEntered or SkillProgramTriggerWindow.DyingExited or SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or
             SkillProgramTriggerWindow.DrawPhaseStarting or
             SkillProgramTriggerWindow.AfterNormalDraw or SkillProgramTriggerWindow.DrawPhaseEnded or SkillProgramTriggerWindow.DrawPhaseSkipped or
@@ -6612,6 +6643,15 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
              movementOccurrence != SkillProgramMovementOccurrence.PerOwnerBatch || optional || movementDiscardOnly || usageScope is not null || usageLimit is not null))
             Fail(path, "red loss requires one mandatory owner perOwnerBatch loss operation");
         var allowNoEventTarget = node.TryGetProperty("allowNoEventTarget", out _) && RequiredBool(node, "allowNoEventTarget", path);
+        if ((EnumerateTriggerConditions(condition).Any(item =>
+                item.Kind == SkillProgramTriggerConditionKind.CardUseDamagedEventTarget) ||
+             effects.Any(effect => effect.Op == SkillProgramEffectOp.LoseHp &&
+                 effect.TargetReference?.Kind == ProgramParticipantRef.EventTarget)) &&
+            (window != SkillProgramTriggerWindow.CardUseCompleted ||
+             ownerRelation != SkillProgramCardActionOwnerRelation.ConversionSource || sourceViewAsId is null ||
+             allowNoEventTarget || singleActionInstance || includeResponseUses ||
+             node.TryGetProperty("evaluateConditionAtResolution", out var lateTargetDamage) && lateTargetDamage.ValueKind == JsonValueKind.True))
+            Fail(path, "per-target damage and eventTarget HP loss require a frozen, per-target cardUseCompleted trigger for a named conversion");
         var jiyunCompletedObserver = window == SkillProgramTriggerWindow.CardUseCompleted &&
             ownerRelation == SkillProgramCardActionOwnerRelation.Observer && includeResponseUses && singleActionInstance &&
             effects is [{ Op: SkillProgramEffectOp.CollectJiyunCompletedUseEntities }];
@@ -6987,10 +7027,13 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             subject == SkillProgramTriggerSubject.Owner && condition.Kind == SkillProgramTriggerConditionKind.Always &&
             usageScope is null && usageLimit is null && effects is [{ Op: SkillProgramEffectOp.ResolveAnniversaryHanSongShuaiyan,
                 Target: SkillProgramEffectTarget.Owner, TargetReference: null, ActorReference: null, Condition.Kind: SkillProgramConditionKind.Always }];
-        if (window == SkillProgramTriggerWindow.DrawPhaseEnded && turnOwnerScope != SkillProgramTurnOwnerScope.Own && !isHongjiIssuedDraw && !isHanSongForeignDraw &&
+        var isIssuedMarkerDraw = DrawForIssuedMarkersDescriptor.IsSettlement(parsedTrigger);
+        if (!isIssuedMarkerDraw && effects.Any(effect => effect.Op == SkillProgramEffectOp.DrawForIssuedMarkers))
+            Fail(path, "drawForIssuedMarkers requires a single automatic otherLiving Draw-phase completion trigger");
+        if (window == SkillProgramTriggerWindow.DrawPhaseEnded && turnOwnerScope != SkillProgramTurnOwnerScope.Own && !isHongjiIssuedDraw && !isHanSongForeignDraw && !isIssuedMarkerDraw &&
             (turnOwnerScope != SkillProgramTurnOwnerScope.OtherLiving ||
              effects is not [{ Op: SkillProgramEffectOp.GiveHandAndGrantCategoryMark }]))
-            Fail(path + ".turnOwnerScope", "other draw-phase completion requires the exact recipient category mark instruction");
+            Fail(path + ".turnOwnerScope", "other draw-phase completion requires a supported foreign Draw observer");
         OffTurnUsedCardsComposition.ValidateTrigger(path, parsedTrigger);
         OrderedPrintedSkillLossComposition.ValidateTrigger(path, parsedTrigger);
         DesignatedExtraTargetContract.ValidateTrigger(path, parsedTrigger);

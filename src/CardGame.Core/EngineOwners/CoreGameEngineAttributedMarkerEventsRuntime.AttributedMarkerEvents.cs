@@ -66,10 +66,22 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
             throw new InvalidOperationException("Participant marker source totals are inconsistent.");
     }
 
-    private void RemoveParticipantMarkers(long resolutionId, CharacterState target, PlayerMarkerKind marker, int amount, bool activeOnly, string reason)
+    internal void RemoveIssuedMarkers(ProgramSkillFrame frame, int seat, PlayerMarkerKind marker, int issuedCount)
+    {
+        var target = _coreMatchParticipantsPlayersAccess._players[seat];
+        ValidateParticipantMarkerSources(target, marker);
+        // Death or another settlement may already have removed some of this issuer's marks.
+        var remaining = Math.Min(issuedCount, target.MarkerSourceCounts.GetValueOrDefault((marker, frame.OwnerSeat)));
+        if (remaining > 0)
+            RemoveParticipantMarkers(frame.Id, target, marker, remaining, false, "program.participant-marker", frame.OwnerSeat);
+    }
+
+    private void RemoveParticipantMarkers(long resolutionId, CharacterState target, PlayerMarkerKind marker, int amount,
+        bool activeOnly, string reason, int? sourceSeat = null)
     {
         var sources = target.MarkerSourceCounts
-            .Where(source => source.Key.Marker == marker && (!activeOnly || IsMarkerSourceEnabled(source.Key.SkillOwnerSeat, marker)))
+            .Where(source => source.Key.Marker == marker && (sourceSeat is null || source.Key.SkillOwnerSeat == sourceSeat) &&
+                (!activeOnly || IsMarkerSourceEnabled(source.Key.SkillOwnerSeat, marker)))
             .OrderBy(source => source.Key.SkillOwnerSeat).ToArray();
         if (sources.Sum(p => p.Value) < amount)
             throw new InvalidOperationException("The actual marker payment is no longer affordable.");
@@ -113,6 +125,21 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
         var marker = effect.Marker!.Value;
         if (effect.Op == SkillProgramEffectOp.ChangeParticipantMarker)
         {
+            if (context.Window == SkillProgramTriggerWindow.OwnActualTurnStarted)
+            {
+                if (effect is not { Target: SkillProgramEffectTarget.SelectedTarget, TargetReference: null, Amount: 1, ClearMarker: false } ||
+                    active.SelectedTargetSeats is not [var other] || other != targetSeat || other == active.OwnerSeat ||
+                    !_coreMatchParticipantsPlayersAccess._players[other].IsAlive ||
+                    _resolutionStackOperations._resolutionStack.Count < 2 ||
+                    _resolutionStackOperations._resolutionStack[^2] is not ForeignActualTurnStartWindowFrame start ||
+                    start.Id != context.ParentFrameId || start.OwnerSeat != active.OwnerSeat ||
+                    start.CandidateIndex < 0 || start.CandidateIndex >= start.Candidates.Count ||
+                    start.Contexts[start.CandidateIndex].Window != context.Window ||
+                    !RuntimeSkills.RuntimeRules_Core_DamageTargetMountObserver.MountObserverCandidateMatches(active, start.Candidates[start.CandidateIndex]))
+                    throw new InvalidOperationException("A turn-start marker requires the owner's window and one other living recipient.");
+                MutateParticipantMarker(active, targetSeat, marker, 1);
+                return;
+            }
             if (context.Window == SkillProgramTriggerWindow.CardUseTargetsFinalized)
             {
                 if (effect is not { Target: SkillProgramEffectTarget.SelectedTarget, TargetReference: null, Amount: 1, ClearMarker: false } ||

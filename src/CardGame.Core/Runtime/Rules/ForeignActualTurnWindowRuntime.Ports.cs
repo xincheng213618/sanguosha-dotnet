@@ -5,7 +5,7 @@ internal interface IForeignActualTurnWindowFacts : IProgramSelectionQuery
     Winner Winner { get; }
     EngineStatus Status { get; }
     SkillProgramTriggerFacts CaptureTriggerFacts(int ownerSeat);
-    IReadOnlyList<ProgramTriggerCandidate> CollectCandidates(int ownerSeat, SkillProgramTriggerFacts facts);
+    IReadOnlyList<ProgramTriggerCandidate> CollectCandidates(int ownerSeat, SkillProgramTriggerWindow window, SkillProgramTriggerFacts facts);
     int RelativeTableOrder(int from, int target);
 }
 

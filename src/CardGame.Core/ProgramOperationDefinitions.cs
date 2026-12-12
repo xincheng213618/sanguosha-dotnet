@@ -781,14 +781,17 @@ internal sealed class LoseHpProgramOperationDescriptor : ProgramOperationDescrip
         new LoseHpProgramInstruction(effect.Amount, effect.AmountExpression);
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "amount", "amountExpr", "onUnknownAmount", "condition");
+        r.AllowOnly("op", "target", "targetRef", "amount", "amountExpr", "onUnknownAmount", "condition");
+        var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         var amountExpr = r.AmountExpression();
         var onUnknown = r.UnknownAmountBehavior();
-        return new(Op, r.RequiredEnum<SkillProgramEffectTarget>("target"),
-            amountExpr is null ? DrawProgramOperationDescriptor.Amount(r, 20) : 0, r.Condition())
+        return new(Op, target,
+            amountExpr is null ? DrawProgramOperationDescriptor.Amount(r, 20) : 0, r.Condition(),
+            targetReference: ReadStateEventTarget(r, target))
             { AmountExpression = amountExpr, OnUnknownAmount = onUnknown };
     }
-    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) => WithSelectedTarget(effect);
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        WithSelectedTarget(effect, ParticipantResources(effect.TargetReference));
 }
 
 internal sealed class RevealTopCardsProgramOperationDescriptor : ProgramOperationDescriptorBase

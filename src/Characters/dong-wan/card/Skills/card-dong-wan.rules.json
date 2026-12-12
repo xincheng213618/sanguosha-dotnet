@@ -1,0 +1,51 @@
+{
+  "skills": [
+    {
+      "id": "card:shengdu",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "mark-other", "window": "ownActualTurnStarted", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLiving" },
+            { "op": "changeParticipantMarker", "target": "selectedTarget", "marker": "shengdu", "amount": 1 }
+          ]
+        },
+        {
+          "id": "draw-for-issued-marks", "window": "drawPhaseEnded", "subject": "owner",
+          "turnOwnerScope": "otherLiving", "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "drawForIssuedMarkers", "target": "owner", "marker": "shengdu" }]
+        }
+      ]
+    },
+    {
+      "id": "card:jieling",
+      "revision": 1,
+      "viewAs": [{
+        "id": "jieling", "inputKinds": [], "inputSuits": [], "inputCount": 2, "sourceZones": ["hand"],
+        "outputKind": "slash", "forPlay": true, "forResponse": false,
+        "eachInputSuitOncePerPhase": true, "distanceUnlimited": true, "ignoreSlashLimit": true
+      }],
+      "activations": [{
+        "id": "jieling", "minCards": 2, "maxCards": 2, "sourceZones": ["hand"], "selectedCardsDistinctSuits": true,
+        "minTargets": 1, "maxTargets": 1, "targetKind": "otherLiving", "usesPerTurn": null,
+        "effects": [{ "op": "useSelectedCardsAs", "target": "selectedTarget", "sourceBind": "jieling", "outputKind": "slash" }]
+      }],
+      "triggers": [
+        {
+          "id": "hurt-target", "window": "cardUseCompleted", "ownerRelation": "conversionSource",
+          "sourceSkillId": "card:jieling", "sourceViewAsId": "jieling", "isSkillInvocation": false, "optional": false,
+          "condition": { "kind": "cardUseDamagedEventTarget" },
+          "effects": [{ "op": "loseHp", "target": "owner", "targetRef": { "kind": "eventTarget" }, "amount": 1 }]
+        },
+        {
+          "id": "unhurt-target", "window": "cardUseCompleted", "ownerRelation": "conversionSource",
+          "sourceSkillId": "card:jieling", "sourceViewAsId": "jieling", "isSkillInvocation": false, "optional": false,
+          "condition": { "kind": "not", "children": [{ "kind": "cardUseDamagedEventTarget" }] },
+          "effects": [{ "op": "changeParticipantMarker", "target": "owner", "targetRef": { "kind": "eventTarget" },
+            "marker": "shengdu", "amount": 1 }]
+        }
+      ]
+    }
+  ]
+}

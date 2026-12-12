@@ -1644,7 +1644,7 @@ public sealed class SkillProgramExecutor
             var targetSeat = effect.Op is SkillProgramEffectOp.SelectTarget or SkillProgramEffectOp.SelectTargets
                 ? frame.OwnerSeat
                 : effect.TargetReference is { } targetReference &&
-                  effect.Op is (SkillProgramEffectOp.Damage or SkillProgramEffectOp.ChangeParticipantMarker or
+                  effect.Op is (SkillProgramEffectOp.Damage or SkillProgramEffectOp.LoseHp or SkillProgramEffectOp.ChangeParticipantMarker or
                       SkillProgramEffectOp.AdjustPersistentHandLimit or SkillProgramEffectOp.SetFaceState or SkillProgramEffectOp.SetChainedState)
                 ? effects.ResolveParticipant(frame, targetReference)
                 : effect.Target switch

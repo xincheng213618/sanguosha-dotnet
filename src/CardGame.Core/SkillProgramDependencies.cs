@@ -10,6 +10,7 @@ namespace CardGame.Core;
 internal sealed class SkillProgramDependencies
 {
     private readonly FrozenSet<SkillProgramTriggerConditionKind> _conditions;
+    private readonly FrozenSet<(string SkillId, string BindingId)> _completedDamageSources;
     private readonly FrozenSet<SkillProgramTriggerValueKind> _values;
     private readonly FrozenSet<SkillProgramEffectOp> _activationOperations;
     private readonly FrozenDictionary<SkillProgramEffectOp, IReadOnlyList<string>> _triggerOperationSkillIds;
@@ -106,6 +107,9 @@ internal sealed class SkillProgramDependencies
                 program.ViewAs.Any(rule => rule.RankTwoDamageUse || rule.EqualNameLengthUse))
                 ? ProgramTrackedFact.NativeActionAppearance : ProgramTrackedFact.None));
         _conditions = triggers.SelectMany(trigger => resolver.Features(trigger).ConditionKinds).ToFrozenSet();
+        _completedDamageSources = triggers
+            .Where(trigger => resolver.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.CardUseDamagedEventTarget))
+            .Select(trigger => (trigger.SourceSkillId!, trigger.SourceViewAsId!)).ToFrozenSet();
         TracksActualTurnUseOrdinal = triggers.Any(trigger => trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.NullifyWushuangSecondUse)) || UsesTriggerCondition(SkillProgramTriggerConditionKind.CardActionActualTurnUseOrdinalIs) ||
             triggers.Any(trigger => trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.ResolveCuipoActualTurnUse));
         UsesEqualNameLengthUse = programs.Any(program => program.ViewAs.Any(rule => rule.EqualNameLengthUse));
@@ -276,6 +280,8 @@ internal sealed class SkillProgramDependencies
     internal bool CapturesCompletedResponseSuit { get; }
     internal bool TracksPlayCardHistory { get; }
     internal bool UsesTriggerCondition(SkillProgramTriggerConditionKind kind) => _conditions.Contains(kind);
+    internal bool TracksCompletedDamageSource(CardConversionSource source) =>
+        _completedDamageSources.Contains((source.SkillId, source.BindingId));
     internal bool UsesTriggerValue(SkillProgramTriggerValueKind kind) => _values.Contains(kind);
     internal bool HasTriggerOperation(SkillProgramEffectOp op) => _triggerOperationSkillIds.ContainsKey(op);
     internal bool HasActivationOperation(SkillProgramEffectOp op) => _activationOperations.Contains(op);

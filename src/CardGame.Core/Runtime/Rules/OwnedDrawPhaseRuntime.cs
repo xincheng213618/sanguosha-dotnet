@@ -8,7 +8,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
     IMatchParticipantStateAccess participants, IProgramContentQueries content,
     IProgramTurnQueries turn, IProgramPhaseQueries phase, ICardMovementBatchQueue movementBatches,
     IProgramWindowCandidateQueries candidatesQuery, IProgramDrawDiscardWindowObservers observers,
-    IProgramLifecycleFacts lifecycle, IProgramForeignDrawStartingCandidates foreignDraw,
+    IProgramLifecycleFacts lifecycle, IProgramForeignDrawStartingCandidates foreignDraw, IIssuedMarkerDraws markerDraws,
     IPhysicalCardDrawOperations draws, INativeDrawAttemptRuntime attempts,
     IProgramMovementWindows movementWindows, IOwnedDrawPhaseFacts facts, IOwnedDrawPhaseNativeOperations native,
     IActualDiscardRecoveryPhaseQueries actualPhases, IActualDiscardRecoveryPhaseOperations phaseOperations,
@@ -23,7 +23,8 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
             if (frameFacts.FrameAt(index) is not DrawPhaseObligationFrame frame) continue;
             AssertDrawPhaseAttemptProducer(frame);
             if (frame.OwnerSeat != turn.CurrentSeat || frame.ActualTurnNumber != turn.TurnNumber || phase.Phase != TurnPhase.Draw ||
-                frame.DrawCount < 0 || frame.InheritedMovementBatchIds is { } inherited &&
+                frame.DrawCount < 0 || frame.IssuedMarkerDraws is not null && frame.ActiveWindowFrameId is null ||
+                frame.InheritedMovementBatchIds is { } inherited &&
                     (inherited.Distinct().Count() != inherited.Count || inherited is not System.Collections.IList { IsReadOnly: true }))
                 throw new InvalidOperationException("An actual draw boundary lost its turn or frozen movement provenance.");
             if (index == 0 ? frame.ParentFrameId is not null || frame.IsExtra && !OwnsScheduledDraw(frame) :
@@ -37,6 +38,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
                   child.Window == SkillProgramTriggerWindow.DrawPhaseEnded && frame.Stage == DrawPhaseObligationStage.ConsumeMarker && child.Continuation == ProgramLifecycleContinuation.CompleteDrawPhaseEnded ||
                   child.Window == SkillProgramTriggerWindow.DrawPhaseSkipped && frame.Stage == DrawPhaseObligationStage.Finished && frame.Skipped && child.Continuation == ProgramLifecycleContinuation.ResumeDrawPhaseObligation))
                 throw new InvalidOperationException("An actual draw boundary lost its exact active lifecycle return.");
+            markerDraws.ValidateObservers(frame, child);
         }
         return true;
     }
@@ -60,7 +62,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
         else
         {
             phaseOperations.Start(ActualDiscardRecoveryPhaseKind.Draw, actorSeat);
-            if (!facts.HasAttemptCapability && schedules.Current?.AdditionalEndingReturn is null) return false;
+            if (!NeedsOwnedDraw(participants.At(actorSeat)) && schedules.Current?.AdditionalEndingReturn is null) return false;
         }
 
         var frame = new DrawPhaseObligationFrame(frames.NextId(), actorSeat, turn.TurnNumber, true,
@@ -266,7 +268,14 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
                 candidates = foreignDraw.IncludeForeignDrawStartingCandidates(owner, candidates, out windowParticipants);
             }
             if (window == SkillProgramTriggerWindow.DrawPhaseEnded)
+            {
                 candidates = ProgramDrawDiscardWindowEntryRuntime.IncludeDrawEndedObservers(owner, candidates, observers);
+                if (frame.DrawCount > 0 && owner.MarkerSourceCounts.Count > 0)
+                {
+                    candidates = markerDraws.IncludeObservers(owner, candidates, out var issued);
+                    frame = frame with { IssuedMarkerDraws = issued };
+                }
+            }
         }
         if (candidates.Count == 0) return false;
         var continuation = window switch
@@ -301,7 +310,7 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
         var skipped = completed.Window == SkillProgramTriggerWindow.DrawPhaseStarting && completed.ActualPhaseSubstitution is
             { SkippedPhase: SkillProgramTurnPhase.Draw } substitution && substitution.ParentFrameId == completed.Id &&
             substitution.OwnerSeat == frame.OwnerSeat && substitution.ActualTurnNumber == frame.ActualTurnNumber;
-        frames.ReplaceTop(frame with { ActiveWindowFrameId = null, Stage = stage,
+        frames.ReplaceTop(frame with { ActiveWindowFrameId = null, Stage = stage, IssuedMarkerDraws = null,
             NormalDrawReplaced = completed.Window == SkillProgramTriggerWindow.DrawPhaseStarting ? completed.NormalDrawReplaced : frame.NormalDrawReplaced,
             DrawAdjustment = completed.Window == SkillProgramTriggerWindow.DrawPhaseStarting ? completed.NormalDrawAdjustment : frame.DrawAdjustment,
             FrozenBaseDrawCount = completed.Window == SkillProgramTriggerWindow.DrawPhaseStarting ? completed.FrozenBaseDrawCount : frame.FrozenBaseDrawCount,
@@ -345,10 +354,13 @@ internal sealed class OwnedDrawPhaseRuntime(IProgramRuntimeFrames frames, INativ
         native.CompleteTurnStartAfterDraw(participants.Players[frame.OwnerSeat], frame.DelayedEffects);
     }
 
+    // A source-bound reward needs the actual draw result even with no movement observers or draw replacements.
+    private bool NeedsOwnedDraw(CharacterState owner) => facts.HasAttemptCapability || markerDraws.HasObserver(owner);
+
     internal bool TryBeginNormalDrawAttemptPhase(CharacterState owner, int delayed,
         bool afterStartingWindow = false, bool replaced = false, int adjustment = 0, int? frozenBase = null)
     {
-        if (!facts.HasAttemptCapability || frames.Top is not null || prompts.Current is not null ||
+        if (!NeedsOwnedDraw(owner) || frames.Top is not null || prompts.Current is not null ||
             !owner.IsAlive || owner.Seat != turn.CurrentSeat || phase.Phase != TurnPhase.Draw ||
             (delayed & facts.SkipDrawPhaseMask) != 0 || facts.Winner != Winner.None)
             return false;

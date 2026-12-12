@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:dong-wan",
+  "skills": [
+    {
+      "registrationOrder": 924277,
+      "programBundle": "card-dong-wan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shengdu",
+        "name": "生妒",
+        "description": "回合开始时，你可以令一名其他角色获得1个“生妒”标记。有“生妒”标记的角色于其摸牌阶段摸牌后，你摸等同于其标记数乘以摸牌数的牌，然后移去其“生妒”标记。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924278,
+      "programBundle": "card-dong-wan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jieling",
+        "name": "介绫",
+        "description": "出牌阶段每种花色限一次，你可以将两张花色不同的手牌当无距离和次数限制的【杀】使用。若此【杀】对目标角色造成过伤害，其失去1点体力，否则其获得1个“生妒”标记。",
+        "executionForms": "State, Trigger",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924279,
+      "pools": {
+        "current": 924279
+      },
+      "definition": {
+        "id": "card:dong-wan",
+        "name": "董绾",
+        "portraitKey": "card-dong-wan",
+        "skillId": "card:shengdu",
+        "additionalSkillIds": [
+          "card:jieling"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:dong-wan",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

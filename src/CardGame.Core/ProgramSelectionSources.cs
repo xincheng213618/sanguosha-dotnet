@@ -48,6 +48,10 @@ internal sealed class UnequalHandPairSelection : IProgramSelectionCandidateFilte
 [ProgramSelectionModule(ProgramSelectionStage.Sources, 10, SkillProgramEffectOp.UseSelectedCardsAs)]
 internal sealed class ConvertedCardSelectionSource : IProgramSelectionSourceProvider
 {
+    internal static bool HasFixedSlashRules(ProgramSelectionContext context) =>
+        context.Features.Single(SkillProgramEffectOp.UseSelectedCardsAs) is { OutputKind: CardKind.Slash, SourceBind: { } bind } &&
+        context.Program.ViewAs.Any(rule => rule.Id == bind && rule.UsesFixedSlashRules);
+
     internal static SkillProgramEffect? HpLossProducer(ProgramExecutionPlan plan) =>
         plan.Activation is { MinTargets: 1, MaxTargets: 1 } && plan.Instructions is
             [{ Op: SkillProgramEffectOp.UseSelectedCardsAs, OutputKind: CardKind.Slash or CardKind.FireSlash } effect] ? effect : null;
@@ -75,6 +79,13 @@ internal sealed class ConvertedCardSelectionSource : IProgramSelectionSourceProv
     {
         var query = queries.Get<IProgramSelectionSourceQuery>();
         var effect = context.Features.Single(SkillProgramEffectOp.UseSelectedCardsAs)!;
+        if (HasFixedSlashRules(context))
+        {
+            var selected = queries.Get<INextActualUseSelectionQuery>();
+            candidates.Targets = query.Participants().Where(target => candidates.MultiCardUses.Any(pair =>
+                selected.CanUseSlash(context.OwnerSeat, target.Seat, pair))).Select(target => target.Seat).Order().ToArray();
+            return;
+        }
         candidates.Targets = candidates.VariableInput ? query.Participants()
             .Where(target => query.CanUseSlash(context.OwnerSeat, target.Seat, null, true)).Select(target => target.Seat).Order().ToArray() :
             (effect.OutputKind is CardKind.ArrowBarrage or CardKind.Peach) ? Array.Empty<int>() : query.Participants()

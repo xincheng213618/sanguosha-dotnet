@@ -778,6 +778,9 @@ internal static class ProgramCompositionValidator
                     }
                     case RequireMarkerLifecycle markerLifecycle:
                         if (finalTargetGrant && markerLifecycle.Selected) break;
+                        if (window == SkillProgramTriggerWindow.OwnActualTurnStarted &&
+                            (turnOwnerScope ?? SkillProgramTurnOwnerScope.Own) == SkillProgramTurnOwnerScope.Own &&
+                            markerLifecycle.Selected && effect is { Amount: 1, ClearMarker: false }) break;
                         if (window is null && effect.TargetReference is not null || (markerLifecycle.Selected ? window != SkillProgramTriggerWindow.PlayPhaseStarting : window is not (SkillProgramTriggerWindow.GameStarting or SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.DrawPhaseStarting or SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.DiscardPhaseEnded or SkillProgramTriggerWindow.CardUseCompleted or SkillProgramTriggerWindow.TurnEnding) && window is not null)) Fail("marker mutation requires an owner activation or supported lifecycle window");
                         break;
                     case RequirePublicPileActivation:

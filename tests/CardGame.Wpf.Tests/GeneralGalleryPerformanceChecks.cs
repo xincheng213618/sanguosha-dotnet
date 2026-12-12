@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "董绾";
+            var dongWan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:dong-wan");
+            Program.Assert(dongWan.IsPlayable && dongWan.SeriesId == "sp" && dongWan.HealthImages.Count == 3 &&
+                dongWan.Skills.Select(skill => skill.Name).SequenceEqual(["生妒", "介绫"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(dongWan.GeneralId),
+                "Dong Wan is playable with Shengdu and Jieling in the classic identity pool.");
+
             model.GeneralGallerySearchText = "曹安民";
             var caoAnMin = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:cao-an-min");
             Program.Assert(caoAnMin.IsPlayable && caoAnMin.SeriesId == "sp" && caoAnMin.HealthImages.Count == 4 &&

@@ -6,7 +6,8 @@ internal sealed partial class CoreGameEnginePlayCardHistoryEntries
     internal Card ApplyProgramUseAppearance(CharacterState owner, Card card, CardConversionSource? source) => _resolve().ApplyProgramUseAppearance(owner, card, source);
     internal bool CanUsePhaseLimitedViewAs(IndexedSkillProgramInstance instance, SkillProgramViewAs rule, CharacterState owner) => _resolve().CanUsePhaseLimitedViewAs(instance, rule, owner);
     internal Suit? CaptureUsedCardSuit(int actorSeat, IReadOnlyList<int> physicalIds, Card card) => _resolve().CaptureUsedCardSuit(actorSeat, physicalIds, card);
-    internal void ConsumeProgramViewAsUsage(IReadOnlyList<CardConversionSource> sources) => _resolve().ConsumeProgramViewAsUsage(sources);
+    internal bool CanPayInputSuits(CardConversionSource source, SkillProgramViewAs rule, IReadOnlyList<Card> cards) => _resolve().CanPayInputSuits(source, rule, cards);
+    internal void ConsumeProgramViewAsUsage(IReadOnlyList<CardConversionSource> sources, IReadOnlyList<int>? physicalIds = null) => _resolve().ConsumeProgramViewAsUsage(sources, physicalIds);
     internal int DamageInstancesTakenThisTurn(int ownerSeat) => _resolve().DamageInstancesTakenThisTurn(ownerSeat);
     internal IEnumerable<IGameEvent> EventsSinceLastBoundary(Func<IGameEvent, bool> boundary) => _resolve().EventsSinceLastBoundary(boundary);
     internal bool MatchesPreviousPlayCard(CardActionContext action) => _resolve().MatchesPreviousPlayCard(action);

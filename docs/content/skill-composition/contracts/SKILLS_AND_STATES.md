@@ -28,6 +28,16 @@ Turn trigger groups share the usage store key formed from owner, skill and decla
 
 A designation mark can be issued to one other living target of the current damage card. Validate the selected seat against the original action window at payment. Dun marks remain with the recipient when their issuer dies. A qualifying use spends one attributed count in source-seat order, including when the sampled target is unchanged. Equipment, responses and uses with several principal targets leave the count intact.
 
+## Actual turn start
+
+`ownActualTurnStarted` shares the frozen `ForeignActualTurnStartWindowFrame` with `otherActualTurnStarted` before Preparation. The acting seat is eligible only when alive and face up at entry. Equal priority places that seat first and preserves the order of other seats. A pending choice resumes against the original turn, candidate and context. For a selected marker recipient, `changeParticipantMarker` grants one mark to one other living seat. `turnStartBeforeNormalFlow` remains the existing Preparation window.
+
+## Draw rewards for issued markers
+
+`drawForIssuedMarkers` is the sole effect of an automatic `drawPhaseEnded` trigger with `subject: owner` and `turnOwnerScope: otherLiving`. The `marker` identifies the attributed counts held by the phase actor. For Shengdu, marks from both the turn opening and Jieling belong to their actual issuer seat. Each living issuer with an effective trigger settles once in table order. Ordinary source-death cleanup removes that issuer's marks.
+
+The original `DrawPhaseObligationFrame` supplies its actual `DrawCount` and freezes the count for each issuer and marker before running Draw-ended observers. A skipped phase or a phase with zero actual draws leaves the marks in place. This includes a full replacement of the phase draw. An inserted Draw phase qualifies independently. The issuer requests the product of the two counts through the native draw producer. Once issued, the draw and its movement children finish even after skill loss. Only then does the operation remove up to the frozen count for that issuer. Marks added during the reward and marks from other issuers stay separate.
+
 ## Applied state lifetimes
 
 - Applied states outlive their caster and original skill. After application, evaluate the recipient's declared conditions, lifetime and removal rules; do not revoke a state merely because its caster died or lost the skill. Source qualification controls new applications and future windows; it does not requalify an already applied state. Read HP through the existing match health query, including its mode conversions and selected health receipts.

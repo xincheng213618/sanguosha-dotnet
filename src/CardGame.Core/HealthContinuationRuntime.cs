@@ -245,6 +245,10 @@ internal sealed partial class HealthContinuationRuntime
                 e.Window == entry.Window) == 1;
     }
 
+    private int PaidHpTarget(ProgramSkillFrame producer, SkillProgramEffect effect) =>
+        effect.TargetReference is { } reference ? facts.ResolveProgramParticipant(producer, reference) :
+            RuntimeSkills.RuntimeRules_Core_ProgramChoices.ResolveProgramEffectTarget(producer, effect.Target);
+
     internal bool TypedOrdinaryPaidHpProducerMatches(ProgramSkillFrame producer, SkillProgramEffect effect,
         HpChangedTriggerWindowFrame hp)
     {
@@ -252,7 +256,7 @@ internal sealed partial class HealthContinuationRuntime
         if (hp.Continuation != PostEventContinuation.Program || hp.CardId is not null || hp.CardKind is not null ||
             change.Amount <= 0 || !facts.IsValidPlayerSeat(change.TargetSeat)) return false;
         if (effect.CompiledInstruction is LoseHpProgramInstruction loss)
-            return RuntimeSkills.RuntimeRules_Core_ProgramChoices.ResolveProgramEffectTarget(producer, effect.Target) == change.TargetSeat && change.Kind == HpChangeKind.Loss &&
+            return PaidHpTarget(producer, effect) == change.TargetSeat && change.Kind == HpChangeKind.Loss &&
                 change.SourceSeat is null && change.Amount == loss.IssuedAmount(producer) &&
                 (long)change.HpAfter == (long)change.HpBefore - loss.IssuedAmount(producer);
         if (effect.CompiledInstruction is not RecoverProgramInstruction recovery || change.Kind != HpChangeKind.Recovery ||
@@ -270,8 +274,7 @@ internal sealed partial class HealthContinuationRuntime
         if (change.Amount > requested) return false;
         if (recovery.Target == SkillProgramEffectTarget.SelectedTargets)
             return recovery.TargetReference is null && producer.SelectedTargetSeats.Contains(change.TargetSeat);
-        return (recovery.TargetReference is { } reference ? facts.ResolveProgramParticipant(producer, reference) :
-            RuntimeSkills.RuntimeRules_Core_ProgramChoices.ResolveProgramEffectTarget(producer, effect.Target)) == change.TargetSeat;
+        return PaidHpTarget(producer, effect) == change.TargetSeat;
     }
 
     internal static bool IsTypedRecoveryTargetSupported(RecoverProgramInstruction instruction) =>
@@ -567,7 +570,7 @@ internal sealed partial class HealthContinuationRuntime
         var effect = TypedRecoveryPausedEffect(producer);
         if (effect?.CompiledInstruction is not LoseHpProgramInstruction instruction || dying.ParentFrameId != producer.Id ||
             dying.Continuation != DyingContinuationKind.ProgramSkill || dying.KillerSeat is not null ||
-            !facts.IsValidPlayerSeat(dying.VictimSeat) || RuntimeSkills.RuntimeRules_Core_ProgramChoices.ResolveProgramEffectTarget(producer, effect.Target) != dying.VictimSeat ||
+            !facts.IsValidPlayerSeat(dying.VictimSeat) || PaidHpTarget(producer, effect) != dying.VictimSeat ||
             dying.ResponderIndex < 0 || dying.ResponderIndex >= dying.ResponderSeats.Count ||
             dying.ResponderSeats.Count > facts.PlayerCount || dying.ResponderSeats.Distinct().Count() != dying.ResponderSeats.Count ||
             dying.ResponderSeats.Any(seat => !facts.IsValidPlayerSeat(seat))) return false;

@@ -24,6 +24,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Native execution and typed returns
 
+- A per-target `cardUseCompleted` trigger with `ownerRelation: conversionSource` and a named `sourceViewAsId` can test `cardUseDamagedEventTarget`. At actual damage application the native use records each affected seat once in `CompletedDamageParticipants`. Completion freezes the result separately for each living principal target. Damage redirected to another seat only counts for the seat that took it. Response uses, targetless triggers, single-action instances and late evaluation are excluded.
+- On these completion triggers, `loseHp` accepts `target: owner` with `targetRef: { kind: eventTarget }`. The frozen event target also identifies the victim when an HP-change window or dying child resumes. The original use continues with its remaining candidates.
+
 - `assignedRecipientDraws` freezes an ordered list of distinct living seats and positive amounts on the original Ending candidate. The native Draw cursor uses the corresponding count on each attempt. Complete that recipient's replacement, movement and observers before advancing, without recalculating another seat's amount. An empty allocation generates no candidate.
 
 - Follow a real card-use resolution chain to identify reusable facts, conditions, trigger windows and effects. Keep actual use/response facts separate from quota accounting, and keep nested resolution on owning frames; a Slash example is a path through common rules, not a separate family of skill implementations.

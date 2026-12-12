@@ -146,7 +146,18 @@ internal sealed partial class CoreGameEngineNextActualUseTargetAdjustmentsRuntim
     }
 
     internal static SkillProgramEffect? NextActualUseSelectedProducer(ProgramExecutionPlan plan) => RuntimeSkills.RuntimeRules_Core_NextActualUseTargetAdjustments.NextActualUseSelectedProducer(plan);
-    internal bool CanUseNextActualUseSelectedSlash(CharacterState owner, CharacterState target, ProgramMultiCardViewAsSelection selection) => _coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(owner, target, selection.OutputKind, _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection), _coreGuanHaiBridgesOperations.ProgramMultiCardColor(owner, selection), physicalCardIds: selection.Cards.Select(c => c.Id).ToArray());
+    internal bool CanUseNextActualUseSelectedSlash(CharacterState owner, CharacterState target, ProgramMultiCardViewAsSelection selection)
+    {
+        var rule = _corePlayCardHistoryOperations.ViewAsRule(selection.Source);
+        var specified = rule is { UsesFixedSlashRules: true };
+        return _coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(owner, target, selection.OutputKind,
+            _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection),
+            _coreGuanHaiBridgesOperations.ProgramMultiCardColor(owner, selection),
+            physicalCardIds: selection.Cards.Select(c => c.Id).ToArray(),
+            ignoreDistance: specified && rule!.DistanceUnlimited,
+            conversionSource: specified ? selection.Source : null,
+            countsTowardLimit: !specified || !rule!.IgnoreSlashLimit);
+    }
     internal ProgramNextActualUseAdjustment? FreezeNextActualUseProgramSelection(CharacterState owner, ProgramExecutionPlan plan, IReadOnlyList<int> targets)
     {
         if (targets.Count <= plan.Activation!.MaxTargets)

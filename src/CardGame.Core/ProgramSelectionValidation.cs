@@ -275,7 +275,19 @@ internal sealed class NextActualUseSelectionValidator : IProgramSelectionValidat
     {
         var context = request.Context;
         var targets = request.Targets;
-        if (targets.Count <= context.Activation.MaxTargets) return null;
+        if (targets.Count <= context.Activation.MaxTargets)
+        {
+            if (!ConvertedCardSelectionSource.HasFixedSlashRules(context)) return null;
+            var payment = queries.Get<INextActualUseSelectionQuery>();
+            var binding = context.Features.Single(SkillProgramEffectOp.UseSelectedCardsAs)!.SourceBind!;
+            var conversion = new CardConversionSource(context.SkillId, binding, context.OwnerSeat,
+                payment.SkillInstance(context.OwnerSeat, context.SkillId));
+            var pair = payment.FindSelection(context.OwnerSeat, request.Cards, CardKind.Slash, conversion);
+            if (pair is null)
+                return new(CommandErrorCode.InvalidCard, "The Slash materials are no longer available for this conversion.");
+            return targets is [var target] && payment.IsValidSeat(target) && payment.CanUseSlash(context.OwnerSeat, target, pair)
+                ? null : new(CommandErrorCode.InvalidTarget, "The chosen Slash materials cannot target that player.");
+        }
         var query = queries.Get<INextActualUseSelectionQuery>();
         if (query.HasHpLossTargets(context.OwnerSeat) && query.HpLossProducer(context.Plan) is not null)
             return ValidateHpLoss(request, query);

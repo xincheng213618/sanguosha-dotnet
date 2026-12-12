@@ -66,7 +66,7 @@ internal sealed class ProgramWindowReturnRuntime(
         frames.AdvanceTop<ProgramLifecycleTriggerWindowFrame>();
     }
 
-    [ProgramWindowReturn(SkillProgramTriggerWindow.OtherActualTurnStarted)]
+    [ProgramWindowReturn(SkillProgramTriggerWindow.OwnActualTurnStarted, SkillProgramTriggerWindow.OtherActualTurnStarted)]
     internal void ReturnOtherActualTurnStartedProgramWindow(ProgramSkillFrame frame, bool completed)
     {
         nativeReturns.CompleteForeignActualTurnStartBinding(frame);

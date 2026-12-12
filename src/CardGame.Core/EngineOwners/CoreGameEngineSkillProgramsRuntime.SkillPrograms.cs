@@ -541,7 +541,9 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
             return _coreNextActualUseTargetAdjustmentsOperations.BeginNextActualUseSelectedSlash(frame, selection);
         var target = _coreMatchParticipantsPlayersAccess._players.SingleOrDefault(player => player.Seat == targetSeat) ?? throw new InvalidOperationException("The selected card-use target no longer exists.");
         var slashRule = GetEnabledSkillProgram(owner, frame.SkillId).ViewAs.FirstOrDefault(item => item.Id == viewAsId);
-        if (!_coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(owner, target, physicalSuit: _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection), effectiveColor: _coreGuanHaiBridgesOperations.ProgramMultiCardColor(owner, selection), physicalCardIds: selection.Cards.Select(c => c.Id).ToArray(), ignoreDistance: slashRule is { DistanceUnlimited: true } || _coreFriendTrioOperations.FriendXuanjianIgnoresDistance(owner, source)))
+        if (slashRule is { UsesFixedSlashRules: true }
+            ? !_coreNextActualUseTargetAdjustmentsOperations.CanUseNextActualUseSelectedSlash(owner, target, selection)
+            : !_coreNativeTargetLegalityOperations.CanUseVirtualSlashTarget(owner, target, physicalSuit: _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection), effectiveColor: _coreGuanHaiBridgesOperations.ProgramMultiCardColor(owner, selection), physicalCardIds: selection.Cards.Select(c => c.Id).ToArray(), ignoreDistance: slashRule is { DistanceUnlimited: true } || _coreFriendTrioOperations.FriendXuanjianIgnoresDistance(owner, source)))
             throw new InvalidOperationException("The selected Slash target is no longer legal.");
         _coreNativeSlashUseOperations.ResolveSlashCore(owner, target, _characterGuanHaiOlOperations.IsXieweiSelection(selection) ? _corePlayCardHistoryOperations.ApplyProgramUseAppearance(owner, selection.Cards[0], selection.Source) : selection.Cards[0], outputKind, owner.Seat, physicalCards: selection.Cards, conversionSource: selection.Source);
         return SkillProgramStepOutcome.AwaitChild;

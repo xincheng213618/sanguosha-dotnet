@@ -22,6 +22,12 @@
 
 `viewAs.usesPerActualTurn` 除既有出牌路径外，支持单张实体、`extendedUse` / `useOnly`、牌堆顶费用的原生【闪】使用。实际响应付款与出牌付款共用限次账本；只是打出、代供和其他响应方向不因此获得使用许可。`usageGroup` 可让不同属性的【杀】共用牌名额度，实体同名牌的使用不消耗该转换额度。
 
+## 按花色限制转化次数
+
+固定两至四张手牌当【杀】的 `viewAs` 可声明 `eachInputSuitOncePerPhase`、`distanceUnlimited`、`ignoreSlashLimit`。三项分别控制每种牌面花色的阶段次数、距离和普通【杀】次数。只允许主动出牌，须由单个 `useSelectedCardsAs` 主动技以其他存活角色为目标。声明花色次数时主动技同时设置 `selectedCardsDistinctSuits: true`。实际用牌时一次扣去所有材料花色。参见[董绾的配置](../../../src/Characters/dong-wan/card/Skills/card-dong-wan.rules.json)和[用牌合法性](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)。
+
+逐个目标区分命中结果时，在 `cardUseCompleted` 指明 `ownerRelation: conversionSource`、`sourceSkillId` 和 `sourceViewAsId`。条件 `cardUseDamagedEventTarget` 判断该目标实际受到的伤害。`loseHp` 可用 `target: owner` 配合 `targetRef: { kind: eventTarget }` 令该目标失去体力。参见[原生结算契约](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)。
+
 ## 原生动作与零实体牌
 
 零实体动作由具体策略和生产入口授权，材料为空，仍走原生响应、效果和完成返回。真实使用者、材料提供者、请求者和父窗口见[用牌结算](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)。

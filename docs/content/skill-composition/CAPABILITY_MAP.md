@@ -12,6 +12,8 @@
 
 | 规则 | 生产入口 | 当前消费者 |
 | --- | --- | --- |
+| 回合开始发标与按来源结算摸牌 | [回合开始](contracts/SKILLS_AND_STATES.md#actual-turn-start)、[标记结算](../../../src/CardGame.Core/Runtime/Rules/IssuedMarkerDrawRuntime.cs) | [董绾](../../../src/Characters/dong-wan/card/Skills/card-dong-wan.rules.json) |
+| 按花色限制转化次数与逐目标查伤害 | [配置](RUNTIME_CARD_ACTIONS.md#按花色限制转化次数)、[用牌记录](../../../src/CardGame.Core/EngineOwners/CoreGameEnginePlayCardHistoryRuntime.PlayCardHistory.cs)、[逐目标结算](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns) | [董绾](../../../src/Characters/dong-wan/card/Skills/card-dong-wan.rules.json) |
 | 废除装备栏并使用同副类别牌堆装备 | [废栏付款](../../../src/CardGame.Core/Runtime/Rules/EquipmentSlotPayment.cs)、[装备检索和使用](../../../src/CardGame.Core/EngineOwners/CoreGameEngineDeckEquipmentProgramsRuntime.DeckEquipmentPrograms.cs)、[配置](RUNTIME_MOVEMENT_AND_ZONES.md#废除装备栏与使用牌堆装备) | [曹安民](../../../src/Characters/cao-an-min/card/Skills/card-cao-an-min.rules.json) |
 | 复用同包的主动技、状态和触发配置 | [同包技能复用](RUNTIME.md#同包技能复用)、[加载校验](../../../src/CardGame.Core/SkillPrograms.cs) | [界曹植](../../../src/Characters/cao-zhi/classic/Skills/classic-cao-zhi.rules.json)、[势陈到](../../../src/Characters/chen-dao/card-overseas-shi/Skills/card-overseas-shi-chen-dao.rules.json)、[势于吉](../../../src/Characters/yu-ji/mobile-overseas-shi/Skills/card-overseas-shi-yu-ji.rules.json) |
 | 持续到本人回合结束的出杀次数 | [用牌次数与有效期](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)、[回合效果存储](../../../src/CardGame.Core/CardUseModules.cs) | [一将成名界曹植](../../../src/Characters/cao-zhi/card-anniversary-jie/Runtime/AnniversaryJieJiushi.cs) |

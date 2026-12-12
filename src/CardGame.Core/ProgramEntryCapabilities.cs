@@ -42,6 +42,7 @@ internal static class ProgramEntryCapabilities
         SkillProgramTriggerWindow.PindianResultDetermined or
         SkillProgramTriggerWindow.DuelResponseFailed or
         SkillProgramTriggerWindow.PindianCardsRevealed or
+        SkillProgramTriggerWindow.OwnActualTurnStarted or
         SkillProgramTriggerWindow.OtherActualTurnStarted or
         SkillProgramTriggerWindow.OtherActualUseTargeted or
         SkillProgramTriggerWindow.CardEffectBeforeApply or
@@ -113,7 +114,7 @@ internal static class ProgramEntryCapabilities
         SkillProgramTriggerWindow.OtherActualUseTargeted => Common | ProgramContextCapability.ActualUseSource,
         SkillProgramTriggerWindow.CardEffectBeforeApply => Common | ProgramContextCapability.CardAction,
         SkillProgramTriggerWindow.AfterTurnEnded => Common,
-        SkillProgramTriggerWindow.TurnBeforeStart => Common,
+        SkillProgramTriggerWindow.TurnBeforeStart or SkillProgramTriggerWindow.OwnActualTurnStarted => Common,
         null => Common | ProgramContextCapability.Judgment | ProgramContextCapability.Pindian,
         SkillProgramTriggerWindow.TurnStartBeforeNormalFlow => Common | ProgramContextCapability.PhaseInsertion | ProgramContextCapability.PhaseSubstitution | ProgramContextCapability.Judgment,
         SkillProgramTriggerWindow.DrawPhaseStarting => Common | ProgramContextCapability.DrawPlan | ProgramContextCapability.Judgment | ProgramContextCapability.PhaseSubstitution,

@@ -6,7 +6,12 @@ internal sealed partial class CoreGameEngineRevealRecastProgramsRuntime
     internal void RecordCompletedCardDamageParticipant(long cardUseFrameId, int targetSeat)
     {
         var use = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().SingleOrDefault(item => item.Id == cardUseFrameId);
-        if (use?.Action?.ConversionChain.FirstOrDefault()is not { } conversion || _contentRegistryOperations._contentRegistry.GetSkill(conversion.SkillId).Program?.Triggers.Any(trigger => trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.DrawCompletedCardParticipants)) != true)
+        if (use?.Action is not { } action || action.ConversionChain.FirstOrDefault() is not { } conversion)
+            return;
+        var registry = _contentRegistryOperations._contentRegistry;
+        if (!action.ConversionChain.Any(registry.ProgramDependencies.TracksCompletedDamageSource) &&
+            registry.GetSkill(conversion.SkillId).Program?.Triggers.Any(trigger =>
+                trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.DrawCompletedCardParticipants)) != true)
             return;
         if (!use.CompletedDamageParticipants.Contains(targetSeat))
             _coreRuntimeOperations.ReplaceRuntimeFrame(use.Id, use with { CompletedDamageParticipants = Array.AsReadOnly(use.CompletedDamageParticipants.Append(targetSeat).ToArray()) });

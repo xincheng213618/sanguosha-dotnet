@@ -12,4 +12,5 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsEntries
     internal bool IsMarkerSourceEnabled(int source, PlayerMarkerKind marker) => _resolve().IsMarkerSourceEnabled(source, marker);
     internal bool MarkerEventApplied(long parent, int subject, PlayerMarkerKind marker, SkillProgramEffectOp op) => _resolve().MarkerEventApplied(parent, subject, marker, op);
     internal void MutateParticipantMarker(ProgramSkillFrame frame, int seat, PlayerMarkerKind marker, int delta, bool activeOnly = false) => _resolve().MutateParticipantMarker(frame, seat, marker, delta, activeOnly);
+    internal void RemoveIssuedMarkers(ProgramSkillFrame frame, int seat, PlayerMarkerKind marker, int issuedCount) => _resolve().RemoveIssuedMarkers(frame, seat, marker, issuedCount);
 }
