@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "王皑";
+            var wangAi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:wang-ai");
+            Program.Assert(wangAi.IsPlayable && wangAi.HealthImages.Count == 4 &&
+                wangAi.Skills.Select(skill => skill.Name).SequenceEqual(["勤励"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(wangAi.GeneralId),
+                "OL Wang Ai is playable with Qinli in classic identity.");
+
             model.GeneralGallerySearchText = "彻里吉";
             var cheLiJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:che-li-ji");
             Program.Assert(cheLiJi.IsPlayable && cheLiJi.SeriesId == "other" && cheLiJi.HealthImages.Count == 4 &&

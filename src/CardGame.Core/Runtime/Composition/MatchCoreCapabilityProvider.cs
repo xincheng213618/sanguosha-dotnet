@@ -18,6 +18,8 @@ internal sealed class MatchCoreCapabilityProvider
         {
             new(typeof(IAtomicCardMovementZones), cards),
             new(typeof(ICardZoneQueries), cards),
+            new(typeof(IHandDrawMarkQueries), cards),
+            new(typeof(IHandDrawMarkOperations), cards),
             new(typeof(ICardDrawPileOrder), cards)
         };
         bindings.Add(new(typeof(INativeFactDemand), new MatchNativeFactDemand(

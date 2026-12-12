@@ -1,0 +1,26 @@
+{
+  "skills": [{
+    "id": "ol:qinli", "revision": 1,
+    "triggers": [
+      {
+        "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": false,
+        "effects": [
+          { "op": "draw", "target": "owner", "amount": 1, "resultBind": "qinli", "awaitMovementTriggers": true }
+        ]
+      },
+      {
+        "id": "injury", "window": "afterDamageApplied", "subject": "owner",
+        "damageOccurrence": "perDamagePoint", "optional": false,
+        "effects": [
+          { "op": "draw", "target": "owner", "amount": 1, "resultBind": "qinli", "awaitMovementTriggers": true }
+        ]
+      },
+      {
+        "id": "turn-end", "window": "afterTurnEnded", "subject": "owner",
+        "turnOwnerScope": "anyLiving", "optional": true,
+        "invocation": { "source": "afterTurnEnded" },
+        "effects": [{ "op": "resolveQinli", "target": "owner" }]
+      }
+    ]
+  }]
+}

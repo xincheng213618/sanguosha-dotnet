@@ -114,4 +114,6 @@
 
 ## 展示与 AI
 
+只有一个操作且该操作作用于窗口指定角色时，操作描述器可以设置 `ProgramOperationAiPolicy.UsesWindowTarget`。若调用方尚未指定估值目标，AI 使用窗口的 `TargetSeat` 评估收益和伤害。该设置只影响 AI 估值，玩家的发动条件和目标仍由当前窗口决定。
+
 展示 JSON 提供名称、说明、选项及状态文字，独立于玩法指纹。AI 估值和桌面选择使用各自座位的合法动作与提示。[命令与投影契约](contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)

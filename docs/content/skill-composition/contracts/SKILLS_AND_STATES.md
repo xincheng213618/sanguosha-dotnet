@@ -60,6 +60,8 @@ The original `DrawPhaseObligationFrame` supplies its actual `DrawCount` and free
 
 ## Physical marks and hand limits
 
+- A private draw mark belongs to a single stay in the recipient's hand. Apply `IHandDrawMarkOperations.MarkDraw` to the program's actual delivered IDs, independently of permanent physical marks. `CardZoneStore` clears the mark on a committed departure including hand-to-hand transfer, even if a skill is disabled or the entity later returns. `IHandDrawMarkQueries` supplies the source skill to rules and to the holder's own hand view. Sharing or revealing hand faces does not publish the private label. Explicit full diagnostic views include it.
+
 - Permanent physical card marks use `CardEntityMarkRuntime`, `markInitialHand` / `markCards`, and the shared `cardMarkCount` read; keep mark identity independent of holder, zone, source skill and presentation label. Holder-dependent benefits remain separate rules. Printed Lord qualification belongs to the actual grant as typed setup/program source data and uses the single `PrintedLordSkillQualifications` matcher.
 
 - The damage-derived hand limit uses actual applied damage from its original Play phase and contributes the latest assignment through the same turn. Recovery declared on that operation reads the paid native Draw result and retains its original actual phase token, including when a Play-ending insertion interrupts the phase. Each qualifying recovery returns through its own `ActualPhaseEndFrame` item and its issued invocation survives source loss while the owner remains alive.

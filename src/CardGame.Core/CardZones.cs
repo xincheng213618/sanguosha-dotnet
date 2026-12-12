@@ -244,11 +244,37 @@ internal interface ICardZoneQueries : IProgramSelectionQuery
     CardLocation GetLocation(int cardId);
 }
 
-internal sealed class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries, ICardDrawPileOrder
+// A skill may label the cards from its own draw for exactly this stay in hand.
+// The label belongs to the zone entry. Permanent physical marks use CardEntityMarkRuntime.
+internal interface IHandDrawMarkQueries : IProgramSelectionQuery
+{
+    string? DrawMark(int cardId);
+}
+
+internal interface IHandDrawMarkOperations : IProgramRuntimeOperations
+{
+    void MarkDraw(int owner, string skillId, IReadOnlyList<int> drawn);
+}
+
+internal sealed class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries, ICardDrawPileOrder,
+    IHandDrawMarkQueries, IHandDrawMarkOperations
 {
     private readonly Dictionary<CardLocation, List<Card>> _zones = [];
     private readonly Dictionary<CardLocation, IReadOnlyList<Card>> _zoneViews = [];
     private readonly Dictionary<int, CardLocation> _locations = [];
+    private readonly Dictionary<int, string> _handDrawMarks = [];
+
+    string? IHandDrawMarkQueries.DrawMark(int cardId) => _handDrawMarks.GetValueOrDefault(cardId);
+
+    void IHandDrawMarkOperations.MarkDraw(int owner, string skillId, IReadOnlyList<int> drawn)
+    {
+        var hand = CardLocation.Hand(owner);
+        if (string.IsNullOrWhiteSpace(skillId) || drawn.Distinct().Count() != drawn.Count ||
+            drawn.Any(id => GetLocation(id) != hand || _handDrawMarks.ContainsKey(id)))
+            throw new InvalidOperationException("A private draw mark requires distinct, newly delivered hand cards.");
+        foreach (var id in drawn) _handDrawMarks.Add(id, skillId);
+    }
+
     public CardZoneStore(int playerCount)
     {
         if (playerCount <= 0)
@@ -450,6 +476,8 @@ internal sealed class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries
         for (var index = 0; index < batch.Length; index++)
         {
             var transfer = batch[index];
+            if (transfer.From.Zone == CardZoneKind.Hand)
+                _handDrawMarks.Remove(transfer.CardId);
             GetZone(transfer.To).Add(cards[index]);
             _locations[transfer.CardId] = transfer.To;
         }

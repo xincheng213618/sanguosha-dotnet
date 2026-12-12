@@ -300,6 +300,7 @@ public enum SkillProgramEffectOp
     FollowMissedSlash = 924289,
     ResolveQiangyong = 924290,
     IncreaseDamageToEmptyHand = 924291,
+    ResolveQinli = 924292,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

@@ -5,8 +5,18 @@ namespace CardGame.Core;
 // this service retains no match state or engine-wide host.
 [ProgramRuntimeModule]
 internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSnapshotQueries snapshots,
-    IHandCardViewQueries handCards, IProgramContentQueries content, IActivePlayerEffectProjection activeEffects)
+    IHandCardViewQueries handCards, IHandDrawMarkQueries drawMarks, IProgramContentQueries content,
+    IActivePlayerEffectProjection activeEffects)
 {
+    private CardSnapshot HandCard(CharacterState owner, Card card, bool includePrivateMarks)
+    {
+        var snapshot = handCards.Project(owner, card);
+        if (!includePrivateMarks || drawMarks.DrawMark(card.Id) is not { } skill)
+            return snapshot;
+        var label = content.SkillName(skill);
+        return snapshot with { SkillMarkLabel = snapshot.SkillMarkLabel is { Length: > 0 } prior ? $"{prior}·{label}" : label };
+    }
+
     /// <summary>Build a viewer-safe snapshot; revealAll is an explicit diagnostic/post-game choice.</summary>
     internal GameSnapshot Project<TVisibility, TCards, TRules, TEffects, TMatch>(
         TVisibility visibility, TCards cards, TRules rules, TEffects effectFacts, TMatch match,
@@ -31,7 +41,7 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
             var canSeeHand = revealAll || player.Seat == viewerSeat;
             var sharedHandAccess = visibility.HasShiLsHandView(viewerSeat, player.Seat);
             var hand = canSeeHand || sharedHandAccess || visibility.HasShanheSourceZhaoranPublicHand(player.Seat)
-                ? playerHand.Select(card => handCards.Project(player, card)).ToArray()
+                ? playerHand.Select(card => HandCard(player, card, canSeeHand)).ToArray()
                 : [];
             var playerEquipment = zones.CardsAt(CardLocation.Equipment(player.Seat));
             var equipment = playerEquipment

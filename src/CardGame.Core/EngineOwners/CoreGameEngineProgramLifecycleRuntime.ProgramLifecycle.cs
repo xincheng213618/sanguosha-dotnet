@@ -669,6 +669,9 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             {
                 ActualTurnDeathBenefits = checked(effects.Single(e => e.NumberExpression == SkillProgramNumberExpression.ActualTurnDeathBenefits).ActualTurnDeathOwnerKillsOnly == true ? 3 * kills : deaths + 2 * kills)
             };
+        if (publishedTargets is null && windowContext?.TargetSeat is { } fixedTarget && effects is [var only] &&
+            ProgramOperationCatalog.Default.Resolve(only.Op).AiPolicy.UsesWindowTarget)
+            publishedTargets = [fixedTarget];
         publishedTargets ??= _coreFixedRecipientBenefitsOperations.PublishedFixedRecipientForAi(owner, effects, windowContext);
         publishedTargets ??= _coreEndingPairDrawsOperations.Value.PublishedEndingPairActorForAi(owner, effects, windowContext);
         if (publishedTargets is null && effects.Any(effect => effect.Op == SkillProgramEffectOp.YuanziResolve) && windowContext is { Window: SkillProgramTriggerWindow.TurnStartBeforeNormalFlow, SourceSeat: { } yuanziTurnSeat } && yuanziTurnSeat != owner.Seat)

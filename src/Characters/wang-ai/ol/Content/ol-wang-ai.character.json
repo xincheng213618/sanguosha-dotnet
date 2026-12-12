@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-ai",
+  "skills": [
+    {
+      "registrationOrder": 924292,
+      "programBundle": "ol-wang-ai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:qinli",
+        "name": "勤励",
+        "description": "准备阶段和你每受到1点伤害后，摸一张牌，标记为“勤励”直至离开你的手牌。每个回合结束时，你可以将手中所有“勤励”牌置入弃牌堆，对该回合的角色造成1点伤害。若你因此失去全部手牌，伤害改为此次置入的牌数。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924293,
+      "pools": {
+        "current": 924293
+      },
+      "definition": {
+        "id": "ol:wang-ai",
+        "name": "王皑",
+        "portraitKey": "ol-wang-ai",
+        "skillId": "ol:qinli",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Female",
+        "characterId": "character:wang-ai",
+        "variantId": "ordinary",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

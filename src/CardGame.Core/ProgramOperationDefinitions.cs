@@ -43,7 +43,8 @@ internal enum ProgramOperationAiSemantic
 }
 internal sealed record ProgramOperationAiPolicy(
     ProgramOperationAiSemantic Semantic,
-    Action<SkillProgramEffect, ProgramAiEstimateContext> Apply);
+    Action<SkillProgramEffect, ProgramAiEstimateContext> Apply,
+    bool UsesWindowTarget = false);
 
 internal abstract record ProgramResourceOperation;
 internal sealed record CreateNumberBinding(string Name) : ProgramResourceOperation;
