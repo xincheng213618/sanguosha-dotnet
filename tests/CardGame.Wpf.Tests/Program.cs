@@ -86,6 +86,7 @@ internal static class Program
             Check("skill quantity activation and effect choices share the lower action dock", () => DockSkillChoiceUiChecks.QuantityActivationAndEffectsUseSameDock(output));
             Check("Dinghan UI: many trick names wrap scroll and commit add remove skip", () => DockSkillChoiceUiChecks.DinghanNamesWrapAndCommit(output));
             Check("Qizheng UI: native designation response and gain buttons survive restore", () => QizhengUiChecks.NativeChoicesRemainReachable(output));
+            Check("OL Cao Jin Yu skill rail reflects public Qiumu rewrites", SkillRailLayoutChecks.QiumuDescriptions);
             Check("skill rail counts preserve order and align the unpaired last skill beside the portrait", () => SkillRailLayoutChecks.CountsKeepOrderAndAlignLastSkill(output));
             Check("recorded general selection saves load without replacing their source", RecordedSelectionSaveChecks.LoadHistoricalFingerprintWithoutReplacingSource);
             Check("custom general roster opens searches and previews with bounded presentation cost", () => GeneralRosterPerformanceChecks.OpenSearchAndPreview(output));

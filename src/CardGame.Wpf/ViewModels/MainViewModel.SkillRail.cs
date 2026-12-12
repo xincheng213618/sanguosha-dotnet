@@ -11,6 +11,7 @@ public sealed partial class MainViewModel
             BuildTableTacticBadges(human).Select(tactic => tactic.SkillId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return BuildOwnedHumanSkillCards().Where(skill => !IsPassiveTableTacticSkill(skill.ContentId, tacticSkills))
             .Select(skill => skill with { ProgressText = SkillActivationProgressText(skill.ContentId) })
+            .Select(skill => ApplyQiumuRewrite(skill, human))
             .Select(ApplyBoundaryQuanCongProgress)
             .Select(ApplyBoundaryZhuZhiProgress)
             .Select(ApplyBoundaryCaoZhenSidiProgress)

@@ -19,24 +19,34 @@ internal sealed partial class CoreGameEngineShanheXiashengRuntime
     {
         if (!trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.ResolveShanheXiasheng))
             return true;
-        if (candidate.SkillId != "shanhe:xiasheng-3362" || ShanheXiashengAction(candidate.OwnerSeat, context)is not { EffectiveIsRed: { } red } action)
+        if (!ShanheXiashengComposition.Supports(candidate.SkillId) ||
+            ShanheXiashengAction(candidate.OwnerSeat, context) is not { EffectiveIsRed: { } red })
             return false;
+        // Qiumu changes the two references to red only on the OL skill. Each
+        // window samples the remaining hand, including any earlier draw.
+        var blackInsteadOfRed = candidate.SkillId == ShanheXiashengComposition.Ol &&
+            _programState.GetProgramBooleanState2(candidate.OwnerSeat, candidate.SkillId, candidate.SkillInstanceId,
+                ShanheXiashengComposition.QiumuBlack);
         var colors = ShanheXiashengColors(candidate.OwnerSeat);
         if (trigger.Effects[0].StateId == "draw")
-            return !red && colors.Red > colors.Black;
-        return red && colors.Black > colors.Red && _coreDesignatedExtraTargetsOperations.TryGetDesignatedExtraTargetUse(candidate.OwnerSeat, context, out var use, out _) && ShanheXiashengExtraTargets(use).Count > 0;
+            return !red && (blackInsteadOfRed ? colors.Black > colors.Red : colors.Red > colors.Black);
+        return (blackInsteadOfRed ? !red : red) && colors.Black > colors.Red &&
+            _coreDesignatedExtraTargetsOperations.TryGetDesignatedExtraTargetUse(candidate.OwnerSeat, context, out var use, out _) &&
+            ShanheXiashengExtraTargets(use).Count > 0;
     }
 
     internal SkillProgramStepOutcome BeginShanheXiasheng(ProgramSkillFrame supplied, string stage)
     {
         var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
-        if (frame.ShanheXiasheng is not null || frame.WindowContext is not { } context || ShanheXiashengAction(frame.OwnerSeat, context)is not { } action)
+        if (!ShanheXiashengComposition.Supports(frame.SkillId) || frame.ShanheXiasheng is not null ||
+            frame.WindowContext is not { } context || ShanheXiashengAction(frame.OwnerSeat, context) is not { EffectiveIsRed: { } red } action)
             throw new InvalidOperationException("Xiasheng requires its original current-use frame.");
         var colors = ShanheXiashengColors(frame.OwnerSeat);
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { ShanheXiasheng = new(context.ParentFrameId, action.ActionId, stage, colors.Red, colors.Black) });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShanheXiashengBranchIssuedEvent(frame.Id, frame.OwnerSeat, action.ActionId, stage, colors.Red, colors.Black));
         if (stage == "draw")
-            return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, frame.OwnerSeat, 1, new("skill-program.shanhe-xiasheng.draw"));
+            return _coreProgramNativeDrawOperations.BeginOperationProgramDraw(frame, frame.OwnerSeat, 1,
+                new(frame.SkillId == ShanheXiashengComposition.Ol ? "skill-program.ol:xiasheng.draw" : "skill-program.shanhe-xiasheng.draw"));
         if (!_coreDesignatedExtraTargetsOperations.TryGetDesignatedExtraTargetUse(frame.OwnerSeat, context, out var use, out _))
             throw new InvalidOperationException("Xiasheng lost its actual designation parent.");
         if (use.CardKind == CardKind.DrawTwo && use.Action!.EffectiveDesignatedTargetSeats.Count == 0)
@@ -58,7 +68,7 @@ internal sealed partial class CoreGameEngineShanheXiashengRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { ShanheXiasheng = frame.ShanheXiasheng!with { Choices = choices, OriginalTargets = use.TargetSeats }, Step = ResolutionFrameStep.AwaitingResponse });
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new DesignatedExtraTargetOfferedEvent(frame.Id, use.Id, action.ActionId, frame.InstructionIndex, new(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId), frame.GameplayHash, frame.ShanheXiasheng.OriginalTargets, choices.SelectMany(choice => choice.Targets.Take(1)).Distinct().ToArray()));
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, frame.OwnerSeat, "夏晟：可为此红色牌额外指定一个合法目标", [], choices.SelectMany(choice => choice.Targets).Distinct().ToArray(), frame.OwnerSeat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, frame.OwnerSeat, $"夏晟：可为此{(red ? "红" : "黑")}色牌额外指定一个合法目标", [], choices.SelectMany(choice => choice.Targets).Distinct().ToArray(), frame.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             Choices = frame.ShanheXiasheng.Choices,
@@ -74,7 +84,7 @@ internal sealed partial class CoreGameEngineShanheXiashengRuntime
     internal void AnswerShanheXiasheng(PromptChoice selected)
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ShanheXiasheng: { Stage: "target" } receipt } frame || _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat != frame.OwnerSeat || frame.WindowContext?.ParentFrameId != receipt.ParentWindowId || receipt.Choices.SingleOrDefault(choice => choice.Id == selected.Id)is not { } choice || !CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([choice], [selected]) || !_coreDesignatedExtraTargetsOperations.TryGetDesignatedExtraTargetUse(frame.OwnerSeat, frame.WindowContext, out var use, out var window) || use.Action!.ActionId != receipt.ActionId)
-            throw new InvalidOperationException("Xiasheng lost its exact original red use or issued legal target choice.");
+            throw new InvalidOperationException("Xiasheng lost its exact original use or issued legal target choice.");
         if (choice.Targets.Count > 0)
         {
             if (!ShanheXiashengExtraTargets(use).Any(targets => targets.SequenceEqual(choice.Targets)))
@@ -97,7 +107,7 @@ internal sealed partial class CoreGameEngineShanheXiashengRuntime
 
     internal bool IsShanheXiashengTargetFact(CardUseFrame use, DesignatedExtraTargetResolvedEvent fact, IReadOnlyList<int> originalTargets)
     {
-        if (fact.Source.SkillId != "shanhe:xiasheng-3362" || use.Action is not { Type: CardActionType.Use } action || fact.CardUseFrameId != use.Id || fact.ActionId != action.ActionId || fact.Source.OwnerSeat != action.ActorSeat || fact.InstructionIndex != 1 || !fact.OriginalTargetSeats.SequenceEqual(originalTargets) || fact.AddedTargetSeats.Count != (use.CardKind == CardKind.BorrowedSword ? 2 : 1) || !fact.ResultTargetSeats.SequenceEqual(originalTargets.Concat(fact.AddedTargetSeats)) || _contentRegistryOperations._contentRegistry.GetSkill(fact.Source.SkillId).Program is not { } program || program.GameplayHash != fact.GameplayHash || program.Triggers.SingleOrDefault(trigger => trigger.Id == fact.Source.BindingId)?.Effects is not [{ Op: SkillProgramEffectOp.ResolveShanheXiasheng, StateId: "target" }])
+        if (!ShanheXiashengComposition.Supports(fact.Source.SkillId) || use.Action is not { Type: CardActionType.Use } action || fact.CardUseFrameId != use.Id || fact.ActionId != action.ActionId || fact.Source.OwnerSeat != action.ActorSeat || fact.InstructionIndex != 1 || !fact.OriginalTargetSeats.SequenceEqual(originalTargets) || fact.AddedTargetSeats.Count != (use.CardKind == CardKind.BorrowedSword ? 2 : 1) || !fact.ResultTargetSeats.SequenceEqual(originalTargets.Concat(fact.AddedTargetSeats)) || _contentRegistryOperations._contentRegistry.GetSkill(fact.Source.SkillId).Program is not { } program || program.GameplayHash != fact.GameplayHash || program.Triggers.SingleOrDefault(trigger => trigger.Id == fact.Source.BindingId)?.Effects is not [{ Op: SkillProgramEffectOp.ResolveShanheXiasheng, StateId: "target" }])
             return false;
         return _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShanheXiashengBranchIssuedEvent>().Any(branch => branch.FrameId == fact.ProgramFrameId && branch.ActionId == fact.ActionId && branch.OwnerSeat == action.ActorSeat && branch.Branch == "target" && branch.BlackCount > branch.RedCount) && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DesignatedExtraTargetResolvedEvent>().Count(item => item.ProgramFrameId == fact.ProgramFrameId) == 1 && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<DesignatedExtraTargetOfferedEvent>().Count(item => item.ProgramFrameId == fact.ProgramFrameId && item.CardUseFrameId == use.Id && item.ActionId == fact.ActionId && item.Source == fact.Source && item.GameplayHash == fact.GameplayHash && item.OriginalTargetSeats.SequenceEqual(originalTargets) && item.CandidateTargetSeats.Contains(fact.AddedTargetSeats[0])) == 1 && _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ProgramCardUseTargetAddedEvent>().Count(item => item.FrameId == fact.ProgramFrameId && item.CardUseFrameId == use.Id && item.OwnerSeat == action.ActorSeat && item.SkillId == fact.Source.SkillId && item.TargetSeat == fact.AddedTargetSeats[0]) == 1;
     }

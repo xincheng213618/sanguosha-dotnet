@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-jin-yu",
+  "skills": [
+    {
+      "registrationOrder": 924300,
+      "programBundle": "ol-cao-jin-yu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:chunhui",
+        "name": "春晖",
+        "description": "锁定技，准备阶段或你受到伤害后，选择一名有手牌的其他角色，其交给你一张手牌。若交来的是黑色牌，本回合你们中任一人下次成为红色牌的目标时，你们各弃一张手牌。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    },
+    {
+      "registrationOrder": 924301,
+      "programBundle": "ol-cao-jin-yu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:xiasheng",
+        "name": "夏晟",
+        "description": "锁定技，手牌中红色牌较多时，你使用黑色牌摸一张牌。黑色牌较多时，你使用红色牌可以额外指定一个目标。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    },
+    {
+      "registrationOrder": 924302,
+      "programBundle": "ol-cao-jin-yu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:qiumu",
+        "name": "秋暮",
+        "description": "锁定技，若一名角色本回合成为过你使用的红色牌的目标，其进入濒死状态时，你将“春晖”“夏晟”或“秋暮”之一的描述中的“红色”改为“黑色”。若描述发生变化，获得其所有黑色手牌。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924303,
+      "pools": {
+        "current": 924303
+      },
+      "definition": {
+        "id": "ol:cao-jin-yu",
+        "name": "曹金玉",
+        "portraitKey": "ol-cao-jin-yu",
+        "skillId": "ol:chunhui",
+        "additionalSkillIds": [
+          "ol:xiasheng",
+          "ol:qiumu"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:cao-jin-yu",
+        "variantId": "ordinary",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

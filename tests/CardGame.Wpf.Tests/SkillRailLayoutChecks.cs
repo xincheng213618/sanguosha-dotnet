@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using CardGame.Content.Standard;
+using CardGame.Core;
 using CardGame.Wpf;
 using CardGame.Wpf.Controls;
 using CardGame.Wpf.Persistence;
@@ -10,6 +12,39 @@ using CardGame.Wpf.ViewModels;
 
 internal static class SkillRailLayoutChecks
 {
+    public static void QiumuDescriptions()
+    {
+        const string hero = "ol:cao-jin-yu";
+        var content = StandardContentRegistry.CreateWithClassicGenerals();
+        using var model = new MainViewModel(false, 721019, showSetup: true, saveStore: new MemorySaveStore(),
+            historyStore: new MemoryMatchHistoryStore(), preferencesStore: new MemoryPlayerPreferencesStore(),
+            contentRegistry: content);
+        Program.StartLordFixture(model);
+        var field = typeof(MainViewModel).GetField("_snapshot", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var basis = (GameSnapshot)field.GetValue(model)!;
+        var skills = content.Generals[hero].SkillIds;
+        foreach (var changed in new string?[] { null, "ol:chunhui", "ol:xiasheng", "ol:qiumu", null })
+        {
+            var states = skills.Select(id => new SkillRuntimeStateSnapshot(id, false, [],
+                BooleanStates: [new(id, "qiumu-black", changed == id, changed == id ? "黑" : "红")])).ToArray();
+            field.SetValue(model, basis with
+            {
+                Players = basis.Players.Select(player => player.IsHuman ? player with
+                    { GeneralId = hero, GeneralName = "曹金玉", Skills = null, SkillRuntimeStates = states } : player).ToArray()
+            });
+            var rail = model.HumanSkillCards;
+            Program.Assert(rail.Select(s => s.ContentId).SequenceEqual(skills), "Cao Jin Yu retains all three skill slots.");
+            foreach (var item in rail)
+            {
+                var printed = content.GetSkill(item.ContentId!).Description;
+                var rewritten = item.ContentId == changed;
+                Program.Assert(printed.Contains("红色牌") && item.Description ==
+                    (rewritten ? printed.Replace("红色牌", "黑色牌") : printed) && (item.ProgressText == "黑") == rewritten,
+                    "Only the changed skill updates its tooltip and badge, leaving the printed definition intact.");
+            }
+        }
+    }
+
     public static void CountsKeepOrderAndAlignLastSkill(string output)
     {
         using var model = new MainViewModel(false, 721019, showSetup: false, saveStore: new MemorySaveStore())

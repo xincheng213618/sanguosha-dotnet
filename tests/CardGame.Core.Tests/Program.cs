@@ -211,6 +211,13 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("OL Cao Jin Yu: loader requires all locked triggers and public rewrite states", OlCaoJinYuChecks.Loader),
+    ("OL Cao Jin Yu: extra target triggers Chunhui and Qiumu", OlCaoJinYuChecks.AddedTarget),
+    ("OL Cao Jin Yu: Chunhui private gift, paired discards and expiry", OlCaoJinYuChecks.Chunhui),
+    ("OL Cao Jin Yu: Xiasheng draws or adds a legal target", OlCaoJinYuChecks.Xiasheng),
+    ("OL Cao Jin Yu: Qiumu rewrite at dying and black-hand delivery", OlCaoJinYuChecks.Qiumu),
+    ("OL Cao Jin Yu: prior target, turn expiry and rewritten Chunhui", OlCaoJinYuChecks.TurnAndColor),
+    ("OL Cao Jin Yu AI: finish, restore and replay", OlCaoJinYuChecks.Ai),
     ("Clan Xun Guan: loader requires both complete locked triggers", ClanXunGuanChecks.Loader),
     ("Clan Xun Guan: exchanged counterspell returns to the pending trick", ClanXunGuanChecks.Counterspell),
     ("Clan Xun Guan: private mandatory first black exchange and actual turn reset", ClanXunGuanChecks.Exchange),
