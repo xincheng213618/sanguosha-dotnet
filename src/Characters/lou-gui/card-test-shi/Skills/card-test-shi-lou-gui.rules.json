@@ -1,0 +1,10 @@
+{
+  "skills": [{
+    "id": "card:test-shi-jiyu", "revision": 1,
+    "activations": [{
+      "id": "jiyu-use", "minCards": 0, "maxCards": 0,
+      "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving", "usesPerTurn": null,
+      "effects": [{ "op": "resolveShiLgJiYu", "target": "owner" }]
+    }]
+  }]
+}

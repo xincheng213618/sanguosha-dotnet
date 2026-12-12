@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:du-ji",
+  "skills": [
+    {
+      "registrationOrder": 925950,
+      "programBundle": "card-jie-du-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-andong",
+        "name": "安东",
+        "description": "当你受到其他角色造成的伤害时，你可以令其选择一项。①防止此伤害，且本回合其红桃牌不计入手牌上限。②若其有手牌，你观看其手牌并获得其中所有红桃牌。若其没有手牌，下次发动此技能时改由你选择。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925951,
+      "programBundle": "card-jie-du-ji",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-yingshi",
+        "name": "应势",
+        "description": "出牌阶段开始时，你可以展示一张手牌并选择一名其他角色，亮出牌堆中与展示牌花色和点数均相同的所有牌，然后再选择另一名角色。后者可以对前者使用一张无距离限制且不计入次数的【杀】，结算后获得你展示的牌。若此【杀】造成过伤害，其还获得亮出的牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925953,
+      "pools": {
+        "current": 925953
+      },
+      "definition": {
+        "id": "card:jie-du-ji",
+        "name": "界杜畿",
+        "portraitKey": "card-jie-du-ji",
+        "skillId": "card:jie-andong",
+        "additionalSkillIds": [
+          "card:jie-yingshi"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:du-ji",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

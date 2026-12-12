@@ -1,0 +1,31 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-zuilun", "revision": 1,
+      "triggers": [
+        {
+          "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": true,
+          "effects": [{ "op": "draw", "target": "owner", "amount": 3, "awaitMovementTriggers": true }]
+        },
+        {
+          "id": "ending", "window": "turnEnding", "subject": "owner", "optional": false,
+          "effects": [{ "op": "returnHandForUnmetQuota", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "card:jie-fuyin", "revision": 1,
+      "skillGrants": [
+        { "id": "huoji", "skillId": "boundary:huoji-mobile", "while": ["not", ["ruleWounded", "owner"]], "onSourceLoss": "finishInvocation" },
+        { "id": "kanpo", "skillId": "boundary:kanpo-mobile", "while": ["not", ["ruleWounded", "owner"]], "onSourceLoss": "finishInvocation" }
+      ],
+      "triggers": [{
+        "id": "protect", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+        "onlyDesignatedCardTargets": true, "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash", "duel"],
+        "optional": false,
+        "condition": { "kind": "expression", "expr": [">=", ["handCount", "eventSource"], ["handCount", "owner"]] },
+        "effects": [{ "op": "nullifyCurrentCardEffect", "target": "owner" }]
+      }]
+    }
+  ]
+}

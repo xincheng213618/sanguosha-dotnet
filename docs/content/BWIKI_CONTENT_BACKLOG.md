@@ -21,6 +21,10 @@
 
 ## 已补的界、势版本
 
+- [界张梁](sources/card-jie-zhang-liang.md)（一将成名）。群，4 体力。【集军】收取判定牌作“方”，【方统】移去的“方”合计超过 36 点时造成 3 点雷电伤害。
+- [界杜畿](sources/card-jie-du-ji.md)（一将成名）。魏，3 体力。【安东】处理伤害来源的选择与空手后的代选，【应势】按本次受邀使用的【杀】结算奖励。
+- [界诸葛瞻](sources/card-jie-zhuge-zhan.md)（雁翎耀光·雷寂）。蜀，3 体力。【罪论】准备阶段摸牌，结束阶段按未达成项放回手牌。【父荫】按手牌数防护，满体力时获得【火计】【看破】。
+- 势娄圭（移动）。魏，3 体力。[测试版](sources/card-test-shi-lou-gui.md)与[精英测试 I](sources/card-elite-i-shi-lou-gui.md)共用现版【灌沙】【急御】的结算。按出牌阶段区分【急御】复原不限次数、一次和两次。测试服 2 版与精英测试 I 合并，精英测试 II 与现版合并。
 - 界辛宪英（OL）。魏势力、3 体力，【才识】按轮内首次使用的牌类别增加手牌上限，达到全场最高可选人回复。【忠鉴】先展示对手手牌，同色和同名各自结算。[Card 规则说明](sources/card-ol-jie-xin-xianying.md) · [界辛宪英百科修订 33706](https://wiki.biligame.com/sgsol/index.php?title=界辛宪英&oldid=33706)
 - 界曹节（OL）。群势力、3 体力，【守玺】弃置含伤害牌的手牌反击，原牌未伤及本人时补至手牌上限。【惠民】与所选角色各摸一张，并按所选人数提高上限至下回合开始。[Card 规则说明](sources/card-ol-jie-cao-jie.md) · [界曹节百科修订 34930](https://wiki.biligame.com/sgsol/index.php?title=界曹节&oldid=34930)
 - 界钟会（OL）。Card 八人经典身份将池已收录本地界钟会，采用现版【权计】【自立】【排异】机制。原有移动界钟会有自己的选将条目。 [Card 规则说明](sources/card-jie-zhong-hui.md) · [界钟会百科修订 34876](https://wiki.biligame.com/sgsol/index.php?title=%E7%95%8C%E9%92%9F%E4%BC%9A&oldid=34876)

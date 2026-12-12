@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-jijun", "revision": 1,
+      "triggers": [{
+        "id": "judge", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+        "onlyDesignatedCardTargets": true, "optional": true,
+        "condition": { "kind": "cardActionActorIsOwner" },
+        "effects": [
+          { "op": "startJudgment", "target": "owner", "judgmentReason": "skill.jie-jijun", "resultBind": "fang", "visibility": "public" },
+          { "op": "storeJudgmentInPublicPile", "target": "owner" }
+        ]
+      }]
+    },
+    {
+      "id": "card:jie-fangtong", "revision": 1,
+      "triggers": [{
+        "id": "strike", "window": "turnEnding", "subject": "owner", "optional": true,
+        "effects": [
+          { "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": 1, "zones": ["hand"], "resultBind": "deposit" },
+          { "op": "spendRankedPileForThunder", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

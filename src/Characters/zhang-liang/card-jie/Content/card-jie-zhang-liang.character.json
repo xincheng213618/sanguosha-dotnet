@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-liang",
+  "skills": [
+    {
+      "registrationOrder": 925900,
+      "programBundle": "card-jie-zhang-liang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-jijun",
+        "name": "集军",
+        "description": "你使用装备牌或使用牌指定自己为目标后，可以进行一次判定，将判定牌置于武将牌上，称为“方”。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925901,
+      "programBundle": "card-jie-zhang-liang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-fangtong",
+        "name": "方统",
+        "description": "结束阶段，你可以将一张手牌置为“方”，然后可以移去任意张“方”，对一名其他角色造成1点雷电伤害。若移去的牌点数之和大于36，改为造成3点雷电伤害。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925902,
+      "pools": {
+        "current": 925902
+      },
+      "definition": {
+        "id": "card:jie-zhang-liang",
+        "name": "界张梁",
+        "portraitKey": "shanhe:s5-zhang-liang-2656",
+        "skillId": "card:jie-jijun",
+        "additionalSkillIds": [
+          "card:jie-fangtong"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhang-liang",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

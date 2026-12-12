@@ -5,25 +5,19 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterLouGuiMobileShiRuntime
 {
-    internal const string ShiLgGuanSha = ShiLouGuiComposition.GuanShaSkill, ShiLgJiYu = ShiLouGuiComposition.JiYuSkill;
-    internal bool HasShiLgCapability => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveShiLgGuanSha);
+    internal const string ShiLgGuanSha = ShiLouGuiComposition.GuanShaSkill;
 
-    SkillProgramStepOutcome IShiLouGuiHost.ResolveGuanSha(ProgramSkillFrame frame) => BeginShiLgGuanSha(frame);
+
     SkillProgramStepOutcome IShiLouGuiHost.ResolveJiYu(ProgramSkillFrame frame) => BeginShiLgJiYu(frame);
-    internal SkillProgramStepOutcome BeginShiLgGuanSha(ProgramSkillFrame input)
+    SkillProgramStepOutcome IShiLouGuiHost.ResolveGuanSha(ProgramSkillFrame input)
     {
         var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
         if (f.ShiLouGui is not null)
             throw new InvalidOperationException("Shi Lou Gui restarted a running operation.");
         if (f.SkillId != ShiLgGuanSha || f.TriggerId != ShiLouGuiComposition.GuanShaTrigger || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].IsAlive)
             return SkillProgramStepOutcome.Continue;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiLouGui = new("guansha", _coreActualTurnProgressTurnNumberAccess._turnNumber, ShiLgStage.GuanShaAsk) });
-        PublishShiLg(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-        return SkillProgramStepOutcome.AwaitChoice;
-    }
 
-    internal void ApplyShiLgGuanSha(ProgramSkillFrame f)
-    {
+        // The native optional trigger reserves the limited use only upon acceptance.
         var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
         var owned = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Select(card => card.Id).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(owner).Select(card => card.Id)).ToArray();
         foreach (var cardId in owned)
@@ -45,74 +39,98 @@ internal sealed partial class CharacterLouGuiMobileShiRuntime
             names.Add(CoreGameEngineAlternativeViewAsCostsRuntime.ProgramBasicCardName(card.Kind));
         }
 
+        owner.GuanShaLimit = (_coreActualTurnProgressTurnNumberAccess._turnNumber, names.Count);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiLgGuanshaAppliedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, owned.Length, gained.Count, names.Count));
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 的“灌沙”将 {(owned.Length)} 张牌替换为 {(gained.Count)} 张随机基本牌，本回合手牌上限+{(names.Count)}。", f.OwnerSeat);
-        FinishShiLgOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+        return movements.AwaitBoundCardMovements(f.Id, f.OwnerSeat);
     }
 
-    internal int ShiLgJiYuUsesThisPhase(int seat) => _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLgJiYuCostPaidEvent>().Count(entry => entry.OwnerSeat == seat && entry.ActualTurn == _coreActualTurnProgressTurnNumberAccess._turnNumber);
-    internal bool ShiLgJiYuGainsAllUsed(int seat)
-    {
-        var lastActivation = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLgJiYuCostPaidEvent>().Where(entry => entry.OwnerSeat == seat && entry.ActualTurn == _coreActualTurnProgressTurnNumberAccess._turnNumber).Select(entry => entry.FrameId).LastOrDefault();
-        if (lastActivation == 0)
-            return false;
-        var gained = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ShiLgJiYuGainedEvent>().Where(entry => entry.FrameId == lastActivation).Select(entry => entry.CardId).Distinct();
-        return gained.All(cardId => _cardZonesOperations._cardZones.GetLocation(cardId)is not { Zone: CardZoneKind.Hand, OwnerSeat: var owner } || owner != seat);
-    }
+    private IEnumerable<Card> Payable(CharacterState owner) =>
+        _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(card =>
+            !moves.IsSelfHandCategoryDiscardForbidden(owner.Seat, card, CardLocation.Hand(owner.Seat), OwnedCardMoveIntent.Discard));
+
+    private static ShiLgPhaseUse? Use(CharacterState owner, string skill, ActualDiscardRecoveryPhaseKey phase) =>
+        owner.JiYuUses?.SingleOrDefault(state => state.Skill == skill && state.Phase == phase.Token &&
+            state.Turn == phase.TurnNumber);
 
     [ProgramActivationLegality(ProgramActivationLegalityPhase.BeforeCondition, 68300, SkillProgramEffectOp.ResolveShiLgJiYu)]
     internal bool CanStartShiLgJiYu(CharacterState owner, string skill)
     {
-        if (skill != ShiLgJiYu)
-            return true;
-        return ShiLgJiYuUsesThisPhase(owner.Seat) switch
-        {
-            0 => true,
-            1 => ShiLgJiYuGainsAllUsed(owner.Seat),
-            _ => false,
-        };
+        int refreshes = ShiLouGuiComposition.Refreshes(skill);
+        if (refreshes < 0 || !owner.IsAlive || !Payable(owner).Any() ||
+            phases.Current() is not { Kind: ActualDiscardRecoveryPhaseKind.Play } phase ||
+            phase.ActorSeat != owner.Seat) return false;
+        var last = Use(owner, skill, phase);
+        return last is null || last is { HasGains: true, Waiting.Count: 0 } && last.Paid <= refreshes;
     }
 
     internal SkillProgramStepOutcome BeginShiLgJiYu(ProgramSkillFrame input)
     {
-        var f = _coreProgramLifecycleOperations.GetActiveProgramFrame(input.Id);
-        if (f.ShiLouGui is not null)
-            throw new InvalidOperationException("Shi Lou Gui restarted a running operation.");
-        if (f.SkillId != ShiLgJiYu || !CanStartShiLgJiYu(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], f.SkillId) || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
-            return SkillProgramStepOutcome.Continue;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { ShiLouGui = new("jiyu", _coreActualTurnProgressTurnNumberAccess._turnNumber, ShiLgStage.JiYuCost) { PhaseId = _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId } });
-        PublishShiLg(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+        var f = frames.ActiveProgram(input.Id);
+        var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+        if (f.ShiLouGui is not null || f.ActivationId != ShiLouGuiComposition.JiYuActivation ||
+            !CanStartShiLgJiYu(owner, f.SkillId) || phases.Current() is not { } phase)
+            throw new InvalidOperationException("JiYu requires a ready activation on its original Play phase.");
+        frames.ReplaceTop(f = f with
+        {
+            ShiLouGui = new("jiyu", phase.TurnNumber, ShiLgStage.JiYuCost) { PhaseId = phase.Token }
+        });
+        PublishShiLg(f);
         return SkillProgramStepOutcome.AwaitChoice;
     }
 
     internal void ApplyShiLgJiYuCost(ProgramSkillFrame f, int cardId)
     {
-        var r = f.ShiLouGui!;
-        if (_cardZonesOperations._cardZones.GetLocation(cardId)is not { Zone: CardZoneKind.Hand, OwnerSeat: var seat } || seat != f.OwnerSeat)
-            throw new InvalidOperationException("JiYu discarded a card outside its owner's current hand.");
-        var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(cardId)).Single(item => item.Id == cardId);
-        var category = CardCatalog.Get(card.Kind).CategoryName;
-        _corePhysicalMovementFacadesOperations.MoveCard(card, _cardZonesOperations._cardZones.GetLocation(cardId), CardLocation.DiscardPile, new(ShiLouGuiComposition.JiYuCostReason));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiLgJiYuCostPaidEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, r.PhaseId, cardId));
-        f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        var ordinal = 0;
-        foreach (var other in new[]
-        {
-            "基本牌",
-            "锦囊牌",
-            "装备牌"
-        }.Where(name => name != category))
-        {
-            var candidates = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Where(candidate => CardCatalog.Get(candidate.Kind).CategoryName == other).ToArray();
-            if (candidates.Length == 0)
-                continue;
-            var picked = candidates[_randomOperations._random.Next(candidates.Length)];
-            _corePhysicalMovementFacadesOperations.MoveCard(picked, CardLocation.DrawPile, CardLocation.Hand(f.OwnerSeat), new(ShiLouGuiComposition.JiYuGainReason));
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ShiLgJiYuGainedEvent(f.Id, f.OwnerSeat, _coreActualTurnProgressTurnNumberAccess._turnNumber, r.PhaseId, picked.Id, ++ordinal));
-        }
+        var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+        if (f.ShiLouGui is not { Stage: ShiLgStage.JiYuCost } receipt ||
+            phases.Current() is not { } phase || phase.Token != receipt.PhaseId || phase.TurnNumber != receipt.ActualTurn ||
+            !CanStartShiLgJiYu(owner, f.SkillId) || Payable(owner).SingleOrDefault(c => c.Id == cardId) is not { } card)
+            throw new InvalidOperationException("JiYu requires a discardable hand card in its original Play phase.");
 
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat].Name)} 弃置一张手牌，随机获得了两张其它类别的牌（急御）。", f.OwnerSeat);
-        FinishShiLgOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
+        int paid = (Use(owner, f.SkillId, phase)?.Paid ?? 0) + 1;
+        var uses = owner.JiYuUses ??= [];
+        uses.RemoveAll(entry => entry.Turn != phase.TurnNumber || entry.Phase == phase.Token && entry.Skill == f.SkillId);
+        uses.Add(new(f.SkillId, phase.TurnNumber, phase.Token, paid, [], false));
+        frames.ReplaceTop(f = f with
+        {
+            ShiLouGui = receipt with { Stage = ShiLgStage.JiYuPaid, CostKind = card.Kind },
+            PendingMovementContinuation = new(f.OwnerSeat, 0, null)
+        });
+        discards.MoveProgram(f, owner.Seat, [cardId], new($"skill-program.{f.SkillId}.cost"));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+            new ShiLgJiYuCostPaidEvent(f.Id, f.OwnerSeat, phase.TurnNumber, phase.Token, cardId));
+        ResumeShiLg(f.Id);
+    }
+
+    private void GainJiYu(ProgramSkillFrame frame, ShiLgReceipt receipt)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        if (receipt.CostKind is not { } cost || phases.Current() is not { } phase ||
+            phase.Token != receipt.PhaseId || phase.TurnNumber != receipt.ActualTurn ||
+            Use(owner, frame.SkillId, phase) is not { HasGains: false } active)
+            throw new InvalidOperationException("JiYu lost its paid category and phase.");
+
+        var category = CardCatalog.Get(cost).CategoryName;
+        var gained = new List<Card>(2);
+        foreach (var other in new[] { "基本牌", "锦囊牌", "装备牌" })
+        {
+            if (other == category) continue;
+            var candidates = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile)
+                .Where(card => CardCatalog.Get(card.Kind).CategoryName == other).ToArray();
+            if (candidates.Length > 0) gained.Add(candidates[_randomOperations._random.Next(candidates.Length)]);
+        }
+        var ids = Array.AsReadOnly(gained.Select(c => c.Id).ToArray());
+        owner.JiYuUses![owner.JiYuUses.IndexOf(active)] = active with { Waiting = ids, HasGains = ids.Count != 0 };
+        frames.ReplaceTop(frame with { ShiLouGui = receipt with { Stage = ShiLgStage.JiYuGranted, GainedIds = ids } });
+        int ordinal = 0;
+        foreach (var card in gained)
+        {
+            _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.DrawPile,
+                CardLocation.Hand(owner.Seat), new($"skill-program.{frame.SkillId}.gain"));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new ShiLgJiYuGainedEvent(frame.Id, owner.Seat, receipt.ActualTurn, receipt.PhaseId, card.Id, ++ordinal));
+        }
+        _coreMatchLogOperations.AddLog("SkillTriggered", $"{owner.Name} 发动【急御】，弃置一张手牌并获得了{gained.Count}张牌。", owner.Seat);
     }
 
     internal IReadOnlyList<PromptChoice> ShiLgChoices(ProgramSkillFrame f)
@@ -122,16 +140,13 @@ internal sealed partial class CharacterLouGuiMobileShiRuntime
             return[];
         switch (r.Operation, r.Stage)
         {
-            case ("guansha", ShiLgStage.GuanShaAsk):
-                return[MakeShiLgChoice(f, "arm", "发动“灌沙”：将你的所有牌替换为等量随机基本牌"), MakeShiLgChoice(f, "pass", "不发动“灌沙”"), ];
             case ("jiyu", ShiLgStage.JiYuCost):
-                return _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Select(card => new PromptChoice(new($"shi-lou-gui.{(f.Id)}.cost.{(card.Id)}"), $"弃置这张手牌（{(DescribeShiLgCard(card))}）", [card.Id], [], new Dictionary<string, string> { ["program-action"] = ShiLouGuiComposition.ProgramAction, ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture), ["branch"] = "cost", ["card-id"] = card.Id.ToString(CultureInfo.InvariantCulture), })).ToArray();
+                return Payable(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]).Select(card => new PromptChoice(new($"shi-lou-gui.{(f.Id)}.cost.{(card.Id)}"), $"弃置这张手牌（{(DescribeShiLgCard(card))}）", [card.Id], [], new Dictionary<string, string> { ["program-action"] = ShiLouGuiComposition.ProgramAction, ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture), ["branch"] = "cost", ["card-id"] = card.Id.ToString(CultureInfo.InvariantCulture), })).ToArray();
             default:
                 return[];
         }
     }
 
-    internal PromptChoice MakeShiLgChoice(ProgramSkillFrame f, string branch, string label) => new(new($"shi-lou-gui.{(f.Id)}.{(branch)}"), label, [], [], new Dictionary<string, string> { ["program-action"] = ShiLouGuiComposition.ProgramAction, ["frame-id"] = f.Id.ToString(CultureInfo.InvariantCulture), ["branch"] = branch, });
     internal static string DescribeShiLgCard(Card card) => CardCatalog.Get(card.Kind).DisplayName + $"{(card.Suit)}{(card.Rank)}";
     internal void PublishShiLg(ProgramSkillFrame f)
     {
@@ -144,7 +159,7 @@ internal sealed partial class CharacterLouGuiMobileShiRuntime
 
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
         _coreRuntimeOperations.ReplaceRuntimeTop(f with { Step = ResolutionFrameStep.AwaitingResponse });
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, f.ShiLouGui!.Operation == "guansha" ? "灌沙：选择是否发动。" : "急御：选择要弃置的手牌。", choices.SelectMany(choice => choice.Cards).Distinct().ToArray(), choices.SelectMany(choice => choice.Targets).Distinct().ToArray(), f.OwnerSeat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, f.OwnerSeat, "急御：选择要弃置的手牌。", choices.SelectMany(choice => choice.Cards).Distinct().ToArray(), choices.SelectMany(choice => choice.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
@@ -158,18 +173,12 @@ internal sealed partial class CharacterLouGuiMobileShiRuntime
     [ProgramAnswer(ShiLouGuiComposition.ProgramAction)]
     internal void AnswerShiLg(PromptChoice selected)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ShiLouGui: { } r } f || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.ProgramTrigger, IsPrivate: true } pending || !ShiLgChoices(f).Any(choice => CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([choice], [selected])))
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { ShiLouGui: { } r } f || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.ProgramTrigger, IsPrivate: true } pending || pending.PlayerSeat != f.OwnerSeat || pending.SkillPrompt?.SkillId != f.SkillId || !ShiLgChoices(f).Any(choice => CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([choice], [selected])))
             throw new InvalidOperationException("Shi Lou Gui choice lost its current frame or legal branch.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { Step = ResolutionFrameStep.ResolvingEffect });
         switch (r.Operation, selected.Parameters["branch"])
         {
-            case ("guansha", "arm"):
-                ApplyShiLgGuanSha(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-                return;
-            case ("guansha", "pass"):
-                FinishShiLgOperation(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id));
-                return;
             case ("jiyu", "cost")when int.TryParse(selected.Parameters["card-id"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var cardId):
                 ApplyShiLgJiYuCost(_coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id), cardId);
                 return;
@@ -192,15 +201,31 @@ internal sealed partial class CharacterLouGuiMobileShiRuntime
             return false;
         if (DrainShiLg(_coreProgramLifecycleOperations.GetActiveProgramFrame(id)))
             return true;
-        PublishShiLg(_coreProgramLifecycleOperations.GetActiveProgramFrame(id));
+        f = frames.ActiveProgram(id);
+        if (f.ShiLouGui is { Stage: ShiLgStage.JiYuPaid or ShiLgStage.JiYuGranted } receipt)
+        {
+            var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+            if (receipt.Stage == ShiLgStage.JiYuPaid && owner.IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None)
+            {
+                GainJiYu(f, receipt);
+                if (DrainShiLg(frames.ActiveProgram(id))) return true;
+            }
+            frames.ReplaceTop(frames.ActiveProgram(id) with { PendingMovementContinuation = null });
+            FinishShiLgOperation(frames.ActiveProgram(id));
+            return true;
+        }
+        PublishShiLg(f);
         return true;
     }
 
     [ProgramContinuation(ProgramContinuationKind.Movement, 68300)]
     internal bool ReturnShiLgMovement(ProgramSkillFrame f) => f.ShiLouGui is not null && ResumeShiLg(f.Id);
+    [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 925802)]
+    [ProgramRuntimeHook(ProgramRuntimePhase.AfterOwnerDeath, 925802)]
+    internal bool DrainIssuedJiYu(ProgramSkillFrame frame) =>
+        frame.ShiLouGui?.Stage is ShiLgStage.JiYuPaid or ShiLgStage.JiYuGranted;
+
     // ---- AI -------------------------------------------------------------------
-    [ProgramAiChoice(SkillProgramEffectOp.ResolveShiLgGuanSha)]
-    internal PromptChoice ChooseShiLgGuanShaAi(PendingDecision decision, ProgramSkillFrame f) => decision.Choices[0];
     [ProgramAiChoice(SkillProgramEffectOp.ResolveShiLgJiYu)]
     internal PromptChoice ChooseShiLgJiYuAi(PendingDecision decision, ProgramSkillFrame f) => decision.Choices[0];
 }

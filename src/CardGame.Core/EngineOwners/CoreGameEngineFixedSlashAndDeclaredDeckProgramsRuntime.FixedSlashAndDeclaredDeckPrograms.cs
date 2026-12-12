@@ -28,10 +28,22 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
         ["program-action"] = action,
         ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)
     };
+
+    // The issuer owns the skill. Only the actor named in this live request
+    // can see payment options, supply materials or ask for faction assistance.
+    private int FixedActor(ProgramSkillFrame frame)
+    {
+        if (frame.FixedTargetSlash is not { } draft) return frame.OwnerSeat;
+        if (_slashRequests.GetIdentity(frame) is not { Spec: { ReturnProtocol: ProgramSlashRequestReturnProtocol.FixedTarget,
+            CandidateSeats: [var target] } spec } identity || target != draft.TargetSeat || spec.IgnoreDistance != draft.IgnoreDistance)
+            throw new InvalidOperationException("A fixed Slash requires its original actor and target.");
+        return identity.ActorSeat;
+    }
+
     internal IReadOnlyList<PromptChoice> FixedTargetSlashChoices(ProgramSkillFrame frame)
     {
         var d = frame.FixedTargetSlash ?? throw new InvalidOperationException("Missing fixed Slash draft.");
-        var actor = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        var actor = _coreMatchParticipantsPlayersAccess._players[FixedActor(frame)];
         var target = _coreMatchParticipantsPlayersAccess._players[d.TargetSeat];
         Dictionary<string, string> Parameters(string option)
         {
@@ -122,7 +134,7 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
             return;
         }
 
-        var actor = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        var actor = _coreMatchParticipantsPlayersAccess._players[FixedActor(frame)];
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { FixedTargetSlash = draft with { Issued = true } });
         if (selected.Parameters["request-option"] == "faction")
         {
@@ -173,18 +185,19 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
 
     internal bool IsFixedTargetFactionSlashLegal(ProgramSkillFrame frame, CardKind kind, int? effectiveRank = null, bool allowPotentialRank = true) =>
         frame.FixedTargetSlash is { } draft && _coreTableSeatQueriesOperations.IsValidPlayerSeat(draft.TargetSeat) &&
-        _coreAssistedFactionSlashOperations.IsAssistedProvidedSlashTarget(frame.OwnerSeat, draft.TargetSeat, kind, effectiveRank, allowPotentialRank, ignoreDistance: draft.IgnoreDistance);
+        _coreAssistedFactionSlashOperations.IsAssistedProvidedSlashTarget(FixedActor(frame), draft.TargetSeat, kind, effectiveRank, allowPotentialRank, ignoreDistance: draft.IgnoreDistance);
 
     internal void BeginFixedTargetFactionSlash(ProgramSkillFrame frame)
     {
         if (_coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest is not null || frame.FixedTargetSlash is not { Issued: true } draft || frame.ChoiceBindings.Any(binding => binding.Name == FixedTargetFactionResultBind))
             throw new InvalidOperationException("A fixed faction Slash lost its one-shot parent.");
-        var policy = _coreProgramFactionPoliciesOperations.GetFactionResponsePolicy(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], CardKind.Slash) ?? throw new InvalidOperationException("The fixed Slash lost its faction policy.");
-        var candidates = _coreNativeEquipmentAndFactionQueriesOperations.GetFactionProviderSeats(frame.OwnerSeat, policy.FactionId);
-        _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest = _kernelCoreMainOperations.CreateFactionCardRequestHandle(frame.Id, FactionCardRequestPurpose.AssistedProgramUse, frame.OwnerSeat, candidates, policy.FactionId, targetSeat: draft.TargetSeat, programSkillFrameId: frame.Id, policySource: policy, assistedResultBind: FixedTargetFactionResultBind);
+        var actor = FixedActor(frame);
+        var policy = _coreProgramFactionPoliciesOperations.GetFactionResponsePolicy(_coreMatchParticipantsPlayersAccess._players[actor], CardKind.Slash) ?? throw new InvalidOperationException("The fixed Slash lost its faction policy.");
+        var candidates = _coreNativeEquipmentAndFactionQueriesOperations.GetFactionProviderSeats(actor, policy.FactionId);
+        _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest = _kernelCoreMainOperations.CreateFactionCardRequestHandle(frame.Id, FactionCardRequestPurpose.AssistedProgramUse, actor, candidates, policy.FactionId, targetSeat: draft.TargetSeat, programSkillFrameId: frame.Id, policySource: policy, assistedResultBind: FixedTargetFactionResultBind);
         _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest!.AuthorizeProgramRequest(frame.InstructionIndex, ignoreDistance: draft.IgnoreDistance, usesChoiceResult: true, requestIdentity: _slashRequests.GetIdentity(frame));
         _coreMatchOutcomeStatusWinnerAccess._status = EngineStatus.Running;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new FactionSlashRequestedEvent(frame.Id, frame.OwnerSeat, candidates, policy.SkillId, IsActiveUse: true, draft.TargetSeat));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new FactionSlashRequestedEvent(frame.Id, actor, candidates, policy.SkillId, IsActiveUse: true, draft.TargetSeat));
         _coreNativeFactionSlashOperations.AdvanceFactionSlashCandidate();
     }
 
@@ -307,9 +320,9 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
                 _coreRuntimeOperations.AdvanceRuntimeProgram(frameId);
             }
             else if (!_coreDeckProgramsOperations.DeckProgramSourceValid(frame) || !_coreMatchParticipantsPlayersAccess._players[slash.TargetSeat].IsAlive || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)
-                _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(frame, "诛害的参与者或技能实例已失效。");
+                _coreProgramLifecycleOperations.CancelProgramBindingAndCleanup(frame, "使用【杀】的参与者或技能实例已失效。");
             else
-                PublishFixedSlashAndDeclaredDeckPrompt(frame, FixedTargetSlashChoices(frame), "选择一张【杀】对本回合角色使用。", [slash.TargetSeat]);
+                PublishFixedSlashAndDeclaredDeckPrompt(frame, FixedTargetSlashChoices(frame), "选择一张【杀】对指定角色使用。", [slash.TargetSeat]);
             return true;
         }
 
@@ -324,15 +337,16 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
     internal void PublishFixedSlashAndDeclaredDeckPrompt(ProgramSkillFrame frame, IReadOnlyList<PromptChoice> choices, string text, IReadOnlyList<int> targets)
     {
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, frame.OwnerSeat, text, choices.SelectMany(c => c.Cards).Distinct().ToArray(), targets, frame.OwnerSeat)
+        var actor = FixedActor(frame);
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, actor, text, choices.SelectMany(c => c.Cards).Distinct().ToArray(), targets, frame.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
-            TargetSeat = frame.OwnerSeat,
+            TargetSeat = actor,
             Choices = Array.AsReadOnly(choices.ToArray()),
             SkillPrompt = new(frame.SkillId, skill.Name, skill.Name, skill.Description)
         };
-        _coreMatchOutcomeStatusWinnerAccess._status = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsHuman ? EngineStatus.AwaitingHumanResponse : EngineStatus.Running;
+        _coreMatchOutcomeStatusWinnerAccess._status = _coreMatchParticipantsPlayersAccess._players[actor].IsHuman ? EngineStatus.AwaitingHumanResponse : EngineStatus.Running;
     }
 
     [ProgramAnswer("fixed-target-slash", "declared-deck-criterion", "declared-deck-recipient")]
@@ -347,7 +361,7 @@ internal sealed partial class CoreGameEngineFixedSlashAndDeclaredDeckProgramsRun
             "declared-deck-recipient" when frame.DeckCriterion is { Stage: "recipient" } => DeclaredDeckRecipientChoices(frame),
             _ => throw new InvalidOperationException("Fixed Slash or declared deck choice changed its stage.")};
         var canonical = choices.SingleOrDefault(choice => choice.Id == selected.Id);
-        if (canonical is null || !CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([selected], [canonical]) || _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat != frame.OwnerSeat)
+        if (canonical is null || !CoreGameEngineAssistedPhysicalCardsRuntime.AssistedChoicesEqual([selected], [canonical]) || _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat != FixedActor(frame))
             throw new InvalidOperationException("Fixed Slash or deck choice changed its physical payment or recipient.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         if (!_coreDeckProgramsOperations.DeckProgramSourceValid(frame) || _coreMatchOutcomeStatusWinnerAccess._winner != Winner.None)

@@ -1,0 +1,24 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-andong", "revision": 1,
+      "states": [{ "id": "choose-next", "initialValue": false, "visibility": "public", "resetScope": "game", "reacquirePolicy": "preserveUntilGameEnd" }],
+      "triggers": [{
+        "id": "andong", "window": "beforeDamageApplied", "subject": "damageTarget", "optional": true,
+        "condition": { "kind": "otherDamageSourceAlive" },
+        "effects": [{ "op": "chooseDamagePreventionOrHearts", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "card:jie-yingshi", "revision": 1,
+      "triggers": [{
+        "id": "yingshi", "window": "playPhaseStarting", "subject": "owner", "turnOwnerScope": "own", "optional": true,
+        "condition": { "kind": "expression", "expr": [">", ["handCount", "owner"], 0] },
+        "effects": [
+          { "op": "revealMatchesAndRequestSlash", "target": "owner" },
+          { "op": "settleRequestedSlashReward", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

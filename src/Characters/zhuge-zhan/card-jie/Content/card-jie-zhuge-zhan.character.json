@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhuge-zhan",
+  "skills": [
+    {
+      "registrationOrder": 925830,
+      "programBundle": "card-jie-zhuge-zhan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-zuilun",
+        "name": "罪论",
+        "description": "准备阶段，你可以摸三张牌。结束阶段，你每有一项未达成，便将一张手牌置于牌堆顶。三项为本回合造成过伤害、本回合未弃置过牌、手牌数为全场最少。若三项均未达成，你与一名其他角色各失去1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925831,
+      "programBundle": "card-jie-zhuge-zhan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-fuyin",
+        "name": "父荫",
+        "description": "锁定技，手牌数不小于你的角色对你使用的【杀】和【决斗】对你无效。未受伤时，你视为拥有【火计】和【看破】。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925832,
+      "pools": {
+        "current": 925832
+      },
+      "definition": {
+        "id": "card:jie-zhuge-zhan",
+        "name": "界诸葛瞻",
+        "portraitKey": "zhuge-zhan",
+        "skillId": "card:jie-zuilun",
+        "additionalSkillIds": [
+          "card:jie-fuyin"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:zhuge-zhan",
+        "variantId": "card-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

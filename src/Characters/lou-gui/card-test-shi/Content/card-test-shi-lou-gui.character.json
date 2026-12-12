@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:lou-gui",
+  "skills": [
+    {
+      "registrationOrder": 925800,
+      "programBundle": "card-test-shi-lou-gui",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:test-shi-jiyu",
+        "name": "急御",
+        "description": "出牌阶段限一次，你可以弃一张手牌，从牌堆中随机获得另外两类牌各一张。用完本阶段以此法获得的所有牌后，你可以再次发动此技能。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925801,
+      "pools": {
+        "current": 925801
+      },
+      "definition": {
+        "id": "card:test-shi-lou-gui",
+        "name": "势娄圭·测试版",
+        "portraitKey": "mobile-shi-lou-gui",
+        "skillId": "mobile:shi-guansha",
+        "additionalSkillIds": [
+          "card:test-shi-jiyu"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:lou-gui",
+        "variantId": "card-test-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

@@ -140,6 +140,14 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peakDongZhao.GeneralId),
                 "The 势 gallery shows Peak Dou Dizhu Dong Zhao with the shared Yingjia and his existing portrait.");
 
+            model.GeneralGallerySearchText = "势娄圭";
+            CheckEdition("mobile:shi-lou-gui", "势娄圭", "shi", "wei", 3, "mobile-shi-lou-gui",
+                "mobile:shi-guansha", "mobile:shi-jiyu");
+            CheckEdition("card:test-shi-lou-gui", "势娄圭·测试版", "shi", "wei", 3, "mobile-shi-lou-gui",
+                "mobile:shi-guansha", "card:test-shi-jiyu");
+            CheckEdition("card:elite-i-shi-lou-gui", "势娄圭·精英测试I", "shi", "wei", 3, "mobile-shi-lou-gui",
+                "mobile:shi-guansha", "card:elite-i-shi-jiyu");
+
             model.GeneralGallerySearchText = "势王昶";
             var mobileWangChang = CheckEdition("mobile:shi-wang-chang", "势王昶", "shi", "wei", 3, "mobile-shi-wang-chang",
                 "mobile:shi-kaiji", "mobile:shi-shepan");
@@ -620,6 +628,16 @@ internal static class GeneralGalleryPerformanceChecks
                 "Jie Liu Chen's Qinwang is a lord skill.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("boundary");
+            model.GeneralGallerySearchText = "界张梁";
+            CheckEdition("card:jie-zhang-liang", "界张梁", "boundary", "qun", 4, "shanhe:s5-zhang-liang-2656",
+                "card:jie-jijun", "card:jie-fangtong");
+            model.GeneralGallerySearchText = "界诸葛瞻";
+            CheckEdition("card:jie-zhuge-zhan", "界诸葛瞻", "boundary", "shu", 3, "zhuge-zhan",
+                "card:jie-zuilun", "card:jie-fuyin");
+            model.GeneralGallerySearchText = "界杜畿";
+            CheckEdition("card:jie-du-ji", "界杜畿", "boundary", "wei", 3, null,
+                "card:jie-andong", "card:jie-yingshi");
+
             model.GeneralGallerySearchText = "界司马朗";
             CheckEdition("card:anniversary-jie-sima-lang", "界司马朗", "boundary", "wei", 3, "ol-sima-lang",
                 "card:anniversary-jie-junbing", "card:anniversary-jie-quji");
@@ -629,12 +647,12 @@ internal static class GeneralGalleryPerformanceChecks
                 "card:anniversary-jie-kuangbi");
 
             GeneralGalleryEntryViewModel CheckEdition(string id, string name, string series, string faction, int hp,
-                string portraitKey, params string[] skillIds)
+                string? portraitKey, params string[] skillIds)
             {
                 var entry = model.GeneralGalleryEntries.Single(item => item.GeneralId == id);
                 Program.Assert(entry.Name == name && entry.IsPlayable && entry.SeriesId == series && entry.FactionId == faction &&
-                    entry.HealthImages.Count == hp && entry.Portrait.Image is BitmapSource &&
-                    GeneralArt.GetSkin(portraitKey) is { } portrait && GeneralArt.GetSkin(id)?.LocalPath == portrait.LocalPath &&
+                    entry.HealthImages.Count == hp && (portraitKey is null || entry.Portrait.Image is BitmapSource &&
+                        GeneralArt.GetSkin(portraitKey) is { } portrait && GeneralArt.GetSkin(id)?.LocalPath == portrait.LocalPath) &&
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id) &&
                     content.Generals[id].SkillIds.SequenceEqual(skillIds) &&
                     entry.Skills.Select(skill => (skill.Name, skill.Description))
