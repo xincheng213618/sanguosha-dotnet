@@ -323,6 +323,9 @@ public enum SkillProgramEffectOp
     PredictPindianWinners = 924401,
     CancelOwnTarget = 924420,
     ObtainOwnPublicPile = 924440,
+    PredictTurnTargetCount = 924470,
+    SettleTurnTargetCount = 924480,
+    DiscardReceivedOrGiveOtherCategory = 924500,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -2033,7 +2036,8 @@ public enum SkillProgramTriggerWindow
     DamageMitigatedEnding = 923440
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
-public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033, PerOtherOwnerLoss = 1034 }
+public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033, PerOtherOwnerLoss = 1034,
+    PerOwnerCardsReceived = 924501 }
 public enum SkillProgramCardCountExpression
 {
     NextPhaseActivationOrdinal = 760,
@@ -6106,7 +6110,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                     ? sourceZones.Count != 0 || movementOccurrence != SkillProgramMovementOccurrence.PerBatch ||
                         subject != (isWuZishengMovement ? SkillProgramTriggerSubject.Owner : SkillProgramTriggerSubject.Any)
                     : sourceZones.Count == 0 || sourceZones.Distinct().Count() != sourceZones.Count ||
-                    movementOccurrence is not (SkillProgramMovementOccurrence.PerOwnerBatch or SkillProgramMovementOccurrence.PerOwnerCardsObtained or SkillProgramMovementOccurrence.PerOtherOwnerLoss) && sourceZones.Count != 1 &&
+                    movementOccurrence is not (SkillProgramMovementOccurrence.PerOwnerBatch or SkillProgramMovementOccurrence.PerOtherOwnerLoss) &&
+                    !movementOccurrence.IsOwnerAcquisition() && sourceZones.Count != 1 &&
                         !(movementOccurrence == SkillProgramMovementOccurrence.PerCard &&
                           sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
                           node.TryGetProperty("effects", out var ownedLossEffects) && ownedLossEffects.ValueKind == JsonValueKind.Array &&
@@ -6748,11 +6753,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
              node.TryGetProperty("ownerZoneLoss", out _) || node.TryGetProperty("destinationZones", out _) ||
              node.TryGetProperty("gainPhaseQualification", out _)))
             Fail(path + ".movementOccurrence", "perOtherOwnerLoss observes unfiltered hand and equipment departures on the owner's actual turn");
-        if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained &&
+        if (movementOccurrence.IsOwnerAcquisition() &&
             (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
              sourceZones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
              movementDiscardOnly || node.TryGetProperty("destinationZones", out _)))
-            Fail(path + ".movementOccurrence", "perOwnerCardsObtained requires an owner cardsMoved boundary for hand or equipment sources");
+            Fail(path + ".movementOccurrence", "owner card acquisition requires a cardsMoved boundary for hand or equipment sources");
         if (effects.Any(e => e.Op == SkillProgramEffectOp.ClaimDiscardedEntityWithProvenance) &&
             (movementOccurrence != SkillProgramMovementOccurrence.PerCard || subject != SkillProgramTriggerSubject.Owner ||
              node.TryGetProperty("discardOwnerScope", out var provenanceScope) && !string.Equals(provenanceScope.GetString(), "other", StringComparison.OrdinalIgnoreCase) ||

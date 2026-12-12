@@ -392,8 +392,8 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                     .Distinct())
                 {
                     var trigger = _facts.GetProgramTrigger(candidate);
-                    if (trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or
-                        SkillProgramMovementOccurrence.PerOwnerCardsObtained or SkillProgramMovementOccurrence.PerOtherOwnerLoss)
+                    if (trigger.MovementOccurrence.IsOwnerAcquisition() ||
+                        trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or SkillProgramMovementOccurrence.PerOtherOwnerLoss)
                         continue;
                     if (trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
                         continue;
@@ -484,7 +484,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
             foreach (var candidate in _facts.CollectProgramTriggerCandidates(owner, SkillProgramTriggerWindow.CardsMoved))
             {
                 var trigger = _facts.GetProgramTrigger(candidate);
-                if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+                if (!trigger.MovementOccurrence.IsOwnerAcquisition())
                     continue;
                 foreach (var group in MatchingOwnerCardAcquisitions(batch, owner, trigger)
                              .GroupBy(index => batch.Movements[index].To.OwnerSeat!.Value))
@@ -501,9 +501,10 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
     private IEnumerable<int> MatchingOwnerCardAcquisitions(CardMovementBatchContext batch, int owner, SkillProgramTrigger trigger)
     {
-        var giftSequences = _givenCards.Read().Where(gift => gift.Giver == owner && gift.Turn == batch.TurnNumber)
-            .SelectMany(gift => gift.Movements)
-            .Select(movement => movement.Sequence).ToHashSet();
+        var giftSequences = trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained
+            ? _givenCards.Read().Where(gift => gift.Giver == owner && gift.Turn == batch.TurnNumber)
+                .SelectMany(gift => gift.Movements).Select(movement => movement.Sequence).ToHashSet()
+            : null;
         for (var index = 0; index < batch.Movements.Count; index++)
         {
             var movement = batch.Movements[index];
@@ -513,7 +514,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                 recipient != owner && _facts.IsValidPlayerSeat(recipient) &&
                 (trigger.MovementReasons.Count == 0 || trigger.MovementReasons.Contains(movement.Reason.Value)) &&
                 !trigger.ExcludedMovementReasons.Contains(movement.Reason.Value) &&
-                !giftSequences.Contains(movement.Sequence))
+                giftSequences?.Contains(movement.Sequence) != true)
                 yield return index;
         }
     }
@@ -568,7 +569,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
     private bool? MatchOwnedAcquisitionOccurrence(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
         ProgramSkillWindowContext context, CardMovementBatchContext batch)
     {
-        if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+        if (!trigger.MovementOccurrence.IsOwnerAcquisition())
             return null;
         if (context.SourceSeat != candidate.OwnerSeat || context.TargetSeat is not { } recipient ||
             context.MovementIndex != candidate.OccurrenceIndex || context.OccurrenceIndex != candidate.OccurrenceIndex ||
@@ -578,7 +579,9 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         var group = MatchingOwnerCardAcquisitions(batch, candidate.OwnerSeat, trigger)
             .Where(index => batch.Movements[index].To.OwnerSeat == recipient).ToArray();
         return group.Length > 0 && group[0] == candidate.OccurrenceIndex &&
-            context.Facts?.MovedCardCount == group.Length;
+            context.Facts?.MovedCardCount == group.Length &&
+            (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOwnerCardsReceived ||
+                context.ReceivedCards?.SequenceEqual(group.Select(index => batch.Movements[index])) == true);
     }
 
     private IEnumerable<ProgramTriggerCandidate> CollectInitialHandGainCandidates(CardMovementBatchContext batch) =>
@@ -802,7 +805,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                 { MovedCardCount = group.Count, MovementTiming = frame.Batch.MovementTiming },
                 MovementBatch: frame.Batch, MovementIndex: group.FirstIndex);
         }
-        if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+        if (trigger.MovementOccurrence.IsOwnerAcquisition())
         {
             var recipient = frame.Batch.Movements[candidate.OccurrenceIndex].To.OwnerSeat!.Value;
             var group = MatchingOwnerCardAcquisitions(frame.Batch, candidate.OwnerSeat, trigger)
@@ -814,7 +817,11 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                 TargetSeat: recipient, OccurrenceIndex: candidate.OccurrenceIndex,
                 Facts: CaptureOwnedAcquisitionTriggerFacts(frame.Batch, candidate.OwnerSeat, trigger,
                     candidate.OccurrenceIndex, group.Length),
-                MovementBatch: frame.Batch, MovementIndex: candidate.OccurrenceIndex);
+                MovementBatch: frame.Batch, MovementIndex: candidate.OccurrenceIndex)
+            {
+                ReceivedCards = trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsReceived
+                    ? Array.AsReadOnly(group.Select(index => frame.Batch.Movements[index]).ToArray()) : null
+            };
         }
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)
         {

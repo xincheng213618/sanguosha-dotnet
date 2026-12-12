@@ -70,7 +70,7 @@ internal sealed class SkillProgramDependencies
                 ? ProgramTrackedFact.ActualTurnDiscardEntries : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss)
                 ? ProgramTrackedFact.ActualTurnCardLoss | ProgramTrackedFact.MovementTiming : ProgramTrackedFact.None) |
-            (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+            (triggers.Any(trigger => trigger.MovementOccurrence.IsOwnerAcquisition())
                 ? ProgramTrackedFact.OwnedCardAcquisition : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).SelectMany(expression => expression.Nodes())
                 .Any(expression => expression.Op is "gainCards" or "gainInitiallyAlive" or "gainFirstOutsideDraw" or "gainPhaseIs" or "gainActualTurn" or "gainRecipientAlive" or "gainHasSource")

@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "mobile:jili", "revision": 1,
+      "triggers": [
+        {
+          "id": "predict", "window": "otherActualTurnStarted", "subject": "owner", "optional": true,
+          "effects": [{ "op": "predictTurnTargetCount", "target": "owner", "amount": 2 }]
+        },
+        {
+          "id": "settle", "window": "turnEnding", "subject": "owner", "turnOwnerScope": "otherLiving",
+          "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "settleTurnTargetCount", "target": "owner", "amount": 4 }]
+        }
+      ]
+    },
+    {
+      "id": "mobile:shishu", "revision": 1,
+      "triggers": [{
+        "id": "receive", "window": "cardsMoved", "subject": "owner", "sourceZones": ["hand", "equipment"],
+        "movementOccurrence": "perOwnerCardsReceived", "optional": false,
+        "effects": [{ "op": "discardReceivedOrGiveOtherCategory", "target": "owner" }]
+      }]
+    }
+  ]
+}

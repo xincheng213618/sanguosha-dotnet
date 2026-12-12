@@ -40,6 +40,19 @@ internal static class ActualCardUseTargets
         fact.ActionId is { } id && history.FindLatestAction(id) is { } latest &&
         latest.ActorSeat == fact.ActorSeat && PrincipalTargets(latest).Contains(seat);
 
+    // A canceled target still received the original designation. A repeated
+    // effect has no second declaration. Legacy uses with no action ID only have
+    // confirmations, so include those without counting normal uses twice.
+    internal static int CountUsesOn(IActualCardUseHistoryQueries history, CardUseHistoryPoint cutoff,
+        int actor, int target)
+    {
+        bool Targeted(CardUseHistoryFact fact) => fact.Type == CardActionType.Use && fact.ActorSeat == actor &&
+            WasPrincipalTarget(history, fact, target);
+        return history.ReadCardUseFacts(cutoff, CardUseHistoryView.Finalizations).Count(Targeted) +
+            history.ReadCardUseFacts(cutoff, CardUseHistoryView.Confirmations)
+                .Count(fact => fact.ActionId is null && Targeted(fact));
+    }
+
     internal static int[] PrincipalTargets(CardActionContext action) => PrincipalTargets(action.EffectiveKind,
         action.ActorSeat, action.TargetSeats, action.EffectiveDesignatedTargetSeats);
 

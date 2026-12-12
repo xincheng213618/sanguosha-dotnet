@@ -692,6 +692,14 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "孟达";
+            var mobileMengDa = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:meng-da");
+            Program.Assert(mobileMengDa.IsPlayable && mobileMengDa.HealthImages.Count == 4 &&
+                mobileMengDa.Skills.Select(skill => skill.Name).SequenceEqual(["积戾", "恃术"]) &&
+                model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:meng-da").Skills
+                    .Select(skill => skill.Name).SequenceEqual(["苟得"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(mobileMengDa.GeneralId),
+                "Meng Da retains his distinct mobile and OL skills in classic identity.");
             model.GeneralGallerySearchText = "司马伷";
             var mobileSimaZhou = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:sima-zhou");
             Program.Assert(mobileSimaZhou.IsPlayable && mobileSimaZhou.HealthImages.Count == 4 &&

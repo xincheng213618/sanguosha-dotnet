@@ -48,15 +48,6 @@ internal sealed class Suwang(IActualCardUseHistoryQueries history, IActualTurnDa
             history.FindTurnEndPoint(current.ActualTurn, actor) is not { } end)
             return false;
 
-        // A cancellation does not undo the original designation. Use the completed
-        // turn's cutoff so another end-of-turn skill cannot add a qualifying use.
-        bool Targeted(CardUseHistoryFact fact) => fact.Type == CardActionType.Use && fact.ActorSeat == actor &&
-            ActualCardUseTargets.WasPrincipalTarget(history, fact, gate.OwnerSeat);
-        if (history.ReadCardUseFacts(end, CardUseHistoryView.Finalizations).Any(Targeted)) return true;
-
-        // A native virtual card without an action ID has a real confirmation
-        // but never enters the accepted-action finalization view.
-        return history.ReadCardUseFacts(end, CardUseHistoryView.Confirmations)
-            .Any(fact => fact.ActionId is null && Targeted(fact));
+        return ActualCardUseTargets.CountUsesOn(history, end, actor, gate.OwnerSeat) > 0;
     }
 }

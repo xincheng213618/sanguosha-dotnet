@@ -126,7 +126,7 @@ internal static class ForeignTurnContestAidComposition
                 !optional && effects is [{ Op: SkillProgramEffectOp.ResolveShenTaishiCiPowei or SkillProgramEffectOp.ResolveHappyTaishiCiChongwei, Target: SkillProgramEffectTarget.Owner,
                     Condition.Kind: SkillProgramConditionKind.Always }]) return;
             if (window == SkillProgramTriggerWindow.OtherActualTurnStarted && subject == SkillProgramTriggerSubject.Owner &&
-                optional && effects is [{ Op: SkillProgramEffectOp.ResolveAnniversaryZhangLiaoCuixi, Target: SkillProgramEffectTarget.Owner,
+                optional && effects is [{ Op: SkillProgramEffectOp.ResolveAnniversaryZhangLiaoCuixi or SkillProgramEffectOp.PredictTurnTargetCount, Target: SkillProgramEffectTarget.Owner,
                     Condition.Kind: SkillProgramConditionKind.Always }]) return;
             if (window == SkillProgramTriggerWindow.OtherActualTurnStarted && subject == SkillProgramTriggerSubject.Owner &&
                 optional && effects is [{ Op: SkillProgramEffectOp.ResolveAnniversaryXiahouEnShiwu, Target: SkillProgramEffectTarget.Owner,

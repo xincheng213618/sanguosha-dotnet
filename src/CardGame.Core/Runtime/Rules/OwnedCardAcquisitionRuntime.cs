@@ -2,6 +2,18 @@ using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
+internal static class OwnerAcquisitionOccurrences
+{
+    internal static bool IsOwnerAcquisition(this SkillProgramMovementOccurrence? occurrence) =>
+        occurrence is SkillProgramMovementOccurrence.PerOwnerCardsObtained or SkillProgramMovementOccurrence.PerOwnerCardsReceived;
+}
+
+public sealed partial record ProgramSkillWindowContext
+{
+    // Only the original recipient's actual deliveries in this occurrence.
+    internal IReadOnlyList<CardMovementRecord>? ReceivedCards { get; init; }
+}
+
 internal sealed record OwnedCardAcquisition(int CardId, CardLocation Source, int RecipientSeat, CardMoveReason Reason)
 {
     internal bool Matches(CardMovementRecord movement) => movement.CardId == CardId &&

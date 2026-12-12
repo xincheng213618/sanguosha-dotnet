@@ -59,6 +59,18 @@ public sealed class SkillRuntimeStateStore
     private readonly Dictionary<SkillStateKey, SkillPolarity> _polarities = [];
     private readonly Dictionary<ProgramChoiceMemoryKey, string> _lastParticipantChoices = [];
 
+    // Round choices stay out of the public usage projection, even after the
+    // owning prompt closes. Replay reconstructs them from the accepted answers.
+    private readonly HashSet<(int OwnerSeat, string SkillId, string Instance, int Number)> _secretRoundChoices = [];
+    internal bool CanChooseRoundNumber(int owner, string skill, string instance, int number) =>
+        !_secretRoundChoices.Contains((owner, skill, instance, number));
+
+    internal void CommitRoundNumber(ProgramSkillFrame frame, int number)
+    {
+        if (!_secretRoundChoices.Add((frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, number)))
+            throw new InvalidOperationException("A private number was already used in this round.");
+    }
+
     private readonly Dictionary<(int OwnerSeat, string SkillId, string InstanceId), int> _lastContestResults = [];
 
     // Both directions of the same skill compare the holder's own win, tie or loss.
@@ -144,8 +156,11 @@ public sealed class SkillRuntimeStateStore
     /// Starts a new round and expires all shorter-lived usage records.
     /// Game-scoped limited-skill records remain consumed.
     /// </summary>
-    public void ResetRound() =>
+    public void ResetRound()
+    {
+        _secretRoundChoices.Clear();
         RemoveUsage(scope => scope is SkillUsageScope.Round or SkillUsageScope.Turn or SkillUsageScope.Phase or SkillUsageScope.Event);
+    }
 
     /// <summary>
     /// Closes one exact usage window. Event-scoped consumers call this when
@@ -169,6 +184,7 @@ public sealed class SkillRuntimeStateStore
         foreach (var key in _usage.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _usage.Remove(key);
         foreach (var key in _issuedHandLimits.Keys.Where(key => key.RecipientSeat == ownerSeat).ToArray())
             _issuedHandLimits.Remove(key);
+        _secretRoundChoices.RemoveWhere(key => key.OwnerSeat == ownerSeat);
         foreach (var key in _lastContestResults.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray())
             _lastContestResults.Remove(key);
         foreach (var (key, hands) in _recordedHands.ToArray())
@@ -265,6 +281,7 @@ public sealed class SkillRuntimeStateStore
             _polarities[stateKey] = initialState;
         else
             _polarities.Remove(stateKey);
+        _secretRoundChoices.RemoveWhere(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId);
         foreach (var key in _lastContestResults.Keys.Where(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId).ToArray())
             _lastContestResults.Remove(key);
         foreach (var key in _recordedHands.Keys.Where(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId).ToArray())
