@@ -415,7 +415,8 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             return activateChoices.Single();
         if (pendingContext.OptionalChooserSeat is not null)
         {
-            var(choice, thought) = _coreAiBrainsAiBrainsAccess._aiBrains[decision.PlayerSeat].ChooseOptionalBeneficiaryDraw(_corePlayerViewProjectionOperations.CreateSnapshot(decision.PlayerSeat), decision.Choices, pendingContext.OwnerSeat, _coreAiDiagnosticsThoughtSequenceAccess._thoughtSequence++);
+            var beneficiary = pendingContext.OptionalDrawToChooser ? decision.PlayerSeat : pendingContext.OwnerSeat;
+            var(choice, thought) = _coreAiBrainsAiBrainsAccess._aiBrains[decision.PlayerSeat].ChooseOptionalBeneficiaryDraw(_corePlayerViewProjectionOperations.CreateSnapshot(decision.PlayerSeat), decision.Choices, beneficiary, _coreAiDiagnosticsThoughtSequenceAccess._thoughtSequence++);
             _coreNativeAiDecisionsOperations.AddThought(thought);
             return decision.Choices.Single(c => c.Id == choice);
         }

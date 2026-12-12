@@ -1,0 +1,81 @@
+{
+  "skills": [
+    {
+      "id": "shan:chaozheng", "revision": 1,
+      "modifiers": [{
+        "id": "extra-opinion", "query": "discussionVotes", "operation": "add", "value": 1,
+        "priority": 0, "condition": { "kind": "always" }
+      }],
+      "triggers": [{
+        "id": "discuss", "window": "playPhaseStarting", "subject": "owner", "optional": true,
+        "effects": [{ "op": "resolveChaozheng", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "shan:shenchong", "revision": 1,
+      "triggers": [
+        {
+          "id": "grant", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": true,
+          "usageScope": "game", "usageLimit": 1,
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "otherLiving" },
+            { "op": "grantShenchong", "target": "owner" }
+          ]
+        },
+        {
+          "id": "return", "window": "ownerDied", "subject": "owner", "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "settleShenchong", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "shan:julian", "revision": 1,
+      "triggers": [
+        {
+          "id": "draw", "window": "cardsGained", "subject": "owner", "optional": true,
+          "destinationZones": ["hand"], "movementOccurrence": "perBatch", "usageScope": "turn", "usageLimit": 1,
+          "effects": [{ "op": "drawJulian", "target": "owner" }]
+        },
+        {
+          "id": "collect", "window": "turnEnding", "subject": "owner", "optional": true,
+          "effects": [{ "op": "collectJulian", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "shan:feiyang", "revision": 1,
+      "triggers": [{
+        "id": "clear", "window": "judgmentPhaseStarting", "subject": "owner", "optional": true,
+        "effects": [
+          {
+            "op": "selectOwnedCards", "target": "owner", "minimumCards": 2, "maximumCards": 2,
+            "zones": ["hand", "equipment"], "resultBind": "cost"
+          },
+          {
+            "op": "moveBoundCards", "target": "owner", "sourceBind": "cost", "destination": "discardPile",
+            "awaitMovementTriggers": true, "resultBind": "paid"
+          },
+          {
+            "op": "selectOwnedCards", "target": "owner", "zones": ["judgment"],
+            "numberExpression": "allOwnedZoneCards", "resultBind": "delays"
+          },
+          {
+            "op": "moveBoundCards", "target": "owner", "sourceBind": "delays", "destination": "discardPile",
+            "awaitMovementTriggers": true
+          }
+        ]
+      }]
+    },
+    {
+      "id": "shan:bahu", "revision": 1,
+      "modifiers": [{
+        "id": "extra-slash", "query": "slashLimit", "operation": "add", "value": 1,
+        "priority": 0, "condition": { "kind": "ownPlayPhase" }
+      }],
+      "triggers": [{
+        "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": false,
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    }
+  ]
+}

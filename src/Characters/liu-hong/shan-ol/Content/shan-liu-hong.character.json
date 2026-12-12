@@ -1,0 +1,89 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:liu-hong",
+  "skills": [
+    {
+      "registrationOrder": 925100,
+      "programBundle": "shan-liu-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:chaozheng",
+        "name": "朝争",
+        "description": "出牌阶段开始时，你可与所有其他角色议事。结果为红色，持红色意见的角色各回复1点体力。结果为黑色，其他角色各失去1点体力。然后你按与你意见相同的角色数摸牌，至多两张。你参与议事时，视为额外展示一张相同的手牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925110,
+      "programBundle": "shan-liu-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:shenchong",
+        "name": "甚宠",
+        "description": "限定技，准备阶段，你可令一名其他角色获得“飞扬”和“跋扈”。你死亡时，该角色失去所有技能，杀死你的角色弃置所有手牌。",
+        "executionForms": "Trigger",
+        "tags": "Limited"
+      }
+    },
+    {
+      "registrationOrder": 925120,
+      "programBundle": "shan-liu-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:julian",
+        "name": "聚敛",
+        "description": "主公技，其他群势力角色在自己的回合内于摸牌阶段外摸牌后，若此次摸牌并非因“聚敛”，其可再摸一张牌，每回合限一次。结束阶段，你可获得所有其他群势力角色各一张手牌。",
+        "executionForms": "Trigger",
+        "tags": "Lord"
+      }
+    },
+    {
+      "registrationOrder": 925130,
+      "programBundle": "shan-liu-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:feiyang",
+        "name": "飞扬",
+        "description": "判定阶段开始时，若你的判定区有牌，你可以弃置两张牌，再弃置判定区里的所有牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925140,
+      "programBundle": "shan-liu-hong",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "shan:bahu",
+        "name": "跋扈",
+        "description": "锁定技，准备阶段，你摸一张牌。你于出牌阶段使用【杀】的次数上限加一。",
+        "executionForms": "State, Trigger",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925150,
+      "pools": {
+        "current": 925150
+      },
+      "definition": {
+        "id": "shan:liu-hong",
+        "name": "闪刘宏",
+        "portraitKey": "shan-liu-hong",
+        "skillId": "shan:chaozheng",
+        "additionalSkillIds": [
+          "shan:shenchong",
+          "shan:julian"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:liu-hong",
+        "variantId": "shan-ol",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

@@ -90,6 +90,8 @@ An owner returning the remainder of a private reveal to either pile end receives
 
 ## Public reveal windows and history
 
+- `IHandDiscussion` freezes eligible seats in table order. Private choices stay on the issuing program frame until every participating seat has selected a card. Emit one public reveal with one physical card per voter and use the existing public Hand reveal window. Effective color and vote count belong to the committed opinion. Extra votes affect the majority only. Compute matching participant counts from distinct voters, including on a tie.
+
 - Snatch and Dismantlement label equipment choices with the choosing seat's equipment view in both native and program menus. Snatch captures a bone's public name before moving the original card face down. The public transfer event keeps the visible entity ID and omits the printed kind. Dismantlement reveals the physical card when it pays the face-up discard.
 
 - Public Hand reveal producers use `IPublicHandRevealWindows` for issued candidates, suspension and returns. Keep source qualification outside that shared owner, consume issued candidates by the original frame cursor, and return to each producer's actual owner. Do not prove window progress by scanning character events; declare source-loss and owner-death invocation permissions separately.

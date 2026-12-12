@@ -1,5 +1,12 @@
 namespace CardGame.Core;
 
+public sealed partial record ProgramSkillWindowContext
+{
+    // For a delegated draw decision the skill holder and the recipient can differ.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OptionalDrawToChooser { get; init; }
+}
+
 /// <summary>Starts one admitted binding and owns its private activation choices.</summary>
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class ProgramBindingRuntime(IProgramRuntimeFrames frames, IProgramRuntimeEvents events,
@@ -79,6 +86,8 @@ internal sealed class ProgramBindingRuntime(IProgramRuntimeFrames frames, IProgr
             ? $"出牌阶段结束：本回合已使用 {triggerFacts.CardsUsedThisTurn} 张牌，当前体力为 {triggerFacts.CurrentHp}。是否发动【{skill.Name}】？"
             : facts.Trigger(candidate).Effects is [{ Op: SkillProgramEffectOp.OfferRiceAfterDamagePoint }]
             ? $"是否获得 {facts.Name(candidate.OwnerSeat)} 的一张米？"
+            : context.OptionalChooserSeat is not null && context.OptionalDrawToChooser
+            ? $"是否通过 {facts.Name(candidate.OwnerSeat)} 的【{skill.Name}】再摸一张牌？"
             : context.OptionalChooserSeat is not null
             ? $"是否令 {facts.Name(candidate.OwnerSeat)} 发动【{skill.Name}】摸一张牌？" : $"是否发动【{skill.Name}】？";
         Dictionary<string, string> Parameters(string action)

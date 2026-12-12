@@ -20,7 +20,8 @@ public enum SkillRuleQuery
     CardUseDistanceLimit,
     CardEffectImmunity = 630,
     InitialHandSize = 5600,
-    DiscardQuotaMultiplier = 5601
+    DiscardQuotaMultiplier = 5601,
+    DiscussionVotes = 5602
 }
 public enum SkillRuleOperation { Add, Set, Unlimited }
 public enum SkillRuleRecipientScope { Owner = 0, OtherPublicTeamAllies = 1 }
@@ -346,6 +347,11 @@ public enum SkillProgramEffectOp
     RevealFendi = 925000,
     CollectFendi = 925001,
     GrantTurnOwnerSlashFromDiscard = 925011,
+    ResolveChaozheng = 925100,
+    GrantShenchong = 925110,
+    SettleShenchong = 925111,
+    DrawJulian = 925120,
+    CollectJulian = 925121,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -4925,6 +4931,10 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         else if (cardKinds.Count != 0)
             Fail(path + ".cardKinds", "is supported only for cardTargetCount or cardUseDistanceLimit");
         var condition = OptionalCondition(node, path);
+        if (query == SkillRuleQuery.DiscussionVotes &&
+            (operation != SkillRuleOperation.Add || valueExpression is not null || value != 1 ||
+             recipientScope != SkillRuleRecipientScope.Owner || condition.Kind != SkillProgramConditionKind.Always))
+            Fail(path, "discussionVotes requires one additional owner vote");
         if (query == SkillRuleQuery.DiscardQuotaMultiplier &&
             (operation != SkillRuleOperation.Set || valueExpression is not null || value is < 1 or > 20 ||
              recipientScope != SkillRuleRecipientScope.Owner || condition.Kind != SkillProgramConditionKind.Always))

@@ -19,3 +19,7 @@
 【追思】要求目标已永久退场，读取其主副将印刷的非主公技能。同一死者只能被追思一次。获得方保留原有的用量与已发行效果。开局标记与临时授予仍由原规则保管。
 
 规则依据见[经典规则集的死亡定义](https://gltjk.com/sanguosha/rules/glossary/flow.html#死亡)、[移动版十常侍](https://www.sanguosha.cn/index.php/hero-detail-554.html)、[常侍技能发布说明](https://www.sanguosha.com.tw/newsinfo_1073.html)和[追思修复公告](https://www.sanguosha.com.tw/newsinfo_1410.html)。
+
+## 甚宠
+
+准备阶段授技时保存受技座位和原技能实例。已发出的死亡效果不依赖当前是否仍持有技能。使用原生死亡帧上的死者与击杀者核对候选，先令存活的原受技者失去角色技能，再由存活的击杀者弃置手牌。两种身份可以重合，无击杀者时跳过弃牌。弃牌引发的结算仍返回此次死亡窗口。[版本依据](../../sources/shan-liu-hong.md)
