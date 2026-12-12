@@ -20,6 +20,7 @@ internal sealed partial class ProgramEventHistoryIndex
     private readonly Dictionary<(int Turn, int Owner), List<(long Cursor, CardUseHistoryFact Fact)>> _factActualUses = [];
     private readonly Dictionary<(int Turn, int Owner), long> _actualTurnStartCursors = [];
     private readonly Dictionary<(int Turn, int Owner), CardUseHistoryPoint> _actualTurnEndPoints = [];
+    private long _actualRoundStartCursor;
 
     public long CardUseHistoryCursor => Cursor;
 
@@ -116,6 +117,32 @@ internal sealed partial class ProgramEventHistoryIndex
              current.DeclaredRank is > 0 and var rank && previous.DeclaredRank == rank);
     }
 
+    public bool IsFirstCategoryUseThisRound(long actionId, int declarerSeat)
+    {
+        if (ActualDeclaration(actionId, declarerSeat) is not { EffectiveKind: { } kind } current ||
+            _actualRoundStartCursor == 0 || current.DeclarationCursor <= _actualRoundStartCursor) return false;
+
+        // Declaration order survives nested uses that finish first. Both ordinary
+        // and delayed tricks belong to the same one of the three broad categories.
+        static CardUseCategories Category(CardKind kind) => CardUseCategoryCatalog.Get(kind) switch
+        {
+            CardUseCategories.DelayedTrick => CardUseCategories.InstantTrick,
+            var value => value
+        };
+        var category = Category(kind);
+        foreach (var (turn, uses) in _factActualUses)
+        {
+            var start = Math.Max(_actualRoundStartCursor, _actualTurnStartCursors.GetValueOrDefault(turn));
+            for (var i = uses.Count - 1; i >= 0 && uses[i].Cursor > start; i--)
+            {
+                var (cursor, fact) = uses[i];
+                if (cursor < current.DeclarationCursor && fact.DeclarerSeat == declarerSeat &&
+                    fact.EffectiveKind is { } previous && Category(previous) == category) return false;
+            }
+        }
+        return true;
+    }
+
     public int? FindPreviousActualUseRank(int declarerSeat, long? beforeActionId = null)
     {
         // A prospective material has no action yet. Once declared, exclude this
@@ -192,10 +219,16 @@ internal sealed partial class ProgramEventHistoryIndex
         _factActions.Clear(); _factNativeUses.Clear(); _factUsesByTurn.Clear(); _factObservations.Clear(); _factConfirmations.Clear();
         _factAcceptedActions.Clear(); _factAcceptedByTurn.Clear(); _factFinalizations.Clear();
         _factActualUses.Clear(); _actualTurnStartCursors.Clear(); _actualTurnEndPoints.Clear();
+        _actualRoundStartCursor = 0;
     }
 
     private void IndexCardUseFacts(IGameEvent payload, long cursor)
     {
+        if (payload is RoundStartedEvent)
+        {
+            _actualRoundStartCursor = cursor;
+            return;
+        }
         if (payload is TurnStartedEvent started)
         {
             var key = (started.TurnNumber, started.ActorSeat);

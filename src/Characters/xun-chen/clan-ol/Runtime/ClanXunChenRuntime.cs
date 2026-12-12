@@ -21,24 +21,7 @@ internal sealed partial class ClanXunChenRuntime(IProgramRuntimeFrames frames, I
     private const string ProgramAction = "clan-xun-chen-completion";
     private const string DaojieBinding = "first-ordinary-support-trick";
 
-    private readonly Dictionary<(int Seat, CardUseCategories Category), long> _roundFirstUses = [];
     private readonly Dictionary<int, int> _firstCounterparts = [];
-
-    [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 78230)]
-    private void ResetRound(RoundStartedEvent round) => _roundFirstUses.Clear();
-
-    [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 78231)]
-    private void ObserveActualUse(ActualCardActionRecordedEvent accepted)
-    {
-        if (!content.HasTriggerOperation(SkillProgramEffectOp.ResolveClanXunChenCompletion) ||
-            accepted.Action.Type != CardActionType.Use && !accepted.IsSelfNativeResponseUse)
-            return;
-
-        var action = accepted.Action;
-        var category = Category(action.EffectiveKind);
-        if (category != CardUseCategories.None)
-            _roundFirstUses.TryAdd((action.ActorSeat, category), action.ActionId);
-    }
 
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeGainQualification, 78230, SkillProgramEffectOp.ResolveClanXunChenCompletion)]
     private bool CanComplete(ProgramTriggerLegalityContext gate)
@@ -97,14 +80,8 @@ internal sealed partial class ClanXunChenRuntime(IProgramRuntimeFrames frames, I
         return null;
     }
 
-    private static CardUseCategories Category(CardKind kind) => CardUseCategoryCatalog.Get(kind) switch
-    {
-        CardUseCategories.DelayedTrick => CardUseCategories.InstantTrick,
-        var category => category
-    };
-
     private bool CanExchange(CardActionContext action) =>
-        _roundFirstUses.GetValueOrDefault((action.ActorSeat, Category(action.EffectiveKind))) == action.ActionId &&
+        uses.IsFirstCategoryUseThisRound(action.ActionId, action.ActorSeat) &&
         participants.Players.Any(player => player.IsAlive && player.Seat != action.ActorSeat);
 
     private bool CanRecoverTrick(ProgramCardTriggerWindowFrame window)

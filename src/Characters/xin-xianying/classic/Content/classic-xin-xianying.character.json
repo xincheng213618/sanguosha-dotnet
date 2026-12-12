@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "packageId": "standard-classic-generals",
-  "characterId": "character:xin-xianying",
+  "characterId": "character:xin-xian-ying",
   "skills": [
     {
       "registrationOrder": 486,
@@ -44,7 +44,7 @@
           "classic:caishi"
         ],
         "gender": "Female",
-        "characterId": "character:xin-xianying",
+        "characterId": "character:xin-xian-ying",
         "variantId": "classic",
         "rulesetId": "sanguosha-ol"
       }

@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:xin-xian-ying",
+  "skills": [
+    {
+      "registrationOrder": 925300,
+      "programBundle": "card-ol-jie-xin-xianying",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-caishi",
+        "name": "才识",
+        "description": "每轮首次使用某一类别的牌后，你本轮的手牌上限加1。若此时你的手牌上限为全场最高，你可以令一名角色回复1点体力。若如此做，本回合内【才识】失效。",
+        "executionForms": "State, Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925310,
+      "programBundle": "card-ol-jie-xin-xianying",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-zhongjian",
+        "name": "忠鉴",
+        "description": "出牌阶段限一次，你可以先展示一名其他角色的X张手牌（X为其体力值），再展示自己的一张手牌。若对方展示的牌中有与你展示的牌同色的牌，你摸一张牌或弃置其一张牌。若有同名牌，本阶段【忠鉴】改为限两次。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925320,
+      "pools": {
+        "current": 925320
+      },
+      "definition": {
+        "id": "card:ol-jie-xin-xianying",
+        "name": "界辛宪英（OL）",
+        "portraitKey": "card-ol-jie-xin-xianying",
+        "skillId": "card:ol-jie-caishi",
+        "additionalSkillIds": [
+          "card:ol-jie-zhongjian"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:xin-xian-ying",
+        "variantId": "card-ol-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

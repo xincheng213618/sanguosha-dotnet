@@ -5,6 +5,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Actual-use and phase history
 
+- `IActualCardUseHistoryQueries.IsFirstCategoryUseThisRound` requires `ActualCardUseHistory` and `ActualRound`. Resolve the action to its actual declaration by the original declarer. Compare that declaration only with earlier declarations by that seat after the latest round start. Ordinary and delayed tricks form a single category alongside basic and equipment cards. Real response uses and native declarations without an action ID can occupy a category. Acceptance alone and cards only played out cannot. A nested use finishing first leaves declaration order intact. Pending-tail replacement and rollback restore the same round boundary as the rest of the use index.
+
 - A committed-use contract can request `RequiresPlayPhaseOrdinals`. Operations opt in with `IActualPlayPhaseUseLedgerOperation`. Each action ID records its one-based ordinal among the phase owner's actual uses and the effective suit at that same boundary. Nested uses and repeated targets leave the original entry intact. Each new Play phase, including an inserted phase, starts a fresh sequence.
 - Consumers of `IActualPlaySuitCounts.CountUses` also request `ActualCardUseSuit` so native and converted cards capture their effective suit before payment. A qualifying response use counts once. A card merely played in response contributes no use. Suitless actions retain their ordinal and contribute to no suit count. The query returns zero for other seats and outside the current Play phase.
 

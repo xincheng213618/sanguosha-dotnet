@@ -225,6 +225,7 @@ public static class GeneralGalleryCatalog
         groups.Add("boundary:cao-zhang-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-cao-zhang", "boundary-fame");
         groups.Add("card:ol-jie-cao-jie", "boundary-fame");
+        groups.Add("card:ol-jie-xin-xianying", "boundary-fame");
         groups.Add("boundary:guan-xing-zhang-bao-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-guan-xing-zhang-bao", "boundary-fame");
         groups.Add("card:anniversary-jie-zhang-song", "boundary-fame");

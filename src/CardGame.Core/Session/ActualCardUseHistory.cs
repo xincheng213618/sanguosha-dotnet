@@ -70,6 +70,7 @@ internal interface IActualCardUseHistoryQueries : IProgramSelectionQuery
     CardKind? FindLatestActualUseKind(int declarerSeat, Predicate<CardKind> acceptsKind);
     IReadOnlyList<int>? FindPreviousActualUseTargets(long nativeUseId, int declarerSeat, long? atCursor = null);
     bool MatchesPreviousActualUse(long actionId, int declarerSeat);
+    bool IsFirstCategoryUseThisRound(long actionId, int declarerSeat);
     int? FindPreviousActualUseRank(int declarerSeat, long? beforeActionId = null);
     ActualCardUseHistoryEntry? FindAction(long actionId);
     CardActionContext? FindLatestAction(long actionId);

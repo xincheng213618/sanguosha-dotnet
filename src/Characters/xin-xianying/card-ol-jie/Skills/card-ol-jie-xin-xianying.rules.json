@@ -1,0 +1,50 @@
+{
+  "skills": [
+    {
+      "id": "card:ol-jie-caishi", "revision": 1,
+      "triggers": [{
+        "id": "first-category", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": false,
+        "effects": [
+          { "op": "grantCaishiHandLimit", "target": "owner" },
+          {
+            "op": "selectTarget", "target": "owner", "targetKind": "anyLiving",
+            "targetSetExpr": ["filter", "living", ["ruleWounded", "it"]], "declineEndsBinding": true
+          },
+          { "op": "recover", "target": "selectedTarget", "amount": 1 },
+          {
+            "op": "skillState", "target": "owner", "action": "suppress",
+            "match": { "skillIds": ["card:ol-jie-caishi"] },
+            "until": [{ "event": "turnCleanup", "participant": { "kind": "turnOwner" }, "timing": "before" }]
+          }
+        ]
+      }]
+    },
+    {
+      "id": "card:ol-jie-zhongjian", "revision": 1,
+      "activations": [{
+        "id": "compare", "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 1,
+        "targetKind": "otherLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "condition": { "kind": "handCountAtLeast", "value": 1 },
+        "effects": [
+          { "op": "resolveOlJieZhongjian", "target": "owner" },
+          {
+            "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "zhongjian", "optionId": "draw" }
+          },
+          {
+            "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "selectedTarget" },
+            "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile",
+            "skipIfNoCards": true, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "zhongjian", "optionId": "discard" }
+          },
+          {
+            "op": "addPhaseUse", "target": "owner", "maximum": 2,
+            "condition": { "kind": "choiceIs", "sourceBind": "zhongjian-name", "optionId": "matched" }
+          }
+        ]
+      }]
+    }
+  ]
+}

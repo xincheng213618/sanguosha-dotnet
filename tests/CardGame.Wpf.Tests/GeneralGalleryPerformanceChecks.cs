@@ -340,6 +340,17 @@ internal static class GeneralGalleryPerformanceChecks
                 "The Elite II Lu Su entry exposes the HP-limited Haoshi and the shared Dimeng.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("boundary-fame");
+            model.GeneralGallerySearchText = "界辛宪英";
+            var olXinXianying = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:ol-jie-xin-xianying");
+            var xinVariants = content.Modes["identity:classic-8"].GeneralVariantGroups!["character:xin-xian-ying"];
+            Program.Assert(olXinXianying.IsPlayable && olXinXianying.SeriesId == "boundary-fame" &&
+                olXinXianying.HealthImages.Count == 3 && olXinXianying.Portrait.Image is BitmapSource &&
+                GeneralArt.GetSkin(olXinXianying.GeneralId)?.LocalPath == GeneralArt.GetSkin("classic:xin-xianying")?.LocalPath &&
+                olXinXianying.Skills.Select(skill => skill.Name).SequenceEqual(["才识", "忠鉴"]) &&
+                new[] { olXinXianying.GeneralId, "classic:xin-xianying", "mobile:shi-xin-xian-ying",
+                    "card:elite-i-shi-xin-xian-ying" }.All(xinVariants.Contains),
+                "Jie Xin Xianying is in Jie Yijiang and classic identity groups all four editions as one character.");
+
             model.GeneralGallerySearchText = "界曹节";
             var olCaoJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:ol-jie-cao-jie");
             Program.Assert(olCaoJie.IsPlayable && olCaoJie.SeriesId == "boundary-fame" && olCaoJie.HealthImages.Count == 3 &&

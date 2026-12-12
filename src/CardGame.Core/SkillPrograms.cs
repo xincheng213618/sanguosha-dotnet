@@ -354,6 +354,8 @@ public enum SkillProgramEffectOp
     CollectJulian = 925121,
     ResolveOlJieShouxi = 925200,
     GrantHuiminHandLimit = 925210,
+    GrantCaishiHandLimit = 925300,
+    ResolveOlJieZhongjian = 925310,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

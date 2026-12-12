@@ -12,6 +12,7 @@
 
 | 规则 | 生产入口 | 当前消费者 |
 | --- | --- | --- |
+| 本轮首次使用某类牌 | [实际用牌记录](../../../src/CardGame.Core/Session/ProgramEventHistoryIndex.CardUseFacts.cs)、[轮次和声明顺序](contracts/USE_RESOLUTION.md#actual-use-and-phase-history) | [界辛宪英的才识](../sources/card-ol-jie-xin-xianying.md)、[族荀谌的三恇](../../../src/Characters/xun-chen/clan-ol/Runtime/ClanXunChenRuntime.cs) |
 | 从指定公开牌堆重铸 | [选材和来源验证](../../../src/Characters/su-yue/mobile/Runtime/SuYueRules.cs)、[成组重铸](../../../src/CardGame.Core/ProgramBoundCardsRecast.cs)、[结算契约](contracts/MATERIALS_AND_MOVEMENT.md) | [苏越](../../../src/Characters/su-yue/mobile/Runtime/Zhudian.cs) |
 | 按本阶段实际用牌数选花色与追加次数 | [选花色](../../../src/CardGame.Core/ProgramPlaySuitChoice.cs)、[阶段次数](../../../src/CardGame.Core/ProgramPhaseUseBonus.cs)、[配置](RUNTIME_CARD_ACTIONS.md#选择本阶段用牌花色) | [邴原](../../../src/Characters/bing-yuan/mobile/Skills/mobile-bing-yuan.rules.json) |
 | 猜用牌后同类手牌数与双向出杀 | [猜数和连续次数](../../../src/CardGame.Core/ProgramHandCountPrediction.cs)、[指定用牌人出杀](../../../src/CardGame.Core/Runtime/Rules/CommittedUseVirtualSlashes.cs)、[配置](RUNTIME_CARD_ACTIONS.md#猜同类手牌数) | [费曜](../../../src/Characters/fei-yao/card/Skills/card-fei-yao.rules.json) |
