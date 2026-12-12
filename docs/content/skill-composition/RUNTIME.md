@@ -26,6 +26,10 @@
 
 `from` 指向本文件前面一项没有使用 `reuse` 的技能。`sections` 可选非空的 `states`、`activations`、`triggers` 数组。每段只能声明一次，接收方不能再覆盖同名段。加载器按接收技能的 ID 展开并重新校验状态、条件、操作和绑定。玩法指纹等同于在接收技能中直接声明这些内容。未引用的段、展示文字和来源技能的版本号互不传递。见[复用校验用例](../../../tests/CardGame.Core.Tests/SkillProgramReuseChecks.cs)。
 
+若一个版本只在某个主动技中增加步骤，`reuse.insertAfter` 可以指定导入的 `activation` ID、其中唯一的 `op` 和非空的 `effects` 数组。加载器在接收方展开这些步骤，再进行常规的资源校验和玩法指纹计算。缺少指定入口、没有导入 `activations` 或同一入口有多个匹配步骤时，加载会失败。
+
+例如[界司马朗的去疾](../../../src/Characters/sima-lang/ol/Skills/ordinary-sima-lang.rules.json)沿用普通版的支付、选人、回复和黑牌失去体力，在 `recover` 之后插入一次按受伤状态筛选的摸牌。
+
 ## 配置入口
 
 | 技能字段 | 职责 | 详细说明 |

@@ -537,11 +537,11 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                 new PhaseSkillUsageProgramAmount(effect.SourceBind!),
             { } expression => new ExpressionProgramAmount(expression),
             null => new FixedProgramAmount(effect.Amount)
-        }, effect.ResultBind, effect.Visibility, effect.TargetReference, effect.AwaitMovementTriggers);
+        }, effect.ResultBind, effect.Visibility, effect.TargetReference, effect.AwaitMovementTriggers, effect.TargetKind);
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
         r.AllowOnly("op", "target", "amount", "amountExpr", "onUnknownAmount", "numberExpression", "sourceBind", "resultBind", "targetRef", "condition",
-            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "ownerKillsOnly", "awaitMovementTriggers");
+            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "ownerKillsOnly", "awaitMovementTriggers", "targetKind");
         var amountExpr = r.AmountExpression();
         var onUnknown = r.UnknownAmountBehavior();
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
@@ -581,8 +581,13 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
         if ((replacementSuits.Count > 0) != (minimumReplacementRank > 0 && maximumReplacementRank > 0) ||
             replacementSuits.Count > 0 && (minimumReplacementRank > maximumReplacementRank || maximumReplacementRank > 13))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: replacement suits and valid rank bounds must appear together.");
+        var recipients = r.Has("targetKind") ? r.RequiredEnum<SkillProgramTargetKind>("targetKind") : (SkillProgramTargetKind?)null;
+        if (recipients is not null && (target != SkillProgramEffectTarget.SelectedTargets ||
+            recipients != SkillProgramTargetKind.AnyWounded || !r.Has("awaitMovementTriggers") ||
+            !r.RequiredBool("awaitMovementTriggers") || amount <= 0 || amountExpr is not null || replacementSuits.Count != 0))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.targetKind: draw only filters awaited fixed selectedTargets draws by anyWounded.");
         var effect = new SkillProgramEffect(Op, target, amount, r.Condition(), numberExpression: expression,
-            sourceBind: source, resultBind: bind, targetReference: targetRef,
+            sourceBind: source, resultBind: bind, targetReference: targetRef, targetKind: recipients,
             replacementSuits: replacementSuits, minimumReplacementRank: minimumReplacementRank,
             maximumReplacementRank: maximumReplacementRank,
             awaitMovementTriggers: r.Has("awaitMovementTriggers") && r.RequiredBool("awaitMovementTriggers"))

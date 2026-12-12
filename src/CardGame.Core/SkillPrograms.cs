@@ -3611,7 +3611,7 @@ public sealed class SkillProgramCatalog
         if (!declaration.TryGetProperty("reuse", out var reuse)) return declaration;
         var reusePath = path + ".reuse";
         RequireObject(reuse, reusePath);
-        CheckProperties(reuse, reusePath, "from", "sections");
+        CheckProperties(reuse, reusePath, "from", "sections", "insertAfter");
         var from = Identifier(reuse, "from", reusePath);
         if (!earlier.TryGetValue(from, out var source) || source.TryGetProperty("reuse", out _))
             Fail(reusePath, "source must be an earlier, self-contained skill in the same bundle");
@@ -3629,7 +3629,40 @@ public sealed class SkillProgramCatalog
             if (values.GetArrayLength() == 0 || !merged.TryAdd(name, values))
                 Fail(reusePath, $"section '{name}' must be nonempty and declared exactly once");
         }
+        if (reuse.TryGetProperty("insertAfter", out var insertion))
+        {
+            if (!sections.EnumerateArray().Any(section => section.GetString() == "activations"))
+                Fail(reusePath + ".insertAfter", "an insertion requires imported activations");
+            merged["activations"] = InsertActivationEffects(merged["activations"], insertion, reusePath + ".insertAfter");
+        }
         return JsonSerializer.SerializeToElement(merged);
+    }
+
+    // Expand before parsing the receiver. A changed donor must never silently
+    // direct the inserted effects to a different occurrence of the same operation.
+    private static JsonElement InsertActivationEffects(JsonElement activations, JsonElement insertion, string path)
+    {
+        RequireObject(insertion, path);
+        CheckProperties(insertion, path, "activation", "op", "effects");
+        var id = Identifier(insertion, "activation", path);
+        var op = EnumValue<SkillProgramEffectOp>(insertion, "op", path);
+        var additions = Required(insertion, "effects", JsonValueKind.Array, path);
+        if (additions.GetArrayLength() == 0) Fail(path + ".effects", "expected at least one effect");
+
+        var items = activations.EnumerateArray().ToArray();
+        var index = Array.FindIndex(items, item => item.GetProperty("id").GetString() == id);
+        if (index < 0) Fail(path + ".activation", $"unknown imported activation '{id}'");
+        var effects = Required(items[index], "effects", JsonValueKind.Array, path).EnumerateArray().ToList();
+        bool Matches(JsonElement effect) => EnumValue<SkillProgramEffectOp>(effect, "op", path) == op;
+        var anchor = effects.FindIndex(Matches);
+        if (anchor < 0 || effects.FindLastIndex(Matches) != anchor)
+            Fail(path + ".op", "expected exactly one matching operation in the imported activation");
+        effects.InsertRange(anchor + 1, additions.EnumerateArray());
+
+        var activation = items[index].EnumerateObject().ToDictionary(property => property.Name, property => property.Value);
+        activation["effects"] = JsonSerializer.SerializeToElement(effects);
+        items[index] = JsonSerializer.SerializeToElement(activation);
+        return JsonSerializer.SerializeToElement(items);
     }
 
     private static Dictionary<string, SkillProgram> LoadPrograms(JsonElement root, bool requireVersion)

@@ -17,7 +17,7 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
             throw new InvalidOperationException("Current-turn hand exchange lost its exact TurnEnding parent, candidate, instruction or source.");
         var trigger = _coreProgramLifecycleOperations.GetProgramTrigger(frame);
         CurrentTurnHandExchangeContract.ValidateTrigger(frame.SkillId, trigger.Effects, trigger.Window, trigger.Subject, trigger.TurnOwnerScope, trigger.Optional, trigger.Condition);
-        if (trigger.Effects is not [{ Op: SkillProgramEffectOp.OfferCurrentTurnHandExchange }] || (trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.Own) != (parent.OwnerSeat == frame.OwnerSeat) || facts != (parent.Items[parent.ItemIndex].Facts ?? parent.Facts) || facts.EventTargetHandCount > 1 || !trigger.Condition.Evaluate(facts, frame.SkillId, frame.SkillInstanceId) || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ProgramBindingStartedEvent>().Count(fact => fact.FrameId == frame.Id && fact.SkillId == frame.SkillId && fact.BindingId == frame.TriggerId && fact.SkillInstanceId == frame.SkillInstanceId && fact.OwnerSeat == frame.OwnerSeat && fact.Window == context.Window) != 1)
+        if (trigger.Effects is not [{ Op: SkillProgramEffectOp.OfferCurrentTurnHandExchange }] || (trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.Own) != (parent.OwnerSeat == frame.OwnerSeat) || facts != (parent.Items[parent.ItemIndex].Facts ?? parent.Facts) || !trigger.Condition.Evaluate(facts, frame.SkillId, frame.SkillInstanceId) || _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<ProgramBindingStartedEvent>().Count(fact => fact.FrameId == frame.Id && fact.SkillId == frame.SkillId && fact.BindingId == frame.TriggerId && fact.SkillInstanceId == frame.SkillInstanceId && fact.OwnerSeat == frame.OwnerSeat && fact.Window == context.Window) != 1)
             throw new InvalidOperationException("Current-turn hand exchange lost its frozen low-hand eligibility or original binding.");
         return parent;
     }
@@ -36,6 +36,9 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
     }
 
     internal Card[] CurrentTurnHandExchangeReturnCards(ProgramSkillFrame frame) => _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment2(frame.OwnerSeat)).Where(card => !(card.IsGeneralWeapon && _cardZonesOperations._cardZones.GetLocation(card.Id).Zone == CardZoneKind.Equipment) && !_coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(frame.OwnerSeat, card, _cardZonesOperations._cardZones.GetLocation(card.Id), OwnedCardMoveIntent.Transfer)).OrderBy(card => card.Id).ToArray();
+    private bool MayDeclineHandReturn(ProgramSkillFrame frame) =>
+        _coreProgramLifecycleOperations.GetProgramTrigger(frame).Effects.Single().AllowDeclineBeforeFirst;
+
     internal IReadOnlyList<PromptChoice> CurrentTurnHandExchangeChoices(ProgramSkillFrame frame)
     {
         var receipt = frame.CurrentTurnHandExchange ?? throw new InvalidOperationException("The exchange choice lost its owning receipt.");
@@ -47,11 +50,15 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
 
         if (receipt.Stage == CurrentTurnHandExchangeStage.Offered)
         {
-            Add("accept", "摸一张牌，然后按原赠牌数量交换。", []);
+            Add("accept", receipt.ParticipantSeat == frame.OwnerSeat ? "摸一张牌。" :
+                MayDeclineHandReturn(frame) ? "摸一张牌并交出所有手牌，对方可选择是否返还等量的牌。" :
+                    "摸一张牌，然后按原赠牌数量交换。", []);
             Add("decline", "不发动。", []);
         }
         else if (receipt.Stage == CurrentTurnHandExchangeStage.SelectingReturn)
         {
+            if (receipt.SelectedCardIds.Count == 0 && MayDeclineHandReturn(frame))
+                Add("decline-return", "不交回牌。", []);
             foreach (var id in receipt.CandidateCardIds.Where(id => !receipt.SelectedCardIds.Contains(id)))
                 Add($"card:{(id)}", $"交回【{(_coreAdvancedLifecycleOperations.GetAdvancedCard(id).DisplayName)}】（{(receipt.SelectedCardIds.Count + 1)}/{(receipt.RequiredReturnCount)}）", [id]);
         }
@@ -68,13 +75,25 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
         if (choices.Count == 0)
             throw new InvalidOperationException("An unfinished exchange must publish a payable exact choice.");
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, receipt.Stage == CurrentTurnHandExchangeStage.Offered ? "是否摸一张牌并交换手牌？" : $"向原回合角色交回 {(receipt.RequiredReturnCount)} 张手牌或装备。", Array.AsReadOnly(choices.SelectMany(choice => choice.Cards).Distinct().ToArray()), Array.AsReadOnly(new[] { receipt.ParticipantSeat }), frame.OwnerSeat)
+        var remaining = receipt.RequiredReturnCount - receipt.SelectedCardIds.Count;
+        var prompt = receipt.Stage switch
+        {
+            CurrentTurnHandExchangeStage.Offered when receipt.ParticipantSeat == frame.OwnerSeat => "是否摸一张牌？",
+            CurrentTurnHandExchangeStage.Offered when MayDeclineHandReturn(frame) =>
+                "是否摸一张牌并交出所有手牌？对方可以不返还。",
+            CurrentTurnHandExchangeStage.Offered => "是否摸一张牌并交换手牌？",
+            _ when receipt.SelectedCardIds.Count == 0 && MayDeclineHandReturn(frame) =>
+                $"可交回{remaining}张手牌或装备牌，也可以不交回。选择第一张后须交足。",
+            _ => $"还需选择{remaining}张手牌或装备牌交回。"
+        };
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, prompt,
+            Array.AsReadOnly(choices.SelectMany(choice => choice.Cards).Distinct().ToArray()), [receipt.ParticipantSeat], frame.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
             TargetSeat = receipt.ParticipantSeat,
             Choices = choices,
-            RequiredCardCount = receipt.Stage == CurrentTurnHandExchangeStage.SelectingReturn ? receipt.RequiredReturnCount - receipt.SelectedCardIds.Count : 0,
+            RequiredCardCount = remaining,
             SkillPrompt = new(frame.SkillId, skill.Name, skill.Name, skill.Description)
         };
         _coreMatchOutcomeStatusWinnerAccess._status = _coreMatchParticipantsPlayersAccess._players[chooser].IsHuman ? EngineStatus.AwaitingHumanResponse : EngineStatus.Running;
@@ -109,6 +128,15 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
             _coreRuntimeOperations.ReplaceRuntimeTop(frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id)with { CurrentTurnHandExchange = receipt with { ActualDrawCount = drawn.Count, DrawAfter = after } });
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CurrentTurnHandExchangeDrawIssuedEvent(frame.Id, receipt.ParticipantSeat, drawn.Count, before, after));
             DrainCurrentTurnHandExchangeMovement(frame.Id);
+            return;
+        }
+
+        // The rebuilt choices only allow declining before the first selection.
+        // The original transfer has already finished and remains settled.
+        if (choice.Parameters["option"] == "decline-return")
+        {
+            _coreNativePromptBoundaryOperations.ClearPendingDecision();
+            CompleteCurrentTurnHandExchange(frame, "return-declined");
             return;
         }
 
@@ -222,6 +250,11 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
         }
 
         var candidates = CurrentTurnHandExchangeReturnCards(frame);
+        if (candidates.Length < receipt.FrozenGivenCount && MayDeclineHandReturn(frame))
+        {
+            CompleteCurrentTurnHandExchange(frame, "return-unavailable");
+            return true;
+        }
         var required = Math.Min(receipt.FrozenGivenCount, candidates.Length);
         receipt = receipt with
         {
@@ -287,10 +320,21 @@ internal sealed partial class CoreGameEngineCurrentTurnHandExchangeRuntime
     internal PromptChoice SelectAiCurrentTurnHandExchange(PendingDecision decision, ProgramSkillFrame frame)
     {
         var receipt = frame.CurrentTurnHandExchange!;
+        var actor = decision.PlayerSeat;
+        bool Favors(int other) => _brains._aiBrains[actor].ScoreProgramTarget(_views.Value.ProjectPlayerView(actor, false),
+            other, new(0, 0, 0, 1, 0, 0, true, false)) > 0;
         if (receipt.Stage == CurrentTurnHandExchangeStage.Offered)
-            return decision.Choices.Single(choice => choice.Parameters.GetValueOrDefault("option") == "accept");
+        {
+            var decline = actor != frame.OwnerSeat && MayDeclineHandReturn(frame) && !Favors(frame.OwnerSeat);
+            return decision.Choices.Single(choice => choice.Parameters.GetValueOrDefault("option") == (decline ? "decline" : "accept"));
+        }
+        if (decision.Choices.SingleOrDefault(choice => choice.Parameters.GetValueOrDefault("option") == "decline-return")
+                is { } skip && !Favors(receipt.ParticipantSeat))
+            return skip;
         // These are the chooser's own published entities; no foreign hidden hand is used for scoring.
-        return decision.Choices.OrderBy(choice => _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards.Single()).Kind == CardKind.Peach ? 1 : 0).ThenBy(choice => choice.Cards.Single()).First();
+        return decision.Choices.Where(choice => choice.Cards.Count == 1)
+            .OrderBy(choice => _coreAdvancedLifecycleOperations.GetAdvancedCard(choice.Cards[0]).Kind == CardKind.Peach ? 1 : 0)
+            .ThenBy(choice => choice.Cards[0]).First();
     }
 
     internal bool IsCurrentTurnHandExchangeMovement(ProgramSkillFrame frame, SkillProgramEffect? effect, ProgramMovementContinuation pending) => effect?.Op == SkillProgramEffectOp.OfferCurrentTurnHandExchange && frame.CurrentTurnHandExchange?.Stage is CurrentTurnHandExchangeStage.DrawChildren or CurrentTurnHandExchangeStage.GiftChildren or CurrentTurnHandExchangeStage.ReturnChildren && pending.SubjectSeat == frame.OwnerSeat && pending.BeforeCount == 0 && pending.CoverageResultBind is null && ValidCurrentTurnHandExchangeReceipt(frame);

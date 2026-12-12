@@ -83,6 +83,68 @@ internal static class SkillProgramReuseChecks
             Donor(), Receive(FromSource("activations")));
     }
 
+    internal static void ReusesAnActivationWithOneInsertion()
+    {
+        var recover = new { op = "recover", target = "selectedTargets", amount = 1 };
+        var end = new { op = "loseHp", target = "owner", amount = 1 };
+        static object Activation(string id, params object[] effects) => new
+        {
+            id, minCards = 0, maxCards = 0, minTargets = 1, maxTargets = 2,
+            targetKind = "anyLiving", usesPerTurn = 1, effects
+        };
+        object[] Activations(params object[] added) =>
+            [Activation("prepare", [recover, .. added, end]), Activation("other", recover)];
+        object Donor(params object[] added) => new { id = Source, revision = 1, activations = Activations(added),
+            triggers = new[] { new { id = "reward", window = "playEnding", subject = "owner", optional = true,
+                effects = new[] { new { op = "draw", target = "owner", amount = 1 } } } } };
+        static object Receive(object insertAfter, string section = "activations") => new { id = Receiver, revision = 2,
+            reuse = new { @from = Source, sections = new[] { section }, insertAfter } };
+        static object Insert(params object[] effects) => new { activation = "prepare", op = "recover", effects };
+        static object Draw(string target = "selectedTargets", string targetKind = "anyWounded",
+            int amount = 1, bool awaitMovementTriggers = true) => new { op = "draw", target, targetKind, amount, awaitMovementTriggers };
+
+        var donor = Donor();
+        var draw = Draw();
+        var receiver = Receive(Insert(draw));
+        var sibling = new { id = Partial, revision = 1, reuse = new { @from = Source, sections = new[] { "activations" } } };
+        var bundle = Load(donor, receiver, sibling);
+        var inline = Load(donor, new { id = Receiver, revision = 2, activations = Activations(draw) }, sibling);
+        var received = bundle.Programs[Receiver];
+        Require(received.GameplayHash == inline.Programs[Receiver].GameplayHash &&
+            received.Activations.Single(a => a.Id == "prepare").Effects is [
+                { Op: SkillProgramEffectOp.Recover },
+                { Op: SkillProgramEffectOp.Draw, Target: SkillProgramEffectTarget.SelectedTargets,
+                    TargetKind: SkillProgramTargetKind.AnyWounded, Amount: 1, AwaitMovementTriggers: true },
+                { Op: SkillProgramEffectOp.LoseHp }] &&
+            received.Activations.Single(a => a.Id == "other").Effects is [{ Op: SkillProgramEffectOp.Recover }],
+            "Only the named activation gains the filtered draw, in the same position and hash as the inline version.");
+        Require(bundle.Programs[Source].GameplayHash == inline.Programs[Source].GameplayHash &&
+            bundle.Programs[Partial].GameplayHash == inline.Programs[Partial].GameplayHash &&
+            bundle.Programs[Partial].Activations.Single(a => a.Id == "prepare").Effects.Count == 2,
+            "An insertion leaves the donor and later imports unchanged.");
+        var unfiltered = new { op = "draw", target = "selectedTargets", amount = 1, awaitMovementTriggers = true };
+        Require(Load(donor, Receive(Insert(unfiltered))).Programs[Receiver].GameplayHash != received.GameplayHash,
+            "The post-recovery recipient filter affects the receiver's gameplay hash.");
+
+        const string path = "rules.skills[1].reuse.insertAfter";
+        var effects = new[] { draw };
+        Reject(path, donor, Receive(Insert(draw), "triggers"));
+        Reject(path + ".op", Donor(recover), receiver);
+        Reject(path + ".op", donor, Receive(new { activation = "prepare", op = "draw", effects }));
+        Reject(path + ".activation", donor, Receive(new { activation = "missing", op = "recover", effects }));
+        Reject(path + ".effects", donor, Receive(Insert()));
+        Reject(path, donor, Receive(new { activation = "prepare", op = "recover", effects, extra = true }));
+        Reject(path, donor, Receive(new { op = "recover", effects }));
+        Reject(path, donor, Receive(new { activation = "prepare", effects }));
+
+        const string effectPath = $"skill '{Receiver}' (rules.skills[1]).activations[0].effects[1]";
+        foreach (var invalid in new[] { Draw(target: "owner"), Draw(targetKind: "anyLiving"), Draw(awaitMovementTriggers: false),
+            new { op = "draw", target = "selectedTargets", targetKind = "anyWounded", amountExpr = new[] { "handCount", "owner" },
+                awaitMovementTriggers = true } })
+            Reject(effectPath + ".targetKind", donor, Receive(Insert(invalid)));
+        Reject(effectPath, donor, Receive(Insert(Draw(amount: 0))));
+    }
+
     private static SkillProgramCatalog Load(params object[] skills)
     {
         var entries = JsonSerializer.SerializeToElement(skills);

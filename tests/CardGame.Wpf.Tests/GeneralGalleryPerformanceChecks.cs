@@ -573,6 +573,11 @@ internal static class GeneralGalleryPerformanceChecks
             CheckEdition("card:anniversary-jie-liu-feng", "界刘封·一将成名", "boundary-fame", "shu", 4,
                 "boundary-liu-feng", "card:anniversary-jie-xiansi");
 
+            model.SelectGeneralGallerySeriesCommand.Execute("boundary");
+            model.GeneralGallerySearchText = "界司马朗";
+            CheckEdition("card:anniversary-jie-sima-lang", "界司马朗", "boundary", "wei", 3, "ol-sima-lang",
+                "card:anniversary-jie-junbing", "card:anniversary-jie-quji");
+
             GeneralGalleryEntryViewModel CheckEdition(string id, string name, string series, string faction, int hp,
                 string portraitKey, params string[] skillIds)
             {
@@ -607,6 +612,9 @@ internal static class GeneralGalleryPerformanceChecks
             }
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
+            model.GeneralGallerySearchText = "司马朗";
+            CheckEdition("ol:sima-lang", "司马朗", "other", "wei", 3, "ol-sima-lang", "ol:junbing", "ol:quji");
+
             model.GeneralGallerySearchText = "司马孚";
             var simaFu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:sima-fu");
             Program.Assert(simaFu.IsPlayable && simaFu.HealthImages.Count == 3 &&

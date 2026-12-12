@@ -77,6 +77,10 @@
 
 `afterDamageApplied` 的 `ownerEventTargetDistance` 按本技能拥有者至仍存活受伤者的方向计算，自己到自己的距离为 0。可用 `chooserRef: { "kind": "eventTarget" }` 令原受伤者选择效果。`setFaceState` 和 `setChainedState` 可用 `target: "owner"` 搭配 `targetRef: { "kind": "eventTarget" }` 结算在原事件目标上。[协守配置](../../../src/Characters/chen-jiao/anniversary/Skills/card-chen-jiao-xieshou.rules.json)
 
+结束阶段的 `offerCurrentTurnHandExchange` 接受 `eventTargetHandCount <= 1` 或 `eventTargetHandCount < turnOwnerHp` 条件，均使用这一结束阶段开始时记录的数值。默认按实际收到的张数返牌。设置 `allowDeclineBeforeFirst:true` 后，收牌方在选第一张返牌前可以放弃返还。可用牌不足以等量返还时跳过这次可选返还。
+
+`draw` 同时指定 `target:"selectedTargets"`、`targetKind:"anyWounded"` 和 `awaitMovementTriggers:true` 时，只给该步骤开始时仍受伤的存活目标摸牌。数量须为固定正整数。先选择零至多名角色、再依次执行 `recover` 和这种 `draw` 时，已确认的空集会跳过摸牌并继续后续步骤。详见[摸牌流程](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
+
 具名 `boundCardCount` 选人可将 `anyLiving` 的最少目标设为 0，并使用 `stable` 顺序。紧接的 `draw` 选择 `selectedTargets` 时，可接受已经确认的空集合并继续结算。加载器要求前置选择无条件，或与摸牌使用相同的绑定同色条件或布尔表达式。
 
 `optional` 决定触发询问能否跳过，`condition` 决定资格。已签发调用的时点与续接权限见[调用与续接](#调用与续接)。

@@ -93,6 +93,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "card:anniversary-jie-junbing",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "ending-self-hand-exchange",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "own",
+          "optional": false,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "eventTargetHandCount" },
+            "operator": "lessThan",
+            "right": { "kind": "turnOwnerHp" }
+          },
+          "effects": [{ "op": "offerCurrentTurnHandExchange", "target": "owner", "allowDeclineBeforeFirst": true }]
+        },
+        {
+          "id": "ending-foreign-hand-exchange",
+          "window": "turnEnding",
+          "subject": "owner",
+          "turnOwnerScope": "otherLiving",
+          "optional": false,
+          "condition": {
+            "kind": "compare",
+            "left": { "kind": "eventTargetHandCount" },
+            "operator": "lessThan",
+            "right": { "kind": "turnOwnerHp" }
+          },
+          "effects": [{ "op": "offerCurrentTurnHandExchange", "target": "owner", "allowDeclineBeforeFirst": true }]
+        }
+      ]
+    },
+    {
+      "id": "card:anniversary-jie-quji",
+      "revision": 1,
+      "reuse": {
+        "from": "ol:quji",
+        "sections": ["activations"],
+        "insertAfter": {
+          "activation": "discard-lost-hp-and-recover",
+          "op": "recover",
+          "effects": [{
+            "op": "draw", "target": "selectedTargets", "targetKind": "anyWounded",
+            "amount": 1, "awaitMovementTriggers": true
+          }]
+        }
+      }
     }
   ]
 }

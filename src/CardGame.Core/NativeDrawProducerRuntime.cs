@@ -6,7 +6,7 @@ namespace CardGame.Core;
 internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
     INativeDrawProducerQueries queries, INativeDrawProducerOperations operations,
     INativeDrawAttemptRuntime attempts, IGameStartingDrawOriginQueries starting,
-    IPhysicalCardDrawOperations physicalDraws, IMatchParticipantStateAccess participants) : IProgramOperationDraws
+    IPhysicalCardDrawOperations physicalDraws, IMatchParticipantStateAccess participants, ISelectionWoundedQueries wounded) : IProgramOperationDraws
 {
     internal SkillProgramStepOutcome ExecuteProgramDrawInstruction(ProgramSkillFrame frame,
         DrawProgramInstruction instruction, int targetSeat, CardMoveReason reason)
@@ -23,6 +23,16 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
                     ((FixedProgramAmount)instruction.Amount).Value))
                 throw new InvalidOperationException("An empty draw requires its committed optional target selection.");
             return SkillProgramStepOutcome.Continue;
+        }
+        if (instruction.RecipientKind is { } filter)
+        {
+            if (!selected || filter != SkillProgramTargetKind.AnyWounded || !instruction.AwaitMovementTriggers)
+                throw new InvalidOperationException("A draw recipient filter requires an awaited selected-target instruction.");
+            // Sample the whole set after the preceding instruction and its children.
+            // The native draw cursor retains this order even if an earlier recipient's
+            // movement changes a later recipient's HP.
+            recipients = recipients.Where(seat => queries.IsAlive(seat) && wounded.IsRuleWounded(seat)).ToArray();
+            if (recipients.Count == 0) return SkillProgramStepOutcome.Continue;
         }
         var requested = instruction.Amount switch
         {
@@ -67,6 +77,18 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
           effect.Condition.Kind == SkillProgramConditionKind.Expression && effect.Condition.Expression is { } expression &&
             drawCondition.Expression is { } paired && expression.StructurallyEquals(paired)));
 
+    internal static bool AllowsOptionalRecoveryDraw(IReadOnlyList<SkillProgramEffect> effects, int index) =>
+        index >= 2 && effects[index] is
+            { Op: SkillProgramEffectOp.Draw, Target: SkillProgramEffectTarget.SelectedTargets,
+              TargetKind: SkillProgramTargetKind.AnyWounded, Condition.Kind: SkillProgramConditionKind.Always } &&
+        effects[index - 1] is
+            { Op: SkillProgramEffectOp.Recover, Target: SkillProgramEffectTarget.SelectedTargets,
+              Condition.Kind: SkillProgramConditionKind.Always, TargetReference: null } &&
+        effects[index - 2] is
+            { Op: SkillProgramEffectOp.SelectTargets, Target: SkillProgramEffectTarget.Owner,
+              MinimumTargets: 0, MaximumTargets: > 0, Condition.Kind: SkillProgramConditionKind.Always,
+              ReplaceSelection: null, TargetSetExpression: null };
+
     internal static bool IsCommittedEmptyTargetDraw(ProgramSkillFrame frame, ProgramExecutionPlan plan, int amount) =>
         BoundaryGuYongComposition.IsCommittedEmptyRecipientDraw(frame, plan, amount) ||
         MobileZhugeJinComposition.IsCommittedEmptyHongyuanDraw(frame, plan, amount) ||
@@ -80,7 +102,8 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
         // The preceding selection was validated and committed by the ordinary
         // answer path on this same cursor. An unselected/default empty list is
         // not sufficient to turn an arbitrary multi-recipient draw into a no-op.
-        IsOptionalRecipientSelection(plan.Instructions[frame.InstructionIndex - 2], draw.Condition);
+        (IsOptionalRecipientSelection(plan.Instructions[frame.InstructionIndex - 2], draw.Condition) ||
+         AllowsOptionalRecoveryDraw(plan.Instructions, frame.InstructionIndex - 1));
 
     public SkillProgramStepOutcome BeginOperationProgramDraw(ProgramSkillFrame frame,
         int recipientSeat, int requestedCount, CardMoveReason reason)

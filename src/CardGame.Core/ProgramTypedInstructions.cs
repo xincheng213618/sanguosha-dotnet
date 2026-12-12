@@ -18,7 +18,8 @@ internal sealed record DrawProgramInstruction(
     ProgramAmount Amount,
     string? ResultBind,
     SkillProgramCardSetVisibility Visibility,
-    ProgramParticipantReference? TargetReference, bool AwaitMovementTriggers = false) : ProgramSkillInstruction;
+    ProgramParticipantReference? TargetReference, bool AwaitMovementTriggers = false,
+    SkillProgramTargetKind? RecipientKind = null) : ProgramSkillInstruction;
 
 internal sealed record RecoverProgramInstruction(
     SkillProgramEffectTarget Target,

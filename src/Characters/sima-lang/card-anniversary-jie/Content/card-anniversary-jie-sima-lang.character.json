@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sima-lang",
+  "skills": [
+    {
+      "registrationOrder": 924237,
+      "programBundle": "ordinary-sima-lang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-junbing",
+        "name": "郡兵",
+        "description": "每名角色的结束阶段，若其手牌数小于其体力值，其可以摸一张牌并将所有手牌交给你。然后你可以交给其等量的牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924238,
+      "programBundle": "ordinary-sima-lang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anniversary-jie-quji",
+        "name": "去疾",
+        "description": "出牌阶段限一次，你可以弃置X张牌（X为你已损失的体力值），令至多X名角色各回复1点体力，然后其中仍受伤的角色各摸一张牌。若你弃置的牌中有黑色牌，你失去1点体力。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924239,
+      "pools": { "current": 924239 },
+      "definition": {
+        "id": "card:anniversary-jie-sima-lang",
+        "name": "界司马朗",
+        "portraitKey": "ol-sima-lang",
+        "skillId": "card:anniversary-jie-junbing",
+        "additionalSkillIds": ["card:anniversary-jie-quji"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:sima-lang",
+        "variantId": "card-anniversary-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

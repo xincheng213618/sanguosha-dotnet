@@ -55,8 +55,12 @@ internal static class CurrentTurnHandExchangeContract
             condition is not { Kind: SkillProgramTriggerConditionKind.Compare,
                 Left.Kind: SkillProgramTriggerValueKind.EventTargetHandCount,
                 Comparison: SkillProgramComparisonOperator.LessThanOrEqual,
-                Right: { Kind: SkillProgramTriggerValueKind.IntegerConstant, Value: 1 } })
-            throw new InvalidOperationException($"Invalid skill program at {path}: current-turn hand exchange requires one unconditional owner instruction in mandatory owner TurnEnding, own or otherLiving scope, and frozen eventTargetHandCount <= 1.");
+                Right: { Kind: SkillProgramTriggerValueKind.IntegerConstant, Value: 1 } } and not
+            { Kind: SkillProgramTriggerConditionKind.Compare,
+                Left.Kind: SkillProgramTriggerValueKind.EventTargetHandCount,
+                Comparison: SkillProgramComparisonOperator.LessThan,
+                Right.Kind: SkillProgramTriggerValueKind.TurnOwnerHp })
+            throw new InvalidOperationException($"Invalid skill program at {path}: current-turn hand exchange requires one unconditional owner instruction in mandatory owner TurnEnding, own or otherLiving scope, and frozen eventTargetHandCount <= 1 or eventTargetHandCount < turnOwnerHp.");
     }
 }
 
@@ -67,7 +71,14 @@ internal sealed class OfferCurrentTurnHandExchangeProgramOperationDescriptor : P
     public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(
         ProgramOperationAiSemantic.GainCards, static (_, _) => { });
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader) => ParseOwnerAlways(reader);
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "condition", "allowDeclineBeforeFirst");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0,
+            reader.Condition(), allowDeclineBeforeFirst: reader.Has("allowDeclineBeforeFirst") && reader.RequiredBool("allowDeclineBeforeFirst"));
+        RequireAlways(effect, reader.Path);
+        return effect;
+    }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireTriggerWindow(SkillProgramTriggerWindow.TurnEnding)];
 }

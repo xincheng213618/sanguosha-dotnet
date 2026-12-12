@@ -11,7 +11,7 @@ public static class GeneralGalleryCatalog
         new("standard", "标准", "标准版武将"),
         new("myth", "神话再临", "风 · 火 · 林 · 山 · 阴 · 雷"),
         new("fame", "一将成名", "一将成名 · 一至七"),
-        new("boundary", "界限突破", "标准与神话再临的界限突破武将"),
+        new("boundary", "界限突破", "标准、神话再临与星火燎原的界限突破武将"),
         new("boundary-fame", "界一将", "一将成名的界限突破武将"),
         new("god", "神武将", "神将专属图鉴"),
         new("sp", "SP", "SP 武将"),
@@ -230,6 +230,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:anniversary-jie-cao-rui", "boundary-fame");
         groups.Add("card:anniversary-jie-zhang-chun-hua", "boundary-fame");
         groups.Add("card:anniversary-jie-liu-feng", "boundary-fame");
+        groups.Add("card:anniversary-jie-sima-lang", "boundary");
         groups.Add("boundary:ling-tong-mobile", "boundary-fame");
         groups.Add("boundary:han-dang-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-han-dang", "boundary-fame");
