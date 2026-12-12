@@ -32,7 +32,7 @@ internal sealed partial class CoreGameEngineRuleQueriesRuntime
         if (_coreCurrentTurnStatisticsSlashCountThisTurnAccess._slashCountThisTurn < GetSlashUseLimit(player, excludedEquipmentId, excludedEquipmentSlot))
             return true;
         var query = new ProgramSlashQuotaQuery(player, target, effectiveKind, physicalCard, effectiveRank,
-            excludedEquipmentId, physicalCardIds, excludedEquipmentSlot, ignoreMoQuanyu, effectiveSuit);
+            excludedEquipmentId, physicalCardIds, excludedEquipmentSlot, ignoreMoQuanyu, effectiveSuit, conversionSource);
         return _coreProgramTargetRulesOperations.TargetRules.HasSlashQuotaBeforeLimit(query) ||
             _coreProgramTargetRulesOperations.TargetRules.HasSlashQuotaAfterLimit(query);
     }

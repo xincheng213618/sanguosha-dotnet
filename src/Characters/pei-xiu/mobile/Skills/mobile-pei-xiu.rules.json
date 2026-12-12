@@ -1,0 +1,24 @@
+{
+  "skills": [
+    {
+      "id": "mobile:xingtu", "revision": 1,
+      "triggers": [{
+        "id": "draw-on-divisor", "window": "cardUseCommitted", "ownerRelation": "actor",
+        "includeResponseUses": true, "optional": false,
+        "condition": { "kind": "cardActionRankDividesPreviousActualUse" },
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "mobile:juezhi", "revision": 1,
+      "activations": [{
+        "id": "exchange", "minCards": 2, "maxCards": null, "sourceZones": ["hand", "equipment"],
+        "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving", "usesPerTurn": null,
+        "effects": [
+          { "op": "discardSelected", "target": "owner" },
+          { "op": "resolveJuezhi", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

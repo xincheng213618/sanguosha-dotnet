@@ -714,6 +714,13 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(wangAi.GeneralId),
                 "OL Wang Ai is playable with Qinli in classic identity.");
 
+            model.GeneralGallerySearchText = "裴秀";
+            var peiXiu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:pei-xiu");
+            Program.Assert(peiXiu.IsPlayable && peiXiu.SeriesId == "other" && peiXiu.HealthImages.Count == 3 &&
+                peiXiu.Skills.Select(skill => skill.Name).SequenceEqual(["行图", "爵制"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(peiXiu.GeneralId),
+                "Mobile Pei Xiu has Xingtu and Juezhi in the classic identity pool.");
+
             model.GeneralGallerySearchText = "崔琰毛玠";
             var cuiMao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:cui-yan-mao-jie");
             Program.Assert(cuiMao.IsPlayable && cuiMao.SeriesId == "other" && cuiMao.HealthImages.Count == 3 &&

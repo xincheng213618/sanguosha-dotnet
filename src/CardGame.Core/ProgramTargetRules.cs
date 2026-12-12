@@ -19,7 +19,8 @@ internal enum ProgramTargetRulePoint
     SlashQuotaBeforeLimit,
     SlashQuotaAfterLimit,
     ConvertedTargetProhibition,
-    ProvidedSlashProhibition
+    ProvidedSlashProhibition,
+    PotentialSlashQuota
 }
 
 internal readonly record struct ProgramDirectedTargetQuery(
@@ -47,7 +48,8 @@ public sealed record ProgramSlashTargetExpansion(CardUseEffectSource Source, str
 internal readonly record struct ProgramSlashQuotaQuery(
     CharacterState Actor, CharacterState Target, CardKind Kind, Card? PhysicalCard,
     int? EffectiveRank, int? ExcludedEquipmentId, IReadOnlyList<int>? PhysicalCardIds,
-    EquipmentSlot? ExcludedEquipmentSlot, bool IgnoreMoQuanyu, Suit? EffectiveSuit = null);
+    EquipmentSlot? ExcludedEquipmentSlot, bool IgnoreMoQuanyu, Suit? EffectiveSuit = null,
+    CardConversionSource? Source = null);
 
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
 internal sealed class ProgramTargetRuleAttribute(ProgramTargetRulePoint point, int order) : Attribute
@@ -103,6 +105,7 @@ internal sealed class ProgramTargetRuleCatalog
         ProgramTargetRulePoint.TargetCountContributions => typeof(Func<ProgramTargetCountQuery, RuleQueryContribution?>),
         ProgramTargetRulePoint.ExtraSlashTargets => typeof(Func<ProgramSlashTargetExpansionQuery, ProgramSlashTargetExpansion>),
         ProgramTargetRulePoint.ExtraSlashTargetSource => typeof(Func<ProgramSlashTargetSourceQuery, bool>),
+        ProgramTargetRulePoint.PotentialSlashQuota => typeof(Func<int, bool>),
         ProgramTargetRulePoint.QuotaAllowance => typeof(Func<ProgramTargetQuotaQuery, bool>),
         ProgramTargetRulePoint.SlashQuotaBeforeLimit or ProgramTargetRulePoint.SlashQuotaAfterLimit =>
             typeof(Func<ProgramSlashQuotaQuery, bool>),
@@ -113,6 +116,8 @@ internal sealed class ProgramTargetRuleCatalog
 internal interface IProgramTargetQuotaQueries : IProgramSelectionQuery
 {
     bool HasTargetCardQuotaAllowance(int actorSeat, int targetSeat);
+    // Only expands candidate discovery. An actual payment still needs its own quota check.
+    bool HasPotentialSlashQuota(int actorSeat);
 }
 
 internal sealed class ProgramTargetRules
@@ -128,6 +133,7 @@ internal sealed class ProgramTargetRules
     private readonly Func<ProgramSlashTargetExpansionQuery, ProgramSlashTargetExpansion?>[] _extraSlashTargets;
     private readonly Func<ProgramSlashTargetSourceQuery, bool>[] _extraSlashTargetSources;
     private readonly Func<ProgramTargetQuotaQuery, bool>[] _quotaAllowances;
+    private readonly Func<int, bool>[] _potentialSlashQuota;
     private readonly Func<ProgramSlashQuotaQuery, bool>[] _slashQuotaBeforeLimit;
     private readonly Func<ProgramSlashQuotaQuery, bool>[] _slashQuotaAfterLimit;
 
@@ -150,6 +156,7 @@ internal sealed class ProgramTargetRules
         _targetCountContributions = Bind<Func<ProgramTargetCountQuery, RuleQueryContribution?>>(ProgramTargetRulePoint.TargetCountContributions);
         _extraSlashTargets = Bind<Func<ProgramSlashTargetExpansionQuery, ProgramSlashTargetExpansion?>>(ProgramTargetRulePoint.ExtraSlashTargets);
         _extraSlashTargetSources = Bind<Func<ProgramSlashTargetSourceQuery, bool>>(ProgramTargetRulePoint.ExtraSlashTargetSource);
+        _potentialSlashQuota = Bind<Func<int, bool>>(ProgramTargetRulePoint.PotentialSlashQuota);
         _quotaAllowances = Bind<Func<ProgramTargetQuotaQuery, bool>>(ProgramTargetRulePoint.QuotaAllowance);
         _slashQuotaBeforeLimit = Bind<Func<ProgramSlashQuotaQuery, bool>>(ProgramTargetRulePoint.SlashQuotaBeforeLimit);
         _slashQuotaAfterLimit = Bind<Func<ProgramSlashQuotaQuery, bool>>(ProgramTargetRulePoint.SlashQuotaAfterLimit);
@@ -161,6 +168,7 @@ internal sealed class ProgramTargetRules
     internal bool IsDeclaredGlobalProhibited(ProgramDirectedTargetQuery query) => Any(_declaredGlobalProhibitions, query);
     internal bool IsConvertedTargetProhibited(int actor, int target, CardKind kind, CardConversionSource? source) =>
         source is not null && Any(_convertedTargetProhibitions, new(actor, target, kind, source));
+    internal bool HasPotentialSlashQuota(int actorSeat) => Any(_potentialSlashQuota, actorSeat);
     internal bool HasQuotaAllowance(ProgramTargetQuotaQuery query) => Any(_quotaAllowances, query);
     internal bool HasSlashQuotaBeforeLimit(ProgramSlashQuotaQuery query) => Any(_slashQuotaBeforeLimit, query);
     internal bool HasSlashQuotaAfterLimit(ProgramSlashQuotaQuery query) => Any(_slashQuotaAfterLimit, query);

@@ -109,22 +109,46 @@ internal sealed partial class ProgramEventHistoryIndex
 
     public bool MatchesPreviousActualUse(long actionId, int declarerSeat)
     {
+        if (ActualDeclaration(actionId, declarerSeat) is not { } current) return false;
+        var previous = FindPreviousActualUse(current.DeclarationCursor, declarerSeat);
+        return previous is not null &&
+            (current.DeclaredSuit is { } suit && suit != Suit.None && previous.DeclaredSuit == suit ||
+             current.DeclaredRank is > 0 and var rank && previous.DeclaredRank == rank);
+    }
+
+    public int? FindPreviousActualUseRank(int declarerSeat, long? beforeActionId = null)
+    {
+        // A prospective material has no action yet. Once declared, exclude this
+        // action and every later one, including a nested use by the same actor.
+        long cutoff;
+        if (beforeActionId is { } id)
+        {
+            if (ActualDeclaration(id, declarerSeat) is not { } current) return null;
+            cutoff = current.DeclarationCursor;
+        }
+        else
+        {
+            SynchronizeNativeHistory();
+            cutoff = Cursor + 1;
+        }
+        // A rankless use occupies the immediately preceding slot.
+        return FindPreviousActualUse(cutoff, declarerSeat)?.DeclaredRank;
+    }
+
+    private CardUseHistoryFact? ActualDeclaration(long actionId, int declarerSeat)
+    {
         SynchronizeNativeHistory();
         if (!_factActions.TryGetValue(actionId, out var stream) ||
             !_factActualUses.TryGetValue((stream.Turn, stream.Owner), out var uses))
-            return false;
+            return null;
         var nativeId = stream.Versions[^1].Fact.NativeUseId;
         var declaration = uses.Find(item => item.Fact.ActionId == actionId ||
             nativeId is not null && item.Fact.NativeUseId == nativeId);
         if (declaration.Fact?.DeclarerSeat != declarerSeat ||
             declaration.Cursor <= _actualTurnStartCursors.GetValueOrDefault((stream.Turn, stream.Owner)))
-            return false;
+            return null;
 
-        // A use with no suit or rank still occupies its place in declaration order.
-        var previous = FindPreviousActualUse(declaration.Cursor, declarerSeat);
-        return previous is not null &&
-            (declaration.Fact.DeclaredSuit is { } suit && suit != Suit.None && previous.DeclaredSuit == suit ||
-             declaration.Fact.DeclaredRank is > 0 and var rank && previous.DeclaredRank == rank);
+        return declaration.Fact;
     }
 
     private CardUseHistoryFact? FindPreviousActualUse(long declarationCursor, int declarerSeat)

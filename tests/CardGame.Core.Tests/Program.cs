@@ -211,6 +211,13 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Pei Xiu: loader guards locked rank comparison and exchange", MobilePeiXiuChecks.Loader),
+    ("Mobile Pei Xiu: Xingtu compares consecutive ranks and exempts exact Slash uses", MobilePeiXiuChecks.Xingtu),
+    ("Mobile Pei Xiu: Xingtu checks the exact combined rank of a spear pair", MobilePeiXiuChecks.CombinedRank),
+    ("Mobile Pei Xiu: Xingtu crosses turns and separates response uses from plays", MobilePeiXiuChecks.Responses),
+    ("Mobile Pei Xiu: Xingtu Wine quota and non-matching materials", MobilePeiXiuChecks.Wine),
+    ("Mobile Pei Xiu: Juezhi mixed payment and rank remainder", MobilePeiXiuChecks.Juezhi),
+    ("Mobile Pei Xiu AI: Juezhi, complete game and replay", MobilePeiXiuChecks.Ai),
     ("Mobile Cui Yan Mao Jie: loader validates preparation and limited activation", MobileCuiYanMaoJieChecks.Loader),
     ("Mobile Cui Yan Mao Jie: Zhengbi exchange, three zones and permanent growth", MobileCuiYanMaoJieChecks.Zhengbi),
     ("Mobile Cui Yan Mao Jie: Fengying directed Draw Two and extra turn", MobileCuiYanMaoJieChecks.Fengying),

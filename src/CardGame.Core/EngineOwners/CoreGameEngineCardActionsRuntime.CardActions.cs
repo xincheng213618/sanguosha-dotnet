@@ -120,7 +120,30 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
         var usedSuit = _characterWuJingOlOperations.WuJingLiubingUsedSuit(actorSeat, card, effectiveKind, physicalIds, conversionChain, trackAppearance ? _corePlayCardHistoryOperations.CaptureUsedCardSuit(actorSeat, physicalIds, card) : null);
         if (_appliedCardActionRestrictions.IsMaterialUseForbidden(actorSeat, physicalIds, usedSuit))
             throw new InvalidOperationException("The native use violates its issued next-use suit restriction.");
-        var captured = _characterHuangfuSongWumiaoOperations.CaptureWuHfUseAction(_characterZhangFeiWumiaoOperations.CaptureWuZhangFeiUseRankAction(_coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actorSeat, provider, provider == actorSeat ? null : actorSeat, null, null, effectiveKind, targets, costs, conversionChain, (designatedTargetSeats ?? targets), effectiveSuit: usedSuit, effectiveRank: _characterLuKangWumiaoOperations.CaptureWuLuKangDixianDeclarationRank(provider, physicalIds) ?? _characterGuanYuWumiaoOperations.CaptureJuewuActionRank(provider, physicalIds) ?? _coreAlcoholIdentityPoliciesOperations.CaptureAlcoholActionRank(provider, effectiveKind, physicalIds) ?? (_characterZhouQunOlOperations.Value.HasZhouQunCapability && CoreNativeCardClassificationsRuntime.IsSlashCard(effectiveKind) && physicalIds.Count == 1 ? card.Rank : (int? )null) ?? (_coreFinalTargetSlashOperations.HasRankSlashRange(_coreMatchParticipantsPlayersAccess._players[actorSeat], effectiveKind) || _characterHuangfuSongWumiaoOperations.HasWuHuangFuSongCapability ? physicalIds.Count == 1 && card.Rank > 0 ? card.Rank : isTrueZhangbaSlash && physicalIds.Count == 2 && conversionChain.Count == 0 ? _coreFinalTargetSlashOperations.ZhangbaSpecificSlashRank(_coreMatchParticipantsPlayersAccess._players[actorSeat], physicalIds.Select(id => _coreCardAttackStateOperations.GetAttackCard(id)).ToArray(), _coreMatchParticipantsPlayersAccess._players[provider]) : null : trackAppearance && physicalIds.Count == 1 && card.Rank > 0 ? card.Rank : null), effectiveIsRed: _coreActionDiscardColorsOperations.CaptureActionColor(costs, usedSuit)))));
+        var effectiveRank = _characterLuKangWumiaoOperations.CaptureWuLuKangDixianDeclarationRank(provider, physicalIds)
+            ?? _characterGuanYuWumiaoOperations.CaptureJuewuActionRank(provider, physicalIds)
+            ?? _coreAlcoholIdentityPoliciesOperations.CaptureAlcoholActionRank(provider, effectiveKind, physicalIds);
+        if (effectiveRank is null)
+        {
+            var actor = _coreMatchParticipantsPlayersAccess._players[actorSeat];
+            var rankPolicy = _coreFinalTargetSlashOperations.HasRankSlashRange(actor, effectiveKind) ||
+                _characterHuangfuSongWumiaoOperations.HasWuHuangFuSongCapability;
+            if (physicalIds.Count == 1)
+            {
+                if (_characterZhouQunOlOperations.Value.HasZhouQunCapability && CoreNativeCardClassificationsRuntime.IsSlashCard(effectiveKind) ||
+                    (rankPolicy || trackAppearance) && card.Rank > 0)
+                    effectiveRank = card.Rank;
+            }
+            else if (isTrueZhangbaSlash && physicalIds.Count == 2 && conversionChain.Count == 0 &&
+                (rankPolicy || _contentRegistryOperations._contentRegistry.ProgramDependencies.RequiresFact(ProgramTrackedFact.ActualCardUseRank)))
+            {
+                effectiveRank = _coreFinalTargetSlashOperations.ZhangbaSpecificSlashRank(actor,
+                    physicalIds.Select(id => _coreCardAttackStateOperations.GetAttackCard(id)).ToArray(),
+                    _coreMatchParticipantsPlayersAccess._players[provider]);
+            }
+        }
+
+        var captured = _characterHuangfuSongWumiaoOperations.CaptureWuHfUseAction(_characterZhangFeiWumiaoOperations.CaptureWuZhangFeiUseRankAction(_coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actorSeat, provider, provider == actorSeat ? null : actorSeat, null, null, effectiveKind, targets, costs, conversionChain, (designatedTargetSeats ?? targets), effectiveSuit: usedSuit, effectiveRank: effectiveRank, effectiveIsRed: _coreActionDiscardColorsOperations.CaptureActionColor(costs, usedSuit)))));
         return _characterZhaoYunOlGod2016Operations.Value.CaptureHpScaledCardUseAction(captured);
     }
 
@@ -424,6 +447,11 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
                         CardActionMatchesPreviousActualUse = window == SkillProgramTriggerWindow.CardUseCommitted &&
                             ProgramInstructionResolver.Default.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.CardActionMatchesPreviousActualUse)
                             ? _actualUseHistory.MatchesPreviousActualUse(action.ActionId, owner.Seat) : null,
+                        CardActionRankDividesPreviousActualUse = window == SkillProgramTriggerWindow.CardUseCommitted &&
+                            ProgramInstructionResolver.Default.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.CardActionRankDividesPreviousActualUse)
+                            ? action.EffectiveRank is > 0 and var rank &&
+                                _actualUseHistory.FindPreviousActualUseRank(owner.Seat, action.ActionId) is > 0 and var previous &&
+                                previous % rank == 0 : null,
                         // Explicit completion conditions read the response appearance frozen before
                         // payment. Other candidates retain their existing captured facts.
                         CardActionSuit = window == SkillProgramTriggerWindow.CardUseCompleted && action.Type == CardActionType.Response && trigger.IncludeResponseUses && ProgramInstructionResolver.Default.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.CardActionSuitIs) ? action.EffectiveSuit : capturedFacts.CardActionSuit,

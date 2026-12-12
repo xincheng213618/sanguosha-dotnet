@@ -3,6 +3,8 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreProgramTargetRulesRuntime
 {
+    bool IProgramTargetQuotaQueries.HasPotentialSlashQuota(int actorSeat) =>
+        TargetRules.HasPotentialSlashQuota(actorSeat);
     bool IProgramTargetQuotaQueries.HasTargetCardQuotaAllowance(int actorSeat, int targetSeat) =>
         TargetRules.HasQuotaAllowance(new(actorSeat, targetSeat));
     [ProgramTargetRule(ProgramTargetRulePoint.SlashQuotaAfterLimit, 110)]

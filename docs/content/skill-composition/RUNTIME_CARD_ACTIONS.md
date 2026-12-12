@@ -76,6 +76,8 @@
 
 ## 观察与收益
 
+`cardActionRankDividesPreviousActualUse` 用于 `cardUseCommitted` 的 `actor` 条件。上张和本张均有正点数，且上张点数能被本张整除时满足。按本次声明之前紧邻的本人实际用牌计算，不能推迟到效果结算时重算。参见[移动版裴秀](../sources/mobile-pei-xiu.md)。
+
 `cardActionMatchesPreviousActualUse` 用于 `cardUseCommitted` 的 `actor` 条件。比较本人此次与上一次实际用牌声明时的有效花色或正点数，任一相同即满足。沿用跨回合的[实际用牌顺序](contracts/USE_RESOLUTION.md#actual-use-and-phase-history)，在候选生成时固定结果。已登记响应使用契约的技能可用 `includeResponseUses: true` 将本人响应使用的牌也作为触发时机。只在出牌阶段比较的技能继续使用 `cardActionMatchesPreviousPlayCard`。
 
 `cardUseTargetsFinalized`、`cardResponseAccepted` 等窗口消费规范化动作与对抗主体。冲阵的“对方”来自原生请求上下文，供牌者、伤害来源和回合角色都不能直接替代它。

@@ -11,7 +11,7 @@ internal sealed partial class CoreNativeMultiTargetActionsRuntime
             return[];
         }
 
-        return _coreMatchParticipantsPlayersAccess._players.Where(player => _coreRuleQueriesOperations.CanSpendSlashUse(actor, player, ignoresSlashLimit || _coreCardConversionsOperations.IgnoresProgramSlashLimit(actor, conversionSource), effectiveKind, slash) && _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, player, slash, conversionSource, effectiveKind)).ToArray();
+        return _coreMatchParticipantsPlayersAccess._players.Where(player => _coreRuleQueriesOperations.CanSpendSlashUse(actor, player, ignoresSlashLimit || _coreCardConversionsOperations.IgnoresProgramSlashLimit(actor, conversionSource), effectiveKind, slash, conversionSource: conversionSource) && _coreNativeTargetLegalityOperations.CanUseSlashTarget(actor, player, slash, conversionSource, effectiveKind)).ToArray();
     }
 
     internal void AddFangtianHalberdSlashActions(ICollection<LegalAction> actions, CharacterState actor, Card physicalCard, IReadOnlyList<CharacterState> legalTargets, string slashName, CardKind? playedCardKind, CardConversionSource? conversionSource = null, IReadOnlyList<CardConversionSource>? additionalConversionSources = null)
