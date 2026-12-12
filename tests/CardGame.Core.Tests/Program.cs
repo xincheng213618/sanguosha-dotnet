@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Card Fei Yao Zhenfeng: hidden hand, both directions and original card return", FeiYaoZhenfengChecks.Branches),
+    ("Card Fei Yao Zhenfeng: consecutive correct answers, cap and reset cold", FeiYaoZhenfengChecks.Streak),
+    ("Card Fei Yao Zhenfeng: nested Slash returns to the same Nullification cold", FeiYaoZhenfengChecks.ResponseUse),
+    ("Card Fei Yao Zhenfeng: loader rejects unsafe prediction and Slash bindings", ProgramCommittedUseContractChecks.PredictionContracts),
+    ("Card Fei Yao Zhenfeng: AI guesses and replays", FeiYaoZhenfengChecks.AiRoles),
     ("Card Dong Wan Jieling: printed suits, distance, debits, injury and rescue", DongWanJielingChecks.Run),
     ("Card Dong Wan Shengdu: stacking, actual draws and source removal", DongWanShengduChecks.Run),
     ("Card Dong Wan Shengdu: skip face-down turn and settle before Preparation cold", DongWanShengduChecks.Timing),

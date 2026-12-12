@@ -123,6 +123,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:wang-tao", "sp");
         groups.Add("card:bian-xi", "sp");
         groups.Add("card:cao-an-min", "sp");
+        groups.Add("card:fei-yao", "sp");
         groups.Add("card:dong-wan", "sp");
         groups.Add("card:xue-ling-yun", "sp");
         groups.Add("card:wu-ban", "sp");

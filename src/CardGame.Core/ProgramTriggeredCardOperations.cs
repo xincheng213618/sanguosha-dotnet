@@ -1,5 +1,25 @@
 namespace CardGame.Core;
 
+internal static class CommittedUseWindow
+{
+    internal static ProgramCardTriggerWindowFrame Require(IProgramRuntimeFrames frames, ProgramSkillFrame frame)
+    {
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.CardUseCommitted,
+                SourceSeat: { } source, CardUse: { } action } context ||
+            frames.ParentOf(frame.Id) is not ProgramCardTriggerWindowFrame window ||
+            window.Id != context.ParentFrameId || window.Action.ActionId != action.CardActionId ||
+            window.Action.ActorSeat != source || source != action.ActorSeat ||
+            RuntimeSkills.RuntimeRules_Core_CardActions.GetCardActionWindow(window) != context.Window ||
+            (uint)window.CandidateIndex >= (uint)window.Candidates.Count ||
+            window.Candidates[window.CandidateIndex] is not { } candidate ||
+            candidate.OwnerSeat != frame.OwnerSeat || candidate.SkillId != frame.SkillId ||
+            candidate.TriggerId != frame.TriggerId || candidate.SkillInstanceId != frame.SkillInstanceId ||
+            candidate.GameplayHash != frame.GameplayHash)
+            throw new InvalidOperationException("A committed-use effect lost its original action or observer.");
+        return window;
+    }
+}
+
 internal interface ITriggeredCardProgramHost
 {
     SkillProgramStepOutcome UseTriggeredVirtualSlash(ProgramSkillFrame frame, int targetSeat, string? resultBind);
@@ -15,25 +35,43 @@ internal sealed class UseVirtualSlashProgramOperationDescriptor : ProgramOperati
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.UseSelectedCardsAs, static (_, _) => { });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "targetRef", "resultBind", "condition");
+        r.AllowOnly("op", "target", "actorRef", "targetRef", "resultBind", "condition");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
+        var actor = r.Has("actorRef") ? r.RequiredParticipantReference("actorRef") : null;
         var reference = r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null;
+        if (actor is not null || reference?.Kind == ProgramParticipantRef.EventSource)
+        {
+            if (target != SkillProgramEffectTarget.Owner || r.Has("resultBind") ||
+                (actor?.Kind, reference?.Kind) is not ((ProgramParticipantRef.EventSource, null) or (null, ProgramParticipantRef.EventSource)))
+                throw new InvalidOperationException("A committed-use Slash requires only the owner and eventSource, in one direction.");
+            return new(Op, target, 0, r.Condition(), actorReference: actor, targetReference: reference);
+        }
         if (reference is null && target != SkillProgramEffectTarget.SelectedTarget ||
             reference is not null && (target != SkillProgramEffectTarget.Owner || reference.Kind != ProgramParticipantRef.EventTarget))
             throw new InvalidOperationException("Virtual Slash requires a selected target or the event target.");
         return new(Op, target, 0, r.Condition(), targetReference: reference, resultBind: r.OptionalIdentifier("resultBind"));
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        ProgramCardUseResultResources.Append(effect, effect.TargetReference is null
-            ? [new ReadSelectedTarget()] : ParticipantResources(effect.TargetReference));
+        IsCommittedUseSlash(effect)
+            ? [new RequireTriggerWindow(SkillProgramTriggerWindow.CardUseCommitted),
+               .. ParticipantResources(effect.ActorReference, effect.TargetReference)]
+            : ProgramCardUseResultResources.Append(effect, effect.TargetReference is null
+                ? [new ReadSelectedTarget()] : ParticipantResources(effect.TargetReference));
+
+    internal static bool IsCommittedUseSlash(SkillProgramEffect effect) =>
+        effect.Op == SkillProgramEffectOp.UseVirtualSlash &&
+        (effect.ActorReference?.Kind == ProgramParticipantRef.EventSource ||
+         effect.TargetReference?.Kind == ProgramParticipantRef.EventSource);
 }
 
 public sealed class UseVirtualSlashProgramHandler : ISkillProgramEffectHandler
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.UseVirtualSlash;
     public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat, ISkillProgramEffectHost host) =>
-        host.GetCapability<ITriggeredCardProgramHost>().UseTriggeredVirtualSlash(frame,
-            effect.TargetReference is { } reference ? host.ResolveParticipant(frame, reference) : targetSeat, effect.ResultBind);
+        UseVirtualSlashProgramOperationDescriptor.IsCommittedUseSlash(effect)
+            ? host.GetCapability<ICommittedUseVirtualSlashes>().Begin(frame, effect)
+            : host.GetCapability<ITriggeredCardProgramHost>().UseTriggeredVirtualSlash(frame,
+                effect.TargetReference is { } reference ? host.ResolveParticipant(frame, reference) : targetSeat, effect.ResultBind);
 }
 
 internal sealed class UseDiscardedCardAsDelayedTrickProgramOperationDescriptor : ProgramOperationDescriptorBase

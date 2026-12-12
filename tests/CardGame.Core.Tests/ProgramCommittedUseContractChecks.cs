@@ -83,6 +83,32 @@ internal static class ProgramCommittedUseContractChecks
         }
     }
 
+    internal static void PredictionContracts()
+    {
+        var rules = JsonNode.Parse(ReadResource("card-fei-yao.rules.json"))!;
+        var presentation = ReadResource("card-fei-yao.presentation.json");
+        var admitted = SkillProgramCatalog.Load(rules.ToJsonString(), presentation).Programs["card:zhenfeng"];
+        Require(admitted.Triggers.Single() is { SingleActionInstance: true, IncludeResponseUses: true },
+            "One prediction observes a committed card, including a response Use.");
+        Reject(t => t["usageLimit"] = 2);
+        Reject(t => t["condition"]!["children"]![2]!["expr"]![2]![0] = ">=");
+        Reject(t => t["effects"]![0]!["maxStreak"] = 0);
+        Reject(t => t["effects"]![0]!["outcomeBind"] = "streak");
+        Reject(t => t["effects"]![1]!["amountExpr"]![1] = "error");
+        Reject(t => t["effects"]![2]!["actorRef"] = new JsonObject { ["kind"] = "eventSource" });
+        Reject(t => t["effects"]![3]!["condition"]!["expr"]![2] = 0);
+        Reject(t => t["effects"]![3]!["actorRef"]!["kind"] = "eventTarget");
+
+        void Reject(Action<JsonNode> mutate)
+        {
+            var altered = rules.DeepClone();
+            mutate(altered["skills"]![0]!["triggers"]![0]!);
+            try { _ = SkillProgramCatalog.Load(altered.ToJsonString(), presentation); }
+            catch (InvalidOperationException) { return; }
+            throw new InvalidOperationException("An unsafe prediction or Slash binding passed the loader.");
+        }
+    }
+
     private static string ReadResource(string suffix)
     {
         var assembly = typeof(StandardClassicGeneralPackage).Assembly;

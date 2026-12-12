@@ -86,7 +86,19 @@ internal sealed partial class CoreGameEngineProgramVirtualSlashOffersRuntime
         var source = _coreMatchParticipantsPlayersAccess._players[actorSeat];
         var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
         var resolutionId = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
-        var action = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, actorSeat, actorSeat, null, null, null, CardKind.Slash, [targetSeat], [], [], effectiveSuit: Suit.None, effectiveRank: 0));
+        var parentAction = frame.CommittedUseSlash?.ParentActionId ??
+            _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId;
+        var action = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, parentAction, CardActionType.Use, actorSeat, actorSeat, null, null, null, CardKind.Slash, [targetSeat], [], [], effectiveSuit: Suit.None, effectiveRank: 0));
+        if (frame.CommittedUseSlash is { } issued)
+        {
+            if (!standardZeroEntityAttackCompletion || issued.UseId != 0 || issued.ActionId != 0 ||
+                issued.ActorSeat != actorSeat || issued.TargetSeat != targetSeat || resultBind is not null)
+                throw new InvalidOperationException("The nested Slash must retain its one issued actor and target.");
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame with
+            {
+                CommittedUseSlash = issued with { UseId = resolutionId, ActionId = action.ActionId }
+            });
+        }
         _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(resolutionId, actorSeat, 0, CardKind.Slash, [targetSeat], PhysicalCardIds: [])
         {
             NativeRepresentation = new(0, CardKind.Slash, Suit.None, 0),

@@ -292,6 +292,7 @@ public enum SkillProgramEffectOp
     SelectTurnDiscards = 924270,
     ResetTurnTriggerGroup = 924271,
     DrawForIssuedMarkers = 924279,
+    GuessMatchingHandCount = 924280,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -6958,6 +6959,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             parsedTrigger.ExcludedMovementReasons.Count != 0 || parsedTrigger.IgnoreOwnSkillMovements))
             Fail(path + ".invocation", "initialHandGain does not support movement reason or own-skill filters");
         EquipmentMovementRuntime.ValidateTrigger(path, parsedTrigger);
+        if (effects.Any(effect => effect.Op == SkillProgramEffectOp.GuessMatchingHandCount) &&
+            (!contractedCommittedSingleAction || ownerRelation != SkillProgramCardActionOwnerRelation.Observer ||
+             effects[0].Op != SkillProgramEffectOp.GuessMatchingHandCount ||
+             effects.Skip(1).Any(effect => effect.Op == SkillProgramEffectOp.GuessMatchingHandCount)))
+            Fail(path, "a matching hand count prediction requires one opening question per observed use");
         if ((contractedCommittedSingleAction || window == SkillProgramTriggerWindow.CardUseCommitted && includeResponseUses && !recordsCommittedSuit &&
             (effects.Count != 1 || effects[0].Op is not (SkillProgramEffectOp.IssueCardNoResponseAndPlayUseBan or SkillProgramEffectOp.RecordOpeningTurnUse or SkillProgramEffectOp.HoldUsedSuitHandAndDraw or SkillProgramEffectOp.NullifyMatchingHandUse or SkillProgramEffectOp.DrawShenwuMingwanUse))) &&
             !ProgramCommittedUseContracts.TryValidate(skillId, parsedTrigger))

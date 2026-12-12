@@ -22,6 +22,12 @@
 
 `viewAs.usesPerActualTurn` 除既有出牌路径外，支持单张实体、`extendedUse` / `useOnly`、牌堆顶费用的原生【闪】使用。实际响应付款与出牌付款共用限次账本；只是打出、代供和其他响应方向不因此获得使用许可。`usageGroup` 可让不同属性的【杀】共用牌名额度，实体同名牌的使用不消耗该转换额度。
 
+## 猜同类手牌数
+
+`guessMatchingHandCount` 放在已注册的 `cardUseCommitted` 观察者的第一步。启用 `singleActionInstance` 和 `includeResponseUses`，每次用牌至多提问一次。`maxStreak` 限制连续猜对次数，`resultBind` 保存当前连续次数，`outcomeBind` 保存猜测与实际数量的绝对差。后续 `amountExpr` 和 `condition.expr` 通过 `["number", "绑定名"]` 读取结果。
+
+同一用牌窗口内，`useVirtualSlash` 使用 `target: owner` 并指定 `targetRef: { kind: eventSource }` 时，技能拥有者向用牌人出【杀】。将 `targetRef` 换成 `actorRef` 可令用牌人向拥有者出【杀】。两项互斥。参见[费曜的配置](../../../src/Characters/fei-yao/card/Skills/card-fei-yao.rules.json)和[原生结算契约](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)。
+
 ## 按花色限制转化次数
 
 固定两至四张手牌当【杀】的 `viewAs` 可声明 `eachInputSuitOncePerPhase`、`distanceUnlimited`、`ignoreSlashLimit`。三项分别控制每种牌面花色的阶段次数、距离和普通【杀】次数。只允许主动出牌，须由单个 `useSelectedCardsAs` 主动技以其他存活角色为目标。声明花色次数时主动技同时设置 `selectedCardsDistinctSuits: true`。实际用牌时一次扣去所有材料花色。参见[董绾的配置](../../../src/Characters/dong-wan/card/Skills/card-dong-wan.rules.json)和[用牌合法性](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)。

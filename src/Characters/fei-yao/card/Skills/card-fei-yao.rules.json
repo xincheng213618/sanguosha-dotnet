@@ -1,0 +1,26 @@
+{
+  "skills": [{
+    "id": "card:zhenfeng", "revision": 1,
+    "triggers": [{
+      "id": "predict-count", "window": "cardUseCommitted", "ownerRelation": "observer",
+      "includeResponseUses": true, "singleActionInstance": true, "optional": true,
+      "usageScope": "turn", "usageLimit": 1,
+      "condition": { "kind": "all", "children": [
+        { "kind": "cardActionActorIsCurrentTurn" },
+        { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] },
+        { "kind": "expression", "expr": ["and", ["alive", "eventSource"],
+          ["<=", ["handCount", "eventSource"], ["hp", "eventSource"]]] }
+      ] },
+      "effects": [
+        { "op": "guessMatchingHandCount", "target": "owner", "maxStreak": 5,
+          "resultBind": "streak", "outcomeBind": "error" },
+        { "op": "draw", "target": "owner", "amountExpr": ["number", "streak"], "awaitMovementTriggers": true,
+          "condition": { "kind": "expression", "expr": ["==", ["number", "error"], 0] } },
+        { "op": "useVirtualSlash", "target": "owner", "targetRef": { "kind": "eventSource" },
+          "condition": { "kind": "expression", "expr": ["==", ["number", "error"], 0] } },
+        { "op": "useVirtualSlash", "target": "owner", "actorRef": { "kind": "eventSource" },
+          "condition": { "kind": "expression", "expr": [">", ["number", "error"], 1] } }
+      ]
+    }]
+  }]
+}
