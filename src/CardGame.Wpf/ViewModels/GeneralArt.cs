@@ -56,6 +56,7 @@ public static partial class GeneralArt
             ["card:elite-ii-shi-lu-su"] = "mobile-shi-lu-su",
             ["card:elite-i-shi-lu-su"] = "mobile-shi-lu-su",
             ["card:test-shi-lu-su"] = "mobile-shi-lu-su",
+            ["card:elite-i-shi-wang-chang"] = "mobile-shi-wang-chang",
             ["card:elite-iii-shi-wang-chang"] = "mobile-shi-wang-chang",
             ["card:elite-i-shi-sun-shao"] = "mobile-shi-sun-shao",
             ["card:elite-i-shi-yang-hong"] = "mobile-shi-yang-hong",

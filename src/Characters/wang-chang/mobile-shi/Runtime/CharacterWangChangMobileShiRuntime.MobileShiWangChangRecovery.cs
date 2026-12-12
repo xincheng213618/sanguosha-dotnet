@@ -5,11 +5,12 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
 {
     internal void RequireShiWangChang(ProgramSkillFrame f)
     {
-        if (f.MobileShiWangChang is not { } r || r.Source != ShiWangChangSource(f) || r.GameplayHash != f.GameplayHash || f.WindowContext is not { } c || c.ParentFrameId != r.WindowId || c.OwnerSeat != f.OwnerSeat || r.ActualTurn != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || r.TurnOwner != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || !Enum.IsDefined(r.Stage) || _coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiWangChangStartedEvent>().Count(e => e == new MobileShiWangChangStartedEvent(f.Id, r.Source, r.GameplayHash, r.WindowId, r.ActualTurn, r.TurnOwner, r.Maximum, r.UseId, r.ActionId, r.Actor, r.Kind)) != 1)
+        if (f.MobileShiWangChang is not { } r || r.Source != ShiWangChangSource(f) || r.GameplayHash != f.GameplayHash || f.WindowContext is not { } c || c.ParentFrameId != r.WindowId || c.OwnerSeat != f.OwnerSeat || r.ActualTurn != _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber || r.TurnOwner != _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat || f.SelectedCardIds.Count != 0 || f.SelectedTargetSeats.Count != 0 || !Enum.IsDefined(r.Stage))
             throw new InvalidOperationException("Shi Wang Chang lost its exact source, native boundary or issued invoice.");
         if (IsShiKaiji(f.SkillId))
         {
-            if (f.TriggerId != "kaiji-prepare" || c.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || c.SourceSeat != f.OwnerSeat || r.Maximum < 1 || r.Maximum > _coreMatchParticipantsPlayersAccess._players.Count || r.Targets.Count > r.Maximum || r.Targets.Distinct().Count() != r.Targets.Count || r.Targets.Any(s => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(s)) || r.Index < 0 || r.Index > r.Targets.Count || r.UseId != 0 || r.ActionId != 0 || r.Actor != -1 || r.Stage is MobileShiWangChangStage.Mode or MobileShiWangChangStage.Resolving || f.InstructionIndex is < 1 or > 3)
+            if (_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiWangChangStartedEvent>().Count(e => e == new MobileShiWangChangStartedEvent(f.Id, r.Source, r.GameplayHash, r.WindowId, r.ActualTurn, r.TurnOwner, r.Maximum, r.UseId, r.ActionId, r.Actor, r.Kind)) != 1 ||
+                f.TriggerId != "kaiji-prepare" || c.Window != SkillProgramTriggerWindow.TurnStartBeforeNormalFlow || c.SourceSeat != f.OwnerSeat || r.Maximum < 1 || r.Maximum > _coreMatchParticipantsPlayersAccess._players.Count || r.Targets.Count > r.Maximum || r.Targets.Distinct().Count() != r.Targets.Count || r.Targets.Any(s => !_coreTableSeatQueriesOperations.IsValidPlayerSeat(s)) || r.Index < 0 || r.Index > r.Targets.Count || r.UseId != 0 || r.ActionId != 0 || r.Actor != -1 || r.Stage is MobileShiWangChangStage.Mode or MobileShiWangChangStage.Resolving || f.InstructionIndex is < 1 or > 3)
                 throw new InvalidOperationException("Kaiji changed its preparation selection or paid recipient cursor.");
             if (r.Stage != MobileShiWangChangStage.Targets && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<MobileShiKaijiTargetCommittedEvent>().Where(e => e.FrameId == f.Id).OrderBy(e => e.Index).Select(e => e.Target).SequenceEqual(r.Targets))
                 throw new InvalidOperationException("Kaiji changed its frozen original recipients after payment began.");
@@ -24,8 +25,15 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
                     e.Replacement == draw.ReplacementGainedIds.Count && e.Before == draw.SequenceBefore && e.After == draw.SequenceAfter) != 1)
                 throw new InvalidOperationException("Kaiji cannot repeat or redirect a completed native draw.");
         }
-        else if (f.SkillId != ShiShepan || f.TriggerId != "shepan-adjust" || c.Window != SkillProgramTriggerWindow.CardUseBeforeTargetEffects || ShiShepanUse(c, f.OwnerSeat)is not { } use || use.Id != r.UseId || use.Action!.ActionId != r.ActionId || use.SourceSeat != r.Actor || use.CardKind != r.Kind || r.Maximum != 0 || r.Targets.Count != 0 || r.Index != 0 || r.Stage is not (MobileShiWangChangStage.Mode or MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete) || r.Stage == MobileShiWangChangStage.Mode && r.Mode is not null || r.Stage != MobileShiWangChangStage.Mode && r.Mode is not ("draw" or "top"))
-            throw new InvalidOperationException("Shepan lost its original current damage-card target, branch or adjustment.");
+        else if (f.TriggerId != "shepan-adjust" || ShiShepanUse(c, f.OwnerSeat, f.SkillId) is not { } use ||
+            use.Id != r.UseId || use.Action!.ActionId != r.ActionId || use.SourceSeat != r.Actor || use.CardKind != r.Kind ||
+            r.Maximum != 0 || r.Targets.Count != 0 || r.Index != 0 || r.NonBasicGained ||
+            r.Stage is not (MobileShiWangChangStage.Mode or MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete) ||
+            (r.Stage == MobileShiWangChangStage.Mode
+                ? r.Mode is not null || f.ChoiceBindings.Count != 0 || f.InstructionIndex != 1
+                : r.Mode is not ("draw" or "top") || f.InstructionIndex is < 1 or > 4 ||
+                  !f.ChoiceBindings.Contains(new ProgramChoiceResultBinding("shepan-mode", r.Mode, f.OwnerSeat))))
+            throw new InvalidOperationException("Shepan lost its original card target, branch or adjustment.");
     }
 
     private NativeDrawOutcome? ShiKaijiCompletedDraw(ProgramSkillFrame f, MobileShiWangChangReceipt r) =>
@@ -79,7 +87,7 @@ internal sealed partial class CharacterWangChangMobileShiRuntime
     [ProgramRuntimeHook(ProgramRuntimePhase.AfterSkillLoss, 47400)]
     internal bool KeepPaidShiWangChang(ProgramSkillFrame f)
     {
-        if (f.MobileShiWangChang is not { } r || !(IsShiKaiji(f.SkillId) && r.Stage != MobileShiWangChangStage.Targets || f.SkillId == ShiShepan && r.Stage is MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete))
+        if (f.MobileShiWangChang is not { } r || !(IsShiKaiji(f.SkillId) && r.Stage != MobileShiWangChangStage.Targets || IsShiShepan(f.SkillId) && r.Stage is MobileShiWangChangStage.Resolving or MobileShiWangChangStage.Complete))
             return false;
         RequireShiWangChang(f);
         return true;

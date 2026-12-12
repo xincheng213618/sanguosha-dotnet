@@ -344,6 +344,7 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:shi-chen-qun", "shi");
         groups.Add("mobile:shi-xiahou-shang", "shi");
         groups.Add("mobile:shi-wang-chang", "shi");
+        groups.Add("card:elite-i-shi-wang-chang", "shi");
         groups.Add("card:elite-iii-shi-wang-chang", "shi");
         groups.Add("mobile:shi-zhong-hui", "shi");
         groups.Add("card:spring-autumn-shi-zhong-hui", "shi");

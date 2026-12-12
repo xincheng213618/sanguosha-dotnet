@@ -20,6 +20,8 @@
 
 `selectAndMoveOwnedCard` 明确 `cardOwnerRef`、`zones`、牌型/花色过滤、目的地及接收者。自己的精确手牌和他人的不透明手牌位使用不同私有投影。手牌观察不自动授权移动；公开装备/判定牌的精确 ID 也不授权读取其他区域。
 
+当 `destination` 为 `drawPileTop` 时，`chooserRef` 为 `owner`，选择一张牌并声明 `resultBind` 和 `awaitMovementTriggers: true`。选择自己的牌仅限手牌。选择用牌者（`cardOwnerRef: actor`）的牌须由 `choiceIs` 分支开启，`zones` 可以只含 `hand`，也可以同时包含 `hand`、`equipment`、`judgment`。选择用牌者的牌时不得按类别、牌名或花色过滤，也不得冻结所选牌的花色。使用者手牌仍按暗位选择，装备与判定牌使用选择者可见的牌面。
+
 伤害后的 `selectAndMoveOwnedCard` 可以让 `chooserRef` 和 `cardOwnerRef` 同时为 `turnOwner`。此用法从该角色的手牌选择一张，使用 `ownerPersistentZone` 和 `destinationZone` 放入技能拥有者的持续牌区，并等待移牌子结算。
 
 `bindRandomOwnedZoneCards` 在发动时按 `zone`、`sampleDivisor` 和 `resultBind` 取样。数量为该牌区实体数除以 `sampleDivisor` 后向上取整，最小除数为二。它只绑定不同的实体和原牌区。随后用 `moveBoundCards` 提交移动。普通发动入口需要对应牌区至少有一张牌。

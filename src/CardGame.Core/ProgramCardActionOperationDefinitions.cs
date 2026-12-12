@@ -72,13 +72,6 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
                 $"Invalid skill program at {r.Path}: hand-source corresponding-zone moves must set prohibitReplacingEquipment.");
         var chooserRef = r.RequiredParticipantReference("chooserRef", allowTurnOwner: persistentDeposit);
         var cardOwnerRef = r.RequiredParticipantReference("cardOwnerRef", allowTurnOwner: persistentDeposit);
-        if(destination == SkillProgramCardDestination.DrawPileTop &&
-            (chooserRef.Kind != ProgramParticipantRef.Owner ||
-             cardOwnerRef.Kind != ProgramParticipantRef.Owner &&
-                 !(cardOwnerRef.Kind == ProgramParticipantRef.Actor && r.Condition().Kind == SkillProgramConditionKind.ChoiceIs) ||
-             zones is not [CardZoneKind.Hand] || !r.Has("resultBind") ||
-             !r.Has("awaitMovementTriggers") || !r.RequiredBool("awaitMovementTriggers")))
-            throw new InvalidOperationException("A top-deck move requires an owner chooser, one owner hand card or a choice-gated card actor hand card, resultBind and awaited movement.");
         var cardCategories = r.OptionalEnumArray<SkillProgramCardCategory>("cardCategories");
         if (cardCategories is { Count: 0 })
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.cardCategories: must not be empty when specified.");
@@ -173,13 +166,22 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
         var optionalEquipmentDiscard = effect.FreezeMovedCardSuit && effect.AwaitMovementTriggers &&
             effect.Destination == SkillProgramCardDestination.DiscardPile && effect.CardCategories is [SkillProgramCardCategory.Equipment] &&
             effect.ChooserRef?.Kind == ProgramParticipantRef.SelectedTarget && effect.CardOwnerRef?.Kind == ProgramParticipantRef.SelectedTarget;
-        var foreignHandTop = effect.Destination == SkillProgramCardDestination.DrawPileTop && effect.AwaitMovementTriggers &&
-            effect.ChooserRef?.Kind == ProgramParticipantRef.Owner && effect.CardOwnerRef?.Kind == ProgramParticipantRef.Actor &&
-            effect.Zones is [CardZoneKind.Hand] && effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs;
+        var actorTop = destination == SkillProgramCardDestination.DrawPileTop && cardOwnerRef.Kind == ProgramParticipantRef.Actor;
+        if (destination == SkillProgramCardDestination.DrawPileTop)
+        {
+            var sourceAllowed = actorTop
+                ? effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs &&
+                  cardKinds is null && suits is null && !effect.FreezeMovedCardSuit &&
+                  (zones is [CardZoneKind.Hand] || zones.Count == 3 && zones.Distinct().Count() == 3)
+                : ownPayment && zones is [CardZoneKind.Hand];
+            if (!sourceAllowed || chooserRef.Kind != ProgramParticipantRef.Owner || count != 1 ||
+                effect.ResultBind is null || !awaitMovementTriggers)
+                throw new InvalidOperationException($"Invalid skill program at {r.Path}: a top-deck move requires the owner to select one own hand card or one choice-gated, unfiltered actor card from hand or all three zones, resultBind and awaited movement.");
+        }
         if (effect.FreezeMovedCardSuit && (effect.ResultBind is null || effect.SkipIfNoCards && !optionalEquipmentDiscard))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: freezing a moved suit requires a nonempty resultBind selection.");
         if (effect.Condition.Kind != SkillProgramConditionKind.Always && effect.ResultBind is not null &&
-            !(optionalEquipmentDiscard && effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs) && !foreignHandTop)
+            !(optionalEquipmentDiscard && effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs) && !actorTop)
             throw new InvalidOperationException(
                 $"Invalid skill program at {r.Path}.condition: conditional card movement cannot produce a result binding.");
         if (effect.CoverageResultBind is not null &&

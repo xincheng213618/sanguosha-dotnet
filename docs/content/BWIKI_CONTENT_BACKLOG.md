@@ -85,6 +85,7 @@
 - 势黄祖（春秋演墨）。群势力、4 体力，【断鞅】由黄祖选取本次进入弃牌堆的一张【杀】，在该阶段结束时使用。【鸱张】复用移动版规则。 [Card 规则说明](sources/card-spring-autumn-shi-huang-zu.md) · [萌娘百科黄祖注释](https://zh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E9%BB%84%E7%A5%96#%E6%B3%A8%E9%87%8A)
 - 势庞羲（春秋演墨）。蜀势力、3 体力，以【匡襄】交换手牌后，若任一参与者失去最后的手牌，庞羲可执行【蓄业】的效果。【蓄业】复用已登记技能。 [Card 规则说明](sources/card-spring-autumn-shi-pang-xi.md) · [萌娘百科庞羲 2026 版](https://mzh.moegirl.org.cn/zh-hans/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%BA%9E%E7%BE%B2#2026%E7%89%88)
 - 势鲁肃（精英测试 III）。吴势力、3 体力，【好施】前两次因借牌失去最后的手牌时摸至四张。【缔盟】沿用已登记技能。 [Card 规则说明](sources/card-elite-iii-shi-lu-su.md) · [BWIKI 势鲁肃版本记录，修订 40483](https://wiki.biligame.com/msgs/%E6%AD%A6%E5%B0%86%E4%BF%AE%E6%94%B9%E7%9B%B8%E5%85%B3%E8%AE%B0%E5%BD%95%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%85%B5%E5%8A%BF%E7%AF%87%EF%BC%89#%E5%8A%BF%E9%B2%81%E8%82%83)
+- 势王昶（精英测试 I）。魏势力、3 体力。测试服与精英测试 I 合并登记，沿用移动版【开济】。【慑叛】可在成为基本牌或普通锦囊牌的目标后发动，置于牌堆顶的牌可以来自使用者的手牌、装备区或判定区。 [Card 规则说明](sources/card-elite-i-shi-wang-chang.md) · [BWIKI 势王昶修订 40483](https://wiki.biligame.com/msgs/index.php?title=武将修改相关记录页面（兵势篇）&oldid=40483#势王昶)
 - 势王昶（精英测试 III）。魏势力、3 体力，【开济】按存活且曾进入濒死的人数给出目标上限，受益者摸到方块牌才使王昶摸一张。【慑叛】沿用已登记技能。 [Card 规则说明](sources/card-elite-iii-shi-wang-chang.md)
 - 势孙韶（精英测试 I）。吴势力、4 体力，【筑墼】达成条件后可选择摸两张牌或回复 1 点体力。【敢决】沿用已登记技能。 [Card 规则说明](sources/card-elite-i-shi-sun-shao.md)
 - 势杨弘（精英测试 I）。群势力、3 体力，【远谟】按原持有者实际减少的攻击范围人数摸牌。【间计】沿用移动版。 [Card 规则说明](sources/card-elite-i-shi-yang-hong.md)

@@ -125,14 +125,18 @@ internal static class GeneralGalleryPerformanceChecks
                 "The 势 gallery shows Peak Dou Dizhu Dong Zhao with the shared Yingjia and his existing portrait.");
 
             model.GeneralGallerySearchText = "势王昶";
-            var eliteWangChang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:elite-iii-shi-wang-chang");
-            Program.Assert(eliteWangChang.Name == "势王昶·精英测试III" && eliteWangChang.IsPlayable &&
-                eliteWangChang.Portrait.Image is BitmapSource &&
-                GeneralArt.GetSkin(eliteWangChang.GeneralId)?.LocalPath == GeneralArt.GetSkin("mobile:shi-wang-chang")?.LocalPath &&
-                eliteWangChang.Skills.Single(skill => skill.Name == "开济").Description.Contains("方块牌", StringComparison.Ordinal) &&
-                content.Generals[eliteWangChang.GeneralId].SkillIds.SequenceEqual(["card:elite-iii-shi-kaiji", "mobile:shi-shepan"]) &&
-                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(eliteWangChang.GeneralId),
-                "The 势 gallery shows Elite III Wang Chang with diamond Kaiji, shared Shepan, and the existing portrait.");
+            var mobileWangChang = CheckEdition("mobile:shi-wang-chang", "势王昶", "shi", "wei", 3, "mobile-shi-wang-chang",
+                "mobile:shi-kaiji", "mobile:shi-shepan");
+            var eliteIWangChang = CheckEdition("card:elite-i-shi-wang-chang", "势王昶·精英测试I", "shi", "wei", 3, "mobile-shi-wang-chang",
+                "mobile:shi-kaiji", "card:elite-i-shi-shepan");
+            var eliteIIIWangChang = CheckEdition("card:elite-iii-shi-wang-chang", "势王昶·精英测试III", "shi", "wei", 3, "mobile-shi-wang-chang",
+                "card:elite-iii-shi-kaiji", "mobile:shi-shepan");
+            Program.Assert(eliteIWangChang.Skills[0].Description.Contains("非基本牌", StringComparison.Ordinal) &&
+                eliteIWangChang.Skills[1].Description.Contains("基本牌或普通锦囊牌", StringComparison.Ordinal) &&
+                eliteIWangChang.Skills[1].Description.Contains("区域内", StringComparison.Ordinal) &&
+                mobileWangChang.Skills[1].Description.Contains("一张手牌", StringComparison.Ordinal) &&
+                eliteIIIWangChang.Skills.Single(skill => skill.Name == "开济").Description.Contains("方块牌", StringComparison.Ordinal),
+                "Wang Chang's editions show the distinct Kaiji draw conditions and Shepan card choices.");
 
             model.GeneralGallerySearchText = "势孙韶";
             var mobileSunShao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:shi-sun-shao");

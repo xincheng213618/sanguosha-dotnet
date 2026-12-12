@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-chang",
+  "skills": [
+    {
+      "registrationOrder": 924252,
+      "programBundle": "mobile-shi-wang-chang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:elite-i-shi-shepan",
+        "name": "慑叛",
+        "description": "每轮每种牌名限一次，每回合限一次。当你成为其他角色使用的基本牌或普通锦囊牌的目标后，你可以摸一张牌，或将其区域内的一张牌置于牌堆顶。然后若你与其手牌数相同，此牌对你无效。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924253,
+      "pools": { "current": 924253 },
+      "definition": {
+        "id": "card:elite-i-shi-wang-chang",
+        "name": "势王昶·精英测试I",
+        "portraitKey": "mobile-shi-wang-chang",
+        "skillId": "mobile:shi-kaiji",
+        "additionalSkillIds": ["card:elite-i-shi-shepan"],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:wang-chang",
+        "variantId": "card-elite-i-shi",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}
