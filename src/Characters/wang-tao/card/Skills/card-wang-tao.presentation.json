@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:yaopei": {
+      "name": "摇佩",
+      "description": "其他角色的弃牌阶段结束时，若你本回合发动过“护关”，你可以弃置一张该角色本阶段未弃置过的花色的牌，然后令你与其之中的一人回复1点体力，另一人摸两张牌。",
+      "optionLabels": {
+        "recover-self": "你回复1点体力，该角色摸两张牌。",
+        "recover-other": "该角色回复1点体力，你摸两张牌。"
+      }
+    }
+  }
+}

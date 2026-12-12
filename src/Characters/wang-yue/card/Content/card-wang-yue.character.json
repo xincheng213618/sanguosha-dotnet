@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-yue",
+  "skills": [
+    {
+      "registrationOrder": 924263,
+      "programBundle": "card-huguan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:huguan",
+        "name": "护关",
+        "description": "当一名角色在自己的出牌阶段使用第一张牌时，若此牌为红色，你可以声明一种花色。该角色此花色的手牌本回合不计入手牌上限。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924264,
+      "programBundle": "card-wang-yue",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:mingluan",
+        "name": "鸣鸾",
+        "description": "其他角色的结束阶段，若本回合有角色回复过体力，你可以弃置任意张牌，然后摸等同于当前回合角色手牌数的牌，至多将手牌摸至五张。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924265,
+      "pools": {
+        "current": 924265
+      },
+      "definition": {
+        "id": "card:wang-yue",
+        "name": "王悦",
+        "portraitKey": "card-wang-yue",
+        "skillId": "card:huguan",
+        "additionalSkillIds": [
+          "card:mingluan"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:wang-yue",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

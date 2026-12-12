@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:huguan": {
+      "name": "护关",
+      "description": "当一名角色在自己的出牌阶段使用第一张牌时，若此牌为红色，你可以声明一种花色。该角色此花色的手牌本回合不计入手牌上限。",
+      "optionLabels": {
+        "spade": "黑桃",
+        "heart": "红桃",
+        "club": "梅花",
+        "diamond": "方块"
+      }
+    }
+  }
+}

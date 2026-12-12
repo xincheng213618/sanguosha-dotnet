@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wang-tao",
+  "skills": [
+    {
+      "registrationOrder": 924266,
+      "programBundle": "card-wang-tao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:yaopei",
+        "name": "摇佩",
+        "description": "其他角色的弃牌阶段结束时，若你本回合发动过“护关”，你可以弃置一张该角色本阶段未弃置过的花色的牌，然后令你与其之中的一人回复1点体力，另一人摸两张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924267,
+      "pools": {
+        "current": 924267
+      },
+      "definition": {
+        "id": "card:wang-tao",
+        "name": "王桃",
+        "portraitKey": "card-wang-tao",
+        "skillId": "card:huguan",
+        "additionalSkillIds": [
+          "card:yaopei"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:wang-tao",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

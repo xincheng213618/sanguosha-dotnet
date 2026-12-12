@@ -5,6 +5,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Actual-use and phase history
 
+- A committed-use contract can request `RequiresPlayPhaseOrdinals`. The current Play phase records each action ID once with its one-based position among the phase owner's actual uses. Each observer looks up the original action's position, which stays fixed across nested uses and repeated targets. The next actual Play phase starts a new sequence.
+
 - `MatchesPreviousActualUse` compares declaration-time appearances of two adjacent real uses by the same original declarer, across phases and turns. It shares predecessor selection with `FindPreviousActualUseTargets`. The history captures effective suit and positive rank on demand. Genuine self-supplied Slash defenses and native counterspells occupy their accepted use position. A played-out response does not. Missing ranks and absent suits cannot match, but the use still occupies its position. Freeze the result on the actor's committed candidate before any child resolution.
 
 - Actual card-use history is derived from shared acceptance, native declaration, target-confirmation, finalization, role-update and completion facts through `IActualCardUseHistoryQueries`. Compose rule predicates and target sets with shared fact expressions; do not add per-character history predicates, collectors or proof ledgers. Preserve accepted versus confirmed/finalized/completed order, accepted declarer versus current actor, provider/responder identity, and the turn scope at each real sample. Keep latest targets, established-ever relations and window cutoffs distinct; real native uses without an Action must not acquire a fake ActionId. Freeze the history point and accepted qualification on the original frame for continuations instead of refreshing them from later nested history. Sequence rules compose accepted and immutable first-finalization views at the real window cutoff, without another pair ledger or a refreshed completion point.
@@ -123,6 +125,8 @@ issuance. Those rules and their receipts stay with their producers.
 - The actual-turn owner Slash recipient fact is captured by native applied damage when requested by the match. It uses the damage's effective Slash channel and actual source. It includes damage earlier in the same actual turn and starts empty on each new normal or extra turn.
 
 ## Recovery applications
+
+- `anyRecoveryThisTurn` reads a fact on the actual turn. A positive native `RecoveryAppliedEvent` with a matching original recovery frame and increased HP sets the fact. Attempts at full HP and HP loss leave it unchanged. It survives phase changes and resets at each actual turn start.
 
 - An issued actual-turn target recovery binding freezes the owner, target, turn and declared trigger. A positive native recovery of that target captures the original binding on its HP-change context and returns it through the native recovery window once per recovery. A living owner keeps that issued benefit through source loss. The binding expires at the issuing turn's ending boundary.
 

@@ -160,6 +160,7 @@ internal sealed class SkillProgramDependencies
         _cardPolicyKinds = programs.SelectMany(program => program.CardPolicies).Select(policy => policy.Kind).ToFrozenSet();
         UsesActualPlayPhaseUseLedger = HasCardPolicy(SkillProgramCardPolicyKind.FirstActualPlayUseDistanceUnlimited) ||
             HasCardPolicy(SkillProgramCardPolicyKind.MaximumOwnPlayCardUses) ||
+            programs.Any(program => ProgramCommittedUseContracts.RequiresPlayPhaseOrdinals(program.Id)) ||
             HasCardPolicy(SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount) ||
             triggers.Any(trigger => trigger.Window == SkillProgramTriggerWindow.CardUseCommitted &&
                 trigger.Effects.Any(effect => effect.Op == SkillProgramEffectOp.ObtainDeckCards)) ||

@@ -4,7 +4,8 @@ namespace CardGame.Core;
 // retain only shared services; these scoped cursors preserve live owner identity.
 [ProgramRuntimeModule]
 internal sealed class ProgramTriggerFactProjector(ICardZoneQueries zones, IProgramContentQueries content,
-    IProgramEventBoundaryQueries history, IProgramTurnQueries turn, IProgramPhaseQueries phase)
+    IProgramEventBoundaryQueries history, IProgramTurnQueries turn, IProgramPhaseQueries phase,
+    IActualTurnRecoveryQueries recoveries)
 {
     internal static SkillProgramUnselectedDualHpFacts? CaptureUnselectedHp<TQuery>(TQuery query, CharacterState player)
         where TQuery : struct, IProgramTriggerFactQueries =>
@@ -111,6 +112,7 @@ internal sealed class ProgramTriggerFactProjector(ICardZoneQueries zones, IProgr
               ? query.RoundTurnSeatCount : null,
           ActualTurnDeathCount = turnDeaths?.Deaths,
           OwnerActualTurnKillCount = turnDeaths?.Kills,
+          AnyRecoveryThisTurn = recoveries.HasRecovery,
           LivingPlayerCount = content.UsesTriggerValue(SkillProgramTriggerValueKind.LivingPlayerCount)
               ? query.Players.Count(player => player.IsAlive) : null,
           OwnerTrickUsesThisActualTurn = query.TracksActualTurnTrickUses ? query.ActualTurnTrickUseCount(owner.Seat) : null,

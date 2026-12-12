@@ -5,18 +5,27 @@ internal sealed partial class CoreGameEngineActualPlayPhaseCardUsesRuntime
 {
     internal bool TracksActualPlayPhaseCardUses => _contentRegistryOperations._contentRegistry.ProgramDependencies.UsesActualPlayPhaseUseLedger;
 
-    internal int GetActualPlayPhaseUseCount(int actorSeat) => _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Play && actorSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat ? _coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.Count : 0;
+    private Dictionary<long, int> PlayPhaseOrdinals =>
+        _coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions;
+    private bool InOwnPlayPhase(int actorSeat) =>
+        _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase == TurnPhase.Play &&
+        actorSeat == _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat;
+
+    internal int GetActualPlayPhaseUseCount(int actorSeat) => InOwnPlayPhase(actorSeat) ? PlayPhaseOrdinals.Count : 0;
+
+    // A nested use may already have committed when the next observer of the original action runs.
     internal bool IsCurrentPlayPhaseUse(int actorSeat, long actionId, int ordinal) =>
-        GetActualPlayPhaseUseCount(actorSeat) == ordinal &&
-        _coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.Contains(actionId);
+        InOwnPlayPhase(actorSeat) && PlayPhaseOrdinals.TryGetValue(actionId, out var recorded) && recorded == ordinal;
+
     internal void RecordActualPlayPhaseUse(CardActionContext action)
     {
         _corePhaseNamePredictionOperations.ObservePhaseNamePredictionUse(action, qualifiedActualUse: true);
         _coreEndingHistoricalUsesOperations.RecordOwnPlayEligibleUse(action);
         _coreAlternatingSuitAndCompletedTopOperations.RecordFirstTurnCategoryUse(action);
-        if (!TracksActualPlayPhaseCardUses || _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._phase != TurnPhase.Play || action.ActorSeat != _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._currentSeat)
+        if (!TracksActualPlayPhaseCardUses || !InOwnPlayPhase(action.ActorSeat))
             return;
-        if (_coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.Add(action.ActionId))
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ActualPlayPhaseCardUseRecordedEvent(new(action.ActorSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, _coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.Count), action.ActionId) { EffectiveCardKind = _contentRegistryOperations._contentRegistry.ProgramDependencies.HasCardPolicy(SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount) ? action.EffectiveKind : null });
+        var ordinal = PlayPhaseOrdinals.Count + 1;
+        if (PlayPhaseOrdinals.TryAdd(action.ActionId, ordinal))
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ActualPlayPhaseCardUseRecordedEvent(new(action.ActorSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, ordinal), action.ActionId) { EffectiveCardKind = _contentRegistryOperations._contentRegistry.ProgramDependencies.HasCardPolicy(SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount) ? action.EffectiveKind : null });
     }
 }

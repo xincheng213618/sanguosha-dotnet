@@ -2,5 +2,5 @@
 namespace CardGame.Core.EngineStates.Contracts;
 internal interface ICoreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess : IProgramRuntimeOperations
 {
-    ref readonly HashSet<long> _actualPlayPhaseUseActions { get; }
+    ref readonly Dictionary<long, int> _actualPlayPhaseUseActions { get; }
 }

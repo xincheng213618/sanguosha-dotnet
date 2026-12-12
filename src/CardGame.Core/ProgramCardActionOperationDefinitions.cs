@@ -6,6 +6,9 @@ public sealed partial class SkillProgramEffect
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? TargetRequiresMovableCard { get; internal init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ExcludeDiscardPhaseSuits { get; internal init; }
 }
 
 internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -18,7 +21,7 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
 
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "chooserRef", "cardOwnerRef", "zones", "count", "countExpr", "exceptBind", "onInsufficient", "destination", "destinationZone", "targetRef", "resultBind", "cardCategories", "cardKinds", "suits", "suitFrom", "skipIfNoCards", "allowSameOwnerHandReturn", "coverageResultBind", "awaitMovementTriggers", "revealBeforeMove", "freezeMovedCardSuit", "prohibitReplacingEquipment", "allowDecline", "condition", "slashRedirectPostCostRange", "giveBy", "targetRequiresMovableCard");
+        r.AllowOnly("op", "target", "chooserRef", "cardOwnerRef", "zones", "count", "countExpr", "exceptBind", "onInsufficient", "destination", "destinationZone", "targetRef", "resultBind", "cardCategories", "cardKinds", "suits", "suitFrom", "skipIfNoCards", "allowSameOwnerHandReturn", "coverageResultBind", "awaitMovementTriggers", "revealBeforeMove", "freezeMovedCardSuit", "prohibitReplacingEquipment", "allowDecline", "condition", "slashRedirectPostCostRange", "giveBy", "targetRequiresMovableCard", "excludeDiscardPhaseSuits");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target != SkillProgramEffectTarget.Owner)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.target: must be owner.");
@@ -137,8 +140,17 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
         { SlashRedirectPostCostRange = r.Has("slashRedirectPostCostRange") ? r.RequiredBool("slashRedirectPostCostRange") : null,
           GiveBy = ProgramCardGiving.Parse(r, destination), CountExpression = countExpression,
           OnInsufficient = r.Has("onInsufficient") ? r.RequiredEnum<ProgramInsufficientCardBehavior>("onInsufficient") : null,
+          ExcludeDiscardPhaseSuits = r.Has("excludeDiscardPhaseSuits") ? r.RequiredBool("excludeDiscardPhaseSuits") : null,
           TargetRequiresMovableCard = r.Has("targetRequiresMovableCard") ? r.RequiredBool("targetRequiresMovableCard") : null };
         var ownPayment = cardOwnerRef.Kind == ProgramParticipantRef.Owner;
+        if (effect.ExcludeDiscardPhaseSuits is not null &&
+            (effect.ExcludeDiscardPhaseSuits != true || chooserRef.Kind != ProgramParticipantRef.Owner ||
+             !ownPayment || count != 1 || destination != SkillProgramCardDestination.DiscardPile ||
+             zones.Distinct().Count() != zones.Count || zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
+             !awaitMovementTriggers || skipIfNoCards || effect.Condition.Kind != SkillProgramConditionKind.Always ||
+             suits is not null || suitFrom is not null || effect.ExceptBind is not null ||
+             effect.SlashRedirectPostCostRange is not null || effect.TargetRequiresMovableCard is not null))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}.excludeDiscardPhaseSuits: requires one mandatory, awaited owner hand or equipment discard without another suit filter.");
         if (effect.TargetRequiresMovableCard is not null &&
             (effect.TargetRequiresMovableCard != true || chooserRef.Kind != ProgramParticipantRef.Owner ||
              cardOwnerRef.Kind is not (ProgramParticipantRef.Owner or ProgramParticipantRef.SelectedTarget) || count != 1 ||
@@ -193,6 +205,8 @@ internal sealed class SelectAndMoveOwnedCardProgramOperationDescriptor : Program
 
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         ParticipantResources(effect.ChooserRef, effect.CardOwnerRef, effect.TargetReference)
+            .Concat(effect.ExcludeDiscardPhaseSuits == true
+                ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.DiscardPhaseEnded) } : [])
             .Concat(effect.ChooserRef?.Kind == ProgramParticipantRef.TurnOwner
                 ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.AfterDamageApplied) } : [])
             .Concat(effect.GiveBy == ProgramGiveActor.SelectedTarget ? new ProgramResourceOperation[] { new ReadSelectedTarget() } : [])

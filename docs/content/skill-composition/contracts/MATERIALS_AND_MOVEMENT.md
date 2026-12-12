@@ -110,6 +110,8 @@ dependency direction in the rest of native card-use scheduling.
 
 ## Acquisition, Give and exact movement requests
 
+- At `discardPhaseEnded`, `excludeDiscardPhaseSuits` compares the paying owner's effective suit with suits already discarded by the phase owner during that actual Discard phase. At offer, selection and payment, require one discardable hand or equipment card with a real, absent suit. An empty phase excludes no suits. Preserve the original movement continuation until all payment children finish.
+
 - A rule that issues a follow-up from an actual movement stores its receipt on the completed movement batch. The registered `HasMovementFollowUp` hook keeps that batch eligible for a window even without ordinary candidates. `AdvanceMovementFollowUp` opens the native child from that window and resumes the original cursor on return. Use physical entry and departure records to qualify the receipt. For a paid declaration, carry the original material receipt through the declaration and settle any use-dependent benefit only after the native action claims the payment.
 
 - The owner can select a single card of the current card user for the top of the draw pile after a committed choice. The program declares hand alone or all three ordinary zones. The original selection frame holds physical identities and origins. Only public field choices include card IDs, and the labels use the chooser’s equipment and judgment views. Hand slots permit no identity or suit filtering. The result stays private and native departure policies and movement children finish before the next instruction.

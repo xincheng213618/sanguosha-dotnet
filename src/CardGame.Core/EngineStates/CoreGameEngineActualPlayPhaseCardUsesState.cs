@@ -2,8 +2,8 @@
 namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEngineActualPlayPhaseCardUsesState : Contracts.ICoreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess
 {
-    private HashSet<long> _actualPlayPhaseUseActions = [];
-    internal ref readonly HashSet<long> ReferenceToActualPlayPhaseUseActions => ref _actualPlayPhaseUseActions;
+    private Dictionary<long, int> _actualPlayPhaseUseActions = [];
+    internal ref readonly Dictionary<long, int> ReferenceToActualPlayPhaseUseActions => ref _actualPlayPhaseUseActions;
 
-    ref readonly HashSet<long> Contracts.ICoreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions => ref _actualPlayPhaseUseActions;
+    ref readonly Dictionary<long, int> Contracts.ICoreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions => ref _actualPlayPhaseUseActions;
 }

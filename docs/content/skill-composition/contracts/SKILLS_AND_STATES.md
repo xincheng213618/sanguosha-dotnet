@@ -40,6 +40,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ### Hand-limit exemptions
 
+- Multiple owners can issue independent suit exemptions for one user in the same actual turn. Apply the declared suits to the holder's current hand, including later acquisitions. A follow-up that requires a particular issuer reads the active grant for that beneficiary, binding and issuer. Another owner's grant cannot qualify it.
+
 - `MatchHandLimitQueries` combines declared numeric modifiers with registered contributions. Xiugeng records the selected participants’ current hand counts together on confirmation. The shared skill store replaces the previous list for that owner and skill instance. At each recorded player's draw opening, the program compares once and freezes the requested draw count on its original frame. The recipient retains each issued hand-limit increase across later records and source loss. `AppendNumericRuleContributions` reads that amount from the recipient's record. Replacing an encounter participant clears the outgoing seat's bonuses and owned records and removes it from other records. Counted hand entities, discard eligibility, and payment use their own shared queries.
 
 - `IHandLimitCounting` supplies the counted physical Hand set for manual discard, automatic discard and refresh after partial payment. `HandLimitCountingRuntime` combines active policies, mode benefits and issued relations through the single `IHandLimitExemptions` matcher. Counting exemptions leave numeric `handLimit`, discard permission and payment obligations unchanged. Physical exemptions require a registered card and actual Hand residency for counting.

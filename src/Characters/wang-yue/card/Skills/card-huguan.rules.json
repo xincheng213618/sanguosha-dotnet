@@ -1,0 +1,32 @@
+{
+  "skills": [
+    {
+      "id": "card:huguan", "revision": 1,
+      "triggers": [{
+        "id": "huguan-first-red", "window": "cardUseCommitted", "ownerRelation": "observer",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": true,
+        "condition": { "kind": "cardActionCardIsRed" },
+        "effects": [
+          { "op": "chooseOption", "target": "owner", "resultBind": "suit",
+            "options": [{ "id": "spade" }, { "id": "heart" }, { "id": "club" }, { "id": "diamond" }] },
+          { "op": "grantHandLimitExemption", "target": "actor", "relationId": "huguan",
+            "handLimitMatch": { "effectiveSuits": ["spade"] }, "expiry": "actualTurnOpen",
+            "turnRequirements": ["positiveTurn", "noTurnEnded", "noTurnReturned"],
+            "condition": { "kind": "choiceIs", "sourceBind": "suit", "optionId": "spade" } },
+          { "op": "grantHandLimitExemption", "target": "actor", "relationId": "huguan",
+            "handLimitMatch": { "effectiveSuits": ["heart"] }, "expiry": "actualTurnOpen",
+            "turnRequirements": ["positiveTurn", "noTurnEnded", "noTurnReturned"],
+            "condition": { "kind": "choiceIs", "sourceBind": "suit", "optionId": "heart" } },
+          { "op": "grantHandLimitExemption", "target": "actor", "relationId": "huguan",
+            "handLimitMatch": { "effectiveSuits": ["club"] }, "expiry": "actualTurnOpen",
+            "turnRequirements": ["positiveTurn", "noTurnEnded", "noTurnReturned"],
+            "condition": { "kind": "choiceIs", "sourceBind": "suit", "optionId": "club" } },
+          { "op": "grantHandLimitExemption", "target": "actor", "relationId": "huguan",
+            "handLimitMatch": { "effectiveSuits": ["diamond"] }, "expiry": "actualTurnOpen",
+            "turnRequirements": ["positiveTurn", "noTurnEnded", "noTurnReturned"],
+            "condition": { "kind": "choiceIs", "sourceBind": "suit", "optionId": "diamond" } }
+        ]
+      }]
+    }
+  ]
+}

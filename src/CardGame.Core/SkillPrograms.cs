@@ -69,6 +69,7 @@ public enum SkillProgramTriggerConditionKind
     HasUnfulfilledPlayPhaseColorRestriction = 803,
     CardActionSuitIs = 901,
     OwnerKilledThisTurn = 550,
+    AnyRecoveryThisTurn = 923423,
     TurnDiscardIncludesAllSuits = 1660,
     DeathExtinguishedFaction = 1020, DiscardPhaseSuitsAllDistinct = 1021, OtherDamageSourceAlive = 1022, DamageSourcePairUnused = 1023,
     PreviousPlayCardIsBasic = 1024,
@@ -2414,6 +2415,8 @@ public sealed record SkillProgramTriggerFacts(
     public CardUseHistoryPoint? HistoryPoint { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? CardActionMatchesPreviousActualUse { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AnyRecoveryThisTurn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? EventTargetDamageInstancesTakenThisTurn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2731,6 +2734,7 @@ public sealed class SkillProgramTriggerCondition
         SkillProgramTriggerConditionKind.OtherDamageSourceAlive => facts.OtherDamageSourceAlive == true,
         SkillProgramTriggerConditionKind.DamageSourcePairUnused => skillId is not null && facts.OtherDamageSourceAlive == true && facts.BlockedDamageSourceSkills?.Contains(skillId) != true,
         SkillProgramTriggerConditionKind.OwnerKilledThisTurn => facts.OwnerKilledThisTurn == true,
+        SkillProgramTriggerConditionKind.AnyRecoveryThisTurn => facts.AnyRecoveryThisTurn,
         SkillProgramTriggerConditionKind.DeathVictimHasCards => facts.DeathVictimCleanupCardCount > 0,
         SkillProgramTriggerConditionKind.OwnerIsTurnPlayer => facts.OwnerIsTurnPlayer == true,
         SkillProgramTriggerConditionKind.PhaseIsPlay => facts.PhaseIsPlay == true,

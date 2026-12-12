@@ -80,7 +80,7 @@ internal sealed partial class CharacterWuYiBoundaryMobileRuntime
             action = accepted.Action;
         // The shared ledger is entered only for genuine uses; Slash played to
         // a Duel or a supplied faction response never gains an entry here.
-        if (action is null || !_coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.Contains(action.ActionId) || CoreGameEngineProgramCardPaymentsRuntime.GetProgramCardCategory(action.EffectiveKind) != SkillProgramCardCategory.Basic && !CoreNativeCardClassificationsRuntime.IsOrdinaryTrick(action.EffectiveKind))
+        if (action is null || !_coreGameEngineActualPlayPhaseCardUsesActualPlayPhaseUseActionsAccess._actualPlayPhaseUseActions.ContainsKey(action.ActionId) || CoreGameEngineProgramCardPaymentsRuntime.GetProgramCardCategory(action.EffectiveKind) != SkillProgramCardCategory.Basic && !CoreNativeCardClassificationsRuntime.IsOrdinaryTrick(action.EffectiveKind))
             return;
         foreach (var grant in ActiveBoundaryWuYiGrants(action.ActorSeat).Where(g => !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<BoundaryWuYiBenxiConsumedEvent>().Any(e => e.GrantFrameId == g.FrameId)).ToArray())
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new BoundaryWuYiBenxiConsumedEvent(grant.FrameId, action.ActionId, useId, action.ActorSeat, action.EffectiveKind, grant.Phase));

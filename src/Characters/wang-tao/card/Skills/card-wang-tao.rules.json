@@ -1,0 +1,28 @@
+{
+  "skills": [
+    {
+      "id": "card:yaopei", "revision": 1,
+      "triggers": [{
+        "id": "after-huguan", "window": "discardPhaseEnded", "subject": "owner",
+        "turnOwnerScope": "otherLiving", "optional": true,
+        "effects": [
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "owner" },
+            "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile",
+            "excludeDiscardPhaseSuits": true, "awaitMovementTriggers": true },
+          { "op": "chooseOption", "target": "owner", "resultBind": "benefit",
+            "options": [{ "id": "recover-self" }, { "id": "recover-other" }] },
+          { "op": "recover", "target": "owner", "amount": 1,
+            "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "recover-self" } },
+          { "op": "draw", "target": "owner", "targetRef": { "kind": "eventTarget" },
+            "amount": 2, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "recover-self" } },
+          { "op": "recover", "target": "owner", "targetRef": { "kind": "eventTarget" }, "amount": 1,
+            "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "recover-other" } },
+          { "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "benefit", "optionId": "recover-other" } }
+        ]
+      }]
+    }
+  ]
+}

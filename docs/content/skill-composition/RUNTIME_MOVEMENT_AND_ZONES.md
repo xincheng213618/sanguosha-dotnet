@@ -16,6 +16,8 @@
 
 ## 移动与付款
 
+`selectAndMoveOwnedCard` 的 `excludeDiscardPhaseSuits: true` 仅用于 `discardPhaseEnded`。由拥有者本人从手牌或装备区必选一张牌弃置，设置 `awaitMovementTriggers: true`，不叠加其他花色条件。按拥有者的有效花色排除无花色牌和回合角色本弃牌阶段已弃过的花色。该阶段没有弃牌时四种花色均可选。[摇佩配置](../../../src/Characters/wang-tao/card/Skills/card-wang-tao.rules.json)
+
 `moveBoundCards` 将允许的实体移到明确目的地；实际移动先整体验证来源、目标、重复 ID 和装备槽位，再整体生效。`awaitMovementTriggers` 为受支持的目的地声明等待移牌后子结算，完成后返回原程序帧。不同操作的目的地与可等待组合由描述符限制。
 
 `selectAndMoveOwnedCard` 明确 `cardOwnerRef`、`zones`、牌型/花色过滤、目的地及接收者。自己的精确手牌和他人的不透明手牌位使用不同私有投影。手牌观察不自动授权移动；公开装备/判定牌的精确 ID 也不授权读取其他区域。

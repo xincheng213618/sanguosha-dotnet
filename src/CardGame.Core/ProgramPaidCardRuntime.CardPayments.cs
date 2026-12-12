@@ -80,7 +80,9 @@ internal sealed partial class ProgramPaidCardRuntime
              destinationSeat is not { } recipient || !_facts.IsAlive(recipient)))
             throw new InvalidOperationException("A no-replace corresponding-zone transfer requires a living selected target.");
         var choices = BuildOwnedCardPaymentChoices(active.Id, chooserSeat, cardOwnerSeat, zones, OwnedMoveIntent(destination),
-            cardCategories, cardKinds, suits, destination: destination, destinationSeat: destinationSeat,
+            cardCategories, cardKinds, suits, canSelect: requestEffect.ExcludeDiscardPhaseSuits == true
+                ? (zone, card) => CanPayAbsentSuit(active.WindowContext, cardOwnerSeat, zone, card) : null,
+            destination: destination, destinationSeat: destinationSeat,
             prohibitReplacingEquipment: prohibitReplacingEquipment);
         return BeginOwnedCardRequest(active, requestEffect, chooserSeat, cardOwnerSeat, choices, skipIfNoCards);
     }
@@ -237,6 +239,12 @@ internal sealed partial class ProgramPaidCardRuntime
             return;
         }
         var card = cards[slot];
+        if (effect.ExcludeDiscardPhaseSuits == true && !CanPayAbsentSuit(frame.WindowContext, ownerSeat, zone, card))
+        {
+            _prompts.Clear();
+            _operations.Cancel(frame, "所选牌已不满足本弃牌阶段的花色限制，技能结算取消。");
+            return;
+        }
         if (!AllowsTargetPayment(frame, new CardLocation(zone, ownerSeat), card))
         {
             _prompts.Clear();

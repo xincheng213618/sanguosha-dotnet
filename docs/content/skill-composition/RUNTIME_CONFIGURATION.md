@@ -67,6 +67,8 @@
 
 ## 顺序与子流程
 
+触发条件 `anyRecoveryThisTurn` 表示本实际回合已有角色因回复而增加体力。跨阶段生效，下一实际回合开始时清零。[鸣鸾配置](../../../src/Characters/wang-yue/card/Skills/card-wang-yue.rules.json)
+
 `effects` 按数组顺序执行。需要等待原生移动等子结算时使用对应续接能力。[原帧支付与续接](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
 
 在本人的可选 `drawPhaseStarting` 触发中，可以用单独的 `skipTurnPhases` 步骤跳过当前摸牌阶段。步骤须指定 `target:"owner"`、`phases:["draw"]`，触发分支采用默认的追加模式，触发器自身可声明发动条件。原生摸牌阶段保存已确认的跳过结果。

@@ -1,0 +1,33 @@
+{
+  "skills": [
+    {
+      "id": "card:mingluan",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "ending-discard-and-draw",
+          "window": "turnEnding",
+          "turnOwnerScope": "otherLiving",
+          "subject": "owner",
+          "optional": true,
+          "condition": {
+            "kind": "all",
+            "children": [
+              { "kind": "anyRecoveryThisTurn" },
+              { "kind": "expression", "expr": [">", ["+", ["handCount", "owner"], ["equipmentCount", "owner"]], 0] }
+            ]
+          },
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "zones": ["hand", "equipment"],
+              "minimumCards": 1, "maximumCards": null, "resultBind": "cost" },
+            { "op": "moveBoundCards", "target": "owner", "sourceBind": "cost",
+              "destination": "discardPile", "awaitMovementTriggers": true },
+            { "op": "draw", "target": "owner",
+              "amountExpr": ["min", ["handCount", "turnOwner"], ["max", 0, ["-", 5, ["handCount", "owner"]]]],
+              "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

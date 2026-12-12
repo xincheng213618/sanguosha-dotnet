@@ -1,4 +1,5 @@
 using CardGame.Core.EngineOwners;
+using CardGame.Core.EngineStates.Contracts;
 
 namespace CardGame.Core;
 
@@ -85,12 +86,14 @@ internal sealed partial class ProgramPaidCardRuntime : IProgramTargetPaymentQuer
     private readonly ISlashRedirectTargetQueries _slashRedirectTargets;
     private readonly IKernelSkillRuntimeStateAccess _skillRuntimeState;
     private readonly IProgramTurnQueries _turn;
+    private readonly ICoreProgramParticipantPhaseOperationsFullDiscardPhaseSuitTurnFullDiscardPhaseSuitsAccess _discardSuits;
 
     internal ProgramPaidCardRuntime(IProgramPaidCardFacts facts, IProgramPaidCardOperations operations,
         IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts, IProgramRuntimeEvents events,
         IProgramCardSnapshotQueries snapshots, INativeLogicalDiscardOperations logicalDiscards,
         ISlashRedirectTargetQueries slashRedirectTargets, IKernelSkillRuntimeStateAccess skillRuntimeState,
-        IProgramTurnQueries turn)
+        IProgramTurnQueries turn,
+        ICoreProgramParticipantPhaseOperationsFullDiscardPhaseSuitTurnFullDiscardPhaseSuitsAccess discardSuits)
     {
         _facts = facts;
         _operations = operations;
@@ -102,6 +105,7 @@ internal sealed partial class ProgramPaidCardRuntime : IProgramTargetPaymentQuer
         _slashRedirectTargets = slashRedirectTargets;
         _skillRuntimeState = skillRuntimeState;
         _turn = turn;
+        _discardSuits = discardSuits;
     }
 
     private static ProgramSkillCardSetBinding CardSet(ProgramSkillFrame frame, string bind) =>
