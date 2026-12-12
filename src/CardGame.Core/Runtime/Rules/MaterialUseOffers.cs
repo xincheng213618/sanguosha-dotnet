@@ -8,7 +8,7 @@ internal sealed record MaterialUseEntry(int CardId, CardLocation Source, long En
 internal sealed record MaterialUseOrigin(long FrameId, int InstructionIndex, CardConversionSource Source,
     string GameplayHash, MaterialUseEntry Material, long UseId, long ActionId);
 internal sealed record MaterialUseOfferState(int InstructionIndex, IReadOnlyList<MaterialUseEntry> Entries,
-    bool ForbidResponses, MaterialUseEntry? Selected = null, MaterialUseOrigin? Issued = null,
+    bool ForbidResponses, bool CanDecline, MaterialUseEntry? Selected = null, MaterialUseOrigin? Issued = null,
     bool AwaitingAttackCleanup = false);
 
 public sealed partial record ProgramSkillFrame
@@ -23,25 +23,66 @@ public sealed partial record CardUseFrame
 
 internal interface IMaterialUseOffer : IProgramRuntimeOperations
 {
-    SkillProgramStepOutcome Offer(ProgramSkillFrame frame, IReadOnlyList<MaterialUseEntry> entries, bool forbidResponses);
+    SkillProgramStepOutcome Offer(ProgramSkillFrame frame, IReadOnlyList<MaterialUseEntry> entries,
+        bool forbidResponses, bool canDecline = true);
     PromptChoice ChooseAi(PendingDecision decision, ProgramSkillFrame frame);
 }
 
 internal interface IMaterialUseQueries : IProgramSelectionQuery
 {
     Card? Find(int actor, int? cardId);
+    bool HasHandUse(int actor);
+    IReadOnlyList<MaterialUseEntry> HandEntries(int actor);
+    IEnumerable<LegalAction> Actions(CharacterState actor, Card card);
 }
 
 // Only this one physical entry is playable. It never joins the actor's ordinary
 // hand or conversion pool, even during the native executor's second legality check.
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class MaterialUseQueries(IProgramRuntimeFrames frames, ICardZoneQueries zones,
-    ICardZoneEntryQueries entries) : IMaterialUseQueries
+    ICardZoneEntryQueries entries, IMatchParticipantStateAccess players, CoreNativeLegalActionsEntries legal)
+    : IMaterialUseQueries
 {
+    // A synchronous preview has no accepting frame yet. Scope the native legality
+    // query to this exact hand entry and release it before offering activation.
+    private MaterialUseEntry? _preview;
+
+    public IReadOnlyList<MaterialUseEntry> HandEntries(int actor)
+    {
+        var hand = CardLocation.Hand(actor);
+        return zones.CardsAt(hand).Select(card => new MaterialUseEntry(card.Id, hand,
+            entries.CurrentEntry(hand, card.Id) ?? throw new InvalidOperationException("Missing hand entry."))).ToArray();
+    }
+
+    public bool HasHandUse(int actor)
+    {
+        var previous = _preview;
+        try
+        {
+            foreach (var entry in HandEntries(actor))
+            {
+                _preview = entry;
+                if (Find(actor, entry.CardId) is { } card && Actions(players.At(actor), card).Any()) return true;
+            }
+            return false;
+        }
+        finally { _preview = previous; }
+    }
+
+    public IEnumerable<LegalAction> Actions(CharacterState actor, Card card) =>
+        legal.BuildLegalActionsCore(actor, false, card.Id, card).Where(action =>
+            action.CardId == card.Id && action.ConversionSource is null &&
+            action.AdditionalConversionSources is not { Count: > 0 } &&
+            action.Kind is not (LegalActionKind.Recast or LegalActionKind.UseProgramSkill or
+                LegalActionKind.UseEquipmentEffect or LegalActionKind.RevealGeneral or LegalActionKind.EndPlay) &&
+            (action.PlayedCardKind is not { } kind || kind == card.Kind ||
+                card.Kind == CardKind.Slash && kind == CardKind.FireSlash));
+
     public Card? Find(int actor, int? cardId)
     {
         if (cardId is not > 0) return null;
-        MaterialUseEntry? entry = frames.Top switch
+        MaterialUseEntry? entry = _preview is { } preview && preview.Source.OwnerSeat == actor && preview.CardId == cardId
+            ? preview : frames.Top switch
         {
             ProgramSkillFrame { MaterialUseOffer: { Issued: null } offer } parent
                 when parent.OwnerSeat == actor && parent.InstructionIndex == offer.InstructionIndex =>
@@ -70,7 +111,7 @@ internal sealed class MaterialUseQueries(IProgramRuntimeFrames frames, ICardZone
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IProgramContentQueries content, IProgramTurnQueries turns, IMatchParticipantStateAccess players,
-    IMaterialUseQueries materials, INativeCursorSuspensions cursors, CoreNativeLegalActionsEntries legal,
+    IMaterialUseQueries materials, INativeCursorSuspensions cursors,
     CoreNativeActionDispatchEntries dispatch, CoreGameEngineCardUseLifecycleEntries uses,
     ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phase, ICoreAiBrainsAiBrainsAccess brains,
     DeferredRuntime<CorePlayerViewProjectionRuntime> views) : IMaterialUseOffer
@@ -79,7 +120,7 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
     private const string Use = "material-use", Skip = "material-use-skip";
 
     public SkillProgramStepOutcome Offer(ProgramSkillFrame frame, IReadOnlyList<MaterialUseEntry> entries,
-        bool forbidResponses)
+        bool forbidResponses, bool canDecline = true)
     {
         frame = frames.ActiveProgram(frame.Id);
         if (frames.Top?.Id != frame.Id || prompts.Current is not null || frame.MaterialUseOffer is not null ||
@@ -87,7 +128,7 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
             entries.DistinctBy(e => e.CardId).Count() != entries.Count)
             throw new InvalidOperationException("An optional use needs distinct physical entries on its active program.");
         if (entries.Count == 0 || !players.At(frame.OwnerSeat).IsAlive) return SkillProgramStepOutcome.Continue;
-        var state = new MaterialUseOfferState(frame.InstructionIndex, Array.AsReadOnly(entries.ToArray()), forbidResponses);
+        var state = new MaterialUseOfferState(frame.InstructionIndex, Array.AsReadOnly(entries.ToArray()), forbidResponses, canDecline);
         frames.ReplaceTop(frame = frame with { MaterialUseOffer = state });
         var options = Options(frame, state);
         if (options.Count == 0)
@@ -97,12 +138,14 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
         }
 
         var skill = content.Skill(frame.SkillId);
-        var choices = options.Select(option => option.Choice).Append(Decline(frame)).ToArray();
-        prompts.Set(new(DecisionKind.ProgramTrigger, frame.OwnerSeat, $"【{skill.Name}】你可以使用其中一张牌。",
+        var choices = options.Select(option => option.Choice).ToList();
+        if (canDecline) choices.Add(Decline(frame));
+        var message = canDecline ? $"【{skill.Name}】你可以使用其中一张牌。" : $"【{skill.Name}】请选择一张牌使用。";
+        prompts.Set(new(DecisionKind.ProgramTrigger, frame.OwnerSeat, message,
             choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(),
             frame.OwnerSeat)
         {
-            PromptId = prompts.NextId(), IsPrivate = true, Choices = choices,
+            PromptId = prompts.NextId(), IsPrivate = true, Choices = choices.ToArray(),
             SkillPrompt = new(frame.SkillId, skill.Name, skill.Name, skill.Description)
         }, players.At(frame.OwnerSeat).IsHuman);
         return SkillProgramStepOutcome.AwaitChoice;
@@ -117,14 +160,8 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
         foreach (var entry in state.Entries)
         {
             if (materials.Find(actor.Seat, entry.CardId) is not { } card) continue;
-            foreach (var action in legal.BuildLegalActionsCore(actor, false, card.Id, card))
+            foreach (var action in materials.Actions(actor, card))
             {
-                if (action.CardId != card.Id || action.ConversionSource is not null ||
-                    action.AdditionalConversionSources is { Count: > 0 } ||
-                    action.Kind is LegalActionKind.Recast or LegalActionKind.UseProgramSkill or
-                        LegalActionKind.UseEquipmentEffect or LegalActionKind.RevealGeneral or LegalActionKind.EndPlay ||
-                    action.PlayedCardKind is { } kind && kind != card.Kind &&
-                        !(card.Kind == CardKind.Slash && kind == CardKind.FireSlash)) continue;
                 var choice = new PromptChoice(new(FormattableString.Invariant($"{Use}.{frame.Id}.{frame.InstructionIndex}.{result.Count}.{card.Id}")),
                     $"【{card.DisplayName}】{CoreNativeCardClassificationsRuntime.GetSuitDisplayName(card.Suit)}{card.RankText} · {action.Description}",
                     [card.Id], action.TargetSeats,
@@ -151,8 +188,9 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
             _ when option.Action.TargetSeats.Count == 0 => 1,
             _ => option.Action.TargetSeats.Sum(seat => brains._aiBrains[frame.OwnerSeat].ScoreProgramTarget(view, seat, damage))
         };
-        var best = Options(frame, frame.MaterialUseOffer!).OrderByDescending(Score).FirstOrDefault();
-        var id = best is not null && Score(best) > 0 ? best.Choice.Id : Decline(frame).Id;
+        var state = frame.MaterialUseOffer!;
+        var best = Options(frame, state).OrderByDescending(Score).First();
+        var id = !state.CanDecline || Score(best) > 0 ? best.Choice.Id : Decline(frame).Id;
         return decision.Choices.Single(c => c.Id == id);
     }
 
@@ -164,7 +202,7 @@ internal sealed class MaterialUseOffers(IProgramRuntimeFrames frames, IProgramRu
             prompts.Current is not { Kind: DecisionKind.ProgramTrigger, IsPrivate: true } prompt ||
             prompt.PlayerSeat != frame.OwnerSeat || prompt.SkillPrompt?.SkillId != frame.SkillId)
             throw new InvalidOperationException("The material choice lost its original issuer.");
-        if (supplied.Id == Decline(frame).Id && supplied.Cards.Count == 0 && supplied.Targets.Count == 0)
+        if (state.CanDecline && supplied.Id == Decline(frame).Id && supplied.Cards.Count == 0 && supplied.Targets.Count == 0)
         {
             prompts.Clear();
             frames.ReplaceTop(frame with { MaterialUseOffer = null });

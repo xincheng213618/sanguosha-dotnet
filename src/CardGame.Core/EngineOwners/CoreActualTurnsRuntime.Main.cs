@@ -70,9 +70,11 @@ internal sealed partial class CoreActualTurnsRuntime
             TargetPredictions = [],
             DamageRecipientSeats = null,
             DamageAmountsBySeat = null,
+            HasElementalDamage = false,
             OwnerFirstDamageFrameId = null,
             OwnerSlashDamageRecipientSeats = null
         };
+        _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects = ProgramPhaseSkips.TakeNextTurn(current);
         _coreCardUseModulesOperations.ExpireOwnerTurnStartDamageModifiers(current.Seat);
         _coreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerPlayPhaseKillCountByCurrentPlayerSlashCountThisTurnUsedOrPlayedSlashDuringPlayPhaseWoodenOxUsedThisTurnAccess._slashCountThisTurn = 0;
         _coreCardUseDebitsOperations.ResetCardUseDebitPhase();
@@ -160,10 +162,23 @@ internal sealed partial class CoreActualTurnsRuntime
             return;
         }
 
-        _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Preparation, current.Seat);
+        var skipPreparation = _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects
+            .HasFlag(GameEngine.DelayedTurnEffects.SkipPreparationPhase);
+        if (skipPreparation)
+        {
+            _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects &= ~GameEngine.DelayedTurnEffects.SkipPreparationPhase;
+            _coreActualDiscardRecoveryPhasesOperations.RecordActualPhaseSkipped(ActualDiscardRecoveryPhaseKind.Preparation, current.Seat);
+        }
+        else
+            _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Preparation, current.Seat);
         _coreDeferredBenefitsProgramsOperations.ApplyQueuedNextTurnRuleModifiers(current.Seat);
-        _coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects = GameEngine.DelayedTurnEffects.None;
         _characterZhangLiaoAnniversaryGodOperations.ApplyAnniversaryCuixiDrawSkip(current.Seat);
+        if (skipPreparation)
+        {
+            _coreMatchLogOperations.AddLog("DelayedCardEffect", $"{current.Name} 跳过准备阶段。", current.Seat);
+            BeginTurnStartAfterProgramLifecycle(current);
+            return;
+        }
         if (_characterQiaoZhouOlOperations.TryBeginQiaoZhouPreparation(current))
             return;
         if (_coreProgramLifecycleOperations.TryBeginTurnStartProgramWindow(current))
@@ -407,6 +422,16 @@ internal sealed partial class CoreActualTurnsRuntime
 
         var previous = _coreMatchParticipantsPlayersAccess._players[_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat];
         _coreProgramLifecycleOperations.CancelScheduledProgramPhase();
+        if (_coreDelayedTurnEffectsPendingTurnDelayedEffectsAccess._pendingTurnDelayedEffects.HasFlag(GameEngine.DelayedTurnEffects.SkipEndingPhase))
+        {
+            // Retire the preceding phase without opening an Ending. The actual
+            // turn still owns cleanup, TurnEnded and its deferred observers.
+            _coreActualDiscardRecoveryPhasesOperations.ClearActualDiscardRecoveryPhase();
+            _coreActualDiscardRecoveryPhasesOperations.RecordActualPhaseSkipped(ActualDiscardRecoveryPhaseKind.Ending, previous.Seat);
+            _coreMatchLogOperations.AddLog("DelayedCardEffect", $"{previous.Name} 跳过结束阶段。", previous.Seat);
+            FinalizeEndTurn(previous);
+            return;
+        }
         _coreActualDiscardRecoveryPhasesOperations.StartActualDiscardRecoveryPhase(ActualDiscardRecoveryPhaseKind.Ending, previous.Seat);
         _coreCardUseModulesOperations.IssueEndingHandColorRestrictions(previous);
         _characterHuaXiongMouMobileOperations.RecoverMouYangweiAtEnding(previous.Seat);

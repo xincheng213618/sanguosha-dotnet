@@ -761,6 +761,14 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(liuYe.GeneralId),
                 "OL Liu Ye has two printed skills independent of his equipment and Guandu version.");
 
+            model.GeneralGallerySearchText = "皇甫嵩";
+            var huangfuSong = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:huangfu-song");
+            Program.Assert(huangfuSong.IsPlayable && huangfuSong.HealthImages.Count == 4 &&
+                huangfuSong.Skills.Select(skill => skill.Name).SequenceEqual(["焰靖", "奋钺"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(huangfuSong.GeneralId) &&
+                model.GeneralGalleryEntries.Any(entry => entry.GeneralId == "wumiao:huangfu-song"),
+                "OL Huangfu Song and Wu Huangfu Song remain distinct playable variants.");
+
             model.GeneralGallerySearchText = "张曼成";
             var zhangManCheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:zhang-man-cheng");
             Program.Assert(zhangManCheng.IsPlayable && zhangManCheng.HealthImages.Count == 4 &&

@@ -402,7 +402,9 @@ public sealed partial class GameEngine
         SkipDrawPhase = 1,
         SkipPlayPhase = 2,
         SkipJudgmentPhase = 4,
-        SkipDiscardPhase = 8
+        SkipDiscardPhase = 8,
+        SkipPreparationPhase = 16,
+        SkipEndingPhase = 32
     }
 
     internal enum TargetCardEffect

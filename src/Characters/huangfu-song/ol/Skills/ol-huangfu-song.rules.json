@@ -1,0 +1,22 @@
+{
+  "skills": [
+    {
+      "id": "ol:yanjing", "revision": 1,
+      "triggers": [{
+        "id": "ignite", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": true,
+        "effects": [{ "op": "resolveYanjing", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:fenyue", "revision": 1,
+      "triggers": [{
+        "id": "turn-end", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "anyLiving",
+        "optional": true,
+        "effects": [
+          { "op": "resolveFenyue", "target": "owner" },
+          { "op": "commitConversionPolarity", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

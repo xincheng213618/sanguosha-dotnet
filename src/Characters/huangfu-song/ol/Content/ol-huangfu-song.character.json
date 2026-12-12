@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:huangfu-song",
+  "skills": [
+    {
+      "registrationOrder": 924710,
+      "programBundle": "ol-huangfu-song",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:yanjing",
+        "name": "焰靖",
+        "description": "准备阶段，你可以对一名其他角色造成1点火焰伤害。然后你跳过本回合接下来的X个阶段，该角色跳过其下回合的第X个阶段（X为其此时的体力值）。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924740,
+      "programBundle": "ol-huangfu-song",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:fenyue",
+        "name": "奋钺",
+        "description": "转换技，每回合结束时，若本回合你受到过伤害或有角色受到过属性伤害，你可以发动此技能。阳：摸两张牌。阴：使用一张牌。",
+        "executionForms": "State, Trigger",
+        "tags": "Conversion"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924750,
+      "pools": {
+        "current": 924750
+      },
+      "definition": {
+        "id": "ol:huangfu-song",
+        "name": "皇甫嵩",
+        "portraitKey": "ol-huangfu-song",
+        "skillId": "ol:yanjing",
+        "additionalSkillIds": [
+          "ol:fenyue"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:huangfu-song",
+        "variantId": "ordinary",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

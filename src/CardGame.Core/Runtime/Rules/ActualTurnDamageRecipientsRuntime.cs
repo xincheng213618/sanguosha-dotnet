@@ -5,12 +5,14 @@ namespace CardGame.Core;
 public sealed partial record ActualTurnProgression
 {
     internal IReadOnlyList<int>? DamageAmountsBySeat { get; init; }
+    internal bool HasElementalDamage { get; init; }
 }
 
 internal interface IActualTurnDamageRecipients : IProgramSelectionQuery
 {
     bool HasReceivedDamage(int seat);
     int? DamageReceivedAtTurnEnd(int seat, int actualTurn, int turnOwner);
+    bool HasElementalDamageAtTurnEnd(int actualTurn, int turnOwner);
     bool HasReceivedSlashDamageFromTurnOwner(int seat);
     bool IsFirstDamageDealtByTurnOwner(long damageFrameId);
 }
@@ -32,13 +34,22 @@ internal sealed class ActualTurnDamageRecipientsRuntime(
         return IsCurrent(turn) && turn.DamageRecipientSeats?.Contains(seat) == true;
     }
 
-    public int? DamageReceivedAtTurnEnd(int seat, int actualTurn, int turnOwner)
+    private ActualTurnProgression? Completed(int actualTurn, int turnOwner)
     {
         var turn = turns._turnProgression;
         if (!demand.RequiresFact(ProgramTrackedFact.ActualTurnDamageAmounts) ||
             turns._phase != TurnPhase.Finished || actualTurn != turns._turnNumber || turn.TurnNumber != actualTurn ||
-            turn.OwnerSeat != turnOwner || turns._currentSeat != turnOwner || (uint)seat >= (uint)participants.Players.Count)
+            turn.OwnerSeat != turnOwner || turns._currentSeat != turnOwner)
             return null;
+        return turn;
+    }
+
+    public bool HasElementalDamageAtTurnEnd(int actualTurn, int turnOwner) =>
+        Completed(actualTurn, turnOwner)?.HasElementalDamage == true;
+
+    public int? DamageReceivedAtTurnEnd(int seat, int actualTurn, int turnOwner)
+    {
+        if ((uint)seat >= (uint)participants.Players.Count || Completed(actualTurn, turnOwner) is not { } turn) return null;
         return turn.DamageAmountsBySeat?[seat] ?? 0;
     }
 
@@ -87,7 +98,11 @@ internal sealed class ActualTurnDamageRecipientsRuntime(
         {
             var amounts = turn.DamageAmountsBySeat?.ToArray() ?? new int[participants.Players.Count];
             amounts[damage.TargetSeat] = checked(amounts[damage.TargetSeat] + damage.Amount);
-            turn = turn with { DamageAmountsBySeat = Array.AsReadOnly(amounts) };
+            turn = turn with
+            {
+                DamageAmountsBySeat = Array.AsReadOnly(amounts),
+                HasElementalDamage = turn.HasElementalDamage || damage.Nature != DamageNature.Normal
+            };
         }
         if (turn.DamageRecipientSeats?.Contains(damage.TargetSeat) != true)
             turn = turn with

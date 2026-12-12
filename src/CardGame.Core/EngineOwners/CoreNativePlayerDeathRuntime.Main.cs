@@ -39,6 +39,7 @@ internal sealed partial class CoreNativePlayerDeathRuntime
             victim.IsAlive = false;
             victim.IsResting = death.WillRest;
             victim.SkipNextDrawPhase = false;
+            victim.NextTurnPhaseSkips = GameEngine.DelayedTurnEffects.None;
             if (death.WillRest)
             {
                 victim.IsFaceDown = false;
