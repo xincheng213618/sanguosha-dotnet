@@ -14,6 +14,7 @@ internal static partial class OlPeiXiuChecks
         Array.Fill(stock, new("standard:dodge", Suit.Heart, 2));
         var probe = ContentRegistry.Build(new StandardContentPackage(), new Fixture(stock, hand, 0, true));
         var setups = new Dictionary<string, (int Seed, int[] Hand, int[] Deck)>();
+        var sampled = 0;
         foreach (var seed in Enumerable.Range(1, 15).Append(21))
         {
             var game = Start(probe, seed, Wounded);
@@ -91,6 +92,24 @@ internal static partial class OlPeiXiuChecks
                 Require(Journey(game).Exchanged, "The second map grants another usable exchange in this Play phase.");
                 Same(game, GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, registry));
             }
+
+            // A finished province's cities stay eligible after opening the next map.
+            var pool = map.Cities.Select(c => c.SkillId).Append(map.SkillId).Append(Journey(game).Map.SkillId)
+                .Where(registry.Skills.ContainsKey).ToHashSet();
+            if (pool.Count <= 3) return;
+            Pass(game, 0);
+            var offer = Next(game);
+            var choices = offer.Choices.Select(c => c.Parameters.GetValueOrDefault("map-skill")).ToArray();
+            Require(offer.SkillPrompt?.SkillId == Maozhu && choices.Length == 3 &&
+                choices.Distinct().Count() == 3 && choices.All(id => id != null && pool.Contains(id)),
+                $"{name}: choose three distinct registered skills without any unvisited city of the new map.");
+            if (sampled++ == 0)
+            {
+                var restored = Cold(game, registry);
+                Require(P(restored)!.Choices.Select(c => c.Id).SequenceEqual(offer.Choices.Select(c => c.Id)),
+                    "The turn-end offer cannot reroll on restore.");
+            }
         });
+        Require(sampled > 0, "At least one route must exercise random sampling across maps.");
     }
 }

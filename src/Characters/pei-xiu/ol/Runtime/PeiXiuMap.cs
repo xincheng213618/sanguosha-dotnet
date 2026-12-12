@@ -2,7 +2,7 @@ namespace CardGame.Core;
 
 internal enum PeiXiuEffect { Draw, Recover, Move }
 
-internal sealed record PeiXiuCity(int Cell, string Name, PeiXiuEffect Effect, int Amount, Suit Direction = Suit.None);
+internal sealed record PeiXiuCity(int Cell, string Name, string SkillId, PeiXiuEffect Effect, int Amount, Suit Direction = Suit.None);
 
 internal sealed record PeiXiuRoute(int End, int Visited, IReadOnlyList<PeiXiuCity> NewCities)
 {
@@ -13,13 +13,14 @@ internal sealed class PeiXiuMap
 {
     internal const int AllCities = 0b1111;
     internal string Name { get; }
+    internal string SkillId { get; }
     internal int Start { get; }
     internal IReadOnlyList<int> Roads { get; }
     internal IReadOnlyList<PeiXiuCity> Cities { get; }
 
     // Cell numbers run from 1 to 25, left to right and top to bottom.
     // Bits in Visited refer to the stable city order, not cell number.
-    internal PeiXiuMap(string name, int start, int[] roads, PeiXiuCity[] cities)
+    internal PeiXiuMap(string name, string skillId, int start, int[] roads, PeiXiuCity[] cities)
     {
         if (roads.Any(cell => cell is < 1 or > 25) || roads.Distinct().Count() != roads.Length ||
             !roads.Contains(start) || cities.Length != 4 || cities.Select(c => c.Cell).Distinct().Count() != 4 ||
@@ -28,6 +29,7 @@ internal sealed class PeiXiuMap
                 (c.Effect == PeiXiuEffect.Move) != (c.Direction != Suit.None)))
             throw new ArgumentException($"Invalid roads or cities in {name}.");
         Name = name;
+        SkillId = skillId;
         Start = start;
         Roads = Array.AsReadOnly(roads);
         Cities = Array.AsReadOnly(cities);

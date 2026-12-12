@@ -5,6 +5,9 @@
       "triggers": [{
         "id": "start", "window": "ownActualTurnStarted", "subject": "owner", "optional": false,
         "effects": [{ "op": "openPeiXiuMap", "target": "owner" }]
+      }, {
+        "id": "reward", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "own", "optional": false,
+        "effects": [{ "op": "chooseMapSkill", "target": "owner" }]
       }]
     },
     {

@@ -359,6 +359,7 @@ public enum SkillProgramEffectOp
     OpenPeiXiuMap = 925400,
     ResolveJinlan = 925410,
     ResolveOlCaifeng = 925420,
+    ChooseMapSkill = 925440,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

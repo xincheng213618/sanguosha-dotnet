@@ -1,0 +1,103 @@
+{
+  "skills": [
+    {
+      "id": "ol:map-wenxi", "revision": 1,
+      "triggers": [{
+        "id": "first-suit", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": false,
+        "condition": { "kind": "cardActionSuitIs", "suits": ["spade", "heart", "club", "diamond"] },
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-yanzhou", "revision": 1,
+      "triggers": [{
+        "id": "recovery", "window": "afterHpRecovered", "subject": "owner", "optional": false,
+        "usageScope": "turn", "usageLimit": 1,
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-chenliu", "revision": 1,
+      "triggers": [{
+        "id": "skip-discard", "window": "discardPhaseStarting", "subject": "owner", "optional": false,
+        "effects": [{ "op": "skipTurnPhases", "target": "owner", "phases": ["discard"] }]
+      }]
+    },
+    {
+      "id": "ol:map-julu", "revision": 1,
+      "triggers": [{
+        "id": "spade-loss", "window": "cardsMoved", "subject": "owner", "optional": false,
+        "sourceZones": ["hand", "equipment"], "movementOccurrence": "perOwnerBatch",
+        "ownerZoneLoss": { "zones": ["hand", "equipment"], "expectedValue": true },
+        "usageScope": "turn", "usageLimit": 1,
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-pingyuan", "revision": 1,
+      "triggers": [{
+        "id": "empty-hand", "window": "cardsMoved", "subject": "owner", "optional": false,
+        "sourceZones": ["hand"], "movementOccurrence": "perBatch", "usageScope": "turn", "usageLimit": 1,
+        "condition": {
+          "kind": "all", "children": [
+            { "kind": "compare", "left": { "kind": "sourceZoneCountBefore" },
+              "operator": "greaterThan", "right": { "kind": "integerConstant", "value": 0 } },
+            { "kind": "compare", "left": { "kind": "sourceZoneCountAfter" },
+              "operator": "equal", "right": { "kind": "integerConstant", "value": 0 } }
+          ]
+        },
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-qiaoxian", "revision": 1,
+      "triggers": [{
+        "id": "after-damage", "window": "afterDamageApplied", "subject": "owner",
+        "damageOccurrence": "perDamage", "optional": true,
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-yinping", "revision": 1,
+      "modifiers": [{ "id": "distance", "query": "incomingDistance", "operation": "add", "value": 1, "priority": 0 }]
+    },
+    {
+      "id": "ol:map-yizhou", "revision": 1,
+      "cardPolicies": [{ "id": "no-delayed-target", "kind": "prohibitDelayedTrickTarget" }]
+    },
+    {
+      "id": "ol:map-chengdu", "revision": 1,
+      "triggers": [{
+        "id": "self-use", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": false,
+        "usageScope": "turn", "usageLimit": 1,
+        "condition": { "kind": "cardActionTargetIsOwner" },
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-anding", "revision": 1,
+      "triggers": [{
+        "id": "prevent-propagation", "window": "beforeDamageApplied", "subject": "damageTarget", "optional": false,
+        "effects": [{ "op": "preventCurrentDamage", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:map-jiuyuan", "revision": 1,
+      "modifiers": [{
+        "id": "all-in-range", "query": "cardTargetCount", "operation": "set",
+        "valueExpression": "otherLivingPlayerCount", "priority": 0,
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"]
+      }]
+    },
+    {
+      "id": "ol:map-dunhuang", "revision": 1,
+      "triggers": [{
+        "id": "cancelled", "window": "slashFullyDodged", "ownerRelation": "actor", "optional": false,
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    }
+  ]
+}

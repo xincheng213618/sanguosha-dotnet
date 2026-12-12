@@ -98,14 +98,7 @@ internal sealed class ResolveOlCaifengDescriptor : ProgramOperationDescriptorBas
                 !paid.CardIds.Contains(card.Id))
             .Select(card => card.Id).ToArray();
         if (candidates.Length == 0) return SkillProgramStepOutcome.Continue;
-        var count = Math.Min(paid.CardIds.Count, candidates.Length);
-        var random = host.GetCapability<IMatchRandomSource>();
-        for (var i = 0; i < count && i + 1 < candidates.Length; ++i)
-        {
-            var next = i + random.Next(candidates.Length - i);
-            (candidates[i], candidates[next]) = (candidates[next], candidates[i]);
-        }
-        var chosen = candidates[..count];
+        var chosen = host.GetCapability<IMatchRandomSource>().Sample(candidates, paid.CardIds.Count);
         var disclosure = chosen.Any(id => zones.GetLocation(id) == CardLocation.DrawPile)
             ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.FaceUp;
         host.GetCapability<IProgramBoundCardMovementOperations>().MoveMultipleSources(chosen,

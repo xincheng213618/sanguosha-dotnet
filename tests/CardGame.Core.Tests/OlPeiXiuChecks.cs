@@ -36,14 +36,16 @@ internal static partial class OlPeiXiuChecks
         return game;
     }
 
-    private sealed class Fixture(ContentDeckPhysicalCard[] stock, int hand, int draw, bool wounded = false) : IGameContentPackage
+    private sealed class Fixture(ContentDeckPhysicalCard[] stock, int hand, int draw, bool wounded = false,
+        string? printedSkill = null) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-ol-pei-xiu", new(1, 0));
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
             if (wounded)
-                builder.AddGeneral(new(Wounded, "裴秀", "", Maozhu, "wei", 4, [Jinlan, CaifengId]) { InitialHp = 1 });
+                builder.AddGeneral(new(Wounded, "裴秀", "", Maozhu, "wei", 4,
+                    printedSkill == null ? [Jinlan, CaifengId] : [Jinlan, CaifengId, printedSkill]) { InitialHp = 1 });
             foreach (var other in Seats.Skip(1))
                 builder.AddGeneral(new(other, other, "", "standard:none", "qun", 4));
             const string deck = "fixture:ol-pei-xiu-deck";
@@ -54,9 +56,11 @@ internal static partial class OlPeiXiuChecks
         }
     }
 
-    private static PeiXiuJourney Journey(GameEngine game) =>
+    private static CharacterState Holder(GameEngine game) =>
         ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!)[0].PeiXiuJourney
+            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!)[0];
+
+    private static PeiXiuJourney Journey(GameEngine game) => Holder(game).PeiXiuJourney
             ?? throw new InvalidOperationException("Maozhu did not open a map.");
 
     private static void Pass(GameEngine game, int seat)
@@ -67,8 +71,18 @@ internal static partial class OlPeiXiuChecks
 
     private static void NextRound(GameEngine game)
     {
-        for (int seat = 0; seat < 4; seat++) Pass(game, seat);
+        Pass(game, 0);
+        PassJingzhou(game);
+        for (int seat = 1; seat < 4; seat++) Pass(game, seat);
         AtPlay(game, 0);
+    }
+
+    private static void PassJingzhou(GameEngine game)
+    {
+        Require(Next(game).SkillPrompt?.SkillId == Maozhu, "The open province belongs to the finished turn.");
+        Answer(game, c => c.Parameters.GetValueOrDefault("map-skill") == "ol:map-jingzhou");
+        Require(Next(game).SkillPrompt?.SkillId == "ol:map-jingzhou", "The holder may decline the gift.");
+        Answer(game, c => c.Parameters.GetValueOrDefault("program-action") == "map-hand-cancel");
     }
 
     internal static void OpenMap()
@@ -128,6 +142,7 @@ internal static partial class OlPeiXiuChecks
         Require(Journey(game) is { Position: 18, Visited: 0 } && Hand(game, 0).Length == 2,
             "The counterspell travels south using its own club suit and cancels the draw.");
         Pass(game, 0);
+        PassJingzhou(game);
         AtPlay(game, 1);
         Play(game, 1, attack, 0);
         Require(Next(game) is { Kind: DecisionKind.RespondDodge, PlayerSeat: 0 }, "A response on another turn.");
@@ -156,8 +171,14 @@ internal static partial class OlPeiXiuChecks
         Require(resolved.IsSupersetOf([Maozhu, Jinlan]) &&
             game.Events.Any(e => e.Payload is ProgramSkillResolvedEvent { SkillId: CaifengId, Completed: true }),
             $"The AI should actually play all three skills. Observed triggers {string.Join(", ", resolved)}.");
+        var awards = game.Events.Select(e => e.Payload).OfType<SkillsAcquiredEvent>()
+            .Where(e => e.SourceSkillId == Maozhu).Select(e => e.SkillIds.Single()).ToArray();
+        Require(awards.Length > 0 && awards.All(id => id.StartsWith("ol:map-", StringComparison.Ordinal)),
+            "The AI must reach the reward window and acquire a real map skill.");
         var replay = GameReplay.Replay(game.CreateCheckpoint().Options, game.AcceptedCommands, registry);
-        Require(replay.State.Winner == game.State.Winner, "Replay preserves the AI winner.");
+        Require(replay.State.Winner == game.State.Winner &&
+            replay.Events.Select(e => e.Payload).OfType<SkillsAcquiredEvent>().Where(e => e.SourceSkillId == Maozhu)
+                .Select(e => e.SkillIds.Single()).SequenceEqual(awards), "Replay preserves the AI winner and map awards.");
         Same(game, replay);
     }
 
@@ -166,7 +187,10 @@ internal static partial class OlPeiXiuChecks
         const string bundle = "ol-pei-xiu";
         SkillBundleChecks.RejectChanges(bundle, 0,
             s => s["triggers"]![0]!["optional"] = true,
-            s => s["triggers"]![0]!["window"] = "gameStarting");
+            s => s["triggers"]![0]!["window"] = "gameStarting",
+            s => s["triggers"]![1]!["window"] = "turnEnding",
+            s => s["triggers"]![1]!["turnOwnerScope"] = "anyLiving",
+            s => s["triggers"]![1]!["optional"] = true);
         SkillBundleChecks.RejectChanges(bundle, 1,
             s => s["triggers"]![0]!["optional"] = false,
             s => s["triggers"]![0]!["includeResponseUses"] = false);

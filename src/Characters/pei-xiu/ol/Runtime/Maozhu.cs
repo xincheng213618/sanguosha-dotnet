@@ -27,16 +27,20 @@ internal sealed class OpenPeiXiuMapDescriptor : ProgramOperationDescriptorBase, 
     [ProgramCatalogValidation(925400)]
     internal static void Validate(string path, SkillProgram program)
     {
-        const SkillProgramEffectOp op = SkillProgramEffectOp.OpenPeiXiuMap;
-        if (program.Id != Maozhu.Skill && !program.Triggers.Any(t => t.Effects.Any(e => e.Op == op)) &&
-            !program.Activations.Any(a => a.Effects.Any(e => e.Op == op))) return;
+        static bool MapEffect(SkillProgramEffect effect) => effect.Op is
+            SkillProgramEffectOp.OpenPeiXiuMap or SkillProgramEffectOp.ChooseMapSkill;
+        if (program.Id != Maozhu.Skill && !program.Triggers.Any(t => t.Effects.Any(MapEffect)) &&
+            !program.Activations.Any(a => a.Effects.Any(MapEffect))) return;
         if (program.Id != Maozhu.Skill || program.Activations.Count != 0 || program.Modifiers.Count != 0 ||
             program.ViewAs.Count != 0 || program.Triggers is not
-            [{ Id: "start", Window: SkillProgramTriggerWindow.OwnActualTurnStarted, Subject: SkillProgramTriggerSubject.Owner,
-               Optional: false, IsSkillInvocation: true, MarkerCost: null, UsageLimit: null, UsageScope: null,
-               DynamicUsageLimit: null, Condition.Kind: SkillProgramTriggerConditionKind.Always,
-               Effects: [{ Op: op, Target: SkillProgramEffectTarget.Owner }] }])
-            throw new InvalidOperationException($"{path}: Maozhu must open a map at the start of the owner's actual turn.");
+            [{ Id: "start", Window: SkillProgramTriggerWindow.OwnActualTurnStarted,
+               Effects: [{ Op: SkillProgramEffectOp.OpenPeiXiuMap, Target: SkillProgramEffectTarget.Owner }] },
+             { Id: "reward", Window: SkillProgramTriggerWindow.AfterTurnEnded, TurnOwnerScope: SkillProgramTurnOwnerScope.Own,
+               Effects: [{ Op: SkillProgramEffectOp.ChooseMapSkill, Target: SkillProgramEffectTarget.Owner }] }] ||
+            program.Triggers.Any(t => t is not { Subject: SkillProgramTriggerSubject.Owner, Optional: false,
+                IsSkillInvocation: true, MarkerCost: null, UsageLimit: null, UsageScope: null,
+                DynamicUsageLimit: null, Condition.Kind: SkillProgramTriggerConditionKind.Always }))
+            throw new InvalidOperationException($"{path}: Maozhu opens a map at turn start and grants one skill at actual turn end.");
     }
 
     public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,

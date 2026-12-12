@@ -8,6 +8,24 @@ internal interface IMatchRandomSource : IProgramRuntimeOperations
     void Shuffle<T>(IList<T> values);
 }
 
+internal static class MatchSampling
+{
+    // Sample positions without replacement. Never reorder the engine's deck or an issued offer.
+    internal static T[] Sample<T>(this IMatchRandomSource random, IReadOnlyList<T> candidates, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        count = Math.Min(count, candidates.Count);
+        if (count == 0) return [];
+        var pool = candidates.ToArray();
+        for (var i = 0; i < count && i + 1 < pool.Length; i++)
+        {
+            var next = i + random.Next(pool.Length - i);
+            (pool[i], pool[next]) = (pool[next], pool[i]);
+        }
+        return count == pool.Length ? pool : pool[..count];
+    }
+}
+
 /// <summary>
 /// A tiny deterministic generator. Keeping its state in one integer makes seeded
 /// matches reproducible without depending on the implementation details of System.Random.

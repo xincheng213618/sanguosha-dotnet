@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "ol:map-wenxi": {
+      "name": "闻喜",
+      "description": "每回合每种花色限一次，你使用该花色的牌后摸一张牌。"
+    },
+    "ol:map-yanzhou": {
+      "name": "兖州",
+      "description": "每回合限一次，你回复体力后摸一张牌。"
+    },
+    "ol:map-chenliu": {
+      "name": "陈留",
+      "description": "你跳过弃牌阶段。"
+    },
+    "ol:map-julu": {
+      "name": "巨鹿",
+      "description": "每回合限一次，你失去点数为2至9的黑桃牌后，摸一张牌。"
+    },
+    "ol:map-pingyuan": {
+      "name": "平原",
+      "description": "每回合限一次，你失去最后的手牌后摸一张牌。"
+    },
+    "ol:map-qiaoxian": {
+      "name": "谯县",
+      "description": "你受到伤害后，可以摸一张牌。"
+    },
+    "ol:map-yinping": {
+      "name": "阴平",
+      "description": "其他角色计算与你的距离时加1。"
+    },
+    "ol:map-yizhou": {
+      "name": "益州",
+      "description": "你不能成为延时锦囊牌的目标。"
+    },
+    "ol:map-chengdu": {
+      "name": "成都",
+      "description": "每回合限一次，你对自己使用牌后摸一张牌。"
+    },
+    "ol:map-anding": {
+      "name": "安定",
+      "description": "防止你受到的传导伤害。"
+    },
+    "ol:map-jiuyuan": {
+      "name": "九原",
+      "description": "你使用【杀】时可以额外指定任意名合法目标。"
+    },
+    "ol:map-dunhuang": {
+      "name": "敦煌",
+      "description": "你使用的【杀】被抵消后，你摸一张牌。"
+    }
+  }
+}
