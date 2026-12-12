@@ -1,0 +1,19 @@
+{
+  "skills": [{
+    "id": "card:xiongsuan",
+    "revision": 1,
+    "activations": [{
+      "id": "strike",
+      "minCards": 1, "maxCards": 1, "sourceZones": ["hand"],
+      "minTargets": 1, "maxTargets": 1, "targetKind": "anyLiving",
+      "usesPerTurn": null, "usesPerPhase": 1,
+      "effects": [
+        { "op": "discardSelected", "target": "owner", "amount": 1 },
+        { "op": "damage", "target": "selectedTarget", "amount": 1 },
+        { "op": "draw", "target": "owner", "amount": 3, "awaitMovementTriggers": true },
+        { "op": "loseHp", "target": "owner", "amount": 1,
+          "condition": { "kind": "expression", "expr": ["not", ["same", "owner", "selectedTarget"]] } }
+      ]
+    }]
+  }]
+}

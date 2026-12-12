@@ -136,6 +136,10 @@ public static class GeneralGalleryCatalog
         groups.Add("card:lei-tong", "sp");
         groups.Add("card:chen-wu-dong-xi", "sp");
         groups.Add("card:mi-fu-ren", "sp");
+        groups.Add("card:li-jue-guo-si", "sp");
+        groups.Add("card:zang-ba", "sp");
+        groups.Add("card:wu-pu", "sp");
+        groups.Add("card:zong-yu", "sp");
         groups.Add("card:dong-wan", "sp");
         groups.Add("card:xue-ling-yun", "sp");
         groups.Add("card:wu-ban", "sp");

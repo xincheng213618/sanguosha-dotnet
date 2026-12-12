@@ -1,0 +1,16 @@
+{
+  "skills": [{
+    "id": "card:hengjiang",
+    "revision": 1,
+    "triggers": [{
+      "id": "reduce", "window": "afterDamageApplied", "subject": "owner",
+      "optional": true, "damageOccurrence": "perDamagePoint",
+      "effects": [{ "op": "reduceTurnOwnerHandLimit", "target": "owner" }]
+    }, {
+      "id": "reward", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "anyLiving",
+      "optional": false, "isSkillInvocation": false,
+      "invocation": { "source": "afterTurnEnded" },
+      "effects": [{ "op": "drawForTurnPenalties", "target": "owner" }]
+    }]
+  }]
+}

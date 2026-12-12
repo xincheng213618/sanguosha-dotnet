@@ -1,0 +1,37 @@
+{
+  "skills": [
+    {
+      "id": "card:qiao",
+      "revision": 1,
+      "triggers": [{
+        "id": "exchange-discards", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+        "optional": true, "usageScope": "turn", "usageLimit": 2,
+        "condition": { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] },
+        "effects": [
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "actor" },
+            "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile", "awaitMovementTriggers": true },
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "owner" },
+            "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile",
+            "skipIfNoCards": true, "awaitMovementTriggers": true }
+        ]
+      }]
+    },
+    {
+      "id": "card:chengshang",
+      "revision": 1,
+      "triggers": [{
+        "id": "match-use", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "singleActionInstance": true,
+        "optional": true, "usageScope": "phase", "usageLimit": 1,
+        "condition": { "kind": "all", "children": [
+          { "kind": "cardActionActorIsCurrentTurn" },
+          { "kind": "cardActionPhaseIsPlay" },
+          { "kind": "not", "children": [{ "kind": "cardUseCausedDamage" }] }
+        ] },
+        "effects": [{ "op": "obtainAllMatchingUseCards", "target": "owner" }]
+      }]
+    }
+  ]
+}

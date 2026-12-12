@@ -48,7 +48,8 @@ internal sealed partial class CoreGameEngineAfterTurnEndedProgramsRuntime
             throw new InvalidOperationException("After-turn-ended programs require the completed actual turn and prior due chain.");
         if (parent.AfterTurnEnded is null)
         {
-            var items = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && _coreNationalSkillsOperations.GetSkillBindingShard(p).GetInstanceTriggers(SkillProgramTriggerWindow.AfterTurnEnded).Count != 0).SelectMany(owner =>
+            // An issued end-of-turn benefit can outlive its original trigger binding.
+            var items = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).SelectMany(owner =>
             {
                 var facts = _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(owner);
                 if (_coreNationalSkillsOperations.GetSkillBindingShard(owner).GetInstanceTriggers(SkillProgramTriggerWindow.AfterTurnEnded).Any(t => t.Trigger.Effects.Any(e => e.Op == SkillProgramEffectOp.DrawFudaoRecordedPair)))

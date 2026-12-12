@@ -54,6 +54,10 @@ A designation mark can be issued to one other living target of the current damag
 
 The original `DrawPhaseObligationFrame` supplies its actual `DrawCount` and freezes the count for each issuer and marker before running Draw-ended observers. A skipped phase or a phase with zero actual draws leaves the marks in place. This includes a full replacement of the phase draw. An inserted Draw phase qualifies independently. The issuer requests the product of the two counts through the native draw producer. Once issued, the draw and its movement children finish even after skill loss. Only then does the operation remove up to the frozen count for that issuer. Marks added during the reward and marks from other issuers stay separate.
 
+## Issued benefits at the actual end of a turn
+
+After the due chain completes, the actual turn-end window collects candidates for every living seat. The candidate pipeline can supply an already issued benefit even when the recipient no longer has a bound turn-end trigger. Each benefit checks its original seat and turn before delivery. Ordinary bound triggers still require their own eligibility.
+
 ## Applied state lifetimes
 
 - A permission for the recipient's next draw or discard uses the first completed native instruction issued after the grant. Match the draw owner or logical discard executor and the actual turn. `NativeLogicalDiscardInvocationRecordedEvent.LastBatchId` identifies the batch of the last completed primary material by movement sequence, just as the draw receipt identifies its final batch. Replay rebuilds this internal discard field. Multiple cards in one instruction yield one follow-up per grant. For 泽烈, bind all matching grants to that original batch before any follow-up draws or discards. Consume each grant before paying it, clear unused grants on actual turn return or recipient death, and preserve them through loss of the issuing skill.

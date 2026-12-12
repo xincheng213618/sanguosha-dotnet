@@ -1,0 +1,58 @@
+{
+  "skills": [
+    {
+      "id": "card:duanti", "revision": 1,
+      "triggers": [
+        {
+          "id": "finished-use", "window": "cardUseCompleted", "ownerRelation": "actor",
+          "singleActionInstance": true, "optional": false,
+          "effects": [
+            { "op": "recover", "target": "owner", "amount": 1 },
+            { "op": "countCompletedCards", "target": "owner" }
+          ]
+        },
+        {
+          "id": "finished-response", "window": "cardResponseCompleted", "ownerRelation": "actor",
+          "optional": false,
+          "effects": [
+            { "op": "recover", "target": "owner", "amount": 1 },
+            { "op": "countCompletedCards", "target": "owner" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "card:shicao", "revision": 1,
+      "activations": [{
+        "id": "declare", "usesPerTurn": null,
+        "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving",
+        "effects": [
+          { "op": "chooseOption", "target": "owner", "resultBind": "category",
+            "options": [{ "id": "basic" }, { "id": "trick" }, { "id": "equipment" }] },
+          { "op": "chooseOption", "target": "owner", "resultBind": "end",
+            "options": [{ "id": "top" }, { "id": "bottom" }] },
+          { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "end", "optionId": "top" }, "resultBind": "from-top" },
+          { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true, "fromBottom": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "end", "optionId": "bottom" }, "resultBind": "from-bottom" },
+          { "op": "inspectOppositePileEnd", "target": "owner", "sourceBind": "from-top",
+            "condition": { "kind": "choiceIs", "sourceBind": "end", "optionId": "top" } },
+          { "op": "inspectOppositePileEnd", "target": "owner", "sourceBind": "from-bottom",
+            "condition": { "kind": "choiceIs", "sourceBind": "end", "optionId": "bottom" } },
+          { "op": "skillState", "target": "owner", "action": "suppress", "match": { "skillIds": ["card:shicao"] },
+            "condition": { "kind": "any", "children": [
+              { "kind": "all", "children": [
+                { "kind": "choiceIs", "sourceBind": "end", "optionId": "top" },
+                { "kind": "expression", "expr": ["==", ["number", "missed-top"], 1] }
+              ] },
+              { "kind": "all", "children": [
+                { "kind": "choiceIs", "sourceBind": "end", "optionId": "bottom" },
+                { "kind": "expression", "expr": ["==", ["number", "missed-bottom"], 1] }
+              ] }
+            ] },
+            "until": [{ "event": "turnCleanup", "participant": { "kind": "turnOwner" }, "timing": "before" }] }
+        ]
+      }]
+    }
+  ]
+}

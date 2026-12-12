@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wu-pu",
+  "skills": [
+    {
+      "registrationOrder": 927400,
+      "programBundle": "card-wu-pu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:duanti",
+        "name": "锻体",
+        "description": "锁定技，你每使用或打出五张牌后，回复1点体力，然后增加1点体力上限（至多增加5点）。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 927401,
+      "programBundle": "card-wu-pu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:shicao",
+        "name": "识草",
+        "description": "出牌阶段，你可以声明一种牌的类别，从牌堆顶或牌堆底摸一张牌。若摸到的牌与你声明的类别不同，你观看另一端的两张牌，然后此技能本回合失效。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927402,
+      "pools": {
+        "current": 927402
+      },
+      "definition": {
+        "id": "card:wu-pu",
+        "name": "吴普",
+        "portraitKey": "card-wu-pu",
+        "skillId": "card:duanti",
+        "additionalSkillIds": [
+          "card:shicao"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:wu-pu",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

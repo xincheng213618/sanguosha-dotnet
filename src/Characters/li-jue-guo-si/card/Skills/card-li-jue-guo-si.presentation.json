@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:xiongsuan": {
+      "name": "凶算",
+      "description": "出牌阶段限一次，你可以弃置一张手牌，对一名角色造成1点伤害，然后摸三张牌。若你选择了其他角色，你失去1点体力。"
+    }
+  }
+}

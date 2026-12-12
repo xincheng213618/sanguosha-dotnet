@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zang-ba",
+  "skills": [
+    {
+      "registrationOrder": 927300,
+      "programBundle": "card-zang-ba",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:hengjiang",
+        "name": "横江",
+        "description": "你每受到1点伤害后，可以令当前回合角色本回合手牌上限减1。回合结束时，若本回合你发动过此技能，你摸一张牌。若该角色在本回合弃牌阶段没有弃置过牌，改为摸等同于你本回合发动此技能次数的牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927301,
+      "pools": { "current": 927301 },
+      "definition": {
+        "id": "card:zang-ba",
+        "name": "臧霸",
+        "portraitKey": "card-zang-ba",
+        "skillId": "card:hengjiang",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zang-ba",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

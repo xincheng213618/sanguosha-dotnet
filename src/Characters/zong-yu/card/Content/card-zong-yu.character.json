@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zong-yu",
+  "skills": [
+    {
+      "registrationOrder": 927500,
+      "programBundle": "card-zong-yu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:qiao",
+        "name": "气傲",
+        "description": "每回合限两次，当你成为其他角色使用牌的目标后，你可以弃置该角色的一张牌，然后你弃置一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 927501,
+      "programBundle": "card-zong-yu",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:chengshang",
+        "name": "承赏",
+        "description": "出牌阶段限一次，你使用的指定其他角色为目标的牌结算结束后，若此牌没有造成伤害，你可以获得牌堆中所有与此牌花色点数均相同的牌。若你没有因此获得牌，此技能视为未发动过。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927502,
+      "pools": {
+        "current": 927502
+      },
+      "definition": {
+        "id": "card:zong-yu",
+        "name": "宗预",
+        "portraitKey": "card-zong-yu",
+        "skillId": "card:qiao",
+        "additionalSkillIds": [
+          "card:chengshang"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:zong-yu",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}
