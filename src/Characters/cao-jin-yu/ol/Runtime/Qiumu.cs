@@ -59,10 +59,7 @@ internal sealed class QiumuRuntime(IProgramRuntimeFrames frames, IProgramRuntime
                 history.FindFinalizedUse(use) is not { } original || original.Action.EffectiveIsRed != red)
                 continue;
 
-            // Optional extra targets can be designated after the first finalized window.
-            if (fact.PrimaryTargets?.Contains(victim) == true ||
-                history.FindLatestAction(original.Action.ActionId) is { } latest &&
-                latest.ActorSeat == owner && ActualCardUseTargets.PrincipalTargets(latest).Contains(victim))
+            if (ActualCardUseTargets.WasPrincipalTarget(history, fact, victim))
                 return true;
         }
         return false;

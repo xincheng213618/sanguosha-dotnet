@@ -1082,6 +1082,13 @@ internal sealed partial class ProgramAiEstimateContext
             _ownerDraw -= 1d;
             _estimatedHandCount = Math.Max(0d, _estimatedHandCount - 1d);
         }
+        else if (effect.CardOwnerRef?.Kind == ProgramParticipantRef.EventTarget &&
+                 effect.Destination == SkillProgramCardDestination.DiscardPile &&
+                 _publicContext.SelectedTarget is not null)
+        {
+            // Price the public loss of a card without inspecting a private hand slot.
+            _targetDraw -= 1d;
+        }
         else if (effect.CardOwnerRef?.Kind == ProgramParticipantRef.Actor &&
                  !_publicContext.CardActionActorIsOwner &&
                  effect.Destination == SkillProgramCardDestination.OwnerHand)

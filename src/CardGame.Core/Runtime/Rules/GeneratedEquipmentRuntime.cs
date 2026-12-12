@@ -37,22 +37,33 @@ internal sealed class GeneratedEquipmentRuntime(ICardZoneQueries cards, ICardMov
 
     internal void CaptureNativeMaterialDeparture(CardMovementRecord fact)
     {
-        if (fact.To != CardLocation.OutsideGame || fact.From == fact.To ||
-            Card(fact.CardId).EquipmentOrigin is not { } origin ||
-            !rules.Value.EquipmentRules.DestinationPolicies.TryGetValue(origin.SourceId, out var policy) ||
-            !policy.DestroyOnEquipmentExit || fact.From.Zone != CardZoneKind.Equipment) return;
-        materialClaims.CaptureRetirement(fact);
+        if (IsDirectDestruction(fact)) materialClaims.CaptureRetirement(fact);
     }
 
-    internal bool IsDestroyedMaterial(CardMovementRecord m) => m.To == CardLocation.OutsideGame &&
-        m.Reason.Value == DestroyReason && Card(m.CardId).EquipmentOrigin is not null;
+    // Direct destruction keeps the original reason (including a recast). Both the
+    // material retirement and the payment check must use the same source policy.
+    private bool IsDirectDestruction(CardMovementRecord fact) =>
+        fact.From.Zone == CardZoneKind.Equipment && fact.To == CardLocation.OutsideGame &&
+        Card(fact.CardId) is { EquipmentOrigin: { } origin } card && origin.CardId == card.Id &&
+        card.Kind == fact.CardKind &&
+        rules.Value.EquipmentRules.DestinationPolicies.TryGetValue(origin.SourceId, out var policy) &&
+        policy.DestroyOnEquipmentExit && policy.AcceptsKind(card.Kind);
+
+    internal bool IsDestroyedMaterial(CardMovementRecord m)
+    {
+        if (m.To != CardLocation.OutsideGame) return false;
+        if (m.Reason.Value == DestroyReason) return Card(m.CardId).EquipmentOrigin is not null;
+        var journal = history.Read();
+        return m.Sequence > 0 && m.Sequence <= journal.Count && journal[m.Sequence - 1] == m && IsDirectDestruction(m);
+    }
 
     internal bool WasDestroyed(int cardId, CardLocation from, CardLocation to)
     {
         if (to != CardLocation.OutsideGame || Card(cardId).EquipmentOrigin is null) return false;
         var destroyed = history.Last(m => m.CardId == cardId && IsDestroyedMaterial(m));
-        return destroyed is not null && (destroyed.From == from || history.Last(m => m.CardId == cardId &&
-            m.Sequence < destroyed.Sequence && m.To == CardLocation.DiscardPile)?.From == from);
+        return destroyed is not null && (destroyed.From == from || destroyed.From == CardLocation.DiscardPile &&
+            history.Last(m => m.CardId == cardId && m.Sequence < destroyed.Sequence &&
+                m.To == CardLocation.DiscardPile)?.From == from);
     }
 
     // Both records are existing public physical facts. Batch identity makes a simultaneous
@@ -63,7 +74,8 @@ internal sealed class GeneratedEquipmentRuntime(ICardZoneQueries cards, ICardMov
         var lost = movements.Where(m => m.TurnNumber == turn.TurnNumber && IsDestroyedMaterial(m) &&
             Card(m.CardId).EquipmentOrigin is { } origin && origin.InitialOwnerSeat == frame.OwnerSeat &&
             origin.IssuingSkillId == frame.SkillId).ToArray();
-        return lost.Select(m => movements.Last(p => p.Sequence < m.Sequence && p.CardId == m.CardId &&
-            p.To == CardLocation.DiscardPile)).Select(m => m.BatchId == 0 ? m.Sequence : m.BatchId).Distinct().Count();
+        return lost.Select(m => m.From.Zone == CardZoneKind.Equipment ? m :
+                movements.Last(p => p.Sequence < m.Sequence && p.CardId == m.CardId && p.To == CardLocation.DiscardPile))
+            .Select(m => m.BatchId == 0 ? m.Sequence : m.BatchId).Distinct().Count();
     }
 }

@@ -140,7 +140,8 @@ public enum CardKind
     FiveElementsFan,
     Sanlue,
     TianjiDiagram,
-    TaigongYinfu
+    TaigongYinfu,
+    OlThunderChariot = 924350
 }
 
 public enum Suit

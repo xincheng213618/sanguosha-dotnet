@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "刘晔";
+            var liuYe = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:liu-ye");
+            Program.Assert(liuYe.IsPlayable && liuYe.HealthImages.Count == 3 &&
+                liuYe.Skills.Select(skill => skill.Name).SequenceEqual(["平垣", "料意"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(liuYe.GeneralId),
+                "OL Liu Ye has two printed skills independent of his equipment and Guandu version.");
+
             model.GeneralGallerySearchText = "张曼成";
             var zhangManCheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:zhang-man-cheng");
             Program.Assert(zhangManCheng.IsPlayable && zhangManCheng.HealthImages.Count == 4 &&

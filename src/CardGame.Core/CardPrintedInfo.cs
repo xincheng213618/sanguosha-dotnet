@@ -38,7 +38,8 @@ public static class CardPrintedInfo
             CardKind.ZhuqueFan, CardKind.BorrowedSword, CardKind.GhostDragonCrescentBlade,
             CardKind.ScarletBloodSword, CardKind.XingtianAxe, CardKind.RedBloodBlade, CardKind.GeneralWeapon,
             CardKind.Xuanjian, CardKind.WushuangHalberd, CardKind.CrimsonSoulZither,
-            CardKind.ShuraInfernoHalberd, CardKind.ThunderChariot, CardKind.QiBaoDao, CardKind.BaiBiDao, CardKind.ZhanhunDao,
+            CardKind.ShuraInfernoHalberd, CardKind.ThunderChariot, CardKind.OlThunderChariot,
+            CardKind.QiBaoDao, CardKind.BaiBiDao, CardKind.ZhanhunDao,
             CardKind.AnqiFeiren, CardKind.YaodaoChitong, CardKind.ShanheXingtianAxe, CardKind.Leizhen);
         Add(PrintedCardTerms.Play, CardKind.BarbarianAssault, CardKind.ArrowBarrage, CardKind.Duel,
             CardKind.BaguaFormation, CardKind.ZhangbaSerpentSpear, CardKind.QizhengXiangsheng,

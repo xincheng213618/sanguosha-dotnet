@@ -1,0 +1,51 @@
+{
+  "skills": [
+    {
+      "id": "ol:pingyuan", "revision": 1,
+      "triggers": [
+        {
+          "id": "initial", "window": "gameStarting", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "resolvePingyuan", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "pingyuan", "optionId": "install" } }
+          ]
+        },
+        {
+          "id": "start", "window": "ownActualTurnStarted", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "resolvePingyuan", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "choiceIs", "sourceBind": "pingyuan", "optionId": "install" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ol:liaoyi", "revision": 1,
+      "triggers": [{
+        "id": "first-target", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+        "onlyDesignatedCardTargets": true, "optional": true,
+        "effects": [
+          { "op": "chooseOption", "target": "owner", "resultBind": "liaoyi", "options": [{ "id": "draw" }, { "id": "nullify" }] },
+          { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+            "condition": { "kind": "choiceIs", "sourceBind": "liaoyi", "optionId": "draw" } },
+          { "op": "nullifyCurrentCardEffect", "target": "owner",
+            "condition": { "kind": "choiceIs", "sourceBind": "liaoyi", "optionId": "nullify" } }
+        ]
+      }]
+    },
+    {
+      "id": "equipment:ol-thunder-chariot", "revision": 1,
+      "triggers": [{
+        "id": "discard-after-damage", "window": "afterDamageApplied", "subject": "damageSource",
+        "damageOccurrence": "perDamage", "optional": true, "condition": { "kind": "damageTargetIsOther" },
+        "effects": [{
+          "op": "selectAndMoveOwnedCard", "target": "owner", "chooserRef": { "kind": "owner" },
+          "cardOwnerRef": { "kind": "eventTarget" }, "zones": ["hand", "equipment", "judgment"],
+          "count": 1, "destination": "discardPile", "skipIfNoCards": true, "awaitMovementTriggers": true
+        }]
+      }]
+    }
+  ]
+}

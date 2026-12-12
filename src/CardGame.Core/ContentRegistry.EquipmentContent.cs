@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CardGame.Core;
 
@@ -10,6 +11,9 @@ public sealed partial class ContentRegistry
     public IReadOnlyList<EquipmentContentPackage> EquipmentPackages { get; }
 
     private sealed record RegisteredEquipmentContent(string OwnerPackageId, EquipmentContentPackage Package);
+    private sealed record DestinationPolicyFingerprint(string SourceId, bool DestroyOnEquipmentExit,
+        bool RestrictInitialPlacementToOwnerEquipment, string? RequiredEquipmentKind,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AllowEquipmentTransfer);
 
     private static string ExtendEquipmentContentHash(string legacyContentHash,
         IReadOnlyList<RegisteredEquipmentContent> registrations)
@@ -35,11 +39,10 @@ public sealed partial class ContentRegistry
                 {
                     Kind = binding.Kind.ToString(), binding.SkillId, binding.GrantPrefix
                 }).ToArray(),
-                DestinationPolicies = item.Package.DestinationPolicies.OrderBy(policy => policy.SourceId, StringComparer.Ordinal).Select(policy => new
-                {
-                    policy.SourceId, policy.DestroyOnEquipmentExit, policy.RestrictInitialPlacementToOwnerEquipment,
-                    RequiredEquipmentKind = policy.RequiredEquipmentKind?.ToString()
-                }).ToArray(),
+                DestinationPolicies = item.Package.DestinationPolicies.OrderBy(policy => policy.SourceId, StringComparer.Ordinal)
+                    .Select(policy => new DestinationPolicyFingerprint(policy.SourceId, policy.DestroyOnEquipmentExit,
+                        policy.RestrictInitialPlacementToOwnerEquipment, policy.RequiredEquipmentKind?.ToString(),
+                        policy.AllowEquipmentTransfer)).ToArray(),
                 OperationDependencies = item.Package.OperationDependencies.OrderBy(dependency => dependency.Operation)
                     .ThenBy(dependency => dependency.Kind).Select(dependency => new
                     {

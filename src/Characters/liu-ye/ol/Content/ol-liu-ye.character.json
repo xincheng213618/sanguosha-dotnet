@@ -1,0 +1,63 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:liu-ye",
+  "skills": [
+    {
+      "registrationOrder": 924350,
+      "programBundle": "ol-liu-ye",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:pingyuan",
+        "name": "平垣",
+        "description": "游戏开始时或你的回合开始时，若你的装备区没有【霹雳车】，你可以将【霹雳车】置入装备区（顶替原装备）并摸一张牌。若已有【霹雳车】，你可以移动此牌或视为使用一张【杀】。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924351,
+      "programBundle": "ol-liu-ye",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:liaoyi",
+        "name": "料意",
+        "description": "当前回合角色本回合首次对你使用牌时，你可以摸一张牌或令此牌对你无效。发动后，本局不能再对该角色发动“料意”。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924352,
+      "programBundle": "ol-liu-ye",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "equipment:ol-thunder-chariot",
+        "name": "霹雳车",
+        "description": "你对其他角色造成伤害后，可以弃置其区域里的一张牌。【霹雳车】进入非装备区时销毁。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924353,
+      "pools": {
+        "current": 924353
+      },
+      "definition": {
+        "id": "ol:liu-ye",
+        "name": "刘晔",
+        "portraitKey": "ol-liu-ye",
+        "skillId": "ol:pingyuan",
+        "additionalSkillIds": [
+          "ol:liaoyi"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:liu-ye",
+        "variantId": "ordinary",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

@@ -313,6 +313,7 @@ public enum SkillProgramEffectOp
     ResolveZhengbi = 924330,
     ResolveFengying = 924335,
     ResolveJuezhi = 924345,
+    ResolvePingyuan = 924350,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

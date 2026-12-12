@@ -41,6 +41,8 @@ internal static class EquipmentRegistrationChecks
             Build(Pack(policy: new("test:equipment-origin", RequiredEquipmentKind: CardKind.Xuanjian))).ContentHash != baseline.ContentHash &&
             Build(Pack(policy: new("test:equipment-origin", DestroyOnEquipmentExit: true,
                 RestrictInitialPlacementToOwnerEquipment: true, RequiredEquipmentKind: CardKind.Xuanjian))).ContentHash != baseline.ContentHash &&
+            Build(Pack(policy: new("test:equipment-origin", DestroyOnEquipmentExit: true,
+                RequiredEquipmentKind: CardKind.Xuanjian) { AllowEquipmentTransfer = true })).ContentHash != baseline.ContentHash &&
             Build(Pack(policy: new("test:equipment-origin", DestroyOnEquipmentExit: true, RequiredEquipmentKind: CardKind.LionBelt))).ContentHash != baseline.ContentHash &&
             Build(Pack(dependency: new(SkillProgramEffectOp.EquipSampledGenerals, CardKind.Xuanjian))).ContentHash != baseline.ContentHash &&
             Build(Pack(dependency: new(SkillProgramEffectOp.PlaceNamedWeapon, CardKind.LionBelt))).ContentHash != baseline.ContentHash,

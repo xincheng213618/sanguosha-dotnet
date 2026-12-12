@@ -33,6 +33,13 @@ internal interface IActualCardUseHistoryCapture : IProgramRuntimeOperations
 
 internal static class ActualCardUseTargets
 {
+    // Preserve the first finalized target set while also recognizing optional targets
+    // designated on the same action later. A changed actor cannot add targets for the old actor.
+    internal static bool WasPrincipalTarget(IActualCardUseHistoryQueries history, CardUseHistoryFact fact, int seat) =>
+        fact.PrimaryTargets?.Contains(seat) == true ||
+        fact.ActionId is { } id && history.FindLatestAction(id) is { } latest &&
+        latest.ActorSeat == fact.ActorSeat && PrincipalTargets(latest).Contains(seat);
+
     internal static int[] PrincipalTargets(CardActionContext action) => PrincipalTargets(action.EffectiveKind,
         action.ActorSeat, action.TargetSeats, action.EffectiveDesignatedTargetSeats);
 

@@ -19,15 +19,23 @@ internal sealed class NativeCardActionInvalidationExecutionRuntime(
     public bool TryCompleteSimple(long useId, ProgramSimpleCardContinuation continuation,
         NativeSimpleCardCancellationBoundary boundary)
     {
-        if (_invalidations.TryReadSimpleCancellation(useId, continuation.Effect, boundary) is not { } policy)
-            return false;
+        var policy = _invalidations.TryReadSimpleCancellation(useId, continuation.Effect, boundary);
+        var skipTarget = boundary == NativeSimpleCardCancellationBoundary.BeforeTargetEffects &&
+            _frames.Top is CardUseFrame { IneffectiveTargetSeats: { } skipped } current && current.Id == useId &&
+            (uint)current.TargetIndex < current.TargetSeats.Count && skipped.Contains(current.TargetSeats[current.TargetIndex]);
+        if (policy is null && !skipTarget) return false;
         if (_frames.Top is not CardUseFrame use || use.Id != useId)
             throw new InvalidOperationException("An ineffective simple use must drain its original native children before completion.");
-        foreach (var card in _tricks.GetCardUsePhysicalCards(useId))
+        // A skipped target retains the materials for any remaining effects.
+        // FinishCardUse advances the target cursor before retiring the last payment.
+        if (policy is not null)
         {
-            if (!_materials.PreservesMaterialAtCompletion(useId, card.Id) &&
-                _zones._cardZones.GetLocation(card.Id) == CardLocation.Processing)
-                _movement.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, policy.CleanupReason);
+            foreach (var card in _tricks.GetCardUsePhysicalCards(useId))
+            {
+                if (!_materials.PreservesMaterialAtCompletion(useId, card.Id) &&
+                    _zones._cardZones.GetLocation(card.Id) == CardLocation.Processing)
+                    _movement.MoveCard(card, CardLocation.Processing, CardLocation.DiscardPile, policy.CleanupReason);
+            }
         }
         var original = use.CardId == 0 ? new Card(0, use.CardKind, Suit.None, 0) :
             _representations.Get(useId, use.CardId, requireProcessing: false);

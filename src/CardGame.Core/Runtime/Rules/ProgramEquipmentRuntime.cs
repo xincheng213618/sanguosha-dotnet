@@ -4,6 +4,11 @@ using CardGame.Core.RuntimeEntries;
 
 namespace CardGame.Core;
 
+internal interface IProgramEquipmentCreation : IProgramRuntimeOperations
+{
+    Card Create(ProgramSkillFrame supplied, EquipmentCardTemplate template, string source);
+}
+
 /// <summary>Shared physical equipment acquisition, private offers and native placement.</summary>
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class ProgramEquipmentRuntime(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
@@ -11,9 +16,10 @@ internal sealed class ProgramEquipmentRuntime(IProgramRuntimeFrames frames, IPro
     IMatchRandomSource random, IKernelCardZoneStoreAccess store,
     ICoreGameEngineAdvancedWeaponsGeneratedPhysicalCardIdsAccess generated,
     DeferredRuntime<CoreTrustedCardZoneDiagnosticsRuntime> diagnostics,
+    DeferredRuntime<CoreGameEngineEquipmentContentRuntime> equipmentContent,
     CoreGameEngineProgramLifecycleEntries bindings, CoreGameEngineAdvancedWeaponsEntries placement,
     CoreGameEngineBoundCardMovementContinuationEntries movements,
-    IKernelCreateProgramExpressionWorldOperations expressions) : IProgramEquipmentHost
+    IKernelCreateProgramExpressionWorldOperations expressions) : IProgramEquipmentHost, IProgramEquipmentCreation
 {
     public SkillProgramStepOutcome Offer(ProgramSkillFrame supplied, SkillProgramEffect effect)
     {
@@ -43,15 +49,29 @@ internal sealed class ProgramEquipmentRuntime(IProgramRuntimeFrames frames, IPro
         var frame = (ProgramSkillFrame)frames.Top!;
         var offer = frame.EquipmentOffer!;
         var template = offer.Templates[int.Parse(choice.Parameters["template-index"])];
-        var id = diagnostics.Value.CreateCardZoneDiagnostics().Select(entity => entity.CardId).DefaultIfEmpty().Max() + 1;
-        var card = new Card(id, template.Kind, template.Suit, template.Rank)
-        { EquipmentOrigin = new(id, offer.Source, frame.OwnerSeat) { IssuingSkillId = frame.SkillId } };
-        store._cardZones.AddGeneratedCard(card);
-        generated._generatedPhysicalCardIds.Add(id);
+        var card = Create(frame, template, offer.Source);
         prompts.Clear();
         frames.ReplaceTop(frame with { EquipmentOffer = null });
-        bindings.SetProgramCardSet(frame.Id, offer.ResultBind, [id], SkillProgramCardSetVisibility.Public, [CardLocation.OutsideGame]);
+        bindings.SetProgramCardSet(frame.Id, offer.ResultBind, [card.Id], SkillProgramCardSetVisibility.Public, [CardLocation.OutsideGame]);
         frames.AdvanceProgram(frame.Id);
+    }
+
+    public Card Create(ProgramSkillFrame supplied, EquipmentCardTemplate template, string source)
+    {
+        var frame = frames.ActiveProgram(supplied.Id);
+        var rules = equipmentContent.Value.EquipmentRules;
+        if (frame.OwnerSeat != supplied.OwnerSeat || frame.SkillId != supplied.SkillId ||
+            frame.SkillInstanceId != supplied.SkillInstanceId || frame.GameplayHash != supplied.GameplayHash ||
+            !rules.IsEquipment(template.Kind) || !Enum.IsDefined(template.Suit) ||
+            template.Suit == Suit.None || template.Rank is < 1 or > 13 ||
+            !rules.DestinationPolicies.TryGetValue(source, out var policy) || !policy.AcceptsKind(template.Kind))
+            throw new InvalidOperationException("Generated equipment requires an active issuer and matching source policy.");
+        var id = checked(diagnostics.Value.CreateCardZoneDiagnostics().Select(entity => entity.CardId).DefaultIfEmpty().Max() + 1);
+        var card = new Card(id, template.Kind, template.Suit, template.Rank)
+        { EquipmentOrigin = new(id, source, frame.OwnerSeat) { IssuingSkillId = frame.SkillId } };
+        store._cardZones.AddGeneratedCard(card);
+        generated._generatedPhysicalCardIds.Add(id);
+        return card;
     }
 
     public void Select(ProgramSkillFrame frame, SkillProgramEffect effect)

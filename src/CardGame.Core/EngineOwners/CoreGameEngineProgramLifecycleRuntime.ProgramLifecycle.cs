@@ -680,6 +680,10 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             publishedTargets = [grantedUse.ActorSeat];
         if (effects.Any(effect => effect.Op is SkillProgramEffectOp.RecoverOtherDyingVictimTo or SkillProgramEffectOp.SelectDyingOwnedCard) && windowContext is { Window: SkillProgramTriggerWindow.DyingEntering, TargetSeat: { } dyingVictim })
             publishedTargets = [dyingVictim];
+        if (windowContext is { Window: SkillProgramTriggerWindow.AfterDamageApplied, TargetSeat: { } victim } &&
+            effects is [{ Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, CardOwnerRef.Kind: ProgramParticipantRef.EventTarget,
+                Destination: SkillProgramCardDestination.DiscardPile }])
+            publishedTargets = [victim];
         if (effects.Any(e => e.Op == SkillProgramEffectOp.ObtainDamageTargetCardAndResolveCategory) && windowContext?.TargetSeat is { } obtainTarget)
             publishedTargets = [obtainTarget];
         if (effects.Any(e => e.Op == SkillProgramEffectOp.DiscardDamageTargetAndClaimMount) && windowContext?.TargetSeat is { } mountTarget)
