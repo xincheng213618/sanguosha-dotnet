@@ -1,0 +1,31 @@
+{
+  "skills": [
+    {
+      "id": "mobile:duanjin", "revision": 1,
+      "triggers": [{
+        "id": "after-basic-use", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "cardCategories": ["basic"], "includeResponseUses": true, "optional": true,
+        "effects": [{ "op": "resolveDuanjin", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "mobile:kaigong", "revision": 1,
+      "triggers": [
+        {
+          "id": "dealing", "window": "afterDamageApplied", "subject": "damageSource",
+          "optional": true, "damageOccurrence": "perDamage",
+          "usageScope": "turn", "usageLimit": 1, "namedUsageGroup": "exchange",
+          "condition": { "kind": "otherDamageParticipantAlive" },
+          "effects": [{ "op": "resolveKaigong", "target": "owner" }]
+        },
+        {
+          "id": "taking", "window": "afterDamageApplied", "subject": "owner",
+          "optional": true, "damageOccurrence": "perDamage",
+          "usageScope": "turn", "usageLimit": 1, "namedUsageGroup": "exchange",
+          "condition": { "kind": "otherDamageParticipantAlive" },
+          "effects": [{ "op": "resolveKaigong", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

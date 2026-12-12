@@ -1,0 +1,65 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:li-dian",
+  "skills": [
+    {
+      "registrationOrder": 924550,
+      "programBundle": "mobile-ji-li-dian",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:duanjin",
+        "name": "断津",
+        "description": "你使用的基本牌结算后，可以弃置一名本回合使用过牌的其他角色的一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924560,
+      "programBundle": "mobile-ji-li-dian",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:kaigong",
+        "name": "慨公",
+        "description": "每回合限一次，你对其他角色造成伤害后，或受到其他角色造成的伤害后，你可以从你或该角色一人的手牌中选择并展示至多两张牌，将其与等量牌堆底的牌交换。若双方交换的牌合计有至少三种花色，你可使用其中一张，不受次数限制且不计次数。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924570,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "mobile:ji-li-dian-heyu",
+        "name": "合御",
+        "description": "锁定技，若同阵营的骥乐进在场，你获得【断津】弃置的牌。若同阵营的骥张辽在场，以【慨公】使用的牌不能被响应。",
+        "executionForms": "State",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924580,
+      "pools": {
+        "current": 924580
+      },
+      "definition": {
+        "id": "mobile:ji-li-dian",
+        "name": "骥李典",
+        "portraitKey": "mobile-ji-li-dian",
+        "skillId": "mobile:duanjin",
+        "additionalSkillIds": [
+          "mobile:kaigong",
+          "mobile:ji-li-dian-heyu"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:li-dian",
+        "variantId": "ji",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

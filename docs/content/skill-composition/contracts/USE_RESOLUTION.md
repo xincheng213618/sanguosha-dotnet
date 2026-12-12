@@ -29,6 +29,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Native execution and typed returns
 
+- `IMaterialUseOffer` permits one optional, unconverted use from a set of exact hand or draw-pile entries supplied by an owning program. The actor sees a private choice. A foreign hand remains the physical provider. Recheck the entry and targets on acceptance. The use keeps normal distance and prohibitions while bypassing Slash and Alcohol counts. An optional no-response policy attaches to that use only.
+- Store the selected material and typed `MaterialUseOrigin` on the original program and use. Match the child use, action, actor, source instance, instruction, entry and content hash on return. Suspend outer attack, dying and nullification cursors while the child resolves. An attack resumes the parent after that child's native cleanup, with the original suspensions released.
+
 - The hand-color Duel series uses one `resolveWushuangLiantao` operation in identity and Wushuang. Freeze the hand order, matching IDs and movement cutoff on the program frame before publishing the reveal. Resolve public reveal children first. Each remaining ID requires the same stay in hand and a legal conversion against the original target. Only damage from the exact child use to that target earns cards. Either participant entering dying stops further issues even on survival.
 - `WushuangBReturn` reaches the owner after the child use has been popped. The returned use's active attack flag determines whether to await cleanup. Keep the child ID on the original instruction until that attack's cleanup returns. Starting the next card earlier can clear its response or rescue cursor.
 

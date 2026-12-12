@@ -136,6 +136,8 @@ At `drawPhaseStarting`, `obtainOwnPublicPile` requires a nonempty pile with the 
 
 ## Acquisition, Give and exact movement requests
 
+- `IHandBottomExchanges` moves the original hand entries and an equal number of bottom entries in one movement batch. The first chosen hand card becomes the bottom card. Assign positions before movement observers run. Keep the actual destination and entry sequence for each delivered card. The exchange is neither a draw nor a native Give. Redirected or subsequently displaced entries cannot authorize a follow-up from the intended destination.
+
 - An awaited program `draw` can set `fromBottom` to select the bottom card for each physical draw. The paid instruction index and gameplay hash resolve the original rule after native replacement windows. A replaced draw consumes no extra card. Recycling, material restrictions, gain redirection and movement children follow the ordinary draw path. The direction belongs to that instruction alone. Nested draws and the recipient's later draws use their own rules.
 
 - `perOtherOwnerLoss` groups committed card departures by their original living holder in one batch. A card leaves that holder's hand or equipment for a different holder or a non-owned area. Retain the first material index and total card count on the batch. Increment the actual turn's loss count once per holder before queuing observers, even if the observer skill is currently unavailable. The turn owner's movement window uses only other holders' groups.

@@ -326,6 +326,8 @@ public enum SkillProgramEffectOp
     PredictTurnTargetCount = 924470,
     SettleTurnTargetCount = 924480,
     DiscardReceivedOrGiveOtherCategory = 924500,
+    ResolveDuanjin = 924550,
+    ResolveKaigong = 924560,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
