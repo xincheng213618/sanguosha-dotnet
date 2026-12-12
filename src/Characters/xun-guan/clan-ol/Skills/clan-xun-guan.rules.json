@@ -1,0 +1,23 @@
+{
+  "skills": [
+    {
+      "id": "clan:dunji", "revision": 1,
+      "triggers": [{
+        "id": "first-black", "window": "cardUseCommitted", "ownerRelation": "actor",
+        "includeResponseUses": true, "optional": false,
+        "effects": [{"op": "resolveDunji", "target": "owner"}]
+      }]
+    },
+    {
+      "id": "clan:yunying", "revision": 1,
+      "triggers": [{
+        "id": "ending", "window": "turnEnding", "subject": "owner", "turnOwnerScope": "anyLiving",
+        "optional": false,
+        "effects": [
+          {"op": "useBlackHandSlash", "target": "owner"},
+          {"op": "refillYunying", "target": "owner"}
+        ]
+      }]
+    }
+  ]
+}

@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "族荀灌";
+            var xunGuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "clan:xun-guan");
+            Program.Assert(xunGuan.IsPlayable && xunGuan.HealthImages.Count == 3 &&
+                xunGuan.Skills.Select(skill => skill.Name).SequenceEqual(["遁迹", "云影", "蹈节"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(xunGuan.GeneralId),
+                "Clan Xun Guan shares Daojie with her clan in classic identity.");
+
             model.GeneralGallerySearchText = "王皑";
             var wangAi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:wang-ai");
             Program.Assert(wangAi.IsPlayable && wangAi.HealthImages.Count == 4 &&

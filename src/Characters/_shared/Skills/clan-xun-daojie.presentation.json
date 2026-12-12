@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "clan:xun-chen-daojie": { "name": "蹈节", "description": "每回合首张非伤害锦囊结算后，若原牌可以收回，以体力或锁定技为代价将其交给同族。" }
+  }
+}

@@ -14,12 +14,6 @@
       "programBundle": "clan-xun-chen",
       "includeProgramPresentation": true,
       "definition": { "id": "clan:xun-chen-beishi", "name": "卑势", "description": "第一次被你以三恇选定的角色，每次从有手牌变为失去最后的手牌时，你回复一点体力。", "tags": "Locked" }
-    },
-    {
-      "registrationOrder": 12,
-      "programBundle": "clan-xun-chen",
-      "includeProgramPresentation": true,
-      "definition": { "id": "clan:xun-chen-daojie", "name": "蹈节", "description": "每个实际回合第一次完成非伤害普通锦囊后，若原实体仍可取得，你支付一点体力或失去一个锁定技。选择一名颍川荀氏角色取得原实体。", "tags": "Locked" }
     }
   ],
   "generals": [

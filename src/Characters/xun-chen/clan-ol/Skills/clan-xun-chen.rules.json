@@ -7,10 +7,6 @@
     {
       "id": "clan:xun-chen-beishi", "revision": 1,
       "triggers": [{"id":"counterpart-hand-depleted","window":"cardsMoved","subject":"owner","movementOccurrence":"perOtherLastHandLoss","sourceZones":["hand"],"optional":false,"effects":[{"op":"recover","target":"owner","amount":1}]}]
-    },
-    {
-      "id": "clan:xun-chen-daojie", "revision": 1,
-      "triggers": [{"id":"first-ordinary-support-trick","window":"cardUseCompleted","ownerRelation":"actor","includeResponseUses":true,"singleActionInstance":true,"optional":false,"effects":[{"op":"resolveClanXunChenCompletion","target":"owner"}]}]
     }
   ]
 }

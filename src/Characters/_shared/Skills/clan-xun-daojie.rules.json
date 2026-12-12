@@ -1,0 +1,8 @@
+{
+  "skills": [
+    {
+      "id": "clan:xun-chen-daojie", "revision": 1,
+      "triggers": [{"id":"first-ordinary-support-trick","window":"cardUseCompleted","ownerRelation":"actor","includeResponseUses":true,"singleActionInstance":true,"optional":false,"effects":[{"op":"resolveClanXunChenCompletion","target":"owner"}]}]
+    }
+  ]
+}

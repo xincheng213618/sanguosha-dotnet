@@ -44,6 +44,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Claims, deliveries and retirement
 
+- `BeforeEquipmentPlacement` allows a registered consumer of the original Processing material to request the existing committed-use window before installation. An actual delivery on the use frame prevents installing or retiring the same entity twice. For an exchange, move both directions in a single batch and preserve the accepted use and its targets. Retire the substitute only if its original Processing entry remains current at completion.
+- A committed Dodge uses its incoming `CardUseFrame` to retain `ResponseDeliveries` for the exact response action and physical movement sequence. Response settlement and later exchange offers consult that claim before consuming any entity. The incoming use's own materials remain separate.
+
 - `DeferredPublicPileDeposit` retains the actual cards, provider and issuing skill instance. A Play deposit carries its actual phase key. A next-turn acquisition reads only deposits without this key. A committed use spends one matching printed suit or a seeded random card on a miss. Only the original action's effective suit qualifies. The payment retires the selected identity before movement observers and authorizes the frozen recipient list for the paired native Draw once the entity reaches discard. Loss of the source stops new payments and leaves an earned Draw intact. The original phase-end frame inherits the remaining removal batches before it captures ending items. Its observers must return before that phase can finish.
 
 - A hand exchange that watches for a subsequent empty hand commits both directions in one face-down movement batch. The watch starts after the exchange. A qualifying batch records a participant's hand count changing from positive to zero and supplies that participant's first leaving-hand movement as the trigger occurrence. The skill reads the original batch even when an earlier observer has replenished the hand. The next actual Play opening of the issuer expires the watch before its Play-start triggers.
@@ -109,6 +112,8 @@ native issuance and business returns remain separate composition work, including
 dependency direction in the rest of native card-use scheduling.
 
 ## Actual-turn discard entries
+
+`ActualTurnProgression` also separates hand departures from loss of possession. Under `ActualTurnCardLoss`, `LostHandCard(seat)` records the first physical departure from that seat's hand, including an exchange or a move to the same player's equipment. Existing grouped card losses still count at most once per batch and ignore moves within the player's own zones. Under `FirstActualTurnHpChange`, `Reduced(seat)` records a decrease even after a previous recovery. Both flags reset at the actual turn boundary. Consumers such as Yunying retain eligibility on the original ending-phase frame before issuing a nested use and read current discard entries only when the draw resolves.
 
 `MovementRecordRuntime` captures the entry sequence on the committed physical movement when an observer requests `ActualTurnDiscardEntries`. An owned card entering Processing retains its former hand or equipment owner and effective suit for this stay only. A deck judgment has no such owner. The original batch retains the entry even if an earlier observer obtains it. The actual turn holds only current discard entries and pending processing origins. Leaving the pile retires the entry, returning assigns a new sequence, and a new actual turn clears both collections.
 

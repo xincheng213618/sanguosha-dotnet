@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:xun-guan",
+  "skills": [
+    {
+      "registrationOrder": 924294,
+      "programBundle": "clan-xun-guan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "clan:dunji",
+        "name": "遁迹",
+        "description": "锁定技，每回合你首次使用黑色牌后，选择一名有手牌的角色，其用一张手牌交换你使用的牌。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    },
+    {
+      "registrationOrder": 924295,
+      "programBundle": "clan-xun-guan",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "clan:yunying",
+        "name": "云影",
+        "description": "锁定技，每个结束阶段，若上次“遁迹”的目标本回合扣减过体力，你将所有黑色手牌当无距离限制的【杀】使用；若其本回合失去过手牌，你将手牌摸至X张。X为本回合进入弃牌堆且仍在其中的黑色牌数，至多为5。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924297,
+      "pools": {
+        "current": 924297
+      },
+      "definition": {
+        "id": "clan:xun-guan",
+        "name": "族荀灌",
+        "portraitKey": "card-clan-xun-guan",
+        "skillId": "clan:dunji",
+        "additionalSkillIds": [
+          "clan:yunying",
+          "clan:xun-chen-daojie"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:xun-guan",
+        "variantId": "clan-ol",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

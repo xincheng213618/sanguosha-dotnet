@@ -103,9 +103,6 @@ internal sealed partial class ClanXunChenRuntime(IProgramRuntimeFrames frames, I
         var category => category
     };
 
-    private static bool IsDaojieTrick(CardKind kind) => kind is CardKind.Indulgence or CardKind.SupplyShortage ||
-        CoreNativeCardClassificationsRuntime.IsOrdinaryTrick(kind) && !RuntimeSkills.RuntimeRules_Core_CommonRules.IsOrdinaryDamageTrick(kind);
-
     private bool CanExchange(CardActionContext action) =>
         _roundFirstUses.GetValueOrDefault((action.ActorSeat, Category(action.EffectiveKind))) == action.ActionId &&
         participants.Players.Any(player => player.IsAlive && player.Seat != action.ActorSeat);
@@ -113,6 +110,13 @@ internal sealed partial class ClanXunChenRuntime(IProgramRuntimeFrames frames, I
     private bool CanRecoverTrick(ProgramCardTriggerWindowFrame window)
     {
         var action = window.Action;
+        // The Guandu activity counts a non-damage delayed trick toward the first-use slot.
+        // Classic identity restricts both the slot and the recovery to ordinary tricks.
+        var guandu = registry._contentRegistry.Generals.GetValueOrDefault(participants.At(action.ActorSeat).General.Id)
+            ?.RulesetId == "guandu-activity-2026";
+        bool IsDaojieTrick(CardKind kind) => guandu && kind is (CardKind.Indulgence or CardKind.SupplyShortage) ||
+            CoreNativeCardClassificationsRuntime.IsOrdinaryTrick(kind) &&
+            !RuntimeSkills.RuntimeRules_Core_CommonRules.IsOrdinaryDamageTrick(kind);
         if (!IsDaojieTrick(action.EffectiveKind) || FindUseMaterial(window) is null) return false;
         var point = new CardUseHistoryPoint(turn.TurnNumber, turn.TurnOwnerSeat, uses.CardUseHistoryCursor,
             CurrentActionId: action.ActionId);

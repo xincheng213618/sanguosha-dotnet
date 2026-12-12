@@ -15,7 +15,8 @@ internal enum ProgramTargetWindowStage
     SoleTargetRedirectSource,
     SoleTargetReplacementFact,
     FinalizedUseAdditions,
-    FinalizedSoleTarget
+    FinalizedSoleTarget,
+    BeforeEquipmentPlacement
 }
 
 internal readonly record struct ProgramTargetCardWindowQuery(CardKind Kind, SkillProgramCardCategory? Category = null);
@@ -67,6 +68,7 @@ internal sealed class ProgramTargetWindowCatalog
         ProgramTargetWindowStage.FinalizedBeforeActivity or ProgramTargetWindowStage.FinalizedAfterCategory or
         ProgramTargetWindowStage.FinalizedInstantTrickRequirement or ProgramTargetWindowStage.ImplicitSelfDrawTwo or
         ProgramTargetWindowStage.NormalizeImplicitDrawTwo => typeof(Func<ProgramTargetCardWindowQuery, bool>),
+        ProgramTargetWindowStage.BeforeEquipmentPlacement => typeof(Func<CardUseFrame, bool>),
         ProgramTargetWindowStage.SoleTargetRedirectSource => typeof(Func<CardConversionSource, bool>),
         ProgramTargetWindowStage.SoleTargetReplacementFact => typeof(Func<CardUseFrame, SoleTargetReplacedEvent, IReadOnlyList<int>, bool>),
         ProgramTargetWindowStage.FinalizedUseAdditions => typeof(Func<CardUseFrame, IReadOnlyList<int>>),
@@ -97,6 +99,13 @@ internal sealed class ProgramTargetWindowProtocols
             ProgramTargetWindowStage.NormalizeImplicitDrawTwo)) throw new ArgumentOutOfRangeException(nameof(stage));
         foreach (var callback in _callbacks[stage])
             if (((Func<ProgramTargetCardWindowQuery, bool>)callback)(query)) return true;
+        return false;
+    }
+
+    internal bool RequiresCommitBeforePlacement(CardUseFrame use)
+    {
+        foreach (var callback in _callbacks[ProgramTargetWindowStage.BeforeEquipmentPlacement])
+            if (((Func<CardUseFrame, bool>)callback)(use)) return true;
         return false;
     }
 

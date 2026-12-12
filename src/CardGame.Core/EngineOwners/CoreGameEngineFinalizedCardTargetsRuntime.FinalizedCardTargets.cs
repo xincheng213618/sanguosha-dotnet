@@ -57,8 +57,11 @@ internal sealed partial class CoreGameEngineFinalizedCardTargetsRuntime
     {
         if (_characterWeiYanHappyGodOperations.TryHappyWeiYanEquipmentCommitted(frameId, equipment) || _characterChengYuMouOperations.TryMouCyEquipmentCommitted(frameId, equipment) || _characterHuangZhongAnniversaryGodOperations.TryAnniversaryHzEquipmentCommitted(frameId, equipment) || _characterCaoZhenBoundaryMobileOperations.Value.TryBoundarySidiEquipmentCommitted(frameId, equipment))
             return true;
-        // Suit costs from an active Play deposit must resolve on use, before installation.
-        if (_deposits.HasLivePlayDeposit(source.Seat) && _coreCardUseLifecycleOperations.TryBeginCommittedCardUse(
+        // Material claims and active suit deposits can require the original Processing entry.
+        if ((_deposits.HasLivePlayDeposit(source.Seat) ||
+             _resolutionStackOperations._resolutionStack.LastOrDefault() is CardUseFrame equipmentUse && equipmentUse.Id == frameId &&
+             _coreProgramTargetWindowProtocolsOperations.TargetWindowProtocols.RequiresCommitBeforePlacement(equipmentUse)) &&
+            _coreCardUseLifecycleOperations.TryBeginCommittedCardUse(
                 frameId, ProgramCardContinuation.CommittedSimpleCard,
                 simple: new(equipment.Id, SimpleCardUseEffect.EquipmentPlacement)))
             return true;

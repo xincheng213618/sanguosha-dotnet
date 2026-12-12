@@ -27,7 +27,9 @@ internal sealed partial class CoreGameEngineResponseEntityExchangeRuntime
     internal bool IsExchangedCardClaim(long actionId, int cardId) =>
         _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().SingleOrDefault(use => use.Action?.ActionId == actionId) is { } use
             ? _nativeMaterialClaims.HasRelinquishedMaterial(use.Id, cardId)
-            : ResponseExchangeHistory().OfType<ProgramResponseEntityClaimedEvent>().Any(e => e.ClaimedActionId == actionId && e.CardIds.Contains(cardId));
+            : _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(incoming =>
+                incoming.ResponseDeliveries?.Any(delivery => delivery.ActionId == actionId && delivery.CardId == cardId) == true) ||
+              ResponseExchangeHistory().OfType<ProgramResponseEntityClaimedEvent>().Any(e => e.ClaimedActionId == actionId && e.CardIds.Contains(cardId));
     internal bool IsResponseEntityRestricted(int seat, int id)
     {
         foreach (var claim in _coreProgramEventHistoryOperations.Value.ProgramEventHistory<ProgramResponseEntityClaimedEvent>())

@@ -211,6 +211,13 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Clan Xun Guan: loader requires both complete locked triggers", ClanXunGuanChecks.Loader),
+    ("Clan Xun Guan: exchanged counterspell returns to the pending trick", ClanXunGuanChecks.Counterspell),
+    ("Clan Xun Guan: private mandatory first black exchange and actual turn reset", ClanXunGuanChecks.Exchange),
+    ("Clan Xun Guan: last holder, unlimited Slash and current black discards", ClanXunGuanChecks.Yunying),
+    ("Clan Xun Guan: shared clan Daojie cost and recovery", ClanXunGuanChecks.Daojie),
+    ("Clan Xun Guan: black response, equipment and delayed trick boundaries", ClanXunGuanChecks.Cards),
+    ("Clan Xun Guan AI: settle and replay Dunji", ClanXunGuanChecks.Ai),
     ("OL Wang Ai loader: bound draws and optional actual turn payment", OlWangAiChecks.Loader),
     ("OL Wang Ai: per-point draws and all marked hand payment", OlWangAiChecks.Payment),
     ("OL Wang Ai: actual turn return, self damage and hand reentry", OlWangAiChecks.TurnEnd),

@@ -12,11 +12,13 @@ public sealed partial record CardMovementBatchContext
 public sealed partial record ActualTurnProgression
 {
     internal IReadOnlyList<int>? CardLossCounts { get; init; }
+    internal IReadOnlyList<int>? HandLossSeats { get; init; }
 }
 
 internal interface IActualTurnCardLossQueries : IProgramSelectionQuery
 {
     int Count(int seat);
+    bool LostHandCard(int seat);
 }
 
 [ProgramRuntimeModule, ProgramCapability]
@@ -27,6 +29,9 @@ internal sealed class ActualTurnCardLossRuntime(
     public int Count(int seat) => turns._turnProgression.TurnNumber == turns._turnNumber
         ? turns._turnProgression.CardLossCounts?[seat] ?? 0 : 0;
 
+    public bool LostHandCard(int seat) => turns._turnProgression.TurnNumber == turns._turnNumber &&
+        turns._turnProgression.HandLossSeats?.Contains(seat) == true;
+
     [ProgramPipelineHook(ProgramPipelinePhase.CompleteMovementBatch, 924268)]
     internal CardMovementBatchContext RecordLosses(CardMovementBatchBuilder batch, CardMovementBatchContext completed)
     {
@@ -36,12 +41,18 @@ internal sealed class ActualTurnCardLossRuntime(
             turns._phase is TurnPhase.NotStarted or TurnPhase.Finished)
             return completed;
 
-        // Account once per former holder in the atomic batch. A subsequent exit
-        // from Processing, or a transfer between one's own hand and field, is not another loss.
+        List<int>? handLosses = null;
         List<CardLossGroup>? groups = null;
         for (var i = 0; i < completed.Movements.Count; i++)
         {
             var move = completed.Movements[i];
+            // Leaving one's hand counts even when equipping or receiving another card in the same exchange.
+            if (move.From is { Zone: CardZoneKind.Hand, OwnerSeat: { } holder } &&
+                (move.To.Zone != CardZoneKind.Hand || move.To.OwnerSeat != holder) &&
+                (handLosses ?? turn.HandLossSeats)?.Contains(holder) != true)
+                (handLosses ??= [.. turn.HandLossSeats ?? []]).Add(holder);
+
+            // Count losses of possession once per former holder, excluding transfers within one's own zones.
             if (move.From is not { Zone: CardZoneKind.Hand or CardZoneKind.Equipment, OwnerSeat: { } seat } ||
                 move.To is { Zone: CardZoneKind.Hand or CardZoneKind.Equipment } && move.To.OwnerSeat == seat ||
                 !participants.At(seat).IsAlive)
@@ -51,10 +62,20 @@ internal sealed class ActualTurnCardLossRuntime(
             if (index < 0) groups.Add(new(seat, i, 1));
             else groups[index] = groups[index] with { Count = groups[index].Count + 1 };
         }
-        if (groups is null) return completed;
-        var counts = turn.CardLossCounts?.ToArray() ?? new int[participants.Players.Count];
-        foreach (var group in groups) counts[group.Seat]++;
-        turns._turnProgression = turn with { CardLossCounts = Array.AsReadOnly(counts) };
-        return completed with { CardLossGroups = groups.AsReadOnly() };
+        if (handLosses is null && groups is null) return completed;
+        var totals = turn.CardLossCounts;
+        if (groups is not null)
+        {
+            var counts = totals?.ToArray() ?? new int[participants.Players.Count];
+            foreach (var group in groups) counts[group.Seat]++;
+            totals = Array.AsReadOnly(counts);
+            completed = completed with { CardLossGroups = groups.AsReadOnly() };
+        }
+        turns._turnProgression = turn with
+        {
+            HandLossSeats = handLosses?.AsReadOnly() ?? turn.HandLossSeats,
+            CardLossCounts = totals
+        };
+        return completed;
     }
 }

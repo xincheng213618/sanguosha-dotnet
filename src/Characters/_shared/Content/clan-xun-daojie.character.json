@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": null,
+  "skills": [
+    {
+      "registrationOrder": 924296,
+      "programBundle": "clan-xun-daojie",
+      "includeProgramPresentation": true,
+      "definition": { "id": "clan:xun-chen-daojie", "name": "蹈节", "description": "每个实际回合第一次完成非伤害普通锦囊后，若原实体仍可取得，你支付一点体力或失去一个锁定技。选择一名颍川荀氏角色取得原实体。", "tags": "Locked" }
+    }
+  ],
+  "generals": []
+}

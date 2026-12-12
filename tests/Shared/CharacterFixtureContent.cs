@@ -39,22 +39,35 @@ internal static partial class CharacterFixtureContent
     {
         var sources = new List<(string Name, string Json)>();
         var packageIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in generalIds)
+        const string daojie = "clan:xun-chen-daojie";
+        var needsDaojie = false;
+        foreach (var id in generalIds) AddManifest(id.Replace(':', '-'), id);
+        if (needsDaojie) AddManifest("clan-xun-daojie");
+        return new Selection(Invoke(LoadCatalog, null, [sources])!,
+            Array.AsReadOnly(packageIds.OrderBy(id => id, StringComparer.Ordinal).ToArray()));
+
+        void AddManifest(string resource, string? id = null)
         {
-            var name = ResourcePrefix + id.Replace(':', '-') + ".character.json";
+            var name = ResourcePrefix + resource + ".character.json";
             using var stream = ContentAssembly.GetManifestResourceStream(name) ??
-                throw new InvalidOperationException($"No embedded character manifest exists for fixture general '{id}'.");
+                throw new InvalidOperationException($"No embedded character manifest exists for fixture '{id ?? resource}'.");
             using var reader = new StreamReader(stream);
             var json = reader.ReadToEnd();
             using var document = JsonDocument.Parse(json);
-            if (!document.RootElement.GetProperty("generals").EnumerateArray()
-                    .Any(general => general.GetProperty("definition").GetProperty("id").GetString() == id))
-                throw new InvalidOperationException($"Character fixture resource '{name}' does not declare '{id}'.");
+            if (id is not null)
+            {
+                var definition = document.RootElement.GetProperty("generals").EnumerateArray()
+                    .Select(general => general.GetProperty("definition"))
+                    .SingleOrDefault(general => general.GetProperty("id").GetString() == id);
+                if (definition.ValueKind == JsonValueKind.Undefined)
+                    throw new InvalidOperationException($"Character fixture resource '{name}' does not declare '{id}'.");
+                needsDaojie |= definition.TryGetProperty("skillId", out var primary) && primary.GetString() == daojie ||
+                    definition.TryGetProperty("additionalSkillIds", out var additional) && additional.ValueKind == JsonValueKind.Array &&
+                    additional.EnumerateArray().Any(skill => skill.GetString() == daojie);
+            }
             packageIds.Add(document.RootElement.GetProperty("packageId").GetString()!);
             sources.Add((name, json));
         }
-        return new Selection(Invoke(LoadCatalog, null, [sources])!,
-            Array.AsReadOnly(packageIds.OrderBy(id => id, StringComparer.Ordinal).ToArray()));
     }
 
     private static object? Invoke(MethodInfo method, object? target, object?[] arguments)
