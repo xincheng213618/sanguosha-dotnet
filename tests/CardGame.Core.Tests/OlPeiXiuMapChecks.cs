@@ -34,7 +34,9 @@ internal static class OlPeiXiuMapChecks
         }
     }
 
-    internal static void Routes()
+    internal static void Routes() => EachRoute(Check);
+
+    internal static void EachRoute(Action<string, int, string, int[], string, int[], int[][]> Check)
     {
         // Province, start, cities in wiki order, cell numbers, shortest route, stops, newly lit cells per slide.
         Check("司州", 13, "闻喜邯郸弘农温县", [7, 10, 17, 23], "↓↑→↑→",
@@ -71,6 +73,12 @@ internal static class OlPeiXiuMapChecks
             [16, 18, 13, 23, 22], [[16], [19], [13], [], [22]]);
     }
 
+    internal static Suit Direction(char arrow) => arrow switch
+    {
+        '←' => Suit.Heart, '↑' => Suit.Diamond, '→' => Suit.Spade, '↓' => Suit.Club,
+        _ => throw new InvalidOperationException(arrow.ToString())
+    };
+
     private static void Check(string name, int start, string names, int[] cells, string route, int[] stops, int[][] lit)
     {
         var map = Map(name);
@@ -80,11 +88,7 @@ internal static class OlPeiXiuMapChecks
         var visited = 0;
         for (var i = 0; i < route.Length; i++)
         {
-            var suit = route[i] switch
-            {
-                '←' => Suit.Heart, '↑' => Suit.Diamond, '→' => Suit.Spade, '↓' => Suit.Club,
-                _ => throw new InvalidOperationException(route)
-            };
+            var suit = Direction(route[i]);
             var step = map.Trace(position, visited, suit)
                 ?? throw new InvalidOperationException($"{name}: unexpected wall at {position} going {route[i]}.");
             foreach (var cell in lit[i])

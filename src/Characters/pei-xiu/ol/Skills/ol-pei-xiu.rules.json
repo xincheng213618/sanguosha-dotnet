@@ -1,0 +1,30 @@
+{
+  "skills": [
+    {
+      "id": "ol:maozhu", "revision": 1,
+      "triggers": [{
+        "id": "start", "window": "ownActualTurnStarted", "subject": "owner", "optional": false,
+        "effects": [{ "op": "openPeiXiuMap", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:jinlan", "revision": 1,
+      "triggers": [{
+        "id": "trace", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": true,
+        "effects": [{ "op": "resolveJinlan", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "ol:caifeng", "revision": 1,
+      "activations": [{
+        "id": "exchange", "minCards": 1, "maxCards": null, "sourceZones": ["hand", "equipment"],
+        "minTargets": 0, "maxTargets": 0, "targetKind": "anyLiving", "usesPerTurn": null,
+        "effects": [
+          { "op": "discardSelected", "target": "owner" },
+          { "op": "resolveOlCaifeng", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}
