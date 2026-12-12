@@ -7,14 +7,18 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
     {
         if (_coreNativeCardEffectDrawsOperations.TryBeginNativeDrawTwo(pending))
             return;
-        var source = _coreMatchParticipantsPlayersAccess._players[CoreNativeNullificationFramesRuntime.GetNullificationTargetSeat(pending) ?? pending.SourceSeat];
+        var recipient = _coreMatchParticipantsPlayersAccess._players[CoreNativeNullificationFramesRuntime.GetNullificationTargetSeat(pending) ?? pending.SourceSeat];
         _coreNativeCardUseFramesOperations.SetCardUseStep(pending.ParentFrameId, ResolutionFrameStep.ResolvingEffect);
-        var canDraw = source.IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None;
+        var canDraw = recipient.IsAlive && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None;
         if (canDraw)
-            _corePhysicalDrawFacadesOperations.DrawCards(source, _coreProgramDrawTwoBonusOperations.NativeDrawTwoCount(pending.SourceSeat), log: true);
+            _corePhysicalDrawFacadesOperations.DrawCards(recipient, _coreProgramDrawTwoBonusOperations.NativeDrawTwoCount(pending.SourceSeat), log: true);
         _coreSequentialTrickTargetsOperations.MoveFinishedTrickCard(pending.ParentFrameId, _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending));
         _coreNativeCardUseCompletionOperations.FinishCardUse(pending.ParentFrameId, _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending), pending.EffectCardKind);
-        _coreMatchLogOperations.AddLog("CardEffect", canDraw ? $"{(source.Name)} 使用【无中生有】，摸两张牌。" : $"{(source.Name)} 的【无中生有】结算完毕。", source.Seat);
+        var source = _coreMatchParticipantsPlayersAccess._players[pending.SourceSeat];
+        if (source.Seat != recipient.Seat)
+            _coreMatchLogOperations.AddLog("CardEffect", $"{source.Name} 对{recipient.Name}使用的【无中生有】结算完毕。", source.Seat, recipient.Seat);
+        else
+            _coreMatchLogOperations.AddLog("CardEffect", canDraw ? $"{source.Name} 使用【无中生有】，摸两张牌。" : $"{source.Name} 的【无中生有】结算完毕。", source.Seat);
     }
 
     internal void ResolveGroupCardEffect(NullificationWindowFrame pending)

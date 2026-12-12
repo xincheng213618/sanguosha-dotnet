@@ -4,7 +4,11 @@ using CardGame.Core.RuntimeEntries;
 namespace CardGame.Core;
 
 public sealed record NativeHandDrawTwoMaterial(int ActorSeat, int CardId, long HandEntrySequence,
-    CardConversionSource Source);
+    CardConversionSource Source)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TargetSeat { get; init; }
+}
 
 public sealed record NativeHandDrawTwoResult(long UseId, NativeHandDrawTwoMaterial Material);
 
@@ -27,7 +31,7 @@ public sealed partial record CardUseFrame
 
 internal interface INativeHandDrawTwoUses : IProgramRuntimeOperations
 {
-    NativeHandDrawTwoMaterial? Prepare(int actorSeat, int cardId, CardConversionSource source);
+    NativeHandDrawTwoMaterial? Prepare(int actorSeat, int cardId, CardConversionSource source, int? targetSeat = null);
     void Begin(ResolutionFrame owner, NativeHandDrawTwoMaterial material);
     NativeHandDrawTwoResult? TakeResult(ResolutionFrame owner);
 }
@@ -40,9 +44,9 @@ internal sealed class NativeHandDrawTwoUses(IProgramRuntimeFrames frames, IProgr
     DeferredRuntime<EngineOwners.CoreProgramTargetRulesRuntime> targetRules, IAppliedCardActionRestrictions restrictions,
     CoreNativeCardAppearanceEntries appearance, CoreGameEngineProgramOrdinaryTrickUsesEntries ordinaryTricks,
     CoreNativeCardUseEntries uses, CoreNativeNullificationEntries nullification,
-    CorePhysicalMovementFacadesEntries movement) : INativeHandDrawTwoUses
+    CorePhysicalMovementFacadesEntries movement, ICardMovementHistoryQueries movements) : INativeHandDrawTwoUses
 {
-    public NativeHandDrawTwoMaterial? Prepare(int actorSeat, int cardId, CardConversionSource source)
+    public NativeHandDrawTwoMaterial? Prepare(int actorSeat, int cardId, CardConversionSource source, int? targetSeat = null)
     {
         if ((uint)actorSeat >= (uint)participants.Players.Count || cardId <= 0 ||
             !participants.At(actorSeat).IsAlive)
@@ -64,15 +68,16 @@ internal sealed class NativeHandDrawTwoUses(IProgramRuntimeFrames frames, IProgr
         var color = EngineOwners.CoreGameEnginePublicPileColorsRuntime.SuitColor(suit);
         var options = ordinaryTricks.BuildProgramOrdinaryTrickUseOptions(actor, CardKind.DrawTwo, suit,
             enforceUsePermission: true, beneficiaryShieldSuit: suit, actualEffectiveColor: color,
-            hasActualColor: true, physicalCardIds: [cardId], conversionSource: source);
-        return options.Any(option => option.ActionKind == LegalActionKind.DrawTwo)
-            ? new(actorSeat, cardId, entry, source) : null;
+            hasActualColor: true, physicalCardIds: [cardId], conversionSource: source, drawTwoTargetSeat: targetSeat);
+        return options.Any(option => option.ActionKind == LegalActionKind.DrawTwo &&
+            (targetSeat is null ? option.TargetSeats.Count == 0 : option.TargetSeats is [var seat] && seat == targetSeat))
+            ? new(actorSeat, cardId, entry, source) { TargetSeat = targetSeat } : null;
     }
 
     public void Begin(ResolutionFrame owner, NativeHandDrawTwoMaterial material)
     {
         if (!ReferenceEquals(frames.Top, owner) || owner.NativeHandDrawTwoChild is not null ||
-            Prepare(material.ActorSeat, material.CardId, material.Source) != material)
+            Prepare(material.ActorSeat, material.CardId, material.Source, material.TargetSeat) != material)
             throw new InvalidOperationException("An offered DrawTwo requires its live producer and issued hand residency.");
 
         var attackOwnerId = attacks.CurrentDamageAttempt?.ResolutionId;
@@ -83,10 +88,12 @@ internal sealed class NativeHandDrawTwoUses(IProgramRuntimeFrames frames, IProgr
 
         var hand = CardLocation.Hand(material.ActorSeat);
         var card = cards.CardsAt(hand).Single(card => card.Id == material.CardId);
-        var id = uses.BeginCardUse(card, material.ActorSeat, [material.ActorSeat], CardKind.DrawTwo,
+        var target = material.TargetSeat ?? material.ActorSeat;
+        var id = uses.BeginCardUse(card, material.ActorSeat, [target], CardKind.DrawTwo,
             physicalCardIds: [material.CardId], conversionSource: material.Source);
         if (frames.Top is not CardUseFrame use || use.Id != id || use.SourceSeat != material.ActorSeat ||
-            use.Action?.ActorSeat != material.ActorSeat || !MatchesAction(use, material) ||
+            use.Action?.ActorSeat != material.ActorSeat || use.Action.EffectiveDesignatedTargetSeats is not [var seat] ||
+            seat != target || !MatchesAction(use, material) ||
             frames.ParentOf(id) is not { NativeHandDrawTwoChild: null } producer || producer.Id != owner.Id)
             throw new InvalidOperationException("The offered DrawTwo lost its original actor, hand material or producer.");
 
@@ -99,6 +106,53 @@ internal sealed class NativeHandDrawTwoUses(IProgramRuntimeFrames frames, IProgr
         nullification.BeginJizhiOrNullificationWindow(id, card, material.ActorSeat, use.TargetSeats,
             LegalActionKind.DrawTwo, playedCardKind: CardKind.DrawTwo);
     }
+
+    // Payment observers (including loss of the last hand card) finish before
+    // the first committed-use window. The resume path reuses the same payment.
+    [ProgramCardUsePayment(ProgramCardUsePaymentStage.CaptureMovement, 82100)]
+    internal void CapturePayment(CardMovementBatchContext batch)
+    {
+        if (frames.Top is not CardUseFrame { NativeHandDrawTwoUse: not null } use || !MatchesPayment(use, batch))
+            return;
+        if (use.PaymentMovementReceipt is not null)
+            throw new InvalidOperationException("An offered DrawTwo cannot pay its hand card twice.");
+        var sequence = batch.Movements[0].Sequence;
+        frames.ReplaceTop(use with
+        {
+            PaymentMovementReceipt = new(use.Id, use.Action!.ActionId, sequence - 1, sequence) { Batch = batch }
+        });
+    }
+
+    private bool MatchesPayment(CardUseFrame use, CardMovementBatchContext batch)
+    {
+        if (use.NativeHandDrawTwoUse is not { Material: var material } origin ||
+            batch.ParentFrameId != use.Id || batch.ParentBatchId is not null ||
+            batch.Movements is not [var move] || move.From != CardLocation.Hand(material.ActorSeat) ||
+            move.To != CardLocation.Processing || move.CardId != material.CardId || move.Reason != CardMoveReasons.Use ||
+            move.Disclosure is not (CardMovementDisclosure.Unspecified or CardMovementDisclosure.FaceUp) ||
+            move.TurnNumber != batch.TurnNumber || move.Sequence <= material.HandEntrySequence ||
+            !MatchesAction(use, material) || use.Action!.PhysicalCards[0].CardKind != move.CardKind ||
+            frames.ParentOf(use.Id) is not { NativeHandDrawTwoChild: { Result: null } child } owner ||
+            owner.Id != origin.OwnerFrameId || child.UseId != use.Id || child.Material != material)
+            return false;
+        var journal = movements.Read();
+        return move.Sequence > 0 && move.Sequence <= journal.Count && journal[move.Sequence - 1] == move;
+    }
+
+    [ProgramCardUsePayment(ProgramCardUsePaymentStage.MatchBatch, 82100)]
+    internal bool OwnsPayment(CardUseFrame use, CardMovementBatchContext batch) =>
+        use.NativeHandDrawTwoUse is not null &&
+        RuntimeSkills.RuntimeRules_Core_CardUsePayments.CardUsePaymentBatchMatchesReceipt(use, batch) &&
+        MatchesPayment(use, batch);
+
+    [ProgramCardUsePayment(ProgramCardUsePaymentStage.LeadingTail, 82100)]
+    [ProgramCardUsePayment(ProgramCardUsePaymentStage.HpObserverTail, 82100)]
+    internal bool HasPaymentTail(CardUseFrame use, RecoveryPaidCardUseContinuation continuation) =>
+        use.NativeHandDrawTwoUse is not null && use.PaymentMovementReceipt is { } receipt &&
+        continuation is { Kind: RecoveryPaidCardUseKind.Trick, ActionKind: LegalActionKind.DrawTwo,
+            PlayedCardKind: CardKind.DrawTwo, TargetSeats: { } targets } &&
+        continuation.SourceSeat == use.SourceSeat && continuation.CardId == use.CardId &&
+        targets.SequenceEqual(use.TargetSeats) && OwnsPayment(use, receipt.Batch);
 
     [NativeUseValidation(82100)]
     internal void ValidateReturn(CardUseFrame use)

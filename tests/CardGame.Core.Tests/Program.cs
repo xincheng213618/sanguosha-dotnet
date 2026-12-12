@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Cui Yan Mao Jie: loader validates preparation and limited activation", MobileCuiYanMaoJieChecks.Loader),
+    ("Mobile Cui Yan Mao Jie: Zhengbi exchange, three zones and permanent growth", MobileCuiYanMaoJieChecks.Zhengbi),
+    ("Mobile Cui Yan Mao Jie: Fengying directed Draw Two and extra turn", MobileCuiYanMaoJieChecks.Fengying),
+    ("Mobile Cui Yan Mao Jie: Fengying last hand and Nullification", MobileCuiYanMaoJieChecks.FengyingResponses),
+    ("Mobile Cui Yan Mao Jie AI: exchange, limited skill and replay", MobileCuiYanMaoJieChecks.Ai),
     ("OL Zhang Man Cheng: loader enforces locked phases and optional judgment", OlZhangManChengChecks.Loader),
     ("OL Zhang Man Cheng: foreign Bagua and expiry before delayed judgment", OlZhangManChengChecks.ForeignJudgment),
     ("OL Zhang Man Cheng: preparation HP, loss, draw, reveal and adjustment", OlZhangManChengChecks.Kuangxin),

@@ -59,7 +59,12 @@ internal sealed partial class CoreNativeCardEffectDrawsRuntime
         _coreRuntimeOperations.ReplaceRuntimeTop(use with { NativeCardEffectDraw = null, NativeDraw = null });
         var card = _nativeCardRepresentations.Get(id, receipt.EffectCardId);
         _coreSequentialTrickTargetsOperations.MoveFinishedTrickCard(id, card);
-        _coreMatchLogOperations.AddLog("CardEffect", $"{(_coreMatchParticipantsPlayersAccess._players[receipt.RecipientSeat].Name)} 的【无中生有】结算完毕。", receipt.RecipientSeat);
+        var source = _coreMatchParticipantsPlayersAccess._players[use.SourceSeat];
+        var recipient = _coreMatchParticipantsPlayersAccess._players[receipt.RecipientSeat];
+        if (source.Seat != recipient.Seat)
+            _coreMatchLogOperations.AddLog("CardEffect", $"{source.Name} 对{recipient.Name}使用的【无中生有】结算完毕。", source.Seat, recipient.Seat);
+        else
+            _coreMatchLogOperations.AddLog("CardEffect", $"{source.Name} 的【无中生有】结算完毕。", source.Seat);
         _coreNativeCardUseCompletionOperations.FinishCardUse(id, card, receipt.EffectCardKind);
     }
 

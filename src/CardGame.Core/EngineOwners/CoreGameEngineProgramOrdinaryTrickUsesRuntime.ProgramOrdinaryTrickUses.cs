@@ -67,7 +67,7 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         _coreNativeNullificationOperations.BeginJizhiOrNullificationWindow(resolutionId, representative, owner.Seat, option.TargetSeats, option.ActionKind, option.TargetCardId, option.RequiredCardKind, option.EffectiveCardKind);
     }
 
-    internal IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> BuildProgramOrdinaryTrickUseOptions(CharacterState source, CardKind? outputKind = null, Suit? physicalSuit = null, bool excludeOwner = false, bool enforceUsePermission = false, Suit? beneficiaryShieldSuit = null, bool? actualEffectiveColor = null, bool hasActualColor = false, IReadOnlyList<int>? physicalCardIds = null, bool includeNextActualUseAdjustment = false, CardConversionSource? conversionSource = null)
+    internal IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> BuildProgramOrdinaryTrickUseOptions(CharacterState source, CardKind? outputKind = null, Suit? physicalSuit = null, bool excludeOwner = false, bool enforceUsePermission = false, Suit? beneficiaryShieldSuit = null, bool? actualEffectiveColor = null, bool hasActualColor = false, IReadOnlyList<int>? physicalCardIds = null, bool includeNextActualUseAdjustment = false, CardConversionSource? conversionSource = null, int? drawTwoTargetSeat = null)
     {
         CardKind? requiredHandActionKind = null;
         if (physicalCardIds is not null)
@@ -116,7 +116,7 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
                     targets = targets.Where(seat => !Denied(seat)).ToArray();
                     if (targets.Length == 0) return;
                 }
-                else if (declared.Any(Denied) || cardKind == CardKind.DrawTwo && Denied(source.Seat))
+                else if (declared.Any(Denied) || cardKind == CardKind.DrawTwo && targets.Length == 0 && Denied(source.Seat))
                     return;
             }
             if (cardKind is CardKind.BarbarianAssault or CardKind.ArrowBarrage or CardKind.PeachGarden or CardKind.FiveGrains or CardKind.AllianceFeast or CardKind.ReturnSoul or CardKind.StriveUpstream)
@@ -134,8 +134,20 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
             options.Add(new GameEngine.ProgramOrdinaryTrickUseOption(new ChoiceId($"ordinary-trick.{(cardKind)}.targets-{(targetPart)}.card-{(cardPart)}"), cardKind, actionKind, Array.AsReadOnly(targets), targetCardId, requiredCardKind, description));
         }
 
-        if (Wants(CardKind.DrawTwo) && !excludeOwner && !_coreDyingWindowSkillPoliciesOperations.IsBlackTrickTargetProhibited(source, CardKind.DrawTwo, effectiveColor))
-            Add(CardKind.DrawTwo, LegalActionKind.DrawTwo, "当【无中生有】使用：摸两张牌");
+        if (Wants(CardKind.DrawTwo))
+        {
+            if (drawTwoTargetSeat is { } seat)
+            {
+                if (_coreMatchParticipantsPlayersAccess._players.ElementAtOrDefault(seat) is { IsAlive: true } recipient &&
+                    (!excludeOwner || seat != source.Seat) &&
+                    (seat == source.Seat || !_coreCardUseModulesOperations.HasTurnCardTargetRestriction(source.Seat, SkillProgramCardTargetRestriction.SelfOnly)) &&
+                    !_coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(source.Seat, seat, CardKind.DrawTwo, conversionSource: conversionSource) &&
+                    !_coreNativeDamagePoliciesOperations.IsCardTargetProhibited(recipient, CardKind.DrawTwo, virtualSuit, effectiveColor))
+                    Add(CardKind.DrawTwo, LegalActionKind.DrawTwo, $"当【无中生有】对{recipient.Name}使用", [seat]);
+            }
+            else if (!excludeOwner && !_coreDyingWindowSkillPoliciesOperations.IsBlackTrickTargetProhibited(source, CardKind.DrawTwo, effectiveColor))
+                Add(CardKind.DrawTwo, LegalActionKind.DrawTwo, "当【无中生有】使用：摸两张牌");
+        }
         foreach (var kind in CoreGameEngineGuanduCardsDefinitions.GuanduOrdinaryTrickKinds.Where(Wants))
             foreach (var targets in _coreGuanduCardsOperations.GuanduTargetChoices(source, kind, virtualSuit, effectiveColor, excludeOwner))
                 Add(kind, CoreGameEngineGuanduCardsRuntime.GuanduCardAction(kind), $"当【{(CardCatalog.Get(kind).DisplayName)}】使用", targets);

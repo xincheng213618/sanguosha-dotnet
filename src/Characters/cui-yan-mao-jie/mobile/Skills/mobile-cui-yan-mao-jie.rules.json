@@ -1,0 +1,19 @@
+{
+  "skills": [
+    {
+      "id": "mobile:zhengbi", "revision": 1,
+      "triggers": [{
+        "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": true,
+        "effects": [{ "op": "resolveZhengbi", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "mobile:fengying", "revision": 1,
+      "activations": [{
+        "id": "summon", "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 1,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": null, "usesPerGame": 1,
+        "effects": [{ "op": "resolveFengying", "target": "owner" }]
+      }]
+    }
+  ]
+}

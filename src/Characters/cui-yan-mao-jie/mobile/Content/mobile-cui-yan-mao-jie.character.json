@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cui-yan-mao-jie",
+  "skills": [
+    {
+      "registrationOrder": 924330,
+      "programBundle": "mobile-cui-yan-mao-jie",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:zhengbi",
+        "name": "征辟",
+        "description": "准备阶段，你可以选择其他角色，初始上限为一名。每名目标依次决定交换几张牌（1至3张），你从其区域内获得相应数量的牌，再交给其等量的牌。每名角色首次选择三张时，今后的目标上限加一。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924331,
+      "programBundle": "mobile-cui-yan-mao-jie",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:fengying",
+        "name": "奉迎",
+        "description": "限定技，出牌阶段，你可以选择一名角色。其攻击范围内的所有其他角色须依次将一张手牌当【无中生有】对其使用。然后，若其体力上限为全场最高，你在本回合结束后执行一个额外回合。",
+        "actionForms": "Active",
+        "tags": "Limited"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924332,
+      "pools": {
+        "current": 924332
+      },
+      "definition": {
+        "id": "mobile:cui-yan-mao-jie",
+        "name": "崔琰毛玠·移动版",
+        "portraitKey": "mobile-cui-yan-mao-jie",
+        "skillId": "mobile:zhengbi",
+        "additionalSkillIds": [
+          "mobile:fengying"
+        ],
+        "factionId": "wei",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:cui-yan-mao-jie",
+        "variantId": "mobile",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}
