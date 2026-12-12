@@ -224,10 +224,10 @@ internal sealed class SelectTargetsProgramOperationDescriptor : ProgramOperation
         var aiOrder = r.RequiredEnum<SkillProgramTargetAiOrder>("targetAiOrder");
         if (!named && kind == SkillProgramTargetKind.OtherLiving &&
             (numberExpression is not null ||
-             !(aiOrder == SkillProgramTargetAiOrder.SupportDraw && minimum == 1 && maximum == 1 ||
+             !(aiOrder == SkillProgramTargetAiOrder.SupportDraw && minimum is 0 or 1 && maximum == 1 ||
                MobileZhugeJinComposition.IsSupportTargetShape(kind, minimum, maximum, numberExpression, sourceBind, aiOrder) ||
                aiOrder == SkillProgramTargetAiOrder.HostileThenHandCount)))
-            throw new InvalidOperationException($"Invalid skill program at {r.Path}: otherLiving requires one supportDraw target or a bounded hostile target set, with no count expression.");
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: otherLiving requires a support draw or bounded hostile target set, with no count expression.");
         if (aiOrder == SkillProgramTargetAiOrder.SupportRecovery && !named)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: supportRecovery requires a named bound-card target range.");
         if (named && aiOrder is not (SkillProgramTargetAiOrder.SupportRecovery or SkillProgramTargetAiOrder.Stable))

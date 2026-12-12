@@ -125,6 +125,14 @@ dependency direction in the rest of native card-use scheduling.
 
 `selectTurnDiscards` freezes the eligible entries and recipient on the current program frame. Each choice consumes one distinct candidate. Check every chosen ID and entry sequence again before a single public acquisition batch. Await ordinary movement windows before resuming. This acquisition has no player giver and does not require a true discard reason.
 
+## Turn-end deposits and Draw replacements
+
+At `afterTurnEnded`, `storeTopCardInPublicPile` without `amount` stores one physical top card in the invoking instance's public pile without a capacity limit. Card-action deposits still require a capacity of 1 to 16. The pile keeps the same source across turns and follows ordinary source-loss and death cleanup.
+
+For Suwang, `ActualTurnDamageAmounts` totals positive applied damage by seat on `ActualTurnProgression`. HP loss, prevention and effects after the turn ended do not add points. At the completed turn's cutoff, the turn owner must have used a card on the skill holder, who must have received at most one point of damage from all sources combined. A subsequent cancellation preserves an established designation. Several qualifying uses still produce only one deposit.
+
+At `drawPhaseStarting`, `obtainOwnPublicPile` requires a nonempty pile with the same seat, skill and instance. A replacement takes the entire pile to hand in one acquisition batch and waits for movement observers before the next instruction. Declining the replacement keeps the pile and the normal draw. A following `selectTargets` with `otherLiving`, `supportDraw` and bounds zero to one can commit an empty selection. The adjacent `draw` for `selectedTargets` then does nothing and the accepted replacement still stands.
+
 ## Acquisition, Give and exact movement requests
 
 - An awaited program `draw` can set `fromBottom` to select the bottom card for each physical draw. The paid instruction index and gameplay hash resolve the original rule after native replacement windows. A replaced draw consumes no extra card. Recycling, material restrictions, gain redirection and movement children follow the ordinary draw path. The direction belongs to that instruction alone. Nested draws and the recipient's later draws use their own rules.

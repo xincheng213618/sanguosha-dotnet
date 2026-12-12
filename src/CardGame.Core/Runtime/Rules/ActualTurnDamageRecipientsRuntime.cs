@@ -2,9 +2,15 @@ using CardGame.Core.EngineStates.Contracts;
 
 namespace CardGame.Core;
 
+public sealed partial record ActualTurnProgression
+{
+    internal IReadOnlyList<int>? DamageAmountsBySeat { get; init; }
+}
+
 internal interface IActualTurnDamageRecipients : IProgramSelectionQuery
 {
     bool HasReceivedDamage(int seat);
+    int? DamageReceivedAtTurnEnd(int seat, int actualTurn, int turnOwner);
     bool HasReceivedSlashDamageFromTurnOwner(int seat);
     bool IsFirstDamageDealtByTurnOwner(long damageFrameId);
 }
@@ -24,6 +30,16 @@ internal sealed class ActualTurnDamageRecipientsRuntime(
     {
         var turn = turns._turnProgression;
         return IsCurrent(turn) && turn.DamageRecipientSeats?.Contains(seat) == true;
+    }
+
+    public int? DamageReceivedAtTurnEnd(int seat, int actualTurn, int turnOwner)
+    {
+        var turn = turns._turnProgression;
+        if (!demand.RequiresFact(ProgramTrackedFact.ActualTurnDamageAmounts) ||
+            turns._phase != TurnPhase.Finished || actualTurn != turns._turnNumber || turn.TurnNumber != actualTurn ||
+            turn.OwnerSeat != turnOwner || turns._currentSeat != turnOwner || (uint)seat >= (uint)participants.Players.Count)
+            return null;
+        return turn.DamageAmountsBySeat?[seat] ?? 0;
     }
 
     public bool HasReceivedSlashDamageFromTurnOwner(int seat)
@@ -62,14 +78,23 @@ internal sealed class ActualTurnDamageRecipientsRuntime(
     internal void RecordRecipient(DamageAppliedEvent damage)
     {
         var turn = turns._turnProgression;
-        if (damage.Amount <= 0 || (uint)damage.TargetSeat >= (uint)participants.Players.Count ||
-            !IsCurrent(turn) || turn.DamageRecipientSeats?.Contains(damage.TargetSeat) == true)
+        if (damage.Amount <= 0 || (uint)damage.TargetSeat >= (uint)participants.Players.Count || !IsCurrent(turn))
             return;
 
-        turns._turnProgression = turn with
+        // Keep every applied point on this actual turn. Damage during the subsequent
+        // after-turn window belongs outside the completed turn's cutoff.
+        if (demand.RequiresFact(ProgramTrackedFact.ActualTurnDamageAmounts))
         {
-            DamageRecipientSeats = Array.AsReadOnly<int>([.. turn.DamageRecipientSeats ?? [], damage.TargetSeat])
-        };
+            var amounts = turn.DamageAmountsBySeat?.ToArray() ?? new int[participants.Players.Count];
+            amounts[damage.TargetSeat] = checked(amounts[damage.TargetSeat] + damage.Amount);
+            turn = turn with { DamageAmountsBySeat = Array.AsReadOnly(amounts) };
+        }
+        if (turn.DamageRecipientSeats?.Contains(damage.TargetSeat) != true)
+            turn = turn with
+            {
+                DamageRecipientSeats = Array.AsReadOnly<int>([.. turn.DamageRecipientSeats ?? [], damage.TargetSeat])
+            };
+        turns._turnProgression = turn;
     }
 
     private bool IsCurrent(ActualTurnProgression turn) => turn.TurnNumber > 0 &&

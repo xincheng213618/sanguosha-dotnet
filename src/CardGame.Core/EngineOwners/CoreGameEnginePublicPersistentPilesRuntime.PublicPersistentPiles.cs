@@ -3,12 +3,42 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
 {
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 924440, SkillProgramEffectOp.ObtainOwnPublicPile)]
+    internal bool HasOwnPublicPile(ProgramTriggerLegalityContext gate) =>
+        gate.Context.Window == SkillProgramTriggerWindow.DrawPhaseStarting &&
+        _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles
+            .GetValueOrDefault((gate.OwnerSeat, gate.SkillId, gate.Candidate.SkillInstanceId)) is { } pile &&
+        _corePublicPileSourcesOperations.PublicPileCards(pile).Count > 0;
+
     SkillProgramStepOutcome IPublicPersistentPileProgramHost.ExecutePublicPile(SkillProgramEffect effect, ProgramSkillFrame frame) => ExecutePublicPile(effect, frame);
     internal SkillProgramStepOutcome ExecutePublicPile(SkillProgramEffect effect, ProgramSkillFrame frame)
     {
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
         if (!owner.IsAlive)
             return SkillProgramStepOutcome.Continue;
+        if (effect.Op == SkillProgramEffectOp.ObtainOwnPublicPile)
+        {
+            var source = _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles
+                .GetValueOrDefault((frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId));
+            if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.DrawPhaseStarting } context ||
+                _resolutionStackOperations._resolutionStack.SingleOrDefault(p => p.Id == context.ParentFrameId) is not
+                    ProgramLifecycleTriggerWindowFrame { Window: SkillProgramTriggerWindow.DrawPhaseStarting } parent ||
+                (uint)parent.CandidateIndex >= (uint)parent.Candidates.Count ||
+                !RuntimeSkills.RuntimeRules_Core_DamageTargetMountObserver.MountObserverCandidateMatches(frame, parent.Candidates[parent.CandidateIndex]) ||
+                source is null || _corePublicPileSourcesOperations.PublicPileCards(source) is not { Count: > 0 } cards)
+                throw new InvalidOperationException("Obtaining an entire pile requires its original nonempty source instance.");
+
+            // Once the pile is taken, losing the issuing skill in a gain reaction
+            // cannot restore the normal draw or force the optional support choice.
+            if (_coreProgramLifecycleOperations.GetProgramTrigger(frame).DrawPhaseMode == SkillProgramDrawPhaseMode.Replacement)
+                _coreRuntimeOperations.ReplaceRuntimeFrame(parent.Id, parent with { NormalDrawReplaced = true });
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame with { PendingMovementContinuation = new(owner.Seat, 0, null) });
+            _corePhysicalMovementFacadesOperations.MoveCards(cards.ToArray(), source.Location, CardLocation.Hand(owner.Seat),
+                new("skill-program.public-pile.obtain"), disclosure: CardMovementDisclosure.FaceUp);
+            if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow())
+                _coreRuntimeOperations.ReturnRuntimeProgramMovement(frame.Id);
+            return SkillProgramStepOutcome.AwaitChild;
+        }
         if (effect.Op == SkillProgramEffectOp.StoreTopCardInPublicPile)
         {
             var source = _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles.GetValueOrDefault((frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId));

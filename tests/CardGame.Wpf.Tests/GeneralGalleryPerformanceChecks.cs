@@ -692,6 +692,14 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "司马伷";
+            var mobileSimaZhou = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:sima-zhou");
+            Program.Assert(mobileSimaZhou.IsPlayable && mobileSimaZhou.HealthImages.Count == 4 &&
+                mobileSimaZhou.Skills.Select(skill => skill.Name).SequenceEqual(["避锋", "宿望"]) &&
+                model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:sima-zhou").Skills
+                    .Select(skill => skill.Name).SequenceEqual(["才望", "纳降"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(mobileSimaZhou.GeneralId),
+                "Searching Sima Zhou keeps both rulesets distinct and the mobile edition playable.");
             model.GeneralGallerySearchText = "星王朗";
             var starWangLang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:star-wang-lang");
             Program.Assert(starWangLang.IsPlayable && starWangLang.HealthImages.Count == 4 &&

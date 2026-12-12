@@ -12,21 +12,43 @@ internal abstract class PublicPileOperationDescriptor : ProgramOperationDescript
     {
         r.AllowOnly("op", "target", "amount", "skillIds", "condition");
         var owner = FilterBoundCardsProgramOperationDescriptor.Owner(r);
-        var capacity = r.RequiredInt("amount");
+        var uncapped = Op == SkillProgramEffectOp.StoreTopCardInPublicPile && !r.Has("amount");
+        var capacity = uncapped ? int.MaxValue : r.RequiredInt("amount");
         var skills = r.Has("skillIds") ? r.RequiredIdentifierArray("skillIds") : [];
-        if (capacity is < 1 or > 16 || (Op == SkillProgramEffectOp.StoreTopCardInPublicPile ? skills.Count != 0 : skills.Count != 1))
-            throw new InvalidOperationException($"Public pile requires a bounded capacity and one explicit source skill for exchange/distribution at {r.Path}.");
+        if (!uncapped && capacity is < 1 or > 16 ||
+            (Op == SkillProgramEffectOp.StoreTopCardInPublicPile ? skills.Count != 0 : skills.Count != 1))
+            throw new InvalidOperationException($"Invalid pile capacity or source skill at {r.Path}.");
         var effect = new SkillProgramEffect(Op, owner, capacity, r.Condition(), skillIds: skills);
         RequireAlways(effect, r.Path);
         return effect;
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect e) =>
-        Op == SkillProgramEffectOp.StoreTopCardInPublicPile ? [new RequireContext(ProgramContextCapability.CardAction)] : [new RequireTriggerWindow(SkillProgramTriggerWindow.DrawPhaseEnded)];
+        Op != SkillProgramEffectOp.StoreTopCardInPublicPile ? [new RequireTriggerWindow(SkillProgramTriggerWindow.DrawPhaseEnded)] :
+        e.Amount == int.MaxValue ? [new RequireTriggerWindow(SkillProgramTriggerWindow.AfterTurnEnded)] :
+        [new RequireContext(ProgramContextCapability.CardAction)];
 }
 internal sealed class StoreTopCardInPublicPileDescriptor : PublicPileOperationDescriptor
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.StoreTopCardInPublicPile;
     public override ISkillProgramEffectHandler Handler { get; } = new StoreTopCardInPublicPileHandler();
+}
+internal sealed class ObtainOwnPublicPileDescriptor : ProgramOperationDescriptorBase
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.ObtainOwnPublicPile;
+    public override ISkillProgramEffectHandler Handler { get; } = new ObtainOwnPublicPileHandler();
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
+        static (effect, context) => context.PublicPersistentPile(effect));
+
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader)
+    {
+        reader.AllowOnly("op", "target", "condition");
+        var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(reader), 0, reader.Condition());
+        RequireAlways(effect, reader.Path);
+        return effect;
+    }
+
+    public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
+        [new RequireTriggerWindow(SkillProgramTriggerWindow.DrawPhaseStarting)];
 }
 internal sealed class ExchangePublicPileDescriptor : PublicPileOperationDescriptor
 {
@@ -41,6 +63,7 @@ public abstract class PublicPileHandler : ISkillProgramEffectHandler
         host.GetCapability<IPublicPersistentPileProgramHost>().ExecutePublicPile(effect, frame);
 }
 public sealed class StoreTopCardInPublicPileHandler : PublicPileHandler { public override SkillProgramEffectOp Op => SkillProgramEffectOp.StoreTopCardInPublicPile; }
+internal sealed class ObtainOwnPublicPileHandler : PublicPileHandler { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ObtainOwnPublicPile; }
 public sealed class ExchangePublicPileHandler : PublicPileHandler { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ExchangePublicPile; }
 
 public sealed record PublicPersistentPileSource(int OwnerSeat, string SkillId, string SkillInstanceId, int Capacity,

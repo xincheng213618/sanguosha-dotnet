@@ -81,6 +81,7 @@ public enum ResolutionFrameKind
     MoDiaoChanDirectDuelWindow = 31400,
     MouLuZhiOlDirectWindow = 32900,
     CardShiLunzhan = 82010,
+    TargetCancellationSettlement = 924420,
     MobileJiaozhaoSelection = 82100,
     MobileDanxinOffer = 82101,
     CardShiKuangji = 82200

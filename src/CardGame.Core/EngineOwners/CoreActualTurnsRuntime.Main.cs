@@ -68,6 +68,7 @@ internal sealed partial class CoreActualTurnsRuntime
             RecoveryBlocks = null,
             NextJudgmentCard = null,
             DamageRecipientSeats = null,
+            DamageAmountsBySeat = null,
             OwnerFirstDamageFrameId = null,
             OwnerSlashDamageRecipientSeats = null
         };

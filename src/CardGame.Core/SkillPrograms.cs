@@ -321,6 +321,8 @@ public enum SkillProgramEffectOp
     ResolveJuechou = 924380,
     ResolveSoleTargetContest = 924390,
     PredictPindianWinners = 924401,
+    CancelOwnTarget = 924420,
+    ObtainOwnPublicPile = 924440,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

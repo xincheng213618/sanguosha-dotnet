@@ -76,6 +76,11 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
         { Op: SkillProgramEffectOp.SelectTargets, Target: SkillProgramEffectTarget.Owner,
           MinimumTargets: 0, TargetKind: SkillProgramTargetKind.AnyLivingChained, SourceBind: null, ReplaceSelection: true } ||
         effect is { Op: SkillProgramEffectOp.SelectTargets, Target: SkillProgramEffectTarget.Owner,
+          TargetKind: SkillProgramTargetKind.OtherLiving, MinimumTargets: 0, MaximumTargets: 1,
+          TargetAiOrder: SkillProgramTargetAiOrder.SupportDraw, SourceBind: null, NumberExpression: null,
+          ValueExpression: null, TargetSetExpression: null, ReplaceSelection: null,
+          Condition.Kind: SkillProgramConditionKind.Always } && drawCondition.Kind == SkillProgramConditionKind.Always ||
+        effect is { Op: SkillProgramEffectOp.SelectTargets, Target: SkillProgramEffectTarget.Owner,
           MinimumTargets: 0, MaximumTargets: > 0 and <= 8, TargetKind: SkillProgramTargetKind.AnyLiving,
           ReplaceSelection: null } &&
         (effect is { SourceBind: null, NumberExpression: SkillProgramNumberExpression.CurrentHandCount,

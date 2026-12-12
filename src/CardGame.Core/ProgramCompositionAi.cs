@@ -50,7 +50,8 @@ internal sealed record ProgramAiPublicContext(
     bool SelectedCardCountMatchesTargets = false,
     Func<CardZoneKind, int>? OwnerPersistentZoneCount = null,
     CardZoneKind? ActivationInputZone = null,
-    PlayerSkillContext? EventTarget = null);
+    PlayerSkillContext? EventTarget = null,
+    int? OwnPublicPileCount = null);
 
 /// <summary>
 /// Pure, public-state estimate for schema-23 program compositions. Unknown cards use a
@@ -306,6 +307,14 @@ internal sealed partial class ProgramAiEstimateContext
 
     internal void PublicPersistentPile(SkillProgramEffect effect)
     {
+        if (effect.Op == SkillProgramEffectOp.ObtainOwnPublicPile)
+        {
+            // The legal offer guarantees a nonempty pile. Normal draw is charged by the context.
+            var count = Math.Max(1, _publicContext.OwnPublicPileCount ?? 1);
+            _ownerDraw += count;
+            _estimatedHandCount += count;
+            return;
+        }
         // Storage improves the public reserve/hand limit; optional exchange can finish
         // at zero cost. This prior reads no unknown deck or other player's private hand.
         _otherAdjustment += effect.Op == SkillProgramEffectOp.StoreTopCardInPublicPile ? 3d :

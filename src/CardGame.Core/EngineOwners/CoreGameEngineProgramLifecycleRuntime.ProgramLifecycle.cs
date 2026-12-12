@@ -593,6 +593,8 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
                 Actor = _corePublicDamagePredictionOperations.CreateAiSkillContext(_coreMatchParticipantsPlayersAccess._players[parent.Action.ActorSeat], ownerSeat, actionSnapshot),
                 CardActionActorIsOwner = parent.Action.ActorSeat == ownerSeat,
                 CardUseEffectiveKind = parent.Action.EffectiveKind,
+                EligibleTargetCount = ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.CancelOwnTarget)
+                    ? ActualCardUseTargets.PrincipalTargets(parent.Action).Length : null,
                 WholeCardUseNullificationScore = ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.NullifyCurrentCardUse) || ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.RepeatIncomingSoleCardEffectAndDrawByRange) ? _coreProgramCardUseNullificationOperations.Value.GetWholeCardUseNullificationAiScore(ownerSeat, parent) : null,
                 CardEffectInterventionScore = parent.Action.Type == CardActionType.Use && (ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.NullifySelectedCardEffects) || ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.RemoveSelectedCurrentArrowBarrageTarget)) ? parent.Action.EffectiveDesignatedTargetSeats.Distinct().Where(seat => _coreMatchParticipantsPlayersAccess._players[seat].IsAlive && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Single(item => item.Id == parent.ParentFrameId).IneffectiveTargetSeats?.Contains(seat) != true).Select(seat => Math.Max(0d, _coreAiBrainsAiBrainsAccess._aiBrains[ownerSeat].ScoreCardEffectIntervention(actionSnapshot ??= _corePlayerViewProjectionOperations.CreateSnapshot(ownerSeat), parent.Action.EffectiveKind, seat))).Aggregate(0d, (total, score) => ProgramInstructionResolver.Default.Features(trigger).HasOperation(SkillProgramEffectOp.RemoveSelectedCurrentArrowBarrageTarget) ? Math.Max(total, score) : total + score) : 0d,
                 PairedColorDispositionScore = _coreProgramPairedColorResponseAiOperations.Value.GetPairedColorDispositionAiScore(trigger, ownerSeat, parent),
@@ -628,6 +630,11 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
         return context with
         {
             EventMovedCardCount = movementFacts?.MovedCardCount,
+            OwnPublicPileCount = context.ReplacesNormalDraw && facts is not null
+                ? facts.PublicPersistentPileCounts?.GetValueOrDefault(
+                    CoreGameEnginePublicPileSourcesRuntime.PublicPileIdentity(skillId, skillInstanceId))
+                    ?? facts.OwnedZoneCounts.PublicPersistentPile
+                : null,
             BooleanState = stateId => facts is null ? _coreProgramPersistentStateOperations.GetProgramBooleanState2(owner.Seat, skillId, skillInstanceId, stateId) : facts.GetBooleanState(skillId, skillInstanceId, stateId)
         };
     }

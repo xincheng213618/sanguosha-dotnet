@@ -83,6 +83,12 @@ Required when changing these mechanisms or their consumers. See the
 
 - Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
 
+## Own target cancellation
+
+- `cancelOwnTarget` removes the holder from a finalized basic card or ordinary trick. Check `maximumTargets` against distinct principal targets before removal. Remove a commanded seat together with its principal in a paired action. Preserve the action ID, original designation history, material payment and remaining target order. An empty use still finishes through the original native continuation.
+- The original `CardUseFrame` keeps one withdrawal per seat and its issuing skill instance. Only an accepted response to that action by another participant marks the receipt. Group responses with several materials count once. A counterspell at depth one answers the original use. Further counterspells answer the previous counterspell.
+- At completion, settle each living holder once even if the issuing skill has since been lost. Advance the settlement cursor before each draw or HP loss. Movement, dying and rescue children return to that cursor before the original use can leave the stack.
+
 ## Sole target assignment
 
 After compulsory additions, `FinalizedSoleTarget` handles uses with a single principal target before finalized-use history and ordinary target triggers. The first accepting rule pays once and takes one match RNG sample from the legal seat list. `SoleTargetAssignment` on the original `CardUseFrame` records the outcome, including a draw of the same seat. The event is for observation only.

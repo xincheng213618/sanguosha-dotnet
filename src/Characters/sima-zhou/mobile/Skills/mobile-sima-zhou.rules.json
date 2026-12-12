@@ -1,0 +1,31 @@
+{
+  "skills": [
+    {
+      "id": "mobile:bifeng", "revision": 1,
+      "triggers": [{
+        "id": "avoid", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+        "optional": true, "cardCategories": ["basic", "instantTrick"],
+        "effects": [{ "op": "cancelOwnTarget", "target": "owner", "maximumTargets": 4 }]
+      }]
+    },
+    {
+      "id": "mobile:suwang", "revision": 1,
+      "triggers": [
+        {
+          "id": "store", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "anyLiving",
+          "optional": false, "effects": [{ "op": "storeTopCardInPublicPile", "target": "owner" }]
+        },
+        {
+          "id": "obtain", "window": "drawPhaseStarting", "subject": "owner",
+          "optional": true, "priority": 100, "drawPhaseMode": "replacement",
+          "effects": [
+            { "op": "obtainOwnPublicPile", "target": "owner" },
+            { "op": "selectTargets", "target": "owner", "targetKind": "otherLiving",
+              "minimumTargets": 0, "maximumTargets": 1, "targetAiOrder": "supportDraw" },
+            { "op": "draw", "target": "selectedTargets", "amount": 2, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

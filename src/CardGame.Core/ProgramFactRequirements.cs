@@ -29,7 +29,8 @@ public enum ProgramTrackedFact
     ActualCardUseRank = 4194304,
     FirstActualTurnOwnerDamage = 8388608,
     ActualTurnCardLoss = 16777216,
-    ActualTurnDiscardEntries = 33554432
+    ActualTurnDiscardEntries = 33554432,
+    ActualTurnDamageAmounts = 67108864
 }
 
 // Definition-only demand for shared native facts. Keep trigger and activation
@@ -66,7 +67,7 @@ internal readonly record struct ProgramFactRequirements(
           ProgramTrackedFact.OwnedCardAcquisition | ProgramTrackedFact.ActualTurnOwnerSlashDamage |
           ProgramTrackedFact.ActualCardUseSuit | ProgramTrackedFact.ActualCardUseRank |
           ProgramTrackedFact.FirstActualTurnOwnerDamage | ProgramTrackedFact.ActualTurnCardLoss |
-          ProgramTrackedFact.ActualTurnDiscardEntries)) == ProgramTrackedFact.None;
+          ProgramTrackedFact.ActualTurnDiscardEntries | ProgramTrackedFact.ActualTurnDamageAmounts)) == ProgramTrackedFact.None;
 }
 
 // Boundary consumers declare their own immutable lifetime data. Capture demand
