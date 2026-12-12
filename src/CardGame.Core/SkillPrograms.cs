@@ -314,6 +314,7 @@ public enum SkillProgramEffectOp
     ResolveFengying = 924335,
     ResolveJuezhi = 924345,
     ResolvePingyuan = 924350,
+    PlaceHandSuitAtBottom = 924360,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -3306,6 +3307,8 @@ public sealed partial class SkillProgramEffect
     public bool AllowSameOwnerHandReturn { get; }
     public string? CoverageResultBind { get; }
     public bool AwaitMovementTriggers { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FromBottom { get; internal init; }
     public bool RevealBeforeMove { get; }
     public string? MatchSuitOfBind { get; }
     public bool AllowSameSource { get; }

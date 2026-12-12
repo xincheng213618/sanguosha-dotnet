@@ -6,7 +6,8 @@ internal interface IPhysicalCardDrawOperations : IProgramRuntimeOperations
 {
     IReadOnlyList<int> DrawCards(CharacterState player, int count, bool log,
         CardMoveReason? reason = null, CardConversionSource? directProducer = null);
-    PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason);
+    PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason,
+        bool fromBottom = false);
     Card? DrawOne(CharacterState player, CardMoveReason reason);
     Card? DrawOneToProcessing(CardMoveReason reason);
     bool EnsureDrawPile();

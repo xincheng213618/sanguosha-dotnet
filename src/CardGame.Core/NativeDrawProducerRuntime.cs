@@ -193,9 +193,13 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
                 if (paid.Replacement is null && queries.IsAlive(seat) && queries.Winner == Winner.None &&
                     queries.CanApplyPrepDiscardImmediateDraw(frame))
                 {
-                    if (paid.ReturnKind == NativeDrawAttemptReturnKind.ProgramOperation)
+                    // Read the original instruction again after any draw-replacement window.
+                    // Nested draws have their own cursor and never inherit its pile direction.
+                    var fromBottom = paid.ReturnKind == NativeDrawAttemptReturnKind.ProgramInstruction &&
+                        queries.ResolvePlan(frame).GetPausedInstruction(paid.InstructionIndex).Effect.FromBottom;
+                    if (paid.ReturnKind == NativeDrawAttemptReturnKind.ProgramOperation || fromBottom)
                     {
-                        var result = physicalDraws.DrawCardsWithResult(participants.At(seat), paid.RequestedCount, true, paid.Reason);
+                        var result = physicalDraws.DrawCardsWithResult(participants.At(seat), paid.RequestedCount, true, paid.Reason, fromBottom);
                         drawn = result.ActualDrawIds;
                         divertedMaterialCount = result.DivertedMaterialCount;
                     }

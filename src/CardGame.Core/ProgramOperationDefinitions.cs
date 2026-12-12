@@ -542,7 +542,7 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
         r.AllowOnly("op", "target", "amount", "amountExpr", "onUnknownAmount", "numberExpression", "sourceBind", "resultBind", "targetRef", "condition",
-            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "ownerKillsOnly", "awaitMovementTriggers", "targetKind");
+            "replacementSuits", "minimumReplacementRank", "maximumReplacementRank", "ownerKillsOnly", "awaitMovementTriggers", "targetKind", "fromBottom");
         var amountExpr = r.AmountExpression();
         var onUnknown = r.UnknownAmountBehavior();
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
@@ -593,7 +593,10 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
             replacementSuits: replacementSuits, minimumReplacementRank: minimumReplacementRank,
             maximumReplacementRank: maximumReplacementRank,
             awaitMovementTriggers: r.Has("awaitMovementTriggers") && r.RequiredBool("awaitMovementTriggers"))
-        { AmountExpression = amountExpr, OnUnknownAmount = onUnknown, ActualTurnDeathOwnerKillsOnly = r.Has("ownerKillsOnly") ? r.RequiredBool("ownerKillsOnly") : null };
+        { AmountExpression = amountExpr, OnUnknownAmount = onUnknown, ActualTurnDeathOwnerKillsOnly = r.Has("ownerKillsOnly") ? r.RequiredBool("ownerKillsOnly") : null,
+            FromBottom = r.Has("fromBottom") && r.RequiredBool("fromBottom") };
+        if (effect.FromBottom && (!effect.AwaitMovementTriggers || replacementSuits.Count != 0))
+            throw new InvalidOperationException($"{r.Path}: a bottom draw requires an awaited draw without a replacement filter.");
         if (r.Has("ownerKillsOnly") && expression != SkillProgramNumberExpression.ActualTurnDeathBenefits)
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: ownerKillsOnly requires actualTurnDeathBenefits.");
         if (expression == SkillProgramNumberExpression.BoundaryWangYiMijiCount &&

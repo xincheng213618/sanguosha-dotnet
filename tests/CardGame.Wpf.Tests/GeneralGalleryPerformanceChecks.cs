@@ -658,6 +658,12 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Generals[simaFu.GeneralId].SkillIds.SequenceEqual(["card:panxiang", "card:chenjie"]) &&
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(simaFu.GeneralId),
                 "The existing Sima Fu entry has both Panxiang and its locked death trigger.");
+            var anniversarySimaFu = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "anniversary:sima-fu");
+            Program.Assert(anniversarySimaFu.IsPlayable && anniversarySimaFu.HealthImages.Count == 3 &&
+                anniversarySimaFu.Skills.Select(skill => skill.Name).SequenceEqual(["备预", "督持"]) &&
+                content.Generals[anniversarySimaFu.GeneralId].CharacterId == content.Generals[simaFu.GeneralId].CharacterId &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(anniversarySimaFu.GeneralId),
+                "Sima Fu's anniversary edition keeps its own skills under the same historical character.");
 
             model.GeneralGallerySearchText = "段巧笑";
             var duanQiaoXiao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:duan-qiao-xiao");

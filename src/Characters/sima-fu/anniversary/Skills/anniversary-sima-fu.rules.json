@@ -1,0 +1,38 @@
+{
+  "skills": [
+    {
+      "id": "anniversary:beiyu", "revision": 1,
+      "activations": [{
+        "id": "beiyu", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "draw", "target": "owner",
+            "amountExpr": ["max", 0, ["-", ["maxHp", "owner"], ["handCount", "owner"]]],
+            "onUnknownAmount": "cancelBinding", "awaitMovementTriggers": true },
+          { "op": "placeHandSuitAtBottom", "target": "owner" }
+        ]
+      }]
+    },
+    {
+      "id": "anniversary:duchi",
+      "revision": 1,
+      "triggers": [{
+        "id": "bottom-draw-and-reveal",
+        "window": "cardUseTargetsFinalized",
+        "ownerRelation": "target",
+        "onlyDesignatedCardTargets": true,
+        "optional": true,
+        "usageScope": "turn",
+        "usageLimit": 1,
+        "condition": { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] },
+        "effects": [
+          { "op": "draw", "target": "owner", "amount": 1, "fromBottom": true, "awaitMovementTriggers": true },
+          { "op": "selectOwnedCards", "target": "owner", "numberExpression": "allOwnedZoneCards", "zones": ["hand"], "resultBind": "shown-hand" },
+          { "op": "revealBoundCards", "target": "owner", "sourceBind": "shown-hand" },
+          { "op": "nullifyCurrentCardEffect", "target": "owner",
+            "condition": { "kind": "boundCardsSameColor", "sourceBind": "shown-hand" } }
+        ]
+      }]
+    }
+  ]
+}

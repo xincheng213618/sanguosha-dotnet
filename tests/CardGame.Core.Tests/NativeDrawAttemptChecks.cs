@@ -15,9 +15,11 @@ internal static class NativeDrawAttemptChecks
 
     public static void ProgramDrawWaitsForPrivateDecisionAndBindsOnlyActualCardsCold()
     {
-        foreach (var scene in new[] { "mandatory", "optional-accept", "optional-skip" })
+        foreach (var scene in new[] { "mandatory", "optional-accept", "optional-skip", "bottom" })
         {
             var (g, registry) = Start(scene);
+            var topFirst = BoundaryLiDianChecks.Pile(g);
+            var expected = (scene == "bottom" ? topFirst.Reverse() : topFirst).Take(2).ToArray();
             var handBefore = HandCount(g, 0);
             var pileBefore = g.CreateSnapshot(0).DrawPileCount;
             var drawFactsBefore = E<CardsDrawnEvent>(g).Length;
@@ -53,7 +55,7 @@ internal static class NativeDrawAttemptChecks
             var actual = PaidDraws(g);
             var result = Producer(g).CardSetBindings.Single(b => b.Name == "actual");
             Need(actual.Length == 2 && actual.All(m => m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(0)) &&
-                actual.Select(m => m.CardId).SequenceEqual(result.CardIds) &&
+                actual.Select(m => m.CardId).SequenceEqual(expected) && expected.SequenceEqual(result.CardIds) &&
                 result.SourceLocations.SequenceEqual(new[] { CardLocation.Hand(0), CardLocation.Hand(0) }) &&
                 result.Visibility == SkillProgramCardSetVisibility.Private &&
                 result.CardIds is System.Collections.IList { IsReadOnly: true } &&
@@ -661,7 +663,9 @@ internal static class NativeDrawAttemptChecks
             };
             Add(Driver, "activations", new[]
             {
-                Activation("draw", new { op = "draw", target = "owner", amount = 2, resultBind = "actual" }),
+                Activation("draw", scene == "bottom"
+                    ? new { op = "draw", target = "owner", amount = 2, resultBind = "actual", fromBottom = true, awaitMovementTriggers = true }
+                    : new { op = "draw", target = "owner", amount = 2, resultBind = "actual" }),
                 Activation("pair", new { op = "draw", target = "selectedTargets", amount = 1 }, 2),
                 Activation("zero", new { op = "draw", target = "owner", numberExpression = "ownerLostHp", resultBind = "actual" })
             }, "after");

@@ -460,6 +460,8 @@ public sealed class DrawSkillProgramEffectHandler : ISkillProgramEffectHandler
         }
         if (host.TryGetCapability<IResumableProgramDrawHost>(out var resumable))
             return resumable.DrawInstruction(frame, instruction, targetSeat, Reason(frame, effect));
+        if (effect.FromBottom)
+            throw new NotSupportedException("A bottom draw requires a resumable native draw host.");
         if (instruction.Target == SkillProgramEffectTarget.SelectedTargets)
         {
             if (instruction.Amount is not FixedProgramAmount selectedAmount)

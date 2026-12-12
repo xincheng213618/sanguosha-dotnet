@@ -8,6 +8,10 @@
 
 固定张数的 `draw` 可用 `choiceIs` 限定并同时声明 `resultBind` 和 `awaitMovementTriggers: true`。只有进入该分支才会产生实际摸牌绑定，消费该绑定的程序须沿用分支条件。
 
+[备预](../../../src/Characters/sima-fu/anniversary/Runtime/Beiyu.cs)在补牌后执行 `placeHandSuitAtBottom`。原技能帧保留手牌实体、入区记录、有效花色与已选顺序。仅本人可见的选牌过程中不移动实体。全部确定后一次性暗置于牌堆底，等待失牌触发，再结束技能。
+
+`draw` 同时设置 `fromBottom: true` 和 `awaitMovementTriggers: true` 后，本次摸牌从牌堆底取牌，保留摸牌替换和洗牌流程。该指令不能附加 `replacementSuits` 筛选。后续指令在摸牌及其子结算完成后读取手牌。[督持](../../../src/Characters/sima-fu/anniversary/Skills/anniversary-sima-fu.rules.json)用 `selectOwnedCards` 绑定此时的全部手牌并用 `revealBoundCards` 展示，再以 `boundCardsSameColor` 为 `nullifyCurrentCardEffect` 的条件。只有绑定非空且颜色一致，当前牌才对技能拥有者无效。
+
 `selectCardSubset` 从绑定中选择子集。通常最多枚举 8 张候选牌。若最少和最多均为 1 且未要求每种花色选一张，则逐张筛选，可处理由体力值等动态决定大小的来源。此时显式启用 `allowFewerWhenInsufficient` 后，空来源直接绑定空结果并继续。要求 `availableAtSourceOnly` 的交牌步骤仍在原区域已无候选时终止。完整排列、私有顺序选择与普通无序子集分开校验，不能含重复或漏牌。
 
 `holdTargetCards` 的结果只包含此次扣置的牌。以[一将成名界徐盛](../../../src/Characters/xu-sheng/card-anniversary-jie/Skills/card-anniversary-jie-xu-sheng.rules.json)为例，先按类别分别绑定锦囊和装备，私下选出一张装备移动到弃牌堆，再按原锦囊绑定的张数判断是否摸牌。扣置区全体可见张数，原持有者可查看牌面，选择者只在私选期间看到本次候选装备。

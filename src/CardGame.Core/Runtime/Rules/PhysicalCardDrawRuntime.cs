@@ -15,11 +15,11 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
         CardConversionSource? directProducer = null) =>
         DrawCardsCore(player, count, log, reason, directProducer).ActualDrawIds;
 
-    public PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason) =>
-        DrawCardsCore(player, count, log, reason, directProducer: null);
+    public PhysicalCardDrawResult DrawCardsWithResult(CharacterState player, int count, bool log, CardMoveReason reason,
+        bool fromBottom = false) => DrawCardsCore(player, count, log, reason, directProducer: null, fromBottom);
 
     private PhysicalCardDrawResult DrawCardsCore(CharacterState player, int count, bool log, CardMoveReason? reason,
-        CardConversionSource? directProducer)
+        CardConversionSource? directProducer, bool fromBottom = false)
     {
         var nativeDraw = invoices.Capture(player.Seat, count, reason ?? CardMoveReasons.Draw, directProducer);
         var drawnCardIds = new List<int>();
@@ -27,7 +27,7 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
         for (var i = 0; i < count; i++)
         {
             var movementCursor = history.Read().Count;
-            var card = DrawOne(player, reason ?? CardMoveReasons.Draw);
+            var card = DrawOne(player, reason ?? CardMoveReasons.Draw, fromBottom);
             if (card is null)
             {
                 break;
@@ -64,7 +64,9 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
         throw new InvalidOperationException("Sequence contains no matching element");
     }
 
-    public Card? DrawOne(CharacterState player, CardMoveReason reason)
+    public Card? DrawOne(CharacterState player, CardMoveReason reason) => DrawOne(player, reason, fromBottom: false);
+
+    private Card? DrawOne(CharacterState player, CardMoveReason reason, bool fromBottom)
     {
         if (!EnsureDrawPile())
         {
@@ -72,7 +74,8 @@ internal sealed class PhysicalCardDrawRuntime(ICardZoneQueries zones, ICardMovem
         }
 
         var drawPile = zones.CardsAt(CardLocation.DrawPile);
-        var card = reason != CardMoveReasons.InitialDeal && policies.DrawFromBottom(player) ? drawPile[0] : drawPile[^1];
+        var card = reason != CardMoveReasons.InitialDeal && (fromBottom || policies.DrawFromBottom(player))
+            ? drawPile[0] : drawPile[^1];
         card = policies.MinimumDrawMaterial(player, reason, drawPile, card);
         if (policies.TryChooseDrawMaterial(player, reason, drawPile, out var chosenMaterial))
         {

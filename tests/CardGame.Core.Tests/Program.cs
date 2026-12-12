@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Anniversary Sima Fu: loader guards phase refill and bottom reveal", AnniversarySimaFuChecks.Loader),
+    ("Anniversary Sima Fu: Beiyu puts a whole suit in private order for Duchi", AnniversarySimaFuChecks.BeiyuDuchi),
+    ("Anniversary Sima Fu: Duchi self exclusion, mixed colors and turn limit", AnniversarySimaFuChecks.DuchiTurns),
+    ("Anniversary Sima Fu: whole suit over four and the next ordinary draw", AnniversarySimaFuChecks.WholeHand),
+    ("Anniversary Sima Fu AI: complete match and replay", AnniversarySimaFuChecks.Ai),
     ("OL Liu Ye: loader guards Pingyuan, Liaoyi and the equipment skill", OlLiuYeChecks.Loader),
     ("OL Liu Ye: Pingyuan installs, moves or uses a native Slash", OlLiuYeChecks.Pingyuan),
     ("OL Liu Ye: Recast and discard preserve a destroyed chariot payment", OlLiuYeChecks.Recast),
