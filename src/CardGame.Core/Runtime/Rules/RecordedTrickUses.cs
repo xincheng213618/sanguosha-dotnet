@@ -4,7 +4,7 @@ namespace CardGame.Core;
 
 internal interface IRecordedTrickUses : IProgramRuntimeOperations
 {
-    IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Options(int owner, CardKind kind, int? excludedEquipmentId = null);
+    IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Options(int owner, CardKind? kind, int? excludedEquipmentId = null);
     void Issue(ProgramSkillFrame frame, GameEngine.ProgramOrdinaryTrickUseOption option, long? suspendedUse = null);
 }
 
@@ -19,7 +19,17 @@ internal sealed class RecordedTrickUses(IProgramRuntimeFrames frames, IMatchPart
     private static CardConversionSource Source(ProgramSkillFrame frame) =>
         new(frame.SkillId, frame.TriggerId ?? frame.ActivationId, frame.OwnerSeat, frame.SkillInstanceId);
 
-    public IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Options(int owner, CardKind kind, int? excludedEquipmentId = null) =>
+    public IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Options(int owner, CardKind? kind, int? excludedEquipmentId = null)
+    {
+        if (kind is not null) return Choices(owner, kind, excludedEquipmentId);
+        // These two tricks have explicit-only target builders. A free name choice
+        // must still expose them when registered and permitted by the mode.
+        return [.. Choices(owner, null, excludedEquipmentId),
+            .. Choices(owner, CardKind.UnexpectedAssault, excludedEquipmentId),
+            .. Choices(owner, CardKind.WumiaoFlood, excludedEquipmentId)];
+    }
+
+    private IReadOnlyList<GameEngine.ProgramOrdinaryTrickUseOption> Choices(int owner, CardKind? kind, int? excludedEquipmentId) =>
         ordinaryTricks.BuildProgramOrdinaryTrickUseOptions(participants.At(owner), kind, Suit.None,
             enforceUsePermission: true, actualEffectiveColor: null, hasActualColor: true, physicalCardIds: [],
             excludedEquipmentId: excludedEquipmentId);
@@ -65,7 +75,7 @@ internal sealed class RecordedTrickUses(IProgramRuntimeFrames frames, IMatchPart
         if (frames.Top is not ProgramSkillFrame { HistoricalTrickResponse: { } pending } frame ||
             use.Step != ResolutionFrameStep.Completed || !MatchesIssuedUse(frame, use))
             throw new InvalidOperationException("The recorded trick lost its issuing program.");
-        if (use.CardKind is CardKind.Duel or CardKind.FireAttack or CardKind.UnexpectedAssault or CardKind.QizhengXiangsheng &&
+        if (use.CardKind is CardKind.Duel or CardKind.FireAttack or CardKind.UnexpectedAssault or CardKind.QizhengXiangsheng or CardKind.WumiaoFlood &&
             use.CardAttack is { Active: true })
             frames.ReplaceTop(frame with { HistoricalTrickResponse = pending with { AwaitingAttackCleanup = true } });
         else CompleteTrick(frame);

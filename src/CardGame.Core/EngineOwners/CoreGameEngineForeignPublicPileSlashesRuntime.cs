@@ -3,6 +3,9 @@
 namespace CardGame.Core.EngineOwners;
 [Core.ProgramRuntimeModule]
 internal sealed partial class CoreGameEngineForeignPublicPileSlashesRuntime(
+    IKernelMatchModeRulesAccess mode,
+    IProgramTurnWindowEntryFacts rounds,
+    RuntimeEntries.CoreGameEngineNationalSkillsEntries skills,
     INativeProgramSlashRequests _slashRequests,
     INativeProgramSlashRequestExecution _slashRequestExecution,
     RuntimeEntries.CoreGameEngineQinglongInsertionEntries _coreQinglongInsertionOperations,

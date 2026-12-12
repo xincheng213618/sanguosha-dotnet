@@ -30,7 +30,7 @@ internal sealed partial class CoreNativeQinglongRuntime
         var pending = _kernelCoreMainOperations.CreateQinglongCrescentBladeHandle(attack);
         _coreQinglongInsertionOperations.SuspendFactionRequestForQinglongChoice(attack);
         var slashes = GetQinglongCrescentBladeSlashCards(source, target);
-        if (slashes.Count == 0 && !_pileSlashes.HasQinglongPileSlash(source, target) && !CanRequestQinglongCrescentBladeFactionSlash(pending) && !_coreTieredRoundZeroUsesOperations.TieredRoundZeroForcedSlashRules(source, target, true).Any() && !_characterXiaoQiaoMouOlOperations.HasProspectiveMouXqQinglong(source, target, attack) && !_coreChainedStateBasicConversionsOperations.ChainedStateBasicForcedSlashRules(source, target, true).Any() && !_coreDrawFundedDistinctBasicOffersOperations.DrawFundedDistinctBasicForcedSlashRules(source, target, true).Any() && !_coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(source, CardKind.Slash) && !_characterLiuFengBoundaryOperations.HasBoundaryLiuFengForcedSlash2(source, target, pending) && !_characterMiHengLeOperations.HasSiruiForcedSlash(source, target, pending) && !(_characterGuoTuOlOperations.HasWeijieForcedSlash2(source, target, pending) || (_characterLiuZhangOlOperations.HasZonghuForcedSlash2(source, target, pending) || _characterHuanShuJunOlOperations.HasHuanpeiForcedSlash2(source, target, pending))) && _characterMaXiuMaTieOlOperations.KenshangQinglongSlashChoices(pending).Count == 0 && _characterChengJiChengCuiOlOperations.TousuiQinglongSlashChoices(pending).Count == 0)
+        if (slashes.Count == 0 && !_pileSlashes.HasQinglongVirtualSlash(source, target) && !CanRequestQinglongCrescentBladeFactionSlash(pending) && !_coreTieredRoundZeroUsesOperations.TieredRoundZeroForcedSlashRules(source, target, true).Any() && !_characterXiaoQiaoMouOlOperations.HasProspectiveMouXqQinglong(source, target, attack) && !_coreChainedStateBasicConversionsOperations.ChainedStateBasicForcedSlashRules(source, target, true).Any() && !_coreDrawFundedDistinctBasicOffersOperations.DrawFundedDistinctBasicForcedSlashRules(source, target, true).Any() && !_coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(source, CardKind.Slash) && !_characterLiuFengBoundaryOperations.HasBoundaryLiuFengForcedSlash2(source, target, pending) && !_characterMiHengLeOperations.HasSiruiForcedSlash(source, target, pending) && !(_characterGuoTuOlOperations.HasWeijieForcedSlash2(source, target, pending) || (_characterLiuZhangOlOperations.HasZonghuForcedSlash2(source, target, pending) || _characterHuanShuJunOlOperations.HasHuanpeiForcedSlash2(source, target, pending))) && _characterMaXiuMaTieOlOperations.KenshangQinglongSlashChoices(pending).Count == 0 && _characterChengJiChengCuiOlOperations.TousuiQinglongSlashChoices(pending).Count == 0)
         {
             _coreQinglongInsertionOperations.RestoreFactionRequestAfterQinglongChoice(attack.ResolutionId);
             return false;
@@ -74,7 +74,7 @@ internal sealed partial class CoreNativeQinglongRuntime
         }
 
         choices.AddRange(_coreChainedStateBasicConversionsOperations.ChainedStateBasicForcedSlashChoices(source, target, attack.ResolutionId, true));
-        choices.AddRange(_pileSlashes.ForcedPileSlashes(source, target, attack.ResolutionId, true));
+        choices.AddRange(_pileSlashes.ForcedVirtualSlashes(source, target, attack.ResolutionId, true));
         choices.AddRange(_coreRoundOnceCardlessNativeUsesOperations.RoundOnceCardlessForcedSlashChoices(source, target, attack.ResolutionId, true));
         choices.AddRange(_characterMaXiuMaTieOlOperations.KenshangQinglongSlashChoices(pending));
         choices.AddRange(_characterChengJiChengCuiOlOperations.TousuiQinglongSlashChoices(pending));
@@ -111,9 +111,9 @@ internal sealed partial class CoreNativeQinglongRuntime
             return;
         if (_characterMaXiuMaTieOlOperations.TryBeginKenshangQinglongSlash(pending, selected))
             return;
-        if (selected.Parameters.GetValueOrDefault("action") == CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash)
+        if (selected.Parameters.GetValueOrDefault("action") is CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash or CoreGameEngineForeignPublicPileSlashesRuntime.CardlessForced)
         {
-            _pileSlashes.ResolveForcedPileSlash(selected, false);
+            _pileSlashes.ResolveForcedVirtualSlash(selected, false);
             return;
         }
         if (_coreRoundOnceCardlessNativeUsesOperations.TryResolveRoundOnceCardlessForcedSlash(selected, false))

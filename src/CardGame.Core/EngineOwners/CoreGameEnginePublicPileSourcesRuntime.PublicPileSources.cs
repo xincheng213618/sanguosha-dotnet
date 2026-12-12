@@ -4,8 +4,8 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEnginePublicPileSourcesRuntime
 {
     internal bool SupportsMultiplePublicPiles =>
+        _contentRegistryOperations._contentRegistry.ProgramDependencies.UsesInstancePiles ||
         _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ObtainOwnPublicPile) ||
-        _contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.ResolveZhudian) ||
         _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveSourceDingxiUsedCard) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileYuJinJieyue) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiHuangZuStore) || _characterZhenJiHappyGodOperations.Value.HasHappyZhenJi || _characterCaoXianOlOperations.Value.HasCaoXian || _characterSunShangxiangMouMobileOperations.HasMouSunShangxiangMobile || _characterGongsunZanMouMobileOperations.HasMouGszMobile || _characterDengAiMouOlOperations.Value.HasMouDengAiOl || _characterGuoHuaiMouMobileOperations.Value.HasMouGuoHuaiMobile || _characterGanNingMouMobileOperations.Value.HasMouGanNingMobile || _characterXiahouDunMouMobileOperations.Value.HasMouXiahouDunCapability || _characterLiFengOlOperations.HasLiFengCapability || _characterGuanHaiOlOperations.HasGuanHaiCapability || _contentRegistryOperations._contentRegistry.ProgramDependencies.UsesOwnPublicPileConversions || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ReplaceJibingDrawWithTwoBing) || _coreRicePileOperations.RiceCapability || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.PlaceBoundHandAsCategoryTalisman) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.StoreNonBasicOwnedPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.StoreArbitraryOwnedPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.CollectFinalTargetCardInPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.StoreBoundHandInPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.StoreBoundCardsInPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.CashOutPublicPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.InitializeXingGuMountPile) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveXingwuDepositAndBurst) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.ResolveBaoXinMutao) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.StoreOlChuyuanAfterDamage);
 
     internal static string PublicPileIdentity(string skill, string instance) => RuntimeSkills.RuntimeRules_Core_PublicPileSources.PublicPileIdentity(skill, instance);
@@ -30,9 +30,23 @@ internal sealed partial class CoreGameEnginePublicPileSourcesRuntime
     internal static CardLocation PublicPileLocation(int seat) => RuntimeSkills.RuntimeRules_Core_PublicPileSources.PublicPileLocation(seat);
     internal IReadOnlyList<Card> PublicPileCards(PublicPersistentPileSource source) => _cardZonesOperations._cardZones.CardsAt(source.Location);
     internal IReadOnlyList<Card> PublicPileCards(int seat) => SinglePublicPileSource(seat)is { } source ? PublicPileCards(source) : [];
-    internal PublicPersistentPileSource EnsurePublicPileSource(ProgramSkillFrame frame, int capacity)
+    internal PublicPersistentPileSource EnsurePublicPileSource(ProgramSkillFrame frame, int capacity) =>
+        EnsureSource(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, capacity);
+
+    // An instruction depositing into another skill's pile must name the recipient's actual source.
+    internal PublicPersistentPileSource EnsureForInstance(int owner, string skill, string instance, int capacity)
     {
-        var key = (frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId);
+        var players = _coreMatchParticipantsPlayersAccess._players;
+        if ((uint)owner >= (uint)players.Count || !players[owner].IsAlive || capacity < 0 ||
+            string.IsNullOrWhiteSpace(skill) || string.IsNullOrWhiteSpace(instance) ||
+            !_coreNationalSkillsOperations.HasOwnedRuntimeSkillInstance(players[owner], skill, instance))
+            throw new InvalidOperationException("A shared public pile requires the owner's exact skill instance.");
+        return EnsureSource(owner, skill, instance, capacity);
+    }
+
+    private PublicPersistentPileSource EnsureSource(int owner, string skill, string instance, int capacity)
+    {
+        var key = (owner, skill, instance);
         if (_coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles.TryGetValue(key, out var found))
         {
             if (found.Capacity != capacity)
@@ -40,11 +54,11 @@ internal sealed partial class CoreGameEnginePublicPileSourcesRuntime
             return found;
         }
 
-        var existing = PublicPileSources(frame.OwnerSeat).ToArray();
+        var existing = PublicPileSources(owner).ToArray();
         if (!SupportsMultiplePublicPiles && existing.Length > 0)
             throw new InvalidOperationException("A public pile cannot mix source skill instances or capacities.");
-        var pileId = existing.Any(s => s.PublicPileId is null) ? PublicPileIdentity(frame.SkillId, frame.SkillInstanceId) : null;
-        var source = new PublicPersistentPileSource(frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId, capacity, pileId);
+        var pileId = existing.Any(s => s.PublicPileId is null) ? PublicPileIdentity(skill, instance) : null;
+        var source = new PublicPersistentPileSource(owner, skill, instance, capacity, pileId);
         _cardZonesOperations._cardZones.EnsurePublicPersistentPile(source.Location);
         _coreGameEnginePublicPileSourcesPublicPersistentPilesAccess._publicPersistentPiles.Add(key, source);
         return source;

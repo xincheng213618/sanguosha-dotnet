@@ -223,9 +223,9 @@ internal sealed partial class CoreNativeAiDecisionsRuntime
             return;
         }
 
-        if (useSlash && decision.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("response") == CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash) is { } pileSlash)
+        if (useSlash && decision.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("response") is CoreGameEngineForeignPublicPileSlashesRuntime.ForcedSlash or CoreGameEngineForeignPublicPileSlashesRuntime.CardlessForced) is { } pileSlash)
         {
-            _pileSlashes.ResolveForcedPileSlash(pileSlash, false);
+            _pileSlashes.ResolveForcedVirtualSlash(pileSlash, false);
             return;
         }
 

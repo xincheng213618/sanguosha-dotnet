@@ -2,6 +2,9 @@ using System.Collections.Frozen;
 
 namespace CardGame.Core;
 
+// Operations declaring a public pile keyed by (owner, skill, instance).
+internal interface IInstancePileOperation { }
+
 /// <summary>
 /// Whole-catalog skill/program facts compiled once after registry freezing. They deliberately
 /// include programs not owned or currently enabled in a match: narrowing that
@@ -179,6 +182,10 @@ internal sealed class SkillProgramDependencies
         UsesRoundOnceCardlessBasics = programs.Any(program => program.ViewAs.Any(rule => rule.RoundOnceCardlessBasic is not null));
         UsesTieredRoundConversions = programs.Any(program => program.ViewAs.Any(rule => rule.TieredRoundConversion is not null));
         UsesRoundDistinctBasicUse = programs.Any(program => program.ViewAs.Any(rule => rule.RoundDistinctBasicUse is not null));
+        UsesInstancePiles = _triggerOperationSkillIds.Keys.Concat(_activationOperations)
+            .Any(op => ProgramOperationCatalog.Default.Resolve(op) is IInstancePileOperation);
+        UsesRequestedSlashSources = _activationOperations.Any(op =>
+            ProgramOperationCatalog.Default.Resolve(op) is IRequestedSlashSource);
         UsesOwnPublicPileConversions = programs.Any(program => program.ViewAs.Any(rule => rule.SourcePileSkillId is not null));
         UsesRoundGainedRedHandOnly = programs.Any(program => program.ViewAs.Any(rule => rule.RoundGainedRedHandOnly == true));
         UsesDynamicRoundUsage = triggers.Any(trigger => trigger.DynamicUsageLimit is not null);
@@ -276,6 +283,8 @@ internal sealed class SkillProgramDependencies
     internal bool UsesRoundOnceCardlessBasics { get; }
     internal bool UsesRoundDistinctBasicUse { get; }
     internal bool UsesRoundGainedRedHandOnly { get; }
+    internal bool UsesInstancePiles { get; }
+    internal bool UsesRequestedSlashSources { get; }
     internal bool UsesOwnPublicPileConversions { get; }
     internal bool UsesRoundTracking { get; }
     internal bool UsesSkillStatePhaseEnds { get; }

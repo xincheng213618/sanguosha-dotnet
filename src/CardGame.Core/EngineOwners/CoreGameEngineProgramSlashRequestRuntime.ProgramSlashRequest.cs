@@ -29,7 +29,7 @@ internal sealed partial class CoreGameEngineProgramSlashRequestRuntime
         var slashes = _corePhysicalOwnedCardQueriesOperations.GetHand(user).Concat(_coreRequestedDeckBasicsOperations.SelectedRequestedDeckBasicCards(user)).Concat(_coreNativePublicPileOriginalCardsOperations.NativePublicPileSlashUseCards(user)).Where(card => CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind) && !_coreTurnHandCategoryRestrictionsOperations.IsTurnHandCategoryRestricted(user, card) && !_coreProgramCardLegalityOperations.IsProgramEntityPhysicalRestricted(user.Seat, card.Id)).ToArray();
         var pairChoices = _coreRoundDistinctBasicRequestsOperations.RoundDistinctBasicRequestedSlashChoices(active, user.Seat, [frame.OwnerSeat], resultBind);
         var cardlessChoices = _coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(active, user.Seat, [frame.OwnerSeat], resultBind).Concat(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(active, user.Seat, [frame.OwnerSeat], resultBind)).Concat(_characterChengJiChengCuiOlOperations.TousuiProgramSlashChoices(active, user.Seat, [frame.OwnerSeat], resultBind)).ToList();
-        cardlessChoices.AddRange(_pileSlashes.RequestedPileSlashes(active, user.Seat, [frame.OwnerSeat]));
+        cardlessChoices.AddRange(_pileSlashes.RequestedVirtualSlashes(active, user.Seat, [frame.OwnerSeat]));
         if (!keepCurrentRequest && slashes.Length == 0 && cardlessChoices.Count == 0 && pairChoices.Count == 0 && !_coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(user, CardKind.Slash) && !_coreChainedStateBasicConversionsOperations.HasChainedStateBasicProgramSlash(user, [frame.OwnerSeat]) && !_coreDrawFundedDistinctBasicOffersOperations.HasDrawFundedDistinctBasicProgramSlash(user, [frame.OwnerSeat]) && !_coreRoundOnceCardlessProgramRequestsOperations.HasRoundOnceCardlessProgramSlash(user, [frame.OwnerSeat]) && !_characterMaXiuMaTieOlOperations.HasKenshangProgramSlash(user, [frame.OwnerSeat]) && !_characterChengJiChengCuiOlOperations.HasTousuiProgramSlash(user, [frame.OwnerSeat]) && !_characterGuoTuOlOperations.HasWeijieProgramSlash(user, [frame.OwnerSeat]) && !_characterLiuFengBoundaryOperations.HasBoundaryLiuFengProgramSlash(user, [frame.OwnerSeat]) && !(_characterLiuZhangOlOperations.HasZonghuProgramSlash(user, [frame.OwnerSeat]) || _characterHuanShuJunOlOperations.HasHuanpeiProgramSlash(user, [frame.OwnerSeat])))
         {
             _slashRequests.Close(active);
@@ -113,7 +113,7 @@ internal sealed partial class CoreGameEngineProgramSlashRequestRuntime
     {
         // A forced Slash is worth more than a guaranteed one-card loss; prefer the
         // first physical Slash in card-id order so the answer stays deterministic.
-        return decision.Choices.FirstOrDefault(choice => choice.Parameters.GetValueOrDefault("program-action")is "request-slash" or "round-once-cardless-request" or CoreGameEngineForeignPublicPileSlashesRuntime.RequestedSlash) ?? decision.Choices.First();
+        return decision.Choices.FirstOrDefault(choice => choice.Parameters.GetValueOrDefault("program-action")is "request-slash" or "round-once-cardless-request" or CoreGameEngineForeignPublicPileSlashesRuntime.RequestedSlash or CoreGameEngineForeignPublicPileSlashesRuntime.CardlessRequested) ?? decision.Choices.First();
     }
 
     internal int[] GetNearestLivingCharacterSeats(int seat) => _slashRequests.GetNearestLivingSeats(seat).ToArray();
@@ -140,7 +140,7 @@ internal sealed partial class CoreGameEngineProgramSlashRequestRuntime
         var slashes = _corePhysicalOwnedCardQueriesOperations.GetHand(participant).Concat(_coreRequestedDeckBasicsOperations.SelectedRequestedDeckBasicCards(participant)).Concat(_coreNativePublicPileOriginalCardsOperations.NativePublicPileSlashUseCards(participant)).Where(card => CoreNativeCardClassificationsRuntime.IsSlashCard(card.Kind)).OrderBy(card => card.Id).ToArray();
         var pairChoices = _coreRoundDistinctBasicRequestsOperations.RoundDistinctBasicRequestedSlashChoices(active, participantSeat, nearest);
         var cardlessChoices = _coreRoundOnceCardlessProgramRequestsOperations.RoundOnceCardlessProgramSlashChoices(active, participantSeat, nearest).Concat(_characterMaXiuMaTieOlOperations.KenshangProgramSlashChoices(active, participantSeat, nearest)).Concat(_characterChengJiChengCuiOlOperations.TousuiProgramSlashChoices(active, participantSeat, nearest)).ToList();
-        cardlessChoices.AddRange(_pileSlashes.RequestedPileSlashes(active, participantSeat, nearest));
+        cardlessChoices.AddRange(_pileSlashes.RequestedVirtualSlashes(active, participantSeat, nearest));
         if (nearest.Length == 0 || !keepCurrentRequest && slashes.Length == 0 && cardlessChoices.Count == 0 && pairChoices.Count == 0 && !_coreRequestedDeckBasicsOperations.HasRequestedDeckBasicSource(participant, CardKind.Slash) && !_coreChainedStateBasicConversionsOperations.HasChainedStateBasicProgramSlash(participant, nearest) && !_coreDrawFundedDistinctBasicOffersOperations.HasDrawFundedDistinctBasicProgramSlash(participant, nearest) && !_coreRoundOnceCardlessProgramRequestsOperations.HasRoundOnceCardlessProgramSlash(participant, nearest) && !_characterMaXiuMaTieOlOperations.HasKenshangProgramSlash(participant, nearest) && !_characterChengJiChengCuiOlOperations.HasTousuiProgramSlash(participant, nearest) && !_characterGuoTuOlOperations.HasWeijieProgramSlash(participant, nearest) && !_characterLiuFengBoundaryOperations.HasBoundaryLiuFengProgramSlash(participant, nearest) && !(_characterLiuZhangOlOperations.HasZonghuProgramSlash(participant, nearest) || _characterHuanShuJunOlOperations.HasHuanpeiProgramSlash(participant, nearest)))
         {
             _slashRequests.Close(active);
@@ -219,7 +219,7 @@ internal sealed partial class CoreGameEngineProgramSlashRequestRuntime
     }
 
     [ProgramAiChoice(SkillProgramEffectOp.RequestSlashByNearest)]
-    internal PromptChoice SelectAiProgramRequestSlashByNearest(PendingDecision decision) => decision.Choices.FirstOrDefault(choice => choice.Parameters.GetValueOrDefault("program-action")is "request-slash-nearest" or "round-once-cardless-request" or CoreGameEngineForeignPublicPileSlashesRuntime.RequestedSlash) ?? decision.Choices.First();
+    internal PromptChoice SelectAiProgramRequestSlashByNearest(PendingDecision decision) => decision.Choices.FirstOrDefault(choice => choice.Parameters.GetValueOrDefault("program-action")is "request-slash-nearest" or "round-once-cardless-request" or CoreGameEngineForeignPublicPileSlashesRuntime.RequestedSlash or CoreGameEngineForeignPublicPileSlashesRuntime.CardlessRequested) ?? decision.Choices.First();
     internal void CommitProgramChoiceResult(long frameId, string bind, string optionId, int chooserSeat, string label)
     {
         var frame = _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Single(owner => owner.Id == frameId);

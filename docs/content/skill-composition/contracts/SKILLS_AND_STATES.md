@@ -24,6 +24,7 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Public pile grants
 
+- A typed operation can declare `IInstancePileOperation` to enable multiple independently keyed piles in the registry. A program putting cards on another skill's public pile calls `EnsureForInstance` with the living owner's actual skill instance. The existing pile keeps its capacity. For example, 蜕生 deposits the hand in the pile owned by 赂存. The depositing program keeps its own frame, payment and movement return.
 - A pile with a holder-based grant uses the same source instance across deposits. A transfer updates both affected holders only after the batch moves. Emptying a pile removes that grant alone. Death uses the normal public-pile cleanup and retires the corresponding grant.
 - Count living holders once for hand-limit and normal draw bonuses. A granted skill's first-damage eligibility can depend on an earlier injury in the round, including one before the grant. Record the actual injury independently of activation and keep its first-occurrence flag on the damage frame.
 

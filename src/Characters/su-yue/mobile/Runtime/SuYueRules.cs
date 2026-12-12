@@ -64,7 +64,7 @@ internal static class SuYueRules
     };
 }
 
-internal sealed class ResolveZhudianDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler, IBoundRecastSource
+internal sealed class ResolveZhudianDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler, IBoundRecastSource, IInstancePileOperation
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveZhudian;
     public override ISkillProgramEffectHandler Handler => this;

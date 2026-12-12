@@ -783,6 +783,13 @@ internal static class GeneralGalleryPerformanceChecks
                 content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(caoJinYu.GeneralId),
                 "OL Cao Jin Yu has her three classic skills in the identity pool.");
 
+            model.GeneralGallerySearchText = "谋张让";
+            var mouZhangRang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mou:zhang-rang");
+            Program.Assert(mouZhangRang.IsPlayable && mouZhangRang.HealthImages.Count == 3 &&
+                mouZhangRang.Skills.Select(skill => skill.Name).SequenceEqual(["赂存", "蜕生"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(mouZhangRang.GeneralId),
+                "Mou Zhang Rang belongs to the classic pool with Lucun and Tuisheng.");
+
             model.GeneralGallerySearchText = "族陆郁生";
             var clanLuYuSheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "clan:lu-yu-sheng");
             Program.Assert(clanLuYuSheng.IsPlayable && clanLuYuSheng.HealthImages.Count == 3 &&

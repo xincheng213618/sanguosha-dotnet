@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-rang",
+  "skills": [
+    {
+      "registrationOrder": 924900,
+      "programBundle": "mou-zhang-rang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mou:lucun",
+        "name": "赂存",
+        "description": "每轮基本牌和普通锦囊牌各限一次。你可视为使用一张有角色目标且未以此法使用过的牌。结算后，目标中手牌最多的一名角色（并列时随机）将一张手牌置于你的武将牌上，称为“赂”。每个回合结束时，若有“赂”，随机移去一张并摸一张牌。",
+        "executionForms": "Trigger",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924910,
+      "programBundle": "mou-zhang-rang",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mou:tuisheng",
+        "name": "蜕生",
+        "description": "限定技，准备阶段或进入濒死状态时，你可清空【赂存】记录的牌名，选择将所有手牌置为“赂”，或从弃牌堆随机获得至多游戏轮数张牌名在清空前有记录的牌，然后回复1点体力。",
+        "executionForms": "Trigger",
+        "tags": "Limited"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924920,
+      "pools": {
+        "current": 924920
+      },
+      "definition": {
+        "id": "mou:zhang-rang",
+        "name": "谋张让",
+        "portraitKey": "mou-zhang-rang",
+        "skillId": "mou:lucun",
+        "additionalSkillIds": [
+          "mou:tuisheng"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Male",
+        "characterId": "character:zhang-rang",
+        "variantId": "mou-ol",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

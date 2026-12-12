@@ -910,6 +910,8 @@ public sealed partial class SimpleAiBrain
                           prompt.Choices.Any(choice =>
                               choice.Parameters.GetValueOrDefault("response") is
                                   "borrowed-sword-slash" or "faction-slash-request" ||
+                              choice.Parameters.GetValueOrDefault("response") == "cardless-forced-slash" &&
+                              choice.Cards.Count == 0 && choice.Targets.SequenceEqual([slashTargetSeat]) ||
                               choice.Parameters.GetValueOrDefault("response") == "public-pile-forced-slash" &&
                               choice.Cards.Count is 1 or 2 && choice.Targets.SequenceEqual([slashTargetSeat]) ||
                               choice.Parameters.GetValueOrDefault("response") == "kenshang-request-open" &&
@@ -1168,7 +1170,9 @@ public sealed partial class SimpleAiBrain
             var action = choice.Parameters.GetValueOrDefault("action");
             var usesKenshang = (action is "kenshang-request-open" or "tousui-request-open") && choice.Cards.Count == 0 &&
                 choice.Targets.SequenceEqual([targetSeat]) && choice.Parameters.GetValueOrDefault("conversion-owner-seat") == Seat.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            var usesOwnSlash = usesKenshang || action == "qinglong-slash" || action == "tiered-round-zero-forced-slash" &&
+            var usesOwnSlash = usesKenshang || action == "qinglong-slash" ||
+                action == "cardless-forced-slash" && choice.Cards.Count == 0 && choice.Targets.SequenceEqual([targetSeat]) ||
+                action == "tiered-round-zero-forced-slash" &&
                 choice.Parameters.GetValueOrDefault("forced-use") == "qinglong" && choice.Cards.Count == 0 &&
                 choice.Targets.SequenceEqual([targetSeat]) && choice.Parameters.GetValueOrDefault("conversion-owner-seat") == Seat.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var requestsFactionSlash = action == "qinglong-jijiang";

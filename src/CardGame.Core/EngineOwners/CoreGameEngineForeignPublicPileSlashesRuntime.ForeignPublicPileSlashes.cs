@@ -160,11 +160,11 @@ internal sealed partial class CoreGameEngineForeignPublicPileSlashesRuntime
             throw new InvalidOperationException(error.Message);
         var binding = Bindings(actor.Seat, ownerSeat).Single(item => item.Source.SkillId == selected.ProgramSkillId && item.Policy.Id == selected.ProgramActivationId);
         var conversion = new CardConversionSource(binding.Source.SkillId, binding.Policy.Id, ownerSeat, binding.Source.SkillInstanceId);
-        IssuePileSlash(actor, conversion, cards, targets, countsTowardLimit: true);
+        IssueVirtualSlash(actor, conversion, CardKind.Slash, cards, targets, countsTowardLimit: true);
         return true;
     }
 
-    private void IssuePileSlash(CharacterState actor, CardConversionSource conversion, IReadOnlyList<int> cards,
+    private void IssueVirtualSlash(CharacterState actor, CardConversionSource conversion, CardKind kind, IReadOnlyList<int> cards,
         IReadOnlyList<int> targets, bool countsTowardLimit, ProgramSlashRequestAcceptance? acceptance = null,
         NativeOwners.BorrowedSwordHandle? borrowed = null)
     {
@@ -178,33 +178,40 @@ internal sealed partial class CoreGameEngineForeignPublicPileSlashesRuntime
             _coreActionDiscardColorsOperations.CapturePhysicalCardColor(actor.Seat, card))).ToArray();
         var context = _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(
             ++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, parentActionId, CardActionType.Use,
-            actor.Seat, actor.Seat, null, null, null, CardKind.Slash, targets, costs, [conversion], effectiveSuit: Suit.None, effectiveRank: 0));
-        _corePhysicalMovementFacadesOperations.MoveCards(payments, from, CardLocation.DiscardPile, new CardMoveReason("program.public-pile.slash-payment"));
-        _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(resolutionId, actor.Seat, 0, CardKind.Slash, targets, PhysicalCardIds: []) { NativeRepresentation = new(0, CardKind.Slash, Suit.None, 0), Action = context });
+            actor.Seat, actor.Seat, null, null, null, kind, targets, costs, [conversion], effectiveSuit: Suit.None, effectiveRank: 0));
+        if (payments.Length != 0)
+            _corePhysicalMovementFacadesOperations.MoveCards(payments, from, CardLocation.DiscardPile, new CardMoveReason("program.public-pile.slash-payment"));
+        _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(resolutionId, actor.Seat, 0, kind, targets, PhysicalCardIds: [])
+        {
+            NativeRepresentation = new(0, kind, Suit.None, 0), Action = context,
+            RequestedSlashSource = payments.Length == 0 ? conversion : null,
+            UsesStandardZeroEntityAttackCompletion = payments.Length == 0
+        });
         if (acceptance is not null)
             _slashRequestExecution.BindExecution(_coreCardUseLifecycleOperations.LifecycleCardUse(resolutionId)!, acceptance);
         if (_corePlayCardHistoryOperations.TracksPlayCardHistory)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseAppearanceCapturedEvent(context));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseDeclaredEvent(resolutionId, 0, CardKind.Slash, actor.Seat));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseDeclaredEvent(resolutionId, 0, kind, actor.Seat));
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetsConfirmedEvent(resolutionId, targets));
         if (countsTowardLimit && actor.Seat == _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat &&
             _coreActualTurnProgressCurrentSeatPhaseAccess._phase == TurnPhase.Play &&
             _coreCardUseLifecycleOperations.LifecycleCardUse(resolutionId)?.UnlimitedUse != true)
             _coreCardUseDebitsOperations.RecordSlashUseDebit(resolutionId, actor.Seat);
-        _coreNativeOwnedCardQueriesOperations.MarkSlashUsedOrPlayedDuringCurrentPlayPhase(actor.Seat, CardKind.Slash);
-        _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(resolutionId, frame => frame with { ForeignPublicPileSlashBaseDamage = 1 + actor.AlcoholDamageBonus });
+        _coreNativeOwnedCardQueriesOperations.MarkSlashUsedOrPlayedDuringCurrentPlayPhase(actor.Seat, kind);
+        if (payments.Length != 0)
+            _coreCardUseLifecycleOperations.UpdateLifecycleCardUse(resolutionId, frame => frame with { ForeignPublicPileSlashBaseDamage = 1 + actor.AlcoholDamageBonus });
         var primaryTarget = targets[0];
         var attack = _kernelCoreMainOperations.CreateCardAttackHandle(resolutionId, actor.Seat, primaryTarget, card: null,
-            damageAmount: 1 + actor.AlcoholDamageBonus, playedCardKind: CardKind.Slash,
+            damageAmount: 1 + actor.AlcoholDamageBonus, playedCardKind: kind,
             ignoresArmor: _coreDirectedCardPolicyQueriesOperations.HasCardArmorBypass(actor,
-                _coreMatchParticipantsPlayersAccess._players[primaryTarget], CardKind.Slash),
+                _coreMatchParticipantsPlayersAccess._players[primaryTarget], kind),
             programSkillCardUseFrameId: acceptance?.Identity.FrameId);
         if (borrowed is not null)
             borrowed.ActiveAttack = attack;
         _coreAlcoholSlashSuppressionsOperations.Value.CaptureProgramAlcoholConsumption(resolutionId, actor);
         actor.HasAlcoholEffect = false;
         _coreActiveNativeAttackQueriesOperations.ActiveCardAttack = attack;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(0, CardKind.Slash, actor.Seat, primaryTarget));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(0, kind, actor.Seat, primaryTarget));
         _coreCardUseLifecycleOperations.TryMarkProgramUseCommitted(resolutionId);
         if (!_coreCardActionsOperations.TryBeginProgramCardWindow(attack, context, SkillProgramTriggerWindow.CardUseCommitted, context.TargetSeats, ProgramCardContinuation.CommittedSlash))
             _coreNativeSlashUseOperations.BeginSlashTargetResolution(attack);

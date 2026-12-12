@@ -62,6 +62,15 @@ internal sealed partial class CoreGameEngineVirtualBasicOffersRuntime
         if (option != $"{(chosen.Kind)}:{(chosen.Target)}" || !selected.Targets.SequenceEqual(new[] { chosen.Target }))
             throw new InvalidOperationException("This virtual basic use is no longer legal.");
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
+        IssueVirtualBasic(frame, chosen);
+    }
+
+    internal void IssueVirtualBasic(ProgramSkillFrame frame, (CardKind Kind, int Target) chosen)
+    {
+        if (!ReferenceEquals(_resolutionStackOperations._resolutionStack.LastOrDefault(), frame) ||
+            frame.VirtualBasicDraft is not { ChildFrameId: null } draft || draft.InstructionIndex != frame.InstructionIndex ||
+            !VirtualBasicOptions(frame).Contains(chosen))
+            throw new InvalidOperationException("A virtual basic requires its original issuer and a legal play option.");
         var actor = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
         var id = ++_coreResolutionIdentityBoundaryOperations._resolutionSequence;
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { VirtualBasicDraft = draft with { ChildFrameId = id } });
@@ -155,7 +164,34 @@ internal sealed partial class CoreGameEngineVirtualBasicOffersRuntime
     }
 
     [NativeUseReturn(190)]
-    internal void CompleteVirtualBasicUseReturn(NativeUseReturnContext context) => ReturnVirtualBasicUse(context.BasicReturn, context.Use.Id);
+    internal void CompleteVirtualBasicUseReturn(NativeUseReturnContext context)
+    {
+        if (context.BasicReturn is not { } receipt) return;
+        if (context.Use.CardAttack is not { Active: true })
+        {
+            ReturnVirtualBasicUse(receipt, context.Use.Id);
+            return;
+        }
+        // Attack cleanup clears its old response prompt. Only advance to the next
+        // program choice after that boundary, retaining the exact paid return.
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame
+            { VirtualBasicDraft: { AfterAttack: null } draft } frame ||
+            frame.Id != receipt.ParentFrameId || frame.InstructionIndex != receipt.InstructionIndex ||
+            draft.ChildFrameId != context.Use.Id || draft.InstructionIndex != frame.InstructionIndex)
+            throw new InvalidOperationException("The virtual attack lost its parent before cleanup.");
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { VirtualBasicDraft = draft with { AfterAttack = receipt } });
+    }
+
+    [NativeAttackReturn(NativeAttackReturnPhase.AfterCleanup, 78211)]
+    internal bool ReturnVirtualBasicAttack(GameEngine.AttackCompletionReceipt completion)
+    {
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame
+            { VirtualBasicDraft: { AfterAttack: { } receipt, ChildFrameId: { } child } } ||
+            child != completion.ResolutionId) return false;
+        ReturnVirtualBasicUse(receipt, child);
+        return true;
+    }
+
     internal void ReturnVirtualBasicUse(ProgramVirtualBasicReturn? receipt, long childId)
     {
         if (receipt is null)
@@ -164,6 +200,13 @@ internal sealed partial class CoreGameEngineVirtualBasicOffersRuntime
         if (frame.VirtualBasicDraft is not { } draft || draft.ChildFrameId != childId || draft.InstructionIndex != receipt.InstructionIndex || frame.InstructionIndex != receipt.InstructionIndex || _resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != frame.Id)
             throw new InvalidOperationException("The virtual basic child lost its exact paid program return.");
         frame = _coreZhaoguMirrorOperations.Value.CompleteZhaoguVirtualBasicReceipt(frame, childId);
+        if (receipt.DyingFrameId is { } dying)
+        {
+            if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.DyingResponse } rescue ||
+                rescue.ParentFrameId != dying || frame.CompletedRescueUseId is not null)
+                throw new InvalidOperationException("The rescue use lost its issuing dying response.");
+            frame = frame with { CompletedRescueUseId = childId };
+        }
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { VirtualBasicDraft = null });
         _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
     }

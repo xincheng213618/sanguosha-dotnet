@@ -1,0 +1,45 @@
+{
+  "skills": [
+    {
+      "id": "mou:lucun", "revision": 1,
+      "activations": [{
+        "id": "use", "usesPerTurn": null, "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving",
+        "effects": [{ "op": "useLucun", "target": "owner" }, { "op": "collectLucun", "target": "owner" }]
+      }],
+      "triggers": [
+        {
+          "id": "rescue", "window": "dyingResponse", "subject": "owner", "optional": true,
+          "effects": [{ "op": "useLucun", "target": "owner" }, { "op": "collectLucun", "target": "owner" }]
+        },
+        {
+          "id": "request-collect", "window": "cardUseCompleted", "ownerRelation": "actor",
+          "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "collectLucun", "target": "owner" }]
+        },
+        {
+          "id": "remove", "window": "afterTurnEnded", "subject": "owner", "turnOwnerScope": "anyLiving", "optional": false,
+          "effects": [
+            { "op": "removeLucun", "target": "owner" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mou:tuisheng", "revision": 1,
+      "triggers": [
+        {
+          "id": "preparation", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": true,
+          "usageScope": "game", "usageLimit": 1, "namedUsageGroup": "tuisheng",
+          "effects": [{ "op": "resolveTuisheng", "target": "owner" }, { "op": "recover", "target": "owner", "amount": 1 }]
+        },
+        {
+          "id": "dying", "window": "dyingEntering", "subject": "owner", "optional": true,
+          "usageScope": "game", "usageLimit": 1, "namedUsageGroup": "tuisheng",
+          "effects": [{ "op": "resolveTuisheng", "target": "owner" }, { "op": "recover", "target": "owner", "amount": 1 }]
+        }
+      ]
+    }
+  ]
+}

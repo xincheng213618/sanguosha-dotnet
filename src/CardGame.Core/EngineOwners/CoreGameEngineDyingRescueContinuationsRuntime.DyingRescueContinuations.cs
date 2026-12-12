@@ -5,6 +5,9 @@ internal sealed partial class CoreGameEngineDyingRescueContinuationsRuntime
 {
     internal bool ProgramPaidDyingRescue(ProgramSkillFrame frame, DyingFrame dying)
     {
+        if (frame.CompletedRescueUseId is > 0)
+            return frame.WindowContext is { Window: SkillProgramTriggerWindow.DyingResponse } rescue &&
+                rescue.ParentFrameId == dying.Id && frame.OwnerSeat == dying.ResponderSeat && rescue.TargetSeat == dying.VictimSeat;
         var started = false;
         long? roundPileAlcoholUse = null;
         foreach (var fact in _coreAlternatingBenefitsOperations.CompleteProgramEventHistory())

@@ -21,6 +21,9 @@ internal sealed class NativeCardRepresentationRuntime(IProgramRuntimeFrames fram
         return cards.CardsAt(location).Single(card => card.Id == cardId);
     }
 
+    // Only an entity can be retained by a native attack for future zone lookups.
+    internal static Card? AttackMaterial(Card representation) => representation.Id == 0 ? null : representation;
+
     public Card ReadAppearance(long useId, CardAppearanceReference appearance)
     {
         if (appearance.Id == 0)

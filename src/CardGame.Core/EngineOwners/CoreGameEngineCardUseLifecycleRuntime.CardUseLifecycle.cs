@@ -150,9 +150,14 @@ internal sealed partial class CoreGameEngineCardUseLifecycleRuntime
             return;
         if (_coreDesignatedExtraTargetsOperations.ContinueDesignatedVirtualBasicEffect(frameId, continuation))
             return;
-        if (_coreVirtualBasicOffersOperations.ContinueVirtualBasicEffect(frameId, continuation))
+        var rescue = frame.VirtualBasicReturn?.DyingFrameId is not null;
+        if (!rescue && _coreVirtualBasicOffersOperations.ContinueVirtualBasicEffect(frameId, continuation))
             return;
-        var card = _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(continuation.CardId)).Single(item => item.Id == continuation.CardId);
+        if (rescue && (continuation is not { CardId: 0, Effect: SimpleCardUseEffect.Recovery } ||
+            frame is not { CardId: 0, CardKind: CardKind.Peach or CardKind.Alcohol, PhysicalCardIds.Count: 0 }))
+            throw new InvalidOperationException("A virtual rescue requires its original cardless recovery use.");
+        var card = rescue ? new Card(0, frame.CardKind, Suit.None, 0) :
+            _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(continuation.CardId)).Single(item => item.Id == continuation.CardId);
         var source = _coreMatchParticipantsPlayersAccess._players[frame.SourceSeat];
         _coreNativeCardUseFramesOperations.SetCardUseStep(frameId, ResolutionFrameStep.ResolvingEffect);
         if (!source.IsAlive && !_nativeEffectEpisodes.CanContinueAfterActorDeath(frameId))

@@ -6,6 +6,8 @@ internal sealed partial class CoreGameEnginePublicPileSourcesEntries
     internal PublicPersistentPileSnapshot CreatePublicPersistentPileSnapshot(int seat, PublicPersistentPileSource source) => _resolve().CreatePublicPersistentPileSnapshot(seat, source);
     internal IReadOnlyList<PublicPersistentPileSnapshot>? CreatePublicPersistentPileSnapshots(int seat) => _resolve().CreatePublicPersistentPileSnapshots(seat);
     internal PublicPersistentPileSource EnsurePublicPileSource(ProgramSkillFrame frame, int capacity) => _resolve().EnsurePublicPileSource(frame, capacity);
+    internal PublicPersistentPileSource EnsureForInstance(int owner, string skill, string instance, int capacity) =>
+        _resolve().EnsureForInstance(owner, skill, instance, capacity);
     internal IReadOnlyList<Card> PublicPileCards(PublicPersistentPileSource source) => _resolve().PublicPileCards(source);
     internal IReadOnlyList<Card> PublicPileCards2(int seat) => _resolve().PublicPileCards(seat);
     internal IReadOnlyList<Card> PublicPileDraftCards(ProgramPublicPileDraft draft) => _resolve().PublicPileDraftCards(draft);

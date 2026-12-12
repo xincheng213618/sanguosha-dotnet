@@ -44,7 +44,9 @@ internal sealed partial class CharacterGuanYuWumiaoRuntime
         if (!_coreExtraCardEffectRoundsOperations.IsExtraCardEffectRound(use.Id))
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUsedEvent(use.CardId, CharacterZhugeGuoLeRuntime.LeChengyanNativeEffectKind(use), use.SourceSeat, target));
         var card = _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending);
-        NativeOwners.CardAttackHandle attack = _kernelCoreMainOperations.CreateCardAttackHandle(use.Id, use.SourceSeat, target, card, playedCardKind: CardKind.WumiaoFlood, damageNatureOverride: DamageNature.Thunder, physicalCards: _coreNativeTrickUseOperations.GetCardUsePhysicalCards(use.Id));
+        var attack = _kernelCoreMainOperations.CreateCardAttackHandle(use.Id, use.SourceSeat, target,
+            NativeCardRepresentationRuntime.AttackMaterial(card), playedCardKind: CardKind.WumiaoFlood,
+            damageNatureOverride: DamageNature.Thunder, physicalCards: _coreNativeTrickUseOperations.GetCardUsePhysicalCards(use.Id));
         _coreActiveNativeAttackQueriesOperations.ActiveCardAttack = attack;
         if (!_coreNativeDamageApplicationOperations.ApplyAttackDamage(attack))
             _coreNativeAttackCompletionOperations.CompleteAttack(attack);
