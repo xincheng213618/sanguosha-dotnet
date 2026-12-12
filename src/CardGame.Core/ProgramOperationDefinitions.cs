@@ -438,6 +438,25 @@ internal sealed class ProgramOperationNodeReader
         throw new InvalidOperationException($"Invalid skill program at {path}: {message}.");
 }
 
+// Existing owner choices keep their content IDs. Descriptors are shared across matches,
+// so resolve the runtime from the executing match and keep mutable state on its frame.
+internal interface IProgramFrameOperation<TDescriptor> : IProgramRuntimeOperations
+    where TDescriptor : IProgramOperationDescriptor
+{
+    SkillProgramStepOutcome Begin(ProgramSkillFrame frame);
+}
+
+internal abstract class ProgramOwnerChoiceDescriptor<TDescriptor> : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+    where TDescriptor : ProgramOwnerChoiceDescriptor<TDescriptor>
+{
+    public sealed override ISkillProgramEffectHandler Handler => this;
+    public sealed override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
+    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader) => ParseOwnerAlways(reader);
+
+    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,
+        ISkillProgramEffectHost host) => host.GetCapability<IProgramFrameOperation<TDescriptor>>().Begin(frame);
+}
+
 internal abstract class ProgramOperationDescriptorBase : IProgramOperationDescriptor
 {
     public abstract SkillProgramEffectOp Op { get; }
