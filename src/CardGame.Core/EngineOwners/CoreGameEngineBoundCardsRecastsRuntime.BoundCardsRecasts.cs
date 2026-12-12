@@ -3,8 +3,9 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
 {
-    SkillProgramStepOutcome IBoundCardsRecastHost.RecastBoundCards(ProgramSkillFrame frame, string sourceBind) => BeginBoundCardsRecast(frame, sourceBind);
-    internal SkillProgramStepOutcome BeginBoundCardsRecast(ProgramSkillFrame supplied, string sourceBind)
+    SkillProgramStepOutcome IBoundCardsRecastHost.RecastBoundCards(ProgramSkillFrame frame, string sourceBind, Action? afterPayment) =>
+        BeginBoundCardsRecast(frame, sourceBind, afterPayment);
+    internal SkillProgramStepOutcome BeginBoundCardsRecast(ProgramSkillFrame supplied, string sourceBind, Action? afterPayment = null)
     {
         var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != frame.Id || frame.BoundCardsRecast is not null ||
@@ -33,7 +34,10 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
         {
             Materials = materials
         };
-        frame = _coreNativeRecastInvocationsOperations.BeginFrameNativeRecastInvocation(frame, frame.OwnerSeat, source.CardIds);
+        var pile = source.SourceLocations[0].Zone == CardZoneKind.PublicPersistentPile
+            ? source.SourceLocations[0] : (CardLocation?)null;
+        frame = _coreNativeRecastInvocationsOperations.BeginFrameNativeRecastInvocation(frame, frame.OwnerSeat, source.CardIds,
+            authorizedPile: pile);
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { BoundCardsRecast = receipt, PendingMovementContinuation = new(frame.OwnerSeat, 0, null) });
         // Record the complete original group before any equipment-removal hook can run.
         // Recast is not a discard cost and deliberately bypasses discard prohibitions.
@@ -46,6 +50,7 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
             var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
             _coreRuntimeOperations.ReplaceRuntimeTop(active with { BoundCardsRecast = receipt with { CostBatchId = batch, SequenceAfter = records.Max(move => move.Sequence) } });
         });
+        afterPayment?.Invoke();
         _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
         return SkillProgramStepOutcome.AwaitChild;
     }
@@ -58,15 +63,19 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
         if (frame.InstructionIndex > plan.Instructions.Count)
             return null;
         var effect = plan.GetPausedInstruction(frame.InstructionIndex).Effect;
-        return effect.Op == SkillProgramEffectOp.RecastBoundCards && effect.Target == SkillProgramEffectTarget.Owner &&
-            effect.SourceBind == sourceBind ? effect : null;
+        return effect.Target == SkillProgramEffectTarget.Owner &&
+            (effect.Op == SkillProgramEffectOp.RecastBoundCards && effect.SourceBind == sourceBind ||
+             ProgramOperationCatalog.Default.Resolve(effect.Op) is IBoundRecastSource) ? effect : null;
     }
 
     private static bool ValidBoundCardsRecastSource(ProgramSkillFrame frame, ProgramSkillCardSetBinding source, SkillProgramEffect effect) =>
         source.ObservedJudgmentId is null && source.CardIds.Count <= RecastBoundCardsDescriptor.CardLimit(effect) &&
         source.SourceLocations.Count == source.CardIds.Count && source.CardIds.Distinct().Count() == source.CardIds.Count &&
         (source.SelectionActorSeat is not { } selector || selector == frame.OwnerSeat) &&
-        source.SourceLocations.All(location => location.OwnerSeat == frame.OwnerSeat && location.Zone is CardZoneKind.Hand or CardZoneKind.Equipment);
+        (ProgramOperationCatalog.Default.Resolve(effect.Op) is IBoundRecastSource issued
+            ? issued.Accepts(frame, source)
+            : source.SourceLocations.All(location => location.OwnerSeat == frame.OwnerSeat &&
+                location.Zone is CardZoneKind.Hand or CardZoneKind.Equipment));
 
     internal bool IsBoundCardsRecastPayment(CardMovementRecord move, NativeRecastMaterial material) => move.CardId == material.CardId && move.CardKind == material.PrintedKind && move.From == material.From && move.Reason == CardMoveReasons.RecastDiscard && (move.To == CardLocation.DiscardPile || move.To == CardLocation.OutsideGame && (material.IsGeneralWeapon || CoreGameEngineGuanduEquipmentRuntime.IsGuanduThunderChariotDeparture(_coreAdvancedLifecycleOperations.GetAdvancedCard(material.CardId), material.From, move.To) || _coreEphemeralCardMaterialsOperations.IsEphemeralCardDestroyedMaterial(move)));
     internal bool ValidBoundCardsRecast(ProgramSkillFrame frame)
@@ -135,7 +144,7 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
         return true;
     }
 
-    [ProgramNativeDrawReturn(SkillProgramEffectOp.RecastBoundCards)]
+    [ProgramNativeDrawReturn(SkillProgramEffectOp.RecastBoundCards, SkillProgramEffectOp.ResolveZhudian)]
     internal void ReturnBoundCardsRecastDraw(ProgramSkillFrame frame, NativeDrawOutcome outcome)
     {
         if (frame.BoundCardsRecast is not { Stage: ProgramBoundCardsRecastStage.Drawing } receipt ||

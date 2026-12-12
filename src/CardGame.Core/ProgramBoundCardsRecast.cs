@@ -25,9 +25,17 @@ public sealed partial record ProgramSkillFrame
     public ProgramBoundCardsRecastReceipt? BoundCardsRecast { get; init; }
 }
 
-internal interface IBoundCardsRecastHost
+internal interface IBoundCardsRecastHost : IProgramRuntimeOperations
 {
-    SkillProgramStepOutcome RecastBoundCards(ProgramSkillFrame frame, string sourceBind);
+    SkillProgramStepOutcome RecastBoundCards(ProgramSkillFrame frame, string sourceBind, Action? afterPayment = null);
+}
+
+// A typed operation can issue its own validated material group to the ordinary
+// recast scheduler. The same contract runs on the paid frame after every child.
+internal interface IBoundRecastSource
+{
+    int MaximumMaterials { get; }
+    bool Accepts(ProgramSkillFrame frame, ProgramSkillCardSetBinding source);
 }
 
 internal sealed class RecastBoundCardsDescriptor : ProgramOperationDescriptorBase
@@ -66,7 +74,9 @@ internal sealed class RecastBoundCardsDescriptor : ProgramOperationDescriptorBas
 
     internal static bool IsOptionalUnlimited(SkillProgramEffect effect) => effect.MaximumCards == int.MaxValue;
 
-    internal static int CardLimit(SkillProgramEffect effect) => IsOptionalUnlimited(effect) ? int.MaxValue : 2;
+    internal static int CardLimit(SkillProgramEffect effect) =>
+        ProgramOperationCatalog.Default.Resolve(effect.Op) is IBoundRecastSource source
+            ? source.MaximumMaterials : IsOptionalUnlimited(effect) ? int.MaxValue : 2;
 }
 
 // The public estimate uses a neutral prior for a conditional bonus. The private

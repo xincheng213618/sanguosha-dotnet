@@ -295,6 +295,8 @@ public enum SkillProgramEffectOp
     GuessMatchingHandCount = 924280,
     ChoosePlaySuit = 924282,
     AddPhaseUse = 924283,
+    ResolveZhudian = 924285,
+    ResolveLuocai = 924286,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -3825,6 +3827,7 @@ public sealed class SkillProgramCatalog
                         $"usageGroup '{group.Key}' must use identical turn, phase and game limits");
             }
             EnsureUniqueIds(triggers.Select(item => item.Id), skillPath + ".triggers");
+            SuYueRules.ValidateBindings(skillPath, id, activations, triggers);
             SetTurnHandLimitFromPlayDamageDescriptor.ValidateBindings(skillPath, triggers);
             MoveBoundCardsProgramOperationDescriptor.ValidatePhaseEndBindings(skillPath, triggers);
             GrantTurnTargetRecoveryTriggerDescriptor.ValidateBindings(skillPath, activations, triggers);

@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "苏越";
+            var suYue = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:su-yue");
+            Program.Assert(suYue.IsPlayable && suYue.SeriesId == "other" && suYue.HealthImages.Count == 4 &&
+                suYue.Skills.Select(skill => skill.Name).SequenceEqual(["筑殿"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(suYue.GeneralId),
+                "Mobile Su Yue starts with Zhudian alone in the classic identity pool.");
+
             model.GeneralGallerySearchText = "邴原";
             var bingYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:bing-yuan");
             Program.Assert(bingYuan.IsPlayable && bingYuan.SeriesId == "other" && bingYuan.HealthImages.Count == 3 &&

@@ -211,6 +211,12 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Su Yue loader: activation limits, draw and reveal bindings", MobileSuYueChecks.Loader),
+    ("Mobile Su Yue AI: builds, resolves active Luocai and replays", MobileSuYueChecks.Ai),
+    ("Mobile Su Yue Zhudian: public piles, transfers, recasts and bonuses", MobileSuYueChecks.Zhudian),
+    ("Mobile Su Yue Luocai: name and rank, three or five revealed", MobileSuYueChecks.Luocai),
+    ("Mobile Su Yue damage: first injury and nine palace cards", MobileSuYueChecks.Damage),
+    ("Mobile Su Yue victory: thirteen ranks win for the builder", MobileSuYueChecks.Victory),
     ("Mobile Bing Yuan Bingde: current play suit counts and repeat limits", MobileBingYuanBingdeChecks.Run),
     ("Mobile Bing Yuan loader: suit bindings and phase limits", MobileBingYuanBingdeChecks.Loader),
     ("Mobile Bing Yuan AI: legal costs, recast and choice replay", MobileBingYuanBingdeChecks.AiAndCosts),

@@ -5,7 +5,7 @@ internal sealed partial class CoreGameEngineNativeRecastInvocationsRuntime
 {
     private bool TracksNativeRecastInvocations => _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMobileShiHuangZuRecast) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveMouHuangYueyingBingcai) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasActivationOperation(SkillProgramEffectOp.ResolveChanshuangSimultaneousChoices) || _contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ResolveChanshuangEnding);
 
-    internal NativeRecastInvocationDraft? CaptureNativeRecastInvocation(int initiatorSeat, int executorSeat, IReadOnlyList<int> originalPrimaryIds, long? parentFrameId = null, int? instructionIndex = null, int? participantCursor = null, CardMoveReason? reason = null)
+    internal NativeRecastInvocationDraft? CaptureNativeRecastInvocation(int initiatorSeat, int executorSeat, IReadOnlyList<int> originalPrimaryIds, long? parentFrameId = null, int? instructionIndex = null, int? participantCursor = null, CardMoveReason? reason = null, CardLocation? authorizedPile = null)
     {
         if (!TracksNativeRecastInvocations || !_coreMatchSetupSetupCompleteAccess._setupComplete || _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber < 1 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(_coreActualTurnProgressTurnNumberTurnProgressionAccess._turnProgression.OwnerSeat) || originalPrimaryIds.Count == 0)
             return null;
@@ -14,7 +14,8 @@ internal sealed partial class CoreGameEngineNativeRecastInvocationsRuntime
         var materials = originalPrimaryIds.Select(id =>
         {
             var from = _cardZonesOperations._cardZones.GetLocation(id);
-            if (from.OwnerSeat != executorSeat || from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment or CardZoneKind.WoodenOxGrain or CardZoneKind.PublicDeferredPile or CardZoneKind.PublicPersistentPile))
+            if ((authorizedPile is { } pile ? from != pile || pile.Zone != CardZoneKind.PublicPersistentPile : from.OwnerSeat != executorSeat) ||
+                from.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment or CardZoneKind.WoodenOxGrain or CardZoneKind.PublicDeferredPile or CardZoneKind.PublicPersistentPile))
                 throw new InvalidOperationException("A native recast must capture its participant's actual owned primary materials before payment.");
             var card = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == id);
             return new NativeRecastMaterial(id, card.Kind, from, card.IsGeneralWeapon);
@@ -44,14 +45,14 @@ internal sealed partial class CoreGameEngineNativeRecastInvocationsRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new NativeRecastInvocationRecordedEvent(draft.InvocationId, draft.TurnNumber, draft.ActualTurnOwnerSeat, draft.InitiatorSeat, draft.ExecutorSeat, draft.Materials.Count, draft.Materials.Count, actualDrawCount, draft.ParentFrameId, draft.InstructionIndex, draft.ParticipantCursor, draft.SequenceBefore, _coreCardMovementJournalMovementSequenceAccess._movementSequence));
     }
 
-    internal ProgramSkillFrame BeginFrameNativeRecastInvocation(ProgramSkillFrame frame, int executorSeat, IReadOnlyList<int> originalPrimaryIds, int? participantCursor = null)
+    internal ProgramSkillFrame BeginFrameNativeRecastInvocation(ProgramSkillFrame frame, int executorSeat, IReadOnlyList<int> originalPrimaryIds, int? participantCursor = null, CardLocation? authorizedPile = null)
     {
         if (!TracksNativeRecastInvocations)
             return frame;
         frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         if (frame.NativeRecastInvocation is not null)
             throw new InvalidOperationException("A program cannot overlap two unfinished recasts on one owning frame.");
-        var draft = CaptureNativeRecastInvocation(frame.OwnerSeat, executorSeat, originalPrimaryIds, frame.Id, frame.InstructionIndex, participantCursor);
+        var draft = CaptureNativeRecastInvocation(frame.OwnerSeat, executorSeat, originalPrimaryIds, frame.Id, frame.InstructionIndex, participantCursor, authorizedPile: authorizedPile);
         if (draft is not null)
             _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { NativeRecastInvocation = draft });
         return frame;

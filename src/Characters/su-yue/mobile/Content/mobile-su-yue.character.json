@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:su-yue",
+  "skills": [
+    {
+      "registrationOrder": 924285,
+      "programBundle": "mobile-su-yue",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:zhudian",
+        "name": "筑殿",
+        "description": "出牌阶段限一次，你可以选点数各不相同的任意张牌，或一名角色的任意张“筑殿”牌。你可以重铸所选牌，或将其置于一名角色的武将牌上作为“筑殿”牌，新牌点数须均低于其原有的每张“筑殿”牌，然后你摸等同于其已激活效果数的牌。持有1张获得【罗材】，5张改为亮出五张，9张可在每轮首次受伤后发动，13张你所在阵营获胜。你的手牌上限和摸牌阶段摸牌数各增加场上拥有【罗材】的角色数。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 924286,
+      "programBundle": "mobile-su-yue",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:luocai",
+        "name": "罗材",
+        "description": "出牌阶段限一次，你可以亮出牌堆顶三张牌，获得其中与任一“筑殿”牌的牌名有相同字或点数相同的牌。若你有至少五张“筑殿”牌，改为亮出五张并获得其中一张符合条件的牌。若你有至少九张“筑殿”牌，每轮首次受到伤害后也可以发动。",
+        "executionForms": "Trigger",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924287,
+      "pools": {
+        "current": 924287
+      },
+      "definition": {
+        "id": "mobile:su-yue",
+        "name": "苏越·移动版",
+        "portraitKey": "mobile-su-yue",
+        "skillId": "mobile:zhudian",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:su-yue",
+        "variantId": "mobile",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

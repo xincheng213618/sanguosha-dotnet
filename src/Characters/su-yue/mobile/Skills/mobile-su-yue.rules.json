@@ -1,0 +1,35 @@
+{
+  "skills": [
+    {
+      "id": "mobile:zhudian", "revision": 1,
+      "activations": [{
+        "id": "zhudian", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "resolveZhudian", "target": "owner", "resultBind": "benefits" },
+          { "op": "draw", "target": "owner", "amountExpr": ["number", "benefits"], "awaitMovementTriggers": true,
+            "condition": { "kind": "expression", "expr": [">", ["number", "benefits"], 0] } }
+        ]
+      }]
+    },
+    {
+      "id": "mobile:luocai", "revision": 1,
+      "activations": [{
+        "id": "luocai", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "resolveLuocai", "target": "owner" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "luocai-taken",
+            "destination": "ownerHand", "awaitMovementTriggers": true },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "luocai-shown",
+            "exceptBind": "luocai-taken", "destination": "discardPile", "awaitMovementTriggers": true }
+        ]
+      }],
+      "triggers": [{
+        "id": "first-damage", "window": "afterDamageApplied", "subject": "owner",
+        "optional": true, "damageOccurrence": "perDamage",
+        "effectsFromActivation": "luocai"
+      }]
+    }
+  ]
+}

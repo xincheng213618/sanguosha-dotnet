@@ -22,6 +22,11 @@ Required when changing these mechanisms or their consumers. See the
 - An activation completion hook can open a native follow-up after the original program’s instructions and movement children finish. A one-shot borrowed activation uses the issued actor and target to run the authorized prefix of that same program. The original and child frames keep the exact shared authorization. The child pays no ordinary activation quota and returns to its original frame after its native effects settle.
 - A trigger completion hook can open a native follow-up after a triggered program’s instructions and children finish. Keep any settlement receipt on the originating trigger frame. When the hook opens a child, the child returns to that frame before the trigger finishes.
 
+## Public pile grants
+
+- A pile with a holder-based grant uses the same source instance across deposits. A transfer updates both affected holders only after the batch moves. Emptying a pile removes that grant alone. Death uses the normal public-pile cleanup and retires the corresponding grant.
+- Count living holders once for hand-limit and normal draw bonuses. A granted skill's first-damage eligibility can depend on an earlier injury in the round, including one before the grant. Record the actual injury independently of activation and keep its first-occurrence flag on the damage frame.
+
 ## Phase choices and extra activations
 
 - `choosePlaySuit` reads the current play phase use index. The owner confirms an available suit and its current count together on the paused program frame. Only the resulting choice is recorded. The discard binding stays private and its effective suit is frozen before the move.

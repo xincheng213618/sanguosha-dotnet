@@ -36,6 +36,8 @@
 
 可选重铸用 `selectOwnedCards` 声明 `minimumCards: 0`、`maximumCards: null`，并选择拥有者手牌或装备区。下一步用 `recastBoundCards` 声明 `maximumCards: null`，沿用选牌绑定和同一条件。选零张直接结束，非空集合按一次原生重铸结算。
 
+需要从指定公开牌堆重铸时，由带有 `IBoundRecastSource` 的类型化操作在原帧记录选择和准确来源。操作只授权本次选择的牌堆，重铸的执行者、摸牌角色和次数记录仍归发动者。[苏越](../../../src/Characters/su-yue/mobile/Runtime/Zhudian.cs)使用这条路径。普通 `recastBoundCards` 仍只接受自己的手牌和装备。
+
 固定重铸一半手牌（向上取整）用 `selectOwnedCards` 的 `numberExpression: "handHalfCeiling"`，选牌只限拥有者手牌。数量在原选牌提示签发时确定。后续无张数上限的 `recastBoundCards` 沿用该绑定，原生重铸的移动、摸牌及子窗口完成后才继续下一步。
 
 `exchangeSelectedTargetEquipment` 可声明 `targetKind: "livingPairDistinct"`，对已选的两名不同存活角色结算交换。原交换帧负责真实装备移动及其子结算，后续步骤再读取现场装备数或体力。交换后的表达式分支可用 `selectOwnedCards` 选择本人的可弃牌，紧接一个等待子窗的 `moveBoundCards` 弃置步骤；两步须使用同一个表达式条件和对应绑定。

@@ -239,6 +239,7 @@ internal interface ICardZoneQueries : IProgramSelectionQuery
 {
     int Count(CardLocation location);
     IReadOnlyList<Card> CardsAt(CardLocation location);
+    IReadOnlyList<Card> PublicPileCardsOrEmpty(CardLocation location) => CardsAt(location);
     bool TryGetLocation(int cardId, out CardLocation location);
     CardLocation GetLocation(int cardId);
 }
@@ -343,6 +344,14 @@ internal sealed class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries
     }
 
     public IReadOnlyList<Card> CardsAt(CardLocation location) => _zoneViews.TryGetValue(location, out var cards) ? cards : throw new ArgumentOutOfRangeException(nameof(location), location, "The card zone is not registered for this game.");
+    public IReadOnlyList<Card> PublicPileCardsOrEmpty(CardLocation location)
+    {
+        if (location is not { Zone: CardZoneKind.PublicPersistentPile, PublicPileId: not null } ||
+            !_zones.ContainsKey(CardLocation.Hand(location.OwnerSeat!.Value)))
+            throw new ArgumentException("A named pile requires an existing owner.", nameof(location));
+        return _zoneViews.TryGetValue(location, out var cards) ? cards : [];
+    }
+
     public bool Contains(CardLocation location, int cardId)
     {
         // Preserve zone validation even when the physical ID is unknown.
