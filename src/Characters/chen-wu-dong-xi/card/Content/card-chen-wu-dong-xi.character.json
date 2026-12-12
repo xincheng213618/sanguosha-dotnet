@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:chen-wu-dong-xi",
+  "skills": [
+    {
+      "registrationOrder": 926900,
+      "programBundle": "card-chen-wu-dong-xi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:duanxie",
+        "name": "断绁",
+        "description": "出牌阶段限一次，你可以横置一名其他角色的武将牌，然后横置你的武将牌。",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 926901,
+      "programBundle": "card-chen-wu-dong-xi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:fenming",
+        "name": "奋命",
+        "description": "结束阶段，若你处于连环状态，你可以弃置所有处于连环状态的角色的各一张牌。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926902,
+      "pools": {
+        "current": 926902
+      },
+      "definition": {
+        "id": "card:chen-wu-dong-xi",
+        "name": "陈武董袭",
+        "portraitKey": "card-chen-wu-dong-xi",
+        "skillId": "card:duanxie",
+        "additionalSkillIds": [
+          "card:fenming"
+        ],
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:chen-wu-dong-xi",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

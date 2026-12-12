@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:mi-fu-ren",
+  "skills": [
+    {
+      "registrationOrder": 927000,
+      "programBundle": "card-mi-fu-ren",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:guixiu",
+        "name": "闺秀",
+        "description": "你的第一个回合开始时，你摸两张牌。你发动“存嗣”后，回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 927001,
+      "programBundle": "card-mi-fu-ren",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:cunsi",
+        "name": "存嗣",
+        "description": "限定技，出牌阶段，你可以令一名角色获得“勇决”。若选择其他角色，你摸两张牌。",
+        "tags": "Limited",
+        "actionForms": "Active"
+      }
+    },
+    {
+      "registrationOrder": 927002,
+      "programBundle": "card-mi-fu-ren",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:yongjue",
+        "name": "勇决",
+        "description": "你在出牌阶段使用第一张【杀】时，可以选择获得这张牌，或令这张【杀】不计入使用次数。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927003,
+      "pools": {
+        "current": 927003
+      },
+      "definition": {
+        "id": "card:mi-fu-ren",
+        "name": "糜夫人",
+        "portraitKey": "card-mi-fu-ren",
+        "skillId": "card:guixiu",
+        "additionalSkillIds": [
+          "card:cunsi"
+        ],
+        "factionId": "shu",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:mi-fu-ren",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

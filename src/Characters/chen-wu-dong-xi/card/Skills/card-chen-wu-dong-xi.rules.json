@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:duanxie",
+      "revision": 1,
+      "activations": [{
+        "id": "chain", "minCards": 0, "maxCards": 0,
+        "minTargets": 1, "maxTargets": 1, "targetKind": "otherLivingUnchained",
+        "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "setChainedState", "target": "selectedTarget", "chained": true },
+          { "op": "setChainedState", "target": "owner", "chained": true }
+        ]
+      }]
+    },
+    {
+      "id": "card:fenming",
+      "revision": 1,
+      "triggers": [{
+        "id": "chained-discard", "window": "turnEnding", "subject": "owner",
+        "turnOwnerScope": "own", "optional": true,
+        "effects": [{ "op": "discardOneFromEachChained", "target": "owner" }]
+      }]
+    }
+  ]
+}

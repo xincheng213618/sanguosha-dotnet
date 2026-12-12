@@ -21,6 +21,12 @@ internal sealed partial class CoreGameEngineActualPlayPhaseCardUsesRuntime : IAc
     internal bool IsCurrentPlayPhaseUse(int actorSeat, long actionId, int ordinal) =>
         InOwnPlayPhase(actorSeat) && PhaseUses.TryGetValue(actionId, out var recorded) && recorded.Ordinal == ordinal;
 
+    internal bool IsFirstPlayPhaseUseOfKinds(int actorSeat, long actionId, IReadOnlyCollection<CardKind> kinds) =>
+        InOwnPlayPhase(actorSeat) && PhaseUses.TryGetValue(actionId, out var current) &&
+        ProgramCardKindMatch.Contains(kinds, current.EffectiveKind) &&
+        !PhaseUses.Values.Any(earlier => earlier.Ordinal < current.Ordinal &&
+            ProgramCardKindMatch.Contains(kinds, earlier.EffectiveKind));
+
     internal void RecordActualPlayPhaseUse(CardActionContext action)
     {
         _corePhaseNamePredictionOperations.ObservePhaseNamePredictionUse(action, qualifiedActualUse: true);
@@ -29,7 +35,7 @@ internal sealed partial class CoreGameEngineActualPlayPhaseCardUsesRuntime : IAc
         if (!TracksActualPlayPhaseCardUses || !InOwnPlayPhase(action.ActorSeat))
             return;
         var ordinal = PhaseUses.Count + 1;
-        if (PhaseUses.TryAdd(action.ActionId, new(ordinal, action.EffectiveSuit ?? Suit.None)))
+        if (PhaseUses.TryAdd(action.ActionId, new(ordinal, action.EffectiveSuit ?? Suit.None, action.EffectiveKind)))
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ActualPlayPhaseCardUseRecordedEvent(new(action.ActorSeat, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, ordinal), action.ActionId) { EffectiveCardKind = _contentRegistryOperations._contentRegistry.ProgramDependencies.HasCardPolicy(SkillProgramCardPolicyKind.StopUsingAfterTrickOrHpCount) ? action.EffectiveKind : null });
     }
 }

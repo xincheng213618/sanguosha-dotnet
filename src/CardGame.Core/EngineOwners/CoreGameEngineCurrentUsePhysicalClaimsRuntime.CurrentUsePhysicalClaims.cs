@@ -16,6 +16,28 @@ internal sealed partial class CoreGameEngineCurrentUsePhysicalClaimsRuntime
             ? _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Single(f => f.Id == use.ParentCardUseFrameId)
             : CurrentFinalTargetSlashOwner(frame);
         var target = recipient?.Kind == ProgramParticipantRef.Owner ? frame.OwnerSeat : frame.WindowContext!.TargetSeat!.Value;
+        return ClaimProcessingMaterials(frame, owner, target);
+    }
+
+    internal SkillProgramStepOutcome ClaimCommittedSlashForActor(ProgramSkillFrame supplied)
+    {
+        var frame = _coreProgramLifecycleOperations.GetActiveProgramFrame(supplied.Id);
+        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.CardUseCommitted, CardUse: { } use } context ||
+            _resolutionStackOperations._resolutionStack.OfType<ProgramCardTriggerWindowFrame>()
+                .SingleOrDefault(item => item.Id == context.ParentFrameId) is not { } window ||
+            window.ParentFrameId != use.ParentCardUseFrameId ||
+            window.Action.ActionId != use.CardActionId || window.Action.ActorSeat != frame.OwnerSeat ||
+            _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>()
+                .SingleOrDefault(card => card.Id == use.ParentCardUseFrameId) is not { Action: { } action } owner ||
+            action.ActionId != use.CardActionId || action.ActorSeat != frame.OwnerSeat || use.ActorSeat != frame.OwnerSeat ||
+            !CoreNativeCardClassificationsRuntime.IsSlashCard(use.EffectiveKind) ||
+            !action.PhysicalCards.SequenceEqual(window.Action.PhysicalCards))
+            throw new InvalidOperationException("A committed Slash claim lost the original actor, action or materials.");
+        return ClaimProcessingMaterials(frame, owner, frame.OwnerSeat);
+    }
+
+    private SkillProgramStepOutcome ClaimProcessingMaterials(ProgramSkillFrame frame, CardUseFrame owner, int target)
+    {
         if (_coreMatchOutcomeWinnerAccess._winner != Winner.None || !_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[target].IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame))
             return SkillProgramStepOutcome.Continue;
         var effectIndex = frame.InstructionIndex - 1;

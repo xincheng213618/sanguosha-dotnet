@@ -1,0 +1,30 @@
+{
+  "skills": [{
+    "id": "card:xiongyi",
+    "revision": 1,
+    "states": [{
+      "id": "recovery-removed",
+      "initialValue": false,
+      "visibility": "public",
+      "resetScope": "game",
+      "reacquirePolicy": "preserveUntilGameEnd"
+    }],
+    "activations": [{
+      "id": "share",
+      "minCards": 0, "maxCards": 0,
+      "minTargets": 1, "maxTargets": 1, "targetKind": "otherLiving",
+      "usesPerTurn": null, "usesPerGame": 1,
+      "effects": [
+        { "op": "draw", "target": "owner", "amount": 3, "awaitMovementTriggers": true },
+        { "op": "draw", "target": "selectedTarget", "amount": 3, "awaitMovementTriggers": true },
+        {
+          "op": "recover", "target": "owner", "amount": 1,
+          "condition": { "kind": "all", "children": [
+            { "kind": "booleanState", "stateId": "recovery-removed", "expectedValue": false },
+            { "kind": "expression", "expr": ["all", "livingOthers", ["<", ["hp", "owner"], ["hp", "it"]]] }
+          ] }
+        }
+      ]
+    }]
+  }]
+}

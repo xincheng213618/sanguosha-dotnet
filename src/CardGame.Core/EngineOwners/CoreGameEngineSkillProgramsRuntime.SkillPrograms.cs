@@ -107,7 +107,7 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                         SkillProgramTargetKind.OtherLivingWithHandOrEquipment => target.Seat != owner.Seat && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count + _corePhysicalOwnedCardQueriesOperations.GetEquipment(target).Count > 0,
                         SkillProgramTargetKind.OtherLivingWithDiscardableHandOrEquipment => target.Seat != owner.Seat && _coreForeignEquipmentDiscardPoliciesOperations.HasDiscardableHeBy(owner.Seat, target.Seat),
                         SkillProgramTargetKind.OtherLivingEmptyHand => target.Seat != owner.Seat && _corePhysicalOwnedCardQueriesOperations.GetHand(target).Count == 0,
-                        SkillProgramTargetKind.OtherLivingHandAtMostOwner =>
+                        SkillProgramTargetKind.OtherLivingHandAtMostOwner or SkillProgramTargetKind.OtherLivingUnchained =>
                             _coreProgramLifecycleOperations.IsProgramTargetEligible(owner.Seat, activation.TargetKind, [], target.Seat),
                         SkillProgramTargetKind.OtherLivingWithHandHpGreaterThanOwner => target.Seat != owner.Seat && HasHandOrDeclaredPindianInput(plan, target) && target.HasHpValue && owner.HasHpValue && target.Hp > owner.Hp,
                         SkillProgramTargetKind.OtherLivingAtDistanceOne => target.Seat != owner.Seat && _coreNativeRuleQueriesOperations.GetCombatDistance(owner.Seat, target.Seat) == 1,

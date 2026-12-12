@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:guixiu": {
+      "name": "闺秀",
+      "description": "你的第一个回合开始时，你摸两张牌。你发动“存嗣”后，回复1点体力。"
+    },
+    "card:cunsi": {
+      "name": "存嗣",
+      "description": "限定技，出牌阶段，你可以令一名角色获得“勇决”。若选择其他角色，你摸两张牌。"
+    },
+    "card:yongjue": {
+      "name": "勇决",
+      "description": "你在出牌阶段使用第一张【杀】时，可以选择获得这张牌，或令这张【杀】不计入使用次数。"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "skills": [
+    {
+      "id": "card:guixiu", "revision": 1,
+      "triggers": [{
+        "id": "first-turn", "window": "ownActualTurnStarted", "subject": "owner", "optional": false,
+        "effects": [{ "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "card:cunsi", "revision": 1,
+      "activations": [{
+        "id": "appoint", "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 1,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerGame": 1,
+        "effects": [
+          { "op": "grantChosenPlayerSkill", "target": "owner", "skillIds": ["card:yongjue"] },
+          { "op": "draw", "target": "owner", "amount": 2, "awaitMovementTriggers": true,
+            "condition": { "kind": "expression", "expr": ["not", ["same", "owner", "selectedTarget"]] } },
+          { "op": "recoverAfterChosenSkillGrant", "target": "owner" }
+        ]
+      }]
+    },
+    {
+      "id": "card:yongjue", "revision": 1,
+      "triggers": [{
+        "id": "first-slash", "window": "cardUseCommitted", "ownerRelation": "actor",
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+        "singleActionInstance": true, "includeResponseUses": true, "optional": true,
+        "condition": { "kind": "all", "children": [
+          { "kind": "cardActionActorIsCurrentTurn" },
+          { "kind": "cardActionPhaseIsPlay" }
+        ] },
+        "effects": [{ "op": "chooseFirstSlashBenefit", "target": "owner" }]
+      }]
+    }
+  ]
+}

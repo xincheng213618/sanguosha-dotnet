@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "card:xiongyi": {
+      "name": "雄异",
+      "description": "限定技，出牌阶段，你可以与一名其他角色各摸三张牌。若你的体力值为全场唯一最小，你回复1点体力。此后，当你脱离濒死状态后，复原此技能并移除回复体力的效果。",
+      "booleanStates": {
+        "recovery-removed": {
+          "trueText": "已移除回复效果",
+          "falseText": "体力值唯一最小时回复1点体力"
+        }
+      }
+    }
+  }
+}

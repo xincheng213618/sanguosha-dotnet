@@ -158,6 +158,7 @@ internal sealed partial class ProgramTargetSelectionRuntime(IProgramRuntimeFrame
                 SkillProgramTargetKind.OtherLivingHpAtLeastOwner => target.Seat != ownerSeat && target.HasHpValue &&
                     Player(ownerSeat).HasHpValue && target.Hp >= Player(ownerSeat).Hp,
                 SkillProgramTargetKind.OtherLivingChained => target.Seat != ownerSeat && target.IsChained,
+                SkillProgramTargetKind.OtherLivingUnchained => target.Seat != ownerSeat && !target.IsChained,
                 SkillProgramTargetKind.AnyLivingChained => target.IsChained,
                 SkillProgramTargetKind.PublicTeamEnemies => facts.PublicTeamEnemy(ownerSeat, target),
                 SkillProgramTargetKind.PublicTeamWoundedAllies => facts.SamePublicTeam(Player(ownerSeat), target) && facts.IsRuleWounded(target),

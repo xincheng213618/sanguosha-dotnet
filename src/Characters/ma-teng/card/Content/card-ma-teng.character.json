@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ma-teng",
+  "skills": [
+    {
+      "registrationOrder": 927100,
+      "programBundle": "card-ma-teng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:xiongyi",
+        "name": "雄异",
+        "description": "限定技，出牌阶段，你可以与一名其他角色各摸三张牌。若你的体力值为全场唯一最小，你回复1点体力。此后，当你脱离濒死状态后，复原此技能并移除回复体力的效果。",
+        "tags": "Limited",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927101,
+      "pools": {
+        "current": 927101
+      },
+      "definition": {
+        "id": "card:ma-teng",
+        "name": "马腾",
+        "portraitKey": "card-ma-teng",
+        "skillId": "classic:mashu",
+        "additionalSkillIds": [
+          "card:xiongyi"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:ma-teng",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}
