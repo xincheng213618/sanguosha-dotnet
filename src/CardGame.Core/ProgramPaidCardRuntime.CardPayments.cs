@@ -135,6 +135,9 @@ internal sealed partial class ProgramPaidCardRuntime
                 zone switch
                 {
                     CardZoneKind.Hand when hidden => $"选择第 {slot + 1} 张手牌",
+                    // A field transfer names the public face even when the chooser placed a concealed card.
+                    CardZoneKind.Equipment when destination == SkillProgramCardDestination.SelectedTargetCorrespondingZone
+                        => $"选择【{_snapshots.Snapshot(card).DisplayName}】",
                     CardZoneKind.Equipment => $"选择【{_snapshots.EquipmentSnapshot(card, chooserSeat, revealAll: false).DisplayName}】",
                     CardZoneKind.Judgment => $"选择【{_snapshots.JudgmentSnapshot(card).DisplayName}】",
                     _ => $"选择【{_snapshots.Snapshot(card).DisplayName}】"

@@ -692,6 +692,14 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "乐进";
+            var jiYueJin = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:ji-yue-jin");
+            Program.Assert(jiYueJin.IsPlayable && jiYueJin.HealthImages.Count == 4 &&
+                jiYueJin.Skills.Select(skill => skill.Name).SequenceEqual(["陷坚", "折锐", "合御"]) &&
+                model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:yue-jin").Skills
+                    .Any(skill => skill.Name == "骁果") &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(jiYueJin.GeneralId),
+                "Ji Yue Jin and OL Yue Jin keep separate skills.");
             model.GeneralGallerySearchText = "李典";
             var jiLiDian = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:ji-li-dian");
             Program.Assert(jiLiDian.IsPlayable && jiLiDian.HealthImages.Count == 3 &&

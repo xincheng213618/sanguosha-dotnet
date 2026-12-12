@@ -33,7 +33,11 @@ public sealed record EquipmentDefinition(
     bool BlocksBlackSlash = false);
 
 // An alternate field representation occupies its declared slot in place of printed equipment effects.
-internal readonly record struct FieldEquipmentRepresentation(CardKind PrintedKind, EquipmentSlot OccupiedSlot);
+internal readonly record struct FieldEquipmentRepresentation(CardKind PrintedKind, EquipmentSlot OccupiedSlot,
+    string? PublicLabel = null)
+{
+    internal string DisplayName => PublicLabel ?? "骨";
+}
 
 public static class EquipmentCatalog
 {

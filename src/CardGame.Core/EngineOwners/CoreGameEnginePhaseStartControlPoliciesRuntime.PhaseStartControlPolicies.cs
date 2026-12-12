@@ -23,7 +23,7 @@ internal sealed partial class CoreGameEnginePhaseStartControlPoliciesRuntime
 
     internal void GrantStartingEquipmentSlashProhibition(ProgramSkillFrame f)
     {
-        if (!_corePhaseStartCardControlOperations.Value.HasExactPhaseStartCardControl(f) || f.PhaseStartCardControl is not { Kind: PhaseStartCardControlKind.StartingEquipment, Stage: PhaseStartCardControlStage.GrantChildren, ArmorAcquired: true, Payment: { } p } r || p.To != CardLocation.Hand(f.OwnerSeat) || p.From.Zone != CardZoneKind.Equipment || _coreEquipmentContentOperations.EquipmentRules.Get(p.Kind).Slot != EquipmentSlot.Armor || f.PendingMovementContinuation is not null)
+        if (!_corePhaseStartCardControlOperations.Value.HasExactPhaseStartCardControl(f) || f.PhaseStartCardControl is not { Kind: PhaseStartCardControlKind.StartingEquipment, Stage: PhaseStartCardControlStage.GrantChildren, ArmorAcquired: true, Payment: { } p } r || p.To != CardLocation.Hand(f.OwnerSeat) || p.From.Zone != CardZoneKind.Equipment || !p.WasArmor(_coreEquipmentContentOperations.EquipmentRules) || f.PendingMovementContinuation is not null)
             throw new InvalidOperationException("Starting equipment control requires its actual paid armor acquisition.");
         var ban = _turnCardUseEffectsOperations._turnCardUseEffects.GrantActionProhibition(r.ActualTurnNumber, r.ActualTurnOwnerSeat, f.Id, f.InstructionIndex - 1, new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId), [CardKind.Slash, CardKind.FireSlash, CardKind.ThunderSlash], [CardActionType.Use, CardActionType.Response]);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardActionProhibitionGrantedEvent(ban));

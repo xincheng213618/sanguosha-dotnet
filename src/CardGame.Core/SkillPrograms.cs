@@ -328,6 +328,8 @@ public enum SkillProgramEffectOp
     DiscardReceivedOrGiveOtherCategory = 924500,
     ResolveDuanjin = 924550,
     ResolveKaigong = 924560,
+    ResolveXianjian = 924590,
+    ResolveZheruiLoss = 924630,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,

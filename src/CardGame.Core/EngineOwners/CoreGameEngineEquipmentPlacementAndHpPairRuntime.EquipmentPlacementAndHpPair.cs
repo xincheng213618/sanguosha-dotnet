@@ -58,7 +58,7 @@ internal sealed partial class CoreGameEngineEquipmentPlacementAndHpPairRuntime
     }
 
     internal CardMovementDisclosure FieldEquipmentTransferDisclosure(Card card) =>
-        _coreFieldEquipmentOperations.GetFieldEquipmentRepresentation(card) is not null
+        _coreFieldEquipmentOperations.GetFieldEquipmentRepresentation(card) is { PublicLabel: null }
             ? CardMovementDisclosure.FaceDown : CardMovementDisclosure.FaceUp;
 
     internal SkillProgramStepOutcome PlaceProgramSelectedEquipment(ProgramSkillFrame frame, int targetSeat, string bind)

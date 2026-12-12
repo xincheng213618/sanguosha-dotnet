@@ -74,6 +74,11 @@ internal static partial class MobileJiLiDianChecks
             Play(game, 1, user[0]);
             AtPlay(game, 1);
             Play(game, 1, user[1], 0);
+            if (loyalist == 1)
+            {
+                Require(Next(game).SkillPrompt?.SkillId == "mobile:xianjian", "The real allied Yue Jin can use Xianjian.");
+                Skip(game);
+            }
             Require(Next(game) is { Kind: DecisionKind.RespondDodge, PlayerSeat: 0 }, "Li Dian defends off turn.");
             var dodge = Hand(game, 0).First();
             Answer(game, c => c.Cards.SequenceEqual([dodge]));
@@ -151,7 +156,8 @@ internal static partial class MobileJiLiDianChecks
                 CharacterFixtureContent.Register(builder, Hero);
                 if (generals.Contains("boundary:sun-ce"))
                     CharacterFixtureContent.Register(builder, "boundary:sun-ce", "classic:sun-jian", "classic:zhou-yu");
-                foreach (var peer in generals.Skip(1).Where(g => g != "boundary:sun-ce"))
+                if (generals.Contains(Ally)) CharacterFixtureContent.Register(builder, Ally);
+                foreach (var peer in generals.Skip(1).Where(g => g is not ("boundary:sun-ce" or Ally)))
                     builder.AddGeneral(new(peer, peer, "", "standard:none", "wei", 4));
                 const string deck = "fixture:duanjin-deck";
                 builder.AddDeck(new(deck, "断津实牌", 3, 0, []) { PhysicalCards = stock });

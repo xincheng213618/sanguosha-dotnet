@@ -1,0 +1,65 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:yue-jin",
+  "skills": [
+    {
+      "registrationOrder": 924590,
+      "programBundle": "mobile-ji-yue-jin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:xianjian",
+        "name": "陷坚",
+        "description": "你以非虚拟、非转化的【杀】指定唯一目标后，可以选择一项。①你摸一张牌，目标弃置等同其场上牌数的牌（至少一张）。②此【杀】结算结束后，你将其放入目标的一个空装备栏，称为“陷坚”牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924630,
+      "programBundle": "mobile-ji-yue-jin",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:zherui",
+        "name": "折锐",
+        "description": "装备区有“陷坚”牌的角色使用非虚拟、非转化的【杀】指定目标后，你对使用者发动一次【陷坚】，由其选择选项。角色每失去装备区的一张“陷坚”牌，你对其造成1点伤害。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924640,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "mobile:ji-yue-jin-heyu",
+        "name": "合御",
+        "description": "锁定技，若同阵营的骥张辽在场，你发动【陷坚】的【杀】造成伤害后，你可对目标执行另一项。若同阵营的骥李典在场，每回合首次有角色失去“陷坚”牌后，你摸一张牌。",
+        "executionForms": "State",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924650,
+      "pools": {
+        "current": 924650
+      },
+      "definition": {
+        "id": "mobile:ji-yue-jin",
+        "name": "骥乐进",
+        "portraitKey": "mobile-ji-yue-jin",
+        "skillId": "mobile:xianjian",
+        "additionalSkillIds": [
+          "mobile:zherui",
+          "mobile:ji-yue-jin-heyu"
+        ],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:yue-jin",
+        "variantId": "ji",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

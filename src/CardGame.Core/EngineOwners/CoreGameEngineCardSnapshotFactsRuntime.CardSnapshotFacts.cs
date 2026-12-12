@@ -4,6 +4,9 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineCardSnapshotFactsRuntime
 {
     EquipmentSlot? ICardSnapshotFacts.BoneSlot(Card card) => _characterWeiYanHappyGodOperations.HappyBoneSlot(card);
+    FieldEquipmentRepresentation? ICardSnapshotFacts.FieldFace(Card card) =>
+        _programPipelineHooksOperations._programPipelineHooks.GetFieldEquipmentRepresentation(card.Id) is { } face &&
+        face.PrintedKind == card.Kind ? face : null;
     int? ICardSnapshotFacts.BoneOwnerSeat(int cardId) => _characterWeiYanHappyGodOperations.HappyBoneRecord(cardId)?.Source.OwnerSeat;
     bool ICardSnapshotFacts.IsCarrier(int cardId) => _characterDiaoChanLeOperations.IsDiouCarrier(cardId);
     string? ICardSnapshotFacts.VisibleSkillMark(int cardId) => _cardSkillMarkProjectorOperations.Get().Label(cardId);

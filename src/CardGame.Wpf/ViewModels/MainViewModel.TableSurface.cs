@@ -119,9 +119,9 @@ public sealed record EquipmentSlotViewModel(EquipmentSlot Slot, CardSnapshot? Ca
     public string SlotName => EquipmentCatalog.GetSlotName(Slot);
     public bool IsOccupied => Card is not null;
     public bool HasDynamicWeaponName => CardArt.NeedsRuntimeNameOverlay(Card?.Kind);
-    public bool NeedsNameOverlay => Card?.IsBone == true || HasDynamicWeaponName;
+    public bool NeedsNameOverlay => Card?.OccupiedEquipmentSlot is not null || HasDynamicWeaponName;
     public string Name => Card?.DisplayName ?? string.Empty;
-    public ImageSource? Artwork => Card is { IsBone: false } card ? CardArt.GetEquipment(card.Kind) : null;
+    public ImageSource? Artwork => Card is { OccupiedEquipmentSlot: null } card ? CardArt.GetEquipment(card.Kind) : null;
     private string Suit => Card?.Suit switch
     {
         CardGame.Core.Suit.Heart => "♥", CardGame.Core.Suit.Diamond => "♦",
@@ -129,6 +129,9 @@ public sealed record EquipmentSlotViewModel(EquipmentSlot Slot, CardSnapshot? Ca
     };
     public ImageSource? RankArtwork => CardArt.GetRank(Card?.RankText ?? string.Empty, Suit);
     public ImageSource? SuitArtwork => CardArt.GetSuit(Suit);
+    private string Description(CardSnapshot card) => card.OccupiedEquipmentSlot is not null
+        ? $"{(card.IsBone ? "骨" : SlotName)} · 仅占用栏位，不提供原装备效果"
+        : EquipmentCatalog.Get(card.Kind).Description;
     public string Tooltip => IsAbolished ? $"{SlotName} · 已废弃，无法置入装备" : Card is { } card
-        ? $"{card.DisplayName} · {Suit}{card.RankText}\n{(card.IsBone ? "骨 · 仅占用栏位，不提供原装备效果" : EquipmentCatalog.Get(card.Kind).Description)}" : $"{SlotName} · 空槽";
+        ? $"{card.DisplayName} · {Suit}{card.RankText}\n{Description(card)}" : $"{SlotName} · 空槽";
 }

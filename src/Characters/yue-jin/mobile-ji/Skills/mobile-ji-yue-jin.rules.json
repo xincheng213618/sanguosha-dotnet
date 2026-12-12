@@ -1,0 +1,46 @@
+{
+  "skills": [
+    {
+      "id": "mobile:xianjian", "revision": 1,
+      "triggers": [
+        {
+          "id": "single", "window": "cardUseTargetsFinalized", "requireNoCardConversion": true, "ownerRelation": "actor",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"], "optional": true,
+          "effects": [{ "op": "resolveXianjian", "target": "owner" }]
+        },
+        {
+          "id": "other", "window": "afterDamageApplied", "subject": "damageSource",
+          "damageOccurrence": "perDamage", "optional": true, "isSkillInvocation": false,
+          "effects": [{ "op": "resolveXianjian", "target": "owner" }]
+        },
+        {
+          "id": "place", "window": "cardUseCompleted", "ownerRelation": "actor",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "resolveXianjian", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "mobile:zherui", "revision": 1,
+      "triggers": [
+        {
+          "id": "marked", "window": "cardUseTargetsFinalized", "requireNoCardConversion": true, "ownerRelation": "observer",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"], "optional": false,
+          "effects": [{ "op": "resolveXianjian", "target": "owner" }]
+        },
+        {
+          "id": "place", "window": "cardUseCompleted", "ownerRelation": "observer",
+          "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+          "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "resolveXianjian", "target": "owner" }]
+        },
+        {
+          "id": "loss", "window": "cardsMoved", "subject": "owner",
+          "sourceZones": ["equipment"], "movementOccurrence": "perCard", "optional": false,
+          "effects": [{ "op": "resolveZheruiLoss", "target": "owner" }]
+        }
+      ]
+    }
+  ]
+}

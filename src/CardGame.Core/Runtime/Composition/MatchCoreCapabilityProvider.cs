@@ -20,6 +20,7 @@ internal sealed class MatchCoreCapabilityProvider
             new(typeof(ICardZoneQueries), cards),
             new(typeof(IHandDrawMarkQueries), cards),
             new(typeof(IHandDrawMarkOperations), cards),
+            new(typeof(IMarkedEquipmentZone), cards),
             new(typeof(ICardDrawPileOrder), cards)
         };
         bindings.Add(new(typeof(INativeFactDemand), new MatchNativeFactDemand(

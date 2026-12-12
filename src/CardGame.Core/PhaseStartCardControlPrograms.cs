@@ -5,7 +5,16 @@ namespace CardGame.Core;
 public enum PhaseStartCardControlKind { OtherPlayRestriction, StartingEquipment }
 public enum PhaseStartCardControlStage { Choosing, MovementChildren, GrantChildren, Completed }
 public sealed record PhaseStartCardControlPayment(int CardId, CardKind Kind, Suit EffectiveSuit,
-    CardLocation From, CardLocation To, long SequenceBefore, long SequenceAfter);
+    CardLocation From, CardLocation To, long SequenceBefore, long SequenceAfter)
+{
+    // The field face has already expired when the paid child window returns.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EquipmentSlot? RepresentedSlot { get; init; }
+
+    internal bool WasArmor(EquipmentContentRegistry equipment) => RepresentedSlot is { } slot
+        ? slot == EquipmentSlot.Armor
+        : equipment.TryGet(Kind, out var printed) && printed?.Slot == EquipmentSlot.Armor;
+}
 public sealed record PhaseStartCardControlReceipt(CardConversionSource Source, string GameplayHash,
     long ProgramFrameId, int InstructionIndex, long PhaseParentFrameId, int ActualTurnNumber,
     int ActualTurnOwnerSeat, int PhaseInstanceId, PhaseStartCardControlKind Kind,

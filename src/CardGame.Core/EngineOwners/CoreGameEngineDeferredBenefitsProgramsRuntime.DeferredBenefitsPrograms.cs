@@ -168,10 +168,15 @@ internal sealed partial class CoreGameEngineDeferredBenefitsProgramsRuntime
         var context = frame.WindowContext ?? throw new InvalidOperationException("Weapon damage choice has no damage context.");
         if (context.Window != SkillProgramTriggerWindow.BeforeDamageApplied || context.SourceSeat != frame.OwnerSeat || context.TargetSeat is not { } target || _coreActiveNativeAttackQueriesOperations.ActiveCardAttack is not { IsChainPropagation: false } attack || attack.EffectiveCardKind is not (CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash))
             throw new InvalidOperationException("Weapon damage choice requires the owner's direct Slash damage.");
-        var weapon = _corePhysicalOwnedCardQueriesOperations.GetEquipment(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]).Where(card => _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == EquipmentSlot.Weapon).OrderByDescending(card => _coreAdvancedLifecycleOperations.GetWeaponAttackRange(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], card)).ThenBy(card => card.Id).FirstOrDefault();
+        var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
+        var weapon = _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner)
+            .Where(card => _coreFieldEquipmentOperations.GetFieldEquipmentRepresentation(card) is null &&
+                _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == EquipmentSlot.Weapon)
+            .OrderByDescending(card => _coreAdvancedLifecycleOperations.GetWeaponAttackRange(owner, card))
+            .ThenBy(card => card.Id).FirstOrDefault();
         if (weapon is null)
             return SkillProgramStepOutcome.Continue;
-        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { WeaponDamageDraft = new(target, weapon.Id, Math.Max(0, _coreAdvancedLifecycleOperations.GetWeaponAttackRange(_coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat], weapon)), []) });
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { WeaponDamageDraft = new(target, weapon.Id, Math.Max(0, _coreAdvancedLifecycleOperations.GetWeaponAttackRange(owner, weapon)), []) });
         PublishWeaponDamagePrompt(_coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id), amount);
         return SkillProgramStepOutcome.AwaitChoice;
     }

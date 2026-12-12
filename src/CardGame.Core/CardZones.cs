@@ -256,7 +256,7 @@ internal interface IHandDrawMarkOperations : IProgramRuntimeOperations
     void MarkDraw(int owner, string skillId, IReadOnlyList<int> drawn);
 }
 
-internal sealed class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries, ICardDrawPileOrder,
+internal sealed partial class CardZoneStore : IAtomicCardMovementZones, ICardZoneQueries, ICardDrawPileOrder,
     IHandDrawMarkQueries, IHandDrawMarkOperations
 {
     private readonly Dictionary<CardLocation, List<Card>> _zones = [];

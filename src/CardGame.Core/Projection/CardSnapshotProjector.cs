@@ -3,6 +3,8 @@ namespace CardGame.Core;
 internal interface ICardSnapshotFacts : IProgramSelectionQuery
 {
     EquipmentSlot? BoneSlot(Card card);
+    FieldEquipmentRepresentation? FieldFace(Card card) =>
+        BoneSlot(card) is { } slot ? new(card.Kind, slot) : null;
     int? BoneOwnerSeat(int cardId);
     bool IsCarrier(int cardId);
     string? VisibleSkillMark(int cardId);
@@ -18,19 +20,20 @@ internal sealed class CardSnapshotProjector(ICardSnapshotFacts facts, ICardSnaps
 
     private CardSnapshot Snapshot(Card card, CardKind? qinJudgmentSlot)
     {
-        var bone = facts.BoneSlot(card);
-        var kind = bone is not null ? CardSnapshot.UndisclosedKind : card.Kind;
-        var displayName = bone is not null ? "骨" : card.DisplayName;
-        var equipmentSlot = bone;
+        var face = facts.FieldFace(card);
+        var isBone = face is { PublicLabel: null };
+        var kind = isBone ? CardSnapshot.UndisclosedKind : card.Kind;
+        var displayName = face?.DisplayName ?? card.DisplayName;
+        var equipmentSlot = face?.OccupiedSlot;
         var rankText = facts.IsCarrier(card.Id) ? "—" : card.RankText;
         var skillMarkLabel = facts.VisibleSkillMark(card.Id);
         if (card.Id > 0 && cache.TryGet(card.Id, out var existing) &&
             existing.Id == card.Id && existing.Kind == kind && existing.Suit == card.Suit &&
-            existing.Rank == card.Rank && existing.DisplayName == displayName && existing.RankText == rankText && existing.SkillMarkLabel == skillMarkLabel && existing.QinJudgmentSlot == qinJudgmentSlot && existing.OccupiedEquipmentSlot == equipmentSlot && existing.IsBone == (bone is not null))
+            existing.Rank == card.Rank && existing.DisplayName == displayName && existing.RankText == rankText && existing.SkillMarkLabel == skillMarkLabel && existing.QinJudgmentSlot == qinJudgmentSlot && existing.OccupiedEquipmentSlot == equipmentSlot && existing.IsBone == isBone)
             return existing;
 
         var snapshot = new CardSnapshot(card.Id, kind, card.Suit, card.Rank, displayName, rankText)
-        { SkillMarkLabel = skillMarkLabel, QinJudgmentSlot = qinJudgmentSlot, OccupiedEquipmentSlot = equipmentSlot, IsBone = bone is not null };
+        { SkillMarkLabel = skillMarkLabel, QinJudgmentSlot = qinJudgmentSlot, OccupiedEquipmentSlot = equipmentSlot, IsBone = isBone };
         if (card.Id > 0) cache.Store(card.Id, snapshot);
         return snapshot;
     }

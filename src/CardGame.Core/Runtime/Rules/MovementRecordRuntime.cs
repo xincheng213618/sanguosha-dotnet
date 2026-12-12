@@ -7,7 +7,8 @@ internal sealed class MovementRecordRuntime(IMovementRecordFacts facts, IMovemen
     IMovementRecordObservers observers, IActualTurnDiscardRecorder discardEntries,
     IMovementRecordOrigins origins, IMovementRecordNotifications notifications, IProgramRuntimeEvents events,
     ICardMovementEventSuppression suppression, ICardMovementBatchLifecycle batches,
-    RuntimeEntries.DeferredRuntime<GeneratedEquipmentRuntime> equipmentLifetime, ICardMovementTimingQueries timing)
+    RuntimeEntries.DeferredRuntime<GeneratedEquipmentRuntime> equipmentLifetime, ICardMovementTimingQueries timing,
+    IMarkedEquipmentZone markedEquipment)
 {
     internal CardMovementRecord Record(
         Card card,
@@ -27,6 +28,8 @@ internal sealed class MovementRecordRuntime(IMovementRecordFacts facts, IMovemen
             from,
             to,
             reason) { BatchId = batches.ActiveBatchId ?? 0, MovementTiming = timing.Capture(), PrintedSuit = card.Suit, Disclosure = facts.PublishesDisclosure ? disclosure : CardMovementDisclosure.Unspecified,
+                MarkedEquipmentDeparture = from.Zone == CardZoneKind.Equipment
+                    ? markedEquipment.Depart(card.Id, to, facts.TurnNumber) : null,
                 ActualPlaySlashLoss = metadata.CaptureActualPlaySlashLoss(card, from, to),
                 RedOwnedLoss = metadata.CaptureRedOwnedLoss(card, from, to, facts.Sequence),
                 HappyMedicineHandLoss = metadata.CaptureHappyHuaTuoHandLoss(card, from, to, facts.Sequence),
