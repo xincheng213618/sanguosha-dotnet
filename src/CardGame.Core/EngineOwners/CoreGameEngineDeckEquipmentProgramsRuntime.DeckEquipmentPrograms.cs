@@ -35,9 +35,40 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
         var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
         var instruction = ProgramInstructionResolver.Default.Resolve(active, _contentRegistryOperations._contentRegistry.GetSkill(active.SkillId).Program!).GetPausedInstruction(active.InstructionIndex).Effect;
         var ownRecipient = instruction.TargetReference?.Kind == ProgramParticipantRef.Owner && targetSeat == active.OwnerSeat;
-        if (!ownRecipient && (active.SelectedTargetSeats is not [var selected] || selected != targetSeat))
+        if (instruction.Op != SkillProgramEffectOp.UseRandomDeckEquipment || instruction.ResultBind != bind ||
+            (!ownRecipient && (active.SelectedTargetSeats is not [var selected] || selected != targetSeat)))
             throw new InvalidOperationException("Random equipment lost its exact selected participant.");
-        var candidates = target.IsAlive ? _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Where(c => _coreEquipmentContentOperations.EquipmentRules.IsEquipment(c.Kind) && target.EquipmentSlotCapacity(_coreEquipmentContentOperations.EquipmentRules.Get(c.Kind).Slot) > 0 && !_coreCardUseModulesOperations.IsCardUseForbidden(targetSeat, c.Kind, CardActionType.Use) && !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(target, c.Kind, [targetSeat]) && !_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(targetSeat, c.Id) && !_coreProgramPhaseColorRestrictionsOperations.IsPlayPhasePhysicalCardRestricted(target, c)).OrderBy(c => c.Id).ToArray() : [];
+        EquipmentSlot? slot = instruction.SourceBind is { } slotBind ? EquipmentSlotPayment.Read(active, slotBind) : null;
+        if ((slot is null) != (instruction.OutcomeBind is null) || slot is not null &&
+            (targetSeat == active.OwnerSeat || instruction.TargetReference is not null ||
+             instruction.Condition.Kind != SkillProgramConditionKind.Always ||
+             active.ChoiceBindings.Any(b => b.Name == instruction.OutcomeBind)))
+            throw new InvalidOperationException("Slot-matched equipment lost its selected other or already has an outcome.");
+
+        // Search the current pile without drawing or recycling. A matching card
+        // that the recipient cannot use does not qualify for a missing-card draw.
+        var equipment = _coreEquipmentContentOperations.EquipmentRules;
+        var matching = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile)
+            .Where(c => equipment.IsEquipment(c.Kind) &&
+                (slot is null || !c.IsGeneralWeapon && equipment.Get(c.Kind).Slot == slot)).ToArray();
+        var candidates = target.IsAlive ? matching.Where(c =>
+            target.EquipmentSlotCapacity(equipment.Get(c.Kind).Slot) > 0 &&
+            !_coreCardUseModulesOperations.IsCardUseForbidden(targetSeat, c.Kind, CardActionType.Use) &&
+            !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(target, c.Kind, [targetSeat]) &&
+            !_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(targetSeat, c.Id) &&
+            !_coreProgramPhaseColorRestrictionsOperations.IsPlayPhasePhysicalCardRestricted(target, c))
+            .OrderBy(c => c.Id).ToArray() : [];
+        if (instruction.OutcomeBind is { } outcome)
+        {
+            var value = candidates.Length > 0 ? UseRandomDeckEquipmentDescriptor.Used :
+                target.IsAlive && matching.Length == 0 ? UseRandomDeckEquipmentDescriptor.Missing :
+                UseRandomDeckEquipmentDescriptor.Unavailable;
+            _coreRuntimeOperations.ReplaceRuntimeTop(active with
+            {
+                ChoiceBindings = Array.AsReadOnly(active.ChoiceBindings.Append(
+                    new ProgramChoiceResultBinding(outcome, value, targetSeat)).ToArray())
+            });
+        }
         if (candidates.Length == 0)
         {
             _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, bind, [], SkillProgramCardSetVisibility.Public, []);
@@ -148,6 +179,12 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
         if (target < 0 || pending.SubjectSeat != target || equipment.SourceSeat != target || action.ActorSeat != target ||
             parent.CardSetBindings.SingleOrDefault(b => b.Name == bind) is not { CardIds: [var cardId], SourceLocations: [var source] } ||
             source != CardLocation.DrawPile || cardId != equipment.CardId || cost.CardId != cardId || cost.From != source)
+            return false;
+        if (effect.SourceBind is { } slotBind &&
+            (target == parent.OwnerSeat || equipment.CardKind != action.EffectiveKind || cost.CardKind != equipment.CardKind ||
+             _coreEquipmentContentOperations.EquipmentRules.Get(equipment.CardKind).Slot != EquipmentSlotPayment.Read(parent, slotBind) ||
+             parent.ChoiceBindings.SingleOrDefault(b => b.Name == effect.OutcomeBind) is not
+                 { OptionId: UseRandomDeckEquipmentDescriptor.Used } outcome || outcome.ChooserSeat != target))
             return false;
         return action.ConversionChain.Contains(new CardConversionSource(parent.SkillId,
             CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(parent), parent.OwnerSeat, parent.SkillInstanceId));

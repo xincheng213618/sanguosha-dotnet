@@ -64,7 +64,7 @@ internal sealed class ProgramTriggerFactProjector(ICardZoneQueries zones, IProgr
                         item.CardKind is CardKind.Slash or CardKind.FireSlash or CardKind.ThunderSlash or CardKind.ColdSlash) : null,
             CurrentAttackRange: query.GetAttackRange(owner.Seat),
             CurrentMaxHp: owner.MaxHp,
-            CurrentAvailableEquipmentSlotCount: query.UsesStrategicTriggerValue(SkillProgramTriggerValueKind.CurrentAvailableEquipmentSlotCount) ? Enum.GetValues<EquipmentSlot>().Count(slot => owner.EquipmentSlotCapacity(slot) > 0) : null,
+            CurrentAvailableEquipmentSlotCount: query.UsesStrategicTriggerValue(SkillProgramTriggerValueKind.CurrentAvailableEquipmentSlotCount) ? owner.AvailableEquipmentSlotCount : null,
             CurrentHandCount: zones.Count(CardLocation.Hand(owner.Seat)),
             TurnDiscardSuitMask: query.TracksTurnDiscardSuits ? query.CurrentTurnDiscardSuitMask : null,
             LivingPlayersMinHp: livingHp.Value,

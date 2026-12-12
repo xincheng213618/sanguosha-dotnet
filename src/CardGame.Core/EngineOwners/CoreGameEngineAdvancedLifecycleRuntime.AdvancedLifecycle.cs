@@ -118,10 +118,13 @@ internal sealed partial class CoreGameEngineAdvancedLifecycleRuntime
             throw new InvalidOperationException("Equipment slot capacity must be between zero and five.");
         var previousCapacity = player.EquipmentSlotCapacity(slot);
         player.EquipmentSlotCapacities[slot] = capacity;
+        var abolished = previousCapacity > 0 && capacity == 0;
+        var lastSlot = abolished && player.AvailableEquipmentSlotCount == 0;
         foreach (var card in _corePhysicalOwnedCardQueriesOperations.GetEquipment(player).Where(card => _coreFieldEquipmentOperations.FieldEquipmentSlot(card) == slot).Skip(capacity).ToArray())
             _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.Equipment(player.Seat), CardLocation.DiscardPile, new("equipment.slot-abolished"));
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new EquipmentSlotCapacityChangedEvent(player.Seat, slot, capacity));
-        if (previousCapacity > 0 && capacity == 0 && _resolutionStackOperations._resolutionStack.LastOrDefault()is ProgramSkillFrame program)
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+            new EquipmentSlotCapacityChangedEvent(player.Seat, slot, capacity) { LastEquipmentSlotAbolished = lastSlot });
+        if (abolished && _resolutionStackOperations._resolutionStack.LastOrDefault() is ProgramSkillFrame program)
             _characterLiuHongOlOperations.ResolveTuxingAfterSlotAbolish(program, player.Seat, 1);
     }
 

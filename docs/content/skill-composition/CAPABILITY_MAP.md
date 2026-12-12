@@ -12,6 +12,7 @@
 
 | 规则 | 生产入口 | 当前消费者 |
 | --- | --- | --- |
+| 废除装备栏并使用同副类别牌堆装备 | [废栏付款](../../../src/CardGame.Core/Runtime/Rules/EquipmentSlotPayment.cs)、[装备检索和使用](../../../src/CardGame.Core/EngineOwners/CoreGameEngineDeckEquipmentProgramsRuntime.DeckEquipmentPrograms.cs)、[配置](RUNTIME_MOVEMENT_AND_ZONES.md#废除装备栏与使用牌堆装备) | [曹安民](../../../src/Characters/cao-an-min/card/Skills/card-cao-an-min.rules.json) |
 | 复用同包的主动技、状态和触发配置 | [同包技能复用](RUNTIME.md#同包技能复用)、[加载校验](../../../src/CardGame.Core/SkillPrograms.cs) | [界曹植](../../../src/Characters/cao-zhi/classic/Skills/classic-cao-zhi.rules.json)、[势陈到](../../../src/Characters/chen-dao/card-overseas-shi/Skills/card-overseas-shi-chen-dao.rules.json)、[势于吉](../../../src/Characters/yu-ji/mobile-overseas-shi/Skills/card-overseas-shi-yu-ji.rules.json) |
 | 持续到本人回合结束的出杀次数 | [用牌次数与有效期](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)、[回合效果存储](../../../src/CardGame.Core/CardUseModules.cs) | [一将成名界曹植](../../../src/Characters/cao-zhi/card-anniversary-jie/Runtime/AnniversaryJieJiushi.cs) |
 | 扣置后私选装备 | [扣置与归还](../../../src/CardGame.Core/EngineOwners/CoreGameEngineProgramHoldCardsRuntime.ProgramHoldCards.cs)、[单选与子集](../../../src/CardGame.Core/CardSubsetSelector.cs)、[私有视图](../../../src/CardGame.Core/EngineOwners/CoreGameEngineCardSubsetViewsRuntime.CardSubsetViews.cs) | [一将成名界徐盛](../../../src/Characters/xu-sheng/card-anniversary-jie/Skills/card-anniversary-jie-xu-sheng.rules.json) |

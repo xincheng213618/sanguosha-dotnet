@@ -126,6 +126,7 @@ public sealed partial class CharacterState
     public bool IsChained { get; set; }
     public bool EquipmentAreaAbolished { get; set; }
     public Dictionary<EquipmentSlot, int> EquipmentSlotCapacities { get; } = [];
+    internal int AvailableEquipmentSlotCount => Enum.GetValues<EquipmentSlot>().Count(slot => EquipmentSlotCapacity(slot) > 0);
     public int EquipmentSlotCapacity(EquipmentSlot slot) => EquipmentAreaAbolished ? 0 : EquipmentSlotCapacities.GetValueOrDefault(slot, 1);
     public bool JudgmentAreaAbolished { get; set; }
     public Dictionary<PlayerMarkerKind, int> Markers { get; } = [];

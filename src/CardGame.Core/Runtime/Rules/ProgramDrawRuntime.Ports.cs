@@ -9,6 +9,7 @@ internal interface IProgramDrawFacts : IProgramSelectionQuery
     int MaxHp(int seat);
     string? EffectiveFaction(int seat);
     int AttackRange(int seat);
+    int AvailableEquipmentSlotCount(int seat);
     long PairBenefitSequence { get; }
     int TurnOwnerDiscardPhaseHandDiscardCount { get; }
     int CategoryTargetTurnUsage(ProgramSkillFrame frame);

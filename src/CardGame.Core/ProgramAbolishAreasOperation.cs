@@ -1,6 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace CardGame.Core;
 
-public sealed record PlayerAreasAbolishedEvent(int Seat, bool Equipment, bool Judgment) : IGameEvent;
+public sealed record PlayerAreasAbolishedEvent(int Seat, bool Equipment, bool Judgment) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LastEquipmentSlotAbolished { get; init; }
+}
 
 internal sealed class AbolishOwnerAreasProgramOperationDescriptor : ProgramOperationDescriptorBase
 {

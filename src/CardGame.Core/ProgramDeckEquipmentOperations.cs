@@ -10,12 +10,14 @@ internal interface IDeckEquipmentProgramHost
 
 internal sealed class UseRandomDeckEquipmentDescriptor : ProgramOperationDescriptorBase
 {
+    internal const string Missing = "missing", Unavailable = "unavailable", Used = "used";
+
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.UseRandomDeckEquipment;
     public override ISkillProgramEffectHandler Handler { get; } = new UseRandomDeckEquipmentHandler();
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Recover, static (_, _) => { });
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "resultBind", "targetRef", "condition");
+        r.AllowOnly("op", "target", "resultBind", "targetRef", "condition", "sourceBind", "outcomeBind");
         var target = r.RequiredEnum<SkillProgramEffectTarget>("target");
         if (target != SkillProgramEffectTarget.Owner) throw new InvalidOperationException("Random deck equipment uses an owner placeholder and the selected participant.");
         var condition = r.Condition();
@@ -23,9 +25,21 @@ internal sealed class UseRandomDeckEquipmentDescriptor : ProgramOperationDescrip
         var recipient = r.Has("targetRef") ? r.RequiredParticipantReference("targetRef") : null;
         if (recipient is not null && recipient.Kind != ProgramParticipantRef.Owner)
             throw new InvalidOperationException("Owner-origin random equipment requires an owner reference.");
-        return new(Op, target, 0, condition, resultBind: r.RequiredIdentifier("resultBind"), targetReference: recipient);
+        var result = r.RequiredIdentifier("resultBind");
+        var source = r.OptionalIdentifier("sourceBind");
+        var outcome = r.OptionalIdentifier("outcomeBind");
+        if ((source is null) != (outcome is null) || source is not null &&
+            (recipient is not null || condition.Kind != SkillProgramConditionKind.Always ||
+             source == result || outcome == result || outcome == source))
+            throw new InvalidOperationException("Slot-matched equipment requires an unconditional selected other, an abolished slot and distinct card and outcome bindings.");
+        return new(Op, target, 0, condition, sourceBind: source, resultBind: result, targetReference: recipient)
+            { OutcomeBind = outcome };
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect e) =>
+        e.SourceBind is { } slot ?
+            [new ReadSelectedTarget(), new RequireSelectedTargetKind(SkillProgramTargetKind.OtherLiving),
+             new ReadAbolishedEquipmentSlot(slot), new CreateCardSet(e.ResultBind!, 1, false, true),
+             new CreateChoiceResult(e.OutcomeBind!, [Missing, Unavailable, Used])] :
         e.TargetReference is null ? [new ReadSelectedTarget(), new CreateCardSet(e.ResultBind!, 1, false, true)] :
             [new CreateCardSet(e.ResultBind!, 1, false, true)];
 }

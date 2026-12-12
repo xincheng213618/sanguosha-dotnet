@@ -50,6 +50,8 @@ Required when changing these mechanisms or their consumers. See the
 
 - Native card-use returns preserve the parent program's chosen inputs. Declare named use results on the original instruction and read their completed execution targets explicitly; do not rewrite parent selections or reconstruct primary returns through character adapters. Keep declaration, designated and executed targets distinct, and preserve real typed producer returns.
 
+- Slot-matched uses read the accepted equipment subtype from the original program frame after earlier movement and draw children return. The current draw pile supplies both the presence check and the legal candidates. Only an absent subtype produces `missing`. A blocked recipient leaves a matching card in place and produces `unavailable`. The native child return verifies the recipient, subtype, physical card and `used` result on that same frame.
+
 - A random deck equipment use hands its committed placement and replacement batches to the original program's movement continuation when the native use finishes. The return keeps the old equipment's actual destination and links any Wooden Ox grain batch to that replacement. The program checks the same batches when its movement observers run.
 
 - Native trick continuations use `INativeTrickContinuations` over the original window's parent use, ActionId, stage and typed return. Do not rebuild character Matches/proof chains or add another identity ticket. Committed windows keep their earlier lifecycle position; legitimate actor/target changes read the original use's current state, while material residency, delayed placement and producer-specific returns retain their actual owners.

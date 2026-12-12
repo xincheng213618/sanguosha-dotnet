@@ -54,6 +54,7 @@ internal sealed class ProgramDrawRuntime(IProgramRuntimeFrames frames, IProgramC
             SkillProgramNumberExpression.LivingPlayersMinHp => participants.Seats
                 .Where(seat => participants.IsAlive(seat) && facts.HasHpValue(seat))
                 .Select(participants.Hp).DefaultIfEmpty().Min(),
+            SkillProgramNumberExpression.CurrentAvailableEquipmentSlotCount => facts.AvailableEquipmentSlotCount(targetSeat),
             SkillProgramNumberExpression.CurrentAttackRange =>
                 frame.WindowContext?.Facts is { } frozen && frozen.CurrentAttackRange > 0
                     ? frozen.CurrentAttackRange

@@ -6,6 +6,7 @@ internal sealed partial class CoreProgramDrawRuntimePortsRuntime
     bool IProgramDrawFacts.HasHpValue(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].HasHpValue;
     int IProgramDrawFacts.MaxHp(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].MaxHp;
     string? IProgramDrawFacts.EffectiveFaction(int seat) => _coreMatchSetupDefinitionsOperations.GetEffectiveFactionId(_coreMatchParticipantsPlayersAccess._players[seat]);
+    int IProgramDrawFacts.AvailableEquipmentSlotCount(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].AvailableEquipmentSlotCount;
     int IProgramDrawFacts.AttackRange(int seat) => _coreNativeRuleQueriesOperations.GetAttackRange(seat);
     long IProgramDrawFacts.PairBenefitSequence => _corePairObtainShownGiftsOperations.PairBenefitSequence;
 

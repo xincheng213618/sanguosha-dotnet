@@ -40,6 +40,12 @@
 
 `exchangeSelectedTargetEquipment` 可声明 `targetKind: "livingPairDistinct"`，对已选的两名不同存活角色结算交换。原交换帧负责真实装备移动及其子结算，后续步骤再读取现场装备数或体力。交换后的表达式分支可用 `selectOwnedCards` 选择本人的可弃牌，紧接一个等待子窗的 `moveBoundCards` 弃置步骤；两步须使用同一个表达式条件和对应绑定。
 
+### 废除装备栏与使用牌堆装备
+
+`abolishEquipmentSlot` 由技能拥有者选择一个可用栏并废除，`resultBind` 在原技能帧记录支付的副类别。触发条件中的 `currentAvailableEquipmentSlotCount` 是窗口建立时的可用栏数。`draw` 的同名 `numberExpression` 读取执行摸牌时受益人的可用栏数，包含刚结算的废栏或恢复。
+
+`useRandomDeckEquipment` 可成对指定 `sourceBind` 和 `outcomeBind`。前者必须来自较早的 `abolishEquipmentSlot`，后者记录 `used`、`unavailable` 或 `missing`，供 `choiceIs` 分支使用。这种写法要求先用 `selectTarget` 无条件选定一名 `otherLiving`，使用步骤填 `target: owner`、不设 `targetRef`。`resultBind` 仍记录实际使用的牌。缺牌与有牌但不能使用分别处理。见[险卫](../../../src/Characters/cao-an-min/card/Skills/card-cao-an-min.rules.json)。
+
 ## 公开与私有牌堆
 
 Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理，数量公开程度、牌面可见者、清理与返还分别声明。不能凭技能文案中的“所有牌”把这些区域自动并入普通手牌/装备/判定区集合。

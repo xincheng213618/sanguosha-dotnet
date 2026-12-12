@@ -24,6 +24,46 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
         CardColor? armorColor = null)
     {
         _coreCardUseModulesOperations.ValidateProgramTurnEffectGrant(frame);
+        GrantPolicy(frame, actorSeat, targetSeat, cardKinds, effects, options, issuanceSlot, armorColor,
+            CoreGameEngineCardUseModulesRuntime.CreateProgramTurnEffectSource(frame));
+    }
+
+    // A rule observing another skill's payment can issue a lasting relation from its own effective instance.
+    internal void GrantPermanentAttackRange(ProgramSkillFrame frame, CardUseEffectSource source, int actorSeat,
+        int targetSeat, int issuanceSlot)
+    {
+        // Setup can issue a permanent relation before turn one. Validate the same issuing frame there.
+        if (frame.WindowContext?.Window == SkillProgramTriggerWindow.GameStarting)
+        {
+            if (_resolutionStackOperations._resolutionStack.LastOrDefault() != frame ||
+                frame.TriggerId is null || frame.InstructionIndex < 1)
+                throw new InvalidOperationException("A setup relation requires its active game-start instruction.");
+        }
+        else
+            _coreCardUseModulesOperations.ValidateProgramTurnEffectGrant(frame);
+
+        if ((uint)source.OwnerSeat >= (uint)_coreMatchParticipantsPlayersAccess._players.Count ||
+            source.OwnerSeat != actorSeat && source.OwnerSeat != targetSeat || string.IsNullOrWhiteSpace(source.BindingId) ||
+            _coreMatchParticipantsPlayersAccess._players[source.OwnerSeat] is not { IsAlive: true } owner ||
+            !_coreNationalSkillsOperations.HasRuntimeSkillInstance(owner, source.SkillId, source.SkillInstanceId))
+            throw new InvalidOperationException("A permanent attack-range grant requires an effective participant skill.");
+
+        // Reacquiring the skill does not retire or duplicate an already issued permanent relation.
+        var policies = _coreDirectedTurnCardPoliciesDirectedTurnCardPoliciesDirectedTurnCardPolicySequenceAccess._directedTurnCardPolicies;
+        if (policies.Any(item => item is { Effects: DirectedTurnCardPolicyEffect.InAttackRange,
+                RequiresEffectiveSource: false, Until.Count: 0, While: null } &&
+            item.ActorSeat == actorSeat && item.TargetSeat == targetSeat && item.Source.OwnerSeat == source.OwnerSeat &&
+            item.Source.SkillId == source.SkillId && item.Source.BindingId == source.BindingId))
+            return;
+
+        GrantPolicy(frame, actorSeat, targetSeat, [], DirectedTurnCardPolicyEffect.InAttackRange,
+            new() { RequiresEffectiveSource = false, Until = [] }, issuanceSlot, null, source);
+    }
+
+    private void GrantPolicy(ProgramSkillFrame frame, int actorSeat, int targetSeat, IReadOnlyList<CardKind> cardKinds,
+        DirectedTurnCardPolicyEffect effects, DirectedCardPolicyOptions? options, int issuanceSlot,
+        CardColor? armorColor, CardUseEffectSource source)
+    {
         if (actorSeat < 0 || actorSeat >= _coreMatchParticipantsPlayersAccess._players.Count ||
             targetSeat < 0 || targetSeat >= _coreMatchParticipantsPlayersAccess._players.Count ||
             actorSeat == targetSeat && effects != DirectedTurnCardPolicyEffect.BypassUseLimit ||
@@ -40,7 +80,6 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
             options.While is not null && effects != DirectedTurnCardPolicyEffect.InAttackRange)
             throw new InvalidOperationException("An attack-range relation is independent of card-specific policy effects and card-use snapshots.");
         var effectIndex = frame.InstructionIndex - 1;
-        var source = CoreGameEngineCardUseModulesRuntime.CreateProgramTurnEffectSource(frame);
         var normalizedKinds = cardKinds.Distinct().Order().ToArray();
         var existing = _coreDirectedTurnCardPoliciesDirectedTurnCardPoliciesDirectedTurnCardPolicySequenceAccess._directedTurnCardPolicies.SingleOrDefault(item => item.ParentFrameId == frame.Id && item.EffectIndex == effectIndex && item.IssuanceSlot == issuanceSlot);
         if (existing is not null)
@@ -52,8 +91,8 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
             return;
         }
 
-        var lifetime = _ruleLifetimes.CreateApplicationLifetime(frame.OwnerSeat, targetSeat, options.Until,
-            new(frame.OwnerSeat, targetSeat, IssuedTurnNumber: _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber))
+        var lifetime = _ruleLifetimes.CreateApplicationLifetime(source.OwnerSeat, targetSeat, options.Until,
+            new(source.OwnerSeat, targetSeat, IssuedTurnNumber: _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber))
             ?? throw new InvalidOperationException("A directed policy requires a valid boundary lifetime.");
         var policy = new DirectedTurnCardPolicy(++_coreDirectedTurnCardPoliciesDirectedTurnCardPoliciesDirectedTurnCardPolicySequenceAccess._directedTurnCardPolicySequence, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, frame.Id, effectIndex, source, actorSeat, targetSeat, Array.AsReadOnly(normalizedKinds), effects)
         { IssuanceSlot = issuanceSlot, Until = lifetime.Until, RequiresEffectiveSource = options.RequiresEffectiveSource, CaptureOnUse = options.CaptureOnUse, While = options.While, ArmorColor = armorColor };

@@ -211,6 +211,12 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Card Cao An Min Xianwei: payments, deck use, fallback and attack range", CaoAnMinXianweiChecks.Run),
+    ("Card Cao An Min Xianwei: external abolition, restoration and permanent relations", XianweiExternalChecks.Run),
+    ("Card Cao An Min Xianwei: distinguish offensive and defensive mounts", CaoAnMinXianweiChecks.Mounts),
+    ("Card Cao An Min Xianwei: whole area closure before the first turn", XianweiExternalChecks.WholeArea),
+    ("Card Cao An Min Xianwei: AI chooses slot and recipient", CaoAnMinXianweiChecks.AiSelection),
+    ("Card Cao An Min Xianwei: validate equipment payment and search bindings", CaoAnMinXianweiChecks.ValidateBindings),
     ("Card Bian Xi Dunxi: AI uses a marked opponent and replays", BianXiDunxiChecks.AiSelection),
     ("Card Bian Xi Dunxi: an issued mark survives source death", BianXiSourceLossChecks.Run),
     ("Card Bian Xi Dunxi: designation, stacked marks and deterministic Slash return", BianXiDunxiChecks.Run),

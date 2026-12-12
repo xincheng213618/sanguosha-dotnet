@@ -1037,6 +1037,7 @@ public enum SkillProgramEffectOp
     DeclareNameForTargetDefense = 1120, DrawAndDraftLowHandPopulation = 1121,
     ApplyAlternatingChoiceBenefit = 1100,
     ObtainDeckCardWithConsecutiveTarget = 1101,
+    AbolishEquipmentSlot = 924275,
     AbolishEquipmentSlotGroup = 1400, RecastSelectedEquipment = 1401, ReplaceSkillsOnPreparation = 1402,
     CompareSelectedHandWithHpHand = 1160,
     AdjustPersistentHandLimit = 1161,
@@ -2040,7 +2041,8 @@ public enum SkillProgramNumberExpression
     HandHalfCeiling = 923420,
     PreviousActualUseCommonTargetCount = 923421,
     AssignedRecipientDraws = 923425,
-    RemainingTurnUsesIncludingCurrent = 924270
+    RemainingTurnUsesIncludingCurrent = 924270,
+    CurrentAvailableEquipmentSlotCount = 924275
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination

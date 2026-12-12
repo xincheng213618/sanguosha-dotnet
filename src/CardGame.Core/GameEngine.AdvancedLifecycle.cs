@@ -1,5 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace CardGame.Core;
-public sealed record EquipmentSlotCapacityChangedEvent(int Seat, EquipmentSlot Slot, int Capacity) : IGameEvent;
+public sealed record EquipmentSlotCapacityChangedEvent(int Seat, EquipmentSlot Slot, int Capacity) : IGameEvent
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LastEquipmentSlotAbolished { get; init; }
+}
 public sealed record DeckRankCardsObtainedEvent(int Seat, string SkillId, IReadOnlyList<int> CardIds) : IGameEvent;
 
 internal static class RankSubsetSearch

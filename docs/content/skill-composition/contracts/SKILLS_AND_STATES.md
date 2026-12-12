@@ -85,6 +85,10 @@ descriptor metadata and the lifetime mapping.
 The remaining composition gaps are rule-specific eligibility, actual payment,
 card generation and some numeric hand-limit contributions.
 
+## Equipment slot closure
+
+- `SetEquipmentSlotCapacity` and `AbolishProgramOwnerAreas` mark `LastEquipmentSlotAbolished` only for the transition from at least one available subtype to none. An already closed slot, judgment-area loss and restoration do not emit this transition. A new complete closure after restoration qualifies again. The affected participant's effective skill owns any maximum-HP change and [issued attack-range relations](USE_LEGALITY.md#quotas-directed-rights-and-attack-range).
+
 ## Judgment attachments and generated equipment
 
 - Judgment-area attachments use the shared attachment fact and physical movement lifetime. Slot occupancy is separate from delayed-card identity; direct judgment-area transfers preserve it, leaving ends it, and source loss does not revoke an issued attachment. Character code does not rebuild slot or payment proof ledgers.

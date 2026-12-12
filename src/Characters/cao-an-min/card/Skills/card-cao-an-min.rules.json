@@ -1,0 +1,26 @@
+{
+  "skills": [{
+    "id": "card:xianwei",
+    "revision": 1,
+    "triggers": [{
+      "id": "abolish-slot",
+      "window": "turnStartBeforeNormalFlow",
+      "subject": "owner",
+      "optional": false,
+      "condition": {
+        "kind": "compare",
+        "left": { "kind": "currentAvailableEquipmentSlotCount" },
+        "operator": "greaterThan",
+        "right": { "kind": "integerConstant", "value": 0 }
+      },
+      "effects": [
+        { "op": "abolishEquipmentSlot", "target": "owner", "resultBind": "slot" },
+        { "op": "draw", "target": "owner", "numberExpression": "currentAvailableEquipmentSlotCount", "awaitMovementTriggers": true },
+        { "op": "selectTarget", "target": "owner", "targetKind": "otherLiving" },
+        { "op": "useRandomDeckEquipment", "target": "owner", "sourceBind": "slot", "resultBind": "equipment", "outcomeBind": "search" },
+        { "op": "draw", "target": "selectedTarget", "amount": 1, "awaitMovementTriggers": true,
+          "condition": { "kind": "choiceIs", "sourceBind": "search", "optionId": "missing" } }
+      ]
+    }]
+  }]
+}

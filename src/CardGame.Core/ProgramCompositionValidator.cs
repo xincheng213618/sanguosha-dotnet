@@ -693,6 +693,11 @@ internal static class ProgramCompositionValidator
                             !declaredOptions.Order().SequenceEqual(requiredChoice.Options.Order()))
                             Fail("alternating choice requires exactly its declared two benefit options");
                         break;
+                    case ReadAbolishedEquipmentSlot slot:
+                        if (!effects.Take(index).Any(p => p.Op == SkillProgramEffectOp.AbolishEquipmentSlot &&
+                            p.ResultBind == slot.Name && p.Condition.Kind == SkillProgramConditionKind.Always))
+                            Fail("slot-matched equipment requires an earlier equipment slot payment");
+                        break;
                     case CreateChoiceResult choice:
                         if (!choiceResults.TryAdd(choice.Name, choice.Options) ||
                             bindings.ContainsKey(choice.Name) || numberBindings.Contains(choice.Name) || pindianResults.Contains(choice.Name) ||
