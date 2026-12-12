@@ -21,6 +21,7 @@
 
 ## 已补的界、势版本
 
+- 界曹节（OL）。群势力、3 体力，【守玺】弃置含伤害牌的手牌反击，原牌未伤及本人时补至手牌上限。【惠民】与所选角色各摸一张，并按所选人数提高上限至下回合开始。[Card 规则说明](sources/card-ol-jie-cao-jie.md) · [界曹节百科修订 34930](https://wiki.biligame.com/sgsol/index.php?title=界曹节&oldid=34930)
 - 界钟会（OL）。Card 八人经典身份将池已收录本地界钟会，采用现版【权计】【自立】【排异】机制。原有移动界钟会有自己的选将条目。 [Card 规则说明](sources/card-jie-zhong-hui.md) · [界钟会百科修订 34876](https://wiki.biligame.com/sgsol/index.php?title=%E7%95%8C%E9%92%9F%E4%BC%9A&oldid=34876)
 - 界钟会（一将成名）。魏势力、4 体力，【权计】可因实际受伤或被取得牌触发，【自立】同时回复和摸牌，【排异】的摸牌、伤害各有独立额度。 [Card 规则说明](sources/card-anniversary-jie-zhong-hui.md) · [界钟会百科修订 9147](https://wiki.biligame.com/sgs/index.php?title=%E7%95%8C%E9%92%9F%E4%BC%9A&oldid=9147)
 - 界郭皇后（移动）。Card 八人经典身份将池收录独立的魏势力、3 体力的移动界郭皇后，采用百科修订 41000 的【矫诏】【殚心】。 [Card 规则说明](sources/card-mobile-jie-guo-huang-hou.md) · [移动界郭皇后百科](https://wiki.biligame.com/msgs/%E7%95%8C%E9%83%AD%E7%9A%87%E5%90%8E)

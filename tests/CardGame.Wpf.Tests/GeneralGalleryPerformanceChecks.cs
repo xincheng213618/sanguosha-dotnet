@@ -340,6 +340,15 @@ internal static class GeneralGalleryPerformanceChecks
                 "The Elite II Lu Su entry exposes the HP-limited Haoshi and the shared Dimeng.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("boundary-fame");
+            model.GeneralGallerySearchText = "界曹节";
+            var olCaoJie = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:ol-jie-cao-jie");
+            Program.Assert(olCaoJie.IsPlayable && olCaoJie.SeriesId == "boundary-fame" && olCaoJie.HealthImages.Count == 3 &&
+                olCaoJie.Portrait.Image is BitmapSource &&
+                olCaoJie.Skills.Select(skill => skill.Name).SequenceEqual(["守玺", "惠民"]) &&
+                content.Generals[olCaoJie.GeneralId].SkillIds.SequenceEqual(["card:ol-jie-shouxi", "card:ol-jie-huimin"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(olCaoJie.GeneralId),
+                "The OL Jie Cao Jie entry has its own two skills in the Jie Yijiang gallery and identity pool.");
+
             model.GeneralGallerySearchText = "界曹冲";
             var caoChongIds = model.GeneralGalleryEntries.Select(entry => entry.GeneralId).ToHashSet(StringComparer.Ordinal);
             Program.Assert(caoChongIds.Contains("boundary:cao-chong") && caoChongIds.Contains("card:anniversary-jie-cao-chong"),

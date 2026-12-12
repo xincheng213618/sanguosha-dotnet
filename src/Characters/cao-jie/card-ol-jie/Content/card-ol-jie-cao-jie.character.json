@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:cao-jie",
+  "skills": [
+    {
+      "registrationOrder": 925200,
+      "programBundle": "card-ol-jie-cao-jie",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-shouxi",
+        "name": "守玺",
+        "description": "每回合限一次，成为伤害牌的目标后，你可以弃置任意张手牌（须包含伤害牌），对使用者造成1点伤害。此牌结算后，若它未对你造成伤害，你将手牌摸至手牌上限。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925210,
+      "programBundle": "card-ol-jie-cao-jie",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:ol-jie-huimin",
+        "name": "惠民",
+        "description": "出牌阶段限一次，你可以选择任意名手牌数不大于其体力值的其他角色。你和这些角色各摸一张牌，然后你的手牌上限增加所选角色数，持续至你的下个回合开始。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 925220,
+      "pools": {
+        "current": 925220
+      },
+      "definition": {
+        "id": "card:ol-jie-cao-jie",
+        "name": "界曹节（OL）",
+        "portraitKey": "card-ol-jie-cao-jie",
+        "skillId": "card:ol-jie-shouxi",
+        "additionalSkillIds": [
+          "card:ol-jie-huimin"
+        ],
+        "factionId": "qun",
+        "baseHp": 3,
+        "gender": "Female",
+        "characterId": "character:cao-jie",
+        "variantId": "card-ol-jie",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

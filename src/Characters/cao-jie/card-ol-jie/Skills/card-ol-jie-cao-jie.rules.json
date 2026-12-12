@@ -1,0 +1,41 @@
+{
+  "skills": [
+    {
+      "id": "card:ol-jie-shouxi", "revision": 1,
+      "triggers": [
+        {
+          "id": "retaliate", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+          "optional": true, "usageScope": "turn", "usageLimit": 1,
+          "effects": [
+            { "op": "resolveOlJieShouxi", "target": "owner" },
+            { "op": "damage", "target": "owner", "targetRef": { "kind": "actor" }, "amount": 1 }
+          ]
+        },
+        {
+          "id": "refill", "window": "cardUseCompleted", "ownerRelation": "target",
+          "optional": false, "isSkillInvocation": false,
+          "effects": [{ "op": "resolveOlJieShouxi", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "card:ol-jie-huimin", "revision": 1,
+      "activations": [
+        {
+          "id": "share", "usageGroup": "share", "usesPerTurn": null, "usesPerPhase": 1,
+          "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 16, "targetKind": "otherLiving",
+          "effects": [
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true },
+            { "op": "draw", "target": "selectedTargets", "amount": 1, "awaitMovementTriggers": true },
+            { "op": "grantHuiminHandLimit", "target": "owner" }
+          ]
+        },
+        {
+          "id": "solo", "usageGroup": "share", "usesPerTurn": null, "usesPerPhase": 1,
+          "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0, "targetKind": "otherLiving",
+          "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+        }
+      ]
+    }
+  ]
+}
