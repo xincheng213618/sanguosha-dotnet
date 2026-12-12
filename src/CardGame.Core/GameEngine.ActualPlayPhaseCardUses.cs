@@ -4,6 +4,13 @@ internal interface IActualPlayPhaseUseLedgerOperation
 {
 }
 
+internal interface IActualPlaySuitCounts : IProgramSelectionQuery
+{
+    int CountUses(int seat, Suit suit);
+}
+
+internal readonly record struct ActualPlayPhaseUse(int Ordinal, Suit EffectiveSuit);
+
 public sealed record ActualPlayPhaseCardUseState(int ActorSeat, int TurnNumber, int PhaseInstanceId, int UseCount);
 public sealed record ActualPlayPhaseCardUseRecordedEvent(ActualPlayPhaseCardUseState State, long CardActionId) : IGameEvent
 {

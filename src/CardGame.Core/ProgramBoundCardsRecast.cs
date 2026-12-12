@@ -69,6 +69,26 @@ internal sealed class RecastBoundCardsDescriptor : ProgramOperationDescriptorBas
     internal static int CardLimit(SkillProgramEffect effect) => IsOptionalUnlimited(effect) ? int.MaxValue : 2;
 }
 
+// The public estimate uses a neutral prior for a conditional bonus. The private
+// picker can then prefer an actual qualifying card from the owner's legal choices.
+internal static class RecastDrawBonus
+{
+    internal static SkillProgramCondition? Find(IReadOnlyList<SkillProgramEffect> effects, string bind)
+    {
+        if (effects is not [.., { Op: SkillProgramEffectOp.RecastBoundCards, SourceBind: var source },
+                { Op: SkillProgramEffectOp.Draw, Target: SkillProgramEffectTarget.Owner, Amount: 1,
+                    Condition: { Kind: SkillProgramConditionKind.Any } condition }] || source != bind ||
+            !condition.Children.All(c => c.SourceBind == bind && c.Kind is
+                SkillProgramConditionKind.BoundCardsMatchCategories or SkillProgramConditionKind.BoundCardsMatchKinds))
+            return null;
+        return condition;
+    }
+
+    internal static bool Matches(SkillProgramCondition condition, CardKind kind) =>
+        condition.Children.Any(c => c.CardKinds.Contains(kind) ||
+            RuntimeSkills.RuntimeRules_Core_ProgramCardPayments.MatchesProgramCardCategory(kind, c.CardCategories));
+}
+
 public sealed class RecastBoundCardsHandler : ISkillProgramEffectHandler
 {
     public SkillProgramEffectOp Op => SkillProgramEffectOp.RecastBoundCards;

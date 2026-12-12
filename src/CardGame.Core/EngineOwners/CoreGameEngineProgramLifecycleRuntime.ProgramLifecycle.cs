@@ -770,7 +770,18 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             return _characterYuJinMouMobileOperations.Value.SelectAiMouXiayuanCost(decision, frame);
         if (draft.MinimumCount > 0 && draft.SelectedCardIds.Count >= draft.MinimumCount)
             return decision.Choices.Single(choice => choice.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards");
-        return decision.Choices.Where(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards").OrderBy(choice => _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(choice.Cards.Single())).Single(card => card.Id == choice.Cards[0]).Kind is CardKind.Peach ? 1 : 0).ThenBy(choice => choice.Cards[0]).First();
+        var bonus = frame.TriggerId is not null && draft.CardOwnerSeat == frame.OwnerSeat && draft.RequiredCount == 1
+            ? RecastDrawBonus.Find(GetProgramTrigger(frame).Effects, draft.ResultBind) : null;
+        CardKind Kind(PromptChoice choice)
+        {
+            var id = choice.Cards.Single();
+            return _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id))
+                .Single(card => card.Id == id).Kind;
+        }
+        return decision.Choices.Where(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards")
+            .OrderBy(choice => Kind(choice) == CardKind.Peach)
+            .ThenByDescending(choice => bonus is not null && RecastDrawBonus.Matches(bonus, Kind(choice)))
+            .ThenBy(choice => choice.Cards[0]).First();
     }
 
     internal void CompleteDetachedProgramBinding(ProgramSkillFrame frame, bool completed)

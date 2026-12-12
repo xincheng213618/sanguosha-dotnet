@@ -15,7 +15,7 @@ public sealed partial class GameEngine
     // recreates them from the same native use and actual-turn boundary facts.
     private ref readonly List<ActorHandLimitPenalty> _actorHandLimitPenalties => ref _actorHandLimitPenalties2.ReferenceToActorHandLimitPenalties;
     private ref long _actorHandLimitPenaltySequence => ref _actorHandLimitPenalties2.ReferenceToActorHandLimitPenaltySequence;
-    private ref readonly Dictionary<long, int> _actualPlayPhaseUseActions => ref _actualPlayPhaseCardUses.ReferenceToActualPlayPhaseUseActions;
+    private ref readonly Dictionary<long, ActualPlayPhaseUse> _actualPlayPhaseUseActions => ref _actualPlayPhaseCardUses.ReferenceToActualPlayPhaseUseActions;
     private ref readonly Dictionary<int, IReadOnlyList<CardKind>> _inheritedWeaponAbilities => ref _advancedLifecycle.ReferenceToInheritedWeaponAbilities;
     private ref readonly Dictionary<int, IReadOnlyList<CardKind>> _copiedWeaponAbilities => ref _advancedLifecycle.ReferenceToCopiedWeaponAbilities;
     private ref readonly HashSet<int> _weaponCopyConsumed => ref _advancedLifecycle.ReferenceToWeaponCopyConsumed;

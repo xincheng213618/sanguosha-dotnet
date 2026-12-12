@@ -5,7 +5,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Actual-use and phase history
 
-- A committed-use contract can request `RequiresPlayPhaseOrdinals`. The current Play phase records each action ID once with its one-based position among the phase owner's actual uses. Each observer looks up the original action's position, which stays fixed across nested uses and repeated targets. The next actual Play phase starts a new sequence.
+- A committed-use contract can request `RequiresPlayPhaseOrdinals`. Operations opt in with `IActualPlayPhaseUseLedgerOperation`. Each action ID records its one-based ordinal among the phase owner's actual uses and the effective suit at that same boundary. Nested uses and repeated targets leave the original entry intact. Each new Play phase, including an inserted phase, starts a fresh sequence.
+- Consumers of `IActualPlaySuitCounts.CountUses` also request `ActualCardUseSuit` so native and converted cards capture their effective suit before payment. A qualifying response use counts once. A card merely played in response contributes no use. Suitless actions retain their ordinal and contribute to no suit count. The query returns zero for other seats and outside the current Play phase.
 
 - `MatchesPreviousActualUse` compares declaration-time appearances of two adjacent real uses by the same original declarer, across phases and turns. It shares predecessor selection with `FindPreviousActualUseTargets`. The history captures effective suit and positive rank on demand. Genuine self-supplied Slash defenses and native counterspells occupy their accepted use position. A played-out response does not. Missing ranks and absent suits cannot match, but the use still occupies its position. Freeze the result on the actor's committed candidate before any child resolution.
 

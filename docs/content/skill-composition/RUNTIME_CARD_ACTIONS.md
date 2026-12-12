@@ -28,6 +28,12 @@
 
 同一用牌窗口内，`useVirtualSlash` 使用 `target: owner` 并指定 `targetRef: { kind: eventSource }` 时，技能拥有者向用牌人出【杀】。将 `targetRef` 换成 `actorRef` 可令用牌人向拥有者出【杀】。两项互斥。参见[费曜的配置](../../../src/Characters/fei-yao/card/Skills/card-fei-yao.rules.json)和[原生结算契约](contracts/USE_RESOLUTION.md#native-execution-and-typed-returns)。
 
+## 选择本阶段用牌花色
+
+主动技的 `choosePlaySuit` 向拥有者列出本次出牌阶段各花色的实际用牌数。只统计拥有者使用时的生效花色，无花色牌不计入四种花色。可以选零次的花色。`resultBind` 同时提供花色选项和 `["choiceNumber", "绑定名"]`，后续操作读取确认时的数值。`oncePerPhase: true` 会隐藏本阶段该入口已选过的花色，入口次数上限最多为四次。
+
+`boundCardSuitMatchesChoice` 可比较此前公开展示的单牌，或本人通过 `selectAndMoveOwnedCard` 弃置的一张牌。弃牌须设置 `freezeMovedCardSuit` 和 `awaitMovementTriggers`，比较使用弃置时冻结的生效花色。`addPhaseUse` 为当前入口增加一次可用次数，`maximum` 指增加后的总上限。它要求独立的固定 `usesPerPhase`，同一入口只能声明一次。[邴原的配置](../../../src/Characters/bing-yuan/mobile/Skills/mobile-bing-yuan.rules.json)展示了如何按选定花色摸牌并在匹配时追加次数。
+
 ## 按花色限制转化次数
 
 固定两至四张手牌当【杀】的 `viewAs` 可声明 `eachInputSuitOncePerPhase`、`distanceUnlimited`、`ignoreSlashLimit`。三项分别控制每种牌面花色的阶段次数、距离和普通【杀】次数。只允许主动出牌，须由单个 `useSelectedCardsAs` 主动技以其他存活角色为目标。声明花色次数时主动技同时设置 `selectedCardsDistinctSuits: true`。实际用牌时一次扣去所有材料花色。参见[董绾的配置](../../../src/Characters/dong-wan/card/Skills/card-dong-wan.rules.json)和[用牌合法性](contracts/USE_LEGALITY.md#quotas-directed-rights-and-attack-range)。

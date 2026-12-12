@@ -7,6 +7,12 @@ namespace CardGame.Core;
 /// </summary>
 internal static class ProgramCompositionValidator
 {
+    private static bool IsFrozenDiscard(SkillProgramEffect source, string name) => source is
+        { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, Destination: SkillProgramCardDestination.DiscardPile,
+          Amount: 1, CountExpression: null, FreezeMovedCardSuit: true, AwaitMovementTriggers: true,
+          ResultBind: { } result, Condition.Kind: SkillProgramConditionKind.Always,
+          ChooserRef.Kind: ProgramParticipantRef.Owner, CardOwnerRef.Kind: ProgramParticipantRef.Owner } && result == name;
+
     internal static void Validate(string path, IReadOnlyList<SkillProgramEffect> effects,
         bool initialSelectedTarget = false, int selectedCardCount = 0,
         SkillProgramTriggerWindow? window = null,
@@ -199,16 +205,20 @@ internal static class ProgramCompositionValidator
                     (window is not null || selectedCardCount < condition.Value))
                     Fail("activation card count requires a selectable activation with enough card capacity");
                 if (condition.Kind == SkillProgramConditionKind.BoundCardSuitMatchesChoice &&
-                    (!frozenSuitBindings.Contains(condition.SourceBind!) ||
+                    ((!frozenSuitBindings.Contains(condition.SourceBind!) &&
+                      (window is not null || !effects.Take(index).Any(source =>
+                          !source.SkipIfNoCards && IsFrozenDiscard(source, condition.SourceBind!)))) ||
                      !choiceResults.TryGetValue(condition.ChoiceBind!, out var suitChoices) ||
                      suitChoices.Count != 4 ||
                      !suitChoices.Order(StringComparer.Ordinal).SequenceEqual(
                          new[] { "club", "diamond", "heart", "spade" })))
-                    Fail("suit comparison requires a prior public one-card transfer and four-suit choice");
+                    Fail("suit comparison requires a prior public transfer or frozen own discard and four-suit choice");
                 if (condition.Kind == SkillProgramConditionKind.AttackRangeCoverageDecreased &&
                     !coverageResults.Contains(condition.SourceBind!))
                     Fail($"unknown attack-range coverage result binding '{condition.SourceBind}'");
             }
+            if (window is not null && effect.Op is SkillProgramEffectOp.ChoosePlaySuit or SkillProgramEffectOp.AddPhaseUse)
+                Fail("play suit choices and phase use bonuses require an activation");
             if (effect.Op == SkillProgramEffectOp.AccumulateSelectedCardCount &&
                 (window is not null || selectedCardCount < 1))
                 Fail("selected-card accumulation requires an activation with selectable cards");
@@ -357,11 +367,7 @@ internal static class ProgramCompositionValidator
                         break;
                     }
                     case RequireFrozenDiscardSuit paid:
-                        if (!effects.Take(index).Any(source => source is
-                            { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, Destination: SkillProgramCardDestination.DiscardPile,
-                                Amount: 1, CountExpression: null, FreezeMovedCardSuit: true, AwaitMovementTriggers: true,
-                                ResultBind: { } result, Condition.Kind: SkillProgramConditionKind.Always,
-                                ChooserRef.Kind: ProgramParticipantRef.Owner, CardOwnerRef.Kind: ProgramParticipantRef.Owner } && result == paid.Name))
+                        if (!effects.Take(index).Any(source => IsFrozenDiscard(source, paid.Name)))
                             Fail("an armor color source requires one previous awaited discard by its owner with its effective suit frozen");
                         break;
                     case DeriveCardSet derive:

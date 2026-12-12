@@ -1,0 +1,60 @@
+{
+  "skills": [
+    {
+      "id": "mobile:bingde", "revision": 1,
+      "activations": [{
+        "id": "bingde", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "owner" },
+            "zones": ["hand", "equipment"], "count": 1, "destination": "discardPile",
+            "resultBind": "payment", "freezeMovedCardSuit": true, "awaitMovementTriggers": true },
+          { "op": "choosePlaySuit", "target": "owner", "resultBind": "suit", "oncePerPhase": true },
+          { "op": "draw", "target": "owner", "amountExpr": ["choiceNumber", "suit"], "awaitMovementTriggers": true,
+            "condition": { "kind": "expression", "expr": [">", ["choiceNumber", "suit"], 0] } },
+          { "op": "addPhaseUse", "target": "owner", "maximum": 4,
+            "condition": { "kind": "boundCardSuitMatchesChoice", "sourceBind": "payment", "choiceBind": "suit" } }
+        ]
+      }]
+    },
+    {
+      "id": "mobile:qingtao",
+      "revision": 1,
+      "states": [
+        { "id": "used-at-draw-end", "initialValue": false, "visibility": "private",
+          "resetScope": "turn", "reacquirePolicy": "preserveUntilGameEnd" }
+      ],
+      "triggers": [
+        {
+          "id": "draw-end-recast", "window": "drawPhaseEnded", "subject": "owner", "optional": true,
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": 1,
+              "zones": ["hand", "equipment"], "resultBind": "recast-cost" },
+            { "op": "setBooleanState", "target": "owner", "stateId": "used-at-draw-end", "value": true },
+            { "op": "recastBoundCards", "target": "owner", "sourceBind": "recast-cost" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "any", "children": [
+                { "kind": "boundCardsMatchKinds", "sourceBind": "recast-cost", "cardKinds": ["alcohol"] },
+                { "kind": "boundCardsMatchCategories", "sourceBind": "recast-cost", "cardCategories": ["trick", "equipment"] }
+              ] } }
+          ]
+        },
+        {
+          "id": "ending-recast", "window": "turnEnding", "subject": "owner", "optional": true,
+          "condition": { "kind": "booleanState", "stateId": "used-at-draw-end", "expectedValue": false },
+          "effects": [
+            { "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": 1,
+              "zones": ["hand", "equipment"], "resultBind": "recast-cost" },
+            { "op": "recastBoundCards", "target": "owner", "sourceBind": "recast-cost" },
+            { "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true,
+              "condition": { "kind": "any", "children": [
+                { "kind": "boundCardsMatchKinds", "sourceBind": "recast-cost", "cardKinds": ["alcohol"] },
+                { "kind": "boundCardsMatchCategories", "sourceBind": "recast-cost", "cardCategories": ["trick", "equipment"] }
+              ] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

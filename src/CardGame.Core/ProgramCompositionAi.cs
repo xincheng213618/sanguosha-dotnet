@@ -156,6 +156,9 @@ internal static class ProgramCompositionAi
             if (descriptor.LegalityPolicy.CanEstimate(player, facts.SelectedTarget))
             {
                 descriptor.AiPolicy.Apply(effect, context);
+                if (effect.Op == SkillProgramEffectOp.RecastBoundCards && index == instructions.Length - 2 &&
+                    RecastDrawBonus.Find(instructions, effect.SourceBind!) is not null)
+                    context.PublicControlValue(4d);
                 if (index == 0) context.RecordInitialCardSetCount(effect);
             }
         }

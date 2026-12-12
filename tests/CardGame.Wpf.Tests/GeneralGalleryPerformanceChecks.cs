@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "邴原";
+            var bingYuan = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:bing-yuan");
+            Program.Assert(bingYuan.IsPlayable && bingYuan.SeriesId == "other" && bingYuan.HealthImages.Count == 3 &&
+                bingYuan.Skills.Select(skill => skill.Name).SequenceEqual(["秉德", "清滔"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(bingYuan.GeneralId),
+                "Mobile Bing Yuan is playable with Bingde and Qingtao in the classic identity pool.");
+
             model.GeneralGallerySearchText = "费曜";
             var feiYao = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:fei-yao");
             Program.Assert(feiYao.IsPlayable && feiYao.SeriesId == "sp" && feiYao.HealthImages.Count == 4 &&

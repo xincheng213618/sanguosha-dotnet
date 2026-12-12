@@ -211,6 +211,10 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Bing Yuan Bingde: current play suit counts and repeat limits", MobileBingYuanBingdeChecks.Run),
+    ("Mobile Bing Yuan loader: suit bindings and phase limits", MobileBingYuanBingdeChecks.Loader),
+    ("Mobile Bing Yuan AI: legal costs, recast and choice replay", MobileBingYuanBingdeChecks.AiAndCosts),
+    ("Mobile Bing Yuan Qingtao: Draw and Ending recast, bonus and skip cold", MobileBingYuanQingtaoChecks.Run),
     ("Card Fei Yao Zhenfeng: hidden hand, both directions and original card return", FeiYaoZhenfengChecks.Branches),
     ("Card Fei Yao Zhenfeng: consecutive correct answers, cap and reset cold", FeiYaoZhenfengChecks.Streak),
     ("Card Fei Yao Zhenfeng: nested Slash returns to the same Nullification cold", FeiYaoZhenfengChecks.ResponseUse),

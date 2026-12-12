@@ -293,6 +293,8 @@ public enum SkillProgramEffectOp
     ResetTurnTriggerGroup = 924271,
     DrawForIssuedMarkers = 924279,
     GuessMatchingHandCount = 924280,
+    ChoosePlaySuit = 924282,
+    AddPhaseUse = 924283,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -3802,6 +3804,17 @@ public sealed class SkillProgramCatalog
                 if (group.Select(rule => rule.UsesPerPhase).Distinct().Count() != 1)
                     Fail(skillPath + ".viewAs", "a shared usageGroup must declare the same phase limit");
             EnsureUniqueIds(activations.Select(item => item.Id), skillPath + ".activations");
+            foreach (var activation in activations)
+            {
+                var bonuses = activation.Effects.Where(e => e.Op == SkillProgramEffectOp.AddPhaseUse).ToArray();
+                if (bonuses.Length > 0 && (bonuses.Length != 1 || activation.UsesPerPhase is not { } initial ||
+                    bonuses[0].Amount <= initial || activation.UsesPerPhaseExpression is not null ||
+                    activations.Count(other => other.UsageGroup == activation.UsageGroup) != 1))
+                    Fail(skillPath, "a phase use bonus requires a single fixed, unshared phase limit below its maximum");
+                if (activation.Effects.Any(e => e.OncePerPhase) &&
+                    (activation.UsesPerPhase is null or > 4 || bonuses.Any(bonus => bonus.Amount > 4)))
+                    Fail(skillPath, "one choice per suit requires at most four activations in a phase");
+            }
             foreach (var group in activations.GroupBy(item => item.UsageGroup, StringComparer.Ordinal))
             {
                 var first = group.First();

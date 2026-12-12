@@ -54,6 +54,7 @@ internal interface IProgramSelectionPhaseLimitState : IProgramSelectionQuery
     string SkillInstanceId(int ownerSeat, string skillId);
     IEnumerable<ProgramHandComparisonResolvedEvent> HandComparisonResults { get; }
     int CountLiving(Role role);
+    int PhaseUsage(int ownerSeat, string skillId, string usageId);
 }
 
 [ProgramSelectionModule(ProgramSelectionStage.CardAfterDiscard, 10,

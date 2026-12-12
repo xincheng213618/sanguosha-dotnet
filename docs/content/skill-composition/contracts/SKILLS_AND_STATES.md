@@ -22,6 +22,11 @@ Required when changing these mechanisms or their consumers. See the
 - An activation completion hook can open a native follow-up after the original program’s instructions and movement children finish. A one-shot borrowed activation uses the issued actor and target to run the authorized prefix of that same program. The original and child frames keep the exact shared authorization. The child pays no ordinary activation quota and returns to its original frame after its native effects settle.
 - A trigger completion hook can open a native follow-up after a triggered program’s instructions and children finish. Keep any settlement receipt on the originating trigger frame. When the hook opens a child, the child returns to that frame before the trigger finishes.
 
+## Phase choices and extra activations
+
+- `choosePlaySuit` reads the current play phase use index. The owner confirms an available suit and its current count together on the paused program frame. Only the resulting choice is recorded. The discard binding stays private and its effective suit is frozen before the move.
+- `oncePerPhase` uses the phase usage store keyed by owner, skill, activation, result and suit. `addPhaseUse` increments a separate capped allowance for the activation's usage group. Legal actions and executor checks read the same adjusted limit. Ordinary activation spending remains intact, and phase expiry clears both the choices and the allowance.
+
 ## Named turn trigger uses
 
 Turn trigger groups share the usage store key formed from owner, skill and declared group. An opening reveal can include the current committed use in its remaining count. Declining the trigger consumes no use. Resetting the group clears only its turn counter. A later skill suppression is a separate lifetime and applies to all entry forms of the affected skill.

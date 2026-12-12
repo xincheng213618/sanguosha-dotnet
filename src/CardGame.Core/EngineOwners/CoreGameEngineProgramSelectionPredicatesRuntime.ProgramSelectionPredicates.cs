@@ -41,6 +41,9 @@ internal sealed partial class CoreGameEngineProgramSelectionPredicatesRuntime
     int IProgramSelectionTargetState.DynamicDamagePaymentCount(int ownerSeat, string skillId) => _coreDynamicDiscardDamagePaymentsOperations.DynamicDiscardDamageCards(ownerSeat, skillId, _coreNationalSkillsOperations.GetRuntimeSkillInstanceId(_coreMatchParticipantsPlayersAccess._players[ownerSeat], skillId)).Length;
     bool IProgramSelectionTargetState.HasEmptySlotForOwnerHandEquipment(int ownerSeat, int targetSeat) => _coreNativeEquipmentAndFactionQueriesOperations.HasEmptyEquipmentSlotForOwnerHandEquipment(_coreMatchParticipantsPlayersAccess._players[ownerSeat], _coreMatchParticipantsPlayersAccess._players[targetSeat]);
     bool IProgramSelectionTargetState.CanUseProvidedSlashOn(int ownerSeat, int targetSeat) => _coreNativeEquipmentAndFactionQueriesOperations.CanUseProvidedSlashTarget(_coreMatchParticipantsPlayersAccess._players[ownerSeat], _coreMatchParticipantsPlayersAccess._players[targetSeat]);
+    int IProgramSelectionPhaseLimitState.PhaseUsage(int ownerSeat, string skillId, string usageId) =>
+        _skillRuntimeStateOperations._skillRuntimeState.GetUsage(ownerSeat, skillId, usageId, SkillUsageScope.Phase);
+
     int IProgramSelectionPhaseLimitState.RoundNumber => _coreActualRoundProgressRoundNumberAccess._roundNumber;
 
     int IProgramSelectionPhaseLimitState.TurnNumber => _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber;

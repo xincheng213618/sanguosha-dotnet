@@ -7,8 +7,11 @@ internal sealed partial class CoreGameEngineProgramRandomTransfersRuntime
     {
         var card = _coreProgramLifecycleOperations.GetProgramCardSet(frame, cardBind);
         var choice = frame.ChoiceBindings.Single(item => item.Name == choiceBind);
-        if (card.Visibility != SkillProgramCardSetVisibility.Public || card.CardIds.Count != 1 || card.FrozenRevealedSuit is not { } suit)
-            throw new InvalidOperationException("A suit comparison requires a public frozen card suit.");
+        // An owner's paid discard keeps its private binding even though the move is public.
+        if (card.CardIds.Count != 1 || card.FrozenRevealedSuit is not { } suit ||
+            card.Visibility != SkillProgramCardSetVisibility.Public &&
+            (frame.TriggerId is not null || card.SourceLocations is not [{ Zone: CardZoneKind.DiscardPile }]))
+            throw new InvalidOperationException("A suit comparison requires a frozen reveal or paid discard.");
         return string.Equals(char.ToLowerInvariant(suit.ToString()[0]) + suit.ToString()[1..], choice.OptionId, StringComparison.Ordinal);
     }
 
