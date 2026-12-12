@@ -211,6 +211,9 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("OL Pei Xiu map: sixteen provinces and all sixty-four city effects", OlPeiXiuMapChecks.Atlas),
+    ("OL Pei Xiu map: provincial paths and ordered city visits", OlPeiXiuMapChecks.Routes),
+    ("OL Pei Xiu map: walls, repeated cells and forced movement", OlPeiXiuMapChecks.Edges),
     ("Shan Liu Hong: limited grant to a single beneficiary", ShanLiuHongChecks.ShenchongGrant),
     ("Shan Liu Hong: separate beneficiary and killer at death", ShanLiuHongChecks.ShenchongDeath),
     ("Shan Liu Hong: Bahu draw and Slash limit with Feiyang clearance", ShanLiuHongChecks.FeiyangPayment),
