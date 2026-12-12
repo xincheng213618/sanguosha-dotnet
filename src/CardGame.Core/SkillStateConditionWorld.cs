@@ -9,7 +9,8 @@ internal sealed class SkillStateConditionWorld(SkillStateConditionContext contex
     EngineStates.Contracts.ICoreActualTurnProgressCurrentSeatPhaseTurnNumberAccess? turnState = null,
     IProgramHealthChildQueries? healthChildren = null, ICardEntityMarkQueries? cardMarks = null,
     ISelectionWoundedQueries? wounded = null, RuntimeEntries.CoreGameEnginePublicPileSourcesEntries? piles = null,
-    Func<int, int?>? equipmentSuitCount = null) : IProgramExpressionWorld
+    Func<int, int?>? equipmentSuitCount = null,
+    RuntimeEntries.CoreGameEngineFieldEquipmentEntries? fieldEquipment = null) : IProgramExpressionWorld
 {
     public int? CardMarkCount(int seat, string mark, CardZoneKind zone) =>
         Player(seat) is null ? null : cardMarks?.CountMarked(seat, mark, zone);
@@ -57,6 +58,7 @@ internal sealed class SkillStateConditionWorld(SkillStateConditionContext contex
             "faceDown" => player.IsFaceDown,
             "chained" => player.IsChained,
             "ruleWounded" => wounded?.IsRuleWounded(seat),
+            "noTreasure" => !fieldEquipment?.IsEquipmentSlotOccupied(seat, EquipmentSlot.Treasure),
             "inIssuedPhase" => context.IssuedPhase is { } issued && issued.ActorSeat == seat && phases?.Current() == issued,
             "inUpcomingTurnPrelude" => frames is null ? null :
                 frames.OfType<ResolutionFrame>().FirstOrDefault()?.UpcomingTurnPrelude?.OwnerSeat == seat,

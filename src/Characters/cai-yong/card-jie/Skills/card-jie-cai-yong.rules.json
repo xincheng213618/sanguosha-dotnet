@@ -1,0 +1,46 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-bizhuan", "revision": 1,
+      "modifiers": [{
+        "id": "book-hand-limit", "query": "handLimit", "operation": "add",
+        "valueExpression": "ownedZoneCount", "valueZone": "publicPersistentPile",
+        "priority": 0, "condition": { "kind": "always" }
+      }],
+      "triggers": [
+        {
+          "id": "used-spade", "window": "cardUseCommitted", "ownerRelation": "actor",
+          "includeResponseUses": true, "singleActionInstance": true, "optional": true,
+          "condition": { "kind": "cardActionSuitIs", "suits": ["spade"] },
+          "effects": [{ "op": "storeTopCardInPublicPile", "target": "owner", "amount": 16 }]
+        },
+        {
+          "id": "targeted-spade", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+          "onlyDesignatedCardTargets": true, "optional": true,
+          "condition": { "kind": "all", "children": [
+            { "kind": "cardActionSuitIs", "suits": ["spade"] },
+            { "kind": "not", "children": [{ "kind": "cardActionActorIsOwner" }] }
+          ] },
+          "effects": [{ "op": "storeTopCardInPublicPile", "target": "owner", "amount": 16 }]
+        }
+      ]
+    },
+    {
+      "id": "card:jie-tongbo", "revision": 1,
+      "triggers": [{
+        "id": "exchange-books", "window": "drawPhaseEnded", "subject": "owner", "optional": true,
+        "condition": {
+          "kind": "compare", "left": { "kind": "currentOwnedZoneCount", "zone": "publicPersistentPile" },
+          "operator": "greaterThan", "right": { "kind": "integerConstant", "value": 0 }
+        },
+        "effects": [
+          { "op": "exchangePublicPile", "target": "owner", "amount": 16, "minimumCards": 1, "skillIds": ["card:jie-bizhuan"] },
+          { "op": "selectPublicPile", "target": "owner", "amount": 16, "skillIds": ["card:jie-bizhuan"], "resultBind": "books" },
+          { "op": "selectFourPublicPileGifts", "target": "owner" },
+          { "op": "distributeBoundCards", "target": "owner", "sourceBind": "books", "targetKind": "otherLiving" },
+          { "op": "resolveFourSuitGift", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

@@ -28,7 +28,7 @@
 | 绑定读取 | 整数 `["number", "name"]`、`["boundCount", "cards"]`、`["boundSuitCount", "cards"]`、`["boundDistinctSuitCount", "cards"]`、`["boundDistinctRankCount", "cards"]`、`["boundRank", "singleCard"]`。布尔值 `["boundIsEquipment", "singleCard"]`。 |
 | 物理牌标记 | `["cardMarkCount", p, "mark-id", "hand"]`，牌区也可为 `"equipment"`；按当前牌区读取永久实体标记 |
 | 手牌印刷花色 | `["handPrintedSuitCount", p, "spade"]`，花色也可为 heart/club/diamond/none；只数当前手牌的实体印刷花色，不应用花色改写 |
-| 条件授予事实 | `["ruleWounded", p]` 读规则受伤；`["equipmentSuitCount", p]` 读独立来源改写后的装备花色数；`["publicPileCount", p, "skill:id"]` 读本人该技能全部来源的公共堆实体数 |
+| 条件授予事实 | `["ruleWounded", p]` 读规则受伤。`["noTreasure", p]` 读宝物栏是否没有实际占用者。`["equipmentSuitCount", p]` 读独立来源改写后的装备花色数。`["publicPileCount", p, "skill:id"]` 读本人该技能全部来源的公共堆实体数 |
 | 持久牌区牌数 | `["ownerPersistentZoneCount", "authority"]` 读取技能拥有者当前指定持久牌区的实体数。接受 `authority`、`buquWound`、`chunlao`、`privateReserve`、`woodenOxGrain`。需要跨选择保留该数值时，先用 `captureNumber` 绑定。 |
 | 量词 | `["all", set, b]`、`["any", set, b]` 返回布尔；`["count", set, b]` 返回整数；`b` 内用 `"it"` 表示当前成员 |
 
@@ -48,7 +48,7 @@
 
 布尔表达式可用于效果步骤的 `condition`（包括 `all`/`any`/`not` 组合内）。`skillStates` 的 `when` / `while` 与 `skillState.match.filter` 使用同一求值器，加载器分别限制为该上下文能够提供的只读事实；它们不借用运行中的程序帧。其他入口是否接受表达式仍由各自加载边界决定。整数表达式还可以用于下述数量字段。
 
-`skillGrants[].while` 支持 `owner`、量词 `it` 和 `living` / `livingOthers`，不能访问原帧绑定、选项、事件参与者或窗口冻结事实。`ruleWounded`、`equipmentSuitCount` 可用于效果和条件授予，不能用于原始的受体持续限制条件。`publicPileCount` 在已知空堆时返回零，缺少参与者或查询权限时未知。[条件授予契约](contracts/SKILLS_AND_STATES.md#skill-changes-and-availability)
+`skillGrants[].while` 支持 `owner`、量词 `it` 和 `living` / `livingOthers`，不能访问原帧绑定、选项、事件参与者或窗口冻结事实。`ruleWounded`、`noTreasure`、`equipmentSuitCount` 可用于效果和条件授予，不能用于原始的受体持续限制条件。`publicPileCount` 在已知空堆时返回零，缺少参与者或查询权限时未知。[条件授予契约](contracts/SKILLS_AND_STATES.md#skill-changes-and-availability)
 
 ## 按回合和时点读取真实用牌
 

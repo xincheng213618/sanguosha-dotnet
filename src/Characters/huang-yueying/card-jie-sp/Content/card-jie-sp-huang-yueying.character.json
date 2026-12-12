@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:huang-yueying",
+  "skills": [
+    {
+      "registrationOrder": 926200,
+      "programBundle": "card-jie-sp-huang-yueying",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-sp-jiqiao",
+        "name": "机巧",
+        "description": "出牌阶段开始时，你可以弃置任意张牌，亮出牌堆顶的X张牌，获得其中的非装备牌。X为弃置的牌数加其中的装备牌数。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 926201,
+      "programBundle": "card-jie-sp-huang-yueying",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:jie-sp-linglong",
+        "name": "玲珑",
+        "description": "锁定技，若你的装备区里没有防具牌，你视为装备着【八卦阵】。没有坐骑牌，你的手牌上限+2。没有宝物牌，你拥有【奇才】。以上三种牌都没有时，你使用的【杀】或普通锦囊牌不能被其他角色响应。",
+        "tags": "Locked",
+        "executionForms": "State"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926202,
+      "pools": {
+        "current": 926202
+      },
+      "definition": {
+        "id": "card:jie-sp-huang-yueying",
+        "name": "界SP黄月英",
+        "portraitKey": "ol-sp-huang-yueying",
+        "skillId": "card:jie-sp-jiqiao",
+        "factionId": "qun",
+        "baseHp": 3,
+        "additionalSkillIds": [
+          "card:jie-sp-linglong"
+        ],
+        "gender": "Female",
+        "characterId": "character:huang-yueying",
+        "variantId": "card-jie-sp",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

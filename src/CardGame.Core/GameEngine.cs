@@ -129,7 +129,8 @@ public sealed partial class GameEngine
             health: this.HealthQueriesEntries, turnState: _actualTurnProgress,
             healthChildren: _programCapabilities.Get<IProgramHealthChildQueries>(), cardMarks: _programCapabilities.Get<ICardEntityMarkQueries>(),
             allowedEffectiveSkillIds: this.WushuangEntries.SkillAvailabilityAllowedIds,
-            wounded: this.ProgramSelectionQueries.Get<ISelectionWoundedQueries>(), piles: this.PublicPileSourcesEntries);
+            wounded: this.ProgramSelectionQueries.Get<ISelectionWoundedQueries>(), piles: this.PublicPileSourcesEntries,
+            fieldEquipment: this.FieldEquipmentEntries);
         var deckDefinition = EngineOwners.CoreMatchParticipantSetupRuntime.ResolveDeckDefinition(contentRegistry, options.DeckId ?? _modeDefinition.DeckId);
         _initialHandSize = deckDefinition.InitialHandSize;
         _drawPerTurn = deckDefinition.DrawPerTurn;

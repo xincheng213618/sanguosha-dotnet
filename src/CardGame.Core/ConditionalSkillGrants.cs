@@ -22,7 +22,7 @@ public sealed partial record ProgramSkillFrame
 internal static class ConditionalSkillGrantParser
 {
     internal static bool IsCondition(ProgramExpression expression) => expression.Nodes().All(n =>
-        (SkillStateDescriptor.IsPersistentConditionNode(n) || n.Op is "equipmentSuitCount" or "ruleWounded") &&
+        (SkillStateDescriptor.IsPersistentConditionNode(n) || n.Op is "equipmentSuitCount" or "ruleWounded" or "noTreasure") &&
         (n.Type != ProgramExpressionType.Participant || n.Op is "owner" or "it") &&
         (n.Type != ProgramExpressionType.ParticipantSet || n.Op is "living" or "livingOthers") &&
         n.Op is not ("handLimit" or "inIssuedPhase" or "inUpcomingTurnPrelude" or "isTurnOwner" or "inIssuedTurn" or "inIssuedDying"));

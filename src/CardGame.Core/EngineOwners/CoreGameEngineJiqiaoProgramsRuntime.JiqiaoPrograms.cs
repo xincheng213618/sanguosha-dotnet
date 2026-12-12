@@ -11,16 +11,35 @@ internal sealed partial class CoreGameEngineJiqiaoProgramsRuntime
             throw new InvalidOperationException("Jiqiao needs its unpaid genuine own Play-start.");
         var cost = _coreProgramLifecycleOperations.GetProgramCardSet(f, effect.SourceBind!);
         var ids = cost.CardIds;
-        if (ids.Distinct().Count() != ids.Count || ids.Any(id => _cardZonesOperations._cardZones.GetLocation(id)is not { OwnerSeat: { } s, Zone: CardZoneKind.Hand or CardZoneKind.Equipment } || s != f.OwnerSeat || !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(JiqiaoCard(id).Kind) || JiqiaoCard(id).IsGeneralWeapon || _coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(f.OwnerSeat, JiqiaoCard(id), _cardZonesOperations._cardZones.GetLocation(id), OwnedCardMoveIntent.Discard)))
-            throw new InvalidOperationException("Jiqiao selected cards ceased to be actual owner equipment.");
+        if (ids.Distinct().Count() != ids.Count)
+            throw new InvalidOperationException("Jiqiao cannot pay twice with one card.");
+        var equipmentCount = 0;
+        foreach (var id in ids)
+        {
+            var location = _cardZonesOperations._cardZones.GetLocation(id);
+            if (location.OwnerSeat != f.OwnerSeat || location.Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment))
+                throw new InvalidOperationException("Jiqiao requires the owner's selected physical cards.");
+            var card = JiqiaoCard(id);
+            var equipment = _coreEquipmentContentOperations.EquipmentRules.IsEquipment(card.Kind);
+            if (card.IsGeneralWeapon || !equipment && !effect.AllowNonEquipmentCost ||
+                _coreTurnHandCategoryRestrictionsOperations.IsSelfHandCategoryDiscardForbidden(
+                    f.OwnerSeat, card, location, OwnedCardMoveIntent.Discard))
+                throw new InvalidOperationException("The selected Jiqiao cost is no longer discardable.");
+            if (equipment) equipmentCount++;
+        }
         if (ids.Count == 0)
         {
+            if (effect.AllowNonEquipmentCost)
+                throw new InvalidOperationException("A weighted reveal must have a paid cost.");
             _coreProgramLifecycleOperations.SetProgramCardSet(f.Id, effect.ResultBind!, [], SkillProgramCardSetVisibility.Public);
             return SkillProgramStepOutcome.Continue;
         }
 
         var before = _coreCardMovementJournalMovementSequenceAccess._movementSequence;
-        var invoice = new JiqiaoPaidInvoice(new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId), f.GameplayHash, w.ParentFrameId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, f.InstructionIndex, effect.SourceBind!, effect.ResultBind!, ids.Count, before, before);
+        var invoice = new JiqiaoPaidInvoice(new(f.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(f), f.OwnerSeat, f.SkillInstanceId), f.GameplayHash, w.ParentFrameId, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId, f.InstructionIndex, effect.SourceBind!, effect.ResultBind!, ids.Count, before, before)
+        {
+            PaidEquipmentCount = effect.AllowNonEquipmentCost ? equipmentCount : null
+        };
         _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { JiqiaoPaid = new(invoice, JiqiaoPaidStage.CostChildren, before, before, ids.Count), PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
         _coreNativeLogicalDiscardsOperations.MoveProgramLogicalDiscard(f, f.OwnerSeat, ids, new(JiqiaoCostReason));
         invoice = invoice with
@@ -58,7 +77,7 @@ internal sealed partial class CoreGameEngineJiqiaoProgramsRuntime
             }
 
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { JiqiaoPaid = r with { Stage = JiqiaoPaidStage.RevealChildren, Before = before, After = before, ActualCount = 0 } });
-            _coreProgramLifecycleOperations.RevealProgramTopCards(id, f.OwnerSeat, checked(r.Invoice.PaidCount * 2), null, r.Invoice.RevealBind, SkillProgramCardSetVisibility.Public);
+            _coreProgramLifecycleOperations.RevealProgramTopCards(id, f.OwnerSeat, r.Invoice.RevealCount, null, r.Invoice.RevealBind, SkillProgramCardSetVisibility.Public);
             _coreProgramLifecycleOperations.FilterProgramBoundCards(id, r.Invoice.RevealBind, r.Invoice.RevealBind + ".non-equipment", [], null, [SkillProgramCardCategory.Basic, SkillProgramCardCategory.Trick], [], [], null);
             var count = _coreProgramLifecycleOperations.GetProgramCardSet(_coreProgramLifecycleOperations.GetActiveProgramFrame(id), r.Invoice.RevealBind).CardIds.Count;
             _coreRuntimeOperations.ReplaceRuntimeTop(f = _coreProgramLifecycleOperations.GetActiveProgramFrame(id)with { JiqiaoPaid = f.JiqiaoPaid!with { After = _coreCardMovementJournalMovementSequenceAccess._movementSequence, ActualCount = count, RevealedCount = count } });

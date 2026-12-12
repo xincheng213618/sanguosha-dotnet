@@ -245,10 +245,3 @@ internal sealed class HandComparisonSelectionPhaseLimit : IProgramSelectionPhase
             result.TurnNumber == state.TurnNumber && result.RankMatched) ? 2 : 1;
     }
 }
-
-[ProgramSelectionModule(ProgramSelectionStage.PhaseLimit, 20, SkillProgramEffectOp.ResolveRebelCountEquipmentChoice)]
-internal sealed class BuZhiSelectionPhaseLimit : IProgramSelectionPhaseLimitProvider
-{
-    public int? GetLimit(ProgramSelectionContext context, IProgramSelectionQueries queries) =>
-        queries.Get<IProgramSelectionPhaseLimitState>().CountLiving(Role.Rebel);
-}

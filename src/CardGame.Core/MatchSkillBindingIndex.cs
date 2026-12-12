@@ -230,12 +230,13 @@ internal sealed class MatchSkillBindingIndex
         EngineStates.Contracts.ICoreActualTurnProgressCurrentSeatPhaseTurnNumberAccess? turnState = null,
         IProgramHealthChildQueries? healthChildren = null, ICardEntityMarkQueries? cardMarks = null,
         IReadOnlySet<string>? allowedEffectiveSkillIds = null, ISelectionWoundedQueries? wounded = null,
-        RuntimeEntries.CoreGameEnginePublicPileSourcesEntries? piles = null)
+        RuntimeEntries.CoreGameEnginePublicPileSourcesEntries? piles = null,
+        RuntimeEntries.CoreGameEngineFieldEquipmentEntries? fieldEquipment = null)
     {
         ArgumentNullException.ThrowIfNull(resolveDefinition);
         _availability = new(resolveDefinition, isNationalWarMode, dualGenerals,
             grantQualification, participants, cards, phases, frames, health, turnState, healthChildren, cardMarks,
-            allowedEffectiveSkillIds, wounded, piles);
+            allowedEffectiveSkillIds, wounded, piles, fieldEquipment);
         _hasHpSensitiveSources = hasHpSensitiveSources;
         _health = health;
         _projectionStamp = projectionStamp;

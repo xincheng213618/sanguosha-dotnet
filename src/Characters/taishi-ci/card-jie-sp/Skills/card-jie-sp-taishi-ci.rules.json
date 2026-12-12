@@ -1,0 +1,19 @@
+{
+  "skills": [{
+    "id": "card:jie-sp-jixu", "revision": 1,
+    "activations": [{
+      "id": "guess", "minCards": 0, "maxCards": 0, "minTargets": 1, "maxTargets": 16,
+      "targetKind": "otherLiving", "usesPerTurn": null, "usesPerPhase": 1,
+      "effects": [
+        { "op": "guessSlashInHand", "target": "owner" },
+        { "op": "draw", "target": "owner", "amountExpr": ["number", "wrong"], "awaitMovementTriggers": true,
+          "condition": { "kind": "expression", "expr": [">", ["number", "wrong"], 0] } }
+      ]
+    }],
+    "triggers": [{
+      "id": "append", "window": "cardUseTargetsFinalized", "ownerRelation": "actor", "optional": true,
+      "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+      "effects": [{ "op": "appendMistakenSlashTargets", "target": "owner" }]
+    }]
+  }]
+}

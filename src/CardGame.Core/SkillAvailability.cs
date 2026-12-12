@@ -13,7 +13,8 @@ internal sealed class SkillAvailability(
     EngineStates.Contracts.ICoreActualTurnProgressCurrentSeatPhaseTurnNumberAccess? turnState = null,
     IProgramHealthChildQueries? healthChildren = null, ICardEntityMarkQueries? cardMarks = null,
     IReadOnlySet<string>? allowedEffectiveSkillIds = null, ISelectionWoundedQueries? wounded = null,
-    RuntimeEntries.CoreGameEnginePublicPileSourcesEntries? piles = null)
+    RuntimeEntries.CoreGameEnginePublicPileSourcesEntries? piles = null,
+    RuntimeEntries.CoreGameEngineFieldEquipmentEntries? fieldEquipment = null)
 {
     private readonly IReadOnlySet<string>? _allowedEffectiveSkillIds =
         allowedEffectiveSkillIds?.ToFrozenSet(StringComparer.Ordinal);
@@ -181,7 +182,7 @@ internal sealed class SkillAvailability(
 
     internal SkillStateConditionWorld CreateConditionWorld(SkillStateConditionContext context, CharacterState owner) =>
         new(context, owner, participants, cards, phases, frames, health, turnState, healthChildren, cardMarks,
-            wounded, piles, EquipmentSuitCount);
+            wounded, piles, EquipmentSuitCount, fieldEquipment);
 
     private IEnumerable<SkillStateRestriction> ActiveRestrictions(CharacterState owner) =>
         owner.SkillGrants.Restrictions.Where(restriction => restriction.While is null ||

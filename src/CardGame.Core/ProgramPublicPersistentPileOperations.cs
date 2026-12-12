@@ -10,7 +10,10 @@ internal abstract class PublicPileOperationDescriptor : ProgramOperationDescript
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Move, static (effect, context) => context.PublicPersistentPile(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "amount", "skillIds", "condition");
+        if (Op == SkillProgramEffectOp.ExchangePublicPile)
+            r.AllowOnly("op", "target", "amount", "skillIds", "condition", "minimumCards");
+        else
+            r.AllowOnly("op", "target", "amount", "skillIds", "condition");
         var owner = FilterBoundCardsProgramOperationDescriptor.Owner(r);
         var uncapped = Op == SkillProgramEffectOp.StoreTopCardInPublicPile && !r.Has("amount");
         var capacity = uncapped ? int.MaxValue : r.RequiredInt("amount");
@@ -18,7 +21,10 @@ internal abstract class PublicPileOperationDescriptor : ProgramOperationDescript
         if (!uncapped && capacity is < 1 or > 16 ||
             (Op == SkillProgramEffectOp.StoreTopCardInPublicPile ? skills.Count != 0 : skills.Count != 1))
             throw new InvalidOperationException($"Invalid pile capacity or source skill at {r.Path}.");
-        var effect = new SkillProgramEffect(Op, owner, capacity, r.Condition(), skillIds: skills);
+        var minimum = r.Has("minimumCards") ? r.RequiredInt("minimumCards") : 0;
+        if (minimum is not (0 or 1))
+            throw new InvalidOperationException($"A public pile exchange requires zero or one minimum payment at {r.Path}.");
+        var effect = new SkillProgramEffect(Op, owner, capacity, r.Condition(), skillIds: skills, minimumCards: minimum);
         RequireAlways(effect, r.Path);
         return effect;
     }

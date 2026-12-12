@@ -1,0 +1,31 @@
+{
+  "skills": [
+    {
+      "id": "card:jie-sp-jiqiao", "revision": 1,
+      "triggers": [{
+        "id": "weighted-reveal", "window": "playPhaseStarting", "subject": "owner", "optional": true,
+        "effects": [
+          {
+            "op": "selectOwnedCards", "target": "owner", "minimumCards": 1, "maximumCards": null,
+            "zones": ["hand", "equipment"], "resultBind": "cost"
+          },
+          {
+            "op": "discardEquipmentAndResolveJiqiao", "target": "owner", "allowNonEquipmentCost": true,
+            "sourceBind": "cost", "resultBind": "jiqiao-revealed", "visibility": "public"
+          }
+        ]
+      }]
+    },
+    {
+      "id": "card:jie-sp-linglong", "revision": 1,
+      "modifiers": [{
+        "id": "empty-mounts-hand", "query": "handLimit", "operation": "add",
+        "value": 2, "condition": { "kind": "noMounts" }, "priority": 0
+      }],
+      "skillGrants": [{
+        "id": "empty-treasure", "skillId": "boundary:qicai-current",
+        "while": ["noTreasure", "owner"], "onSourceLoss": "finishInvocation"
+      }]
+    }
+  ]
+}

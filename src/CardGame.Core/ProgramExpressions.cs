@@ -86,7 +86,7 @@ internal static class ProgramExpressions
     public static readonly string[] Participants = ["turnOwner", "owner", "selectedTarget", "selectedFirst", "selectedSecond", "eventSource", "eventTarget"];
     public static readonly string[] Sets = ["living", "livingOthers"];
     private static readonly string[] Stats = ["hp", "maxHp", "lostHp", "handCount", "handLimit", "equipmentCount", "equipmentSuitCount"];
-    private static readonly string[] Flags = ["alive", "hasHp", "faceDown", "chained", "ruleWounded", "inIssuedPhase", "inUpcomingTurnPrelude", "isTurnOwner", "inIssuedTurn", "inIssuedDying"];
+    private static readonly string[] Flags = ["alive", "hasHp", "faceDown", "chained", "ruleWounded", "noTreasure", "inIssuedPhase", "inUpcomingTurnPrelude", "isTurnOwner", "inIssuedTurn", "inIssuedDying"];
     private static readonly string[] Comparisons = ["<", "<=", ">", ">=", "==", "!="];
 
     public static ProgramExpression Parse(JsonElement node, string path) =>

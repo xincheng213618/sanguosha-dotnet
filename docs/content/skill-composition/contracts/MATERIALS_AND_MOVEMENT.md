@@ -143,6 +143,8 @@ At `drawPhaseStarting`, `obtainOwnPublicPile` requires a nonempty pile with the 
 
 ## Acquisition, Give and exact movement requests
 
+- The paid reveal at Play start stores its cost count and the equipment portion on the original program invoice before movement. Older equipment-only invoices omit the latter and count every paid card as equipment. The reveal uses the sum once after discard children return. Resolving the claim and discarding the remainder use only cards still in Processing, even when equipment loss created extra child windows.
+
 - An optional extra draw delegated to the original drawer uses the last actual batch of the native draw invoice. Validate its actual turn, phase, producer and recipient. The issuing skill holder owns the turn limit. Set `OptionalDrawToChooser` with `OptionalChooserSeat` when the chooser receives the draw, so both the prompt and AI value the correct beneficiary. A declined offer leaves the limit available. The bonus draw keeps its own producer to prevent recursion.
 
 - `IHandBottomExchanges` moves the original hand entries and an equal number of bottom entries in one movement batch. The first chosen hand card becomes the bottom card. Assign positions before movement observers run. Keep the actual destination and entry sequence for each delivered card. The exchange is neither a draw nor a native Give. Redirected or subsequently displaced entries cannot authorize a follow-up from the intended destination.

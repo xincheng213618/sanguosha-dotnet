@@ -109,7 +109,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - `CoreGameEngineProgramAttackRangeAidRuntime` owns `requestAttackRangeAid` from the original responder list through weapon payment or the beneficiary's typed native Draw. It advances the current responder only after the original paid children return. Accepted payment and its recovery, damage, movement and skill-change children keep the original parent frame.
 
-- Dingpan's native activation limit and public progress both read the same count of living Rebels through `IMatchRoleQueries`. The public progress retains the zero-limit entry. Target equipment eligibility and the accepted equipment choice still belong to Dingpan.
+- Dingpan uses the same phase-limit provider for command validation and public progress. OL counts living Rebels and retains the zero-limit entry. The July 2026 mini-program edition counts all living players up to five. The target must have equipment. The original program frame keeps the target’s draw return and accepted equipment choice while movement and damage resolve.
 
 - Use a skill's `modifiers` declaration for ordinary additive values and conditions that its existing queries can express. For example, OL Huo Jun's Qiongshou declares `handLimit` with `operation: add` and `value: 4`. The native Discard phase uses the resulting limit when it requests real card payments.
 

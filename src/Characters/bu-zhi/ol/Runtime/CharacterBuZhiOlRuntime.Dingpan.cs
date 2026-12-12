@@ -4,7 +4,11 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CharacterBuZhiOlRuntime
 {
     internal bool IsBuZhiActivation(SkillProgramActivation a) => DingpanRuntime.IsActivation(a);
-    internal bool BuZhiPaidEquipmentEntitlement(ProgramSkillFrame f) => f.BuZhi is { BatchId: null, Target: { } target } && _coreTableSeatQueriesOperations.IsValidPlayerSeat(target) && _coreMatchParticipantsPlayersAccess._players[target].IsAlive && ValidBuZhi(f) && _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().OfType<BuZhiMovementPaidEvent>().Count(e => e.FrameId == f.Id && e.Target == target && e.ReturnStage == "branch" && e.CardIds.Count == 0) == 1;
+    internal bool BuZhiPaidEquipmentEntitlement(ProgramSkillFrame f) =>
+        f.BuZhi is { BatchId: null, Draw: { } draw, Target: { } target } && draw.Recipient == target &&
+        _coreTableSeatQueriesOperations.IsValidPlayerSeat(target) &&
+        _coreMatchParticipantsPlayersAccess._players[target].IsAlive && ValidBuZhi(f);
+
     internal void PayBuZhiEquipment(ProgramSkillFrame f, IReadOnlyList<int> ids, CardLocation destination, string next)
     {
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;

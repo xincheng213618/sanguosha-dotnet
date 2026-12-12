@@ -63,7 +63,7 @@ internal sealed partial class CharacterBuZhiOlRuntime
         void Add(string branch, string id, string description, IReadOnlyList<int> cards, IReadOnlyList<int> targets) => choices.Add(new(new($"bu-zhi.{(f.Id)}.{(id)}"), description, cards, targets, BuZhiParameters(f, branch)));
         if (r.Stage == "beneficiary")
         {
-            foreach (var p in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != f.OwnerSeat))
+            foreach (var p in _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && BuZhiEditions.CanBenefit(f, p.Seat)))
                 Add("benefit", p.Seat.ToString(CultureInfo.InvariantCulture), $"令 {(p.Name)} 摸一张牌", [], [p.Seat]);
             Add("decline", "decline", "不发动弘德", [], []);
         }
@@ -105,7 +105,7 @@ internal sealed partial class CharacterBuZhiOlRuntime
 
         var chooser = BuZhiChooser(f);
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(f.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, f.BuZhi!.Stage == "beneficiary" ? "弘德：选择一名其他角色摸牌，或不发动。" : "定叛：选择后续装备效果。", choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.ProgramTrigger, chooser, f.BuZhi!.Stage == "beneficiary" ? BuZhiEditions.BenefitPrompt(f) : "定叛：选择后续装备效果。", choices.SelectMany(c => c.Cards).Distinct().ToArray(), choices.SelectMany(c => c.Targets).Distinct().ToArray(), f.OwnerSeat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
@@ -172,18 +172,39 @@ internal sealed partial class CharacterBuZhiOlRuntime
         throw new InvalidOperationException("Unknown Bu Zhi choice.");
     }
 
+    [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 926300)]
+    internal void CaptureBuZhiDraw(ProgramDrawCompletedEvent draw)
+    {
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame
+            { BuZhi: { Stage: "movement", PaidIds.Count: 0, Draw: null } receipt } frame ||
+            draw.FrameId != frame.Id || draw.InstructionIndex != receipt.InstructionIndex) return;
+        if (draw.RequestedCount != 1 || draw.RecipientSeat != receipt.Target || draw.ActualDrawCount is < 0 or > 1)
+            throw new InvalidOperationException("The benefit draw must match its original recipient.");
+        var after = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
+        _coreRuntimeOperations.ReplaceRuntimeTop(frame with { BuZhi = receipt with
+        {
+            Draw = new(draw.RecipientSeat, draw.ActualDrawCount, receipt.Before, after),
+            After = after, Actual = draw.ActualDrawCount
+        } });
+    }
+
     internal void PayBuZhiDraw(ProgramSkillFrame f, int target, string next)
     {
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BuZhi = f.BuZhi!with { Stage = "movement", ReturnStage = next, Before = before, After = before, Actual = 0, PaidIds = [] }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
-        _coreProgramLifecycleOperations.DrawProgramCards(f.Id, target, 1, null, null, SkillProgramCardSetVisibility.Private, new(BuZhiDrawReason));
+        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BuZhi = f.BuZhi! with
+        {
+            Stage = "movement", ReturnStage = next, Before = before, After = before, Actual = 0, PaidIds = []
+        }, PendingMovementContinuation = new(f.OwnerSeat, 0, null) });
+        _coreProgramLifecycleOperations.DrawProgramCards(f.Id, target, 1, null, null,
+            SkillProgramCardSetVisibility.Private, new(BuZhiDrawReason));
         f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
-        var actual = _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > before && m.Sequence <= _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(target) && m.Reason.Value == BuZhiDrawReason);
-        _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { BuZhi = f.BuZhi!with { After = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, Actual = actual } });
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new BuZhiMovementPaidEvent(f.Id, next, target, before, _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence, actual, []));
+        var draw = f.BuZhi!.Draw ?? throw new InvalidOperationException("Missing native benefit draw result.");
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+            new BuZhiMovementPaidEvent(f.Id, next, target, before, draw.After, draw.Actual, []));
         if (!_coreCardMovementProgramsOperations.TryBeginCardsMovedProgramWindow(f.Id))
             _coreRuntimeOperations.ReturnRuntimeProgramMovement(f.Id);
     }
+
     internal bool IsBuZhiMovement(ProgramSkillFrame f, SkillProgramEffect? e, ProgramMovementContinuation p) => e?.Op is SkillProgramEffectOp.OfferNativeBatchHandGainOrCardLossBenefit or SkillProgramEffectOp.ResolveRebelCountEquipmentChoice && f.BuZhi is { Stage: "movement" } r && r.InstructionIndex == f.InstructionIndex && p.SubjectSeat == f.OwnerSeat && p.BeforeCount == 0 && p.CoverageResultBind is null;
     [ProgramContinuation(ProgramContinuationKind.Movement, 22300)]
     internal bool ReturnBuZhiMovement(ProgramSkillFrame f)
@@ -246,18 +267,32 @@ internal sealed partial class CharacterBuZhiOlRuntime
 
     internal bool ValidBuZhi(ProgramSkillFrame f)
     {
-        if (f.BuZhi is not { } r || r.Source != new CardConversionSource(f.SkillId, f.ActivationId!, f.OwnerSeat, f.SkillInstanceId) || r.GameplayHash != f.GameplayHash || r.Turn != _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber || r.InstructionIndex != f.InstructionIndex || r.ParentFrameId != (f.WindowContext?.ParentFrameId ?? 0) || r.BatchId != f.WindowContext?.MovementBatch?.Id || !BuZhiInitialParentMatches(f, r.BatchId is not null) || r.Target is { } target && !_coreTableSeatQueriesOperations.IsValidPlayerSeat(target) || r.Before > r.After || r.Stage is not ("beneficiary" or "draw" or "branch" or "discard" or "movement" or "damage" or "damage-issued" or "complete"))
-            return false;
-        var events = _coreAlternatingBenefitsOperations.CompleteProgramEventHistory().ToArray();
-        if (events.OfType<BuZhiStartedEvent>().Where(e => e.FrameId == f.Id).ToArray()is not [var start] || start.Source != r.Source || start.GameplayHash != r.GameplayHash || start.ParentFrameId != r.ParentFrameId || start.BatchId != r.BatchId || start.Turn != r.Turn)
-            return false;
-        var paid = events.OfType<BuZhiMovementPaidEvent>().Where(e => e.FrameId == f.Id).ToArray();
-        if (paid.Length > 2 || paid.Count(e => e.CardIds.Count == 0) > 1 || paid.Any(e => e.Before > e.After || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(e.Target) || e.Actual < 0 || e.CardIds.Count == 0 && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > e.Before && m.Sequence <= e.After && m.From == CardLocation.DrawPile && m.To == CardLocation.Hand(e.Target) && m.Reason.Value == BuZhiDrawReason) != e.Actual || e.CardIds.Count > 0 && _coreCardMovementJournalCardMovementsMovementSequenceAccess._cardMovements.Count(m => m.Sequence > e.Before && m.Sequence <= e.After && e.CardIds.Contains(m.CardId) && m.From == CardLocation.Equipment(e.Target) && m.Reason.Value == BuZhiMoveReason) != e.CardIds.Count))
-            return false;
-        if (r.Stage == "movement" && paid.Count(e => e.Before == r.Before && e.After == r.After && e.Actual == r.Actual && e.ReturnStage == r.ReturnStage && e.CardIds.SequenceEqual(r.PaidIds)) != 1)
-            return false;
-        var damage = events.OfType<BuZhiDamageIssuedEvent>().Where(e => e.FrameId == f.Id).ToArray();
-        return r.DamageIssued ? damage is [var d] && d.SourceSeat == f.OwnerSeat && d.TargetSeat == r.Target && d.Amount == 1 : damage.Length == 0;
+        if (f.BuZhi is not { } r || r.Source != new CardConversionSource(f.SkillId, f.ActivationId!, f.OwnerSeat, f.SkillInstanceId) ||
+            r.GameplayHash != f.GameplayHash || r.Turn != _coreActualTurnProgressTurnNumberTurnProgressionAccess._turnNumber ||
+            r.InstructionIndex != f.InstructionIndex || r.ParentFrameId != (f.WindowContext?.ParentFrameId ?? 0) ||
+            r.BatchId != f.WindowContext?.MovementBatch?.Id || !BuZhiInitialParentMatches(f, r.BatchId is not null) ||
+            r.Before > r.After || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence ||
+            r.DamageIssued != (r.Stage == "damage-issued")) return false;
+        if (r.Stage == "beneficiary")
+            return r.BatchId is not null && r.Target is null && r.Draw is null && r.PaidIds.Count == 0;
+        if (r.Target is not { } target || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(target) ||
+            (r.BatchId is null ? f.SelectedTargetSeats.Single() != target : !BuZhiEditions.CanBenefit(f, target))) return false;
+        if (r.Stage == "draw") return r.BatchId is null && r.Draw is null && r.PaidIds.Count == 0;
+        // The draw remains attached when the equipment movement takes over the
+        // current receipt. Neither action may regain permission from the log.
+        if (r.Draw is not { } draw || draw.Recipient != target || draw.Actual is < 0 or > 1 ||
+            draw.Before > draw.After || draw.After > r.After) return false;
+        if (r.PaidIds.Count == 0)
+        {
+            if (r.Before != draw.Before || r.After != draw.After || r.Actual != draw.Actual) return false;
+            return r.BatchId is not null
+                ? r.ReturnStage == "complete" && r.Stage is "movement" or "complete"
+                : r.ReturnStage == "branch" && r.Stage is "movement" or "branch" or "discard" or "damage-issued";
+        }
+        if (r.BatchId is not null || draw.After > r.Before || r.Actual < 0 || r.Actual > r.PaidIds.Count ||
+            r.PaidIds.Distinct().Count() != r.PaidIds.Count) return false;
+        return r.ReturnStage == "damage" && r.Stage is "movement" or "damage" or "damage-issued" ||
+            r.ReturnStage == "complete" && r.Stage is "movement" or "complete" && r.PaidIds.Count == 1;
     }
 
     [ProgramAiChoice(SkillProgramEffectOp.OfferNativeBatchHandGainOrCardLossBenefit, SkillProgramEffectOp.ResolveRebelCountEquipmentChoice)]

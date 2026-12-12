@@ -12,6 +12,10 @@ internal sealed partial class CoreGameEngineJiqiaoObserversRuntime
         var i = r.Invoice;
         if (i.Source.OwnerSeat != f.OwnerSeat || i.Source.SkillId != f.SkillId || i.Source.SkillInstanceId != f.SkillInstanceId || i.Source.BindingId != f.TriggerId || i.GameplayHash != f.GameplayHash || i.InstructionIndex != f.InstructionIndex || i.WindowId != f.WindowContext?.ParentFrameId || f.WindowContext is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting, SourceSeat: { } actor } || actor != f.OwnerSeat || i.ActualTurnNumber != _coreActualTurnProgressTurnNumberAccess._turnNumber || _corePrivateOfferReturnsOperations.GetPausedPrivateOfferEffect(f)is not { Op: SkillProgramEffectOp.DiscardEquipmentAndResolveJiqiao } e || e.SourceBind != i.CostBind || e.ResultBind != i.RevealBind || i.PaidCount <= 0 || i.CostBefore < 0 || i.CostAfter < i.CostBefore || r.Before < 0 || r.After < r.Before || r.After > _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence || r.ActualCount < 0 || !Enum.IsDefined(r.Stage))
             return false;
+        if (e.AllowNonEquipmentCost != i.PaidEquipmentCount.HasValue ||
+            i.PaidEquipmentCount is { } equipment && (equipment < 0 || equipment > i.PaidCount) ||
+            r.RevealedCount < 0 || r.RevealedCount > i.RevealCount ||
+            r.ClaimedCount < 0 || r.ClaimedCount > r.RevealedCount) return false;
         var index = _resolutionStackOperations._resolutionStack.FindIndex(p => p.Id == f.Id);
         if (index < 1 || _resolutionStackOperations._resolutionStack[index - 1] is not PlayPhaseStartingBoundaryFrame w || w.Id != i.WindowId || w.OwnerSeat != f.OwnerSeat || w.ItemIndex < 0 || w.ItemIndex >= w.Items.Count || w.Items[w.ItemIndex] is not { Kind: TurnEndingBoundaryItemKind.Program, Candidate: { } candidate } || candidate.OwnerSeat != f.OwnerSeat || candidate.SkillId != f.SkillId || candidate.SkillInstanceId != f.SkillInstanceId || candidate.BindingId != f.TriggerId || candidate.GameplayHash != f.GameplayHash)
             return false;

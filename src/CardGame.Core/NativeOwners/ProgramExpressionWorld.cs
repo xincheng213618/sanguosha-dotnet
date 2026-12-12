@@ -10,7 +10,8 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
     IProgramTurnQueries? revealTurn = null, IActualDiscardRecoveryPhaseQueries? revealPhases = null,
     INativeGivenCardQueries? givenCards = null, Func<int, string?>? factions = null,
     int? relationActor = null, int? relationTarget = null,
-    Func<IAttackRangeQueries>? attackRanges = null) : IProgramExpressionWorld
+    Func<IAttackRangeQueries>? attackRanges = null,
+    RuntimeEntries.CoreGameEngineFieldEquipmentEntries? fieldEquipment = null) : IProgramExpressionWorld
 {
     private int Owner => frame?.OwnerSeat ?? triggerOwner!.Value;
     private ProgramSkillWindowContext? Context => frame?.WindowContext ?? triggerContext;
@@ -143,6 +144,7 @@ internal sealed class ProgramExpressionWorld(Func<RuntimeEntries.CoreGameEngineP
             "faceDown" => player.IsFaceDown,
             "chained" => player.IsChained,
             "ruleWounded" => wounded?.IsRuleWounded(seat),
+            "noTreasure" => !fieldEquipment?.IsEquipmentSlotOccupied(seat, EquipmentSlot.Treasure),
             _ => null
         };
     }

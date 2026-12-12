@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:bu-zhi",
+  "skills": [
+    {
+      "registrationOrder": 926300,
+      "programBundle": "card-mini-bu-zhi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:mini-hongde",
+        "name": "弘德",
+        "description": "当你一次获得或失去至少两张牌后，你可以令一名角色摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 926301,
+      "programBundle": "card-mini-bu-zhi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:mini-dingpan",
+        "name": "定叛",
+        "description": "出牌阶段限X次（X为存活角色数，至多为5），你可以令一名装备区里有牌的角色摸一张牌并选择一项。①由你弃置其装备区里的一张牌。②其获得自己装备区里的所有牌，然后你对其造成1点伤害。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926302,
+      "pools": {
+        "current": 926302
+      },
+      "definition": {
+        "id": "card:mini-bu-zhi",
+        "name": "步骘·小程序",
+        "portraitKey": "ol-bu-zhi",
+        "skillId": "card:mini-hongde",
+        "factionId": "wu",
+        "baseHp": 3,
+        "additionalSkillIds": [
+          "card:mini-dingpan"
+        ],
+        "gender": "Male",
+        "characterId": "character:bu-zhi",
+        "variantId": "card-mini",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

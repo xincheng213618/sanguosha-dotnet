@@ -785,18 +785,25 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
             return _characterYuJinMouMobileOperations.Value.SelectAiMouXiayuanCost(decision, frame);
         if (draft.MinimumCount > 0 && draft.SelectedCardIds.Count >= draft.MinimumCount)
             return decision.Choices.Single(choice => choice.Parameters.GetValueOrDefault("program-action") == "finish-owned-cards");
-        var bonus = frame.TriggerId is not null && draft.CardOwnerSeat == frame.OwnerSeat && draft.RequiredCount == 1
-            ? RecastDrawBonus.Find(GetProgramTrigger(frame).Effects, draft.ResultBind) : null;
-        CardKind Kind(PromptChoice choice)
+        var payments = frame.TriggerId is not null && draft.CardOwnerSeat == frame.OwnerSeat &&
+            (draft.RequiredCount == 1 || draft is { AllowEarlyFinish: true, MinimumCount: 1 })
+            ? GetProgramTrigger(frame).Effects : null;
+        var bonus = payments is not null && draft.RequiredCount == 1
+            ? RecastDrawBonus.Find(payments, draft.ResultBind) : null;
+        var weighted = payments?.Any(e => e.AllowNonEquipmentCost && e.SourceBind == draft.ResultBind) == true;
+        Card Material(PromptChoice choice)
         {
             var id = choice.Cards.Single();
             return _cardZonesOperations._cardZones.CardsAt(_cardZonesOperations._cardZones.GetLocation(id))
-                .Single(card => card.Id == id).Kind;
+                .Single(card => card.Id == id);
         }
         return decision.Choices.Where(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards")
-            .OrderBy(choice => Kind(choice) == CardKind.Peach)
-            .ThenByDescending(choice => bonus is not null && RecastDrawBonus.Matches(bonus, Kind(choice)))
-            .ThenBy(choice => choice.Cards[0]).First();
+            .Select(choice => (Choice: choice, Card: Material(choice)))
+            .OrderBy(item => item.Card.Kind == CardKind.Peach)
+            .ThenByDescending(item => bonus is not null && RecastDrawBonus.Matches(bonus, item.Card.Kind))
+            .ThenByDescending(item => weighted && EquipmentCatalog.IsEquipment(item.Card.Kind))
+            .ThenBy(item => weighted ? CoreNativeAiDecisionsRuntime.GetKeepValue(item.Card, _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat]) : 0)
+            .ThenBy(item => item.Card.Id).First().Choice;
     }
 
     internal void CompleteDetachedProgramBinding(ProgramSkillFrame frame, bool completed)

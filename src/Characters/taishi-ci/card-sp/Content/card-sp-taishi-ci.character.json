@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:taishi-ci",
+  "skills": [
+    {
+      "registrationOrder": 926000,
+      "programBundle": "card-sp-taishi-ci",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:sp-jixu",
+        "name": "击虚",
+        "description": "出牌阶段限一次，你可以令任意名体力值相同的其他角色同时猜测你手牌中是否有【杀】，然后公布猜测和结果。若有，本阶段你使用【杀】时，所有猜错的角色也成为目标。若没有，你弃置所有猜错的角色各一张牌。然后你摸X张牌（X为猜错的人数）。若无人猜错，你结束出牌阶段。",
+        "actionForms": "Active",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 926001,
+      "pools": {
+        "current": 926001
+      },
+      "definition": {
+        "id": "card:sp-taishi-ci",
+        "name": "SP太史慈",
+        "portraitKey": "taishi-ci",
+        "skillId": "card:sp-jixu",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:taishi-ci",
+        "variantId": "card-sp",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

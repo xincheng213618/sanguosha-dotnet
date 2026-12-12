@@ -20,6 +20,8 @@
 
 ## 移动与付款
 
+`discardEquipmentAndResolveJiqiao` 接在本人出牌阶段开始时的 `selectOwnedCards` 后。默认只允许装备牌，保留选择零张时不付款的处理。设置 `allowNonEquipmentCost: true` 时，发动后从手牌和装备区至少选一张，不设牌名或花色限制。付款时冻结实际牌数和其中的装备牌数，按两数之和亮出牌堆顶的牌。所有版本都在弃牌引起的结算完成后才亮牌，取得仍在处理区的非装备牌，将剩余牌移入弃牌堆。[界版配置](../../../src/Characters/huang-yueying/card-jie-sp/Skills/card-jie-sp-huang-yueying.rules.json) · [OL 配置](../../../src/Characters/huang-yueying/ol-sp/Skills/ol-sp-huang-yueying.rules.json)
+
 `cardsMoved` 的 `perOtherOwnerLoss` 在拥有者的实际回合内，按其他角色每批一次的失牌触发。固定使用 `subject: "owner"`、`sourceZones: ["hand", "equipment"]`，不附加移动筛选。`eventSource` 是该批次的原持有人，`grantNextDamageTakenBonus` 可对其发放本回合下一次受伤的加值。[诱战配置](../../../src/Characters/wu-ban/card/Skills/card-wu-ban.rules.json)
 
 `selectAndMoveOwnedCard` 的 `excludeDiscardPhaseSuits: true` 仅用于 `discardPhaseEnded`。由拥有者本人从手牌或装备区必选一张牌弃置，设置 `awaitMovementTriggers: true`，不叠加其他花色条件。按拥有者的有效花色排除无花色牌和回合角色本弃牌阶段已弃过的花色。该阶段没有弃牌时四种花色均可选。[摇佩配置](../../../src/Characters/wang-tao/card/Skills/card-wang-tao.rules.json)
@@ -55,6 +57,8 @@
 `useRandomDeckEquipment` 可成对指定 `sourceBind` 和 `outcomeBind`。前者必须来自较早的 `abolishEquipmentSlot`，后者记录 `used`、`unavailable` 或 `missing`，供 `choiceIs` 分支使用。这种写法要求先用 `selectTarget` 无条件选定一名 `otherLiving`，使用步骤填 `target: owner`、不设 `targetRef`。`resultBind` 仍记录实际使用的牌。缺牌与有牌但不能使用分别处理。见[险卫](../../../src/Characters/cao-an-min/card/Skills/card-cao-an-min.rules.json)。
 
 ## 公开与私有牌堆
+
+`exchangePublicPile` 从手牌或装备区选牌与指定的公开牌堆等量交换。`minimumCards` 默认为 0，允许直接结束选牌。设为 1 时，若持有人没有可换入的牌，跳过触发。发动后必须至少选一张才能结束换入步骤，上限仍由该牌堆的实际牌数决定。
 
 Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理，数量公开程度、牌面可见者、清理与返还分别声明。不能凭技能文案中的“所有牌”把这些区域自动并入普通手牌/装备/判定区集合。
 

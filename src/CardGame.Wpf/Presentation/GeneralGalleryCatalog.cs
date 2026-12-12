@@ -127,6 +127,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:bian-xi", "sp");
         groups.Add("card:cao-an-min", "sp");
         groups.Add("card:fei-yao", "sp");
+        groups.Add("card:sp-taishi-ci", "sp");
         groups.Add("card:dong-wan", "sp");
         groups.Add("card:xue-ling-yun", "sp");
         groups.Add("card:wu-ban", "sp");
@@ -249,6 +250,9 @@ public static class GeneralGalleryCatalog
         groups.Add("card:jie-zhuge-zhan", "boundary");
         groups.Add("card:jie-zhang-liang", "boundary");
         groups.Add("card:jie-du-ji", "boundary");
+        groups.Add("card:jie-cai-yong", "boundary");
+        groups.Add("card:jie-sp-huang-yueying", "boundary");
+        groups.Add("card:jie-sp-taishi-ci", "boundary");
         groups.Add("boundary:ling-tong-mobile", "boundary-fame");
         groups.Add("boundary:han-dang-mobile", "boundary-fame");
         groups.Add("card:anniversary-jie-han-dang", "boundary-fame");
@@ -830,6 +834,7 @@ public static class GeneralGalleryCatalog
         groups.Add("ol:dong-zhao", "other");
         groups.Add("ol:huang-yueying-sp", "other");
         groups.Add("ol:bu-zhi", "other");
+        groups.Add("card:mini-bu-zhi", "other");
         groups.Add("ol:dong-bai", "other");
         groups.Add("ol:zhao-xiang", "other");
         groups.Add("ol:he-qi", "other");

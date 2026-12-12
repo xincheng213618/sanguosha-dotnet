@@ -628,6 +628,14 @@ internal static class GeneralGalleryPerformanceChecks
                 "Jie Liu Chen's Qinwang is a lord skill.");
 
             model.SelectGeneralGallerySeriesCommand.Execute("boundary");
+            model.GeneralGallerySearchText = "界蔡邕";
+            CheckEdition("card:jie-cai-yong", "界蔡邕", "boundary", "qun", 3, "cai-yong",
+                "card:jie-bizhuan", "card:jie-tongbo");
+            model.GeneralGallerySearchText = "界SP黄月英";
+            CheckEdition("card:jie-sp-huang-yueying", "界SP黄月英", "boundary", "qun", 3, "ol:huang-yueying-sp",
+                "card:jie-sp-jiqiao", "card:jie-sp-linglong");
+            model.GeneralGallerySearchText = "界SP太史慈";
+            CheckEdition("card:jie-sp-taishi-ci", "界SP太史慈", "boundary", "qun", 4, "taishi-ci", "card:jie-sp-jixu");
             model.GeneralGallerySearchText = "界张梁";
             CheckEdition("card:jie-zhang-liang", "界张梁", "boundary", "qun", 4, "shanhe:s5-zhang-liang-2656",
                 "card:jie-jijun", "card:jie-fangtong");
@@ -680,6 +688,12 @@ internal static class GeneralGalleryPerformanceChecks
             }
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
+            model.GeneralGallerySearchText = "步骘";
+            CheckEdition("card:mini-bu-zhi", "步骘·小程序", "other", "wu", 3, "ol-bu-zhi",
+                "card:mini-hongde", "card:mini-dingpan");
+            model.GeneralGallerySearchText = "SP太史慈";
+            CheckEdition("card:sp-taishi-ci", "SP太史慈", "sp", "qun", 4, "taishi-ci", "card:sp-jixu");
+
             model.GeneralGallerySearchText = "刘谌";
             CheckEdition("classic:liu-chen", "刘谌", "fame", "shu", 4, "liu-chen", "classic:zhanjue", "classic:qinwang");
 

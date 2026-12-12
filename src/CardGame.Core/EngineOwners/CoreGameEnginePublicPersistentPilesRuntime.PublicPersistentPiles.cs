@@ -3,6 +3,12 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
 {
+    [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 926100, SkillProgramEffectOp.ExchangePublicPile)]
+    internal bool CanPayForPileExchange(ProgramTriggerLegalityContext gate) =>
+        !gate.Trigger.Effects.Any(e => e.Op == SkillProgramEffectOp.ExchangePublicPile && e.MinimumCards == 1) ||
+        _corePhysicalOwnedCardQueriesOperations.GetHand(gate.Owner).Count > 0 ||
+        _corePhysicalOwnedCardQueriesOperations.GetEquipment(gate.Owner).Count > 0;
+
     [ProgramTriggerLegality(ProgramTriggerLegalityPhase.BeforeCondition, 924440, SkillProgramEffectOp.ObtainOwnPublicPile)]
     internal bool HasOwnPublicPile(ProgramTriggerLegalityContext gate) =>
         gate.Context.Window == SkillProgramTriggerWindow.DrawPhaseStarting &&
@@ -96,7 +102,8 @@ internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
     internal void PublishPublicPileChoice(ProgramSkillFrame frame)
     {
         var draft = frame.PublicPileDraft!;
-        var handOnly = ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!).GetPausedInstruction(frame.InstructionIndex).Effect.Op == SkillProgramEffectOp.ExchangePublicPileHand;
+        var operation = ProgramInstructionResolver.Default.Resolve(frame, _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Program!).GetPausedInstruction(frame.InstructionIndex).Effect;
+        var handOnly = operation.Op == SkillProgramEffectOp.ExchangePublicPileHand;
         var choices = new List<PromptChoice>();
         void Add(string token, string label, IReadOnlyList<int> cards, IReadOnlyList<int> seats) => choices.Add(new(new ChoiceId($"public-pile.frame-{(frame.Id)}.{(draft.Stage)}.{(token)}"), label, cards, seats, new Dictionary<string, string> { ["program-action"] = "public-pile", ["frame-id"] = frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["stage"] = draft.Stage, ["token"] = token }));
         if (draft.Stage == "source")
@@ -110,7 +117,8 @@ internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
             if (draft.OwnedIds.Count < _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Count)
                 foreach (var card in PublicPileExchangeOwnedCards(frame).Where(card => !draft.OwnedIds.Contains(card.Id)))
                     Add("card-" + card.Id, "换入【" + card.DisplayName + " " + CoreNativeCardClassificationsRuntime.GetSuitDisplayName(card.Suit) + card.RankText + "】", [card.Id], []);
-            Add("finish", draft.OwnedIds.Count == 0 ? (handOnly ? "不交换" : "不交换，检查公开牌堆花色") : "完成换入牌选择", [], []);
+            if (draft.OwnedIds.Count >= operation.MinimumCards)
+                Add("finish", draft.OwnedIds.Count == 0 ? (handOnly ? "不交换" : "不交换，检查公开牌堆花色") : "完成换入牌选择", [], []);
         }
         else if (draft.Stage == "pile")
             foreach (var card in _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Where(card => !draft.PileIds.Contains(card.Id)))
@@ -166,7 +174,8 @@ internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
         var finish = selected.Parameters.GetValueOrDefault("token") == "finish";
         if (finish)
         {
-            if (draft.Stage != "owned" || selected.Cards.Count != 0 || selected.Targets.Count != 0)
+            if (draft.Stage != "owned" || draft.OwnedIds.Count < effect.MinimumCards ||
+                selected.Cards.Count != 0 || selected.Targets.Count != 0)
                 throw new InvalidOperationException("Only the owned selection may finish early.");
             _coreNativePromptBoundaryOperations.ClearPendingDecision();
             if (draft.OwnedIds.Count == 0)
@@ -266,7 +275,10 @@ internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
             if (available is null || draft.OwnedIds.Count > 0)
                 return decision.Choices.Single(choice => choice.Cards.Count == 0);
             var payment = PublicPileExchangeOwnedCards(frame).Single(card => card.Id == available.Cards[0]);
-            return _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Any(card => CoreNativeAiDecisionsRuntime.GetKeepValue(card, owner) > CoreNativeAiDecisionsRuntime.GetKeepValue(payment, owner)) ? available : decision.Choices.Single(choice => choice.Cards.Count == 0);
+            var finish = decision.Choices.SingleOrDefault(choice => choice.Cards.Count == 0);
+            return finish is null || _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Any(card =>
+                CoreNativeAiDecisionsRuntime.GetKeepValue(card, owner) > CoreNativeAiDecisionsRuntime.GetKeepValue(payment, owner))
+                ? available : finish;
         }
 
         if (draft.Stage == "pile")
@@ -287,6 +299,8 @@ internal sealed partial class CoreGameEnginePublicPersistentPilesRuntime
 
         var source = _corePublicPileSourcesOperations.PublicPileDraftSource(draft);
         var distributing = paused.Op == SkillProgramEffectOp.DistributeBoundCards;
+        if (draft.Stage == "pile" && draft.OwnedIds.Count < paused.MinimumCards)
+            throw new InvalidOperationException("A public pile withdrawal requires the committed minimum payment.");
         if (draft.OwnerSeat != frame.OwnerSeat || source is null || source.SkillId != draft.SourceSkillId || source.Capacity != draft.Capacity || (!distributing && ((paused.Op == SkillProgramEffectOp.ExchangePublicPileHand ? draft.Capacity < 0 : draft.Capacity is < 1 or > 16 || paused.Amount != draft.Capacity) || paused.SkillIds.SingleOrDefault() != draft.SourceSkillId)) || (draft.Stage == "distribute" ? !distributing : paused.Op is not (SkillProgramEffectOp.ExchangePublicPile or SkillProgramEffectOp.ExchangePublicPileHand)) || draft.Stage is not ("owned" or "pile" or "distribute") || draft.OwnedIds.Count > (draft.Capacity == 0 ? _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Count : draft.Capacity) || draft.OwnedIds.Count != draft.OwnedLocations.Count || draft.OwnedIds.Distinct().Count() != draft.OwnedIds.Count || draft.PileIds.Distinct().Count() != draft.PileIds.Count || draft.PileIds.Count > draft.OwnedIds.Count || draft.RemainingIds.Distinct().Count() != draft.RemainingIds.Count || draft.RemainingIds.Count > (draft.Capacity == 0 ? _corePublicPileSourcesOperations.PublicPileDraftCards(draft).Count : draft.Capacity) || draft.OwnedLocations.Any(location => paused.Op == SkillProgramEffectOp.ExchangePublicPileHand && location.Zone != CardZoneKind.Hand) || draft.OwnedIds.Where((id, index) => draft.OwnedLocations[index].OwnerSeat != frame.OwnerSeat || draft.OwnedLocations[index].Zone is not (CardZoneKind.Hand or CardZoneKind.Equipment) || _cardZonesOperations._cardZones.GetLocation(id) != draft.OwnedLocations[index]).Any() || draft.PileIds.Concat(draft.RemainingIds).Any(id => _cardZonesOperations._cardZones.GetLocation(id) != source.Location))
             throw new InvalidOperationException("Public pile draft lost capacity, physical ownership, equal cost or instruction provenance.");
         if (distributing)

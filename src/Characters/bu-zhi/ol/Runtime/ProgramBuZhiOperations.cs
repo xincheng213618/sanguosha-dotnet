@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 namespace CardGame.Core;
+public sealed record BuZhiDrawReturn(int Recipient, int Actual, long Before, long After);
+
 public sealed record BuZhiReceipt
 {
     public CardConversionSource Source {get;init;}=null!;
@@ -15,6 +17,8 @@ public sealed record BuZhiReceipt
     public long After {get;init;}
     public int Actual {get;init;}
     public bool DamageIssued {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BuZhiDrawReturn? Draw { get; init; }
     private IReadOnlyList<int> _paid=Array.Empty<int>();
     public IReadOnlyList<int> PaidIds {get=>_paid;init=>_paid=Array.AsReadOnly(value.ToArray());}
 }
@@ -48,7 +52,7 @@ internal static class BuZhiComposition
     {
         if(!a.Effects.Any(e=>e.Op==SkillProgramEffectOp.ResolveRebelCountEquipmentChoice))return;
         if(a.Effects is not [{Op:SkillProgramEffectOp.ResolveRebelCountEquipmentChoice}] || a.MinCards!=0 || a.MaxCards!=0 || a.MinTargets!=1 || a.MaxTargets!=1 ||
-            a.TargetKind!=SkillProgramTargetKind.AnyLiving || a.UsesPerPhase!=1 || a.UsesPerTurn is not null || a.UsesPerGame is not null || a.Condition.Kind!=SkillProgramConditionKind.Always)
-            throw new InvalidOperationException(path+": rebel-count equipment choice requires one actual living equipped target and its native dynamic phase limit.");
+            a.TargetKind!=SkillProgramTargetKind.AnyLiving || a.UsesPerPhase is not (1 or BuZhiEditions.LivingCap) || a.UsesPerTurn is not null || a.UsesPerGame is not null || a.Condition.Kind!=SkillProgramConditionKind.Always)
+            throw new InvalidOperationException(path+": equipment choice requires one actual living equipped target and its native dynamic phase limit.");
     }
 }

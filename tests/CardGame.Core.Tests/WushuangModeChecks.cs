@@ -242,9 +242,11 @@ internal static partial class WushuangModeChecks
         {
             var source = StandardWushuangContentRegistry.Create();
             WushuangLegacyOpeningFixture.CopyModeFactories(builder, source, legacyOpeningTactic);
+            // StandardContentPackage already registers the shared Delusion Crown.
             foreach (var skill in source.Skills.Values.Where(s =>
                 s.Id.StartsWith("wushuang:", StringComparison.Ordinal) || s.Id.StartsWith("shanhe:", StringComparison.Ordinal) ||
-                s.Id.StartsWith("hulao:", StringComparison.Ordinal) || s.Id.StartsWith("shenwu:", StringComparison.Ordinal) ||
+                s.Id.StartsWith("hulao:", StringComparison.Ordinal) ||
+                (s.Id.StartsWith("shenwu:", StringComparison.Ordinal) && s.Id != "shenwu:delusion-crown") ||
                 s.Id.StartsWith("ghost:", StringComparison.Ordinal))) builder.AddSkill(skill);
             var categoryRefundActivation = grantCategoryRefund ? """
                 ,{"id":"acquire-category-refund","minCards":0,"maxCards":0,"minTargets":0,"maxTargets":0,"targetKind":"anyLiving","usesPerTurn":1,"effects":[{"op":"grantSkills","target":"owner","skillIds":["ol:sanchen"]}]}

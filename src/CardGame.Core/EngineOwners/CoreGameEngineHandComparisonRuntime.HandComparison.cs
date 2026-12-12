@@ -12,7 +12,8 @@ internal sealed partial class CoreGameEngineHandComparisonRuntime
         var op = features.ForOperation(SkillProgramEffectOp.CompareSelectedHandWithHpHand).SingleOrDefault(e => e.Op == SkillProgramEffectOp.CompareSelectedHandWithHpHand);
         if (op is null)
             return features.HasOperation(SkillProgramEffectOp.ResolveRebelCountEquipmentChoice)
-                ? _roles.CountLiving(Role.Rebel)
+                ? _selection.ProgramSelections.PhaseLimit(new(owner.Seat, program,
+                    ProgramInstructionResolver.Default.Resolve(program, ProgramInstructionSourceKind.Activation, activation.Id)))
                 : activation.UsesPerPhase;
         var instance = instanceId ?? _coreNationalSkillsOperations.GetRuntimeSkillInstanceId(owner, program.Id);
         return HandComparisonHistory().OfType<ProgramHandComparisonResolvedEvent>().Any(e => e.OwnerSeat == owner.Seat && e.SkillId == program.Id && e.SkillInstanceId == instance && e.StateId == op.StateId && e.TurnNumber == _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber && e.RankMatched) ? 2 : 1;
