@@ -39,6 +39,7 @@ internal static class ProgramEntryCapabilities
         SkillProgramTriggerWindow.ActualPhaseEnded or
         SkillProgramTriggerWindow.IdentityGeneralAppeared or
         SkillProgramTriggerWindow.PindianBeforeReveal or
+        SkillProgramTriggerWindow.PindianCommitted or
         SkillProgramTriggerWindow.PindianResultDetermined or
         SkillProgramTriggerWindow.DuelResponseFailed or
         SkillProgramTriggerWindow.PindianCardsRevealed or

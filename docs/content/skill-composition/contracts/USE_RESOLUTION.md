@@ -104,6 +104,7 @@ If a rule imposes HP loss for retaining the original target, the finalized windo
 
 | Producer | Rule-specific boundary |
 | --- | --- |
+| Single-target card contest | `startCardActionPindian` on a finalized basic card or ordinary trick uses the actual actor or the principal target. The card user must win outright for a whole-use episode. A loss or tie invalidates the original use. The initiating skill instance compares its own win, loss or tie across directions and turns, independently of the two trigger limits. The resulting draw resumes that same instruction after movement observers. |
 | Same-kind payment, automatic trick repeats, Guandu and mode repeats | Issue whole-use effects. Payment and mode eligibility stay with the producer. Guandu requires current native target legality before starting its copy. |
 | 费祎合众 | Bind the original turn grant and rank match to the actual use before issuing a whole-use episode. A returned grant frame can supply its original source identity. |
 | 乐大乔姊希 | Issue the exact live execution slot after selection and judgment. Borrowed Sword retains its execution pair. Repeated seats are resolved by slot. |

@@ -10,9 +10,13 @@ internal sealed partial class CoreGameEngineAlcoholIdentityPoliciesRuntime
     {
         if (card.Kind != CardKind.Alcohol || !HasAlcoholKingIdentityPolicy(owner) || !ReferenceEquals(_resolutionStackOperations._resolutionStack.LastOrDefault(), frame) || frame.PindianStep != PindianStep.ChooseOpponentCard || owner.Seat != (source ? frame.SourceSeat : frame.OpponentSeat))
             return null;
-        // Both arguments are the actual validated selections in RevealPindian,
-        // including a precisely reserved source top or the opponent's current top.
-        if (source && (frame.SourceCardId != card.Id || frame.SourceUsesDrawPileTop != top) || _cardZonesOperations._cardZones.GetLocation(card.Id) != (top ? source ? CardLocation.Processing : CardLocation.DrawPile : CardLocation.Hand(owner.Seat)) || source && top && (frame.ParentProcessingCardIds ?? []).Contains(card.Id))
+        // A pre-reveal window can also have reserved the opponent's top.
+        var expected = source ? (top ? CardLocation.Processing : CardLocation.Hand(owner.Seat))
+            : frame.OpponentPindianLocation(top);
+        if (source && (frame.SourceCardId != card.Id || frame.SourceUsesDrawPileTop != top) ||
+            !source && frame.Commitment?.OpponentReservation is { } entry && (!top || entry.CardId != card.Id) ||
+            _cardZonesOperations._cardZones.GetLocation(card.Id) != expected ||
+            top && (frame.ParentProcessingCardIds ?? []).Contains(card.Id))
             return null;
         return 13;
     }

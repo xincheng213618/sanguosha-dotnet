@@ -59,6 +59,20 @@ public sealed class SkillRuntimeStateStore
     private readonly Dictionary<SkillStateKey, SkillPolarity> _polarities = [];
     private readonly Dictionary<ProgramChoiceMemoryKey, string> _lastParticipantChoices = [];
 
+    private readonly Dictionary<(int OwnerSeat, string SkillId, string InstanceId), int> _lastContestResults = [];
+
+    // Both directions of the same skill compare the holder's own win, tie or loss.
+    internal bool RecordContestResult(ProgramSkillFrame frame, ProgramPindianResultBinding result)
+    {
+        if (result.SourceSeat != frame.OwnerSeat || result.OpponentSeat == frame.OwnerSeat)
+            throw new InvalidOperationException("A contest result requires its original initiating skill owner.");
+        var key = (frame.OwnerSeat, frame.SkillId, frame.SkillInstanceId);
+        var outcome = result.SourceRank.CompareTo(result.OpponentRank);
+        var repeated = _lastContestResults.TryGetValue(key, out var previous) && previous == outcome;
+        _lastContestResults[key] = outcome;
+        return repeated;
+    }
+
     private readonly Dictionary<(int OwnerSeat, string SkillId, string InstanceId), IReadOnlyList<RecordedParticipantHand>> _recordedHands = [];
     private readonly Dictionary<(int RecipientSeat, string EffectId), int> _issuedHandLimits = [];
 
@@ -155,6 +169,8 @@ public sealed class SkillRuntimeStateStore
         foreach (var key in _usage.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray()) _usage.Remove(key);
         foreach (var key in _issuedHandLimits.Keys.Where(key => key.RecipientSeat == ownerSeat).ToArray())
             _issuedHandLimits.Remove(key);
+        foreach (var key in _lastContestResults.Keys.Where(key => key.OwnerSeat == ownerSeat).ToArray())
+            _lastContestResults.Remove(key);
         foreach (var (key, hands) in _recordedHands.ToArray())
         {
             if (key.OwnerSeat == ownerSeat)
@@ -249,6 +265,8 @@ public sealed class SkillRuntimeStateStore
             _polarities[stateKey] = initialState;
         else
             _polarities.Remove(stateKey);
+        foreach (var key in _lastContestResults.Keys.Where(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId).ToArray())
+            _lastContestResults.Remove(key);
         foreach (var key in _recordedHands.Keys.Where(key => key.OwnerSeat == ownerSeat && key.SkillId == skillId).ToArray())
             _recordedHands.Remove(key);
         foreach (var key in _lastParticipantChoices.Keys

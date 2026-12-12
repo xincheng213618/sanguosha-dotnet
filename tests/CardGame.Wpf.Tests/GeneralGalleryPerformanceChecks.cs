@@ -692,6 +692,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "星王朗";
+            var starWangLang = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:star-wang-lang");
+            Program.Assert(starWangLang.IsPlayable && starWangLang.HealthImages.Count == 4 &&
+                starWangLang.Skills.Select(skill => skill.Name).SequenceEqual(["负隅", "瞻势"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(starWangLang.GeneralId),
+                "Mobile Star Wang Lang has the two mobile star skills in classic identity.");
+
             model.GeneralGallerySearchText = "星马岱";
             var starMaDai = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:star-ma-dai");
             Program.Assert(starMaDai.IsPlayable && starMaDai.HealthImages.Count == 4 &&

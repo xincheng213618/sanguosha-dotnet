@@ -32,8 +32,11 @@ internal sealed partial class CoreGameEnginePindianPoliciesRuntime
     }
 
     private bool HoldsPindianSourceTop(PindianFrame frame) => frame.SourceCardId is { } id &&
-        frame.SourceTopReservationSequence is { } entry && _zoneEntries.CurrentEntry(CardLocation.Processing, id) == entry &&
-        !(frame.ParentProcessingCardIds ?? []).Contains(id);
+        frame.SourceTopReservationSequence is { } entry && HoldsPindianTop(frame, new(id, entry));
+
+    internal bool HoldsPindianTop(PindianFrame frame, PindianProcessingEntry entry) =>
+        _zoneEntries.CurrentEntry(CardLocation.Processing, entry.CardId) == entry.EntrySequence &&
+        !(frame.ParentProcessingCardIds ?? []).Contains(entry.CardId);
 
     internal (int CardId, int? ReservationSequence) ReserveOrReadPindianTop(CharacterState owner, bool reserve)
     {
@@ -43,14 +46,27 @@ internal sealed partial class CoreGameEnginePindianPoliciesRuntime
         var binding = _coreProgramCardPoliciesOperations.CardPolicies(owner, SkillProgramCardPolicyKind.PindianTopCardChoice).First();
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PindianTopSourceChosenEvent(owner.Seat, new(binding.Source.SkillId, binding.Policy.Id, owner.Seat, binding.Source.SkillInstanceId), card.Id));
         _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 发动【{(_contentRegistryOperations._contentRegistry.GetSkill(binding.Source.SkillId).Name)}】，使用牌堆顶的牌拼点。", owner.Seat);
-        if (!reserve) return (card.Id, null);
+        return (card.Id, reserve ? ReservePindianTop(card, false) : null);
+    }
 
+    internal PindianProcessingEntry ReservePrivatePindianTop(int cardId)
+    {
+        var card = _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Last();
+        if (card.Id != cardId)
+            throw new InvalidOperationException("Pindian lost the opponent's original draw-pile selection.");
+        return new(card.Id, ReservePindianTop(card, true));
+    }
+
+    private int ReservePindianTop(Card card, bool hidden)
+    {
         CardMovementRecord? reservation = null;
         _corePhysicalMovementFacadesOperations.MoveCard(card, CardLocation.DrawPile, CardLocation.Processing,
-            new CardMoveReason("pindian.reserve-top"), movement => reservation = movement);
+            hidden ? CoreGameEngineSimultaneousPindianSelectionsDefinitions.SimultaneousTopReservationReason
+                : new CardMoveReason("pindian.reserve-top"), movement => reservation = movement,
+            emitCardMovedEvents: !hidden, disclosure: hidden ? CardMovementDisclosure.FaceDown : default);
         if (reservation is not { From: var from, To: var to } || from != CardLocation.DrawPile || to != CardLocation.Processing)
             throw new InvalidOperationException("Pindian did not reserve its original draw-pile selection in Processing.");
-        return (card.Id, reservation.Sequence);
+        return reservation.Sequence;
     }
 
     internal PindianProcessingEntry RevealPindianMaterial(Card card, CardLocation from, long? reservationSequence)
@@ -77,6 +93,8 @@ internal sealed partial class CoreGameEnginePindianPoliciesRuntime
             return _corePindianOperations.AvailablePindianCards(frame);
         if (frame.WuLuKangContest is not null)
             return _characterLuKangWumiaoOperations.WuLuKangHeldProcessing(frame).ToArray();
-        return frame.SourceUsesDrawPileTop && frame.SourceCardId is { } id && HoldsPindianSourceTop(frame) ? [id] : [];
+        int[] source = frame.SourceUsesDrawPileTop && frame.SourceCardId is { } id && HoldsPindianSourceTop(frame) ? [id] : [];
+        return frame.Commitment?.OpponentReservation is { } opponent && HoldsPindianTop(frame, opponent)
+            ? [.. source, opponent.CardId] : source;
     }
 }

@@ -3,6 +3,11 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEnginePindianRuntime
 {
+    [ProgramViewContributor(ProgramViewContribution.ConcealedCardExclusion, 15)]
+    internal bool IsPairPrivateTopCard(int id) => _resolutionStackOperations._resolutionStack.OfType<PindianFrame>()
+        .Any(p => p.ProcessingEntries is null && p.Commitment is { } c &&
+            (p.SourceUsesDrawPileTop && p.SourceCardId == id || c.OpponentReservation?.CardId == id));
+
     internal void BeginSharedPindian(long parentId, SkillPromptPresentation presentation, int sourceSeat, int? opponentSeat = null, int? sourceCardId = null, string? programResultBind = null, SkillProgramCardSetVisibility programResultVisibility = SkillProgramCardSetVisibility.Public, PindianOwnedPileSource? ownedPileSource = null)
     {
         if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not null || _resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != parentId || _resolutionStackOperations._resolutionStack.Any(item => item is PindianFrame) || !_coreMatchParticipantsPlayersAccess._players[sourceSeat].IsAlive || !_pindianPolicyQueries.HasPindianInput(sourceSeat) || opponentSeat is { } opponent && !_pindianPolicyQueries.CanBePindianTarget(sourceSeat, opponent))
@@ -145,14 +150,16 @@ internal sealed partial class CoreGameEnginePindianRuntime
             throw new InvalidOperationException("Pindian lost its original draw-pile reservation before reveal.");
         if (_characterLuKangWumiaoOperations.TryBeginWuLuKangPairBeforeReveal(frame, opponentCardId, opponentTop))
             return;
-        if (_characterPangJiOlOperations.TryBeginDouyuPairPreReveal(frame, opponentCardId, opponentTop))
-            return;
         var source = _coreMatchParticipantsPlayersAccess._players[frame.SourceSeat];
         var opponent = _coreMatchParticipantsPlayersAccess._players[frame.OpponentSeat!.Value];
         _corePindianOwnedPileSourcesOperations.Value.AssertOwnedPilePindianSource(frame);
         var sourceLocation = frame.OwnedPileSource?.Pile.Location ?? (frame.SourceUsesDrawPileTop ? CardLocation.Processing : CardLocation.Hand(source.Seat));
         var sourceInput = _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, source.Seat, frame.SourceCardId!.Value, sourceLocation, 0, frame.SourceUsesDrawPileTop);
-        var opponentInput = _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, opponent.Seat, opponentCardId, opponentTop ? CardLocation.DrawPile : CardLocation.Hand(opponent.Seat), 0, opponentTop);
+        var opponentInput = _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, opponent.Seat, opponentCardId, frame.OpponentPindianLocation(opponentTop), 0, opponentTop);
+        if (_commitments.OpenPair(frame, opponentCardId, opponentTop, sourceInput.CardId, opponentInput.CardId, opponentInput.From))
+            return;
+        if (_characterPangJiOlOperations.TryBeginDouyuPairPreReveal(frame, opponentCardId, opponentTop))
+            return;
         sourceLocation = sourceInput.From;
         var sourceCard = _cardZonesOperations._cardZones.CardsAt(sourceLocation).Single(card => card.Id == sourceInput.CardId);
         var opponentCard = _cardZonesOperations._cardZones.CardsAt(opponentInput.From).Single(card => card.Id == opponentInput.CardId);
@@ -161,7 +168,7 @@ internal sealed partial class CoreGameEnginePindianRuntime
         var sourceEntry = _corePindianPoliciesOperations.RevealPindianMaterial(sourceCard, sourceLocation,
             sourceInput.ReservationSequence ?? frame.SourceTopReservationSequence);
         var opponentEntry = _corePindianPoliciesOperations.RevealPindianMaterial(opponentCard, opponentInput.From,
-            opponentInput.ReservationSequence);
+            opponentInput.ReservationSequence ?? frame.Commitment?.OpponentReservation?.EntrySequence);
         frame = (PindianFrame)_resolutionStackOperations._resolutionStack[^1];
         _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with
         {
@@ -231,6 +238,8 @@ internal sealed partial class CoreGameEnginePindianRuntime
                 PindianResultBindings = Array.AsReadOnly(program.PindianResultBindings.Append(binding).ToArray())
             });
             _corePindianHandReturnsOperations.RecordPindianHandContestReturn(_coreProgramLifecycleOperations.GetActiveProgramFrame(program.Id), frame);
+            if (_commitments.Reward(program.Id, frame.Commitment?.Compare(result)))
+                return;
             _coreRuntimeOperations.AdvanceRuntimeProgram(program.Id);
         }
         else
@@ -267,6 +276,8 @@ internal sealed partial class CoreGameEnginePindianRuntime
         foreach (var owned in frames)
             _corePindianOwnedPileSourcesOperations.Value.AssertOwnedPilePindianSource(owned);
         if (frames.Length == 0)
+            return;
+        if (frames.Length == 1 && _commitments.IsPairWindow(frames[0]))
             return;
         if (frames.Length == 1 && _characterJianYongBoundaryMobileOperations.IsBoundaryJianYongZongshiSubtree(frames[0]))
             return;

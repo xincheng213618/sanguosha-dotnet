@@ -1,0 +1,34 @@
+{
+  "skills": [
+    {
+      "id": "mobile:star-fuyu", "revision": 1,
+      "triggers": [
+        {
+          "id": "incoming", "window": "cardUseTargetsFinalized", "ownerRelation": "target",
+          "cardCategories": ["basic", "instantTrick"], "optional": true, "usageScope": "turn", "usageLimit": 1,
+          "effects": [
+            { "op": "startCardActionPindian", "target": "owner", "opponentRef": { "kind": "actor" },
+              "resultBind": "contest", "visibility": "public" },
+            { "op": "resolveSoleTargetContest", "target": "owner", "sourceBind": "contest", "amount": 2 }
+          ]
+        },
+        {
+          "id": "outgoing", "window": "cardUseTargetsFinalized", "ownerRelation": "actor",
+          "cardCategories": ["basic", "instantTrick"], "optional": true, "usageScope": "turn", "usageLimit": 1,
+          "effects": [
+            { "op": "startCardActionPindian", "target": "owner", "opponentRef": { "kind": "eventTarget" },
+              "resultBind": "contest", "visibility": "public" },
+            { "op": "resolveSoleTargetContest", "target": "owner", "sourceBind": "contest", "amount": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mobile:star-zhanshi", "revision": 1,
+      "triggers": [{
+        "id": "predict", "window": "pindianCommitted", "subject": "owner", "optional": true,
+        "effects": [{ "op": "predictPindianWinners", "target": "owner", "amount": 3 }]
+      }]
+    }
+  ]
+}

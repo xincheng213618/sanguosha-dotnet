@@ -163,12 +163,14 @@ internal sealed partial class CoreGameEngineSimultaneousPindianSelectionsRuntime
     {
         if (_characterLuKangWumiaoOperations.TryBeginWuLuKangGroupBeforeReveal(f))
             return;
-        if (_characterPangJiOlOperations.TryBeginDouyuSimultaneousPreReveal(f))
-            return;
         var r = f.SimultaneousPindian!;
         var inputs = r.Cards.Select(c => _characterLuKangWumiaoOperations.WuLuKangActualInput(f, c.Seat, c.CardId, SimultaneousOriginalLocation(r, c), c.OriginalRank, r.TopReceipts.Any(t => t.CardId == c.CardId))).ToArray();
         if (inputs.Any(c => c.CardId <= 0 || _cardZonesOperations._cardZones.GetLocation(c.CardId) != c.From))
             throw new InvalidOperationException("A simultaneous private commitment lost its original or exactly paid replacement entity.");
+        if (_commitments.OpenGroup(f, inputs.Select(input => input.CardId)))
+            return;
+        if (_characterPangJiOlOperations.TryBeginDouyuSimultaneousPreReveal(f))
+            return;
         var before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence;
         var processingEntries = new List<PindianProcessingEntry>(inputs.Length);
         foreach (var input in inputs)

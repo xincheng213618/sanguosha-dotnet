@@ -234,7 +234,11 @@ internal sealed partial class CoreGameEngineSimultaneousPindianRuntime
             if (DrainSimultaneousChildren(f))
                 return true;
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new SimultaneousPindianCompletedEvent(f.Id, SimultaneousSource(f), r.ComparisonIndex));
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { SimultaneousPindian = null, PendingMovementContinuation = null });
+            var commitment = f.PindianCommitment;
+            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { SimultaneousPindian = null, PendingMovementContinuation = null, PindianCommitment = null });
+            if (_commitments.Reward(f.Id, commitment))
+                return true;
+            f = _coreProgramLifecycleOperations.GetActiveProgramFrame(f.Id);
             _coreSkillProgramsOperations.FinishProgramSkill(f, true);
             return true;
         }
@@ -283,7 +287,10 @@ internal sealed partial class CoreGameEngineSimultaneousPindianRuntime
                 {
                     ComparisonIssued = true
                 };
-                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { SimultaneousPindian = r });
+                _coreRuntimeOperations.ReplaceRuntimeTop(f = f with
+                {
+                    SimultaneousPindian = r, PindianCommitment = f.PindianCommitment?.Compare(pair)
+                });
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new PindianResultDeterminedEvent(f.Id, f.SkillId, pair));
             }
 

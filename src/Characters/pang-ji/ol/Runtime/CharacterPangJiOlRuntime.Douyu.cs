@@ -50,7 +50,10 @@ internal sealed partial class CharacterPangJiOlRuntime
     {
         if (frame.DouyuContest is { } existing)
         {
-            if (!existing.Ready || existing.Simultaneous || existing.ParentFrameId != frame.Id || existing.OriginalCards[1].CardId != _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, frame.OpponentSeat!.Value, opponentCardId, opponentTop ? CardLocation.DrawPile : CardLocation.Hand(frame.OpponentSeat.Value), 0, opponentTop).CardId || existing.OriginalCards[1].Top != _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, frame.OpponentSeat!.Value, opponentCardId, opponentTop ? CardLocation.DrawPile : CardLocation.Hand(frame.OpponentSeat.Value), 0, opponentTop).Top)
+            var actual = _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, frame.OpponentSeat!.Value,
+                opponentCardId, frame.OpponentPindianLocation(opponentTop), 0, opponentTop);
+            if (!existing.Ready || existing.Simultaneous || existing.ParentFrameId != frame.Id ||
+                existing.OriginalCards[1].CardId != actual.CardId || existing.OriginalCards[1].Top != actual.Top)
                 throw new InvalidOperationException("Douyu cannot replace its original native pair return.");
             return false;
         }
@@ -68,12 +71,18 @@ internal sealed partial class CharacterPangJiOlRuntime
         from = sourceInput.From;
         sourceId = sourceInput.CardId;
         var sourceCard = _cardZonesOperations._cardZones.CardsAt(from).Single(c => c.Id == sourceId);
-        var opponentFrom = opponentTop ? CardLocation.DrawPile : CardLocation.Hand(opponent);
+        var opponentFrom = frame.OpponentPindianLocation(opponentTop);
         var opponentInput = _characterLuKangWumiaoOperations.WuLuKangActualInput(frame, opponent, opponentCardId, opponentFrom, 0, opponentTop);
+        if (frame.Commitment?.OpponentReservation is { } entry)
+        {
+            if (!opponentTop || entry.CardId != opponentCardId || !_corePindianPoliciesOperations.HoldsPindianTop(frame, entry))
+                throw new InvalidOperationException("Douyu lost the opponent's private top reservation.");
+            opponentInput = opponentInput with { ReservationSequence = entry.EntrySequence };
+        }
         opponentFrom = opponentInput.From;
         opponentCardId = opponentInput.CardId;
         var opponentCard = _cardZonesOperations._cardZones.CardsAt(opponentFrom).Single(c => c.Id == opponentCardId);
-        if (opponentTop && frame.WuLuKangContest is null && _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Last().Id != opponentCardId)
+        if (opponentTop && opponentFrom == CardLocation.DrawPile && _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile).Last().Id != opponentCardId)
             throw new InvalidOperationException("Douyu cannot choose a different private opponent top.");
         long? reserved = frame.WuLuKangContest is not null ? sourceInput.ReservationSequence : frame.SourceTopReservationSequence;
         CaptureDouyuContest(frame, false, frame.SourceSeat, [new(frame.SourceSeat, sourceId, sourceCard.Kind, from, frame.WuLuKangContest is not null ? sourceInput.Rank : _coreAlcoholIdentityPoliciesOperations.CaptureAlcoholPindianRank(frame, _coreMatchParticipantsPlayersAccess._players[frame.SourceSeat], sourceCard, true, frame.SourceUsesDrawPileTop) ?? _corePindianPoliciesOperations.EffectivePindianRank(_coreMatchParticipantsPlayersAccess._players[frame.SourceSeat], sourceCard), sourceInput.Top, reserved), new(opponent, opponentCardId, opponentCard.Kind, opponentFrom, frame.WuLuKangContest is not null ? opponentInput.Rank : _coreAlcoholIdentityPoliciesOperations.CaptureAlcoholPindianRank(frame, _coreMatchParticipantsPlayersAccess._players[opponent], opponentCard, false, opponentTop) ?? _corePindianPoliciesOperations.EffectivePindianRank(_coreMatchParticipantsPlayersAccess._players[opponent], opponentCard), opponentInput.Top, opponentInput.ReservationSequence)], opportunities);
@@ -230,8 +239,10 @@ internal sealed partial class CharacterPangJiOlRuntime
         {
             if (parent is PindianFrame pair)
             {
-                var original = pair.DouyuContest!.OriginalCards[1];
-                _corePindianOperations.RevealPindian(pair, original.CardId, original.Top);
+                // Resume the native selection, not the material obtained by a paid replacement.
+                var selection = pair.WuLuKangContest?.Original[1];
+                var material = pair.DouyuContest!.OriginalCards[1];
+                _corePindianOperations.RevealPindian(pair, selection?.CardId ?? material.CardId, selection?.Top ?? material.Top);
             }
             else
                 _coreSimultaneousPindianSelectionsOperations.RevealSimultaneousCommittedGroup((ProgramSkillFrame)parent);

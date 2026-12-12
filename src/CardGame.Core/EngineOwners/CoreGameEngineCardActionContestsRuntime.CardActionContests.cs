@@ -18,25 +18,44 @@ internal sealed partial class CoreGameEngineCardActionContestsRuntime
 
         foreach (var effect in trigger.Effects.Where(e => e.Op == SkillProgramEffectOp.StartCardActionPindian))
         {
-            var opponent = effect.OpponentReference!.Kind == ProgramParticipantRef.Actor ? context.CardUse?.ActorSeat : context.TargetSeat;
-            if (context.CardUse is not { } action || !CoreNativeCardClassificationsRuntime.IsSlashCard(action.EffectiveKind) ||
-                opponent is not { } seat || seat == owner.Seat || !_coreMatchParticipantsPlayersAccess._players[seat].IsAlive ||
-                !_pindianPolicyQueries.HasPindianInput(owner.Seat) || !_pindianPolicyQueries.CanBePindianTarget(owner.Seat, seat))
-                return false;
+            if (ContestOpponent(context, owner.Seat, effect) is null) return false;
         }
 
         return true;
     }
 
+    private int? ContestOpponent(ProgramSkillWindowContext context, int owner, SkillProgramEffect effect)
+    {
+        if (context.CardUse is not { } info ||
+            _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>()
+                .SingleOrDefault(use => use.Id == info.ParentCardUseFrameId) is not
+                    { Action: { Type: CardActionType.Use } action } use ||
+            use.CardKind != info.EffectiveKind || action.ActionId != info.CardActionId ||
+            action.ActorSeat != info.ActorSeat) return null;
+
+        var opponent = effect.OpponentReference!.Kind == ProgramParticipantRef.Actor
+            ? info.ActorSeat : context.TargetSeat;
+        if (context.Window == SkillProgramTriggerWindow.CardUseTargetsFinalized)
+        {
+            if (CoreGameEngineProgramCardPaymentsRuntime.GetProgramCardCategory(info.EffectiveKind) != SkillProgramCardCategory.Basic &&
+                !CoreNativeCardClassificationsRuntime.IsOrdinaryTrick(info.EffectiveKind)) return null;
+            // Borrowed Sword stores a second, commanded seat alongside its actual target.
+            if (opponent is null && info.EffectiveKind == CardKind.BorrowedSword &&
+                ActualCardUseTargets.PrincipalTargets(action) is [var principal]) opponent = principal;
+        }
+        else if (!CoreNativeCardClassificationsRuntime.IsSlashCard(info.EffectiveKind)) return null;
+
+        return opponent is { } seat && seat != owner && _coreMatchParticipantsPlayersAccess._players[seat].IsAlive &&
+            _pindianPolicyQueries.HasPindianInput(owner) && _pindianPolicyQueries.CanBePindianTarget(owner, seat)
+            ? seat : null;
+    }
+
     internal SkillProgramStepOutcome StartProgramCardActionPindian(ProgramSkillFrame frame, SkillProgramEffect effect)
     {
-        var context = frame.WindowContext ?? throw new InvalidOperationException("Card contest lost its boundary.");
-        var opponent = effect.OpponentReference!.Kind == ProgramParticipantRef.Actor ? context.CardUse!.ActorSeat : context.TargetSeat!.Value;
-        var use = _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Single(f => f.Id == context.CardUse!.ParentCardUseFrameId);
-        if (!CoreNativeCardClassificationsRuntime.IsSlashCard(use.CardKind) || use.Action?.ActionId != context.CardUse!.CardActionId ||
-            opponent == frame.OwnerSeat || !_pindianPolicyQueries.HasPindianInput(frame.OwnerSeat) ||
-            !_pindianPolicyQueries.CanBePindianTarget(frame.OwnerSeat, opponent) || frame.PindianResultBindings.Any(b => b.Name == effect.ResultBind))
-            throw new InvalidOperationException("Card contest lost its exact Slash or participants.");
+        if (frame.WindowContext is not { } context ||
+            ContestOpponent(context, frame.OwnerSeat, effect) is not { } opponent ||
+            frame.PindianResultBindings.Any(binding => binding.Name == effect.ResultBind))
+            throw new InvalidOperationException("Card contest lost its exact use or participants.");
         var skill = _contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId);
         _corePindianOperations.BeginSharedPindian(frame.Id, new(frame.SkillId, skill.Name, skill.Name + " · 拼点", skill.Description), frame.OwnerSeat, opponent, programResultBind: effect.ResultBind!, programResultVisibility: effect.Visibility);
         return SkillProgramStepOutcome.AwaitChild;

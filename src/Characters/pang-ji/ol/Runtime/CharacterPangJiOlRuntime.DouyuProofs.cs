@@ -19,10 +19,14 @@ internal sealed partial class CharacterPangJiOlRuntime
             else
             {
                 var source = r.OriginalCards[0];
+                var opponent = r.OriginalCards[1];
                 if (p.SourceCardId != source.CardId || source.PaymentFrom != (p.OwnedPileSource?.Pile.Location ?? (p.SourceUsesDrawPileTop ? CardLocation.Processing : CardLocation.Hand(p.SourceSeat))) ||
                     p.SourceUsesDrawPileTop != source.Top || p.SourceTopReservationSequence != source.ReservationSequence ||
                     p.SourceUsesDrawPileTop && !r.Paid && !_corePindianPoliciesOperations.HasCurrentPindianSourceCard(p) ||
-                    r.OriginalCards[1].PaymentFrom != (r.OriginalCards[1].Top ? CardLocation.DrawPile : CardLocation.Hand(p.OpponentSeat!.Value)))
+                    opponent.PaymentFrom != p.OpponentPindianLocation(opponent.Top) ||
+                    opponent.ReservationSequence != p.Commitment?.OpponentReservation?.EntrySequence ||
+                    p.Commitment?.OpponentReservation is { } entry && (!opponent.Top || entry.CardId != opponent.CardId ||
+                        !r.Paid && !_corePindianPoliciesOperations.HoldsPindianTop(p, entry)))
                     return false;
             }
         }
