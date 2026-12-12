@@ -1,0 +1,25 @@
+{
+  "skills": [
+    {
+      "id": "card:dunxi",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "mark-damage-target",
+          "window": "cardUseTargetsFinalized",
+          "ownerRelation": "actor",
+          "cardKinds": [
+            "slash", "fireSlash", "thunderSlash", "coldSlash",
+            "duel", "barbarianAssault", "arrowBarrage", "fireAttack",
+            "wumiaoFlood", "qizhengXiangsheng", "unexpectedAssault"
+          ],
+          "optional": true,
+          "effects": [
+            { "op": "selectTarget", "target": "owner", "targetKind": "currentCardUseTargets", "targetSetExpr": "livingOthers" },
+            { "op": "changeParticipantMarker", "target": "selectedTarget", "marker": "dun", "amount": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}

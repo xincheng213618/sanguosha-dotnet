@@ -5,11 +5,19 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineExtraEffectForeignSelectionRuntime
 {
+    private bool RequiresNewSelection(CardUseFrame use) =>
+        use.SoleTargetAssignment is { Changed: true } ||
+        _coreExtraCardEffectRoundsOperations.IsExtraCardEffectRound(use.Id) ||
+        _characterZhugeGuoLeOperations.IsLeChengyanEffectUse(use.Id) ||
+        _coreWushuangTargetCardsOperations.IsWushuangExtraForeignSelection(use.Id) ||
+        _coreMantianGuohaiOperations.IsMantianGuohaiUse(use.Id);
+
     internal bool TryBeginExtraForeignSelection(NullificationWindowFrame pending, CharacterState target)
     {
-        if (!(_coreExtraCardEffectRoundsOperations.IsExtraCardEffectRound(pending.ParentFrameId) || _characterZhugeGuoLeOperations.IsLeChengyanEffectUse(pending.ParentFrameId) || _coreWushuangTargetCardsOperations.IsWushuangExtraForeignSelection(pending.ParentFrameId) || _coreMantianGuohaiOperations.IsMantianGuohaiUse(pending.ParentFrameId)) || pending.ActionKind is not (LegalActionKind.Snatch or LegalActionKind.Dismantlement or LegalActionKind.MantianGuohai))
+        if (pending.ActionKind is not (LegalActionKind.Snatch or LegalActionKind.Dismantlement or LegalActionKind.MantianGuohai) ||
+            _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId) is not { } use ||
+            !RequiresNewSelection(use))
             return false;
-        var use = _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)!;
         var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(target);
         var slots = new List<ExtraForeignCardSlot>();
         slots.AddRange(Enumerable.Range(0, hand.Count).Select(slot => new ExtraForeignCardSlot(slot, null, null)));
@@ -52,7 +60,11 @@ internal sealed partial class CoreGameEngineExtraEffectForeignSelectionRuntime
     {
         if (pending.ExtraForeignSelection is not { } r)
             return false;
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != pending.Id || _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId)is not { Action: { } action } use || action.ActionId != r.ActionId || !(_coreExtraCardEffectRoundsOperations.IsExtraCardEffectRound(use.Id) || _characterZhugeGuoLeOperations.IsLeChengyanEffectUse(use.Id) || _coreWushuangTargetCardsOperations.IsWushuangExtraForeignSelection(use.Id) || _coreMantianGuohaiOperations.IsMantianGuohaiUse(use.Id)) || _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat]).Count != r.HandCount || r.Slots.SingleOrDefault(s => s.Slot == slot)is not { } selected)
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault()?.Id != pending.Id ||
+            _coreCardUseLifecycleOperations.LifecycleCardUse(pending.ParentFrameId) is not { Action: { } action } use ||
+            action.ActionId != r.ActionId || !RequiresNewSelection(use) ||
+            _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[pending.TargetSeat]).Count != r.HandCount ||
+            r.Slots.SingleOrDefault(s => s.Slot == slot) is not { } selected)
             throw new InvalidOperationException("Extra foreign selection lost its current slot or actual use.");
         var target = _coreMatchParticipantsPlayersAccess._players[pending.TargetSeat];
         Card chosen;

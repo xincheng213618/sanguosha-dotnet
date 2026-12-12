@@ -91,6 +91,8 @@ internal static class ProgramCompositionValidator
             (effect.CardCategories.Count > 0 || effect.EquipmentSlots.Count > 0 || effect.CardKinds.Count > 0));
         var coverageResults = new HashSet<string>(StringComparer.Ordinal);
         var capabilities = ProgramEntryCapabilities.For(window);
+        var finalTargetGrant = window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
+            ChangeParticipantMarkerDescriptor.IsFinalTargetGrant(effects, cardActionRelation, cardKinds);
         for (var index = 0; index < effects.Count; index++)
         {
             var effect = effects[index];
@@ -709,6 +711,9 @@ internal static class ProgramCompositionValidator
                         break;
                     case RequireSelectedTargetKind requiredTarget:
                     {
+                        // The final target domain is intersected with livingOthers at selection and submission.
+                        if (finalTargetGrant && effect.Op == SkillProgramEffectOp.ChangeParticipantMarker &&
+                            requiredTarget.Kind == SkillProgramTargetKind.OtherLiving) break;
                         if (choiceTargetSelections.Values.Any(branchProducer => branchProducer.TargetKind == requiredTarget.Kind &&
                             ImpliesChoiceBranch(effect.Condition, branchProducer.Condition))) break;
                         var producer = effects.Take(index).LastOrDefault(item => item.Op == SkillProgramEffectOp.SelectTarget);
@@ -767,6 +772,7 @@ internal static class ProgramCompositionValidator
                         break;
                     }
                     case RequireMarkerLifecycle markerLifecycle:
+                        if (finalTargetGrant && markerLifecycle.Selected) break;
                         if (window is null && effect.TargetReference is not null || (markerLifecycle.Selected ? window != SkillProgramTriggerWindow.PlayPhaseStarting : window is not (SkillProgramTriggerWindow.GameStarting or SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.DrawPhaseStarting or SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.DiscardPhaseEnded or SkillProgramTriggerWindow.CardUseCompleted or SkillProgramTriggerWindow.TurnEnding) && window is not null)) Fail("marker mutation requires an owner activation or supported lifecycle window");
                         break;
                     case RequirePublicPileActivation:

@@ -214,13 +214,15 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
             item.effect.Op == SkillProgramEffectOp.SelectTarget &&
             item.effect.Condition.Kind != SkillProgramConditionKind.ChoiceIs &&
             item.effect.TargetKind is not null && !SelectionTargets(item.effect, item.index).Any(seat =>
-                item.effect.Zones.Count == 0 || item.effect.Zones.Any(zone => zone switch
+                (item.effect.TargetKind != SkillProgramTargetKind.CurrentCardUseTargets ||
+                 item.effect.TargetSetExpression?.Op != "livingOthers" || seat != owner.Seat) &&
+                (item.effect.Zones.Count == 0 || item.effect.Zones.Any(zone => zone switch
                 {
                     CardZoneKind.Hand => query.GetHand(query.Players[seat]).Count > 0,
                     CardZoneKind.Equipment => query.GetEquipment(query.Players[seat]).Count > 0,
                     CardZoneKind.Judgment => query.GetJudgment(query.Players[seat]).Count > 0,
                     _ => false
-                }))))
+                })))))
             return false;
         if (features.ForOperation(SkillProgramEffectOp.SelectTargets).Any(effect =>
             effect.TargetKind == SkillProgramTargetKind.CurrentCardUseTargets &&

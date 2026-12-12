@@ -228,14 +228,17 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
         if ((continuation is null) != (completedResponseReturn is not null) && !_characterSimaYiMouOperations.IsMouSmPlayedWindow(action, window) && !_characterLuSuMouOperations.Value.IsMouLuSuPlayedWindow(action, window))
             throw new InvalidOperationException("A card trigger window needs exactly one return continuation.");
 
-        var targetsAdded = false;
-        if (window == SkillProgramTriggerWindow.CardUseTargetsFinalized &&
-            continuation is ProgramCardContinuation.Slash or ProgramCardContinuation.FinalizedTrick)
+        var targetsChanged = false;
+        if (window == SkillProgramTriggerWindow.CardUseTargetsFinalized)
         {
-            var updated = _coreFinalizedCardTargetsOperations.ApplyFinalizedUseAdditions(action);
-            targetsAdded = updated != action;
-            if (targetsAdded)
+            var updated = _coreFinalizedCardTargetsOperations.ApplyFinalizedUseAdjustments(action,
+                continuation is ProgramCardContinuation.Slash or ProgramCardContinuation.FinalizedTrick);
+            targetsChanged = updated != action;
+            if (targetsChanged)
             {
+                if (trickContinuation?.TargetCardId is not null && action.TargetSeats is [var previous] &&
+                    updated.TargetSeats is [var replacement] && previous != replacement)
+                    trickContinuation = trickContinuation with { TargetCardId = null };
                 action = updated;
                 opponents = updated.TargetSeats;
             }
@@ -288,7 +291,7 @@ internal sealed partial class CoreGameEngineCardActionsRuntime
         _coreActorHandLimitTargetProgramsOperations.RecordActorHandLimitTargetAnnouncements(action, window);
         var nativeTriggerOrders = action.Type == CardActionType.Use
             ? _programPipelineHooksOperations._programPipelineHooks.CollectNativeCardWindowTriggers(window, action) : [];
-        if (!targetsAdded && candidates.Count == 0 && nativeTriggerOrders.Length == 0 &&
+        if (!targetsChanged && candidates.Count == 0 && nativeTriggerOrders.Length == 0 &&
             !_characterHuaTuoAnniversaryGodOperations.HasConvertedSkillInvocations(action, window))
             return false;
         _coreProgramFactionActionRewardOperations.RecordFactionRewardOffers(action, candidates);

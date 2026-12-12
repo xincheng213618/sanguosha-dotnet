@@ -501,9 +501,10 @@ internal sealed partial class ProgramAiEstimateContext
 
     internal void PriceParticipantMarker(SkillProgramEffect effect)
     {
-        // Public future protection/draw value, not imaginary physical card acquisition.
-        _otherAdjustment+=effect.Amount*8d;
-        if(effect.Target==SkillProgramEffectTarget.SelectedTarget)_targetAdjustment+=effect.Amount*14d;
+        // A forced random target and possible HP loss are a liability for the holder.
+        _otherAdjustment += effect.Amount * 8d;
+        if (effect.Target == SkillProgramEffectTarget.SelectedTarget)
+            _targetAdjustment += effect.Amount * (effect.Marker == PlayerMarkerKind.Dun ? -14d : 14d);
     }
     internal void PriceAttributedMarkerOrHpPayment(SkillProgramEffect effect)
     {

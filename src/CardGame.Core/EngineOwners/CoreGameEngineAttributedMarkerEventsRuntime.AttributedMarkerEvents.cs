@@ -113,6 +113,22 @@ internal sealed partial class CoreGameEngineAttributedMarkerEventsRuntime
         var marker = effect.Marker!.Value;
         if (effect.Op == SkillProgramEffectOp.ChangeParticipantMarker)
         {
+            if (context.Window == SkillProgramTriggerWindow.CardUseTargetsFinalized)
+            {
+                if (effect is not { Target: SkillProgramEffectTarget.SelectedTarget, TargetReference: null, Amount: 1, ClearMarker: false } ||
+                    active.SelectedTargetSeats is not [var recipient] || recipient != targetSeat || recipient == active.OwnerSeat ||
+                    context.CardUse is not { } use || use.ActorSeat != active.OwnerSeat ||
+                    !ChangeParticipantMarkerDescriptor.IsDamageCard(use.EffectiveKind) ||
+                    _resolutionStackOperations._resolutionStack.Count < 2 ||
+                    _resolutionStackOperations._resolutionStack[^2] is not ProgramCardTriggerWindowFrame window ||
+                    window.Id != context.ParentFrameId || window.Action.ActorSeat != active.OwnerSeat ||
+                    window.Action.EffectiveKind != use.EffectiveKind || !window.Action.EffectiveDesignatedTargetSeats.Contains(recipient) ||
+                    !_coreProgramLifecycleOperations.GetProgramTargetSeats(active.OwnerSeat,
+                        SkillProgramTargetKind.CurrentCardUseTargets, context).Contains(recipient))
+                    throw new InvalidOperationException("The marker recipient must be another live target of the actor's finalized damage card.");
+                MutateParticipantMarker(active, recipient, marker, effect.Amount);
+                return;
+            }
             var lifecycleWindow = context.Window is SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.DiscardPhaseEnded or SkillProgramTriggerWindow.CardUseCompleted or SkillProgramTriggerWindow.TurnEnding;
             if (context.Window is not (SkillProgramTriggerWindow.GameStarting or SkillProgramTriggerWindow.PlayPhaseStarting or SkillProgramTriggerWindow.DrawPhaseStarting or SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.DiscardPhaseEnded or SkillProgramTriggerWindow.CardUseCompleted or SkillProgramTriggerWindow.TurnEnding) || effect.Target == SkillProgramEffectTarget.SelectedTarget && (context.Window != SkillProgramTriggerWindow.PlayPhaseStarting || active.SelectedTargetSeats is not [var selected] || selected != targetSeat || selected == active.OwnerSeat) || lifecycleWindow && effect.TargetReference is { } markerReference && markerReference.Kind is not (ProgramParticipantRef.EventTarget or ProgramParticipantRef.EventSource))
                 throw new InvalidOperationException("Illegal marker participant.");

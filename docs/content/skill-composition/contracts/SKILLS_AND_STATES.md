@@ -26,6 +26,8 @@ Required when changing these mechanisms or their consumers. See the
 
 Turn trigger groups share the usage store key formed from owner, skill and declared group. An opening reveal can include the current committed use in its remaining count. Declining the trigger consumes no use. Resetting the group clears only its turn counter. A later skill suppression is a separate lifetime and applies to all entry forms of the affected skill.
 
+A designation mark can be issued to one other living target of the current damage card. Validate the selected seat against the original action window at payment. Dun marks remain with the recipient when their issuer dies. A qualifying use spends one attributed count in source-seat order, including when the sampled target is unchanged. Equipment, responses and uses with several principal targets leave the count intact.
+
 ## Applied state lifetimes
 
 - Applied states outlive their caster and original skill. After application, evaluate the recipient's declared conditions, lifetime and removal rules; do not revoke a state merely because its caster died or lost the skill. Source qualification controls new applications and future windows; it does not requalify an already applied state. Read HP through the existing match health query, including its mode conversions and selected health receipts.

@@ -33,6 +33,12 @@ Required when changing these mechanisms or their consumers. See the
 
 - An issued Jiaozhao conversion keeps the shown card's exact Hand entry, its declared name, and the applicable owner-target restriction. The anniversary issuer's actual turn bounds use of this permission. An inserted Play does not end the turn, and the declaration quota belongs to each actual Play. Native use and response admission continue to distinguish actual use from playing a card.
 
+## Alternative targets of an accepted use
+
+`ISoleTargetAlternatives` works on a paid use with one principal target. Include the original living target with its issued permission. Check each alternative against the effective card, source, applicable range, current prohibitions and available zones in seat order. Preserve the original material IDs and existing use ID for distance rules. Do not charge a second use or require the card to remain in hand.
+
+For Borrowed Sword, only the holder is the principal target. A replacement holder must be able to target the original victim. A fixed self-use or a group effect already expanded to a sole recipient has only its original target. A delayed placement checks the recipient's judgment area, duplicate kind and applicable range.
+
 ## Quotas, directed rights and attack range
 
 - A `TurnRuleModifier` with `UntilAffectedTurnEnd` applies immediately through the end of the affected seat's actual turn, including the current turn when it belongs to that seat. The grant survives intervening turns and expires on the affected seat's death. It cannot also have a Play-phase or next-turn-start expiry. The original use and effect index identify a grant. Separate uses stack.

@@ -20,7 +20,25 @@ internal abstract class AttributedEventDescriptor : ProgramOperationDescriptorBa
   SkillProgramEffectOp.AddMarkerSubjectNormalDraw=>[new RequireTriggerWindow(SkillProgramTriggerWindow.DrawPhaseStarting)],
   _=>WithSelectedTarget(e,e.Target==SkillProgramEffectTarget.SelectedTarget ? [new RequireMarkerLifecycle(true),new RequireSelectedTargetKind(SkillProgramTargetKind.OtherLiving)] : [new RequireMarkerLifecycle(false)])};
 }
-internal sealed class ChangeParticipantMarkerDescriptor:AttributedEventDescriptor { public override SkillProgramEffectOp Op=>SkillProgramEffectOp.ChangeParticipantMarker; }
+internal sealed class ChangeParticipantMarkerDescriptor : AttributedEventDescriptor
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.ChangeParticipantMarker;
+
+    internal static bool IsDamageCard(CardKind kind) =>
+        RuntimeSkills.RuntimeRules_Core_CommonRules.IsSlashCard(kind) ||
+        RuntimeSkills.RuntimeRules_Core_CommonRules.IsOrdinaryDamageTrick(kind);
+
+    internal static bool IsFinalTargetGrant(IReadOnlyList<SkillProgramEffect> effects,
+        SkillProgramCardActionOwnerRelation? relation, IReadOnlyList<CardKind>? kinds) =>
+        relation == SkillProgramCardActionOwnerRelation.Actor && effects is
+        [
+            { Op: SkillProgramEffectOp.SelectTarget, TargetKind: SkillProgramTargetKind.CurrentCardUseTargets,
+              TargetSetExpression.Op: "livingOthers", Zones.Count: 0, ActorReference: null, SkipIfNoTarget: false,
+              DeclineEndsBinding: false, Condition.Kind: SkillProgramConditionKind.Always },
+            { Op: SkillProgramEffectOp.ChangeParticipantMarker, Target: SkillProgramEffectTarget.SelectedTarget,
+              Amount: 1, Condition.Kind: SkillProgramConditionKind.Always }
+        ] && kinds is { Count: > 0 } && kinds.All(IsDamageCard);
+}
 internal sealed class ConsumeMarkerPreventDamageDescriptor:AttributedEventDescriptor { public override SkillProgramEffectOp Op=>SkillProgramEffectOp.ConsumeMarkerPreventDamage; }
 internal sealed class AddMarkerSubjectNormalDrawDescriptor:AttributedEventDescriptor { public override SkillProgramEffectOp Op=>SkillProgramEffectOp.AddMarkerSubjectNormalDraw; }
 public abstract class AttributedEventHandler:ISkillProgramEffectHandler

@@ -62,6 +62,14 @@ Required when changing these mechanisms or their consumers. See the
 
 - Shutu's Slash keeps the original proposed targets and physical costs with its source receipt. Before native acceptance, the action still carries the proposed targets while a paid redirect can change the live slots. Once accepted, the same native action and owning use carry the execution targets used for the typed return.
 
+## Sole target assignment
+
+After compulsory additions, `FinalizedSoleTarget` handles uses with a single principal target before finalized-use history and ordinary target triggers. The first accepting rule pays once and takes one match RNG sample from the legal seat list. `SoleTargetAssignment` on the original `CardUseFrame` records the outcome, including a draw of the same seat. The event is for observation only.
+
+When the target changes, update the action, native target list and pending Slash attack state together. Recompute armor bypass for the new seat. Discard earlier target-card and hidden hand-slot selections. Snatch and Dismantlement issue a fresh selection at effect resolution. Preserve the original continuation, payment and secondary roles.
+
+If a rule imposes HP loss for retaining the original target, the finalized window advances its native trigger cursor before issuing that loss. The same window waits for HP change and dying returns. An end-Play request belongs to the actual user's own Play and takes effect after the original card and its children settle.
+
 ## Effect episodes and damage adjustments
 
 ### Native effect episodes

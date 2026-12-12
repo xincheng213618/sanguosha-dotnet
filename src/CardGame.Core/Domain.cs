@@ -166,6 +166,7 @@ public enum DamageNature
 /// </summary>
 public enum PlayerMarkerKind
 {
+    Dun = 924273,
     Pursued = 62200,
     YijinWushi = 62201,
     YijinHouren = 62202,
@@ -282,6 +283,7 @@ public static class PlayerMarkerCatalog
 {
     public static string GetDisplayName(PlayerMarkerKind marker) => marker switch
     {
+        PlayerMarkerKind.Dun => "钝",
         PlayerMarkerKind.Pursued => "已追思",
         PlayerMarkerKind.YijinWushi => "膴仕",
         PlayerMarkerKind.YijinHouren => "厚任",

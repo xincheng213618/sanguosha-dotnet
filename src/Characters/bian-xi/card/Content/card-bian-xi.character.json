@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:bian-xi",
+  "skills": [
+    {
+      "registrationOrder": 924273,
+      "programBundle": "card-bian-xi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:dunxi",
+        "name": "钝袭",
+        "description": "当你对其他角色使用伤害牌时，你可以令其中一名目标角色获得1个“钝”标记。有“钝”的角色使用基本牌或锦囊牌指定唯一目标时，移去1个“钝”，随机改为一名合法目标。若仍为原目标，使用者失去1点体力，若此时是其出牌阶段，结束此阶段。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924274,
+      "pools": {
+        "current": 924274
+      },
+      "definition": {
+        "id": "card:bian-xi",
+        "name": "卞喜",
+        "portraitKey": "card-bian-xi",
+        "skillId": "card:dunxi",
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:bian-xi",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

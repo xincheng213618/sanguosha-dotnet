@@ -427,7 +427,7 @@ internal sealed partial class CoreGameEngineDeathProgramsRuntime
     {
         foreach (var player in _coreMatchParticipantsPlayersAccess._players)
         {
-            var attributed = player.MarkerSourceCounts.Where(item => item.Key.SkillOwnerSeat == owner.Seat && item.Key.Marker is not (PlayerMarkerKind.Kui or PlayerMarkerKind.DragonSeal or PlayerMarkerKind.PhoenixSeal or PlayerMarkerKind.Pingding or PlayerMarkerKind.ShencaiChi or PlayerMarkerKind.ShencaiZhang or PlayerMarkerKind.ShencaiTu or PlayerMarkerKind.ShencaiLiu or PlayerMarkerKind.ShencaiSi or PlayerMarkerKind.HappyXue)) // Issued Liushi hand-limit effects belong to the affected role;
+            var attributed = player.MarkerSourceCounts.Where(item => item.Key.SkillOwnerSeat == owner.Seat && item.Key.Marker is not (PlayerMarkerKind.Dun or PlayerMarkerKind.Kui or PlayerMarkerKind.DragonSeal or PlayerMarkerKind.PhoenixSeal or PlayerMarkerKind.Pingding or PlayerMarkerKind.ShencaiChi or PlayerMarkerKind.ShencaiZhang or PlayerMarkerKind.ShencaiTu or PlayerMarkerKind.ShencaiLiu or PlayerMarkerKind.ShencaiSi or PlayerMarkerKind.HappyXue)) // Issued Liushi hand-limit effects belong to the affected role;
             // their original source's death does not withdraw them.
             .Where(item => item.Key.Marker != PlayerMarkerKind.LiuShi || !_contentRegistryOperations._contentRegistry.ProgramDependencies.HasTriggerOperation(SkillProgramEffectOp.ApplyLiushiEffect)).ToArray();
             foreach (var item in attributed)

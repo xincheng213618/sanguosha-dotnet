@@ -93,6 +93,8 @@
 
 `optional` 决定触发询问能否跳过，`condition` 决定资格。已签发调用的时点与续接权限见[调用与续接](#调用与续接)。
 
+在 `cardUseTargetsFinalized` 的 `actor` 窗口中，可先用 `selectTarget` 指定 `targetKind: currentCardUseTargets` 和 `targetSetExpr: livingOthers`，再用 `changeParticipantMarker` 为 `selectedTarget` 增加一个标记。这种组合要求 `cardKinds` 全为伤害牌。没有其他有效目标时不询问。参见[卞喜的标记声明](../../../src/Characters/bian-xi/card/Skills/card-bian-xi.rules.json)。
+
 ## 调用与续接
 
 用牌和响应触发可声明 `"invocation":{"source":"cardAction"}`，移动触发可声明 `"invocation":{"source":"movement"}`，实际回合后触发可声明 `"invocation":{"source":"afterTurnEnded"}`。权限随原候选实际接受而生效，允许失源后的本次续接，拥有者死亡默认停止新步骤。[原帧调用契约](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)
