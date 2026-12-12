@@ -35,6 +35,7 @@ internal sealed partial class CoreNativeResponseMaterialQueriesRuntime
     private IEnumerable<Card> EligibleZhangbaMaterials(CharacterState responder) =>
         _corePhysicalOwnedCardQueriesOperations.GetPlayableCards(responder).Where(card =>
             !_coreCardUseModulesOperations.IsTurnHandCardRestrictedForMultiMaterial(responder, card) &&
+            _coreCardConversionsOperations.AllowsMandatoryHandActionKind(responder, card, CardKind.Slash) &&
             !_characterZhugeLiangWumiaoOperations.IsWuZglCopyBlocked(responder.Seat, card.Id));
 
     internal bool HasZhangbaSlashMaterials(CharacterState responder)

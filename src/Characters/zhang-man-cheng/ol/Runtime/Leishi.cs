@@ -5,7 +5,7 @@ namespace CardGame.Core;
 
 internal sealed class ResolveLeishiDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler, IProgramPhaseTriggerLimit
 {
-    public int PhaseLimit(CharacterState owner) => owner.KuangxinRevealCount;
+    public int PhaseLimit(CharacterState owner, int alivePlayerCount) => owner.KuangxinRevealCount;
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveLeishi;
     public override ISkillProgramEffectHandler Handler => this;
     public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;

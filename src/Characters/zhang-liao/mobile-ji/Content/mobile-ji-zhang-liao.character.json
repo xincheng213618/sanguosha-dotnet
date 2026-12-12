@@ -1,0 +1,66 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-liao",
+  "skills": [
+    {
+      "registrationOrder": 924660,
+      "programBundle": "mobile-ji-zhang-liao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:chonglei",
+        "name": "冲垒",
+        "description": "锁定技，你的出牌阶段内，其他角色的非基本手牌只能当【闪】使用或打出。你与其他角色中一方响应另一方使用的牌后，你获得对方一张手牌。此效果每个出牌阶段至多发动X次，X为其他角色数。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    },
+    {
+      "registrationOrder": 924680,
+      "programBundle": "mobile-ji-zhang-liao",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:dangshi",
+        "name": "荡势",
+        "description": "你使用的伤害牌结算完毕后，你可令此牌指定的一名目标选择一项。①弃置X张牌，X为本轮所有角色已选择此项的次数，至少为1。②受到你造成的1点伤害。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924690,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "mobile:ji-zhang-liao-heyu",
+        "name": "合御",
+        "description": "锁定技，若同阵营的骥乐进在场，【冲垒】对其他角色的所有手牌生效。若同阵营的骥李典在场，【荡势】的X固定为3。",
+        "executionForms": "State",
+        "tags": "Locked"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924700,
+      "pools": {
+        "current": 924700
+      },
+      "definition": {
+        "id": "mobile:ji-zhang-liao",
+        "name": "骥张辽",
+        "portraitKey": "mobile-ji-zhang-liao",
+        "skillId": "mobile:chonglei",
+        "additionalSkillIds": [
+          "mobile:dangshi",
+          "mobile:ji-zhang-liao-heyu"
+        ],
+        "factionId": "wei",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhang-liao",
+        "variantId": "ji",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ internal sealed partial class CoreGameEngineGameActivationProgressRuntime
                         instance.SkillInstanceId, instance.Program.GameplayHash, trigger.Priority));
                     var used = _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, skillId, key, SkillUsageScope.Phase);
                     (states ??= []).Add(new(instance.SkillInstanceId, trigger.Id, ProgramPublicRuleStateKind.ActivationLimit,
-                        provider.PhaseLimit(owner), used, SkillUsageScope.Phase));
+                        provider.PhaseLimit(owner, _triggerUsage.AlivePlayerCount), used, SkillUsageScope.Phase));
                 }
             if (instance.SkillId == skillId)
                 foreach (var activation in instance.Program.Activations)

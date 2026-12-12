@@ -242,7 +242,7 @@ internal static partial class MobileJiYueJinChecks
         public PackageManifest Manifest { get; } = new("fixture-mobile-ji-yue-jin", new(1, 0));
         public void Register(IContentRegistryBuilder builder)
         {
-            var registered = generals.Where(id => id is Hero or "mobile:ji-li-dian" or "classic:cao-cao" or "classic:guan-yu").ToArray();
+            var registered = generals.Where(id => id is Hero or "mobile:ji-li-dian" or "mobile:ji-zhang-liao" or "classic:cao-cao" or "classic:guan-yu").ToArray();
             CharacterFixtureContent.Register(builder, registered);
             foreach (var id in generals.Except(registered))
                 builder.AddGeneral(new(id, id, "", "standard:none", "wei", 4));

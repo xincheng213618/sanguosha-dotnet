@@ -765,6 +765,7 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:cheng-pu", "fame-2");
         groups.Add("mobile:xun-you", "fame-2");
         groups.Add("mobile:li-dian", "sp");
+        groups.Add("mobile:ji-zhang-liao", "other");
         groups.Add("mobile:ji-yue-jin", "other");
         groups.Add("mobile:ji-li-dian", "other");
         groups.Add("mobile:taishi-ci", "myth-fire");

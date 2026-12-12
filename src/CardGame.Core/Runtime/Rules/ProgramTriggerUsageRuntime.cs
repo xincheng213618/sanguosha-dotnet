@@ -2,11 +2,11 @@ using CardGame.Core.EngineOwners;
 
 namespace CardGame.Core;
 
-// A typed operation may supply the public phase limit from its owner's rule state.
+// A typed operation may supply the public phase limit from its owner and the current living seats.
 // Admission, acceptance and the skill rail use the same calculation and phase ledger.
 internal interface IProgramPhaseTriggerLimit
 {
-    int PhaseLimit(CharacterState owner);
+    int PhaseLimit(CharacterState owner, int alivePlayerCount);
 }
 
 internal interface IProgramTriggerUsageReservations : IProgramRuntimeOperations
@@ -125,7 +125,7 @@ internal static class ProgramTriggerUsageRules
     internal static int? Limit(SkillProgramTrigger trigger, int alivePlayerCount, CharacterState? owner = null)
     {
         if (trigger.PhaseLimitProvider is { } provider)
-            return owner is null ? null : provider.PhaseLimit(owner);
+            return owner is null ? null : provider.PhaseLimit(owner, alivePlayerCount);
         return trigger.DynamicUsageLimit is { Kind: SkillProgramDynamicUsageLimitKind.AlivePlayersCapped } dynamic
             ? Math.Min(dynamic.Cap, alivePlayerCount) : trigger.UsageLimit;
     }

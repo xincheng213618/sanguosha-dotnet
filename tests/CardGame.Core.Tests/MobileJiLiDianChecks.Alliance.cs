@@ -109,8 +109,8 @@ internal static partial class MobileJiLiDianChecks
         public void Register(IContentRegistryBuilder builder)
         {
             var generals = Seats();
-            CharacterFixtureContent.Register(builder, generals[0]);
-            foreach (var id in generals.Skip(1))
+            CharacterFixtureContent.Register(builder, generals[0], Zhang);
+            foreach (var id in generals.Skip(1).Where(id => id != Zhang))
                 builder.AddGeneral(new(id, id, "", "standard:none", "wei", 4));
             const string deck = "fixture:mobile-ji-li-dian-alliance";
             builder.AddDeck(new(deck, "合御实牌", 4, draw, []) { PhysicalCards = stock });

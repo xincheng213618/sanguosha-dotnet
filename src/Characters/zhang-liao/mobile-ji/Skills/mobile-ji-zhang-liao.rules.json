@@ -1,0 +1,20 @@
+{
+  "skills": [
+    {
+      "id": "mobile:chonglei", "revision": 1,
+      "triggers": [{
+        "id": "response", "window": "cardResponseCompleted", "ownerRelation": "observer",
+        "optional": false,
+        "effects": [{ "op": "resolveChonglei", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "mobile:dangshi", "revision": 1,
+      "triggers": [{
+        "id": "after-damage-card", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "optional": true,
+        "effects": [{ "op": "resolveDangshi", "target": "owner" }]
+      }]
+    }
+  ]
+}
