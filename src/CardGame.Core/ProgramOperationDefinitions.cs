@@ -559,7 +559,8 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                  SkillProgramNumberExpression.TurnOwnerDiscardPhaseHandDiscardCount or SkillProgramNumberExpression.CurrentHandEmptyTwoOtherwiseOne or SkillProgramNumberExpression.OwnerLeastHandTwoOtherwiseOne or
                  SkillProgramNumberExpression.OwnerMaxHp or
                  SkillProgramNumberExpression.CurrentHp or SkillProgramNumberExpression.BoundaryWangYiMijiCount or
-                 SkillProgramNumberExpression.OwnRoundProhibitedSuitCount or SkillProgramNumberExpression.PreviousActualUseCommonTargetCount)))
+                 SkillProgramNumberExpression.OwnRoundProhibitedSuitCount or SkillProgramNumberExpression.PreviousActualUseCommonTargetCount or
+                 SkillProgramNumberExpression.AssignedRecipientDraws)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: draw accepts a constant or a supported public-state expression.");
         var source = r.OptionalIdentifier("sourceBind");
         if ((expression is SkillProgramNumberExpression.BoundCardCount or SkillProgramNumberExpression.PhaseSkillUsage) != (source is not null))
@@ -612,6 +613,10 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
         if (expression == SkillProgramNumberExpression.CurrentTurnUsedCardCategoryCount &&
             (target != SkillProgramEffectTarget.Owner || bind is not null || targetRef is not null || replacementSuits.Count != 0))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: actual turn type-count draw requires the owner and no card binding or replacement filter.");
+        if (expression == SkillProgramNumberExpression.AssignedRecipientDraws &&
+            (target != SkillProgramEffectTarget.Owner || bind is not null || targetRef is not null ||
+             !effect.AwaitMovementTriggers || replacementSuits.Count != 0 || effect.Condition.Kind != SkillProgramConditionKind.Always))
+            throw new InvalidOperationException($"{r.Path}: assigned recipient draws require a single awaited, unbound owner instruction.");
         if (expression == SkillProgramNumberExpression.PreviousActualUseCommonTargetCount &&
             (target != SkillProgramEffectTarget.Owner || bind is not null || targetRef is not null ||
              replacementSuits.Count != 0 || !effect.AwaitMovementTriggers))
@@ -646,6 +651,9 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                     new RequireTriggerWindows([SkillProgramTriggerWindow.PlayEnding, SkillProgramTriggerWindow.TurnEnding])
                 }
                 : Array.Empty<ProgramResourceOperation>(),
+            .. effect.NumberExpression == SkillProgramNumberExpression.AssignedRecipientDraws
+                ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.TurnEnding) }
+                : Array.Empty<ProgramResourceOperation>(),
             .. effect.NumberExpression == SkillProgramNumberExpression.ActualTurnDeathBenefits
                 ? new ProgramResourceOperation[] { new RequireTriggerWindow(SkillProgramTriggerWindow.AfterTurnEnded) }
                 : Array.Empty<ProgramResourceOperation>(),
@@ -657,9 +665,12 @@ internal sealed class DrawProgramOperationDescriptor : ProgramOperationDescripto
                 : Array.Empty<ProgramResourceOperation>()];
 
     public override ProgramFactRequirements FactRequirementsFor(SkillProgramEffect effect) =>
-        effect.NumberExpression == SkillProgramNumberExpression.PreviousActualUseCommonTargetCount
-            ? base.FactRequirementsFor(effect).Union(new(Triggered: ProgramTrackedFact.ActualCardUseHistory))
-            : base.FactRequirementsFor(effect);
+        base.FactRequirementsFor(effect).Union(new(Triggered: effect.NumberExpression switch
+        {
+            SkillProgramNumberExpression.PreviousActualUseCommonTargetCount => ProgramTrackedFact.ActualCardUseHistory,
+            SkillProgramNumberExpression.AssignedRecipientDraws => ProgramTrackedFact.ActualTurnCardLoss,
+            _ => ProgramTrackedFact.None
+        }));
 
     internal static int Amount(ProgramOperationNodeReader r, int maximum, bool allowZero = false)
     {

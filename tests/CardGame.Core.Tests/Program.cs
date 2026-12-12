@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Card Wu Ban Youzhan: loss groups, next damage, draw limits and ending compensation cold", WuBanYouzhanChecks.Run),
+    ("Card Wu Ban Youzhan: hand and equipment in one batch count once", WuBanGroupedLossChecks.Run),
+    ("Card Wu Ban Youzhan: two physical cards in one response", WuBanYouzhanChecks.PairResponse),
+    ("Card Wu Ban Youzhan: Xiuhao prevents a boosted Duel and preserves the next hit", WuBanPreventionChecks.Run),
+    ("Card Wu Ban Youzhan: reject ambiguous loss and ending definitions", WuBanYouzhanChecks.ValidateDefinitions),
     ("Wang sisters Huguan: independent first red suit grants and turn expiry cold", WangSistersHuguanChecks.IndependentFirstRedSuitGrantsAndTurnExpiryCold),
     ("Card Wang Yue Mingluan: actual recovery, discard selection, five-card cap and cold replay", WangYueMingluanChecks.Run),
     ("Wang Tao Yaopei uses only suits absent from the other discard phase and allows zero discards", WangTaoYaopeiChecks.PaysAnAbsentSuitAndHandlesAnEmptyDiscardPhase),

@@ -393,7 +393,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                 {
                     var trigger = _facts.GetProgramTrigger(candidate);
                     if (trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or
-                        SkillProgramMovementOccurrence.PerOwnerCardsObtained)
+                        SkillProgramMovementOccurrence.PerOwnerCardsObtained or SkillProgramMovementOccurrence.PerOtherOwnerLoss)
                         continue;
                     if (trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
                         continue;
@@ -454,6 +454,18 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         candidates.AddRange(CollectInitialHandGainCandidates(batch));
         candidates.AddRange(CollectNativeGiveCandidates(batch));
         candidates.AddRange(CollectOwnerCardsObtainedCandidates(batch));
+        if (batch.CardLossGroups is not null && batch.MovementTiming is { ActualTurnOwnerSeat: var actor } &&
+            _facts.IsAlive(actor) && batch.TurnNumber == _facts.TurnNumber)
+        {
+            foreach (var candidate in _facts.CollectProgramTriggerCandidates(actor, SkillProgramTriggerWindow.CardsMoved))
+            {
+                var trigger = _facts.GetProgramTrigger(candidate);
+                if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOtherOwnerLoss) continue;
+                foreach (var group in batch.CardLossGroups)
+                    if (group.Seat != actor)
+                        candidates.Add(candidate with { OccurrenceIndex = group.FirstIndex });
+            }
+        }
         _pipeline.CollectMovementCandidates(batch, candidates);
         return candidates.OrderBy(candidate => _selection.RelativeTableOrder(_facts.CurrentSeat, candidate.OwnerSeat)).ThenByDescending(candidate => candidate.Priority).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal).ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ThenBy(candidate => candidate.SkillInstanceId, StringComparer.Ordinal).ThenBy(candidate => candidate.OccurrenceIndex).ToArray();
     }
@@ -537,6 +549,20 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
             ? context.NativeGive is { } gift && gift.Giver == candidate.OwnerSeat &&
                 _givenCards.GiftsForBatch(batch, candidate.OwnerSeat).Any(current => current.Id == gift.Id)
             : null;
+
+    [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 924268, ProgramTriggerProofMatch.Decision)]
+    private bool? MatchOtherOwnerLoss(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
+        ProgramSkillWindowContext context, CardMovementBatchContext batch)
+    {
+        if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOtherOwnerLoss) return null;
+        return _frames.Find(batch.Id) is CardsMovedTriggerWindowFrame active && active.Batch == batch &&
+            active.Candidates.ElementAtOrDefault(active.CandidateIndex) == candidate &&
+            batch.TurnNumber == _facts.TurnNumber && batch.MovementTiming?.ActualTurnOwnerSeat == candidate.OwnerSeat &&
+            context.SourceSeat is { } source && source != candidate.OwnerSeat &&
+            context.MovementIndex == candidate.OccurrenceIndex && context.OccurrenceIndex == candidate.OccurrenceIndex &&
+            batch.CardLossGroups?.Any(group => group.Seat == source && group.FirstIndex == candidate.OccurrenceIndex &&
+                group.Count == context.Facts?.MovedCardCount) == true;
+    }
 
     [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 15, ProgramTriggerProofMatch.Decision)]
     private bool? MatchOwnedAcquisitionOccurrence(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
@@ -759,6 +785,15 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         if (frame.Contexts is { } contexts)
             return contexts[frame.CandidateIndex];
         var trigger = _facts.GetProgramTrigger(candidate);
+        if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss)
+        {
+            var group = frame.Batch.CardLossGroups!.Single(g => g.FirstIndex == candidate.OccurrenceIndex);
+            return new(trigger.Window, frame.Id, candidate.OwnerSeat, SourceSeat: group.Seat,
+                TargetSeat: candidate.OwnerSeat, OccurrenceIndex: group.FirstIndex,
+                Facts: _facts.CaptureProgramTriggerFacts(candidate.OwnerSeat) with
+                { MovedCardCount = group.Count, MovementTiming = frame.Batch.MovementTiming },
+                MovementBatch: frame.Batch, MovementIndex: group.FirstIndex);
+        }
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
         {
             var recipient = frame.Batch.Movements[candidate.OccurrenceIndex].To.OwnerSeat!.Value;

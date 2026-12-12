@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "吴班";
+            var wuBan = model.GeneralGalleryEntries.Single(general => general.GeneralId == "card:wu-ban");
+            Program.Assert(wuBan.IsPlayable && wuBan.SeriesId == "sp" && wuBan.HealthImages.Count == 4 &&
+                wuBan.Skills.Select(skill => skill.Name).SequenceEqual(["诱战"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(wuBan.GeneralId),
+                "Wu Ban appears in SP and the classic identity roster with Youzhan.");
+
             model.GeneralGallerySearchText = "郤正";
             var xiZheng = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "card:xi-zheng");
             Program.Assert(xiZheng.IsPlayable && xiZheng.SeriesId == "sp" && xiZheng.HealthImages.Count == 3 &&

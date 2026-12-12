@@ -110,6 +110,8 @@ dependency direction in the rest of native card-use scheduling.
 
 ## Acquisition, Give and exact movement requests
 
+- `perOtherOwnerLoss` groups committed card departures by their original living holder in one batch. A card leaves that holder's hand or equipment for a different holder or a non-owned area. Retain the first material index and total card count on the batch. Increment the actual turn's loss count once per holder before queuing observers, even if the observer skill is currently unavailable. The turn owner's movement window uses only other holders' groups.
+
 - At `discardPhaseEnded`, `excludeDiscardPhaseSuits` compares the paying owner's effective suit with suits already discarded by the phase owner during that actual Discard phase. At offer, selection and payment, require one discardable hand or equipment card with a real, absent suit. An empty phase excludes no suits. Preserve the original movement continuation until all payment children finish.
 
 - A rule that issues a follow-up from an actual movement stores its receipt on the completed movement batch. The registered `HasMovementFollowUp` hook keeps that batch eligible for a window even without ordinary candidates. `AdvanceMovementFollowUp` opens the native child from that window and resumes the original cursor on return. Use physical entry and departure records to qualify the receipt. For a paid declaration, carry the original material receipt through the declaration and settle any use-dependent benefit only after the native action claims the payment.

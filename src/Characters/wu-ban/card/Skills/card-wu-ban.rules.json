@@ -1,0 +1,25 @@
+{
+  "skills": [{
+    "id": "card:youzhan",
+    "revision": 1,
+    "triggers": [
+      {
+        "id": "other-loss", "window": "cardsMoved", "subject": "owner",
+        "movementOccurrence": "perOtherOwnerLoss", "sourceZones": ["hand", "equipment"],
+        "optional": false,
+        "effects": [
+          { "op": "draw", "target": "owner", "amount": 1, "resultBind": "drawn", "awaitMovementTriggers": true },
+          { "op": "grantHandLimitExemption", "target": "owner", "relationId": "youzhan", "cardsBind": "drawn",
+            "expiry": "actualTurnOpen", "turnRequirements": ["positiveTurn", "noTurnEnded", "noTurnReturned"] },
+          { "op": "grantNextDamageTakenBonus", "target": "owner", "targetRef": { "kind": "eventSource" }, "amount": 1 }
+        ]
+      },
+      {
+        "id": "compensate", "window": "turnEnding", "subject": "owner", "optional": false,
+        "effects": [
+          { "op": "draw", "target": "owner", "numberExpression": "assignedRecipientDraws", "awaitMovementTriggers": true }
+        ]
+      }
+    ]
+  }]
+}

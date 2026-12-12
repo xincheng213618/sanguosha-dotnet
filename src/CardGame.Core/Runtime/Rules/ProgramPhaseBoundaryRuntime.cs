@@ -7,7 +7,8 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
     ICardZoneQueries zones, IProgramContentQueries content, IProgramTurnQueries turn,
     IProgramBindingActions bindings, IProgramBindingFacts bindingFacts, IProgramWindowCandidateQueries triggers,
     IProgramPhaseBoundaryFacts facts, IProgramPhaseBoundaryProtocols native, IActualCardUseHistoryQueries useHistory,
-    IActualDiscardRecoveryPhaseQueries actualPhases)
+    IActualDiscardRecoveryPhaseQueries actualPhases, IActualTurnCardLossQueries losses,
+    IActualTurnDamageRecipients damageRecipients)
 {
     private IProgramRuntimeFrames Frames => frames;
     private IProgramRuntimeEvents Events => events;
@@ -43,14 +44,23 @@ internal sealed partial class ProgramPhaseBoundaryRuntime(IProgramRuntimeFrames 
                 return triggers.Eligible(player, SkillProgramTriggerWindow.TurnEnding, playerFacts)
                     .Where(candidate => owner.IsAlive || facts.IsWenheDeadOwnerEndingCandidate(candidate, owner.Seat) || facts.IsAnniversaryTianjieDeadOwnerEndingCandidate(candidate, owner.Seat))
                     .Where(candidate => !bindingFacts.Trigger(candidate).Effects.Any(effect => effect.Op is SkillProgramEffectOp.ResolveXingzuoIssuedEndingExchange or SkillProgramEffectOp.ResolveQushiIssuedHolderEnding) && MatchesTurnEndingScope(candidate, owner.Seat))
-                    .Select(candidate => new TurnEndingBoundaryItem(
-                        TurnEndingBoundaryItemKind.Program,
-                        candidate.Priority,
-                        $"program:{candidate.SkillId}:{candidate.BindingId}:{candidate.SkillInstanceId}",
-                        candidate, bindingFacts.Trigger(candidate).TurnOwnerScope == SkillProgramTurnOwnerScope.OwnOrPreviousLiving
+                    .Select(candidate =>
+                    {
+                        var trigger = bindingFacts.Trigger(candidate);
+                        var frozen = trigger.TurnOwnerScope == SkillProgramTurnOwnerScope.OwnOrPreviousLiving
                             ? playerFacts with { FrozenPreviousLivingSeat = facts.PreviousLivingSeatFor(player.Seat) }
-                            : player.Seat == owner.Seat && !ProgramInstructionResolver.Default.Features(bindingFacts.Trigger(candidate))
-                                .HasOperation(SkillProgramEffectOp.OfferCurrentTurnHandExchange) ? null : playerFacts));
+                            : player.Seat == owner.Seat && !ProgramInstructionResolver.Default.Features(trigger)
+                                .HasOperation(SkillProgramEffectOp.OfferCurrentTurnHandExchange) ? null : playerFacts;
+                        if (trigger.EndingDrawRule is { } rule)
+                        {
+                            var draws = AssignEndingDraws(rule, candidate.OwnerSeat);
+                            if (draws.Count == 0) return null;
+                            frozen = playerFacts with { AssignedDraws = draws };
+                        }
+                        return new TurnEndingBoundaryItem(TurnEndingBoundaryItemKind.Program, candidate.Priority,
+                            $"program:{candidate.SkillId}:{candidate.BindingId}:{candidate.SkillInstanceId}",
+                            candidate, frozen);
+                    }).OfType<TurnEndingBoundaryItem>();
             }).ToList();
         native.AppendEarnedActualEndingItems(items);
         native.AppendPrepDiscardEndingItems(items);

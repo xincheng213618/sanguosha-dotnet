@@ -304,6 +304,7 @@ public enum SkillProgramEffectOp
     ApplyResponseRelation = 2104,
     IssueCurrentCardEffectEpisode = 2105,
     GrantHandLimitExemption = 2106,
+    GrantNextDamageTakenBonus = 2107,
     GrantTurnTargetRecoveryTrigger = 82201,
     AddCurrentCardDamage = 2102,
     CauseOwnerDeath = 62215,
@@ -1994,7 +1995,7 @@ public enum SkillProgramTriggerWindow
     DamageMitigatedEnding = 923440
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
-public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033 }
+public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033, PerOtherOwnerLoss = 1034 }
 public enum SkillProgramCardCountExpression
 {
     NextPhaseActivationOrdinal = 760,
@@ -2035,7 +2036,8 @@ public enum SkillProgramNumberExpression
     TargetLostHp = 77200,
     OwnRoundProhibitedSuitCount = 77201,
     HandHalfCeiling = 923420,
-    PreviousActualUseCommonTargetCount = 923421
+    PreviousActualUseCommonTargetCount = 923421,
+    AssignedRecipientDraws = 923425
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination
@@ -2417,6 +2419,7 @@ public sealed record SkillProgramTriggerFacts(
     public bool? CardActionMatchesPreviousActualUse { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AnyRecoveryThisTurn { get; init; }
+    internal IReadOnlyList<AssignedDraw>? AssignedDraws { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? EventTargetDamageInstancesTakenThisTurn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -5969,7 +5972,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                     ? sourceZones.Count != 0 || movementOccurrence != SkillProgramMovementOccurrence.PerBatch ||
                         subject != (isWuZishengMovement ? SkillProgramTriggerSubject.Owner : SkillProgramTriggerSubject.Any)
                     : sourceZones.Count == 0 || sourceZones.Distinct().Count() != sourceZones.Count ||
-                    movementOccurrence is not (SkillProgramMovementOccurrence.PerOwnerBatch or SkillProgramMovementOccurrence.PerOwnerCardsObtained) && sourceZones.Count != 1 &&
+                    movementOccurrence is not (SkillProgramMovementOccurrence.PerOwnerBatch or SkillProgramMovementOccurrence.PerOwnerCardsObtained or SkillProgramMovementOccurrence.PerOtherOwnerLoss) && sourceZones.Count != 1 &&
                         !(movementOccurrence == SkillProgramMovementOccurrence.PerCard &&
                           sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
                           node.TryGetProperty("effects", out var ownedLossEffects) && ownedLossEffects.ValueKind == JsonValueKind.Array &&
@@ -6512,6 +6515,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 SkillProgramTriggerWindow.DiscardPhaseEnded or
                 SkillProgramTriggerWindow.OtherActualUseTargeted) &&
             !(window == SkillProgramTriggerWindow.CardsGained && movementOccurrence == SkillProgramMovementOccurrence.PerSourceOwner) &&
+            movementOccurrence != SkillProgramMovementOccurrence.PerOtherOwnerLoss &&
             !contractedCommittedSingleAction && !isNativeGiveMovement)
             Fail(path + ".effects", "eventSource requires a source-bearing damage, death, judgment, movement or actual-use trigger");
         if (window == SkillProgramTriggerWindow.JudgmentReplacing &&
@@ -6586,6 +6590,15 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".movementOccurrence", "perThirdPartyHandGain requires a cardsGained boundary");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerSourceHandGain && window != SkillProgramTriggerWindow.CardsMoved)
             Fail(path + ".movementOccurrence", "perOwnerSourceHandGain requires a cardsMoved boundary");
+        if (movementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss &&
+            (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
+             !sourceZones.SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) ||
+             condition.Kind != SkillProgramTriggerConditionKind.Always ||
+             movementDiscardOnly || ignoreOwnSkillMovements || movementReasons.Count != 0 ||
+             excludedMovementReasons.Count != 0 || suits.Count != 0 || cardKinds.Count != 0 || cardCategories.Count != 0 ||
+             node.TryGetProperty("ownerZoneLoss", out _) || node.TryGetProperty("destinationZones", out _) ||
+             node.TryGetProperty("gainPhaseQualification", out _)))
+            Fail(path + ".movementOccurrence", "perOtherOwnerLoss observes unfiltered hand and equipment departures on the owner's actual turn");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained &&
             (window != SkillProgramTriggerWindow.CardsMoved || subject != SkillProgramTriggerSubject.Owner ||
              sourceZones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment)) ||
@@ -6661,6 +6674,17 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                  _ => true
              })))
             Fail(path, "actual turn type-count draw requires a Play-ending owner window or the owner's Ending");
+        IEndingDrawRule? endingDrawRule = null;
+        if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.AssignedRecipientDraws))
+        {
+            endingDrawRule = EndingDrawRules.Find(skillId, id);
+            if (window != SkillProgramTriggerWindow.TurnEnding || turnOwnerScope != SkillProgramTurnOwnerScope.Own ||
+                effects.Count != 1 || endingDrawRule is null)
+                Fail(path, "assignedRecipientDraws requires a registered own ending draw rule");
+        }
+        if (effects.Any(e => e.Op == SkillProgramEffectOp.GrantNextDamageTakenBonus) &&
+            movementOccurrence != SkillProgramMovementOccurrence.PerOtherOwnerLoss)
+            Fail(path, "grantNextDamageTakenBonus requires the other holder's loss occurrence");
         if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.PreviousActualUseCommonTargetCount) &&
             (window != SkillProgramTriggerWindow.CardUseTargetsFinalized ||
              ownerRelation != SkillProgramCardActionOwnerRelation.Actor || includeResponseUses || !optional || effects.Count != 1))
@@ -6797,6 +6821,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             DynamicUsageLimit = dynamicLimit, NamedUsageGroup = namedUsage, GainPhaseQualification = gainPhase, RequireDamageSource = requireDamageSource,
             RequiresConsumedAlcoholSlash = requiresConsumedAlcoholSlash,
             OwnerZoneLoss = ownerZoneLoss,
+            EndingDrawRule = endingDrawRule,
             IsSkillInvocation = !node.TryGetProperty("isSkillInvocation", out _) || RequiredBool(node, "isSkillInvocation", path),
             RequireNoCardConversion = requireNoCardConversion,
             DamageSinglePhysicalCardKind = damageSinglePhysicalCardKind,

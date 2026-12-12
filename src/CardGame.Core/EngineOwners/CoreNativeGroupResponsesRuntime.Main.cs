@@ -81,13 +81,16 @@ internal sealed partial class CoreNativeGroupResponsesRuntime
         }
 
         _characterCaoZhiLeOperations.PrepareLeCaoZhiWenlanResponse(responder, CardKind.Slash, pair);
-        foreach (var card in pair)
-        {
-            _corePhysicalMovementFacadesOperations.MoveCard(card, _coreNativeOwnedCardQueriesOperations.FindOwnedCardLocation(responder, card), CardLocation.Processing, CardMoveReasons.Respond, disclosure: CardMovementDisclosure.FaceUp);
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardRespondedEvent(card.Id, responder.Seat, responseTargetSeat, CardKind.Slash));
-        }
+        // Pay the whole response once, even when its two materials occupy different hand-like zones.
+        var ids = Array.AsReadOnly(pair.Select(card => card.Id).ToArray());
+        _atomicMoves.MoveProgramCardsFromMultipleSources(ids, CardLocation.Processing, CardMoveReasons.Respond,
+            destinationForCard: (card, from) => _coreAlternativeViewAsCostsOperations.NormalizeProgramViewAsCostDestination(
+                card, from, CardLocation.Processing, CardMoveReasons.Respond),
+            disclosure: CardMovementDisclosure.FaceUp);
+        foreach (var id in ids)
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardRespondedEvent(id, responder.Seat, responseTargetSeat, CardKind.Slash));
 
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangbaSerpentSpearConvertedEvent(resolutionId, responder.Seat, Array.AsReadOnly(pair.Select(card => card.Id).ToArray()), IsUse: false, responseTargetSeat));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ZhangbaSerpentSpearConvertedEvent(resolutionId, responder.Seat, ids, IsUse: false, responseTargetSeat));
     }
 
     internal void FinishZhangbaResponseCards(IReadOnlyList<Card> pair)

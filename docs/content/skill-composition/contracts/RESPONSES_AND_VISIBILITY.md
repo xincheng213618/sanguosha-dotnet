@@ -9,6 +9,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Response requirements and applied relations
 
+- A Zhangba Slash response validates the complete pair before paying it in a single movement batch. Keep each material's physical source and alternative destination, its individual response fact and the single ordered conversion. The original response continuation still owns both processing entries and their completion.
+
 - Issued target response requirements use the actual incoming frame's `ResponseRules` and the shared Lifecycle query; direct program uses retain their original instruction scope. Distinguish the card actor, current opponent, logical responder and material provider. Minimum requirements combine by max and prohibitions by OR. Never find a response rule by searching for a character-marked ancestor; keep current-attack cancellation, counter-Nullification and dying rescue boundaries distinct.
 
 - Whole-use response prohibitions share that same rule data with an explicit audience, including non-target responders and both Duel directions. Source attribution supports explicit withdrawal of that source's applied policy; source loss or death does not itself withdraw issued rules. Native compound instructions return to the original program cursor so ordinary JSON steps can consume their declared outputs.

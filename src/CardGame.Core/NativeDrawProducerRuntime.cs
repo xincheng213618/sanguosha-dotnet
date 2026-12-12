@@ -11,6 +11,18 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
     internal SkillProgramStepOutcome ExecuteProgramDrawInstruction(ProgramSkillFrame frame,
         DrawProgramInstruction instruction, int targetSeat, CardMoveReason reason)
     {
+        if (instruction.Amount is ExpressionProgramAmount { Expression: SkillProgramNumberExpression.AssignedRecipientDraws })
+        {
+            if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.TurnEnding, Facts.AssignedDraws: { Count: > 0 } draws } ||
+                frame.NativeDraw is not null || draws.Any(draw => draw.Count <= 0 || !queries.IsValidSeat(draw.Seat)) ||
+                draws.Select(draw => draw.Seat).Distinct().Count() != draws.Count)
+                throw new InvalidOperationException("An assigned draw requires distinct recipients and their frozen amounts.");
+            frames.ReplaceTop(frame with { NativeDraw = new NativeDrawProducerReceipt(frame.InstructionIndex,
+                draws[0].Count, null, instruction.Visibility, reason)
+                { Recipients = draws.Select(draw => draw.Seat).ToArray(), AssignedDraws = draws } });
+            return ContinueProgramNativeDraw(frame.Id)
+                ? SkillProgramStepOutcome.AwaitChild : SkillProgramStepOutcome.Continue;
+        }
         if (instruction.TargetReference is { } reference) targetSeat = queries.ResolveParticipant(frame, reference);
         var selected = instruction.Target == SkillProgramEffectTarget.SelectedTargets;
         var recipients = selected ? frame.SelectedTargetSeats : new[] { targetSeat };
@@ -223,7 +235,10 @@ internal sealed class NativeDrawProducerRuntime(IProgramRuntimeFrames frames,
                 operations.BeginHpChangedWindow(id) ||
                 operations.BeginCardsMovedWindow(id) || operations.BeginSkillsChangedWindow(id)) return true;
             frame = frames.ActiveProgram(id);
-            frames.ReplaceTop(frame with { NativeDraw = paid with { RecipientIndex = paid.RecipientIndex + 1,
+            var next = paid.RecipientIndex + 1;
+            frames.ReplaceTop(frame with { NativeDraw = paid with { RecipientIndex = next,
+                RequestedCount = paid.AssignedDraws is { } assigned && next < assigned.Count
+                    ? assigned[next].Count : paid.RequestedCount,
                 ActiveAttemptId = null, AttemptReturned = false, Replacement = null, RecipientApplied = false } });
         }
         return true;

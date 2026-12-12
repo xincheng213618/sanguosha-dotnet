@@ -57,6 +57,7 @@ public sealed record NativeDrawProducerReceipt(int InstructionIndex, int Request
     private readonly IReadOnlyList<int> _recipients = Array.AsReadOnly(Array.Empty<int>());
     public IReadOnlyList<int> Recipients
     { get => _recipients; init => _recipients = Array.AsReadOnly(value.ToArray()); }
+    internal IReadOnlyList<AssignedDraw>? AssignedDraws { get; init; }
     public int RecipientIndex { get; init; }
     public long? ActiveAttemptId { get; init; }
     public NativeDrawReplacementResult? Replacement { get; init; }

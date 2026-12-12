@@ -65,6 +65,8 @@ internal sealed class SkillProgramDependencies
             (triggers.Any(trigger => trigger.Window == SkillProgramTriggerWindow.CardsMoved &&
                 trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)
                 ? ProgramTrackedFact.NativeGive : ProgramTrackedFact.None) |
+            (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherOwnerLoss)
+                ? ProgramTrackedFact.ActualTurnCardLoss | ProgramTrackedFact.MovementTiming : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerCardsObtained)
                 ? ProgramTrackedFact.OwnedCardAcquisition : ProgramTrackedFact.None) |
             (programs.SelectMany(ProgramInstructionFeatures.ExpressionRoots).SelectMany(expression => expression.Nodes())

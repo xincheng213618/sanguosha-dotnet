@@ -67,6 +67,8 @@
 
 ## 顺序与子流程
 
+在自己的 `turnEnding` 窗口，`draw` 可声明 `numberExpression: "assignedRecipientDraws"`。该绑定只包含这一条指令，使用 `target: "owner"` 和 `awaitMovementTriggers: true`，不设置结果绑定或目标引用。`IEndingDrawRule` 以技能和触发器 ID 注册，按入窗时的座次给每名存活角色分配张数。零张跳过，全为零时不生成候选。[诱战分配](../../../src/Characters/wu-ban/card/Runtime/Youzhan.cs)
+
 触发条件 `anyRecoveryThisTurn` 表示本实际回合已有角色因回复而增加体力。跨阶段生效，下一实际回合开始时清零。[鸣鸾配置](../../../src/Characters/wang-yue/card/Skills/card-wang-yue.rules.json)
 
 `effects` 按数组顺序执行。需要等待原生移动等子结算时使用对应续接能力。[原帧支付与续接](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)

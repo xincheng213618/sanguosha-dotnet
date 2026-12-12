@@ -24,6 +24,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Native execution and typed returns
 
+- `assignedRecipientDraws` freezes an ordered list of distinct living seats and positive amounts on the original Ending candidate. The native Draw cursor uses the corresponding count on each attempt. Complete that recipient's replacement, movement and observers before advancing, without recalculating another seat's amount. An empty allocation generates no candidate.
+
 - Follow a real card-use resolution chain to identify reusable facts, conditions, trigger windows and effects. Keep actual use/response facts separate from quota accounting, and keep nested resolution on owning frames; a Slash example is a path through common rules, not a separate family of skill implementations.
 
 - Native zero-entity attacks with the standard completion protocol declare that role on their original `CardUseFrame` at issuance; `CoreNativeSlashCompletionRuntime` owns their completion window and existing typed return. Do not add per-character completion hooks for that same protocol. Keep group-card iteration, material retirement and rule-specific post-use progression in their actual owners.
@@ -88,6 +90,8 @@ payment, matching future grants, post-completion rewards and special native
 issuance. Those rules and their receipts stay with their producers.
 
 ### Damage adjustments
+
+- `grantNextDamageTakenBonus` issues a positive, stackable bonus to the movement source on the actual turn. Each target's attack attempt reserves only its matching grants. A nested hit cannot reuse those grants. Consume the reservation on positive applied damage to that recipient, preserving grants added in the meantime. Prevention leaves grants available, and the next actual turn clears all outstanding grants. Source loss does not revoke issued bonuses.
 
 - Native damage freezes `TargetWasFaceDownAtApplication` on the same `DamageFrame` as the applied HP. A post-damage trigger can check both this value and the current orientation after dying and recovery have returned. A flip paid for a rescue cannot retroactively change the original damage condition.
 
