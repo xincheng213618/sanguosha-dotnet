@@ -772,6 +772,7 @@ public static class GeneralGalleryCatalog
         groups.Add("mobile:lu-su", "myth-forest");
         groups.Add("mobile:xiahou-shi", "fame-5");
         groups.Add("mobile:sp-xu-shu", "sp");
+        groups.Add("mobile:sp-sun-ce", "sp");
         groups.Add("mobile:jia-xu", "myth-forest");
         groups.Add("mobile:zhang-song", "fame-4");
         groups.Add("boundary:liu-feng", "boundary-fame");

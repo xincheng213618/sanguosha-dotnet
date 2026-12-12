@@ -29,6 +29,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Native execution and typed returns
 
+- The hand-color Duel series uses one `resolveWushuangLiantao` operation in identity and Wushuang. Freeze the hand order, matching IDs and movement cutoff on the program frame before publishing the reveal. Resolve public reveal children first. Each remaining ID requires the same stay in hand and a legal conversion against the original target. Only damage from the exact child use to that target earns cards. Either participant entering dying stops further issues even on survival.
+- `WushuangBReturn` reaches the owner after the child use has been popped. The returned use's active attack flag determines whether to await cleanup. Keep the child ID on the original instruction until that attack's cleanup returns. Starting the next card earlier can clear its response or rescue cursor.
+
 - `IActualTurnNextJudgment.Grant` records the issuing skill instance and the revealed physical hand card on the current actual turn. The next judgment of any participant consumes that reservation before checking the draw pile. An existing curse takes priority. Otherwise the card must be in the issuer's hand at that instant, even if it left and returned. Losing the issuing skill does not cancel the reservation. A missing card falls back to the normal draw pile, and a new actual turn clears any unused reservation.
 - A reserved hand card enters the judged participant's Judgment zone face up with `JudgmentReveal`. Only this initial departure belongs to the Judgment frame's native movement settlement. Resolve hand-loss children before collecting replacement candidates, then return through the original judgment and deliver its final card. Normal deck reveals, curses, replacement costs and later dispositions keep their usual movement ownership.
 

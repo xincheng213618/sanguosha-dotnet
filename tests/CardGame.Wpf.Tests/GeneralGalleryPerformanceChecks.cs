@@ -692,6 +692,14 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "孙策";
+            var mobileSpSunCe = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:sp-sun-ce");
+            Program.Assert(mobileSpSunCe.IsPlayable && mobileSpSunCe.HealthImages.Count == 4 &&
+                mobileSpSunCe.Skills.Select(skill => skill.Name).SequenceEqual(["连讨"]) &&
+                model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:sun-ce").Skills
+                    .Any(skill => skill.Name == "激昂") &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(mobileSpSunCe.GeneralId),
+                "Mobile SP Sun Ce is a distinct playable general alongside the ordinary mobile edition.");
             model.GeneralGallerySearchText = "孟达";
             var mobileMengDa = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:meng-da");
             Program.Assert(mobileMengDa.IsPlayable && mobileMengDa.HealthImages.Count == 4 &&

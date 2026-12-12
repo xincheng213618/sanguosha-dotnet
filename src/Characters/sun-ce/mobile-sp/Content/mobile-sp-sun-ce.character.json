@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:sun-ce",
+  "skills": [
+    {
+      "registrationOrder": 924530,
+      "programBundle": "mobile-sp-sun-ce",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:liantao",
+        "name": "连讨",
+        "description": "出牌阶段开始时，你可指定一名其他角色，由其选择红色或黑色。展示你的全部手牌，将其中该颜色的牌依次当【决斗】对其使用，任一方进入濒死时停止。你摸等同于你以此法对其造成伤害点数的牌。若其未因此受伤，改为摸一张牌，本回合手牌上限加一且不能使用【杀】。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924540,
+      "pools": {
+        "current": 924540
+      },
+      "definition": {
+        "id": "mobile:sp-sun-ce",
+        "name": "SP孙策·移动版",
+        "portraitKey": "mobile-sp-sun-ce",
+        "skillId": "mobile:liantao",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:sun-ce",
+        "variantId": "sp",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
 {
-    internal const string BWeiyi = "wushuang:skill-3289", BZhendan = "wushuang:skill-3290", BLiantao = "wushuang:skill-3301", BBianyu = "wushuang:skill-3316", BYinglue = "wushuang:skill-3331", BXiaojie = "wushuang:skill-3333", BDingan = "wushuang:skill-3335", BChunlao = "wushuang:skill-3336";
+    internal const string BWeiyi = "wushuang:skill-3289", BZhendan = "wushuang:skill-3290", BBianyu = "wushuang:skill-3316", BYinglue = "wushuang:skill-3331", BXiaojie = "wushuang:skill-3333", BDingan = "wushuang:skill-3335", BChunlao = "wushuang:skill-3336";
     internal bool HasWushuangBSkills => _contentRegistryOperations._contentRegistry.Skills.ContainsKey(BZhendan);
 
     internal static CardKind BCanonicalName(CardKind kind) => CoreNativeCardClassificationsRuntime.IsSlashCard(kind) ? CardKind.Slash : kind;
@@ -39,23 +39,6 @@ internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
             var pending = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<WushuangYinglueArmedEvent>().Where(e => e.TargetSeat == phase.Phase.ActorSeat && e.Phase == kind && !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<WushuangYinglueAppliedEvent>().Any(applied => applied.ProgramFrameId == e.ProgramFrameId)).ToArray();
             foreach (var grant in pending)
                 _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WushuangYinglueAppliedEvent(grant.ProgramFrameId, grant.TargetSeat, grant.Phase, grant.Amount, _coreActualTurnProgressCurrentSeatPhaseTurnNumberAccess._turnNumber));
-        }
-
-        if (payload is DamageAppliedEvent damage)
-        {
-            foreach (var frame in _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Where(f => f.WushuangB is { Operation: SkillProgramEffectOp.ResolveWushuangLiantao, Stage: "using" }).ToArray())
-            {
-                var r = frame.WushuangB!;
-                if (r.ChildUseId is { } useId && _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().Any(u => u.Id == useId) && damage.SourceSeat == frame.OwnerSeat && damage.TargetSeat == r.TargetSeat && !damage.SourceLess)
-                    _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { WushuangB = r with { Damage = r.Damage + damage.Amount } });
-            }
-        }
-
-        if (payload is PlayerDyingEvent dying)
-        {
-            foreach (var frame in _resolutionStackOperations._resolutionStack.OfType<ProgramSkillFrame>().Where(f => f.WushuangB is { Operation: SkillProgramEffectOp.ResolveWushuangLiantao }).ToArray())
-                if (dying.VictimSeat == frame.OwnerSeat || dying.VictimSeat == frame.WushuangB!.TargetSeat)
-                    _coreRuntimeOperations.ReplaceRuntimeFrame(frame.Id, frame with { WushuangB = frame.WushuangB!with { EnteredDying = true } });
         }
     }
 
@@ -310,10 +293,22 @@ internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
 
         if (r.Stage == "color")
         {
-            var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat]);
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardsRevealedEvent(f.Id, Array.AsReadOnly(hand.Select(_coreSnapshotValueProjectionOperations.ToSnapshot).ToArray())));
-            _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { WushuangB = r with { Stage = "duels", Red = value == "red", Cards = hand.Where(c => CoreGameEnginePublicPileColorsRuntime.SuitColor(_coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], c)) == (value == "red")).Select(c => c.Id).ToArray() } });
-            _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
+            var owner = _coreMatchParticipantsPlayersAccess._players[f.OwnerSeat];
+            var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner);
+            var red = value == "red";
+            var cards = hand.Where(c => CoreGameEnginePublicPileColorsRuntime.SuitColor(
+                _coreNativeCardAppearanceOperations.EffectiveSuit(owner, c)) == red).Select(c => c.Id).ToArray();
+            // Freeze the actual hand and the selected color before reveal observers
+            // attach their children to this frame. New arrivals cannot join the series.
+            _coreRuntimeOperations.ReplaceRuntimeTop(f with
+            {
+                WushuangB = r with { Stage = "duels", Red = red, Cards = cards,
+                    Before = _coreCardMovementJournalCardMovementsMovementSequenceAccess._movementSequence }
+            });
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+                new CardsRevealedEvent(f.Id, Array.AsReadOnly(hand.Select(_coreSnapshotValueProjectionOperations.ToSnapshot).ToArray())));
+            if (!_kernelCoreGameEngineAdvancedLifecycleHostOperations.CreateProgramSkillHost().TryStartPostInstructionWindow(f.Id))
+                _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
             return;
         }
 
@@ -477,14 +472,8 @@ internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
 
             var next = r.Cards.First();
             _coreRuntimeOperations.ReplaceRuntimeTop(f = f with { WushuangB = r with { Cards = r.Cards.Skip(1).ToArray() } });
-            if (_cardZonesOperations._cardZones.GetLocation(next) != CardLocation.Hand(f.OwnerSeat))
-            {
-                _coreRuntimeOperations.AdvanceRuntimeProgram(id);
-                return true;
-            }
-
             var card = _coreAdvancedLifecycleOperations.GetAdvancedCard(next);
-            var option = _coreProgramOrdinaryTrickUsesOperations.BuildProgramOrdinaryTrickUseOptions(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], CardKind.Duel, _coreNativeCardAppearanceOperations.EffectiveSuit(_coreMatchParticipantsPlayersAccess._players[f.OwnerSeat], card), enforceUsePermission: true, physicalCardIds: [next]).FirstOrDefault(o => o.TargetSeats.SequenceEqual([r.TargetSeat]));
+            var option = _handColorDuels.Option(f, card, BSource(f));
             if (option is null)
             {
                 _coreRuntimeOperations.AdvanceRuntimeProgram(id);
@@ -535,19 +524,34 @@ internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame f || f.Id != ret.ProgramFrameId || f.WushuangB is not { Stage: "using" } r || r.ChildUseId != use.Id || ret.CardUseFrameId != use.Id || ret.Source != BSource(f) || ret.GameplayHash != f.GameplayHash)
             throw new InvalidOperationException("Wushuang native use lost its exact typed parent return.");
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new WushuangBNativeReturnedEvent(ret));
-        _coreRuntimeOperations.ReplaceRuntimeTop(f with { WushuangB = r with { Stage = r.Operation == SkillProgramEffectOp.ResolveWushuangLiantao ? "duels" : "complete", ChildUseId = null } });
-        // The native attack cleanup owns its response state until it returns.
-        if (_coreActiveNativeAttackQueriesOperations.ActiveCardAttack is { } attack && attack.ResolutionId == use.Id)
-            return true;
+        // Keep the exact child ID until native attack cleanup returns. A nested
+        // attack with the same participants cannot resume the series.
+        // ReturnUse runs after the use has been popped, so the active cursor
+        // can already point to an outer attack. Inspect the returned use itself.
+        var pending = use.CardAttack is { Active: true };
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with
+        {
+            WushuangB = pending ? r with { Stage = "attack-cleanup" } : AfterNativeUse(r)
+        });
+        if (pending) return true;
         _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
         return true;
     }
 
+    private static WushuangBReceipt AfterNativeUse(WushuangBReceipt receipt) => receipt with
+    {
+        Stage = receipt.Operation == SkillProgramEffectOp.ResolveWushuangLiantao ? "duels" : "complete",
+        ChildUseId = null
+    };
+
     [NativeAttackReturn(NativeAttackReturnPhase.AfterCleanup, 61200)]
     internal bool ReturnWushuangBNativeAttack(GameEngine.AttackCompletionReceipt completion)
     {
-        if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame { WushuangB: { } r } f || !_coreProgramEventHistoryOperations.Value.ProgramEventHistory<WushuangBNativeReturnedEvent>().Any(e => e.Return.ProgramFrameId == f.Id && e.Return.CardUseFrameId == completion.ResolutionId))
+        if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not ProgramSkillFrame
+            { WushuangB: { Stage: "attack-cleanup" } r } f || r.ChildUseId != completion.ResolutionId ||
+            r.InstructionIndex != f.InstructionIndex)
             return false;
+        _coreRuntimeOperations.ReplaceRuntimeTop(f with { WushuangB = AfterNativeUse(r) });
         _coreRuntimeOperations.AdvanceRuntimeProgram(f.Id);
         return true;
     }
@@ -582,7 +586,7 @@ internal sealed partial class CoreGameEngineWushuangSkillsBRuntime
     internal bool HasWushuangBianyuPotential(CharacterState owner) => HasWushuangBSkills && _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Any(c => BianyuActiveMark(owner.Seat, c.Id)is not null);
     [ProgramTargetRule(ProgramTargetRulePoint.SlashQuotaBeforeLimit, 61200)]
     internal bool WushuangBianyuQuota(ProgramSlashQuotaQuery q) => q.PhysicalCardIds is [var id] && BianyuActiveMark(q.Actor.Seat, id)is not null || q.PhysicalCard is { } card && BianyuActiveMark(q.Actor.Seat, card.Id)is not null;
-    [ProgramAiChoice(SkillProgramEffectOp.ResolveWushuangWeiyi, SkillProgramEffectOp.ResolveWushuangLiantao, SkillProgramEffectOp.ResolveWushuangBianyu, SkillProgramEffectOp.ResolveWushuangXiaojie, SkillProgramEffectOp.ResolveWushuangDingan, SkillProgramEffectOp.RecoverWushuangChunlao, SkillProgramEffectOp.ResolveWushuangGuzheng)]
+    [ProgramAiChoice(SkillProgramEffectOp.ResolveWushuangWeiyi, SkillProgramEffectOp.ResolveWushuangBianyu, SkillProgramEffectOp.ResolveWushuangXiaojie, SkillProgramEffectOp.ResolveWushuangDingan, SkillProgramEffectOp.RecoverWushuangChunlao, SkillProgramEffectOp.ResolveWushuangGuzheng)]
     internal PromptChoice ChooseWushuangBAi(PendingDecision p, ProgramSkillFrame f) => p.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("value") == "done" && (f.WushuangB!.Stage == "chun" ? f.WushuangB.Cards.Count >= 2 : f.WushuangB.Cards.Count >= Math.Max(0, _coreMatchParticipantsPlayersAccess._players[f.WushuangB.TargetSeat].MaxHp - _coreMatchParticipantsPlayersAccess._players[f.WushuangB.TargetSeat].Hp))) ?? p.Choices[0];
     [ProgramTriggerProof(ProgramTriggerProofPhase.HpChangeOwner, 10, ProgramTriggerProofMatch.Decision)]
     internal bool? ProveWushuangChunlao(ProgramTriggerCandidate candidate, CharacterState owner, HpChangeContext change) => candidate.SkillId == BChunlao ? change.Kind == HpChangeKind.Loss && _cardZonesOperations._cardZones.Count(CardLocation.Chunlao(owner.Seat)) > 0 : null;

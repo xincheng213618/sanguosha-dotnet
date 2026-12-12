@@ -70,7 +70,23 @@ internal abstract class WushuangBOperationDescriptor : ProgramOperationDescripto
 internal sealed class WushuangWeiyiDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveWushuangWeiyi; }
 internal sealed class WushuangZhendanDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.DrawWushuangZhendan; }
 internal sealed class WushuangYinglueDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ArmWushuangYinglue; public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.ActualDiscardRecoveryPhase, Activated: ProgramTrackedFact.ActualDiscardRecoveryPhase); }
-internal sealed class WushuangLiantaoDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveWushuangLiantao; }
+internal sealed class WushuangLiantaoDescriptor : WushuangBOperationDescriptor
+{
+    public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveWushuangLiantao;
+    public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
+        static (_, context) => context.PublicControlValue(8));
+
+    [ProgramCatalogValidation(61203)]
+    internal static void Validate(string path, SkillProgram program)
+    {
+        const SkillProgramEffectOp op = SkillProgramEffectOp.ResolveWushuangLiantao;
+        foreach (var trigger in program.Triggers.Where(t => t.Effects.Any(e => e.Op == op)))
+            if (trigger is not { Window: SkillProgramTriggerWindow.PlayPhaseStarting, Optional: true, IsSkillInvocation: true,
+                Subject: SkillProgramTriggerSubject.Owner, Effects: [{ Op: op, Target: SkillProgramEffectTarget.Owner }] })
+                throw new InvalidOperationException($"{path}: a hand-color Duel series requires an optional Play opening.");
+    }
+}
+
 internal sealed class WushuangBianyuDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveWushuangBianyu; }
 internal sealed class WushuangXiaojieArmDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ArmWushuangXiaojie; }
 internal sealed class WushuangXiaojieUseDescriptor : WushuangBOperationDescriptor { public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveWushuangXiaojie; }

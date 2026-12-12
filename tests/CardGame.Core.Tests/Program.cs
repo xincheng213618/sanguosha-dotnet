@@ -211,6 +211,12 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile SP Sun Ce: Liantao refusal, color miss and turn expiry", MobileSpSunCeChecks.NoMatch),
+    ("Mobile SP Sun Ce: Liantao physical Duel series and exact reward", MobileSpSunCeChecks.Series),
+    ("Mobile SP Sun Ce: Liantao stops after either participant enters dying", MobileSpSunCeChecks.Dying),
+    ("Mobile SP Sun Ce: Liantao reveal draws stay out of the series", MobileSpSunCeChecks.RevealDraw),
+    ("Mobile SP Sun Ce: identity and Wushuang continue past Nullification", MobileSpSunCeChecks.NullifiedFirst),
+    ("Mobile SP Sun Ce: AI uses Liantao and replays", MobileSpSunCeChecks.Ai),
     ("Mobile Meng Da: loader pairs prediction and delivery windows", MobileMengDaChecks.Loader),
     ("Mobile Meng Da: Jili private numbers, attack range and actual round reset", MobileMengDaChecks.JiliRound),
     ("Mobile Meng Da: Jili shortfall draws four minus the prediction", MobileMengDaChecks.JiliDraw),

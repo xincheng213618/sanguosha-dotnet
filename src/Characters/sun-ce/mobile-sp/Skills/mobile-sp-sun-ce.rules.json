@@ -1,0 +1,22 @@
+{
+  "skills": [
+    {
+      "id": "mobile:liantao",
+      "revision": 1,
+      "triggers": [
+        {
+          "id": "color-hand-duels",
+          "window": "playPhaseStarting",
+          "effects": [
+            {
+              "op": "resolveWushuangLiantao",
+              "target": "owner"
+            }
+          ],
+          "subject": "owner",
+          "optional": true
+        }
+      ]
+    }
+  ]
+}
