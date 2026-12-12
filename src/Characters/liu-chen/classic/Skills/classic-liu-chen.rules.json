@@ -23,6 +23,26 @@
         "targetKind":"otherLivingSlashable","usesPerTurn":null,"condition":{"kind":"classicIdentityMode"},
         "effects":[{"op":"requestFactionCard","target":"selectedTarget","providerFactionId":"shu","requiredKind":"slash"}]
       }]
+    },
+    {
+      "id":"card:anniversary-jie-zhanjue","revision":1,
+      "reuse":{"from":"classic:zhanjue","sections":["states","activations"]},
+      "triggers":[{
+        "id":"completed-duel-draws","isSkillInvocation":false,"window":"cardUseCompleted","ownerRelation":"conversionSource",
+        "sourceSkillId":"card:anniversary-jie-zhanjue","sourceViewAsId":"all-hand-duel","optional":false,"allowNoEventTarget":true,
+        "effects":[{"op":"drawCompletedCardParticipants","target":"owner","stateId":"zhanjue-exhausted","threshold":3}]
+      }]
+    },
+    {
+      "id":"card:anniversary-jie-qinwang","revision":1,
+      "activations":[{
+        "id":"collect-shu-slashes","minCards":0,"maxCards":0,"minTargets":0,"maxTargets":0,
+        "targetKind":"anyLiving","usesPerTurn":null,"usesPerPhase":1,"condition":{"kind":"classicIdentityMode"},
+        "effects":[{
+          "op":"collectFactionGifts","target":"owner","providerFactionId":"shu","requiredKind":"slash",
+          "excludeFromAllHandSkill":"card:anniversary-jie-zhanjue"
+        }]
+      }]
     }
   ]
 }

@@ -9,6 +9,7 @@ public sealed record NativeGiveFact(long Id, long ProducerId, int Giver, int Rec
     private readonly IReadOnlyList<CardMovementRecord> _movements = Array.Empty<CardMovementRecord>();
     public IReadOnlyList<CardMovementRecord> Movements
     { get => _movements; init => _movements = Array.AsReadOnly(value.ToArray()); }
+    internal string? ExcludedAllHandSkillId { get; init; }
     internal long? ScopeCutoffAtIssue { get; init; }
 }
 
@@ -39,12 +40,14 @@ internal interface INativeGivenCardOperations : IProgramRuntimeOperations
     Action<long, IReadOnlyList<CardMovementRecord>> CompletionRecords(long producerId, int giver, int recipient,
         IReadOnlyList<int> intended, long before, Action<long, IReadOnlyList<CardMovementRecord>>? original = null);
     Action<HappyWeiYanGainRequestSettlement> RequestCompletion(long producerId, int giver, int recipient,
-        IReadOnlyList<int> intended, long before, Action<HappyWeiYanGainRequestSettlement>? original = null);
+        IReadOnlyList<int> intended, long before, Action<HappyWeiYanGainRequestSettlement>? original = null,
+        string? excludedAllHandSkillId = null);
 }
 
 internal interface INativeGivenCardQueries : IProgramSelectionQuery
 {
     IReadOnlyList<NativeGiveFact> Read();
+    IReadOnlyList<Card> AllHandMaterials(IProgramTurnQueries turnState, int recipient, string skillId, IReadOnlyList<Card> hand);
     IReadOnlyList<NativeGiveFact> GiftsForBatch(CardMovementBatchContext batch, int giver);
     IReadOnlyList<NativeGiveFact> GiftsForCurrentScope(int giver, int turn, int turnOwner);
 }

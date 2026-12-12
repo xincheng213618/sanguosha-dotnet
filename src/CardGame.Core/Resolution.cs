@@ -647,6 +647,9 @@ public sealed partial record CardUseFrame(
     [JsonIgnore]
     internal bool UsesStandardZeroEntityAttackCompletion { get; init; }
 
+    [JsonIgnore]
+    internal int ExcludedHandCount { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TargetHandCardPreselection? TargetHandPreselection { get; init; }
 

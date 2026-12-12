@@ -102,6 +102,17 @@ Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理
 
 所选角色按既有参与者绑定校验；materialOwner 必须能从原材料得到唯一实际持有人，没有持有人的牌堆材料应明确声明真正的 giver。内建 `giveBoundCard` 等给予节点保留自己的逻辑给予者，不重复填写声明。
 
+主公在身份模式的出牌阶段可用 `collectFactionGifts` 依座次询问其他指定势力的角色。它单独占用一个无需选择牌和目标的主动技能入口。每名角色可交给主公一张符合要求的手牌，交牌结算后再询问下一人。最后主公可令所有实际交牌者各摸一张牌。
+
+```json
+{
+  "op": "collectFactionGifts", "target": "owner", "providerFactionId": "shu",
+  "requiredKind": "slash", "excludeFromAllHandSkill": "card:anniversary-jie-zhanjue"
+}
+```
+
+这里的 `slash` 包含属性杀。可选字段 `excludeFromAllHandSkill` 指向使用 `useAllHandCardsAsOrdinaryTrick` 的技能。该技能在本回合排除实际交到手里的对应实体，剩余手牌为空时不能发动。排除不影响其他技能和正常出牌。
+
 给予只记录实际到达原受领者手牌的实体。`cardsMoved` 的 `movementOccurrence:"perNativeGive"` 每次给予触发一次，`subject` 固定为 `owner`（给予者），`eventTarget` 为受领者。该形状不接受纯物理的区域、牌面或理由过滤。[原生给予与精确移动](contracts/MATERIALS_AND_MOVEMENT.md#acquisition-give-and-exact-movement-requests)
 
 ```json

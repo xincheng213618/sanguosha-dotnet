@@ -9,7 +9,8 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         if (active.TriggerId is not null || active.OwnerSeat != frame.OwnerSeat || active.SkillId != frame.SkillId || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame current || current.Id != frame.Id)
             throw new InvalidOperationException("An all-hand ordinary-trick use requires the current active program activation.");
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
-        var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).OrderBy(card => card.Id).ToArray();
+        var owned = _corePhysicalOwnedCardQueriesOperations.GetHand(owner);
+        var hand = _gifts.AllHandMaterials(_turn, owner.Seat, frame.SkillId, owned).OrderBy(card => card.Id).ToArray();
         if (hand.Length == 0 || !active.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) ||
             _coreCardUseModulesOperations.IsTurnHandCardGroupRestricted(owner, hand))
             throw new InvalidOperationException("The all-hand ordinary-trick use no longer owns exactly its selected unrestricted hand cards.");
@@ -18,7 +19,7 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         if (options.Count == 0)
             throw new InvalidOperationException("No ordinary trick is currently legal for the selected hand cards.");
         var skill = _contentRegistryOperations._contentRegistry!.GetSkill(active.SkillId);
-        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, owner.Seat, $"【{(skill.Name)}】已选择全部 {(hand.Length)} 张手牌，请选择要视为使用的普通锦囊及其合法目标。", active.SelectedCardIds, options.SelectMany(option => option.TargetSeats).Distinct().Order().ToArray(), SourceSeat: owner.Seat)
+        _corePendingDecisionPolicyPipelineOperations._pendingDecision = new PendingDecision(DecisionKind.ProgramTrigger, owner.Seat, $"【{(skill.Name)}】已选择全部 {(hand.Length)} 张可用手牌，请选择要视为使用的普通锦囊及其合法目标。", active.SelectedCardIds, options.SelectMany(option => option.TargetSeats).Distinct().Order().ToArray(), SourceSeat: owner.Seat)
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             IsPrivate = true,
@@ -37,7 +38,8 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         if (effect.Op != SkillProgramEffectOp.UseAllHandCardsAsOrdinaryTrick || selected.Parameters.GetValueOrDefault("frame-id") != frame.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) || selected.Parameters.GetValueOrDefault("view-as-id") != effect.SourceBind)
             throw new InvalidOperationException("The ordinary-trick choice does not match its suspended program instruction.");
         var owner = _coreMatchParticipantsPlayersAccess._players[frame.OwnerSeat];
-        var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).OrderBy(card => card.Id).ToArray();
+        var owned = _corePhysicalOwnedCardQueriesOperations.GetHand(owner);
+        var hand = _gifts.AllHandMaterials(_turn, owner.Seat, frame.SkillId, owned).OrderBy(card => card.Id).ToArray();
         if (!owner.IsAlive || !_coreProgramLifecycleOperations.CanInvokeProgramSkill(frame) || hand.Length == 0 ||
             !frame.SelectedCardIds.Order().SequenceEqual(hand.Select(card => card.Id)) ||
             _coreCardUseModulesOperations.IsTurnHandCardGroupRestricted(owner, hand))
@@ -52,9 +54,16 @@ internal sealed partial class CoreGameEngineProgramOrdinaryTrickUsesRuntime
         if (option.NextActualUseAdjusted)
             _coreGameEngineNextCardTargetAdjustmentsSelectedNextCardTargetSeatsAccess._selectedNextCardTargetSeats = option.TargetSeats;
         var resolutionId = _coreNativeCardUseOperations.BeginCardUse(representative, owner.Seat, option.TargetSeats, option.EffectiveCardKind, physicalCardIds: physicalCardIds, conversionSource: source);
+        if (owned.Count != hand.Length)
+        {
+            // Freeze the unpaid count before the movement. Children may change the hand before the paid use resumes.
+            if (_frames.Top is not CardUseFrame use || use.Id != resolutionId)
+                throw new InvalidOperationException("The all-hand material set lost its original card use.");
+            _frames.ReplaceTop(use with { ExcludedHandCount = owned.Count - hand.Length });
+        }
         _corePhysicalMovementFacadesOperations.MoveCards(hand, CardLocation.Hand(owner.Seat), CardLocation.Processing, CardMoveReasons.Use, disclosure: CardMovementDisclosure.FaceUp);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramViewAsConvertedEvent(resolutionId, frame.SkillId, effect.SourceBind!, owner.Seat, physicalCardIds, option.EffectiveCardKind, IsUse: true, option.TargetSeats));
-        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 发动【{(_contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Name)}】，将全部 {(physicalCardIds.Count)} 张手牌当【{(CardCatalog.Get(option.EffectiveCardKind).DisplayName)}】使用。", owner.Seat, option.TargetSeats.FirstOrDefault(-1));
+        _coreMatchLogOperations.AddLog("SkillTriggered", $"{(owner.Name)} 发动【{(_contentRegistryOperations._contentRegistry.GetSkill(frame.SkillId).Name)}】，将全部 {(physicalCardIds.Count)} 张可用手牌当【{(CardCatalog.Get(option.EffectiveCardKind).DisplayName)}】使用。", owner.Seat, option.TargetSeats.FirstOrDefault(-1));
         _coreNativeNullificationOperations.BeginJizhiOrNullificationWindow(resolutionId, representative, owner.Seat, option.TargetSeats, option.ActionKind, option.TargetCardId, option.RequiredCardKind, option.EffectiveCardKind);
     }
 

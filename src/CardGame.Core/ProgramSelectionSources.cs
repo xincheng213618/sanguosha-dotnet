@@ -101,7 +101,8 @@ internal sealed class AllHandTrickSelectionSource : IProgramSelectionSourceProvi
     public bool TryBuild(ProgramSelectionContext context, ProgramSelectionCandidates candidates, IProgramSelectionQueries queries)
     {
         var query = queries.Get<IProgramSelectionSourceQuery>();
-        var hand = query.Hand(context.OwnerSeat);
+        var hand = queries.Get<INativeGivenCardQueries>()
+            .AllHandMaterials(queries.Get<IProgramTurnQueries>(), context.OwnerSeat, context.SkillId, query.Hand(context.OwnerSeat));
         candidates.AllHandInput = true;
         candidates.Cards = query.IsHandGroupRestricted(context.OwnerSeat, hand) ? [] : hand.Select(card => card.Id).Order().ToArray();
         return true;

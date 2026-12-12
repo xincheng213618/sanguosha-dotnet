@@ -573,6 +573,12 @@ internal static class GeneralGalleryPerformanceChecks
             CheckEdition("card:anniversary-jie-liu-feng", "界刘封·一将成名", "boundary-fame", "shu", 4,
                 "boundary-liu-feng", "card:anniversary-jie-xiansi");
 
+            model.GeneralGallerySearchText = "界刘谌";
+            CheckEdition("card:anniversary-jie-liu-chen", "界刘谌", "boundary-fame", "shu", 4, "classic:liu-chen",
+                "card:anniversary-jie-zhanjue", "card:anniversary-jie-qinwang");
+            Program.Assert(content.Skills["card:anniversary-jie-qinwang"].Tags.HasFlag(SkillTag.Lord),
+                "Jie Liu Chen's Qinwang is a lord skill.");
+
             model.SelectGeneralGallerySeriesCommand.Execute("boundary");
             model.GeneralGallerySearchText = "界司马朗";
             CheckEdition("card:anniversary-jie-sima-lang", "界司马朗", "boundary", "wei", 3, "ol-sima-lang",
@@ -612,6 +618,9 @@ internal static class GeneralGalleryPerformanceChecks
             }
 
             model.SelectGeneralGallerySeriesCommand.Execute("all");
+            model.GeneralGallerySearchText = "刘谌";
+            CheckEdition("classic:liu-chen", "刘谌", "fame", "shu", 4, "liu-chen", "classic:zhanjue", "classic:qinwang");
+
             model.GeneralGallerySearchText = "司马朗";
             CheckEdition("ol:sima-lang", "司马朗", "other", "wei", 3, "ol-sima-lang", "ol:junbing", "ol:quji");
 

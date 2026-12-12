@@ -9,6 +9,19 @@ internal sealed class NativeGivenCardQueries(IProgramEventHistoryQueries history
         history.Read<NativeCardsGivenEvent>().Concat(advancing.Facts.OfType<NativeCardsGivenEvent>().Reverse())
             .Select(fact => fact.Receipt).OfType<NativeGiveFact>().DistinctBy(fact => fact.Id).ToArray());
 
+    public IReadOnlyList<Card> AllHandMaterials(IProgramTurnQueries turnState, int recipient, string skillId, IReadOnlyList<Card> hand)
+    {
+        var turn = turnState.TurnNumber;
+        var owner = turnState.TurnOwnerSeat;
+        var gifts = Read().Where(gift => gift.Recipient == recipient && gift.ExcludedAllHandSkillId == skillId &&
+            gift.Turn == turn && gift.TurnOwner == owner).ToArray();
+        if (gifts.Length == 0) return hand;
+        var cutoff = scopes.CurrentCutoff(turn, owner);
+        var excluded = gifts.Where(gift => gift.ScopeCutoffAtIssue == cutoff)
+            .SelectMany(gift => gift.Movements).Select(move => move.CardId).ToHashSet();
+        return hand.Where(card => !excluded.Contains(card.Id)).ToArray();
+    }
+
     public IReadOnlyList<NativeGiveFact> GiftsForCurrentScope(int giver, int turn, int turnOwner)
     {
         var cutoff = scopes.CurrentCutoff(turn, turnOwner);

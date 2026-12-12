@@ -230,6 +230,7 @@ public static class GeneralGalleryCatalog
         groups.Add("card:anniversary-jie-cao-rui", "boundary-fame");
         groups.Add("card:anniversary-jie-zhang-chun-hua", "boundary-fame");
         groups.Add("card:anniversary-jie-liu-feng", "boundary-fame");
+        groups.Add("card:anniversary-jie-liu-chen", "boundary-fame");
         groups.Add("card:anniversary-jie-sima-lang", "boundary");
         groups.Add("boundary:ling-tong-mobile", "boundary-fame");
         groups.Add("boundary:han-dang-mobile", "boundary-fame");

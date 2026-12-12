@@ -11,7 +11,7 @@ internal sealed class NativeGivenCardRuntime(INativeFactDemand demand, IProgramR
         RecordCore(producerId, giver, recipient, intended, before, requestSettlement, false);
 
     private void RecordCore(long producerId, int giver, int recipient, IReadOnlyList<int> intended, long before,
-        HappyWeiYanGainRequestSettlement? requestSettlement, bool requestValidated)
+        HappyWeiYanGainRequestSettlement? requestSettlement, bool requestValidated, string? excludedAllHandSkillId = null)
     {
         if (!demand.RequiresFact(ProgramTrackedFact.NativeGive) || intended.Count == 0 || giver == recipient)
             return;
@@ -38,6 +38,7 @@ internal sealed class NativeGivenCardRuntime(INativeFactDemand demand, IProgramR
             turn.TurnNumber, turn.TurnOwnerSeat, completion)
         {
             Movements = delivered,
+            ExcludedAllHandSkillId = excludedAllHandSkillId,
             ScopeCutoffAtIssue = scopes.CurrentCutoff(turn.TurnNumber, turn.TurnOwnerSeat)
         };
         events.AdvanceFact(new NativeCardsGivenEvent(gift.Id, producerId, giver, recipient,
@@ -59,11 +60,12 @@ internal sealed class NativeGivenCardRuntime(INativeFactDemand demand, IProgramR
     };
 
     public Action<HappyWeiYanGainRequestSettlement> RequestCompletion(long producerId, int giver, int recipient,
-        IReadOnlyList<int> intended, long before, Action<HappyWeiYanGainRequestSettlement>? original = null) => settlement =>
+        IReadOnlyList<int> intended, long before, Action<HappyWeiYanGainRequestSettlement>? original = null,
+        string? excludedAllHandSkillId = null) => settlement =>
     {
         ValidateRequest(settlement, producerId, intended, CardLocation.Hand(recipient), before);
         original?.Invoke(settlement);
-        RecordCore(producerId, giver, recipient, intended, before, settlement, true);
+        RecordCore(producerId, giver, recipient, intended, before, settlement, true, excludedAllHandSkillId);
     };
 
     private long LastMovementSequence => movements.Last()?.Sequence ?? 0;

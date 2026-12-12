@@ -291,6 +291,7 @@ public enum SkillProgramEffectOp
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
     ResolveXiZhengWencan = 923431,
+    CollectFactionGifts = 924241,
     RevealAttendantPair = 610900,
     PursueDeadGeneral = 62210,
     MarkHongyiTarget = 62211,
@@ -7094,6 +7095,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         PublicPilePreparationComposition.ValidatePrograms(programs);
         RicePileContract.ValidatePrograms(programs);
         GiftedSlashRewardContract.ValidatePrograms(programs);
+        CollectFactionGiftsDescriptor.ValidatePrograms(programs);
         foreach (var owner in programs.Values)
             foreach (var trigger in owner.Triggers)
             {

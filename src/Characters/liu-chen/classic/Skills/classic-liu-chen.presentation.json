@@ -2,6 +2,8 @@
   "schemaVersion": 3,
   "skills": {
     "classic:zhanjue":{"name":"战绝","description":"你可以将所有手牌当〖决斗〗使用，然后你与因此受伤的角色各摸一张牌，若你本阶段以此法摸过至少两张牌，本技能失效。"},
-    "classic:qinwang":{"name":"勤王","description":"主公技，你可以弃置一张牌发动“激将”，响应此“激将”使用或打出〖杀〗的角色摸一张牌。"}
+    "classic:qinwang":{"name":"勤王","description":"主公技，你可以弃置一张牌发动“激将”，响应此“激将”使用或打出〖杀〗的角色摸一张牌。"},
+    "card:anniversary-jie-zhanjue":{"name":"战绝","description":"出牌阶段，你可以将所有手牌当【决斗】使用。结算后，你和因此受到伤害的角色各摸一张牌。若你本阶段以此法累计摸了至少三张牌，【战绝】于本阶段失效。"},
+    "card:anniversary-jie-qinwang":{"name":"勤王","description":"主公技，出牌阶段限一次，你可以令其他蜀势力角色依次选择是否交给你一张【杀】，然后你可以令所有交给你【杀】的角色各摸一张牌。本回合发动【战绝】时，保留以此法获得的【杀】。"}
   }
 }
