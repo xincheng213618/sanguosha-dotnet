@@ -809,8 +809,8 @@ internal sealed class RevealTopCardsProgramOperationDescriptor : ProgramOperatio
         var expression = r.Has("numberExpression")
             ? r.RequiredEnum<SkillProgramNumberExpression>("numberExpression") : (SkillProgramNumberExpression?)null;
         if (expression is not null && (r.Has("amount") || expression is not
-                (SkillProgramNumberExpression.OwnerLostHp)))
-            throw new InvalidOperationException($"Invalid skill program at {r.Path}: reveal accepts amount, amountExpr or ownerLostHp.");
+                (SkillProgramNumberExpression.OwnerLostHp or SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent)))
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: unsupported reveal amount.");
         var effect = new SkillProgramEffect(Op, target, expression is null && amountExpr is null ? DrawProgramOperationDescriptor.Amount(r, 16) : 0, r.Condition(),
             numberExpression: expression,
             resultBind: r.RequiredIdentifier("resultBind"),
@@ -821,7 +821,8 @@ internal sealed class RevealTopCardsProgramOperationDescriptor : ProgramOperatio
         return effect;
     }
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
-        [new CreateCardSet(effect.ResultBind!, effect.NumberExpression is null && effect.AmountExpression is null ? effect.Amount : int.MaxValue, true)];
+        [new CreateCardSet(effect.ResultBind!, effect.NumberExpression == SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent
+            ? 4 : effect.NumberExpression is null && effect.AmountExpression is null ? effect.Amount : int.MaxValue, true)];
 }
 
 internal sealed class FilterBoundCardsProgramOperationDescriptor : ProgramOperationDescriptorBase
@@ -929,8 +930,10 @@ internal sealed class MoveBoundCardsProgramOperationDescriptor : ProgramOperatio
         if (destination is not (SkillProgramCardDestination.OwnerHand or SkillProgramCardDestination.DiscardPile or
                 SkillProgramCardDestination.OwnerPersistentZone or SkillProgramCardDestination.DrawPileBottom or
                 SkillProgramCardDestination.PhaseOwnerHand or SkillProgramCardDestination.SelectedTargetHand or
-                SkillProgramCardDestination.DrawPileTop))
+                SkillProgramCardDestination.DrawPileTop or SkillProgramCardDestination.DrawPileTopOrBottom))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.destination: unsupported destination.");
+        if (destination == SkillProgramCardDestination.DrawPileTopOrBottom)
+            r.AllowOnly("op", "target", "sourceBind", "exceptBind", "destination");
         var destinationZone = r.Has("destinationZone") ? r.RequiredEnum<CardZoneKind>("destinationZone") : (CardZoneKind?)null;
         if ((destination == SkillProgramCardDestination.OwnerPersistentZone) != (destinationZone is not null))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}: destinationZone is required only for ownerPersistentZone.");
@@ -1127,7 +1130,7 @@ internal sealed class SelectTargetProgramOperationDescriptor : ProgramOperationD
         static (effect, context) => context.SelectTarget(effect));
     public override SkillProgramEffect Parse(ProgramOperationNodeReader r)
     {
-        r.AllowOnly("op", "target", "targetKind", "marker", "zones", "actorRef", "skipIfNoTarget", "condition", "targetSetExpr");
+        r.AllowOnly("op", "target", "targetKind", "marker", "zones", "actorRef", "skipIfNoTarget", "condition", "targetSetExpr", "declineEndsBinding");
         var zones = r.Has("zones") ? r.RequiredEnumArray<CardZoneKind>("zones") : [];
         if (zones.Any(zone => zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment)))
             throw new InvalidOperationException($"Invalid skill program at {r.Path}.zones: selectTarget supports hand, equipment and judgment only.");
@@ -1144,7 +1147,12 @@ internal sealed class SelectTargetProgramOperationDescriptor : ProgramOperationD
         var effect = new SkillProgramEffect(Op, FilterBoundCardsProgramOperationDescriptor.Owner(r), 0,
             r.Condition(), zones: zones, targetKind: targetKind, marker: marker,
             actorReference: actorRef, skipIfNoTarget: skipIfNoTarget)
-            { TargetSetExpression = r.ParticipantSetExpression("targetSetExpr") };
+            {
+                TargetSetExpression = r.ParticipantSetExpression("targetSetExpr"),
+                DeclineEndsBinding = r.Has("declineEndsBinding") && r.RequiredBool("declineEndsBinding")
+            };
+        if (effect.DeclineEndsBinding && skipIfNoTarget)
+            throw new InvalidOperationException($"Invalid skill program at {r.Path}: conflicting no-target outcomes.");
         if (effect.Condition.Kind == SkillProgramConditionKind.ChoiceIs &&
             (targetKind is not (SkillProgramTargetKind.OtherLiving or SkillProgramTargetKind.OtherLivingInAttackRange or
                 SkillProgramTargetKind.OtherLivingWithDiscardableHandOrEquipment or

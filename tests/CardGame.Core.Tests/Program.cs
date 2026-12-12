@@ -211,6 +211,10 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Card Xue Ling Yun AI: black judgment, recipient and two distinct cards", XueLingYunXialeiChecks.AiDiscardChoices),
+    ("Card Xue Ling Yun Xialei: private selection, pile ends, usage and reset cold", XueLingYunXialeiChecks.Run),
+    ("Card Xue Ling Yun Anzhi: one or nine discard entries, exact pair and replay", XueLingYunAnzhiChecks.DiscardCountBoundaries),
+    ("Card Xue Ling Yun Anzhi: judgment, turn discard selection and suppression cold", XueLingYunAnzhiChecks.Run),
     ("Card Wu Ban Youzhan: loss groups, next damage, draw limits and ending compensation cold", WuBanYouzhanChecks.Run),
     ("Card Wu Ban Youzhan: hand and equipment in one batch count once", WuBanGroupedLossChecks.Run),
     ("Card Wu Ban Youzhan: two physical cards in one response", WuBanYouzhanChecks.PairResponse),

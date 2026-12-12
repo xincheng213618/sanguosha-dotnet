@@ -161,6 +161,8 @@ internal sealed class ProgramAiChoiceSelector
     private static PromptChoice SelectDrawPileBottomChoice(
         PendingDecision decision, ProgramSkillFrame frame, SkillProgramEffect effect)
     {
+        if (effect.Destination == SkillProgramCardDestination.DrawPileTopOrBottom)
+            return decision.Choices.Single(choice => choice.Parameters.GetValueOrDefault("pile-end") == "top");
         if (effect.Destination != SkillProgramCardDestination.DrawPileBottom)
             throw UnsupportedInstruction(effect);
         return decision.Choices.OrderBy(choice => choice.Id.Value, StringComparer.Ordinal).First();

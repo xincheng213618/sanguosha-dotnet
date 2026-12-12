@@ -108,6 +108,12 @@ materials and delayed Judgment destruction keep their own scopes. Rule-specific
 native issuance and business returns remain separate composition work, including
 dependency direction in the rest of native card-use scheduling.
 
+## Actual-turn discard entries
+
+`MovementRecordRuntime` captures the entry sequence on the committed physical movement when an observer requests `ActualTurnDiscardEntries`. An owned card entering Processing retains its former hand or equipment owner and effective suit for this stay only. A deck judgment has no such owner. The original batch retains the entry even if an earlier observer obtains it. The actual turn holds only current discard entries and pending processing origins. Leaving the pile retires the entry, returning assigns a new sequence, and a new actual turn clears both collections.
+
+`selectTurnDiscards` freezes the eligible entries and recipient on the current program frame. Each choice consumes one distinct candidate. Check every chosen ID and entry sequence again before a single public acquisition batch. Await ordinary movement windows before resuming. This acquisition has no player giver and does not require a true discard reason.
+
 ## Acquisition, Give and exact movement requests
 
 - `perOtherOwnerLoss` groups committed card departures by their original living holder in one batch. A card leaves that holder's hand or equipment for a different holder or a non-owned area. Retain the first material index and total card count on the batch. Increment the actual turn's loss count once per holder before queuing observers, even if the observer skill is currently unavailable. The turn owner's movement window uses only other holders' groups.

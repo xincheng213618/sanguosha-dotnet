@@ -135,6 +135,14 @@ internal static class ProgramCompositionValidator
                 (effect.Condition.Kind != SkillProgramConditionKind.Always ||
                  effect.SkillIds.Contains(effect.SourceBind!, StringComparer.Ordinal)))
                 throw Error(nodePath, "Dying-entry owner skill replacement must be unconditional and grant a skill outside its loss set.");
+            if (effect.DeclineEndsBinding &&
+                (roots.Any(root => root.NeedsCleanup && !root.Consumed.SetEquals(root.Atoms.Keys)) ||
+                 (selectedCardCount > 0 && !cardsConsumed) || index + 1 == effects.Count))
+                throw Error(nodePath, "declining a target requires a following effect and no outstanding card obligations");
+            if (effect.Op == SkillProgramEffectOp.SelectTurnDiscards &&
+                (index == 0 || effects[index - 1] is not { Op: SkillProgramEffectOp.SelectTarget, DeclineEndsBinding: true } targetSelection ||
+                 !SameCondition(effect.Condition, targetSelection.Condition)))
+                throw Error(nodePath, "selectTurnDiscards requires an immediately preceding optional target in the same branch");
             if (effect.Op == SkillProgramEffectOp.DrawTurnOwnerThenDiscardMaximumHandForDodge &&
                 (window is not null || effects.Count != 1 || selectedCardCount != 0 || initialSelectedTarget ||
                  initialTargetSetCount != 0 || initialTargetSetMaximum != 0))
@@ -531,6 +539,12 @@ internal static class ProgramCompositionValidator
                         if (source.Root.AcceptedDestination is { } destination &&
                             (move.Destination != destination || move.Except is not null || effect.Condition.Kind != SkillProgramConditionKind.Always))
                             Fail("accepted materials require their original destination and complete accepted set");
+                        if (move.Destination == SkillProgramCardDestination.DrawPileTopOrBottom &&
+                            (source.Root.OwnerHeld || !source.Root.NeedsCleanup || source.MaximumCount > 4 ||
+                             move.Except is null || !effects.Take(index).Any(prior =>
+                                 prior.Op == SkillProgramEffectOp.RevealTopCards && prior.ResultBind == move.Source &&
+                                 prior.Visibility == SkillProgramCardSetVisibility.Private)))
+                            Fail("drawPileTopOrBottom requires the remainder of at most four privately revealed cards");
                         if (move.Destination == SkillProgramCardDestination.DrawPileBottom &&
                             (window != SkillProgramTriggerWindow.DrawPhaseStarting ||
                              source.Root.OwnerHeld || !source.Root.NeedsCleanup ||

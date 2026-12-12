@@ -60,6 +60,8 @@ internal sealed partial class CoreActualTurnsRuntime
             HpChangedSeats = null,
             HasRecovery = false,
             CardLossCounts = null,
+            DiscardEntries = null,
+            ProcessingOrigins = null,
             NextDamageGrants = null,
             DamageRecipientSeats = null,
             OwnerFirstDamageFrameId = null,

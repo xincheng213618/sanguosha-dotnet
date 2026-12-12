@@ -178,11 +178,18 @@ internal sealed partial class ProgramTargetSelectionRuntime
         bool skipIfNoTarget = false)
     {
         var frame = frames.ActiveProgram(frameId);
-        var effect = ProgramInstructionResolver.Default.Resolve(frame, content.Skill(frame.SkillId).Program!)
-            .GetPausedInstruction(frame.InstructionIndex).Effect;
+        var plan = ProgramInstructionResolver.Default.Resolve(frame, content.Skill(frame.SkillId).Program!);
+        var effect = plan.GetPausedInstruction(frame.InstructionIndex).Effect;
         var targetSeats = FilterExpressionTargets(frame, effect, SelectionSeats(frame, targetKind, zones, marker, actorReference))
             .Where(seat => SelectionTargetEligible(frame, targetKind, zones, seat, marker,
                 actorReference) && CanSelectPindianOpponent(frame, seat)).ToArray();
+        if (effect.DeclineEndsBinding && (targetSeats.Length == 0 ||
+            plan.Instructions.ElementAtOrDefault(frame.InstructionIndex) is { Op: SkillProgramEffectOp.SelectTurnDiscards } gain &&
+            turnDiscards.Current().Count < gain.Amount))
+        {
+            frames.ReplaceTop(frame with { InstructionIndex = plan.Instructions.Count });
+            return SkillProgramStepOutcome.Continue;
+        }
         if (targetSeats.Length == 0)
         {
             if (skipIfNoTarget)
@@ -207,6 +214,13 @@ internal sealed partial class ProgramTargetSelectionRuntime
                     ["target-kind"] = targetKind.ToString(),
                     ["marker"] = marker?.ToString() ?? ""
                 })).ToArray();
+        if (effect.DeclineEndsBinding)
+            choices = [.. choices, new PromptChoice(new ChoiceId($"program-target.frame-{frameId}.decline"),
+                "不选择角色，结束结算。", [], [], new Dictionary<string, string>
+                {
+                    ["program-action"] = "select-target", ["decline"] = "true",
+                    ["frame-id"] = frameId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                })];
         var presentation = content.Skill(frame.SkillId);
         protocols.Present(new PendingDecision(
             DecisionKind.ProgramTrigger,
@@ -231,6 +245,15 @@ internal sealed partial class ProgramTargetSelectionRuntime
 
     internal void ResolveTargetChoice(ProgramSkillFrame frame, SkillProgramEffect effect, PromptChoice selected)
     {
+        if (effect is { Op: SkillProgramEffectOp.SelectTarget, DeclineEndsBinding: true } &&
+            selected.Parameters.GetValueOrDefault("decline") == "true" && selected.Targets.Count == 0 && selected.Cards.Count == 0)
+        {
+            var plan = ProgramInstructionResolver.Default.Resolve(frame, content.Skill(frame.SkillId).Program!);
+            prompts.Clear();
+            frames.ReplaceTop(frame with { InstructionIndex = plan.Instructions.Count });
+            frames.AdvanceProgram(frame.Id);
+            return;
+        }
         if (effect is not
             {
                 Op: SkillProgramEffectOp.SelectTarget,

@@ -567,6 +567,9 @@ internal sealed partial class ProgramAiEstimateContext
     {
         var amount = effect.NumberExpression switch
         {
+            // Each legal remaining-use offer has at least one card slot.
+            // Price only that guaranteed slot without consulting the private deck.
+            SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent => 1,
             SkillProgramNumberExpression.OwnerLostHp => Math.Max(0, _player.MaxHp - _player.Hp),
             _ => effect.Amount
         };
@@ -667,7 +670,7 @@ internal sealed partial class ProgramAiEstimateContext
     {
         SkillProgramCardDestination.OwnerHand => CardLocation.Hand(_player.Seat),
         SkillProgramCardDestination.DiscardPile => CardLocation.DiscardPile,
-        SkillProgramCardDestination.DrawPileTop or SkillProgramCardDestination.DrawPileBottom => CardLocation.DrawPile,
+        SkillProgramCardDestination.DrawPileTop or SkillProgramCardDestination.DrawPileBottom or SkillProgramCardDestination.DrawPileTopOrBottom => CardLocation.DrawPile,
         SkillProgramCardDestination.OwnerPersistentZone when effect.DestinationZone is { } zone => new(zone, _player.Seat),
         SkillProgramCardDestination.SelectedTargetHand when _publicContext.SelectedTarget is { } target => CardLocation.Hand(target.Seat),
         SkillProgramCardDestination.SelectedTargetEquipment when _publicContext.SelectedTarget is { } target => CardLocation.Equipment(target.Seat),

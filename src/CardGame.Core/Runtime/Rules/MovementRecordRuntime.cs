@@ -4,7 +4,7 @@ namespace CardGame.Core;
 [ProgramRuntimeModule]
 internal sealed class MovementRecordRuntime(IMovementRecordFacts facts, IMovementRecordMetadata metadata,
     IMovementRecordJournal journal, IMovementRecordMaterials materials, INativeMaterialClaims nativeMaterialClaims,
-    IMovementRecordObservers observers,
+    IMovementRecordObservers observers, IActualTurnDiscardRecorder discardEntries,
     IMovementRecordOrigins origins, IMovementRecordNotifications notifications, IProgramRuntimeEvents events,
     ICardMovementEventSuppression suppression, ICardMovementBatchLifecycle batches,
     RuntimeEntries.DeferredRuntime<GeneratedEquipmentRuntime> equipmentLifetime, ICardMovementTimingQueries timing)
@@ -32,6 +32,7 @@ internal sealed class MovementRecordRuntime(IMovementRecordFacts facts, IMovemen
                 HappyMedicineHandLoss = metadata.CaptureHappyHuaTuoHandLoss(card, from, to, facts.Sequence),
                 AnniversaryGuoZhaoLoss = metadata.CaptureAnniversaryGuoZhaoLoss(card, from, to, facts.Sequence),
                 AnniversaryZhangHeng = metadata.CaptureAnniversaryZhangHengMovement(card, from, to),
+                DiscardEntry = discardEntries.Record(card, from, to, facts.Sequence, nativeDiscard),
                 HappyWeiYanGainDestination = happyWeiYanGainDestination,
                 HappyZuoCiPhantomDestination = happyZuoCiPhantomDestination,
                 NativeDiscard = nativeDiscard is { } material && material.CardId == card.Id && material.From == from &&

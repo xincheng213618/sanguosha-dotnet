@@ -1,0 +1,64 @@
+{
+  "skills": [
+    {
+      "id": "card:xialei",
+      "revision": 1,
+      "triggers": [{
+        "id": "owned-red-to-discard",
+        "window": "discardPileReceived",
+        "subject": "owner",
+        "discardOwnerScope": "own",
+        "movementOccurrence": "perBatch",
+        "suits": ["heart", "diamond"],
+        "optional": true,
+        "usageScope": "turn",
+        "usageLimit": 3,
+        "namedUsageGroup": "xialei",
+        "effects": [
+          { "op": "revealTopCards", "target": "owner", "numberExpression": "remainingTurnUsesIncludingCurrent",
+            "visibility": "private", "resultBind": "viewed" },
+          { "op": "selectCardSubset", "target": "owner", "sourceBind": "viewed", "resultBind": "gained",
+            "minimumCards": 1, "maximumCards": 1, "allowFewerWhenInsufficient": true,
+            "maximumRankSum": 13, "aiOrder": "mostCardsThenRankSum" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "gained", "destination": "ownerHand",
+            "awaitMovementTriggers": true },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "viewed", "exceptBind": "gained",
+            "destination": "drawPileTopOrBottom" }
+        ]
+      }]
+    },
+    {
+      "id": "card:anzhi",
+      "revision": 1,
+      "activations": [{
+        "id": "anzhi",
+        "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerTurn": null,
+        "effects": [
+          { "op": "startJudgment", "target": "owner", "judgmentReason": "skill.card.anzhi",
+            "resultBind": "judged", "outcomeBind": "outcome", "visibility": "public" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "judged", "destination": "discardPile",
+            "awaitMovementTriggers": true },
+          { "op": "resetTurnTriggerGroup", "target": "owner", "skillId": "card:xialei", "group": "xialei",
+            "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "outcome", "suits": ["heart", "diamond"] } },
+          { "op": "selectTarget", "target": "owner", "targetKind": "anyLiving", "declineEndsBinding": true,
+            "targetSetExpr": ["filter", "living", ["not", ["same", "it", "turnOwner"]]],
+            "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "outcome", "suits": ["spade", "club"] } },
+          { "op": "selectTurnDiscards", "target": "selectedTarget", "amount": 2,
+            "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "outcome", "suits": ["spade", "club"] } },
+          { "op": "skillState", "target": "owner", "action": "suppress", "match": { "skillIds": ["card:anzhi"] },
+            "until": [{ "event": "turnCleanup", "participant": { "kind": "turnOwner" }, "timing": "before" }],
+            "condition": { "kind": "judgmentOutcomeMatchesSuits", "sourceBind": "outcome", "suits": ["spade", "club"] } }
+        ]
+      }],
+      "triggers": [{
+        "id": "after-damage",
+        "window": "afterDamageApplied",
+        "subject": "owner",
+        "damageOccurrence": "perDamage",
+        "optional": true,
+        "effectsFromActivation": "anzhi"
+      }]
+    }
+  ]
+}

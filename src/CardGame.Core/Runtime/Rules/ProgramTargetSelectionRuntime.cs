@@ -18,7 +18,7 @@ internal sealed partial class ProgramTargetSelectionRuntime(IProgramRuntimeFrame
     IMatchParticipantStateAccess state, IProgramContentQueries content,
     IProgramTurnQueries turn, IProgramRuntimePrompts prompts, IProgramRuntimeEvents events,
     IProgramPindianPolicyQueries pindianPolicies, ISlashRedirectTargetQueries slashRedirectTargets,
-    IProgramTargetPaymentQueries payments,
+    IProgramTargetPaymentQueries payments, IActualTurnDiscardEntries turnDiscards,
     IProgramTargetFacts facts, IProgramTargetResolvers resolvers, IProgramTargetSelectionProtocols protocols,
     IKernelCreateProgramExpressionWorldOperations expressions) : IProgramTargetQueries
 {

@@ -606,6 +606,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                     continue;
                 var occurrences = trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerBatch ? new[]
                 {
+                    trigger.ObservesOwnedDiscardEntries ||
                     RuntimeSkills.RuntimeRules_Core_JudgedRankSlashPolicies.IsOtherActualBasicDiscardTrigger(trigger) ||
                     trigger.Effects is [{ Op: SkillProgramEffectOp.ResolveOrdinaryGuYongBingyi }] || ClaimsDiscardBatch(trigger) ? indexes[0] : 0
                 }
@@ -646,6 +647,13 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
         if (trigger.IgnoreOwnSkillMovements && batch.OriginOwnerSeat == candidate.OwnerSeat && batch.OriginSkillId == candidate.SkillId && batch.OriginSkillInstanceId == candidate.SkillInstanceId)
             return[];
+        if (trigger.ObservesOwnedDiscardEntries)
+            return batch.Movements.Select((move, index) => (move, index))
+                .Where(item => item.move.DiscardEntry is { } entry && entry.OwnerSeat == candidate.OwnerSeat &&
+                    trigger.Suits.Contains(entry.EffectiveSuit) &&
+                    (trigger.MovementReasons.Count == 0 || trigger.MovementReasons.Contains(item.move.Reason.Value)) &&
+                    !trigger.ExcludedMovementReasons.Contains(item.move.Reason.Value))
+                .Select(item => item.index).ToArray();
         var discardPile = _zones.CardsAt(CardLocation.DiscardPile).ToDictionary(card => card.Id);
         return batch.Movements.Select((movement, index) => (movement, index)).Where(item => item.movement.To == CardLocation.DiscardPile && DiscardPileSource(item.movement, trigger)is { } discardSource && discardSource.OwnerSeat is { } source && (trigger.DiscardOwnerScope == SkillProgramDiscardOwnerScope.Own ? source == candidate.OwnerSeat : source != candidate.OwnerSeat) && (trigger.SourceZones.Count == 0 || trigger.SourceZones.Contains(discardSource.Zone)) && item.movement.From != item.movement.To && (trigger.MovementReasons.Count == 0 || trigger.MovementReasons.Contains(item.movement.Reason.Value)) && !trigger.ExcludedMovementReasons.Contains(item.movement.Reason.Value) && (trigger.Suits.Count == 0 || discardPile.TryGetValue(item.movement.CardId, out var card) && trigger.Suits.Contains(card.Suit)) && (trigger.CardCategories.Count == 0 || discardPile.TryGetValue(item.movement.CardId, out var filteredCard) && trigger.CardCategories.Any(category => RuntimeSkills.RuntimeRules_Core_ProgramCardPayments.MatchesSkillProgramCardCategory(filteredCard.Kind, category))) && (trigger.CardKinds.Count == 0 || discardPile.TryGetValue(item.movement.CardId, out var kindCard) && ProgramCardKindMatch.Contains(trigger.CardKinds, kindCard.Kind))).Select(item => item.index).ToArray();
     }
@@ -833,7 +841,13 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         if (trigger.Window == SkillProgramTriggerWindow.DiscardPileReceived)
         {
             var movement = frame.Batch.Movements[candidate.OccurrenceIndex];
-            return new ProgramSkillWindowContext(trigger.Window, frame.Id, candidate.OwnerSeat, SourceSeat: features.HasOperation(SkillProgramEffectOp.ClaimDiscardedEntityWithProvenance) ? _selection.DiscardedProvenanceOrigin(movement)?.SourceSeat : DiscardPileSource(movement, trigger)?.OwnerSeat, OccurrenceIndex: candidate.OccurrenceIndex, Facts: CaptureCardsMovedTriggerFacts(candidate.OwnerSeat, 1, new CardMovementSourceCount(CardLocation.DiscardPile, 0, 0), trigger.Window), MovementBatch: frame.Batch, MovementIndex: candidate.OccurrenceIndex);
+            var source = trigger.ObservesOwnedDiscardEntries ? movement.DiscardEntry?.OwnerSeat :
+                features.HasOperation(SkillProgramEffectOp.ClaimDiscardedEntityWithProvenance)
+                    ? _selection.DiscardedProvenanceOrigin(movement)?.SourceSeat : DiscardPileSource(movement, trigger)?.OwnerSeat;
+            return new ProgramSkillWindowContext(trigger.Window, frame.Id, candidate.OwnerSeat, SourceSeat: source,
+                OccurrenceIndex: candidate.OccurrenceIndex,
+                Facts: CaptureCardsMovedTriggerFacts(candidate.OwnerSeat, 1, new CardMovementSourceCount(CardLocation.DiscardPile, 0, 0), trigger.Window),
+                MovementBatch: frame.Batch, MovementIndex: candidate.OccurrenceIndex);
         }
 
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOwnerBatch)

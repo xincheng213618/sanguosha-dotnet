@@ -59,6 +59,16 @@ Authority、Field、创、PrivateReserve 等拥有区域按已注册能力管理
 
 七星、谦逊的查看与选择见[私有牌堆交互](PRIVATE_RESERVE_INTERACTION.md)。
 
+### 私看后放回牌堆
+
+`revealTopCards` 的 `numberExpression: remainingTurnUsesIncludingCurrent` 须在有名回合触发的第一步使用，固定上限为 1 到 4。次数已在接受发动时扣除，本次张数等于剩余额度加一。`moveBoundCards` 的 `destination: drawPileTopOrBottom` 只处理同根私看集合扣除 `exceptBind` 后的余牌，根集合上限四张。无余牌时继续，否则拥有者可将余牌原序放回顶部，或指定全部余牌从底向上的顺序。
+
+### 本回合进入弃牌堆的实体
+
+`discardPileReceived` 使用 `subject: owner`、`discardOwnerScope: own`、`movementOccurrence: perBatch`、`suits` 且不限定来源或弃置原因时，按手牌或装备离区时的有效花色和原持有人认定，经处理区的用牌、打出也计入。只要本批有匹配项就触发一次。
+
+`selectTarget` 的 `declineEndsBinding: true` 允许不选并结束本绑定，使用时必须已处理待清理的牌。后接同条件的 `selectTurnDiscards` 时，候选不足 `amount` 张或没有合法目标也直接结束。拥有者逐张选择 1 到 20 张不同的实体，选齐后交由 `selectedTarget` 一次获得。[暗织](../../../src/Characters/xue-ling-yun/card/Skills/card-xue-ling-yun.rules.json) 将此数量定为二。
+
 ## 绑定后分配
 
 ```json

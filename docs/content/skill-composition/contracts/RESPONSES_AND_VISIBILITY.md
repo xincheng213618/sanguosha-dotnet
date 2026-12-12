@@ -79,6 +79,10 @@ Required when changing these mechanisms or their consumers. See the
 
 - Accepted native card-action ineffectiveness uses `INativeCardActionInvalidations` on the original owning frame. Whole-use state, an individual Dodge action and an exact counterspell action/depth are distinct facts; a cancelled response never cancels its parent use. Keep early and before-target-effects simple-card cleanup boundaries, declared effect sets, priority and physical move reasons separate; a whole-use flag alone never authorizes skipping the original paid tail. Dodge cancellation covers actual Slash defense and Arrow Barrage group responses, including the shared OL/Wushuang Zengou recipe; its cost, HP and material acquisition retain their real owners. Native producer returns stay in their existing native owner, without adding character dependencies to the shared invalidation executor. Remaining-card-damage suppression requires its explicit issued permission and the actual native damage-owner check. Source qualification, real payments, status consumption and equipment-window admission stay at their actual producers; their public events are business facts, not repeated validity proofs. Do not requalify an issued cancellation after source loss or rebuild it from character events.
 
+## Private deck returns
+
+An owner returning the remainder of a private reveal to either pile end receives one original-order top choice and one bottom choice per permutation. Even a single remaining card has two destinations. Keep these choices and the processing cards private throughout selection and restore. The committed program cursor, source binding and excluded subset determine the exact remainder. Only bottom placement permits reordering.
+
 ## Public reveal windows and history
 
 - Snatch and Dismantlement label equipment choices with the choosing seat's equipment view in both native and program menus. Snatch captures a bone's public name before moving the original card face down. The public transfer event keeps the visible entity ID and omits the printed kind. Dismantlement reveals the physical card when it pays the face-up discard.

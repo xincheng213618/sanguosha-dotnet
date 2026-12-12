@@ -37,6 +37,10 @@
 
 `offerRandomPlayPhaseSkill` 用 `skillIds` 声明技能候选池，`amount` 指一次抽取的候选数，`target` 可为 `owner` 或 `activator`。触发器使用该节点时只接受本人的实际出牌阶段开始窗。技能拥有者从冻结的私有候选中选择，结果公开授予并绑定该阶段期限。[注册与阶段授予](../../../src/CardGame.Core/SharedPhaseSkills.cs) · [钟琰配置](../../../src/Characters/zhong-yan/ol/Skills/ol-zhong-yan.rules.json)
 
+触发声明可用 `effectsFromActivation` 引用同一技能的主动绑定 ID，和内联 `effects` 二选一。加载时在触发窗口重新解析这组效果，因此不会继承主动入口的材料、目标或次数。规则指纹与等价的内联声明一致。示例见[薛灵芸](../../../src/Characters/xue-ling-yun/card/Skills/card-xue-ling-yun.rules.json)。
+
+在同一规则包中，`resetTurnTriggerGroup` 用 `skillId` 和 `group` 清除拥有者在该技能下的回合触发计数。被引用的触发须声明 `namedUsageGroup` 和 `usageScope: turn`。主动技能次数、其他玩家和其他作用域的计数保持不变。
+
 ## 规则条件
 
 条件通过 `kind` 声明。基础条件包括 `always`、`ownTurn`、`notOwnTurn`、`wounded`、`hpAtLeast`、`handCountAtLeast`；`all`、`any`、`not` 通过 `children` 组合。主体通常是技能拥有者，指定事件/目标事实的条件按各自定义读取。

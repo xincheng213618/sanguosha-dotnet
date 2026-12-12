@@ -288,6 +288,8 @@ public enum SkillProgramRandomTransferRevealPolicy { RecipientAfterGain = 0 }
 
 public enum SkillProgramEffectOp
 {
+    SelectTurnDiscards = 924270,
+    ResetTurnTriggerGroup = 924271,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -2037,7 +2039,8 @@ public enum SkillProgramNumberExpression
     OwnRoundProhibitedSuitCount = 77201,
     HandHalfCeiling = 923420,
     PreviousActualUseCommonTargetCount = 923421,
-    AssignedRecipientDraws = 923425
+    AssignedRecipientDraws = 923425,
+    RemainingTurnUsesIncludingCurrent = 924270
 }
 public enum SkillProgramCardSetVisibility { Private, Public }
 public enum SkillProgramCardDestination
@@ -2045,7 +2048,8 @@ public enum SkillProgramCardDestination
     OwnerHand, DiscardPile, SelectedTargetHand, OwnerPersistentZone, DrawPileBottom, PhaseOwnerHand,
     SelectedTargetEquipment,
     SelectedTargetCorrespondingZone,
-    DrawPileTop
+    DrawPileTop,
+    DrawPileTopOrBottom
 }
 public enum SkillProgramCardSource { DamageSource, Owner, EventTarget = 2 }
 public enum SkillProgramSubsetAiOrder { MostCardsThenRankSum }
@@ -3267,6 +3271,8 @@ public sealed partial class SkillProgramEffect
     public string? MatchSuitOfBind { get; }
     public bool AllowSameSource { get; }
     public bool SkipIfNoTarget { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DeclineEndsBinding { get; internal init; }
     public DamageNature? DamageNature { get; }
     public SkillProgramOldJudgmentCardDestination? OldCardDestination { get; }
     public IReadOnlyList<Suit> ReplacementSuits { get; }
@@ -3675,6 +3681,41 @@ public sealed class SkillProgramCatalog
         return JsonSerializer.SerializeToElement(items);
     }
 
+    // Inline the validated activation's original effects so each trigger is parsed in
+    // its own window and the gameplay hash sees the same JSON as an explicit list.
+    private static JsonElement ExpandTriggerEffects(JsonElement skill, string path)
+    {
+        const string reference = "effectsFromActivation";
+        if (!skill.TryGetProperty("triggers", out var triggers) || triggers.ValueKind != JsonValueKind.Array)
+            return skill;
+        CheckCount(triggers.GetArrayLength(), path + ".triggers");
+        JsonElement[]? expanded = null;
+        var index = 0;
+        foreach (var trigger in triggers.EnumerateArray())
+        {
+            var i = index++;
+            if (trigger.ValueKind != JsonValueKind.Object || !trigger.TryGetProperty(reference, out _)) continue;
+            var triggerPath = $"{path}.triggers[{i}]";
+            var id = Identifier(trigger, reference, triggerPath);
+            if (trigger.TryGetProperty("effects", out _))
+                Fail(triggerPath + "." + reference, "cannot be combined with effects");
+            var activation = skill.TryGetProperty("activations", out var activations)
+                ? activations.EnumerateArray().FirstOrDefault(item => item.GetProperty("id").GetString() == id)
+                : default;
+            if (activation.ValueKind == JsonValueKind.Undefined)
+                Fail(triggerPath + "." + reference, $"unknown activation '{id}' in this skill");
+            var merged = trigger.EnumerateObject().Where(property => property.Name != reference)
+                .ToDictionary(property => property.Name, property => property.Value, StringComparer.Ordinal);
+            merged["effects"] = activation.GetProperty("effects");
+            expanded ??= triggers.EnumerateArray().ToArray();
+            expanded[i] = JsonSerializer.SerializeToElement(merged);
+        }
+        if (expanded is null) return skill;
+        var declaration = skill.EnumerateObject().ToDictionary(property => property.Name, property => property.Value, StringComparer.Ordinal);
+        declaration["triggers"] = JsonSerializer.SerializeToElement(expanded);
+        return JsonSerializer.SerializeToElement(declaration);
+    }
+
     private static Dictionary<string, SkillProgram> LoadPrograms(JsonElement root, bool requireVersion)
     {
         RequireObject(root, "rules");
@@ -3724,6 +3765,7 @@ public sealed class SkillProgramCatalog
                 ParseViewAs, optional: true);
             var activations = ReadArray(skill, "activations", skillPath,
                 ParseActivation, optional: true);
+            skill = ExpandTriggerEffects(skill, skillPath);
             var triggers = ReadArray(skill, "triggers", skillPath,
                 (node, path) => ParseTrigger(node, path, id), optional: true);
             var contributions = ReadArray(skill, "contributions", skillPath, ParseContribution, optional: true);
@@ -3886,6 +3928,13 @@ public sealed class SkillProgramCatalog
             .Where(rule => rule.ConversionStateId is not null).Select(rule => rule.ConversionStateId!).ToHashSet(StringComparer.Ordinal);
         foreach (var program in result.Values)
         {
+            foreach (var reset in program.Activations.SelectMany(activation => activation.Effects)
+                         .Concat(program.Triggers.SelectMany(trigger => trigger.Effects))
+                         .Where(effect => effect.Op == SkillProgramEffectOp.ResetTurnTriggerGroup))
+                if (!result.TryGetValue(reset.SkillIds.Single(), out var source) ||
+                    !source.Triggers.Any(trigger => trigger.UsageScope == SkillUsageScope.Turn &&
+                        trigger.NamedUsageGroup == reset.StateId))
+                    Fail($"skill '{program.Id}'", "resetTurnTriggerGroup requires a named turn trigger in this bundle");
             SlashTargetBenefitComposition.ValidateProgram(program);
             SlashTargetPenaltyComposition.Validate(program);
             FireTargetBenefitComposition.Validate(program);
@@ -5176,6 +5225,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
                 "requires exactly one selected target and effect-level card selection");
         var effects = ReadArray<SkillProgramEffect>(node, "effects", path, (effect, effectPath) =>
             ParseCompositionEffect(effect, effectPath));
+        if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent))
+            Fail(path, "remainingTurnUsesIncludingCurrent requires a limited trigger");
         OwnedHandRankSumContract.ValidateActivation(path, effects, minCards, maxCards,
             minTargets, maxTargets, targetKind);
         if (effects.SelectMany(EnumerateParticipantReferences).Any(reference =>
@@ -6368,6 +6419,11 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             (effect, effectPath) => ParseCompositionEffect(effect, effectPath,
                 isAfterDamageTrigger: window == SkillProgramTriggerWindow.AfterDamageApplied,
                 allowZeroDraw: drawPhaseMode == SkillProgramDrawPhaseMode.Replacement));
+        if (effects.Any(e => e.NumberExpression == SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent) &&
+            (usageScope != SkillUsageScope.Turn || usageLimit is not (>= 1 and <= 4) ||
+             namedUsage is null || effects[0].NumberExpression != SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent ||
+             effects.Skip(1).Any(e => e.NumberExpression == SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent)))
+            Fail(path, "remainingTurnUsesIncludingCurrent must open a named turn trigger with a fixed limit of 1 to 4");
         if (effects.Any(effect => effect.Op == SkillProgramEffectOp.CauseOwnerDeath) &&
             (effects is not [{ Op: SkillProgramEffectOp.CauseOwnerDeath }] ||
              subject != SkillProgramTriggerSubject.Owner || turnOwnerScope != SkillProgramTurnOwnerScope.Own))
@@ -6626,6 +6682,15 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".condition", "equipment-loss values require an actual owner-batch cardsMoved boundary including equipment");
         var discardOwnerScope = node.TryGetProperty("discardOwnerScope", out _)
             ? EnumValue<SkillProgramDiscardOwnerScope>(node, "discardOwnerScope", path) : SkillProgramDiscardOwnerScope.Other;
+        if (window == SkillProgramTriggerWindow.DiscardPileReceived && subject == SkillProgramTriggerSubject.Owner &&
+            discardOwnerScope == SkillProgramDiscardOwnerScope.Own && !movementDiscardOnly &&
+            sourceZones.Count == 0 && suits.Count > 0 && node.TryGetProperty("movementOccurrence", out _) &&
+            EnumValue<SkillProgramMovementOccurrence>(node, "movementOccurrence", path) == SkillProgramMovementOccurrence.PerBatch)
+        {
+            if (cardKinds.Count != 0 || cardCategories.Count != 0 || movementReasons.Count != 0 || excludedMovementReasons.Count != 0)
+                Fail(path, "owned suit batches require an unrestricted source and no additional movement filters");
+            movementOccurrence = SkillProgramMovementOccurrence.PerBatch;
+        }
         if (node.TryGetProperty("discardOwnerScope", out _) && window != SkillProgramTriggerWindow.DiscardPileReceived)
             Fail(path + ".discardOwnerScope", "requires discardPileReceived");
         if (node.TryGetProperty("movementDiscardOnly", out _) && window is not (SkillProgramTriggerWindow.CardsMoved or SkillProgramTriggerWindow.DiscardPileReceived))

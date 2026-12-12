@@ -8,6 +8,12 @@ internal interface IProgramTriggerUsageReservations : IProgramRuntimeOperations
         out SkillUsageConsumedEvent? fact);
 }
 
+internal interface IProgramTurnTriggerGroups : IProgramRuntimeOperations
+{
+    int RemainingIncludingCurrent(ProgramSkillFrame frame);
+    void Reset(int ownerSeat, string skillId, string group);
+}
+
 internal interface IProgramReplacementAwakeningUsage : IProgramRuntimeOperations
 {
     bool WasConsumed(int ownerSeat, string skillId);
@@ -19,9 +25,24 @@ internal interface IProgramReplacementAwakeningUsage : IProgramRuntimeOperations
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class ProgramTriggerUsageRuntime(IKernelSkillRuntimeStateAccess state,
     IProgramRuntimeFrames frames, IProgramRuntimeEvents events,
-    IMatchParticipantStateAccess participants, IProgramBindingFacts definitions)
-    : IProgramTriggerUsageQuery, IProgramTriggerUsageReservations, IProgramReplacementAwakeningUsage
+    IMatchParticipantStateAccess participants, IProgramBindingFacts definitions, IProgramContentQueries content)
+    : IProgramTriggerUsageQuery, IProgramTriggerUsageReservations, IProgramReplacementAwakeningUsage, IProgramTurnTriggerGroups
 {
+    public int RemainingIncludingCurrent(ProgramSkillFrame frame)
+    {
+        var trigger = ProgramInstructionResolver.Default.Resolve(frame, content.Skill(frame.SkillId).Program!).Trigger;
+        if (trigger is not { UsageScope: SkillUsageScope.Turn, NamedUsageGroup: { } group, UsageLimit: int limit } ||
+            limit is < 1 or > 4 || frame.InstructionIndex != 1)
+            throw new InvalidOperationException("Remaining uses require a bounded opening trigger.");
+        var used = GetUsage(frame.OwnerSeat, frame.SkillId, ProgramTriggerUsageRules.GroupKey(group), SkillUsageScope.Turn);
+        if (used < 1 || used > limit)
+            throw new InvalidOperationException("The current trigger has no committed turn use.");
+        return limit - used + 1;
+    }
+
+    public void Reset(int ownerSeat, string skillId, string group) =>
+        state._skillRuntimeState.ClearUsage(ownerSeat, skillId, ProgramTriggerUsageRules.GroupKey(group), SkillUsageScope.Turn);
+
     private const string ReplacementAwakeningKey = "awakening";
 
     bool IProgramReplacementAwakeningUsage.WasConsumed(int ownerSeat, string skillId) =>
@@ -81,10 +102,12 @@ internal sealed class ProgramTriggerUsageRuntime(IKernelSkillRuntimeStateAccess 
 
 internal static class ProgramTriggerUsageRules
 {
+    internal static string GroupKey(string group) => $"named-group:{group}";
+
     internal static string Id(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate)
     {
         if (trigger.UsageScope == SkillUsageScope.Event) return candidate.BindingId;
-        if (trigger.NamedUsageGroup is { } named) return $"named-group:{named}";
+        if (trigger.NamedUsageGroup is { } named) return GroupKey(named);
         if (trigger.DynamicUsageLimit is not null) return $"named-binding:{candidate.BindingId}";
         // An after-damage group shares a decision, while each branch owns its turn limit.
         var binding = trigger.Window != SkillProgramTriggerWindow.AfterDamageApplied &&

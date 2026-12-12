@@ -359,6 +359,34 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
             return SkillProgramStepOutcome.Continue;
         if (destination == SkillProgramCardDestination.DiscardPile)
             _payments.FreezeDiscardColors(frame, sourceBind, selected.Select(item => item.CardId).ToArray(), selected.Select(item => item.Location).ToArray());
+        if (destination == SkillProgramCardDestination.DrawPileTopOrBottom)
+        {
+            if (selected.Length > 4 || selected.Any(item => item.Location != CardLocation.Processing))
+                throw new InvalidOperationException("Only a small private processing remainder can return to either end.");
+            var remainder = selected.Select(item => item.CardId).ToArray();
+            var skill = _instructions.Skill(frame.SkillId);
+            var names = _facts.CardsAt(CardLocation.Processing).ToDictionary(card => card.Id, card => card.DisplayName);
+            PromptChoice Place(string end, int index, IReadOnlyList<int> order) =>
+                new(new ChoiceId($"program-return.frame-{frameId}.{end}-{index}"),
+                    end == "top" ? "按原顺序留在牌堆顶。" : $"从底向上放置{string.Join("、", order.Select(id => names[id]))}。",
+                    order, [], new Dictionary<string, string>
+                    {
+                        ["program-action"] = "order-bound-cards", ["source-bind"] = sourceBind,
+                        ["except-bind"] = exceptBind ?? string.Empty, ["pile-end"] = end
+                    });
+            var choices = RuntimeRules_Core_ProgramLifecycle.EnumerateProgramCardOrders(remainder)
+                .Select((order, index) => Place("bottom", index, order))
+                .Prepend(Place("top", 0, remainder)).ToArray();
+            _prompts.Set(new PendingDecision(DecisionKind.ProgramTrigger, ownerSeat,
+                $"【{skill.Name}】剩余牌留在牌堆顶或置于牌堆底？", remainder, [], ownerSeat)
+            {
+                PromptId = _prompts.NextId(), IsPrivate = true, TargetSeat = ownerSeat,
+                SkillPrompt = new(frame.SkillId, skill.Name, $"{skill.Name} · 放回剩余牌", skill.Description),
+                Choices = Array.AsReadOnly(choices)
+            }, _facts.IsHuman(ownerSeat));
+            return SkillProgramStepOutcome.AwaitChoice;
+        }
+
         if (destination == SkillProgramCardDestination.DrawPileBottom && selected.Length > 1 && bottomOrder is null)
         {
             if (selected.Length > 4)
@@ -484,10 +512,25 @@ internal sealed class ProgramBoundCardRuntime(IProgramBoundCardFacts facts, IPro
     {
         var frame = _frames.Top as ProgramSkillFrame ?? throw new InvalidOperationException("The bottom-order choice lost its program frame.");
         var paused = ProgramInstructionResolver.Default.Resolve(frame, _instructions.Skill(frame.SkillId).Program!).GetPausedInstruction(frame.InstructionIndex);
-        if (paused.Effect is not { Op: SkillProgramEffectOp.MoveBoundCards, Destination: SkillProgramCardDestination.DrawPileBottom } effect || selected.Parameters.GetValueOrDefault("source-bind") != effect.SourceBind || selected.Parameters.GetValueOrDefault("except-bind") != (effect.ExceptBind ?? string.Empty))
-            throw new InvalidOperationException("The bottom-order choice does not match its suspended instruction.");
+        if (paused.Effect is not { Op: SkillProgramEffectOp.MoveBoundCards } effect ||
+            selected.Parameters.GetValueOrDefault("source-bind") != effect.SourceBind ||
+            selected.Parameters.GetValueOrDefault("except-bind") != (effect.ExceptBind ?? string.Empty))
+            throw new InvalidOperationException("The pile choice does not match its suspended instruction.");
+        var destination = (effect.Destination, selected.Parameters.GetValueOrDefault("pile-end")) switch
+        {
+            (SkillProgramCardDestination.DrawPileBottom, null) or
+            (SkillProgramCardDestination.DrawPileTopOrBottom, "bottom") => SkillProgramCardDestination.DrawPileBottom,
+            (SkillProgramCardDestination.DrawPileTopOrBottom, "top") => SkillProgramCardDestination.DrawPileTop,
+            _ => throw new InvalidOperationException("The selected pile end is not available.")
+        };
+        if (destination == SkillProgramCardDestination.DrawPileTop &&
+            !GetProgramCardSet(frame, effect.SourceBind!).CardIds.Except(GetProgramCardSet(frame, effect.ExceptBind!).CardIds)
+                .SequenceEqual(selected.Cards))
+            throw new InvalidOperationException("Returning to the top must preserve the original order.");
         _prompts.Clear();
-        _ = MoveProgramBoundCards(frame.Id, frame.OwnerSeat, effect.SourceBind!, effect.ExceptBind, SkillProgramCardDestination.DrawPileBottom, null, new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}"), selected.Cards);
+        _ = MoveProgramBoundCards(frame.Id, frame.OwnerSeat, effect.SourceBind!, effect.ExceptBind, destination, null,
+            new CardMoveReason($"skill-program.{frame.SkillId}.{effect.Op}"),
+            destination == SkillProgramCardDestination.DrawPileBottom ? selected.Cards : null);
         _frames.AdvanceProgram(frame.Id);
     }
 

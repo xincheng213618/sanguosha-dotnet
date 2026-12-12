@@ -22,6 +22,10 @@ Required when changing these mechanisms or their consumers. See the
 - An activation completion hook can open a native follow-up after the original program’s instructions and movement children finish. A one-shot borrowed activation uses the issued actor and target to run the authorized prefix of that same program. The original and child frames keep the exact shared authorization. The child pays no ordinary activation quota and returns to its original frame after its native effects settle.
 - A trigger completion hook can open a native follow-up after a triggered program’s instructions and children finish. Keep any settlement receipt on the originating trigger frame. When the hook opens a child, the child returns to that frame before the trigger finishes.
 
+## Named turn trigger uses
+
+Turn trigger groups share the usage store key formed from owner, skill and declared group. An opening reveal can include the current committed use in its remaining count. Declining the trigger consumes no use. Resetting the group clears only its turn counter. A later skill suppression is a separate lifetime and applies to all entry forms of the affected skill.
+
 ## Applied state lifetimes
 
 - Applied states outlive their caster and original skill. After application, evaluate the recipient's declared conditions, lifetime and removal rules; do not revoke a state merely because its caster died or lost the skill. Source qualification controls new applications and future windows; it does not requalify an already applied state. Read HP through the existing match health query, including its mode conversions and selected health receipts.

@@ -1009,7 +1009,13 @@ public sealed class RevealTopCardsSkillProgramEffectHandler : ISkillProgramEffec
         var amount = effect.AmountExpression is { } expression
             ? host.EvaluateAmountExpression(frame, expression, effect.OnUnknownAmount) : effect.Amount;
         if (amount is null) return SkillProgramStepOutcome.Continue;
-        host.RevealTopCards(frame.Id, frame.OwnerSeat, amount.Value, effect.NumberExpression,
+        var expressionKind = effect.NumberExpression;
+        if (expressionKind == SkillProgramNumberExpression.RemainingTurnUsesIncludingCurrent)
+        {
+            amount = host.GetCapability<IProgramTurnTriggerGroups>().RemainingIncludingCurrent(frame);
+            expressionKind = null;
+        }
+        host.RevealTopCards(frame.Id, frame.OwnerSeat, amount.Value, expressionKind,
             effect.ResultBind ?? throw new InvalidOperationException("revealTopCards has no result bind."),
             effect.Visibility);
         return SkillProgramStepOutcome.Continue;
