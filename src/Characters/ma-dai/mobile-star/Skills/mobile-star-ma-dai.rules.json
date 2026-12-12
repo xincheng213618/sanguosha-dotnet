@@ -1,0 +1,37 @@
+{
+  "skills": [
+    {
+      "id": "mobile:star-yinfeng", "revision": 1,
+      "triggers": [{
+        "id": "damage", "window": "beforeDamageApplied", "subject": "any", "optional": false,
+        "effects": [
+          { "op": "chooseOption", "target": "owner", "resultBind": "yinfeng",
+            "options": [{ "id": "block" }, { "id": "claim" }] },
+          { "op": "blockDamageParticipantsRecoveryForTurn", "target": "owner",
+            "condition": { "kind": "choiceIs", "sourceBind": "yinfeng", "optionId": "block" } },
+          { "op": "deferDamageTargetMaxHpLoss", "target": "owner", "amount": 1,
+            "condition": { "kind": "choiceIs", "sourceBind": "yinfeng", "optionId": "claim" } },
+          { "op": "claimIncomingDamageCards", "target": "owner",
+            "condition": { "kind": "choiceIs", "sourceBind": "yinfeng", "optionId": "claim" } }
+        ]
+      }]
+    },
+    {
+      "id": "mobile:star-longxiao", "revision": 1,
+      "triggers": [{
+        "id": "maximum-hp", "window": "afterHealthChanged", "subject": "owner",
+        "optional": false, "hpChangeOccurrence": "perEvent",
+        "condition": { "kind": "healthChangeKindIs", "hpChangeKind": "maximumHp" },
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "mobile:star-juechou", "revision": 1,
+      "activations": [{
+        "id": "equalize", "minCards": 0, "maxCards": 0, "minTargets": 0, "maxTargets": 0,
+        "targetKind": "anyLiving", "usesPerGame": 1, "usesPerTurn": null,
+        "effects": [{ "op": "resolveJuechou", "target": "owner" }]
+      }]
+    }
+  ]
+}

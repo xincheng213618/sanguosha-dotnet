@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "skills": {
+    "mobile:star-yinfeng": {
+      "name": "隐锋",
+      "description": "锁定技，当你造成或受到伤害时，选择一项。①伤害来源与受伤角色本回合均不能回复体力。②受伤角色获得伤害牌，待此次伤害结算完毕后减1点体力上限。",
+      "optionLabels": {
+        "block": "双方本回合不能回复体力",
+        "claim": "受伤角色获得伤害牌，结算后减1点体力上限"
+      }
+    },
+    "mobile:star-longxiao": {
+      "name": "陇骁",
+      "description": "锁定技，每当一名角色的体力上限发生变化，你摸一张牌。对已损失体力值比你少的角色，你使用牌无次数限制。"
+    },
+    "mobile:star-juechou": {
+      "name": "决仇",
+      "description": "限定技，出牌阶段，你可以令距离你1以内的所有角色将各自的体力上限调至当前体力值。"
+    }
+  }
+}

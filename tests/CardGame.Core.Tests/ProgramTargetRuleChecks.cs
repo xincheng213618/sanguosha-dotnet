@@ -43,6 +43,10 @@ internal static class ProgramTargetRuleChecks
             if (!first && !last) Need(ReferenceEquals(result, original), "An empty contribution result retains the original array.");
             Need(b.Trace.Count == 0, "Shared target metadata must not share live match state.");
         }
+        Need(a.Rules.ExemptsDeclaredUse(3, [0, 1]) && a.Rules.ExemptsDeclaredUse(3, [2]) &&
+            !a.Rules.ExemptsDeclaredUse(3, [1, 2]) && !a.Rules.ExemptsDeclaredUse(3, []) &&
+            !a.Rules.ExemptsDeclaredUse(2, [1]),
+            "One exemption must cover the declaration. Extra quota alone cannot waive a debit.");
         for (var flags = 0; flags < 128; flags++)
         {
             a.NativeGuard = (flags & 1) != 0; a.SkipCount = (flags & 2) != 0;
@@ -195,6 +199,10 @@ internal static class ProgramTargetRuleChecks
         [ProgramTargetRule(ProgramTargetRulePoint.DirectedProhibition, 20)]
         private bool DirectedLast(ProgramDirectedTargetQuery query)
         { Need(query == Directed, "Directed target arguments changed."); return Visit(false); }
+        [ProgramTargetRule(ProgramTargetRulePoint.QuotaExemption, 10)]
+        private bool FirstPair(ProgramTargetQuotaQuery query) => query is { ActorSeat: 3, TargetSeat: 0 or 1 };
+        [ProgramTargetRule(ProgramTargetRulePoint.QuotaExemption, 20)]
+        private bool Third(ProgramTargetQuotaQuery query) => query is { ActorSeat: 3, TargetSeat: 2 };
         [ProgramTargetRule(ProgramTargetRulePoint.QuotaAllowance, 10)]
         private bool QuotaFirst(ProgramTargetQuotaQuery query)
         { Need(query == Quota, "Quota participants changed."); return Visit(true); }

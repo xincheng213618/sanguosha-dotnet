@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:ma-dai",
+  "skills": [
+    {
+      "registrationOrder": 924370,
+      "programBundle": "mobile-star-ma-dai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:star-yinfeng",
+        "name": "隐锋",
+        "description": "锁定技，当你造成或受到伤害时，选择一项。①伤害来源与受伤角色本回合均不能回复体力。②受伤角色获得伤害牌，待此次伤害结算完毕后减1点体力上限。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924375,
+      "programBundle": "mobile-star-ma-dai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:star-longxiao",
+        "name": "陇骁",
+        "description": "锁定技，每当一名角色的体力上限发生变化，你摸一张牌。对已损失体力值比你少的角色，你使用牌无次数限制。",
+        "tags": "Locked",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 924380,
+      "programBundle": "mobile-star-ma-dai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "mobile:star-juechou",
+        "name": "决仇",
+        "description": "限定技，出牌阶段，你可以令距离你1以内的所有角色将各自的体力上限调至当前体力值。",
+        "tags": "Limited",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924385,
+      "pools": {
+        "current": 924385
+      },
+      "definition": {
+        "id": "mobile:star-ma-dai",
+        "name": "星马岱",
+        "portraitKey": "mobile-star-ma-dai",
+        "skillId": "mobile:star-yinfeng",
+        "additionalSkillIds": [
+          "mobile:star-longxiao",
+          "mobile:star-juechou",
+          "classic:mashu"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:ma-dai",
+        "variantId": "star",
+        "rulesetId": "sanguosha-mobile"
+      }
+    }
+  ]
+}

@@ -692,6 +692,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "星马岱";
+            var starMaDai = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:star-ma-dai");
+            Program.Assert(starMaDai.IsPlayable && starMaDai.HealthImages.Count == 4 &&
+                starMaDai.Skills.Select(skill => skill.Name).SequenceEqual(["隐锋", "陇骁", "决仇", "马术"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(starMaDai.GeneralId),
+                "Mobile Star Ma Dai is a separate playable general with the existing Mashu.");
+
             model.GeneralGallerySearchText = "刘晔";
             var liuYe = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "ol:liu-ye");
             Program.Assert(liuYe.IsPlayable && liuYe.HealthImages.Count == 3 &&

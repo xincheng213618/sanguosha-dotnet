@@ -66,17 +66,22 @@ internal sealed class ProgramHealthStateRuntime(IProgramRuntimeFrames frames, IP
             throw new InvalidOperationException("Maximum-HP mutation requires the active program binding.");
 
         var owner = participants.At(recipientSeat);
-        var previous = owner.MaxHp;
         if (sourceSkillId is not null && sourceSkillId != frame.SkillId &&
             !facts.HasEffectiveSkillInstance(owner, sourceSkillId, facts.GetRuntimeSkillInstanceId(owner, sourceSkillId)))
             throw new InvalidOperationException("Maximum-HP attribution requires the owner's actual source skill instance.");
+        ApplyMaximumHp(frame.Id, owner, amount, sourceSkillId ?? frame.SkillId);
+    }
+
+    internal void ApplyMaximumHp(long parentId, CharacterState owner, int amount, string sourceSkillId)
+    {
+        var previous = owner.MaxHp;
         var newMaximum = facts.HasWushuangTactic(owner.Seat, 2020) ? 7 : Math.Max(1, checked(owner.MaxHp + amount));
-        if (native.TryApplyHappyQiaoMaximumHp(frame.Id, owner.Seat, newMaximum, sourceSkillId ?? frame.SkillId)) return;
+        if (native.TryApplyHappyQiaoMaximumHp(parentId, owner.Seat, newMaximum, sourceSkillId)) return;
         var hpBeforeClamp = owner.Hp;
         owner.MaxHp = newMaximum;
         owner.Hp = Math.Min(owner.Hp, owner.MaxHp);
         events.AdvanceFact(new MaximumHpChangedEvent(owner.Seat, owner.MaxHp - previous, owner.MaxHp,
-            sourceSkillId ?? frame.SkillId)
+            sourceSkillId)
         {
             HpBeforeClamp = facts.HasQimeiHealthSubject(owner.Seat) || owner.XiaHuiRestrictions is { Count: > 0 } ||
                 facts.HasMouSunJianOlHpSubject(owner.Seat) || facts.HealthChangeSubject(owner.Seat) ||

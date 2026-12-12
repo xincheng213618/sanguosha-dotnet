@@ -115,6 +115,9 @@ internal sealed partial class CoreGameEngineHpChangeProgramsRuntime
             return;
         switch (frame.Continuation)
         {
+            case PostEventContinuation.DamageTargetMaxHpLoss:
+                _incomingDamage.Resume(frame);
+                break;
             case PostEventContinuation.NativeRuleHpLoss:
                 if (_resolutionStackOperations._resolutionStack.LastOrDefault() is not { } lossOwner ||
                     lossOwner is not INativeRuleHpLossFrame || lossOwner.Id != frame.ResumeFrameId ||

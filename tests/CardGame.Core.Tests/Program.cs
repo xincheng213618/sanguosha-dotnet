@@ -211,6 +211,12 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Star Ma Dai: loader guards locked triggers and limited action", MobileStarMaDaiChecks.Loader),
+    ("Mobile Star Ma Dai: Yinfeng damage rewards and recovery prohibition", MobileStarMaDaiChecks.YinfengChecks),
+    ("Mobile Star Ma Dai: Longxiao draws per change and preserves ordinary Slash quota", MobileStarMaDaiChecks.Longxiao),
+    ("Mobile Star Ma Dai: Longxiao observes another general gaining maximum HP", MobileStarMaDaiChecks.Increase),
+    ("Mobile Star Ma Dai: Juechou range and maximum HP changes", MobileStarMaDaiChecks.Juechou),
+    ("Mobile Star Ma Dai AI: complete match and replay", MobileStarMaDaiChecks.Ai),
     ("Anniversary Sima Fu: loader guards phase refill and bottom reveal", AnniversarySimaFuChecks.Loader),
     ("Anniversary Sima Fu: Beiyu puts a whole suit in private order for Duchi", AnniversarySimaFuChecks.BeiyuDuchi),
     ("Anniversary Sima Fu: Duchi self exclusion, mixed colors and turn limit", AnniversarySimaFuChecks.DuchiTurns),

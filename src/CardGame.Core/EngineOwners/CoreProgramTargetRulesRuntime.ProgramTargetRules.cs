@@ -7,6 +7,8 @@ internal sealed partial class CoreProgramTargetRulesRuntime
         TargetRules.HasPotentialSlashQuota(actorSeat);
     bool IProgramTargetQuotaQueries.HasTargetCardQuotaAllowance(int actorSeat, int targetSeat) =>
         TargetRules.HasQuotaAllowance(new(actorSeat, targetSeat));
+    bool IProgramTargetQuotaQueries.ExemptsDeclaredUse(int actorSeat, IReadOnlyList<int> targets) =>
+        TargetRules.ExemptsDeclaredUse(actorSeat, targets);
     [ProgramTargetRule(ProgramTargetRulePoint.SlashQuotaAfterLimit, 110)]
     internal bool GeneralQuotaAllowsSlash(ProgramSlashQuotaQuery query) =>
         TargetRules.HasQuotaAllowance(new(query.Actor.Seat, query.Target.Seat));

@@ -5,6 +5,7 @@ internal sealed record ProgramDamageCardMaterial(bool Applied, IReadOnlyList<int
 internal interface IProgramDamageCardClaims : IProgramRuntimeOperations
 {
     void Claim(long frameId, int ownerSeat, CardMoveReason reason, bool retainInvocationOnDelivery = false);
+    bool ClaimIncoming(ProgramSkillFrame frame, GameEngine.IDamageAttempt attack, CardMoveReason reason);
 }
 
 /// <summary>Claims actual damage material through the existing atomic movement and original frame receipts.</summary>
@@ -58,17 +59,40 @@ internal sealed class ProgramDamageCardClaimRuntime(IProgramRuntimeFrames frames
         if (cards.Length == 0) return;
         var damage = nativeRules.CurrentDamageWindow!;
         var attackOwner = nativeRules.SelectAttackOwner(damage);
-        var before = movement.Sequence;
-        movement.MoveCards(cards, CardLocation.Processing, CardLocation.Hand(ownerSeat), reason);
-        if (nativeRules.ActiveGroupOwnerId is { } groupOwnerId) RecordGroupClaims(groupOwnerId, damage, cards);
-        if (attackOwner.IsNativeCard) claims.Capture(attackOwner.FrameId, ownerSeat, cards, before, reason);
+        Deliver(attackOwner, ownerSeat, cards, reason);
         if (retainInvocationOnDelivery && frames.Find(damage.ParentFrameId) is DamageFrame source &&
             Read(source.ParentFrameId) is { Applied: true } material &&
             cards.All(card => material.CardIds.Contains(card.Id) && zones.GetLocation(card.Id) == CardLocation.Hand(ownerSeat)))
             ProgramInvocations.RetainDamageClaim(frames, frames.ActiveProgram(frameId), damage.Id);
+        RecordClaim(frame, ownerSeat, cards);
+    }
+
+    public bool ClaimIncoming(ProgramSkillFrame frame, GameEngine.IDamageAttempt attack, CardMoveReason reason)
+    {
+        if (frames.Top?.Id != frame.Id || frame.WindowContext is not
+            { Window: SkillProgramTriggerWindow.BeforeDamageApplied, TargetSeat: { } recipient } ||
+            attack.TargetSeat != recipient)
+            throw new InvalidOperationException("An incoming claim requires the active recipient.");
+        var attackOwner = new ProgramDamageCardOwner(attack.ResolutionId, attack is NativeOwners.CardAttackHandle);
+        var cards = RawPhysicalMaterial(attackOwner).Where(card =>
+            zones.GetLocation(card.Id) == CardLocation.Processing && !claims.WasClaimed(attackOwner.FrameId, card.Id)).ToArray();
+        if (cards.Length == 0) return false;
+        Deliver(attackOwner, recipient, cards, reason);
+        RecordClaim(frame, recipient, cards);
+        return true;
+    }
+
+    private void Deliver(ProgramDamageCardOwner attackOwner, int ownerSeat, Card[] cards, CardMoveReason reason)
+    {
+        var before = movement.Sequence;
+        movement.MoveCards(cards, CardLocation.Processing, CardLocation.Hand(ownerSeat), reason);
+        if (nativeRules.ActiveGroupOwnerId is { } groupOwnerId) RecordGroupClaims(groupOwnerId, attackOwner.FrameId, cards);
+        if (attackOwner.IsNativeCard) claims.Capture(attackOwner.FrameId, ownerSeat, cards, before, reason);
+    }
+
+    private void RecordClaim(ProgramSkillFrame frame, int ownerSeat, Card[] cards) =>
         events.AdvanceFact(new ProgramDamageCardsClaimedEvent(frame.Id, frame.SkillId, frame.TriggerId!, ownerSeat,
             Array.AsReadOnly(cards.Select(card => card.Id).ToArray())));
-    }
 
     private CardResolutionContinuations Continuations(long ownerId) => frames.Find(ownerId) switch
     {
@@ -81,7 +105,7 @@ internal sealed class ProgramDamageCardClaimRuntime(IProgramRuntimeFrames frames
     private GroupCardState Group(long ownerId) => Continuations(ownerId).GroupCard ??
         throw new InvalidOperationException("The damage-card claim lost its group continuation.");
 
-    private void RecordGroupClaims(long groupOwnerId, DamageTriggerWindowFrame damage, IReadOnlyList<Card> cards)
+    private void RecordGroupClaims(long groupOwnerId, long attackOwnerId, IReadOnlyList<Card> cards)
     {
         // Preserve the live group's validation and final write even for another
         // attack. The shared rule decides whether its ledger accepts each card.
@@ -89,7 +113,7 @@ internal sealed class ProgramDamageCardClaimRuntime(IProgramRuntimeFrames frames
         foreach (var card in cards)
             RuntimeSkills.RuntimeRules_Core_CommonRules.RecordClaimedGroupPhysicalCard(claimed,
                 groupOwnerId, Group(groupOwnerId).PhysicalCardIds.Select(PhysicalCard).ToArray(),
-                nativeRules.SelectAttackOwner(damage).FrameId, card.Id);
+                attackOwnerId, card.Id);
         var owner = frames.Find(groupOwnerId) ?? throw new InvalidOperationException("The damage-card claim lost its native group owner.");
         var continuations = Continuations(groupOwnerId);
         var group = Group(groupOwnerId);

@@ -162,11 +162,12 @@ internal sealed partial class CoreRecoveryReplacementRuntime
         if (amount <= 0 || !_coreMatchParticipantsPlayersAccess._players[targetSeat].IsAlive || !_coreMatchParticipantsPlayersAccess._players[targetSeat].HasHpValue || !_characterDaQiaoXiaoQiaoHappyGodOperations.HappyQiaoAnyWounded(targetSeat))
             return false;
         var qiao = _coreMatchParticipantsPlayersAccess._players[targetSeat].HappyQiaoHealth;
-        if (qiao is null && !HasRecoveryReplacementCapability && !_characterCaoSongOlOperations.HasRecoveryAmountSupport(targetSeat) && !_coreRecoveryAmountBonusesOperations.Value.HasOwnRecoveryAmountSupport(targetSeat))
+        var blocked = _turn._turnProgression.BlocksRecovery(targetSeat);
+        if (!blocked && qiao is null && !HasRecoveryReplacementCapability && !_characterCaoSongOlOperations.HasRecoveryAmountSupport(targetSeat) && !_coreRecoveryAmountBonusesOperations.Value.HasOwnRecoveryAmountSupport(targetSeat))
             return false;
         var parent = parentFrameId > 0 ? _resolutionStackOperations._resolutionStack.Single(f => f.Id == parentFrameId) : null;
         var candidates = _characterSunQuanBoundaryMobileOperations.BoundarySunQuanMobileRecoveryCandidates(parentFrameId, sourceSeat, targetSeat, completion, RecoveryReplacementCandidates(targetSeat));
-        if (qiao is null && candidates.Count == 0 && !_characterCaoSongOlOperations.HasRecoveryAmountSupport(targetSeat) && !_coreRecoveryAmountBonusesOperations.Value.HasOwnRecoveryAmountSupport(targetSeat) && parent?.PendingRecoveryAttempts is not { Count: > 0 })
+        if (!blocked && qiao is null && candidates.Count == 0 && !_characterCaoSongOlOperations.HasRecoveryAmountSupport(targetSeat) && !_coreRecoveryAmountBonusesOperations.Value.HasOwnRecoveryAmountSupport(targetSeat) && parent?.PendingRecoveryAttempts is not { Count: > 0 })
             return false;
         var request = new RecoveryAttempt(++_coreResolutionIdentityBoundaryOperations._resolutionSequence, sourceSeat, targetSeat, amount, qiao is null ? _coreMatchParticipantsPlayersAccess._players[targetSeat].Hp : null, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber, _coreActualTurnProgressCurrentSeatTurnNumberAccess._currentSeat, candidates, completion with { Policies = completion.Policies is { } policies ? Array.AsReadOnly(policies.ToArray()) : null })
         {
@@ -222,7 +223,8 @@ internal sealed partial class CoreRecoveryReplacementRuntime
             return;
         if (frame.Stage == RecoveryReplacementStage.Choosing)
         {
-            if (_characterDaQiaoXiaoQiaoHappyGodOperations.TryBeginHappyQiaoRecoveryRequestChoice(frame))
+            if (!_turn._turnProgression.BlocksRecovery(frame.Attempt.TargetSeat) &&
+                _characterDaQiaoXiaoQiaoHappyGodOperations.TryBeginHappyQiaoRecoveryRequestChoice(frame))
                 return;
             if (frame.PendingApplication is { } pending)
             {
@@ -286,7 +288,9 @@ internal sealed partial class CoreRecoveryReplacementRuntime
             _coreRuntimeOperations.ReplaceRuntimeTop(frame with { PendingApplication = new(selected is null ? attempt.SourceSeat : attempt.TargetSeat, selected?.OwnerSeat ?? attempt.TargetSeat, selected?.RecoveryAmount ?? attempt.Amount, candidateIndex), Step = ResolutionFrameStep.ResolvingEffect });
         }
 
-        if (_coreProgramRuntimeHooksOperations.RuntimeHooks.TryAdvance(ProgramRuntimePhase.BeforeRecoveryApply))
+        frame = (RecoveryReplacementFrame)_resolutionStackOperations._resolutionStack.Last();
+        if (!_turn._turnProgression.BlocksRecovery(frame.PendingApplication!.TargetSeat) &&
+            _coreProgramRuntimeHooksOperations.RuntimeHooks.TryAdvance(ProgramRuntimePhase.BeforeRecoveryApply))
             return;
         frame = (RecoveryReplacementFrame)_resolutionStackOperations._resolutionStack.Last();
         var application = frame.PendingApplication ?? throw new InvalidOperationException("Recovery lost its prepared recipient and amount.");
@@ -294,13 +298,14 @@ internal sealed partial class CoreRecoveryReplacementRuntime
         var candidate = candidateIndex is { } index ? attempt.Candidates[index] : null;
         var recipient = _coreMatchParticipantsPlayersAccess._players[application.TargetSeat];
         var source = application.SourceSeat;
-        if (_characterDaQiaoXiaoQiaoHappyGodOperations.TryBeginHappyQiaoRecoveryChoice(frame, application))
+        var blocked = _turn._turnProgression.BlocksRecovery(application.TargetSeat);
+        if (!blocked && _characterDaQiaoXiaoQiaoHappyGodOperations.TryBeginHappyQiaoRecoveryChoice(frame, application))
             return;
         // No child or cost is opened between the live passive decision and this
         // single HP payment. Existing paid Cao Song support has already returned.
-        var bonus = _coreRecoveryAmountBonusesOperations.Value.PrepareOwnRecoveryAmountBonus(application);
+        var bonus = blocked ? null : _coreRecoveryAmountBonusesOperations.Value.PrepareOwnRecoveryAmountBonus(application);
         var requested = bonus?.ModifiedRequestedAmount ?? application.RequestedAmount;
-        var amount = recipient.IsAlive && recipient.HasHpValue && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None ? Math.Min(requested, Math.Max(0, recipient.MaxHp - recipient.Hp)) : 0;
+        var amount = !blocked && recipient.IsAlive && recipient.HasHpValue && _coreMatchOutcomeStatusWinnerAccess._winner == Winner.None ? Math.Min(requested, Math.Max(0, recipient.MaxHp - recipient.Hp)) : 0;
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with
         {
             CandidateIndex = candidateIndex,

@@ -25,7 +25,8 @@ internal sealed class DamageMitigatedEndingRuntime(IProgramRuntimeFrames frames,
     IMatchParticipantStateAccess participants, IProgramWindowCandidateQueries candidatesQuery,
     IProgramContentQueries content, IProgramWindowCursors cursors,
     ICoreMatchOutcomeWinnerAccess outcome, CoreGameEngineTableOrderEntries table,
-    CoreGameEngineProgramAttackAttemptEntries attacks, CoreNativeDamageCompletionEntries completion)
+    CoreGameEngineProgramAttackAttemptEntries attacks, CoreNativeDamageCompletionEntries completion,
+    IIncomingDamageEffects incoming)
     : IDamageMitigatedEnding
 {
     private const SkillProgramTriggerWindow Window = SkillProgramTriggerWindow.DamageMitigatedEnding;
@@ -33,9 +34,10 @@ internal sealed class DamageMitigatedEndingRuntime(IProgramRuntimeFrames frames,
 
     public bool TryBegin(GameEngine.IDamageAttempt attack)
     {
+        if (outcome._winner != Winner.None) return false;
         if (attack.DamageEndingDispatched || !attack.DamageWasReduced && !attack.DamageWasPrevented ||
-            outcome._winner != Winner.None || !content.HasTriggerWindow(Window))
-            return false;
+            !content.HasTriggerWindow(Window))
+            return TryDischargeLosses(attack);
         attack.MarkDamageEndingDispatched();
 
         var candidates = new List<ProgramTriggerCandidate>();
@@ -52,7 +54,7 @@ internal sealed class DamageMitigatedEndingRuntime(IProgramRuntimeFrames frames,
             ownerFacts.Add(player.Seat, facts);
         }
         if (candidates.Count == 0)
-            return false;
+            return TryDischargeLosses(attack);
 
         if (frames.Top?.Id != attack.ResolutionId || prompts.Current is not null)
             throw new InvalidOperationException("A mitigated damage segment must end on its original attack owner.");
@@ -72,6 +74,9 @@ internal sealed class DamageMitigatedEndingRuntime(IProgramRuntimeFrames frames,
         frames.AdvanceTop<ProgramLifecycleTriggerWindowFrame>();
         return true;
     }
+
+    private bool TryDischargeLosses(GameEngine.IDamageAttempt attack) =>
+        content.HasTriggerOperation(SkillProgramEffectOp.DeferDamageTargetMaxHpLoss) && incoming.TryDischarge(attack);
 
     [ProgramTriggerProof(ProgramTriggerProofPhase.NativeWindow, 190, Window)]
     internal bool IsOriginalCandidate(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context)

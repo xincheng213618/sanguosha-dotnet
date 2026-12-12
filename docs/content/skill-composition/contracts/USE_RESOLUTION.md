@@ -158,7 +158,11 @@ issuance. Those rules and their receipts stay with their producers.
 
 - The actual-turn owner Slash recipient fact is captured by native applied damage when requested by the match. It uses the damage's effective Slash channel and actual source. It includes damage earlier in the same actual turn and starts empty on each new normal or extra turn.
 
+- `deferDamageTargetMaxHpLoss` records the participant, amount and issuing skill on the current card or program attack in `beforeDamageApplied`. After a positive damage segment, rescue and the ordinary damage windows finish before a surviving recipient loses maximum HP. The attack removes each pending loss before opening its health observers. They return to the same attack before group or chain advancement. Prevention, death or a changed recipient clears the undelivered loss for that segment. Losing the issuing skill leaves an issued loss intact.
+
 ## Recovery applications
+
+- `blockDamageParticipantsRecoveryForTurn` binds the recipient and any actual source in `beforeDamageApplied` to the current actual turn. The native recovery producer retains its paid materials, queued attempt and return. A blocked final recipient recovers zero HP and emits no positive recovery fact. Each new normal or extra turn starts with no blocks.
 
 - `anyRecoveryThisTurn` reads a fact on the actual turn. A positive native `RecoveryAppliedEvent` with a matching original recovery frame and increased HP sets the fact. Attempts at full HP and HP loss leave it unchanged. It survives phase changes and resets at each actual turn start.
 
