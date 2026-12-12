@@ -40,13 +40,13 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
     internal SkillProgramStepOutcome BeginProgramVirtualSlash(ProgramSkillFrame frame, IReadOnlyList<int> targetSeats) =>
         BeginProgramVirtualCardUse(frame, targetSeats, CardKind.Slash, ignoreDistance: false, useFullNativeProtocol: true);
 
-    internal IReadOnlyList<int> ProgramVirtualSlashTargets(CardConversionSource provenance)
+    internal IReadOnlyList<int> ProgramVirtualSlashTargets(CardConversionSource provenance, bool countsTowardLimit = false)
     {
         if (!_coreTableSeatQueriesOperations.IsValidPlayerSeat(provenance.OwnerSeat) ||
             _coreMatchParticipantsPlayersAccess._players[provenance.OwnerSeat] is not { IsAlive: true } source)
             return [];
         return _coreNativeTargetLegalityOperations.GetVirtualSlashTargetSeats(source, _coreMatchParticipantsPlayersAccess._players,
-            physicalSuit: Suit.None, physicalCardIds: [], conversionSource: provenance, countsTowardLimit: false);
+            physicalSuit: Suit.None, physicalCardIds: [], conversionSource: provenance, countsTowardLimit: countsTowardLimit);
     }
 
     private SkillProgramStepOutcome BeginProgramVirtualCardUse(ProgramSkillFrame frame, IReadOnlyList<int> targetSeats,
@@ -75,7 +75,7 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             return SkillProgramStepOutcome.Continue;
         if (useFullNativeProtocol)
         {
-            var legalTargets = ProgramVirtualSlashTargets(Provenance());
+            var legalTargets = ProgramVirtualSlashTargets(Provenance(), active.CommittedUseSlash?.CountsTowardLimit == true);
             if (!targetSeats.All(legalTargets.Contains))
                 return SkillProgramStepOutcome.Continue;
         }
@@ -88,6 +88,18 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             _programPipelineHooksOperations._programPipelineHooks.RequiresVirtualSlashAction(source.Seat);
         var action = captureAction
             ? _coreProgramFactionActionRewardOperations.CaptureFactionAction(new CardActionContext(++_coreGameEngineCardActionsCardActionSequenceAccess._cardActionSequence, _resolutionStackOperations._resolutionStack.OfType<CardUseFrame>().LastOrDefault()?.Action?.ActionId, CardActionType.Use, source.Seat, source.Seat, null, null, null, cardKind, declaredTargets, [], [Provenance()], effectiveSuit: Suit.None, effectiveRank: 0)) : null;
+        var follow = active.CommittedUseSlash;
+        if (follow is not null)
+        {
+            if (!useFullNativeProtocol || follow.Direction is not (1 or -1) || follow.UseId != 0 ||
+                action is null || action.ParentActionId != follow.ParentActionId || follow.ActorSeat != source.Seat ||
+                targetSeats.Count != 1 || targetSeat != follow.TargetSeat)
+                throw new InvalidOperationException("A following Slash lost its issuing use or direction.");
+            _coreRuntimeOperations.ReplaceRuntimeTop(active with
+            {
+                CommittedUseSlash = follow with { UseId = resolutionId, ActionId = action.ActionId }
+            });
+        }
         const int legacyBaseDamage = 1;
         _coreRuntimeOperations.PushRuntimeFrame(new CardUseFrame(resolutionId, source.Seat, 0, cardKind, declaredTargets, PhysicalCardIds: [])
         {
@@ -97,10 +109,12 @@ internal sealed partial class CoreGameEngineProgramTurnPhaseRuntime
             // Freeze the original amount before a target window can add another seat.
             ProgramAdjustedSlashBaseDamage = action is null ? legacyBaseDamage : null,
             UsesStandardZeroEntityAttackCompletion = useFullNativeProtocol,
-            UnlimitedUse = useFullNativeProtocol,
+            UnlimitedUse = useFullNativeProtocol && follow?.CountsTowardLimit != true,
             ProgramResultSink = instruction.ResultBind is { } bind
                 ? new(active.Id, active.InstructionIndex, bind, source.Seat, source.Seat, declaredTargets) : null
         });
+        if (follow is { CountsTowardLimit: true })
+            _coreCardUseDebitsOperations.RecordSlashUseDebit(resolutionId, source.Seat);
         if (action is not null)
             _corePhaseNamePredictionOperations.ObservePhaseNamePredictionUse(action);
         else

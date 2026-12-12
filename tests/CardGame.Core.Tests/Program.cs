@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("Mobile Che Li Ji loader: require a miss and awaited discard", MobileCheLiJiChecks.Loader),
+    ("Mobile Che Li Ji: follow missed Slashes and count actual uses", MobileCheLiJiChecks.Chase),
+    ("Mobile Che Li Ji: living neighbors, distance and discard privacy", MobileCheLiJiChecks.Distance),
+    ("Mobile Che Li Ji: Longyin refunds only the original Slash", MobileCheLiJiChecks.Longyin),
+    ("Mobile Che Li Ji AI: resolve pursuit and replay", MobileCheLiJiChecks.Ai),
     ("Mobile Su Yue loader: activation limits, draw and reveal bindings", MobileSuYueChecks.Loader),
     ("Mobile Su Yue AI: builds, resolves active Luocai and replays", MobileSuYueChecks.Ai),
     ("Mobile Su Yue Zhudian: public piles, transfers, recasts and bonuses", MobileSuYueChecks.Zhudian),

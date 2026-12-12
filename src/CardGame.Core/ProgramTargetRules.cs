@@ -18,11 +18,13 @@ internal enum ProgramTargetRulePoint
     QuotaAllowance,
     SlashQuotaBeforeLimit,
     SlashQuotaAfterLimit,
-    ConvertedTargetProhibition
+    ConvertedTargetProhibition,
+    ProvidedSlashProhibition
 }
 
 internal readonly record struct ProgramDirectedTargetQuery(
-    int ActorSeat, int TargetSeat, CardKind Kind, long? ExistingUseFrameId = null);
+    int ActorSeat, int TargetSeat, CardKind Kind, long? ExistingUseFrameId = null,
+    CardConversionSource? Source = null);
 internal readonly record struct ProgramSlashTargetQuery(
     CharacterState Actor, CharacterState Target, CardKind Kind,
     CardConversionSource? Source, IReadOnlyList<int>? PhysicalCardIds);
@@ -92,7 +94,8 @@ internal sealed class ProgramTargetRuleCatalog
 
     private static Type DelegateType(ProgramTargetRulePoint point) => point switch
     {
-        ProgramTargetRulePoint.DirectedProhibition or ProgramTargetRulePoint.DeclaredGlobalProhibition =>
+        ProgramTargetRulePoint.DirectedProhibition or ProgramTargetRulePoint.DeclaredGlobalProhibition or
+            ProgramTargetRulePoint.ProvidedSlashProhibition =>
             typeof(Func<ProgramDirectedTargetQuery, bool>),
         ProgramTargetRulePoint.SlashQualification => typeof(Func<ProgramSlashTargetQuery, bool>),
         ProgramTargetRulePoint.ConvertedTargetProhibition => typeof(Func<ProgramConvertedTargetQuery, bool>),
@@ -115,6 +118,7 @@ internal interface IProgramTargetQuotaQueries : IProgramSelectionQuery
 internal sealed class ProgramTargetRules
 {
     private readonly Func<ProgramDirectedTargetQuery, bool>[] _directedProhibitions;
+    private readonly Func<ProgramDirectedTargetQuery, bool>[] _providedSlashProhibitions;
     private readonly Func<ProgramDirectedTargetQuery, bool>[] _declaredGlobalProhibitions;
     private readonly Func<ProgramSlashTargetQuery, bool>[] _slashQualifications;
     private readonly Func<ProgramConvertedTargetQuery, bool>[] _convertedTargetProhibitions;
@@ -137,6 +141,7 @@ internal sealed class ProgramTargetRules
             return (TDelegate)callback;
         }).ToArray();
         _directedProhibitions = Bind<Func<ProgramDirectedTargetQuery, bool>>(ProgramTargetRulePoint.DirectedProhibition);
+        _providedSlashProhibitions = Bind<Func<ProgramDirectedTargetQuery, bool>>(ProgramTargetRulePoint.ProvidedSlashProhibition);
         _declaredGlobalProhibitions = Bind<Func<ProgramDirectedTargetQuery, bool>>(ProgramTargetRulePoint.DeclaredGlobalProhibition);
         _slashQualifications = Bind<Func<ProgramSlashTargetQuery, bool>>(ProgramTargetRulePoint.SlashQualification);
         _convertedTargetProhibitions = Bind<Func<ProgramConvertedTargetQuery, bool>>(ProgramTargetRulePoint.ConvertedTargetProhibition);
@@ -151,6 +156,8 @@ internal sealed class ProgramTargetRules
     }
 
     internal bool IsDirectedProhibited(ProgramDirectedTargetQuery query) => Any(_directedProhibitions, query);
+    // A request for a supplied Slash has its own, narrower admission boundary.
+    internal bool IsProvidedSlashProhibited(ProgramDirectedTargetQuery query) => Any(_providedSlashProhibitions, query);
     internal bool IsDeclaredGlobalProhibited(ProgramDirectedTargetQuery query) => Any(_declaredGlobalProhibitions, query);
     internal bool IsConvertedTargetProhibited(int actor, int target, CardKind kind, CardConversionSource? source) =>
         source is not null && Any(_convertedTargetProhibitions, new(actor, target, kind, source));

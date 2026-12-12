@@ -686,6 +686,13 @@ internal static class GeneralGalleryPerformanceChecks
                     content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(id),
                     $"{name} shares Huguan and carries her own second skill in classic identity.");
             }
+            model.GeneralGallerySearchText = "彻里吉";
+            var cheLiJi = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:che-li-ji");
+            Program.Assert(cheLiJi.IsPlayable && cheLiJi.SeriesId == "other" && cheLiJi.HealthImages.Count == 4 &&
+                cheLiJi.Skills.Select(skill => skill.Name).SequenceEqual(["驱乘", "羌勇"]) &&
+                content.Modes["identity:classic-8"].GeneralSelectionPoolIds!.Contains(cheLiJi.GeneralId),
+                "Mobile Che Li Ji is playable with both locked skills in the classic identity pool.");
+
             model.GeneralGallerySearchText = "苏越";
             var suYue = model.GeneralGalleryEntries.Single(entry => entry.GeneralId == "mobile:su-yue");
             Program.Assert(suYue.IsPlayable && suYue.SeriesId == "other" && suYue.HealthImages.Count == 4 &&

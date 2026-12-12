@@ -16,11 +16,11 @@ internal sealed partial class CoreGameEngineRuleQueriesRuntime
     internal static void AddFiniteContribution(ICollection<RuleQueryContribution> contributions, string sourceId, int value) => RuntimeSkills.RuntimeRules_Core_RuleQueries.AddFiniteContribution(contributions, sourceId, value);
     internal static int ConvertRuleValue(RuleQueryEvaluation evaluation) => RuntimeSkills.RuntimeRules_Core_RuleQueries.ConvertRuleValue(evaluation);
     internal int GetSlashUseLimit(CharacterState player, int? excludedEquipmentId = null, EquipmentSlot? excludedEquipmentSlot = null) => ConvertRuleValue(_coreActionQueriesOperations.EvaluateSlashUseLimit(player, excludedEquipmentId, excludedEquipmentSlot));
-    internal bool CanSpendSlashUse(CharacterState player, CharacterState target, bool ignoresCount, CardKind effectiveKind = CardKind.Slash, Card? physicalCard = null, int? effectiveRank = null, int? excludedEquipmentId = null, IReadOnlyList<int>? physicalCardIds = null, EquipmentSlot? excludedEquipmentSlot = null, bool ignoreMoQuanyu = false, Suit? effectiveSuit = null)
+    internal bool CanSpendSlashUse(CharacterState player, CharacterState target, bool ignoresCount, CardKind effectiveKind = CardKind.Slash, Card? physicalCard = null, int? effectiveRank = null, int? excludedEquipmentId = null, IReadOnlyList<int>? physicalCardIds = null, EquipmentSlot? excludedEquipmentSlot = null, bool ignoreMoQuanyu = false, Suit? effectiveSuit = null, CardConversionSource? conversionSource = null)
     {
         if (_coreCardUseModulesOperations.IsCardUseForbidden(player.Seat, effectiveKind, CardActionType.Use) ||
             physicalCard is not null && _coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(player.Seat, target.Seat, _coreNativeCardAppearanceOperations.EffectiveSuit(player, physicalCard)) ||
-            _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(player.Seat, target.Seat, effectiveKind))
+            _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(player.Seat, target.Seat, effectiveKind, conversionSource: conversionSource))
             return false;
         if (_coreActualTurnProgressCurrentSeatPhaseAccess._phase != TurnPhase.Play ||
             player.Seat != _coreActualTurnProgressCurrentSeatPhaseAccess._currentSeat || ignoresCount ||

@@ -5,6 +5,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Target eligibility and action restrictions
 
+- Directed target checks receive the proposed Slash conversion source. Once a use exists, additional targets use the conversion chain on that use. A permission issued for one skill instance and binding exempts only that source from its own restriction. Distance exemptions do not waive seat-order prohibitions. A request for a supplied Slash runs `ProvidedSlashProhibition` on the requesting user and intended target before asking for material.
+
 - An activation with `selectedCardCountMatchesTargets` requires a positive and equal count of selected physical cards and target seats. The engine caps both counts by the available candidates and the declared ranges. The local and network draft show the same rule, and submission validates the original selections before paying the cost.
 - Sole-target protection samples the actual user, the single live main target and current HP when offering the protection and rechecks eligibility before payment. The original protection frame freezes those seats and HP. Validation after payment and on restore uses the frozen values with the same binding and gameplay hash. A binding can admit equal HP and require the actual user and target to be different seats. Both options default to false.
 - `otherLivingTiedHighestHp` includes the acting character when finding the highest comparable current HP, then offers the other living characters tied at that value. If distinct health pools yield multiple projections, one projection must support the entire submitted selection.

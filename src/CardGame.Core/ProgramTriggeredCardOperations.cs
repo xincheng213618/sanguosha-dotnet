@@ -2,10 +2,11 @@ namespace CardGame.Core;
 
 internal static class CommittedUseWindow
 {
-    internal static ProgramCardTriggerWindowFrame Require(IProgramRuntimeFrames frames, ProgramSkillFrame frame)
+    internal static ProgramCardTriggerWindowFrame Require(IProgramRuntimeFrames frames, ProgramSkillFrame frame,
+        SkillProgramTriggerWindow expected = SkillProgramTriggerWindow.CardUseCommitted)
     {
-        if (frame.WindowContext is not { Window: SkillProgramTriggerWindow.CardUseCommitted,
-                SourceSeat: { } source, CardUse: { } action } context ||
+        if (frame.WindowContext is not { SourceSeat: { } source, CardUse: { } action } context ||
+            context.Window != expected ||
             frames.ParentOf(frame.Id) is not ProgramCardTriggerWindowFrame window ||
             window.Id != context.ParentFrameId || window.Action.ActionId != action.CardActionId ||
             window.Action.ActorSeat != source || source != action.ActorSeat ||

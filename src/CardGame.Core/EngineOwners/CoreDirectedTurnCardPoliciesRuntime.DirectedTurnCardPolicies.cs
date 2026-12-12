@@ -144,7 +144,11 @@ internal sealed partial class CoreDirectedTurnCardPoliciesRuntime
             if (item.ActorSeat == actorSeat && (!item.CaptureOnUse || accepted is null) && IsDirectedSourceQualified(item))
                 yield return item;
     }
-    internal bool IsDirectedCardTargetProhibited(int actorSeat, int targetSeat, CardKind cardKind, long? cardUseFrameId = null) => _coreProgramTargetRulesOperations.TargetRules.IsDirectedProhibited(new(actorSeat, targetSeat, cardKind, cardUseFrameId));
+    internal bool IsDirectedCardTargetProhibited(int actorSeat, int targetSeat, CardKind cardKind,
+        long? cardUseFrameId = null, CardConversionSource? conversionSource = null) =>
+        _coreProgramTargetRulesOperations.TargetRules.IsDirectedProhibited(new(actorSeat, targetSeat, cardKind, cardUseFrameId, conversionSource));
+    internal bool IsProvidedSlashTargetProhibited(int actorSeat, int targetSeat, CardKind kind) =>
+        _coreProgramTargetRulesOperations.TargetRules.IsProvidedSlashProhibited(new(actorSeat, targetSeat, kind));
     [ProgramTargetRule(ProgramTargetRulePoint.DirectedProhibition, 90)]
     internal bool DirectedTurnTargetProhibited(ProgramDirectedTargetQuery query) => HasDirectedTurnCardPolicy(query.ActorSeat, query.TargetSeat, query.Kind, DirectedTurnCardPolicyEffect.ForbidTarget, query.ExistingUseFrameId);
     [ProgramDistanceRule(ProgramDistanceStage.CardUseExemption, 170)]

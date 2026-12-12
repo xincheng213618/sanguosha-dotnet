@@ -595,6 +595,7 @@ public static class GeneralGalleryCatalog
         groups.Add("ol:teng-fang-lan", "other");
         groups.Add("mobile:sun-ru", "other");
         groups.Add("mobile:chen-zhen", "other");
+        groups.Add("mobile:che-li-ji", "other");
         groups.Add("mobile:su-yue", "other");
         groups.Add("mobile:bing-yuan", "other");
         groups.Add("mobile:liu-zan", "other");

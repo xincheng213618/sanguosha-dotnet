@@ -15,5 +15,9 @@ internal sealed partial class CoreDirectedTurnCardPoliciesEntries
     internal DeclaredCardPayment CaptureDirectedDeclarationPayment(DeclaredCardPayment paid, CardDeclarationParentReturn parent) => _resolve().CaptureDirectedDeclarationPayment(paid, parent);
     internal void IssueDirectedUse(CardUseFrame use) => _resolve().IssueDirectedUse(use);
     internal IReadOnlyList<DirectedTurnCardPolicy>? GetDirectedPolicySnapshot(int actor, long? useId = null) => _resolve().GetDirectedPolicySnapshot(actor, useId);
-    internal bool IsDirectedCardTargetProhibited(int actorSeat, int targetSeat, CardKind cardKind, long? cardUseFrameId = default) => _resolve().IsDirectedCardTargetProhibited(actorSeat, targetSeat, cardKind, cardUseFrameId);
+    internal bool IsDirectedCardTargetProhibited(int actorSeat, int targetSeat, CardKind cardKind,
+        long? cardUseFrameId = default, CardConversionSource? conversionSource = default) =>
+        _resolve().IsDirectedCardTargetProhibited(actorSeat, targetSeat, cardKind, cardUseFrameId, conversionSource);
+    internal bool IsProvidedSlashTargetProhibited(int actorSeat, int targetSeat, CardKind kind) =>
+        _resolve().IsProvidedSlashTargetProhibited(actorSeat, targetSeat, kind);
 }

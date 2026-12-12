@@ -1,0 +1,32 @@
+{
+  "skills": [
+    {
+      "id": "mobile:qucheng", "revision": 1,
+      "modifiers": [{
+        "id": "qucheng-slash-distance", "query": "slashDistanceLimit",
+        "operation": "unlimited", "value": 0, "priority": 0, "condition": { "kind": "always" }
+      }],
+      "triggers": [{
+        "id": "follow-slash", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"], "optional": false,
+        "condition": { "kind": "not", "children": [{ "kind": "cardUseCausedDamage" }] },
+        "effects": [{ "op": "followMissedSlash", "target": "owner" }]
+      }]
+    },
+    {
+      "id": "mobile:qiangyong", "revision": 1,
+      "triggers": [{
+        "id": "slash-damage", "window": "beforeDamageApplied", "subject": "damageSource", "optional": false,
+        "condition": { "kind": "all", "children": [
+          { "kind": "directCardUseDamage" }, { "kind": "damageCardIsSlash" }
+        ] },
+        "effects": [
+          { "op": "resolveQiangyong", "target": "owner", "resultBind": "qiangyong-discard" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "qiangyong-discard",
+            "destination": "discardPile", "awaitMovementTriggers": true },
+          { "op": "increaseDamageToEmptyHand", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}
