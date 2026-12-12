@@ -390,6 +390,13 @@ public enum SkillProgramEffectOp
     CountCompletedCards = 927400,
     InspectOppositePileEnd = 927401,
     ObtainAllMatchingUseCards = 927500,
+    ResolveHandHpRelation = 927600,
+    RecastChosenPlayersCard = 927601,
+    SelectOppositeGainNeighbor = 927700,
+    PrepareReceivedEquipmentUse = 927701,
+    DeclarePhaseEndHandCount = 927800,
+    ComparePhaseEndHandCount = 927801,
+    CompareHandsAlongTable = 927900,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -2101,7 +2108,7 @@ public enum SkillProgramTriggerWindow
 }
 public enum SkillProgramTriggerSubject { Owner, Any, Source, DamageSource, DamageTarget }
 public enum SkillProgramMovementOccurrence { PerBatch, PerCard, PerSourceOwner = 700, PerOwnerBatch = 761, PerThirdPartyHandGain = 762, PerOwnerSourceHandGain = 763, PerOtherLastHandLoss = 1031, PerNativeGive = 1032, PerOwnerCardsObtained = 1033, PerOtherOwnerLoss = 1034,
-    PerOwnerCardsReceived = 924501, PerOffTurnLastHandLoss = 926700 }
+    PerOwnerCardsReceived = 924501, PerOffTurnLastHandLoss = 926700, PerOtherHandGainBatch = 927700 }
 public enum SkillProgramCardCountExpression
 {
     NextPhaseActivationOrdinal = 760,
@@ -6704,7 +6711,8 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".effects", "damageAppliedBeforeDying supports only owner attributed-marker records");
         if (effects.Any(effect => ContainsCardUseColorCondition(effect.Condition)) && !isCardActionWindow)
             Fail(path + ".effects", "cardUseIsRed requires a card-action trigger");
-        if (!isNativeGiveMovement && window is not (SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.BeforeDamageApplied) &&
+        if (!isNativeGiveMovement && movementOccurrence != SkillProgramMovementOccurrence.PerOtherHandGainBatch &&
+            window is not (SkillProgramTriggerWindow.AfterDamageApplied or SkillProgramTriggerWindow.BeforeDamageApplied) &&
             window is not (SkillProgramTriggerWindow.JudgmentReplacing or SkillProgramTriggerWindow.JudgmentFinalized) &&
             ownerRelation is not (SkillProgramCardActionOwnerRelation.Target or
                 SkillProgramCardActionOwnerRelation.ConversionSource) &&
@@ -6814,6 +6822,10 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             Fail(path + ".movementOccurrence", "perSourceOwner requires a cardsGained boundary");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerBatch && window != SkillProgramTriggerWindow.CardsMoved)
             Fail(path + ".movementOccurrence", "perOwnerBatch requires a cardsMoved boundary");
+        if (movementOccurrence == SkillProgramMovementOccurrence.PerOtherHandGainBatch &&
+            (window != SkillProgramTriggerWindow.CardsGained || subject != SkillProgramTriggerSubject.Owner ||
+             destinationZones is not [CardZoneKind.Hand] || ownerZoneLoss is not null || movementDiscardOnly))
+            Fail(path + ".movementOccurrence", "perOtherHandGainBatch requires an owner trigger for another player's Hand gain batch");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerThirdPartyHandGain && window != SkillProgramTriggerWindow.CardsGained)
             Fail(path + ".movementOccurrence", "perThirdPartyHandGain requires a cardsGained boundary");
         if (movementOccurrence == SkillProgramMovementOccurrence.PerOwnerSourceHandGain && window != SkillProgramTriggerWindow.CardsMoved)

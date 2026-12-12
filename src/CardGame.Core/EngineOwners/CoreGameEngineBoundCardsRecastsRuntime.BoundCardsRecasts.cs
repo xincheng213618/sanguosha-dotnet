@@ -34,10 +34,11 @@ internal sealed partial class CoreGameEngineBoundCardsRecastsRuntime
         {
             Materials = materials
         };
-        var pile = source.SourceLocations[0].Zone == CardZoneKind.PublicPersistentPile
-            ? source.SourceLocations[0] : (CardLocation?)null;
+        // Only the issuing operation can authorize a public pile or a selected holder's card.
+        var first = source.SourceLocations[0];
+        var explicitSource = first.Zone == CardZoneKind.PublicPersistentPile || first.OwnerSeat != frame.OwnerSeat;
         frame = _coreNativeRecastInvocationsOperations.BeginFrameNativeRecastInvocation(frame, frame.OwnerSeat, source.CardIds,
-            authorizedPile: pile);
+            authorizedSource: explicitSource ? first : null);
         _coreRuntimeOperations.ReplaceRuntimeTop(frame with { BoundCardsRecast = receipt, PendingMovementContinuation = new(frame.OwnerSeat, 0, null) });
         // Record the complete original group before any equipment-removal hook can run.
         // Recast is not a discard cost and deliberately bypasses discard prohibitions.

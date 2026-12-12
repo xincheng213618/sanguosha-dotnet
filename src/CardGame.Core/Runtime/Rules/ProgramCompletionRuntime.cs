@@ -143,7 +143,8 @@ internal sealed class ProgramCompletionRuntime(IProgramRuntimeFrames frames, IPr
         if ((!facts.Alive(frame.OwnerSeat) || !facts.Alive(pending.SubjectSeat)) && !acceptedDrain && !deliveredDrain ||
             !facts.CanInvokeProgramSkill(frame) &&
             !facts.CanContinueConditionalGrant(frame) && !facts.CanContinuePhaseAlcohol(frame) &&
-            !ProgramAcceptedCardMovements.RetainsSourceLoss(frame) && !acceptedDrain && !deliveredDrain)
+            !ProgramAcceptedCardMovements.RetainsSourceLoss(frame) && !acceptedDrain && !deliveredDrain &&
+            !facts.CanContinueSelectedCardPayment(frame))
         {
             protocols.CancelBindingAndCleanup(frames.ActiveProgram(frameId),
                 "移动响应后技能持有人、装备持有人或技能实例已失效。");

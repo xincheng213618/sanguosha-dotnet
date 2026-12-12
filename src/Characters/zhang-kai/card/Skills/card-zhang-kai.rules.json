@@ -1,0 +1,24 @@
+{
+  "skills": [{
+    "id": "card:xiangshu",
+    "revision": 1,
+    "triggers": [{
+      "id": "predict", "window": "playPhaseStarting", "subject": "owner",
+      "turnOwnerScope": "otherLiving", "optional": true,
+      "effects": [{ "op": "declarePhaseEndHandCount", "target": "owner" }]
+    }, {
+      "id": "compare", "window": "playEnding", "subject": "owner",
+      "turnOwnerScope": "otherLiving", "optional": false, "isSkillInvocation": false,
+      "effects": [
+        { "op": "comparePhaseEndHandCount", "target": "owner" },
+        { "op": "selectAndMoveOwnedCard", "target": "owner",
+          "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "selectedTarget" },
+          "zones": ["hand", "equipment"], "count": 1, "destination": "ownerHand",
+          "skipIfNoCards": true, "awaitMovementTriggers": true,
+          "condition": { "kind": "expression", "expr": ["<=", ["number", "gap"], 1] } },
+        { "op": "damage", "target": "selectedTarget", "amount": 1,
+          "condition": { "kind": "expression", "expr": ["==", ["number", "gap"], 0] } }
+      ]
+    }]
+  }]
+}

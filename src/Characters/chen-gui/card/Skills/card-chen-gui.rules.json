@@ -1,0 +1,38 @@
+{
+  "skills": [
+    {
+      "id": "card:yingtu",
+      "revision": 1,
+      "triggers": [{
+        "id": "relay", "window": "cardsGained", "subject": "owner", "optional": true,
+        "destinationZones": ["hand"], "movementOccurrence": "perOtherHandGainBatch",
+        "gainPhaseQualification": "outsideOwnerDraw",
+        "usageScope": "turn", "usageLimit": 1,
+        "effects": [
+          { "op": "selectOppositeGainNeighbor", "target": "owner" },
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "eventTarget" },
+            "zones": ["hand", "equipment"], "count": 1,
+            "destination": "ownerHand", "awaitMovementTriggers": true },
+          { "op": "selectAndMoveOwnedCard", "target": "owner",
+            "chooserRef": { "kind": "owner" }, "cardOwnerRef": { "kind": "owner" },
+            "zones": ["hand", "equipment"], "count": 1, "giveBy": "materialOwner",
+            "destination": "selectedTargetHand", "targetRef": { "kind": "selectedTarget" },
+            "resultBind": "gift", "awaitMovementTriggers": true },
+          { "op": "prepareReceivedEquipmentUse", "target": "owner" },
+          { "op": "useBoundCardByTarget", "target": "selectedTarget", "sourceBind": "equipment",
+            "condition": { "kind": "expression", "expr": ["==", ["number", "use-equipment"], 1] } }
+        ]
+      }]
+    },
+    {
+      "id": "card:congshi",
+      "revision": 1,
+      "triggers": [{
+        "id": "most-equipment", "window": "cardUseCompleted", "ownerRelation": "observer",
+        "singleActionInstance": true, "optional": false, "cardCategories": ["equipment"],
+        "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    }
+  ]
+}

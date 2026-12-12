@@ -1,0 +1,26 @@
+{
+  "skills": [
+    {
+      "id": "card:zhenze",
+      "revision": 1,
+      "triggers": [{
+        "id": "compare", "window": "discardPhaseStarting", "subject": "owner", "optional": true,
+        "effects": [
+          { "op": "chooseOption", "target": "owner", "resultBind": "relation",
+            "options": [{ "id": "different" }, { "id": "same" }] },
+          { "op": "resolveHandHpRelation", "target": "owner" }
+        ]
+      }]
+    },
+    {
+      "id": "card:anliao",
+      "revision": 1,
+      "activations": [{
+        "id": "recast", "minCards": 0, "maxCards": 0,
+        "minTargets": 1, "maxTargets": 1, "targetKind": "anyLiving",
+        "usesPerTurn": null, "usesPerPhase": 1,
+        "effects": [{ "op": "recastChosenPlayersCard", "target": "owner" }]
+      }]
+    }
+  ]
+}

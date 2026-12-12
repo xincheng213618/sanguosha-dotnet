@@ -64,7 +64,8 @@ internal sealed class SkillProgramDependencies
                 (facts, activation) => facts | resolver.Features(activation).FactRequirements.Activated) |
             ProgramPassiveFactRequirementsAttribute.ForSkills(definitions) |
             (UsesLeiluanBasicUse ? ProgramTrackedFact.NativeLegacyActualUseCompletion : ProgramTrackedFact.None) |
-            (triggers.Any(trigger => trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
+            (triggers.Any(trigger => trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain ||
+                trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherHandGainBatch)
                 ? ProgramTrackedFact.HandGainOccurrence : ProgramTrackedFact.None) |
             (triggers.Any(trigger => trigger.Window == SkillProgramTriggerWindow.CardsMoved &&
                 trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerNativeGive)

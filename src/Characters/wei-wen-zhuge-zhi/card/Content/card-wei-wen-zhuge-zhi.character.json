@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:wei-wen-zhuge-zhi",
+  "skills": [
+    {
+      "registrationOrder": 927900,
+      "programBundle": "card-wei-wen-zhuge-zhi",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:fuhai",
+        "name": "浮海",
+        "description": "出牌阶段对每名其他角色各限一次。你可以展示一张手牌并选择上家或下家，其展示一张手牌。若你的点数不小于其点数，你弃置所展示的牌，沿此方向对下一名角色重复此流程。否则其弃置所展示的牌，你与其各摸X张牌，然后本阶段此技能失效。X为你本阶段因浮海弃置自己牌的数量加1。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927901,
+      "pools": {
+        "current": 927901
+      },
+      "definition": {
+        "id": "card:wei-wen-zhuge-zhi",
+        "name": "卫温诸葛直",
+        "portraitKey": "card-wei-wen-zhuge-zhi",
+        "skillId": "card:fuhai",
+        "factionId": "wu",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:wei-wen-zhuge-zhi",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

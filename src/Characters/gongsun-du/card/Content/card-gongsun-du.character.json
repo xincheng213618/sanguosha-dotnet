@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:gongsun-du",
+  "skills": [
+    {
+      "registrationOrder": 927600,
+      "programBundle": "card-gongsun-du",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:zhenze",
+        "name": "震泽",
+        "description": "弃牌阶段开始时，你可以选择一项：令手牌数与体力值的大小关系和你不同的所有角色各失去1点体力，或令此关系和你相同的所有角色各回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 927601,
+      "programBundle": "card-gongsun-du",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:anliao",
+        "name": "安辽",
+        "description": "出牌阶段限X次（X为存活的群势力角色数），你可以重铸一名角色的一张牌。",
+        "actionForms": "Active"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927602,
+      "pools": {
+        "current": 927602
+      },
+      "definition": {
+        "id": "card:gongsun-du",
+        "name": "公孙度",
+        "portraitKey": "card-gongsun-du",
+        "skillId": "card:zhenze",
+        "additionalSkillIds": [
+          "card:anliao"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:gongsun-du",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

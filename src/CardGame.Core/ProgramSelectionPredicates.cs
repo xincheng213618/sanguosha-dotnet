@@ -30,6 +30,7 @@ internal interface IProgramSelectionDiamondState : IProgramSelectionQuery
 
 internal interface IProgramSelectionTargetState : IProgramSelectionQuery
 {
+    int AdjacentLivingSeat(int fromSeat, int step);
     bool IsValidSeat(int seat);
     bool IsAlive(int seat);
     int Hp(int seat);

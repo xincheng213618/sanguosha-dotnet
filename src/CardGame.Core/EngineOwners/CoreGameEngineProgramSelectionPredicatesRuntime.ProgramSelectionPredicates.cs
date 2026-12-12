@@ -22,6 +22,7 @@ internal sealed partial class CoreGameEngineProgramSelectionPredicatesRuntime
     bool IProgramSelectionDiamondState.IsDirectedTargetProhibited(int ownerSeat, int targetSeat, CardKind kind) => _coreDirectedTurnCardPoliciesOperations.IsDirectedCardTargetProhibited(ownerSeat, targetSeat, kind);
     bool IProgramSelectionDiamondState.IsTargetProhibited(int targetSeat, CardKind kind, Suit suit, bool? isRed) => _coreNativeDamagePoliciesOperations.IsCardTargetProhibited(_coreMatchParticipantsPlayersAccess._players[targetSeat], kind, suit, isRed);
     bool IProgramSelectionDiamondState.HasBeneficiarySuitShield(int ownerSeat, int targetSeat, Suit suit) => _coreDeckEquipmentProgramsOperations.HasBeneficiarySuitShield(ownerSeat, targetSeat, suit);
+    int IProgramSelectionTargetState.AdjacentLivingSeat(int fromSeat, int step) => _tableOrder.GetAdjacentLivingSeat(fromSeat, step);
     bool IProgramSelectionTargetState.IsValidSeat(int seat) => _coreTableSeatQueriesOperations.IsValidPlayerSeat(seat);
     bool IProgramSelectionTargetState.IsAlive(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].IsAlive;
     int IProgramSelectionTargetState.Hp(int seat) => _coreMatchParticipantsPlayersAccess._players[seat].Hp;

@@ -216,7 +216,7 @@ internal sealed partial class ProgramPaidCardRuntime
         var chooserSeat = ResolveProgramParticipant(frame, effect.ChooserRef!);
         var ownerSeat = ResolveProgramParticipant(frame, effect.CardOwnerRef!);
         if (!_facts.IsAlive(frame.OwnerSeat) || !_facts.IsAlive(chooserSeat) || !_facts.IsAlive(ownerSeat) ||
-            !_facts.CanInvokeProgramSkill(frame))
+            (!_facts.CanInvokeProgramSkill(frame) && !_facts.CanContinueAfterSkillLoss(frame)))
         {
             _prompts.Clear();
             _operations.Cancel(frame, "支付参与者或技能实例已失效，技能剩余步骤取消。");

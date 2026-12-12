@@ -54,6 +54,12 @@ A designation mark can be issued to one other living target of the current damag
 
 The original `DrawPhaseObligationFrame` supplies its actual `DrawCount` and freezes the count for each issuer and marker before running Draw-ended observers. A skipped phase or a phase with zero actual draws leaves the marks in place. This includes a full replacement of the phase draw. An inserted Draw phase qualifies independently. The issuer requests the product of the two counts through the native draw producer. Once issued, the draw and its movement children finish even after skill loss. Only then does the operation remove up to the frozen count for that issuer. Marks added during the reward and marks from other issuers stay separate.
 
+## Issued Play-ending candidates
+
+The early check for an empty Play-ending window queries the same issued-candidate pipeline as collection. An issued candidate can keep the window open after its last ordinary trigger binding disappears. The probe must be read-only. Consumption happens on the actual phase and the matching participant's original return.
+
+An already authorized owned-card selection uses the same eligibility test at prompt issuance and when accepting the answer. The original frame may keep its explicit continuation after source loss. The skill owner, chooser and card holder must all still be alive, and the selected card must remain legal. On return from an awaited `selectAndMoveOwnedCard`, the original frame rechecks its explicit continuation permission. Triggered selections use the pending movement and original instruction. Activations use their selected-card payment receipt. Both keep the existing participant survival checks.
+
 ## Issued benefits at the actual end of a turn
 
 After the due chain completes, the actual turn-end window collects candidates for every living seat. The candidate pipeline can supply an already issued benefit even when the recipient no longer has a bound turn-end trigger. Each benefit checks its original seat and turn before delivery. Ordinary bound triggers still require their own eligibility.

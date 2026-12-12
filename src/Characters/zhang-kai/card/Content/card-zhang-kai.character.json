@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-kai",
+  "skills": [
+    {
+      "registrationOrder": 927800,
+      "programBundle": "card-zhang-kai",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "card:xiangshu",
+        "name": "相鼠",
+        "description": "其他角色的出牌阶段开始时，若其手牌数不小于体力值，你可以声明一个0至5的整数。你可以弃置一张手牌将此数字保密。此阶段结束时，若其手牌数与你声明的数字之差的绝对值不大于1，你获得其一张牌；若相等，你再对其造成1点伤害。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 927801,
+      "pools": {
+        "current": 927801
+      },
+      "definition": {
+        "id": "card:zhang-kai",
+        "name": "张闿",
+        "portraitKey": "card-zhang-kai",
+        "skillId": "card:xiangshu",
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhang-kai",
+        "variantId": "card",
+        "rulesetId": "card"
+      }
+    }
+  ]
+}

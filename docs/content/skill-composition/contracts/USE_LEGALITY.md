@@ -5,6 +5,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Target eligibility and action restrictions
 
+- For a neighbor selected by table direction, use `IProgramSelectionTargetState.AdjacentLivingSeat` with a step of +1 or -1. The same table-order query supplies the next living seat at each continuation. Apply hand and per-target eligibility after finding the neighbor. Distance modifiers do not change table order.
+
 - Directed target checks receive the proposed Slash conversion source. Once a use exists, additional targets use the conversion chain on that use. A permission issued for one skill instance and binding exempts only that source from its own restriction. Distance exemptions do not waive seat-order prohibitions. A request for a supplied Slash runs `ProvidedSlashProhibition` on the requesting user and intended target before asking for material.
 
 - An activation with `selectedCardCountMatchesTargets` requires a positive and equal count of selected physical cards and target seats. The engine caps both counts by the available candidates and the declared ranges. The local and network draft show the same rule, and submission validates the original selections before paying the cost.

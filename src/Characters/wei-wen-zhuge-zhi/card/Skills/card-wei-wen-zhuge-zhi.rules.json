@@ -1,0 +1,17 @@
+{
+  "skills": [{
+    "id": "card:fuhai", "revision": 1,
+    "activations": [{
+      "id": "show", "minCards": 1, "maxCards": 1, "sourceZones": ["hand"],
+      "minTargets": 1, "maxTargets": 1, "targetKind": "otherLivingWithHand",
+      "usesPerTurn": null,
+      "effects": [
+        { "op": "compareHandsAlongTable", "target": "owner" },
+        { "op": "skillState", "target": "owner", "action": "suppress", "match": { "skillIds": ["card:fuhai"] },
+          "condition": { "kind": "expression", "expr": ["==", ["number", "outmatched"], 1] },
+          "until": [{ "event": "phaseEnded", "phase": "play", "participant": { "kind": "owner" } },
+                    { "event": "turnCleanup", "participant": { "kind": "turnOwner" }, "timing": "before" }] }
+      ]
+    }]
+  }]
+}

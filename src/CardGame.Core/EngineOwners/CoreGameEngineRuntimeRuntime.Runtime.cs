@@ -161,7 +161,16 @@ internal sealed partial class CoreGameEngineRuntimeRuntime
     bool IProgramCompletionFacts.CanInvokeProgramSkill(ProgramSkillFrame frame) => _coreProgramLifecycleOperations.CanInvokeProgramSkill(frame);
     bool IProgramCompletionFacts.CanContinueConditionalGrant(ProgramSkillFrame frame) => _conditionalSkillGrants.CanContinue(frame);
     bool IProgramCompletionFacts.CanContinuePhaseAlcohol(ProgramSkillFrame frame) => _coreForcedPhaseAlcoholOperations.CanContinuePhaseAlcohol(frame);
-    bool IProgramCompletionFacts.CanContinueSelectedCardPayment(ProgramSkillFrame frame) => frame.SelectedCardPayment?.Operation == SkillProgramEffectOp.SelectAndMoveOwnedCard && _coreProgramRuntimeHooksOperations.RuntimeHooks.CanContinue(ProgramRuntimePhase.AfterSkillLoss, frame);
+    bool IProgramCompletionFacts.CanContinueSelectedCardPayment(ProgramSkillFrame frame)
+    {
+        // Triggered selections return through PendingMovementContinuation. Only activations
+        // carry the separate SelectedCardPayment receipt.
+        bool selectedMove = frame.SelectedCardPayment?.Operation == SkillProgramEffectOp.SelectAndMoveOwnedCard ||
+            frame is { TriggerId: not null, SelectedCardPayment: null, PendingMovementContinuation: not null } &&
+            _coreProgramLifecycleOperations.GetProgramTrigger(frame).Effects.ElementAtOrDefault(frame.InstructionIndex - 1)
+                is { Op: SkillProgramEffectOp.SelectAndMoveOwnedCard, AwaitMovementTriggers: true };
+        return selectedMove && _coreProgramRuntimeHooksOperations.RuntimeHooks.CanContinue(ProgramRuntimePhase.AfterSkillLoss, frame);
+    }
     bool IProgramCompletionFacts.ValidDamageTargetObtain(ProgramSkillFrame frame) => _coreDamageTargetObtainProgramsOperations.IsValidDamageTargetObtain(frame);
     bool IProgramCompletionFacts.ValidDamageTargetMount(ProgramSkillFrame frame) => _coreDamageTargetMountProgramsOperations.IsValidDamageTargetMount(frame);
     int IProgramCompletionFacts.LivingInAttackRange(int seat) => _coreProgramCardPaymentsOperations.CountLivingInAttackRange(seat);

@@ -575,9 +575,12 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
     }
 
     internal bool CanUseProgramBoundEquipment(ProgramSkillFrame frame, int userSeat, string sourceBind) =>
-        _coreTableSeatQueriesOperations.IsValidPlayerSeat(userSeat) &&
         frame.CardSetBindings.SingleOrDefault(item => item.Name == sourceBind) is
-            { Visibility: SkillProgramCardSetVisibility.Public, CardIds: [var cardId] } binding &&
+            { Visibility: SkillProgramCardSetVisibility.Public } binding &&
+        CanUseReceivedEquipment(binding, userSeat);
+
+    internal bool CanUseReceivedEquipment(ProgramSkillCardSetBinding binding, int userSeat) =>
+        _coreTableSeatQueriesOperations.IsValidPlayerSeat(userSeat) && binding.CardIds is [var cardId] &&
         _cardZonesOperations._cardZones.GetLocation(cardId) == CardLocation.Hand(userSeat) &&
         CanUseProgramBoundEquipment(binding, _coreMatchParticipantsPlayersAccess._players[userSeat],
             _cardZonesOperations._cardZones.CardsAt(CardLocation.Hand(userSeat)).Single(card => card.Id == cardId));

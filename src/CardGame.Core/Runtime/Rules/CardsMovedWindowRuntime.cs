@@ -394,7 +394,8 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
                     var trigger = _facts.GetProgramTrigger(candidate);
                     if (trigger.MovementOccurrence.IsOwnerAcquisition() ||
                         trigger.MovementOccurrence is SkillProgramMovementOccurrence.PerNativeGive or
-                            SkillProgramMovementOccurrence.PerOtherOwnerLoss or SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
+                            SkillProgramMovementOccurrence.PerOtherOwnerLoss or SkillProgramMovementOccurrence.PerOffTurnLastHandLoss or
+                            SkillProgramMovementOccurrence.PerOtherHandGainBatch)
                         continue;
                     if (trigger.Invocation?.Source == SkillProgramInvocationSource.InitialHandGain)
                         continue;
@@ -453,6 +454,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
             }
 
         candidates.AddRange(CollectInitialHandGainCandidates(batch));
+        CollectOtherHandGains(batch, candidates);
         candidates.AddRange(CollectNativeGiveCandidates(batch));
         if (batch.MovementTiming is not null)
             CollectOffTurnLastHandLosses(batch, candidates);
@@ -471,6 +473,61 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         }
         _pipeline.CollectMovementCandidates(batch, candidates);
         return candidates.OrderBy(candidate => _selection.RelativeTableOrder(_facts.CurrentSeat, candidate.OwnerSeat)).ThenByDescending(candidate => candidate.Priority).ThenBy(candidate => candidate.SkillId, StringComparer.Ordinal).ThenBy(candidate => candidate.BindingId, StringComparer.Ordinal).ThenBy(candidate => candidate.SkillInstanceId, StringComparer.Ordinal).ThenBy(candidate => candidate.OccurrenceIndex).ToArray();
+    }
+
+    private void CollectOtherHandGains(CardMovementBatchContext batch, List<ProgramTriggerCandidate> candidates)
+    {
+        if (batch.HandGains is not { Count: > 0 } receipts) return;
+        const SkillProgramTriggerWindow window = SkillProgramTriggerWindow.CardsGained;
+        for (var owner = 0; owner < _facts.PlayerCount; owner++)
+        {
+            if (!_facts.IsAlive(owner)) continue;
+            foreach (var candidate in _facts.CollectProgramTriggerCandidates(owner, window))
+            {
+                var trigger = _facts.GetProgramTrigger(candidate);
+                if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOtherHandGainBatch) continue;
+                foreach (var receipt in receipts)
+                {
+                    if (OtherHandGain(batch, candidate, trigger, receipt.RecipientSeat) is not { } gain) continue;
+                    if (ProgramInstructionResolver.Default.Features(trigger).UsesCondition(SkillProgramTriggerConditionKind.Expression) ||
+                        trigger.Condition.Evaluate(gain.Facts, candidate.SkillId, candidate.SkillInstanceId))
+                        candidates.Add(candidate with { OccurrenceIndex = gain.Index });
+                }
+            }
+        }
+    }
+
+    private (int Index, SkillProgramTriggerFacts Facts)? OtherHandGain(CardMovementBatchContext batch,
+        ProgramTriggerCandidate candidate, SkillProgramTrigger trigger, int recipient)
+    {
+        // Native draws and draw replacements keep a single logical acquisition on their final batch.
+        if (recipient == candidate.OwnerSeat || !_facts.IsValidPlayerSeat(recipient) || !_facts.IsAlive(recipient) ||
+            batch.HandGains?.SingleOrDefault(g => g.RecipientSeat == recipient) is not { RecipientAlive: true } receipt ||
+            !RuntimeSkills.RuntimeRules_Core_CardMovementPrograms.IsGainPhaseQualified(trigger, recipient, receipt.Timing))
+            return null;
+        var hand = CardLocation.Hand(recipient);
+        var indexes = MatchingMovementIndexes(batch, candidate, trigger, hand)
+            .Where(index => receipt.Incoming.Any(card => card.IsActualGain &&
+                card.GainSequence == batch.Movements[index].Sequence)).ToArray();
+        if (indexes.Length == 0) return null;
+        var merged = receipt.NativeDrawInvocationId != null || receipt.NativeDrawAttemptId != null;
+        var count = merged ? receipt.Incoming.Count(card => card.IsActualGain) : indexes.Length;
+        var zone = batch.DestinationCounts!.Single(item => item.Location == hand);
+        if (merged) zone = new(hand, receipt.PreviousHand.Count, zone.CountAfter);
+        return (indexes[0], CaptureCardsMovedTriggerFacts(candidate.OwnerSeat, count, zone, trigger.Window, receipt.Timing));
+    }
+
+    [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 927700, ProgramTriggerProofMatch.Decision)]
+    private bool? MatchOtherHandGain(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
+        ProgramSkillWindowContext context, CardMovementBatchContext batch)
+    {
+        if (trigger.MovementOccurrence != SkillProgramMovementOccurrence.PerOtherHandGainBatch) return null;
+        return _frames.Find(batch.Id) is CardsMovedTriggerWindowFrame active && active.Batch == batch &&
+            active.Candidates.ElementAtOrDefault(active.CandidateIndex) == candidate &&
+            context.TargetSeat is { } recipient && context.OccurrenceIndex == candidate.OccurrenceIndex &&
+            context.MovementIndex == candidate.OccurrenceIndex &&
+            OtherHandGain(batch, candidate, trigger, recipient) is { } gain && gain.Index == candidate.OccurrenceIndex &&
+            context.Facts?.MovedCardCount == gain.Facts.MovedCardCount;
     }
 
     private IEnumerable<ProgramTriggerCandidate> CollectOwnerCardsObtainedCandidates(CardMovementBatchContext batch)
@@ -842,6 +899,17 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
         if (frame.Contexts is { } contexts)
             return contexts[frame.CandidateIndex];
         var trigger = _facts.GetProgramTrigger(candidate);
+        if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOtherHandGainBatch)
+        {
+            var index = candidate.OccurrenceIndex;
+            var hand = frame.Batch.Movements[index].To;
+            if (hand.OwnerSeat is not { } recipient || OtherHandGain(frame.Batch, candidate, trigger, recipient) is not { } gain ||
+                gain.Index != index)
+                throw new InvalidOperationException("The hand gain no longer matches its original batch.");
+            return new(trigger.Window, frame.Id, candidate.OwnerSeat, TargetSeat: hand.OwnerSeat, OccurrenceIndex: index,
+                Facts: gain.Facts,
+                MovementBatch: frame.Batch, MovementIndex: index);
+        }
         if (trigger.MovementOccurrence == SkillProgramMovementOccurrence.PerOffTurnLastHandLoss)
         {
             var index = candidate.OccurrenceIndex;
