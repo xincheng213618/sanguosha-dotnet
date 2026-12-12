@@ -26,6 +26,9 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Native execution and typed returns
 
+- `IActualTurnNextJudgment.Grant` records the issuing skill instance and the revealed physical hand card on the current actual turn. The next judgment of any participant consumes that reservation before checking the draw pile. An existing curse takes priority. Otherwise the card must be in the issuer's hand at that instant, even if it left and returned. Losing the issuing skill does not cancel the reservation. A missing card falls back to the normal draw pile, and a new actual turn clears any unused reservation.
+- A reserved hand card enters the judged participant's Judgment zone face up with `JudgmentReveal`. Only this initial departure belongs to the Judgment frame's native movement settlement. Resolve hand-loss children before collecting replacement candidates, then return through the original judgment and deliver its final card. Normal deck reveals, curses, replacement costs and later dispositions keep their usual movement ownership.
+
 - `ICommittedUseVirtualSlashes.Follow` issues a normal virtual Slash from a completed single-target action. Its waiting program retains the original action, direction, target, child use and child action. Nested uses suspend each older cursor until its own attack returns. Refund the prior action at most once, even if another effect already refunded it. During the user’s Play phase, the new declaration independently checks and records its own quota. A blocked follow-up creates no debit. Refunding quota leaves actual-use history intact.
 - `increaseDamageToEmptyHand` reads the pending recipient's live hand when the operation executes. Place it after the awaited discard so that all resulting movement triggers finish before the damage adjustment.
 

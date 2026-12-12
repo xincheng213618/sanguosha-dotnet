@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "packageId": "standard-classic-generals",
+  "characterId": "character:zhang-man-cheng",
+  "skills": [
+    {
+      "registrationOrder": 924310,
+      "programBundle": "ol-zhang-man-cheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:kuangxin",
+        "name": "狂信",
+        "description": "锁定技，出牌阶段开始时，你失去任意点体力，摸等量的牌，然后展示X张手牌（X为你已损失的体力值加1）。结束阶段，你将体力值调整至上个准备阶段的体力值。",
+        "executionForms": "Trigger",
+        "tags": "Locked"
+      }
+    },
+    {
+      "registrationOrder": 924311,
+      "programBundle": "ol-zhang-man-cheng",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:leishi",
+        "name": "雷噬",
+        "description": "出牌阶段限X次（X为上次发动“狂信”展示的牌数）。你使用本回合展示过的牌结算后，可以判定并获得判定牌。若判定花色与使用的牌相同，你对一名角色造成1点雷电伤害。否则你展示一张手牌，本回合下次判定时，若其仍在你的手牌区内，改用此牌判定。",
+        "executionForms": "Trigger"
+      }
+    }
+  ],
+  "generals": [
+    {
+      "registrationOrder": 924312,
+      "pools": {
+        "current": 924312
+      },
+      "definition": {
+        "id": "ol:zhang-man-cheng",
+        "name": "张曼成",
+        "portraitKey": "ol-zhang-man-cheng",
+        "skillId": "ol:kuangxin",
+        "additionalSkillIds": [
+          "ol:leishi"
+        ],
+        "factionId": "qun",
+        "baseHp": 4,
+        "gender": "Male",
+        "characterId": "character:zhang-man-cheng",
+        "variantId": "ordinary",
+        "rulesetId": "sanguosha-ol"
+      }
+    }
+  ]
+}

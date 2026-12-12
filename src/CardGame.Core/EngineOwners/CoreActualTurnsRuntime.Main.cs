@@ -65,6 +65,7 @@ internal sealed partial class CoreActualTurnsRuntime
             DiscardEntries = null,
             ProcessingOrigins = null,
             NextDamageGrants = null,
+            NextJudgmentCard = null,
             DamageRecipientSeats = null,
             OwnerFirstDamageFrameId = null,
             OwnerSlashDamageRecipientSeats = null

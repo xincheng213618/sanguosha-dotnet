@@ -211,6 +211,11 @@ var tests = new (string Name, Action Body)[]
     ("Zhang Yan: converted counterspell returns before independent Suji cold", ZhangYanChecks.ConvertedCounterspellReturnsBeforeIndependentSujiUseCold),
     ("Happy Shen Da Xiao Qiao: undefined Wushuang HP and scalar limit cold", CardGame.Core.Tests.HappyShenDaXiaoQiaoChecks.WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold),
 
+    ("OL Zhang Man Cheng: loader enforces locked phases and optional judgment", OlZhangManChengChecks.Loader),
+    ("OL Zhang Man Cheng: foreign Bagua and expiry before delayed judgment", OlZhangManChengChecks.ForeignJudgment),
+    ("OL Zhang Man Cheng: preparation HP, loss, draw, reveal and adjustment", OlZhangManChengChecks.Kuangxin),
+    ("OL Zhang Man Cheng: revealed use, judgment, reservation and thunder", OlZhangManChengChecks.Leishi),
+    ("OL Zhang Man Cheng AI: finish, restore and replay", OlZhangManChengChecks.Ai),
     ("OL Cao Jin Yu: loader requires all locked triggers and public rewrite states", OlCaoJinYuChecks.Loader),
     ("OL Cao Jin Yu: extra target triggers Chunhui and Qiumu", OlCaoJinYuChecks.AddedTarget),
     ("OL Cao Jin Yu: Chunhui private gift, paired discards and expiry", OlCaoJinYuChecks.Chunhui),

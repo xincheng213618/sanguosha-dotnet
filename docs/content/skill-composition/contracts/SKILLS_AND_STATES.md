@@ -30,6 +30,7 @@ Required when changing these mechanisms or their consumers. See the
 ## Phase choices and extra activations
 
 - `choosePlaySuit` reads the current play phase use index. The owner confirms an available suit and its current count together on the paused program frame. Only the resulting choice is recorded. The discard binding stays private and its effective suit is frozen before the move.
+- A typed trigger operation can implement `IProgramPhaseTriggerLimit` to read a public limit from its owner. The loader assigns the phase scope and rejects another limit or shared usage group. Eligibility, reservation, payment and the public skill rail use the same limit and skill-instance key. Leishi uses the count of cards actually shown by the most recent Kuangxin. A later show can qualify another card without increasing that count. Declining spends no use.
 - `oncePerPhase` uses the phase usage store keyed by owner, skill, activation, result and suit. `addPhaseUse` increments a separate capped allowance for the activation's usage group. Legal actions and executor checks read the same adjusted limit. Ordinary activation spending remains intact, and phase expiry clears both the choices and the allowance.
 
 ## Named turn trigger uses

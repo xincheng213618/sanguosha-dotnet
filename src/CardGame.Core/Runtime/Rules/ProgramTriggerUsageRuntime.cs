@@ -2,6 +2,13 @@ using CardGame.Core.EngineOwners;
 
 namespace CardGame.Core;
 
+// A typed operation may supply the public phase limit from its owner's rule state.
+// Admission, acceptance and the skill rail use the same calculation and phase ledger.
+internal interface IProgramPhaseTriggerLimit
+{
+    int PhaseLimit(CharacterState owner);
+}
+
 internal interface IProgramTriggerUsageReservations : IProgramRuntimeOperations
 {
     bool TryReserve(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context,
@@ -90,7 +97,7 @@ internal sealed class ProgramTriggerUsageRuntime(IKernelSkillRuntimeStateAccess 
         var trigger = definitions.Trigger(candidate);
         if (trigger.UsageScope == SkillUsageScope.Event) return false;
         if (trigger.UsageScope is not { } scope ||
-            ProgramTriggerUsageRules.Limit(trigger, AlivePlayerCount) is not { } limit)
+            ProgramTriggerUsageRules.Limit(trigger, AlivePlayerCount, participants.At(candidate.OwnerSeat)) is not { } limit)
             return true;
         if (limit <= 0 || !TryConsumeUsage(candidate.OwnerSeat, candidate.SkillId,
             ProgramTriggerUsageRules.Id(trigger, candidate), scope, limit, context))
@@ -115,9 +122,13 @@ internal static class ProgramTriggerUsageRules
         return $"{binding}@{candidate.SkillInstanceId}";
     }
 
-    internal static int? Limit(SkillProgramTrigger trigger, int alivePlayerCount) =>
-        trigger.DynamicUsageLimit is { Kind: SkillProgramDynamicUsageLimitKind.AlivePlayersCapped } dynamic
+    internal static int? Limit(SkillProgramTrigger trigger, int alivePlayerCount, CharacterState? owner = null)
+    {
+        if (trigger.PhaseLimitProvider is { } provider)
+            return owner is null ? null : provider.PhaseLimit(owner);
+        return trigger.DynamicUsageLimit is { Kind: SkillProgramDynamicUsageLimitKind.AlivePlayersCapped } dynamic
             ? Math.Min(dynamic.Cap, alivePlayerCount) : trigger.UsageLimit;
+    }
 
     internal static bool RestoreGameUse(SkillRuntimeStateStore state, SkillProgramTrigger trigger, ProgramTriggerCandidate candidate) =>
         state.ClearUsage(candidate.OwnerSeat, candidate.SkillId, Id(trigger, candidate), SkillUsageScope.Game);

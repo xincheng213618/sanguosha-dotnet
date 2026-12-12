@@ -19,3 +19,8 @@ internal interface IProgramMovementReturns : IProgramRuntimeOperations
 internal interface INativeMovementSettlementFrame : IProgramChildResolutionFrame
 {
 }
+
+public abstract partial record ResolutionFrame
+{
+    internal virtual bool OwnsNativeMovementSettlement => this is INativeMovementSettlementFrame;
+}

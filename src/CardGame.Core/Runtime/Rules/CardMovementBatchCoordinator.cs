@@ -37,14 +37,17 @@ internal sealed class CardMovementBatchCoordinator(IProgramRuntimeFrames frames,
             id,
             owner?.Id,
             batches.ActiveBatchId,
-            owner is not (DrawFundedDistinctBasicFrame or SkillInvocationFrame or ColdDamageReplacementFrame or INativeMovementSettlementFrame) &&
+            owner is not (DrawFundedDistinctBasicFrame or SkillInvocationFrame or ColdDamageReplacementFrame) &&
+            owner?.OwnsNativeMovementSettlement != true &&
             facts.LastProgram is { } awaited && RuntimeSkills.RuntimeRules_Core_SkillPrograms.IsAwaitingProgramMovement(awaited) ? awaited.Id : null,
             facts.TurnNumber,
             sources,
             destinationLocations.Distinct().ToDictionary(location => location,
                 location => cards.CardsAt(location).Count),
-            owner is SkillInvocationFrame or INativeMovementSettlementFrame ? null : facts.LastProgram);
+            owner is SkillInvocationFrame || owner?.OwnsNativeMovementSettlement == true ? null : facts.LastProgram);
         pipeline.Begin(batch);
+        if (owner is JudgmentFrame { PendingHandReveal: { } source })
+            batch.InvocationOrigin = source;
         batch.EquipmentDepartures = equipment.Capture(sources.Keys);
         batch.SealStartMetadata();
         batches.PushActiveBatch(batch.Id);

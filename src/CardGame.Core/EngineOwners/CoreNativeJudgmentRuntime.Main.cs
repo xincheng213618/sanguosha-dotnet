@@ -71,8 +71,10 @@ internal sealed partial class CoreNativeJudgmentRuntime
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new JudgmentRequestedEvent(frameId, parentFrameId, targetSeat, reason, sourceCard));
         if (originalUseLightning is { } attachment)
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new OriginalUseLightningJudgmentEvent(attachment.Id, frameId, targetSeat, _coreActualTurnProgressCurrentSeatTurnNumberAccess._turnNumber));
+        var reserved = _nextJudgment.Consume();
         var curseCard = _coreSourceCursesOperations.TakeSourceCurseForJudgment(frame);
-        if (curseCard is null && !_corePhysicalDrawFacadesOperations.EnsureDrawPile())
+        if (curseCard is not null) reserved = null;
+        if (curseCard is null && reserved is null && !_corePhysicalDrawFacadesOperations.EnsureDrawPile())
         {
             frame = frame with
             {
@@ -92,16 +94,43 @@ internal sealed partial class CoreNativeJudgmentRuntime
         }
 
         frame = GetJudgmentFrame(frame.Id);
-        var judgmentCard = curseCard ?? _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile)[^1];
+        var judgmentCard = curseCard ?? reserved?.Card ?? _cardZonesOperations._cardZones.CardsAt(CardLocation.DrawPile)[^1];
         frame = frame with
         {
             CardId = judgmentCard.Id,
             CardKind = judgmentCard.Kind,
-            Suit = judgmentCard.Suit
+            Suit = judgmentCard.Suit,
+            PendingHandReveal = reserved?.Source
         };
         ReplaceJudgmentFrame(frame);
-        _corePhysicalMovementFacadesOperations.MoveCard(judgmentCard, curseCard is null ? CardLocation.DrawPile : CardLocation.Processing, CardLocation.Judgment(targetSeat), CardMoveReasons.JudgmentReveal);
-        var candidates = CollectJudgmentReplacementCandidates(judgmentCard, targetSeat, reason);
+        var origin = reserved is { } hand ? CardLocation.Hand(hand.Source.OwnerSeat)
+            : curseCard is null ? CardLocation.DrawPile : CardLocation.Processing;
+        _corePhysicalMovementFacadesOperations.MoveCard(judgmentCard, origin, CardLocation.Judgment(targetSeat),
+            CardMoveReasons.JudgmentReveal, disclosure: reserved is null ? CardMovementDisclosure.Unspecified : CardMovementDisclosure.FaceUp);
+        if (reserved is not null)
+        {
+            if (_movementWindows.Begin(frame.Id)) return null;
+            ReplaceJudgmentFrame(frame = GetJudgmentFrame(frame.Id) with { PendingHandReveal = null });
+        }
+        return ContinueRevealedJudgment(frame, judgmentCard, resumed: false);
+    }
+
+    private static bool HasPendingHandReveal(JudgmentFrame frame) => frame.PendingHandReveal is not null;
+
+    [NativeFrameRoute(typeof(JudgmentFrame), 924320, typeof(CoreNativeJudgmentRuntime), nameof(HasPendingHandReveal))]
+    private void ResumeHandJudgment(JudgmentFrame frame)
+    {
+        if (_movementWindows.Begin(frame.Id)) return;
+        frame = GetJudgmentFrame(frame.Id);
+        var card = _coreNativeDamageHandlesOperations.Value.GetJudgmentCard(frame) ??
+            throw new InvalidOperationException("The initial hand judgment lost its revealed card.");
+        ReplaceJudgmentFrame(frame = frame with { PendingHandReveal = null });
+        ContinueRevealedJudgment(frame, card, resumed: true);
+    }
+
+    private bool? ContinueRevealedJudgment(JudgmentFrame frame, Card judgmentCard, bool resumed)
+    {
+        var candidates = CollectJudgmentReplacementCandidates(judgmentCard, frame.TargetSeat, frame.Reason);
         var orderedCandidates = candidates.ToArray();
         frame = frame with
         {
@@ -114,7 +143,8 @@ internal sealed partial class CoreNativeJudgmentRuntime
         if (orderedCandidates.Length == 0)
         {
             var receipt = FinalizeJudgment(pending);
-            if (receipt is { } completed && (CoreActualTurnsRuntime.IsDelayedJudgmentContinuation(continuation) || continuation == JudgmentContinuationKind.ProgramSkill))
+            if (receipt is { } completed && (resumed || CoreActualTurnsRuntime.IsDelayedJudgmentContinuation(frame.Continuation) ||
+                frame.Continuation == JudgmentContinuationKind.ProgramSkill))
             {
                 ResumeCompletedJudgment(completed);
             }

@@ -114,7 +114,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
 
     internal bool TryBeginCardsMovedProgramWindow(long? instructionFrameId = null, int? subjectSeat = null)
     {
-        if (_frames.Top is { } nativeSettlement && nativeSettlement is INativeMovementSettlementFrame && nativeSettlement.Id == instructionFrameId)
+        if (_frames.Top is { OwnsNativeMovementSettlement: true } nativeSettlement && nativeSettlement.Id == instructionFrameId)
             return TryBeginNativeMovementSettlement(nativeSettlement.Id);
 
         var shanheNullified = _frames.Top is NullificationWindowFrame claimed && claimed.Id == instructionFrameId && _native.IsShanheNullifiedClaimAwaitingMovement(claimed) ? claimed : null;
@@ -890,7 +890,7 @@ internal sealed class CardsMovedWindowRuntime : IProgramMovementWindows
     {
         if (frame.ResumeNativeMovementSettlement)
         {
-            if (_frames.ParentOf(frame.Id) is not { } owner || owner is not INativeMovementSettlementFrame ||
+            if (_frames.ParentOf(frame.Id) is not { OwnsNativeMovementSettlement: true } owner ||
                 frame.Id != frame.Batch.Id || !IsNativeMovementSettlementBatch(frame.Batch, owner.Id))
                 throw new InvalidOperationException("A native movement settlement lost its original owner and batch.");
 

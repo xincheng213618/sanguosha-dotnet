@@ -307,6 +307,8 @@ public enum SkillProgramEffectOp
     ResolveChunhui = 924300,
     CollectChunhuiDiscards = 924301,
     ResolveQiumu = 924304,
+    ResolveKuangxin = 924310,
+    ResolveLeishi = 924316,
     ScheduleAdditionalEndingPhases = 923400,
     DrawUntilHandSuitCount = 923410,
     IssueJiuxianDuel = 923420,
@@ -3473,6 +3475,7 @@ public sealed partial class SkillProgramTrigger
     public IReadOnlyList<SkillProgramEffect> Effects { get; }
     public int Priority { get; }
     public SkillUsageScope? UsageScope { get; }
+    internal IProgramPhaseTriggerLimit? PhaseLimitProvider { get; init; }
     public int? UsageLimit { get; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkillProgramDynamicUsageLimit? DynamicUsageLimit { get; internal init; }
@@ -6944,6 +6947,15 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
             else if (window != SkillProgramTriggerWindow.AfterTurnEnded || subject != SkillProgramTriggerSubject.Owner)
                 Fail(invocationPath, "afterTurnEnded requires an owner actual-turn-ended trigger");
         }
+        IProgramPhaseTriggerLimit? phaseLimit = null;
+        foreach (var effect in effects)
+        {
+            if (ProgramOperationCatalog.Default.Resolve(effect.Op) is not IProgramPhaseTriggerLimit provider) continue;
+            if (usageScope is not null || choiceGroup is not null || namedUsage is not null)
+                Fail(path, "a typed phase limit requires its own trigger without another usage limit or group");
+            phaseLimit = provider;
+            usageScope = SkillUsageScope.Phase;
+        }
         var parsedTrigger = new SkillProgramTrigger(id, window, sourceSkillId, sourceViewAsId, subject, suits,
             minimumRank, maximumRank, excludedReasons, judgmentReasons, judgmentSource,
             cardKinds, sourceZones, movementOccurrence, damageOccurrence, drawPhaseMode, optional,
@@ -6952,6 +6964,7 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
         {
             Invocation = invocation,
             OwnEquipmentOnly = node.TryGetProperty("ownEquipmentOnly", out _) && RequiredBool(node, "ownEquipmentOnly", path),
+            PhaseLimitProvider = phaseLimit,
             DynamicUsageLimit = dynamicLimit, NamedUsageGroup = namedUsage, GainPhaseQualification = gainPhase, RequireDamageSource = requireDamageSource,
             RequiresConsumedAlcoholSlash = requiresConsumedAlcoholSlash,
             OwnerZoneLoss = ownerZoneLoss,

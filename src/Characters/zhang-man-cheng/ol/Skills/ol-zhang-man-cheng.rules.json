@@ -1,0 +1,36 @@
+{
+  "skills": [
+    {
+      "id": "ol:kuangxin", "revision": 1,
+      "triggers": [
+        {
+          "id": "prepare", "window": "turnStartBeforeNormalFlow", "subject": "owner", "optional": false,
+          "isSkillInvocation": false,
+          "effects": [{ "op": "resolveKuangxin", "target": "owner" }]
+        },
+        {
+          "id": "play", "window": "playPhaseStarting", "subject": "owner", "optional": false,
+          "effects": [{ "op": "resolveKuangxin", "target": "owner" }]
+        },
+        {
+          "id": "ending", "window": "turnEnding", "subject": "owner", "optional": false,
+          "effects": [{ "op": "resolveKuangxin", "target": "owner" }]
+        }
+      ]
+    },
+    {
+      "id": "ol:leishi", "revision": 1,
+      "triggers": [{
+        "id": "revealed-use", "window": "cardUseCompleted", "ownerRelation": "actor",
+        "includeResponseUses": true, "optional": true,
+        "effects": [
+          { "op": "startJudgment", "target": "owner", "judgmentReason": "skill.leishi",
+            "resultBind": "judgment", "visibility": "public" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "judgment",
+            "destination": "ownerHand", "awaitMovementTriggers": true },
+          { "op": "resolveLeishi", "target": "owner" }
+        ]
+      }]
+    }
+  ]
+}

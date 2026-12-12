@@ -164,7 +164,7 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
         if (!HasInitialOwnedCardSelectionCandidates(query, owner, trigger)) return false;
         if (!query.CanTrigger(ProgramTriggerLegalityPhase.AfterCondition, legality)) return false;
         if (query.IsConfirmedActualStartingSubstitution(context)) return false;
-        if (trigger.UsageScope is { } scope and not SkillUsageScope.Event && ProgramTriggerUsageLimit(query, trigger) is { } limit &&
+        if (trigger.UsageScope is { } scope and not SkillUsageScope.Event && ProgramTriggerUsageLimit(query, trigger, owner) is { } limit &&
             query.GetUsage(
                 owner.Seat, candidate.SkillId, ProgramTriggerUsageId(query, candidate), scope) >= limit)
             return false;
@@ -605,11 +605,12 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
     }
 
     internal void ConsumeProgramTriggerUsage<TQuery>(TQuery query, ProgramTriggerCandidate candidate, ProgramSkillWindowContext? context = null)
-        where TQuery : IProgramTriggerContentQuery, IProgramTriggerUsageQuery
+        where TQuery : IProgramTriggerContentQuery, IProgramTriggerUsageQuery, IProgramTriggerEligibilityQuery
     {
         var trigger = query.Program(candidate.SkillId).Triggers
             .Single(item => item.Id == candidate.BindingId);
-        if (trigger.UsageScope is not { } scope || ProgramTriggerUsageLimit(query, trigger) is not { } limit) return;
+        if (trigger.UsageScope is not { } scope ||
+            ProgramTriggerUsageLimit(query, trigger, query.Players[candidate.OwnerSeat]) is not { } limit) return;
         if (!query.TryConsumeUsage(
                 candidate.OwnerSeat, candidate.SkillId, ProgramTriggerUsageId(query, candidate), scope, limit, context))
             throw new InvalidOperationException("The configured trigger usage was already consumed.");
@@ -621,8 +622,8 @@ internal sealed class ProgramTriggerRuntime(IKernelCreateProgramExpressionWorldO
         where TQuery : IProgramTriggerContentQuery =>
         ProgramTriggerUsageRules.Id(GetProgramTrigger(query, candidate), candidate);
 
-    internal int? ProgramTriggerUsageLimit<TQuery>(TQuery query, SkillProgramTrigger trigger)
+    internal int? ProgramTriggerUsageLimit<TQuery>(TQuery query, SkillProgramTrigger trigger, CharacterState? owner = null)
         where TQuery : IProgramTriggerUsageQuery =>
-        ProgramTriggerUsageRules.Limit(trigger, query.AlivePlayerCount);
+        ProgramTriggerUsageRules.Limit(trigger, query.AlivePlayerCount, owner);
 
 }

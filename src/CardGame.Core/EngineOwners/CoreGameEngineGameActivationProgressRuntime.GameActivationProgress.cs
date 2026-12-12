@@ -15,6 +15,16 @@ internal sealed partial class CoreGameEngineGameActivationProgressRuntime
             if (instance.SkillId == skillId && MouLiuChengComposition.IsProgram(instance.Program) && _coreActualDiscardRecoveryPhasesOperations.CurrentActualDiscardRecoveryPhase()is { Kind: ActualDiscardRecoveryPhaseKind.Play } liuChengPhase && _coreActualDiscardRecoveryPhasesOperations.IsRecordedActualDiscardRecoveryPhase(liuChengPhase))
                 (states ??= []).Add(new(instance.SkillInstanceId, "after-designation", ProgramPublicRuleStateKind.ActivationLimit, 2, _characterLiuChengMouMobileOperations.MouLiuChengPhaseUses(owner.Seat, skillId, liuChengPhase), SkillUsageScope.Phase));
             if (instance.SkillId == skillId)
+                foreach (var trigger in instance.Program.Triggers)
+                {
+                    if (trigger.PhaseLimitProvider is not { } provider) continue;
+                    var key = ProgramTriggerUsageRules.Id(trigger, new(owner.Seat, skillId, trigger.Id,
+                        instance.SkillInstanceId, instance.Program.GameplayHash, trigger.Priority));
+                    var used = _skillRuntimeStateOperations._skillRuntimeState.GetUsage(owner.Seat, skillId, key, SkillUsageScope.Phase);
+                    (states ??= []).Add(new(instance.SkillInstanceId, trigger.Id, ProgramPublicRuleStateKind.ActivationLimit,
+                        provider.PhaseLimit(owner), used, SkillUsageScope.Phase));
+                }
+            if (instance.SkillId == skillId)
                 foreach (var activation in instance.Program.Activations)
                 {
                     var plan = ProgramInstructionResolver.Default.Resolve(instance.Program, ProgramInstructionSourceKind.Activation, activation.Id);
