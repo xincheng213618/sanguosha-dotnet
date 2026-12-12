@@ -1,6 +1,14 @@
 {
   "skills": [
     {
+      "id": "ol:map-xuzhou", "revision": 1,
+      "triggers": [{
+        "id": "off-turn", "window": "cardUseCompleted", "ownerRelation": "observer",
+        "includeResponseUses": true, "singleActionInstance": true, "optional": false,
+        "effects": [{ "op": "draw", "target": "actor", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
       "id": "ol:map-wenxi", "revision": 1,
       "triggers": [{
         "id": "first-suit", "window": "cardUseCompleted", "ownerRelation": "actor",
@@ -97,6 +105,40 @@
         "id": "cancelled", "window": "slashFullyDodged", "ownerRelation": "actor", "optional": false,
         "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
         "effects": [{ "op": "draw", "target": "owner", "amount": 1, "awaitMovementTriggers": true }]
+      }]
+    },
+    {
+      "id": "ol:map-wudu", "revision": 1,
+      "modifiers": [{ "id": "slashes", "query": "slashLimit", "operation": "unlimited", "value": 0, "priority": 0 }],
+      "cardPolicies": [{ "id": "wine", "kind": "unlimitedAlcoholUse", "cardKinds": ["alcohol"] }]
+    },
+    {
+      "id": "ol:map-peixian", "revision": 1,
+      "cardPolicies": [{ "id": "counterspell", "kind": "unrespondableNullification", "cardKinds": ["nullification"] }]
+    },
+    {
+      "id": "ol:map-liangzhou", "revision": 1,
+      "triggers": [{
+        "id": "attacker-discards", "window": "cardUseTargetsFinalized", "ownerRelation": "target", "optional": false,
+        "cardKinds": ["slash", "fireSlash", "thunderSlash", "coldSlash"],
+        "effects": [
+          { "op": "selectOwnedCards", "target": "actor",
+            "zones": ["hand", "equipment"], "amount": 1, "resultBind": "discard" },
+          { "op": "moveBoundCards", "target": "owner", "sourceBind": "discard",
+            "destination": "discardPile", "awaitMovementTriggers": true }
+        ]
+      }]
+    },
+    {
+      "id": "ol:map-dianchi", "revision": 1,
+      "triggers": [{
+        "id": "fire-injury", "window": "afterDamageApplied", "subject": "any", "optional": true,
+        "damageOccurrence": "perDamage", "usageScope": "turn", "usageLimit": 1,
+        "condition": { "kind": "all", "children": [
+          { "kind": "damageNatureIs", "damageNature": "fire" },
+          { "kind": "expression", "expr": ["alive", "eventTarget"] }
+        ] },
+        "effects": [{ "op": "loseHp", "target": "owner", "targetRef": { "kind": "eventTarget" }, "amount": 1 }]
       }]
     }
   ]

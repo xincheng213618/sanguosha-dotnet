@@ -43,6 +43,8 @@ internal static partial class OlPeiXiuChecks
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
+            var bow = EquipmentCatalog.Get(CardKind.QilinBow);
+            builder.AddCard(new("fixture:pei-xiu-bow", bow.DisplayName, "装备牌", bow.Description, bow.Kind));
             if (wounded)
                 builder.AddGeneral(new(Wounded, "裴秀", "", Maozhu, "wei", 4,
                     printedSkill == null ? [Jinlan, CaifengId] : [Jinlan, CaifengId, printedSkill]) { InitialHp = 1 });

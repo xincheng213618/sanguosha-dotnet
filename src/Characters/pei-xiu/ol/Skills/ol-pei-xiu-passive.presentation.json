@@ -1,6 +1,10 @@
 {
   "schemaVersion": 3,
   "skills": {
+    "ol:map-xuzhou": {
+      "name": "徐州",
+      "description": "获得此技能时，你可以选择一名其他角色。其在自己的回合外使用牌后摸一张牌。"
+    },
     "ol:map-wenxi": {
       "name": "闻喜",
       "description": "每回合每种花色限一次，你使用该花色的牌后摸一张牌。"
@@ -48,6 +52,22 @@
     "ol:map-dunhuang": {
       "name": "敦煌",
       "description": "你使用的【杀】被抵消后，你摸一张牌。"
+    },
+    "ol:map-wudu": {
+      "name": "武都",
+      "description": "你使用牌无次数限制。"
+    },
+    "ol:map-peixian": {
+      "name": "沛县",
+      "description": "你使用的普通锦囊牌不能被响应。"
+    },
+    "ol:map-liangzhou": {
+      "name": "梁州",
+      "description": "当你成为【杀】的目标后，使用者弃置一张牌。"
+    },
+    "ol:map-dianchi": {
+      "name": "滇池",
+      "description": "每回合限一次，当一名角色受到火焰伤害后，你可以令其失去1点体力。"
     }
   }
 }

@@ -192,6 +192,28 @@
       }
     },
     {
+      "registrationOrder": 925521,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-xuchang",
+        "name": "许昌",
+        "description": "获得此技能时，你可以选择一名攻击范围小于你的其他角色，使其攻击范围增加至与你相同。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925522,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-peixian",
+        "name": "沛县",
+        "description": "你使用的普通锦囊牌不能被响应。",
+        "executionForms": "State"
+      }
+    },
+    {
       "registrationOrder": 925523,
       "programBundle": "ol-pei-xiu-passive",
       "includeProgramPresentation": true,
@@ -214,6 +236,50 @@
       }
     },
     {
+      "registrationOrder": 925525,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-xuzhou",
+        "name": "徐州",
+        "description": "获得此技能时，你可以选择一名其他角色。其在自己的回合外使用牌后摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925526,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-langya",
+        "name": "琅琊",
+        "description": "获得此技能时，你观看牌堆顶五张牌，将其任意排列在牌堆顶或牌堆底。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925527,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-pengcheng",
+        "name": "彭城",
+        "description": "获得此技能时，你可以让一名其他角色交给你一张牌，然后该角色回复1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925528,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-donghai",
+        "name": "东海",
+        "description": "获得此技能时，你选择一名角色。其下个摸牌阶段多摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
       "registrationOrder": 925530,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -232,6 +298,17 @@
         "id": "ol:map-shangyong",
         "name": "上庸",
         "description": "你获得此技能时，可以选择一名其他角色，你与其各摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925534,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-jiangxia",
+        "name": "江夏",
+        "description": "获得此技能时，你可以选择一名其他角色。其摸两张牌，再交给你一张牌。",
         "executionForms": "Trigger"
       }
     },
@@ -291,6 +368,17 @@
       }
     },
     {
+      "registrationOrder": 925544,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-wudu",
+        "name": "武都",
+        "description": "你使用牌无次数限制。",
+        "executionForms": "State"
+      }
+    },
+    {
       "registrationOrder": 925545,
       "programBundle": "ol-pei-xiu-passive",
       "includeProgramPresentation": true,
@@ -309,6 +397,28 @@
         "id": "ol:map-chengdu",
         "name": "成都",
         "description": "每回合限一次，你对自己使用牌后摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925550,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-liangzhou",
+        "name": "梁州",
+        "description": "当你成为【杀】的目标后，使用者弃置一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925551,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-hanzhong",
+        "name": "汉中",
+        "description": "获得此技能时，你可以与一名其他角色交换所有手牌。",
         "executionForms": "Trigger"
       }
     },
@@ -368,6 +478,28 @@
       }
     },
     {
+      "registrationOrder": 925563,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-fanyang",
+        "name": "范阳",
+        "description": "获得此技能时，你可以对攻击范围内的一名角色造成1点伤害。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925564,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-daifang",
+        "name": "带方",
+        "description": "其他角色无法响应你使用的属性【杀】。",
+        "executionForms": "State"
+      }
+    },
+    {
       "registrationOrder": 925566,
       "programBundle": null,
       "includeProgramPresentation": false,
@@ -419,6 +551,50 @@
         "id": "ol:map-dunhuang",
         "name": "敦煌",
         "description": "你使用的【杀】被抵消后，你摸一张牌。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925573,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-yumen",
+        "name": "玉门",
+        "description": "横置的角色无法响应你使用的牌。",
+        "executionForms": "State"
+      }
+    },
+    {
+      "registrationOrder": 925576,
+      "programBundle": "ol-pei-xiu-passive",
+      "includeProgramPresentation": true,
+      "definition": {
+        "id": "ol:map-dianchi",
+        "name": "滇池",
+        "description": "每回合限一次，当一名角色受到火焰伤害后，你可以令其失去1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925577,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-ailao",
+        "name": "哀牢",
+        "description": "获得此技能时，你可以选择一名角色，令其弃置两张牌或失去1点体力。",
+        "executionForms": "Trigger"
+      }
+    },
+    {
+      "registrationOrder": 925578,
+      "programBundle": null,
+      "includeProgramPresentation": false,
+      "definition": {
+        "id": "ol:map-juting",
+        "name": "句町",
+        "description": "获得此技能时，你可以失去1点体力，然后摸三张牌。",
         "executionForms": "Trigger"
       }
     }

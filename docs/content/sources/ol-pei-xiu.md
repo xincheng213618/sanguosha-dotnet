@@ -19,12 +19,15 @@
 - 【茂著】在本人实际回合结束时，合并本回合开过的州和绘制过的城市。同一地点按技能标识去重。按萌娘百科所述的三选一，当前对超过三项的候选等概率无放回抽取三项，不足三项时提供全部。只有本人能看到选择，读档后保留原选项。测试包暂时只纳入已实现的技能，没有合格技能时跳过询问。
 - [授技与到期](../../../src/Characters/pei-xiu/ol/Runtime/MapSkillGrant.cs)使用独立的技能来源，持续到本人下一个实际回合结束。已有同名技能时沿用原实例，不重复结算获得效果。到期只撤销本次来源，已经获得的牌、回复的体力和增加的体力上限保留。
 - 州城技能中的定向检索按牌堆从顶往下取首个符合条件的实体。要求不同类别或不同攻击范围的，取不同组的首张。临淄从弃牌堆随机取至多三张梅花。涉及其他角色手牌时只展示可选牌背。
+- 【徐州】只让被指定者在自己的回合外使用牌后摸牌，含响应使用，不含打出。【许昌】以选择时双方攻击范围的差额增加目标的攻击范围。这两项按本次授技来源生效，来源到期后终止。【东海】在选定目标时就交付给目标，跳过摸牌阶段时保留，进入下个实际摸牌阶段时结算。
+- 【琅琊】沿用五张牌的私有排序。【汉中】在同一批次交换双方全部手牌。【彭城】交牌完成后回复，【江夏】先完成摸牌再由摸牌人选牌。交牌人可以选择自己的手牌或装备牌。
+- 【句町】先处理失去体力及濒死，存活才摸牌。【哀牢】由目标决定弃牌或失去体力。【范阳】以实际攻击范围确定目标。
 
 [逐州路线检查](../../../tests/CardGame.Core.Tests/OlPeiXiuMapChecks.cs)和[实牌对局检查](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Travel.cs)共用十六州的路线、逐步落点和城市顺序。[开图与响应](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.cs)和[采风](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Caifeng.cs)另查手牌可见性、随机取牌、冷恢复与命令重放。
 
 ## 州城技能进度
 
-下表只统计回合结束时可以获得的技能。十六州的 64 项过城即时效果已全部接入。名称与标识见[地图](../../../src/Characters/pei-xiu/ol/Runtime/PeiXiuAtlas.cs)，可用技能见[内容清单](../../../src/Characters/pei-xiu/ol/Content/ol-pei-xiu.character.json)。
+回合结束时可获得的州城技能已接入 51/80 项。十六州的 64 项过城即时效果已全部接入。名称与标识见[地图](../../../src/Characters/pei-xiu/ol/Runtime/PeiXiuAtlas.cs)，可用技能见[内容清单](../../../src/Characters/pei-xiu/ol/Content/ol-pei-xiu.character.json)。
 
 | 地图 | 已接入 | 待接入 |
 | --- | --- | --- |
@@ -32,17 +35,19 @@
 | 兖州 | 兖州、陈留、任城 | 泰山、鄄城 |
 | 青州 | 青州、乐安、临淄、北海 | 东莱 |
 | 冀州 | 冀州、渤海、常山、巨鹿、平原 | — |
-| 豫州 | 谯县、汝南 | 豫州、许昌、沛县 |
-| 徐州 | — | 徐州、琅琊、彭城、东海、广陵 |
-| 荆州 | 荆州、上庸 | 南阳、襄阳、江夏 |
+| 豫州 | 许昌、沛县、谯县、汝南 | 豫州 |
+| 徐州 | 徐州、琅琊、彭城、东海 | 广陵 |
+| 荆州 | 荆州、上庸、江夏 | 南阳、襄阳 |
 | 扬州 | 扬州、寿春、合肥 | 居巢、庐江 |
-| 秦州 | 陇西、阴平 | 秦州、天水、武都 |
+| 秦州 | 陇西、阴平、武都 | 秦州、天水 |
 | 益州 | 益州、成都 | 临邛、牂牁、朱提 |
-| 梁州 | — | 梁州、汉中、巴西、绵竹、涪陵 |
+| 梁州 | 梁州、汉中 | 巴西、绵竹、涪陵 |
 | 雍州 | 安定、冯翊、扶风 | 雍州、京兆 |
-| 幽州 | 幽州、北平 | 玄菟、范阳、带方 |
+| 幽州 | 幽州、北平、范阳、带方 | 玄菟 |
 | 并州 | 雁门、九原、武乡 | 并州、祁县 |
-| 凉州 | 居延、敦煌 | 凉州、玉门、武威 |
-| 宁州 | — | 宁州、滇池、哀牢、句町、南涪 |
+| 凉州 | 居延、敦煌、玉门 | 凉州、武威 |
+| 宁州 | 滇池、哀牢、句町 | 宁州、南涪 |
 
 [授技检查](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Grants.cs)覆盖选项、来源、失效和授技后摸牌。[牌堆检索](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapCards.cs)、[赠取手牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapHands.cs)、[弃牌换牌](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.MapExchange.cs)、[体力变化](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Health.cs)和[持续技能](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Passives.cs)分别检查相应的结算。
+
+[定向增益与排序](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Support.cs)、[交换与交付](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Transfers.cs)、[失去体力与救援](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Vitality.cs)和[响应与伤害](../../../tests/CardGame.Core.Tests/OlPeiXiuChecks.Combat.cs)覆盖对应州城技能的实际对局。

@@ -83,7 +83,7 @@
 
 `selectTargets` 的条件不成立时不会创建选择，消费目标的后续步骤需要同一资格。`replaceSelection:true` 接受无条件的空集可用连环目标选择，或 `allTargets:true` 的单一表达式目标选择。`setChainedState` 的 `selectedTargets` 接受已经提交的空集合，加载器仍要求前置生产者。
 
-`afterDamageApplied` 的 `ownerEventTargetDistance` 按本技能拥有者至仍存活受伤者的方向计算，自己到自己的距离为 0。可用 `chooserRef: { "kind": "eventTarget" }` 令原受伤者选择效果。`setFaceState` 和 `setChainedState` 可用 `target: "owner"` 搭配 `targetRef: { "kind": "eventTarget" }` 结算在原事件目标上。[协守配置](../../../src/Characters/chen-jiao/anniversary/Skills/card-chen-jiao-xieshou.rules.json)
+`afterDamageApplied` 的 `ownerEventTargetDistance` 按本技能拥有者至仍存活受伤者的方向计算，自己到自己的距离为 0。可用 `chooserRef: { "kind": "eventTarget" }` 令原受伤者选择效果。`setFaceState`、`setChainedState` 和 `loseHp` 可用 `target: "owner"` 搭配 `targetRef: { "kind": "eventTarget" }` 结算在原受伤者身上。[协守配置](../../../src/Characters/chen-jiao/anniversary/Skills/card-chen-jiao-xieshou.rules.json)
 
 结束阶段的 `offerCurrentTurnHandExchange` 接受 `eventTargetHandCount <= 1` 或 `eventTargetHandCount < turnOwnerHp` 条件，均使用这一结束阶段开始时记录的数值。默认按实际收到的张数返牌。设置 `allowDeclineBeforeFirst:true` 后，收牌方在选第一张返牌前可以放弃返还。可用牌不足以等量返还时跳过这次可选返还。
 

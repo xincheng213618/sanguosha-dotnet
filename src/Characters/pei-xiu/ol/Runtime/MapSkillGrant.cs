@@ -6,7 +6,8 @@ internal sealed class ChooseMapSkillDescriptor : ProgramOwnerChoiceDescriptor<Ch
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ChooseMapSkill;
     public override ProgramFactRequirements FactRequirements => new(Triggered: ProgramTrackedFact.NativeGive |
-        ProgramTrackedFact.NativeLogicalDiscard | ProgramTrackedFact.NativeProgramDiscardSource);
+        ProgramTrackedFact.NativeLogicalDiscard | ProgramTrackedFact.NativeProgramDiscardSource |
+        ProgramTrackedFact.ActualDiscardRecoveryPhase);
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.GainCards,
         static (_, context) => context.PublicControlValue(3));
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
@@ -25,7 +26,9 @@ internal sealed class MapSkillGrant(IProgramRuntimeFrames frames, IProgramRuntim
     IMatchParticipantStateAccess players, IProgramContentQueries content, IMatchRandomSource random,
     IProgramSkillGrantQueries grants, IProgramRuleLifetimes lifetimes, CoreGameEngineProgramSkillChangesEntries changes,
     CoreMatchLogEntries log, IPeiXiuCardRewards cards, IPeiXiuHealthRewards health, IPeiXiuHandRewards hands,
-    IPeiXiuDrawRewards draws, IPeiXiuExchangeRewards exchanges) : IProgramFrameOperation<ChooseMapSkillDescriptor>
+    IPeiXiuDrawRewards draws, IPeiXiuExchangeRewards exchanges, IPeiXiuVitalityRewards vitality,
+    IPeiXiuTransferRewards transfers, IPeiXiuSupportRewards support, CoreGameEngineProgramTopReorderEntries reorder)
+    : IProgramFrameOperation<ChooseMapSkillDescriptor>
 {
     private const string Select = "maozhu-map";
     private const SkillProgramEffectOp Op = SkillProgramEffectOp.ChooseMapSkill;
@@ -100,6 +103,9 @@ internal sealed class MapSkillGrant(IProgramRuntimeFrames frames, IProgramRuntim
         if (PeiXiuHandRewards.Supports(selected)) return hands.Choose(prompt, frame);
         if (PeiXiuExchangeRewards.Supports(selected)) return exchanges.Choose(prompt, frame);
         if (PeiXiuDrawRewards.Supports(selected)) return draws.Choose(prompt, frame);
+        if (PeiXiuTransferRewards.Supports(selected)) return transfers.Choose(prompt, frame);
+        if (PeiXiuVitalityRewards.Supports(selected)) return vitality.Choose(prompt, frame);
+        if (PeiXiuSupportRewards.Supports(selected)) return support.Choose(prompt, frame);
         throw new InvalidOperationException("Unexpected decision after granting a map skill.");
     }
 
@@ -148,6 +154,10 @@ internal sealed class MapSkillGrant(IProgramRuntimeFrames frames, IProgramRuntim
 
     private SkillProgramStepOutcome ResolveAcquisition(ProgramSkillFrame frame, string id)
     {
+        if (id == "ol:map-langya") return reorder.BeginProgramTopReorder(frame, 5, null, requireCurrentSeat: false);
+        if (PeiXiuVitalityRewards.Supports(id)) return vitality.Begin(frame, id);
+        if (PeiXiuTransferRewards.Supports(id)) return transfers.Begin(frame, id);
+        if (PeiXiuSupportRewards.Supports(id)) return support.Begin(frame, id);
         if (PeiXiuCardRewards.Supports(id)) return cards.Obtain(frame, id);
         if (PeiXiuHealthRewards.Supports(id)) return health.Begin(frame, id);
         if (PeiXiuHandRewards.Supports(id)) return hands.Begin(frame, id);

@@ -38,7 +38,10 @@ internal static partial class OlPeiXiuChecks
         {
             int handlers = new[] { PeiXiuCardRewards.Supports(skill.Id), PeiXiuDrawRewards.Supports(skill.Id),
                 PeiXiuHandRewards.Supports(skill.Id), PeiXiuHealthRewards.Supports(skill.Id),
-                PeiXiuExchangeRewards.Supports(skill.Id), skill.Program != null, skill.Id == rencheng }.Count(x => x);
+                PeiXiuExchangeRewards.Supports(skill.Id), PeiXiuTransferRewards.Supports(skill.Id),
+                PeiXiuVitalityRewards.Supports(skill.Id), PeiXiuSupportRewards.Supports(skill.Id),
+                skill.Program != null && skill.Id != "ol:map-xuzhou",
+                skill.Id is rencheng or "ol:map-langya" or "ol:map-yumen" or "ol:map-daifang" }.Count(x => x);
             Require(handlers == 1 && places.GetValueOrDefault(skill.Id) == skill.Name,
                 $"{skill.Id} requires one implementation and its original place name.");
         }

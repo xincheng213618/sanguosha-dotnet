@@ -6737,15 +6737,18 @@ EngineOwners.CoreGameEngineComparedBlackSlashPoliciesRuntime.ValidateComparedBla
              movementOccurrence != SkillProgramMovementOccurrence.PerOwnerBatch || optional || movementDiscardOnly || usageScope is not null || usageLimit is not null))
             Fail(path, "red loss requires one mandatory owner perOwnerBatch loss operation");
         var allowNoEventTarget = node.TryGetProperty("allowNoEventTarget", out _) && RequiredBool(node, "allowNoEventTarget", path);
+        // A damage occurrence already binds its one injured player. Card-use
+        // completion must instead retain the individual conversion target.
+        var losesHpAtEventTarget = effects.Any(effect => effect.Op == SkillProgramEffectOp.LoseHp &&
+            effect.TargetReference?.Kind == ProgramParticipantRef.EventTarget);
         if ((EnumerateTriggerConditions(condition).Any(item =>
                 item.Kind == SkillProgramTriggerConditionKind.CardUseDamagedEventTarget) ||
-             effects.Any(effect => effect.Op == SkillProgramEffectOp.LoseHp &&
-                 effect.TargetReference?.Kind == ProgramParticipantRef.EventTarget)) &&
+             losesHpAtEventTarget && window != SkillProgramTriggerWindow.AfterDamageApplied) &&
             (window != SkillProgramTriggerWindow.CardUseCompleted ||
              ownerRelation != SkillProgramCardActionOwnerRelation.ConversionSource || sourceViewAsId is null ||
              allowNoEventTarget || singleActionInstance || includeResponseUses ||
              node.TryGetProperty("evaluateConditionAtResolution", out var lateTargetDamage) && lateTargetDamage.ValueKind == JsonValueKind.True))
-            Fail(path, "per-target damage and eventTarget HP loss require a frozen, per-target cardUseCompleted trigger for a named conversion");
+            Fail(path, "per-target damage requires a frozen conversion target, and eventTarget HP loss requires that target or an applied damage occurrence");
         var jiyunCompletedObserver = window == SkillProgramTriggerWindow.CardUseCompleted &&
             ownerRelation == SkillProgramCardActionOwnerRelation.Observer && includeResponseUses && singleActionInstance &&
             effects is [{ Op: SkillProgramEffectOp.CollectJiyunCompletedUseEntities }];
