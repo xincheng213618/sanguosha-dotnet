@@ -7,7 +7,7 @@
         'skill program loader separates canonical gameplay from presentation',
         'skill program loader rejects malformed and unsupported definitions',
         'content registry rejects duplicate ids and bad references',
-        'match runtime composition defers bindings and retries failed dependencies'
+        'runtime dependencies reject new cross-module references'
     )
     Wpf = @()
 }

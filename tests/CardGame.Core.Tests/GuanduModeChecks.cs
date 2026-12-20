@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -101,8 +100,7 @@ internal static class GuanduModeChecks
     private static PendingDecision? Prompt(GameEngine g) => Enumerable.Range(0, 8).Select(seat => g.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);
     private static void CommanderPrintedLordQualificationsUseTheActualGrant(GameEngine g, GuanduBattleConfiguredEvent config)
     {
-        var players = (IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(g)!;
+        var players = g.ComposeNativeProgramTriggerFactQueries().Players;
         foreach (var seat in new[] { config.CaoCommanderSeat, config.YuanCommanderSeat })
         {
             var player = players[seat];

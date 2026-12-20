@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Core;
 
 internal static partial class ProgramAmountExpressionChecks
@@ -24,8 +23,7 @@ internal static partial class ProgramAmountExpressionChecks
         ReachAccepted(game, () => DailiOption(game, "jueman-draw"));
         var frame = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(item => item.SkillId == Jueman);
         var frameId = frame.Id;
-        var history = (MatchRuntime)typeof(GameEngine).GetProperty("MatchRuntime", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var queries = history.Capabilities.Get<IActualCardUseHistoryQueries>();
+        IActualCardUseHistoryQueries queries = game.ProgramEventHistoryEntries.Value.ProgramHistory;
         var ended = queries.FindTurnEndPoint(turn, 0)!;
         var prefix = queries.ReadCardUseFacts(ended, CardUseHistoryView.ActualUses);
         Need(prefix.Take(2).Select(fact => fact.ActorSeat).SequenceEqual([0, 1]) &&

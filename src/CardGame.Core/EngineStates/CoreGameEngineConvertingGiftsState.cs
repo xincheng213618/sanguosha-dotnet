@@ -6,7 +6,6 @@ internal sealed class CoreGameEngineConvertingGiftsState : Contracts.ICoreGameEn
     internal ref readonly List<GiftHandRetentionObligation> ReferenceToGiftHandRetentionObligations => ref _giftHandRetentionObligations;
 
     private long _giftHandRetentionSequence = default !;
-    internal ref long ReferenceToGiftHandRetentionSequence => ref _giftHandRetentionSequence;
 
     ref long Contracts.ICoreGameEngineConvertingGiftsGiftHandRetentionObligationsGiftHandRetentionSequenceAccess._giftHandRetentionSequence => ref _giftHandRetentionSequence;
 

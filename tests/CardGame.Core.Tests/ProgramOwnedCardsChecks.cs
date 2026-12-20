@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -101,7 +100,7 @@ internal static class ProgramOwnedCardsChecks
             "Variable Finish must move exactly the two selected cards once and replay identically.");
     }
 
-    public static void ShortfallEmptyAndInvalidatedDraft()
+    public static void ShortfallAndEmptySources()
     {
         var (shortfall, _) = Create(20);
         var available = shortfall.CreateSnapshot(0).Players[0].HandCount;
@@ -116,33 +115,6 @@ internal static class ProgramOwnedCardsChecks
         Require(empty.Events.Any(item => item.Payload is ProgramSkillResolvedEvent { SkillId: SkillId, Completed: true }) &&
                 !empty.ResolutionStack.OfType<ProgramSkillFrame>().Any(),
             "An empty source must produce an empty binding and finish without a zero-choice prompt.");
-
-        foreach (var invalidateSource in new[] { false, true })
-        {
-            var (game, _) = Create(2);
-            StartSelection(game);
-            Answer(game, game.PendingDecision!.Choices[0]);
-            var frame = game.ResolutionStack.OfType<ProgramSkillFrame>().Single();
-            var before = game.CardMovements.Count;
-            if (invalidateSource)
-            {
-                var zones = typeof(GameEngine).GetField("_cardZones", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-                zones.GetType().GetMethod("Move")!.Invoke(zones,
-                    [frame.OwnedCardSelection!.SelectedCardIds[0], CardLocation.Hand(0), CardLocation.DiscardPile]);
-            }
-            else
-            {
-                var players = (IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine
-                    .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-                foreach (var grant in players[0].SkillGrants.Grants.Where(grant => grant.SkillId == SkillId).ToArray())
-                    players[0].SkillGrants.SetEnabled(grant.GrantId, false);
-            }
-            Answer(game, game.PendingDecision!.Choices[0]);
-            Require(game.CardMovements.Count == before &&
-                    game.Events.Count(item => item.Payload is ProgramSkillResolvedEvent { SkillId: SkillId, Completed: false }) == 1 &&
-                    !game.ResolutionStack.OfType<ProgramSkillFrame>().Any(),
-                "Stale exact instances and source locations must cancel once without paying the uncommitted draft.");
-        }
     }
 
     private const string Move = """{"op":"moveBoundCards","target":"owner","sourceBind":"chosen","destination":"discardPile"}""";

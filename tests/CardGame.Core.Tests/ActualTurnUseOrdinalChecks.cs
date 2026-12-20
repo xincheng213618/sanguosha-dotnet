@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -334,12 +333,10 @@ internal static class ActualTurnUseOrdinalChecks
     }
 
     private static IAppliedCardActionRestrictions Restrictions(GameEngine game) =>
-        ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(game)!).Get<IAppliedCardActionRestrictions>();
+        game.GetRuntimeModule<AppliedCardActionRestrictionsRuntime>();
 
     private static IActualCardUseHistoryQueries History(GameEngine game) =>
-        ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(game)!).Get<IActualCardUseHistoryQueries>();
+        game.ProgramEventHistoryEntries.Value.ProgramHistory;
 
     private static int SelectEquipment(GameEngine game, string binding)
     {

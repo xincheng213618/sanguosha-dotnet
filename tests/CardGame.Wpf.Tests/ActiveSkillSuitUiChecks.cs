@@ -93,8 +93,7 @@ internal static class ActiveSkillSuitUiChecks
             Program.Assert(model.CanConfirmActiveSkill && model.CanConfirmSelected && confirm.IsEnabled &&
                 confirm.Command!.CanExecute(confirm.CommandParameter) && Views(game).SequenceEqual(before),
                 "A complete four-distinct-suit draft must enable the same real confirmation button without paying early.");
-            typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(confirm, null);
+            confirm.Command!.Execute(confirm.CommandParameter);
             Program.Assert(game.AcceptedCommands.Count == commands + 1 && game.AcceptedCommands.Last() is UseProgramSkillCommand paid &&
                 paid.SkillId == "ol:yeyan" && paid.ActivationId == "two" && paid.CardIds.SequenceEqual(valid) &&
                 paid.TargetSeats.SequenceEqual([target]) && paid.ExpectedRevision == revision && paid.PromptId == prompt.PromptId &&

@@ -3,22 +3,16 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEnginePrivateGeneralLibrariesState : Contracts.ICoreGameEnginePrivateGeneralLibrariesFieldsAccess, Contracts.ICoreGameEnginePrivateGeneralLibrariesPrivateGeneralLibrariesPrivateGeneralLibraryRevisionAccess
 {
     private (long Lord, long Library) _combinedProjectionDependencies = default !;
-    internal ref (long Lord, long Library) ReferenceToCombinedProjectionDependencies => ref _combinedProjectionDependencies;
 
     private long _combinedProjectionStamp = default !;
-    internal ref long ReferenceToCombinedProjectionStamp => ref _combinedProjectionStamp;
 
     private Dictionary<PrivateGeneralLibrarySource, PrivateGeneralLibrary> _privateGeneralLibraries = [];
-    internal ref readonly Dictionary<PrivateGeneralLibrarySource, PrivateGeneralLibrary> ReferenceToPrivateGeneralLibraries => ref _privateGeneralLibraries;
 
     private long _privateGeneralLibraryRevision = default !;
-    internal ref long ReferenceToPrivateGeneralLibraryRevision => ref _privateGeneralLibraryRevision;
 
     private GameEngine.ProjectionDependency[] _privateLibraryOwnerDependencies = [];
-    internal ref GameEngine.ProjectionDependency[] ReferenceToPrivateLibraryOwnerDependencies => ref _privateLibraryOwnerDependencies;
 
     private bool _synchronizingPrivateGeneralLibraries = default !;
-    internal ref bool ReferenceToSynchronizingPrivateGeneralLibraries => ref _synchronizingPrivateGeneralLibraries;
 
     ref readonly Dictionary<PrivateGeneralLibrarySource, PrivateGeneralLibrary> Contracts.ICoreGameEnginePrivateGeneralLibrariesFieldsAccess._privateGeneralLibraries => ref _privateGeneralLibraries;
 

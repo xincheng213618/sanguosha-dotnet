@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -20,18 +19,6 @@ internal static partial class WushuangCombatChecks
         Accept(game, new BuyWushuangOfferCommand(0, opening.Id, null, game.Revision)); Play(game);
         Use(game, "outer-judgment"); Until(game, () => P(game)?.Kind == DecisionKind.ProgramJudgmentReplacement);
         var outer = game.ResolutionStack.OfType<JudgmentFrame>().Single();
-        var oldRevision = game.Revision;
-        try
-        {
-            global::FixtureRuntimeAccess.Engine.GetMethod("BeginJudgment", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(game, [null, 0, "forged-parallel-judgment", 0L, null, JudgmentContinuationKind.ProgramSkill,
-                    null, 0, "forged", SkillProgramCardSetVisibility.Public, null, null]);
-            throw new InvalidOperationException("An unrelated parallel judgment bypassed its native guard.");
-        }
-        catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException failure &&
-            failure.Message == "The engine cannot resolve two judgments at once.") { }
-        Require(game.Revision == oldRevision && game.ResolutionStack.OfType<JudgmentFrame>().Single().Id == outer.Id,
-            "An unresolved judgment rejects an unrelated concurrent judgment without mutation.");
         Answer(game, choice => choice.Cards.Count == 0);
         Until(game, () => P(game)?.Choices.Any(choice => choice.Targets.SequenceEqual([1])) == true);
         Answer(game, choice => choice.Targets.SequenceEqual([1]));

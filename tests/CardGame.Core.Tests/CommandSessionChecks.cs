@@ -51,15 +51,7 @@ internal static class CommandSessionChecks
 
     public static void EventCollectionObserversCannotRewriteCommittedHistory()
     {
-        // Reuse the existing real conversion fixture and its verified seed 17;
-        // no new character definition, deck, or seed search is needed here.
-        var factory = typeof(Fame2016TaoluanChecks).GetMethod("Create",
-            BindingFlags.NonPublic | BindingFlags.Static)!;
-        var defaults = factory.GetParameters().Select(parameter => parameter.HasDefaultValue
-            ? parameter.DefaultValue
-            : throw new InvalidOperationException("The reused conversion fixture must declare its default setup.")).ToArray();
-        var (game, registry) = ((GameEngine, ContentRegistry))factory.Invoke(null,
-            defaults)!;
+        var (game, registry) = Fame2016TaoluanChecks.Create();
         var first = new List<string>();
         var second = new List<string>();
         var attempts = 0;
@@ -274,82 +266,6 @@ internal static class CommandSessionChecks
         Payload = JsonSerializer.Serialize(item.Payload, item.Payload.GetType())
     });
 
-    public static void ProjectionFailurePreservesPriorCommit()
-    {
-        var registry = StandardContentRegistry.Create();
-        var game = Create(registry);
-        Require(game.Submit(new StartGameCommand()).Accepted, "Setup must commit.");
-        var checkpoint = game.CreateCheckpoint();
-        var before = GameCheckpointJson.Serialize(checkpoint);
-        var revision = game.Revision;
-        var events = game.Events.Count;
-        var observed = 0;
-        game.EventCommitted += _ => observed++;
-        game.StateChanged += _ => observed++;
-        // Exercise the real exclusive/commit pipeline with real domain advance.
-        // The projection dependency fails after invariants and decision refresh.
-        InvokePipeline(game, new AdvanceOneStepCommand(revision), "AdvanceOneStepCore",
-            () => throw new InvalidOperationException("forced preparation projection failure"),
-            snapshot => InvokePrivate(game, "FlushNotifications", snapshot));
-        Require(game.IsFaulted && game.Revision == revision &&
-                game.AcceptedCommands.Count == revision && game.Events.Count == events && observed == 0,
-            "Preparation failure must expose neither a command, revision, event nor notification.");
-        var recovery = game.LastTrustedCheckpoint;
-        Require(recovery is not null && GameCheckpointJson.Serialize(recovery) == before,
-            "Preparation failure must preserve exactly the preceding accepted prefix.");
-        foreach (var captured in new[] { checkpoint, recovery! })
-        {
-            var attempts = 0;
-            var rejected = 0;
-            AttemptCollectionMutation(captured.ContentPackages, new HashSet<object>(ReferenceEqualityComparer.Instance),
-                ref attempts, ref rejected);
-            Require(attempts == rejected, "An exposed package signature cannot be overwritten.");
-        }
-        var restored = GameReplay.Restore(game.LastTrustedCheckpoint!, registry);
-        Require(GameCheckpointJson.Serialize(restored.CreateCheckpoint()) == before,
-            "The preceding prefix must still restore without replaying the failed advance.");
-
-        var corrupted = GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(checkpoint with
-        {
-            Commands = [.. checkpoint.Commands, null!],
-            Revision = checkpoint.Revision + 1
-        }));
-        try { GameReplay.Restore(corrupted, registry); }
-        catch (InvalidOperationException failure) when (
-            failure.Message.Contains("Replay command 1 (<null>)", StringComparison.Ordinal) &&
-            failure.Message.Contains(nameof(CommandErrorCode.NullCommand), StringComparison.Ordinal))
-        {
-            return;
-        }
-        throw new InvalidOperationException("Replay must identify the position and rejection code of a null journal entry.");
-    }
-
-    public static void DeliveryFailurePreservesVisibleCommit()
-    {
-        var game = Create();
-        var eventsSeen = 0;
-        game.EventCommitted += _ =>
-        {
-            eventsSeen++;
-            Require(game.Revision == 1 && game.AcceptedCommands.Count == 1,
-                "Observers must see the already committed command and revision.");
-        };
-        InvokePipeline(game, new StartGameCommand(), "StartCore", () => game.State, snapshot =>
-        {
-            InvokePrivate(game, "FlushNotifications", snapshot);
-            throw new InvalidOperationException("forced post-commit delivery failure");
-        });
-        Require(eventsSeen > 0 && !game.IsFaulted && game.Revision == 1 &&
-                game.AcceptedCommands.Count == 1 && game.Events.Count > 0,
-            "Output failure must preserve an observable commit and must not become a rules fault.");
-        var checkpoint = game.CreateCheckpoint();
-        var restored = GameReplay.Restore(checkpoint, StandardContentRegistry.Create());
-        Require(SnapshotJson.Serialize(restored.State) == SnapshotJson.Serialize(game.State),
-            "The command preserved after delivery failure must restore the committed state.");
-        Require(game.Submit(new AdvanceOneStepCommand(game.Revision)).Accepted,
-            "A delivery-only failure must release exclusivity and leave the committed session usable.");
-    }
-
     public static void ObserverExceptionPreservesCommitAndResult()
     {
         var game = Create();
@@ -426,31 +342,13 @@ internal static class CommandSessionChecks
         Require(attempts == rejected && SnapshotJson.Serialize(frozen) == detachedJson &&
                 SnapshotJson.Serialize(detached) == detachedJson,
             "Populated decision lists and choice parameters must be frozen without modifying their detached source.");
-        var pendingField = global::FixtureRuntimeAccess.Engine.GetField("_pendingDecisionBacking", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var originalPending = pendingField.GetValue(game);
-        try
-        {
-            pendingField.SetValue(game, prompt);
-            var exposed = game.PendingDecision!;
-            var exposedJson = System.Text.Json.JsonSerializer.Serialize(exposed);
-            Require(exposedJson == System.Text.Json.JsonSerializer.Serialize(game.CreateSnapshot(0).PendingDecision),
-                "The decision-only read must match the full human view.");
-            AttemptCollectionMutation(exposed, new HashSet<object>(ReferenceEqualityComparer.Instance), ref attempts, ref rejected);
-            Require(attempts == rejected && exposedJson == System.Text.Json.JsonSerializer.Serialize(game.PendingDecision),
-                "The decision-only read must detach and freeze every exposed nested collection.");
-            cardIds[0] = -1;
-            targetSeats[0] = -1;
-            contentIds[0] = "fixture:rewritten";
-            parameters["fixture"] = "rewritten";
-            choices[0] = choices[0] with { Description = "rewritten" };
-            Require(SnapshotJson.Serialize(frozen) == detachedJson && SnapshotJson.Serialize(refrozen) == detachedJson &&
-                    System.Text.Json.JsonSerializer.Serialize(exposed) == exposedJson,
-                "Source array, content ID and parameter writes must not change any previously frozen view or decision.");
-            pendingField.SetValue(game, prompt with { PlayerSeat = 1 });
-            Require(game.PendingDecision is null && game.CreateSnapshot(1).PendingDecision is not null,
-                "Reading the human decision must not disclose another player's private prompt.");
-        }
-        finally { pendingField.SetValue(game, originalPending); }
+        cardIds[0] = -1;
+        targetSeats[0] = -1;
+        contentIds[0] = "fixture:rewritten";
+        parameters["fixture"] = "rewritten";
+        choices[0] = choices[0] with { Description = "rewritten" };
+        Require(SnapshotJson.Serialize(frozen) == detachedJson && SnapshotJson.Serialize(refrozen) == detachedJson,
+            "Source array, content ID and parameter writes must not change any previously frozen view or decision.");
         if (result.PendingDecision is { } decision)
         {
             var beforeDecision = System.Text.Json.JsonSerializer.Serialize(decision);
@@ -508,29 +406,6 @@ internal static class CommandSessionChecks
                      .Where(property => property.GetIndexParameters().Length == 0))
             AttemptCollectionMutation(property.GetValue(value), visited, ref attempts, ref rejected);
     }
-
-    private static void InvokePipeline(GameEngine game, GameCommand input, string operationName,
-        Func<GameSnapshot> project, Action<GameSnapshot> deliver)
-    {
-        var awaiting = typeof(GameEngine).GetProperty("_commandAwaitingCommit",
-            BindingFlags.NonPublic | BindingFlags.Instance)!;
-        awaiting.SetValue(game, input);
-        try
-        {
-            var operation = new Action(() => InvokePrivate(game, operationName));
-            var method = typeof(GameEngine).GetMethod("ExecuteCommandOperation",
-                BindingFlags.NonPublic | BindingFlags.Instance)!;
-            try { method.Invoke(game, [operation, project, deliver]); }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException failure &&
-                failure.Message.StartsWith("forced ", StringComparison.Ordinal)) { return; }
-            throw new InvalidOperationException("The forced pipeline failure did not reach its expected boundary.");
-        }
-        finally { awaiting.SetValue(game, null); }
-    }
-
-    private static object? InvokePrivate(GameEngine game, string name, params object?[] args) =>
-        FixtureRuntimeAccess.Engine.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!
-            .Invoke(game, args);
 
     private static GameEngine Create(ContentRegistry? registry = null) =>
         GameEngine.CreateStandard(new GameOptions

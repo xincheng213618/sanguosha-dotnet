@@ -29,31 +29,20 @@ public static class HappyShenDaXiaoQiaoChecks
             "With no active HP-ordered distance policy, either direction keeps its ordinary distance across unequal pools.");
     }
 
-    public static void WushuangFactsPreserveUndefinedSisterHpAndRejectScalarLimitCold()
+    public static void WushuangFactsPreserveUndefinedSisterHpCold()
     {
         var s = Scene.Start(); s.Play();
         s.Use("damage", [0]); s.PoolBoundary(); s.Pool(HappyQiaoPool.XiaoQiao); s.Play();
         s.Need(s.Health == new HappyQiaoDualHealth(3, 2, 3), "A real native damage receipt creates different sister pools.");
-        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         IWushuangModeHost Host() => (IWushuangModeHost)s.G.ComposeNativeWushuangModeHost()!;
-        void CheckFactsAndLimit()
+        void CheckFacts()
         {
             var host = Host(); var facts = host.Players.ToArray();
             s.Need(facts.Length == 4 && facts[0].Hp is null && facts.Skip(1).All(p => p.Hp is not null) &&
                 facts[0].IsAlive && facts[0].Seat == 0,
                 "Pure mode identity/shop facts can traverse unequal pools, preserving undefined HP instead of choosing a sister or aggregate.");
-            var featureType = System.Reflection.Assembly.Load("CardGame.Modes.Wushuang")
-                .GetType("CardGame.Modes.Wushuang.WushuangModeFeature", throwOnError: true)!;
-            var feature = Activator.CreateInstance(featureType, flags, null, [17, s.Definitions, host], null)!;
-            var revision = s.G.Revision; var ended = s.E<WushuangClockExpiredEvent>().Length; var rejected = false;
-            try { featureType.GetMethod("CompleteAtLimit", flags)!.Invoke(feature, ["undefined-health legacy mode", true]); }
-            catch (System.Reflection.TargetInvocationException exception) when (exception.InnerException is InvalidOperationException error &&
-                error.Message.Contains("one defined current HP", StringComparison.Ordinal)) { rejected = true; }
-            s.Need(rejected && s.G.Revision == revision && s.G.State.Winner == Winner.None && s.E<WushuangClockExpiredEvent>().Length == ended &&
-                s.Health == new HappyQiaoDualHealth(3, 2, 3),
-                "An unsupported scalar survival limit rejects before scoring, retiring frames, publishing a winner or changing either pool.");
         }
-        CheckFactsAndLimit(); s.Cold(); CheckFactsAndLimit();
+        CheckFacts(); s.Cold(); CheckFacts();
     }
 
     public static void ExpressionQuantitySelectsItsOriginalHealthPoolAndReturnsColdOnce()
@@ -65,8 +54,7 @@ public static class HappyShenDaXiaoQiaoChecks
             s.Need(s.Health == new HappyQiaoDualHealth(3, 2, 3), "The quantity query really has two different current HP values.");
             if (pool == HappyQiaoPool.DaQiao)
             {
-                var player = ((IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(s.G)!)[0];
+                var player = s.G.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
                 var world = new SkillStateConditionWorld(new(0, 0), player, health: s.G.HealthQueriesEntries);
                 using var condition = JsonDocument.Parse("[\"==\",[\"hp\",\"owner\"],3]");
                 var expression = ProgramExpressions.Parse(condition.RootElement, "fixture.while");

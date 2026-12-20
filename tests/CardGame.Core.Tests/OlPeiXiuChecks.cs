@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using static BianXiDunxiChecks;
@@ -59,8 +58,7 @@ internal static partial class OlPeiXiuChecks
     }
 
     private static CharacterState Holder(GameEngine game) =>
-        ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-            BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!)[0];
+        game.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
 
     private static PeiXiuJourney Journey(GameEngine game) => Holder(game).PeiXiuJourney
             ?? throw new InvalidOperationException("Maozhu did not open a map.");

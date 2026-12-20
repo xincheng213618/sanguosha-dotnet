@@ -16,7 +16,6 @@ internal static class WuJingChecks
     private static bool Optional(GameEngine g, string skill) => P(g)?.SkillPrompt?.SkillId == skill && P(g)!.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "activate");
     private static void Activate(GameEngine g) => Answer(g, c => c.Parameters.GetValueOrDefault("program-action") == "activate");
     private static void Continue(GameEngine g) => Answer(g, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
-    private static void Follow(GameEngine g, CardKind kind) => Answer(g, c => c.Cards.Count > 0 && c.Parameters.GetValueOrDefault("kind") == kind.ToString());
     private static void Use(GameEngine g, string id, int[]? cards = null, int[]? targets = null) => Accept(g, new UseProgramSkillCommand(0, Driver, id, cards ?? [], targets ?? [], g.Revision, P(g)!.PromptId));
     private static void Native(GameEngine g, CardKind kind, int target, int? id = null)
     {
@@ -46,7 +45,7 @@ internal static class WuJingChecks
     private static string Diagnostic(GameEngine g) => JsonSerializer.Serialize(new { g.State.TurnNumber, g.State.CurrentSeat, g.State.Phase, g.State.Winner, Prompt = P(g), Players = Enumerable.Range(0, 4).Select(s => { var p = V(g, s); return new { p.Seat, p.Role, p.Hp, p.HandCount, Skills = p.Skills?.Select(x => x.ContentId) }; }), Frames = g.ResolutionStack.TakeLast(6).Select(f => new { f.Id, Kind = f.GetType().Name }), Uses = E<CardUseDeclaredEvent>(g).TakeLast(6), ActualPhases = E<ActualDiscardRecoveryPhaseStartedEvent>(g).TakeLast(4), Facts = g.Events.TakeLast(10).Select(e => e.Payload.ToString()) });
     private static string State(GameEngine g) => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(s => SnapshotJson.Serialize(g.CreateSnapshot(s))), Frames = g.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())), Facts = g.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())), g.CardMovements, Commands = CommandJson.Serialize(g.AcceptedCommands), Zones = g.CreateCardZoneDiagnostics() });
     private static GameEngine Cold(GameEngine g, ContentRegistry r) { var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())), r); Need(State(g) == State(restored), "Cold replay preserves all privacy views, actual-use appearance, original materials, genuine child returns and seeded red rewards exactly."); return restored; }
-    private static (GameEngine, ContentRegistry) Start(string scene)
+    internal static (GameEngine, ContentRegistry) Start(string scene)
     {
         var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scene)); var g = GameEngine.CreateStandard(new GameOptions { Seed = 31, PlayerCount = 4, HumanSeat = 0, HumanRole = scene == "reward-death" ? Role.Renegade : Role.Lord, ModeId = Mode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 12 }, registry);
         Accept(g, new StartGameCommand()); Reach(g, () => P(g) is { PlayerSeat: 0, Kind: DecisionKind.SelectGeneral }); Accept(g, new SelectGeneralCommand(0, Owner, g.Revision, P(g)!.PromptId)); Play(g); return (g, registry);

@@ -38,6 +38,7 @@ internal static class SkillProgramChecks
 
     public static void LoaderRejectsMalformedUnsupportedDefinitions()
     {
+        CardSkillMarkProjectionChecks.PresentationLabelsAreFrozenAndValidated();
         foreach (var invalid in new[] { "Slash", "SLASH", " slash", "slash ", "0", "slash,slash", "sl\u0131sh" })
             AssertReject(RulesA.Replace("\"outputKind\":\"slash\"", "\"outputKind\":\"" + invalid + "\"", StringComparison.Ordinal),
                 PresentationA, "outputKind");

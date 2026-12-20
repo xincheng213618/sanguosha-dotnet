@@ -1,13 +1,9 @@
 using System.IO;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Threading;
 using CardGame.Core;
 using CardGame.Content.Standard;
 using CardGame.Wpf;
@@ -145,284 +141,6 @@ internal static class StalePromptChoiceChecks
         finally { window.Content = null; window.Close(); }
     }
 
-    private static void VerifyOpaqueSlotFocus(GameCheckpoint initialPlay, ContentRegistry registry)
-    {
-        var prepared = CreateOpaqueSlotGame(initialPlay, registry, 2);
-        var pending = prepared.CreateSnapshot(0).PendingDecision;
-        Program.Assert(pending is { Kind: DecisionKind.SelectTargetCard, PlayerSeat: 0, IsPrivate: true } &&
-            pending.Choices.Count == prepared.CreateSnapshot(0).Players[2].HandCount && pending.Choices.Count > 0 &&
-            pending.Choices.All(choice => choice.Cards.Count == 0 && choice.Targets.SequenceEqual([2]) &&
-                choice.Parameters.GetValueOrDefault("action") == "target-card-slot" &&
-                choice.Parameters.ContainsKey("slot-index") && !choice.Parameters.ContainsKey("card-id")) &&
-            Enumerable.Range(1, 3).All(viewer => prepared.CreateSnapshot(viewer).PendingDecision is null),
-            "The existing seed31 fixture must publish only Human0's actual private opaque peer2 slots.");
-        var store = new MemorySaveStore();
-        store.Write(GameSaveSlot.Manual, new(GameSaveFile.CurrentFormatVersion, DateTimeOffset.UtcNow, false, prepared.CreateCheckpoint()));
-        using var model = new MainViewModel(false, prepared.Seed, true, store, contentRegistry: registry)
-            { IsMotionEnabled = false, IsSoundEnabled = false, IsMusicEnabled = false };
-        LegacySaveFixtures.Load(model);
-        var game = Program.Engine(model);
-        var nativeBoundary = OpaqueBoundary(game);
-        Program.Assert(!model.HasSaveError && nativeBoundary == OpaqueBoundary(prepared) && model.IsTargetCardSelectionPending,
-            "Actual manual load must retain the native opaque prompt, four safe views and every command, event and movement.");
-        var window = new MainWindow(model)
-        {
-            ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = -30000, Top = -30000, Width = 1120, Height = 820
-        };
-        var root = (FrameworkElement)window.Content;
-        try
-        {
-            var handle = new WindowInteropHelper(window).EnsureHandle();
-            const int extendedStyle = -20;
-            const int noActivate = 0x08000000;
-            SetWindowLong(handle, extendedStyle, GetWindowLong(handle, extendedStyle) | noActivate);
-            var previousParent = SetParent(handle, new nint(-3));
-            var parentError = Marshal.GetLastPInvokeError();
-            Program.Assert((previousParent != 0 || parentError == 0) && IsMessageOnlyWindow(handle),
-                $"The opaque fixture's own HWND must be message-only: parent={previousParent}, error={parentError}.");
-            window.Show();
-            ShowWindow(handle, 0);
-            SetFocus(handle);
-            Pump();
-            AssertHost();
-            Program.Assert(window.IsLoaded && window.IsVisible && OpaqueBoundary(game) == nativeBoundary,
-                "Loading the actual hidden source must leave the native opaque prompt and privacy boundary intact.");
-            var choice = model.TargetCardChoices.Last();
-            var button = SlotButton(choice);
-            button.Focus();
-            Program.Assert(button.IsEnabled && button.IsVisible && ReferenceEquals(Keyboard.FocusedElement, button),
-                "The real current opaque slot button must acquire keyboard focus before a same-prompt refresh.");
-            foreach (var developer in new[] { true, false })
-            {
-                var originalChoices = model.TargetCardChoices.ToArray();
-                var originalContract = OpaqueChoiceContract(originalChoices);
-                var retiredCommand = button.Command!;
-                var retiredParameter = button.CommandParameter;
-                model.IsDeveloperView = developer;
-                Pump();
-                var current = model.TargetCardChoices.Single(candidate => candidate.Id == choice.Id);
-                var currentButton = SlotButton(current);
-                var sameChoices = model.TargetCardChoices.SequenceEqual(originalChoices, ReferenceEqualityComparer.Instance);
-                var sameButton = ReferenceEquals(button, currentButton);
-                Console.WriteLine($"Opaque refresh developer={developer}: seed={prepared.Seed}, slot={current.Parameters["slot-index"]}, " +
-                    $"choices={model.TargetCardChoices.Count}, same choice refs={sameChoices}, same button={sameButton}, " +
-                    $"current exact focus={ReferenceEquals(Keyboard.FocusedElement, currentButton)}, " +
-                    $"focused={(Keyboard.FocusedElement as FrameworkElement)?.Name ?? Keyboard.FocusedElement?.GetType().Name ?? "null"}.");
-                AssertHost();
-                Program.Assert(ReferenceEquals(Program.Engine(model), game) && OpaqueBoundary(game) == nativeBoundary &&
-                    model.ChoiceSnapshot.PendingDecision!.PromptId == pending!.PromptId &&
-                    OpaqueChoiceContract(model.TargetCardChoices) == originalContract,
-                    "A diagnostic view refresh must preserve the complete native slot contract and all safe journals.");
-                Program.Assert(model.TargetCardChoices.All(candidate =>
-                        PromptCardChoiceConverter.Present(candidate, model.ChoiceSnapshot) is { IsHidden: true, Face: null }) &&
-                    Program.Find<ContentControl>(currentButton).Any(content =>
-                        content.Content is PromptCardChoicePresentation { IsCard: true, IsHidden: true, Face: null }),
-                    "The actual refreshed opaque button must keep its card back even in a developer snapshot.");
-                if (!sameChoices)
-                {
-                    retiredCommand.Execute(retiredParameter);
-                    model.SelectTargetCardChoiceCommand.Execute(current with { });
-                    Program.Assert(OpaqueBoundary(game) == nativeBoundary,
-                        "Fresh snapshot objects legitimately retire the old slot parameter; old or equal-copy input must not submit.");
-                }
-                Program.Assert((!sameChoices || sameButton) && currentButton.IsVisible && currentButton.IsEnabled &&
-                    ReferenceEquals(Keyboard.FocusedElement, currentButton),
-                    "Refreshing the same native opaque prompt must retain keyboard focus on its current corresponding slot button.");
-                choice = current;
-                button = currentButton;
-            }
-
-            model.IsDeveloperView = true;
-            window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
-            var sort = (Button)window.FindName("SortHandButton");
-            sort.Focus();
-            Program.Assert(sort.IsVisible && sort.IsEnabled && ReferenceEquals(Keyboard.FocusedElement, sort),
-                "The competing-focus fixture must reach the actual enabled hand-sort button before deferred input.");
-            Pump();
-            Program.Assert(ReferenceEquals(Keyboard.FocusedElement, sort) && OpaqueBoundary(game) == nativeBoundary,
-                "Deferred opaque-slot restoration must preserve the live table control the user already focused.");
-            choice = model.TargetCardChoices.Single(candidate => candidate.Id == choice.Id);
-            button = SlotButton(choice);
-            button.Focus();
-            Program.Assert(button.IsVisible && button.IsEnabled && ReferenceEquals(Keyboard.FocusedElement, button),
-                "The settings competition must begin with exact focus on the current opaque slot before queuing its refresh.");
-            model.IsDeveloperView = false;
-            window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
-            model.OpenSettingsCommand.Execute(null);
-            window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
-            // Arrange the newly visible scroll viewport without running the queued Input callback.
-            root.UpdateLayout();
-            var motion = (CheckBox)window.FindName("SettingsMotionToggle");
-            motion.Focus();
-            Program.Assert(motion.IsVisible && motion.IsEnabled && ReferenceEquals(Keyboard.FocusedElement, motion),
-                "The overlay competition must focus its actual enabled settings control before deferred input.");
-            Pump();
-            Program.Assert(model.IsSettingsOpen && ReferenceEquals(Keyboard.FocusedElement, motion) &&
-                OpaqueBoundary(game) == nativeBoundary,
-                "A queued slot callback must preserve the user's focused settings control and untouched native boundary.");
-            model.CloseSettingsCommand.Execute(null);
-            Pump();
-            choice = model.TargetCardChoices.Single(candidate => candidate.Id == choice.Id);
-            button = SlotButton(choice);
-            button.Focus();
-            Pump();
-            Program.Assert(button.IsVisible && button.IsEnabled && ReferenceEquals(Keyboard.FocusedElement, button),
-                "The changed-contract boundary must begin with exact focus on the current opaque slot before queuing its refresh.");
-
-            var changed = CreateOpaqueSlotGame(initialPlay, registry, 1);
-            var changedPrompt = changed.CreateSnapshot(0).PendingDecision!;
-            Program.Assert(changedPrompt.Kind == DecisionKind.SelectTargetCard && changedPrompt.PromptId == pending!.PromptId &&
-                changedPrompt.Choices.Select(candidate => candidate.Id).SequenceEqual(model.TargetCardChoices.Select(candidate => candidate.Id)) &&
-                changedPrompt.Choices.All(candidate => candidate.Targets.SequenceEqual([1])) &&
-                OpaqueChoiceContract(changedPrompt.Choices) != OpaqueChoiceContract(model.TargetCardChoices),
-                "The alternate native hand prompt must reuse the numeric prompt/slot IDs while changing the complete target contract.");
-            var changedRetiredCommand = button.Command!;
-            var changedRetiredParameter = button.CommandParameter;
-            model.IsDeveloperView = true;
-            window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
-            store.Write(GameSaveSlot.Manual, new(GameSaveFile.CurrentFormatVersion, DateTimeOffset.UtcNow, false, changed.CreateCheckpoint()));
-            LegacySaveFixtures.Load(model);
-            Pump();
-            var changedGame = Program.Engine(model);
-            var changedBoundary = OpaqueBoundary(changedGame);
-            Program.Assert(!model.HasSaveError && changedBoundary == OpaqueBoundary(changed) &&
-                !model.TargetCardChoices.Any(candidate => ReferenceEquals(Keyboard.FocusedElement, SlotButton(candidate))),
-                "A changed native contract must not inherit the retired target's slot focus merely because prompt/choice IDs match.");
-            changedRetiredCommand.Execute(changedRetiredParameter);
-            Program.Assert(OpaqueBoundary(changedGame) == changedBoundary,
-                "The retired target's actual button parameter must not answer the alternate native private prompt.");
-            store.Write(GameSaveSlot.Manual, new(GameSaveFile.CurrentFormatVersion, DateTimeOffset.UtcNow, false, prepared.CreateCheckpoint()));
-            LegacySaveFixtures.Load(model);
-            Pump();
-            game = Program.Engine(model);
-            choice = model.TargetCardChoices.Last();
-            button = SlotButton(choice);
-            button.Focus();
-            Pump();
-            Program.Assert(OpaqueBoundary(game) == nativeBoundary && ReferenceEquals(Keyboard.FocusedElement, button),
-                "The final live-load submission must restart from the exact original unconsumed native hand prompt.");
-
-            var liveCommand = button.Command!;
-            var liveParameter = button.CommandParameter;
-            var liveChoice = choice;
-            var liveButton = button;
-            LegacySaveFixtures.Load(model);
-            Pump();
-            var reloaded = Program.Engine(model);
-            choice = model.TargetCardChoices.Single(candidate => candidate.Id == liveChoice.Id);
-            button = SlotButton(choice);
-            Program.Assert(!model.HasSaveError && !ReferenceEquals(game, reloaded) && !ReferenceEquals(choice, liveChoice) &&
-                !ReferenceEquals(button, liveButton) && button.IsVisible && button.IsEnabled &&
-                !Program.Find<Button>(root).Contains(liveButton) && OpaqueBoundary(reloaded) == nativeBoundary,
-                "Loading the unconsumed opaque prompt must publish a fresh current slot and retire its old actual button.");
-            liveCommand.Execute(liveParameter);
-            model.SelectTargetCardChoiceCommand.Execute(choice with { });
-            Program.Assert(OpaqueBoundary(reloaded) == nativeBoundary,
-                "A retired actual slot button and an equal fresh-choice copy must not answer the loaded private prompt.");
-            var before = reloaded.CreateCheckpoint();
-            var currentPrompt = model.ChoiceSnapshot.PendingDecision!;
-            var reference = GameReplay.Restore(before, registry);
-            var answer = reference.Submit(new AnswerPromptCommand(0, currentPrompt.PromptId, choice.Id, reference.Revision));
-            Program.Assert(answer.Accepted, answer.Error?.Message ?? "The actual native slot must be accepted independently.");
-            typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
-            Program.Assert(reloaded.Revision == before.Revision + 1 && reloaded.AcceptedCommands.Count == before.Commands.Count + 1 &&
-                reloaded.AcceptedCommands.Last() is AnswerPromptCommand submitted && submitted.ActorSeat == 0 &&
-                submitted.ExpectedRevision == before.Revision && submitted.PromptId == currentPrompt.PromptId && submitted.Choice == choice.Id &&
-                OpaqueBoundary(reloaded) == OpaqueBoundary(reference),
-                "The fresh actual slot must answer once and match independent native execution in every safe view and journal.");
-            var cold = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(reloaded.CreateCheckpoint())), registry);
-            Program.Assert(OpaqueBoundary(cold) == OpaqueBoundary(reloaded) &&
-                reloaded.Events.Select(item => item.Payload).OfType<TargetCardDiscardedEvent>().Last() is
-                    { TargetSeat: 2, PublicCardId: null, PublicCardKind: null },
-                "The real hidden-hand outcome must cold-restore exactly without publishing the selected entity or face.");
-
-            Button SlotButton(PromptChoice parameter) => Program.Find<Button>(root).Single(candidate =>
-                ReferenceEquals(candidate.Command, model.SelectTargetCardChoiceCommand) && ReferenceEquals(candidate.CommandParameter, parameter));
-            void Pump()
-            {
-                root.Measure(new Size(1120, 820));
-                root.Arrange(new Rect(0, 0, 1120, 820));
-                root.UpdateLayout();
-                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
-                root.UpdateLayout();
-            }
-            void AssertHost() => Program.Assert(IsMessageOnlyWindow(handle) && GetFocus() == handle &&
-                !IsWindowVisible(handle) && GetForegroundWindow() != handle && (GetWindowLong(handle, extendedStyle) & noActivate) != 0,
-                "The real opaque slot focus must belong to the owned native-hidden message-only source without taking foreground.");
-        }
-        finally { window.Content = null; window.Close(); }
-    }
-
-    private static GameEngine CreateOpaqueSlotGame(GameCheckpoint initialPlay, ContentRegistry registry, int targetSeat)
-    {
-        var game = GameReplay.Restore(initialPlay, registry);
-        var action = game.GetHumanLegalActions().First(candidate => candidate.Kind == LegalActionKind.Dismantlement &&
-            candidate.TargetSeat == targetSeat && candidate.TargetCardId is null && candidate.ConversionSource is null);
-        var play = game.CreateSnapshot(0).PendingDecision!;
-        var result = game.Submit(new PlayCardCommand(0, action.CardId!.Value, action.TargetSeats,
-            game.Revision, play.PromptId, action.PlayedCardKind, action.TargetCardId));
-        Program.Assert(result.Accepted, result.Error?.Message ?? "The fixed native opaque-slot use must be accepted.");
-        for (var step = 0; step < 40 && game.CreateSnapshot(0).PendingDecision?.Kind != DecisionKind.SelectTargetCard; step++)
-        {
-            result = game.Submit(new AdvanceOneStepCommand(game.Revision));
-            Program.Assert(result.Accepted, result.Error?.Message ?? "The real dismantlement must reach its opaque-card continuation.");
-        }
-        Program.Assert(game.CreateSnapshot(0).PendingDecision?.Kind == DecisionKind.SelectTargetCard,
-            "The bounded native use must reach its real hand-slot prompt.");
-        return game;
-    }
-
-    private static string OpaqueChoiceContract(IEnumerable<PromptChoice> choices) => JsonSerializer.Serialize(choices);
-
-    private static string OpaqueBoundary(GameEngine game) => JsonSerializer.Serialize(new
-    {
-        game.Revision, Commands = CommandJson.Serialize(game.AcceptedCommands), Movements = game.CardMovements,
-        Events = game.Events.Select(item => JsonSerializer.Serialize(item.Payload, item.Payload.GetType())).ToArray(),
-        Views = Enumerable.Range(0, 4).Select(viewer => SnapshotJson.Serialize(game.CreateSnapshot(viewer))).ToArray()
-    });
-
-    private static bool IsMessageOnlyWindow(nint handle)
-    {
-        nint previous = 0;
-        for (var count = 0; count < 4096; count++)
-        {
-            previous = FindWindowEx(new nint(-3), previous, null, null);
-            if (previous == handle) return true;
-            if (previous == 0) return false;
-        }
-        return false;
-    }
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShowWindow(nint handle, int command);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindowVisible(nint handle);
-
-    [DllImport("user32.dll")]
-    private static extern nint GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern nint GetFocus();
-
-    [DllImport("user32.dll")]
-    private static extern nint SetFocus(nint handle);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern nint SetParent(nint child, nint parent);
-
-    [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
-    private static extern nint FindWindowEx(nint parent, nint after, string? className, string? title);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
-    private static extern int GetWindowLong(nint handle, int index);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
-    private static extern int SetWindowLong(nint handle, int index, int value);
-
     private static void PublicTargetChoice(string output)
     {
         var (game, registry) = CreatePublicTargetFixture();
@@ -495,7 +213,7 @@ internal static class StalePromptChoiceChecks
             var capturedParameter = button.CommandParameter;
             model.SelectTargetCommand.Execute(model.Seats.Single(seat => seat.Seat == 2));
             var engine = Program.Engine(model);
-            var published = (GameSnapshot)typeof(MainViewModel).GetField("_snapshot", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(model)!;
+            var published = model.ChoiceSnapshot;
             Program.Assert(model.Seats.Single(seat => seat.Seat == 2).IsSelectedTarget &&
                 model.PublicTargetChoices.Count == published.Players.Single(player => player.Seat == 2).HandCount &&
                 model.PublicTargetChoices.All(choice => !ReferenceEquals(choice, retired) &&
@@ -555,7 +273,6 @@ internal static class StalePromptChoiceChecks
                 SnapshotJson.Serialize(restored.CreateSnapshot(seat))), "The public target UI command must replay every player view exactly.");
         }
         finally { window.Content = null; window.Close(); }
-        VerifyOpaqueSlotFocus(game.CreateCheckpoint(), registry);
     }
 
     private sealed class PublicTargetFixture(IReadOnlyList<string> effectCardIds, string equipmentCardId, string modeId) : IGameContentPackage

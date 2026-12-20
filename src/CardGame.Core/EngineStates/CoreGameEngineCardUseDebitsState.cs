@@ -6,10 +6,8 @@ internal sealed class CoreGameEngineCardUseDebitsState : Contracts.ICoreGameEngi
     internal ref int ReferenceToCardUseDebitPhaseInstanceId => ref _cardUseDebitPhaseInstanceId;
 
     private Dictionary<long, CardUseDebitIdentity> _cardUseDebits = [];
-    internal ref readonly Dictionary<long, CardUseDebitIdentity> ReferenceToCardUseDebits => ref _cardUseDebits;
 
     private HashSet<long> _refundedCardUseDebits = [];
-    internal ref readonly HashSet<long> ReferenceToRefundedCardUseDebits => ref _refundedCardUseDebits;
 
     ref int Contracts.ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess._cardUseDebitPhaseInstanceId => ref _cardUseDebitPhaseInstanceId;
 

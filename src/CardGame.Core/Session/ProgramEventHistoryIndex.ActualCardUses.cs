@@ -12,8 +12,7 @@ internal sealed partial class ProgramEventHistoryIndex
     private readonly Dictionary<long, long> _completedNativeActions = [];
     private readonly HashSet<long> _completedNativeUses = [];
     private int _actualCommittedCount;
-    private long _actualPendingGeneration = -1;
-    private long _actualPendingResetGeneration = -1;
+    private long _actualBatch;
     private readonly List<IGameEvent> _actualPendingWitness = [];
 
     public ActualCardUseHistoryEntry? FindAction(long actionId)
@@ -48,21 +47,17 @@ internal sealed partial class ProgramEventHistoryIndex
 
     private void SynchronizeNativeHistory()
     {
-        var stamp = CapturePendingProgramHistoryStamp();
-        if (_actualCommittedCount == events.Count && _actualPendingGeneration == stamp.Generation) return;
-        // The old pending tail normally becomes the committed prefix, retaining
-        // its identities. A host replacement/rollback rebuilds the derived view.
-        var retained = events.Count >= _actualCommittedCount;
-        var knownAppend = _actualCommittedCount == events.Count && _actualPendingResetGeneration == stamp.ResetGeneration;
+        var knownAppend = _actualCommittedCount == events.Count && _actualBatch == _pendingBatch;
+        if (knownAppend && _actualPendingWitness.Count == pendingEvents.Count) return;
+        // A frozen commit may replace indexed payloads. Rollback discards them.
+        var start = _actualCommittedCount + _actualPendingWitness.Count;
+        var retained = knownAppend || events.Count >= start;
         for (var index = 0; !knownAppend && retained && index < _actualPendingWitness.Count; index++)
         {
-            var offset = _actualCommittedCount + index;
-            var current = offset < events.Count ? events[offset].Payload :
-                offset - events.Count < pendingEvents.Count ? pendingEvents[offset - events.Count] : null;
+            var current = events[_actualCommittedCount + index].Payload;
             var previous = _actualPendingWitness[index];
-            retained = ReferenceEquals(previous, current) || !IsNativeHistoryFact(previous) && current is not null && !IsNativeHistoryFact(current);
+            retained = ReferenceEquals(previous, current) || !IsNativeHistoryFact(previous) && !IsNativeHistoryFact(current);
         }
-        var start = _actualCommittedCount + _actualPendingWitness.Count;
         if (!retained)
         {
             _actualActions.Clear(); _finalizedActions.Clear();
@@ -78,8 +73,7 @@ internal sealed partial class ProgramEventHistoryIndex
         for (var index = _actualPendingWitness.Count; index < pendingEvents.Count; index++)
             _actualPendingWitness.Add(pendingEvents[index]);
         _actualCommittedCount = events.Count;
-        _actualPendingGeneration = stamp.Generation;
-        _actualPendingResetGeneration = stamp.ResetGeneration;
+        _actualBatch = _pendingBatch;
     }
 
     private static bool IsNativeHistoryFact(IGameEvent payload) => payload is ActualCardActionRecordedEvent or

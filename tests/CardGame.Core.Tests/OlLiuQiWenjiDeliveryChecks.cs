@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -136,9 +135,8 @@ internal static class OlLiuQiWenjiDeliveryChecks
 
     private static AppliedResponseRelation[] WenjiRelations(GameEngine game, long frameId)
     {
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        return capabilities.Get<IAppliedResponseRelationStore>().Relations.Where(rule => rule.ProducerFrameId == frameId && rule.RelationId == Wenji).ToArray();
+        IAppliedResponseRelationStore store = game.GetRuntimeModule<AppliedResponseRelationStore>();
+        return store.Relations.Where(rule => rule.ProducerFrameId == frameId && rule.RelationId == Wenji).ToArray();
     }
 
     private static bool IsOwnerPlay(PendingDecision prompt) => prompt is { PlayerSeat: Owner, Kind: DecisionKind.PlayCard };

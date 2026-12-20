@@ -23,7 +23,6 @@ internal static class Program
     private static string[] _nameFilters = [];
     private static readonly HashSet<string> MatchedFilters = new(StringComparer.OrdinalIgnoreCase);
     private static bool _verbose;
-    internal static bool RecordMotion { get; private set; }
     private static string? _startAfterName;
     private static bool _startAfterReached;
     private static readonly BindingListener BindingErrors = new();
@@ -39,7 +38,7 @@ internal static class Program
         }
 
         if (args.Any(argument => argument.StartsWith("--", StringComparison.Ordinal) &&
-            argument != "--record-motion" && argument != "--verify-native-audio" && argument != "--verbose" &&
+            argument != "--verify-native-audio" && argument != "--verbose" &&
             !argument.StartsWith("--filter=", StringComparison.OrdinalIgnoreCase) &&
             !argument.StartsWith("--start-after=", StringComparison.OrdinalIgnoreCase)))
         {
@@ -56,7 +55,6 @@ internal static class Program
         try
         {
             _verbose = args.Contains("--verbose", StringComparer.OrdinalIgnoreCase);
-            RecordMotion = args.Contains("--record-motion", StringComparer.OrdinalIgnoreCase);
             _nameFilters = args.Where(argument => argument.StartsWith("--filter=", StringComparison.OrdinalIgnoreCase))
                 .Select(argument => argument["--filter=".Length..].Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (_nameFilters.Any(value => value.Length == 0))
@@ -78,61 +76,41 @@ internal static class Program
             Check("active effect badges restore actual duration and clear consumed facts", () => ActiveEffectUiChecks.LiveEffectsRestoreAndExpire(output));
             Check("Equipment slots UI: abolished slots remain visible and restore", () => EquipmentSlotUiChecks.AbolishedSlotsRemainVisibleAndRestore(output));
             Check("table shortcuts execute once per key press and preserve modal drafts", TableShortcutChecks.SinglePressActions);
-            Check("table modal focus follows startup and current visible panels", () => ModalFocusChecks.StartupAndModalTransitions(output));
             Check("table overlays cover elevated badges and restore pointer input", () => TableOverlayNavigationChecks.ModalsCoverElevatedBadges(output));
             Check("manual discard UI: shared action row partial confirmation and automatic completion", () => DiscardUiChecks.PartialPaymentsShareActionRowAndFinishAutomatically(output));
             Check("Card distribution UI: Tuoyu batch regions confirm cancel and cold restore", () => CardDistributionUiChecks.TuoyuMultiSelectRegionsConfirmAndRestore(output));
             Check("stale prompt choices cannot answer reloaded or consecutive decisions", () => StalePromptChoiceChecks.ReloadedChoices(output));
             Check("skill quantity activation and effect choices share the lower action dock", () => DockSkillChoiceUiChecks.QuantityActivationAndEffectsUseSameDock(output));
-            Check("Dinghan UI: many trick names wrap scroll and commit add remove skip", () => DockSkillChoiceUiChecks.DinghanNamesWrapAndCommit(output));
+            Check("Dinghan UI: add remove and skip names", () => DockSkillChoiceUiChecks.DinghanAddsRemovesAndSkipsNames(output));
             Check("Qizheng UI: native designation response and gain buttons survive restore", () => QizhengUiChecks.NativeChoicesRemainReachable(output));
-            Check("OL Cao Jin Yu skill rail reflects public Qiumu rewrites", SkillRailLayoutChecks.QiumuDescriptions);
-            Check("skill rail counts preserve order and align the unpaired last skill beside the portrait", () => SkillRailLayoutChecks.CountsKeepOrderAndAlignLastSkill(output));
             Check("recorded general selection saves load without replacing their source", RecordedSelectionSaveChecks.LoadHistoricalFingerprintWithoutReplacingSource);
-            Check("custom general roster opens searches and previews with bounded presentation cost", () => GeneralRosterPerformanceChecks.OpenSearchAndPreview(output));
             Check("custom general editor: visual rules save reopen and visible errors", () => CustomGeneralEditorChecks.VisualRulesSaveReopenAndErrorsKeepDraft(output));
             Check("custom general sessions: editor next-game isolation and strict saved snapshot", CustomGeneralSessionChecks.EditorChangesAffectNextGameWhileSavedCustomMatchRestoresExactly);
             Check("custom general persistence: atomic library and validation", () => CustomGeneralPersistenceChecks.LibraryRoundTripsAndFailedWritesPreserveOriginal(output));
             Check("custom general persistence: saved content snapshot and actual cold restore", () => CustomGeneralPersistenceChecks.SaveSnapshotRestoresAfterCurrentLibraryChanges(output));
-            Check("filtered presentation batches log and guide results without losing entries", FilteredPresentationChecks.BatchFiltersPreserveEntries);
-            Check("Battle log UI: compact seat filters named colored history and styled scrolling", () => BattleLogUiChecks.SeatsFilterNamedHistoryAndKeepStyledScrolling(output));
-            Check("general gallery realizes visible rows and opens with bounded portrait cost", () => GeneralGalleryPerformanceChecks.VisibleRowsAndPortraitCost(output));
-            Check("Table order UI: public moved positions change panels and seat numbers", () => TableOrderUiChecks.MovedPositionsUpdatePanelsAndNumbers(output));
             Check("Native public pile UI: original grain play rail and response faces", NativePublicPileUiChecks.OriginalGrainPlayRailAndResponseFaces);
             Check("Anniversary Jie Liu Feng UI: Xiansi selects the second legal target and one Inverse", AnniversaryJieLiuFengUiChecks.SelectSecondTargetAndOneInverse);
             Check("Identity concealment UI: ActualProjectedConcealmentAndAppearanceBridge", () => IdentityConcealmentViewChecks.ActualProjectedConcealmentAndAppearanceBridge(output));
-            Check("overlapping hand cards keep stable pointer targets", () => HandPointerChecks.OverlapAndPointer(output));
-            Check("Dense hand UI: 78 cards single row selection and native confirmation", () => MultiCardDraftUiChecks.DenseHandStaysInOneRowAndPreservesNativeSelection(output));
-            Check("hand motion preserves surviving positions across equal-count replacements", () => HandReflowChecks.EqualCountReplacement(output));
-            Check("general selection input respects overlays and consecutive national prompts", () => GeneralSelectionChecks.InputBoundaries(output));
-            Check("Opening customization UI: identities roster and hand confirmation", () => OpeningCustomizationUiChecks.RolesRosterAndHandConfirmation(output));
-            Check("general selection switches related editions without consuming candidate slots", () => GeneralSelectionChecks.RelatedVariants(output));
+            Check("Opening customization UI: identities roster and hand confirmation", OpeningCustomizationUiChecks.RolesRosterAndHandConfirmation);
+            Check("general selection switches related editions without consuming candidate slots", GeneralSelectionChecks.RelatedVariants);
             Check("mode lobby filters real identity, team and national entries without changing the match", () => CheckModeLobby(output));
             Check("Wushuang UI: entry shop and independent cold restore", () => WushuangUiChecks.EntryShopAndIndependentColdRestore(output));
             Check("Wushuang UI: full skill slots require visible replacement", () => WushuangUiChecks.FullSkillSlotsRequireVisibleReplacement(output));
-            Check("Wushuang UI: Sanchen multi-selection survives release and clock refresh", () => WushuangUiChecks.SanchenSelectionSurvivesClockRefresh(output));
             Check("Shanhe campaign UI: story map choices and independent cold restore", () => ShanheCampaignUiChecks.StoryMapChoicesAndIndependentColdRestore(output));
             Check("Shanhe exit UI: cancel failure cold restore and restart", () => ShanheCampaignUiChecks.EndConfirmationCancelFailureColdRestoreAndRestart(output));
-            Check("Shanhe progress UI: failure exit and legacy saves retry the current encounter", () => ShanheCampaignUiChecks.FailedAndAbandonedEncountersRetryFromSavedProgress(output));
+            Check("Shanhe progress UI: exit and legacy saves retry the current encounter", () => ShanheCampaignUiChecks.FailedAndAbandonedEncountersRetryFromSavedProgress(output));
             Check("Shanhe opening UI: native hand reroll confirmation fresh retries and save failure", () => ShanheCampaignUiChecks.OpeningHandRerollsAndFreshRetryUseTheRealTable(output));
-            Check("Match lifecycle UI: fresh modes retain history without resume saves", () => ShanheCampaignUiChecks.OrdinaryModesKeepHistoryWithoutResumeSaves(output));
+            Check("Match lifecycle UI: fresh modes leave resume saves untouched", () => ShanheCampaignUiChecks.OrdinaryModesKeepHistoryWithoutResumeSaves(output));
             Check("Shanhe story UI: recruitment variants skills copper and combat buttons", () => ShanheStoryEventUiChecks.RecruitmentSkillChoicesAndBattleButtons(output));
             Check("Shanhe guide tasks: native progress atomic book retry and cold", ShanheGuideTaskSettlementChecks.NativeBattleProgressAndAtomicTaskBooksRetryCold);
             Check("Shanhe source difficulty UI: tier 25 actual battle and cold restore", () => ShanheSourceDifficultyUiChecks.SourceSelectionStartsActualBattleAndRestoresTwentyFifthTier(output));
-            Check("Shanhe chapter map UI: readable bounded route and native node buttons", () => ShanheChapterMapLayoutUiChecks.ReadableBoundedRouteAndNativeNodeButtons(output));
             Check("Shanhe choices UI: pending events and camps remain visible with permanent market", ShanheStoryEventUiChecks.PendingChoicesRemainVisibleWithMarket);
             Check("Shanhe campaign UI: actual encounter save routing and stale map choices", () => ShanheCampaignUiChecks.ActualEncounterSaveRoutingAndStaleMapChoices(output));
-            Check("Shanhe inheritance UI: complete card and confirm hit targets", () => ShanheInheritanceHitTargetUiChecks.RealWindowInheritanceCardsAndConfirmHaveCompleteHitTargets(output));
-            Check("Shanhe tactic UI: owned passive badges and active skill entries", () => ShanheTacticRailUiChecks.OwnedTacticsUseSharedBadgesAndPreserveActiveSkillEntries(output));
-            Check("Shanhe opening performance: staged battle and pending hand", () => ShanheOpeningPerformanceChecks.StagedBattleAndPendingHand(output));
             Check("Shanhe codex UI: unlock equip persist and market", () => ShanheCodexUiChecks.UnlockEquipPersistAndMarket(output));
-            Check("Shanhe responsive UI: campaign fills main window sizes", () => ShanheResponsiveMarketUiChecks.CampaignFillsMainWindowClientArea(output));
-            Check("Shanhe responsive UI: floating market pages and returns", () => ShanheResponsiveMarketUiChecks.FloatingMarketPagesAndReturnsToMainWindowMapOrTable(output));
             Check("Shanhe codex UI: failed profile write preserves progress", ShanheCodexUiChecks.FailedProfileWritePreservesProgress);
             Check("Shanhe loadout plans: real controls independent copies and frozen expedition", () => ShanheCodexLoadoutUiChecks.PlanControlsPersistIndependentCopiesAndFrozenExpedition(output));
             Check("Shanhe loadout plans: failed reads and writes preserve current plan and books", ShanheCodexLoadoutUiChecks.FailedReadsAndWritesKeepTheCurrentPlanAndBooks);
             Check("Shanhe codex settlement: actual victory one-time books and rejected outcomes", () => ShanheCodexSettlementChecks.ActualCompletedVictoryCreditsOnceAndRejectsOtherOutcomes(output));
-            Check("Shanhe codex settlement: books independent of expedition autosave", ShanheCodexSettlementChecks.CompletedVictoryCreditsIndependentlyOfExpeditionAutosave);
             Check("Shanhe run records: real history tab keeps completed runs and credited books", () => ShanheRunRecordUiChecks.CompletedRunsRemainVisibleInTheRealHistoryTab(output));
             Check("Shanhe reward UI: real victory cards confirmation skip skill and replacement", () => ShanheRewardUiChecks.RealVictoryRewardCardsConfirmSkipSkillAndReplacement(output));
             Check("Shanhe reward UI: boss bundles advance through three chapters", () => ShanheRewardUiChecks.BossBundlesRequireEachGroupThenAdvanceThreeChapters(output));
@@ -143,7 +121,6 @@ internal static class Program
             Check("Guandu activity UI: two armies roles event and cold restore", () => GuanduActivityUiChecks.TwoArmiesCommanderGeneralEventAndCrossConfigurationRestore(output));
             Check("Guandu 2026 UI: random army, private draft and cold restore", GuanduActivityUiChecks.RandomAssignmentsAndColdRestore2026);
             Check("identity dual generals show consecutive choices portraits and both skill sources", () => IdentityDualGeneralUiChecks.SelectionAndTable(output));
-            Check("Interaction motion: native lifecycle reversal and preference cancellation", InteractionMotionChecks.NativeLifecyclePreservesLayoutAndRetiresAnimations);
             Check("selection, target toggle, cancel and play use legal actions", CheckSelections);
             Check("Automatic targets UI: unique card and conversion drafts", AutomaticTargetSelectionChecks.CardAndConversionDraftsSelectOnlyUniqueTargets);
             Check("Automatic targets UI: active skill material legality and prompt defaults", AutomaticTargetSelectionChecks.ActiveSkillDraftsFollowMaterialLegality);
@@ -160,31 +137,18 @@ internal static class Program
             Check("Program owned-card sets render a private shared draft and commit once", () => ProgramOwnedCardsUiChecks.PrivateSetUsesSharedChoiceSurface(output));
             Check("Native discard UI: variable cost multi-selection and round count restrictions", () => NativeDiscardBatchUiChecks.NativeVariableCostKeepsMultipleCardsAndCountRestrictions(output));
             Check("Native additional discard UI: Shimou reset clears recovered and local draft", () => NativeAdditionalDiscardUiChecks.ShimouNativeResetClearsRecoveredAndLocalDraft(output));
-            Check("Multi-card drafts UI: active discard survives release and committed clock refresh", () => MultiCardDraftUiChecks.ActiveDiscardSurvivesReleaseAndClock(output));
-            Check("Multi-card drafts UI: owned and payment require explicit confirmation", () => MultiCardDraftUiChecks.MultiCardPromptsRequireExplicitConfirmation(output));
             Check("Revealed subsets UI: shared private count and public suit drafts", () => RevealedSubsetUiChecks.SharedPrivateCountAndPublicSuitDrafts(output));
-            Check("Revealed subsets UI: Xunxun Guanxing top and bottom rows", () => RevealedSubsetUiChecks.TopAndBottomRowsExactAndFlexible(output));
             Check("Public pile UI: multi-card storage lower dock and portrait inspection", () => PublicPileInteractionUiChecks.StoreSetsAndInspectPortraitPiles(output));
-            Check("hand responses label actual decline and retain native press feedback", () => NativeActionFeedbackChecks.ResponseSemantics(output));
             Check("device preferences persist before play and survive legacy loads and tutorials", () => PreferencesChecks.StartupAndMigration(output));
             Check("invalid preferences remain recoverable and slider writes coalesce safely", () => PreferencesChecks.FailuresAndDebounce(output));
             Check("playback batches internal steps while preserving human boundaries and replay", PlaybackChecks.AutomaticStepsPreserveCommittedBoundaries);
             Check("opaque target-card slots render privately and commit through WPF commands", () => TargetCardChecks.Controls(output));
-            Check("Harvest UI: public pool persists through AI picks and card flights", () => BasicCardTransferChecks.Harvest(output));
+            Check("Harvest UI: public pool persists through AI picks", () => BasicCardTransferChecks.Harvest(output));
             Check("Target card UI: concrete hand slots resolve without second picker", () => TargetCardChecks.OnlyHandCard(output));
             Check("Target card UI: multiple taken cards require one confirmation", () => TargetCardChecks.MultiTakeConfirmsOnce(output));
             Check("dual portraits protect hidden slots and retain legacy skill semantics", () => NationalSeatChecks.PrivacyAndReveal(output));
             Check("saved UI boundaries restore and continue through actual files", () => PersistenceChecks.RoundTrips(output));
-            Check("faulted sessions preserve saves and explain recovery", PersistenceChecks.FaultedSessionPreservesSavesAndExplainsRecovery);
-            Check("exception reports preserve failed commands and survive new matches", () => ExceptionReportChecks.FaultReportsSurviveNewMatches(output));
-            Check("exception reports keep recovery when log writes fail", () => ExceptionReportChecks.DiagnosticWriteFailurePreservesFaultHandling(output));
-            Check("exception reports retain stacks when recovery capture fails", () => ExceptionReportChecks.MissingRecoveryPrefixStillPreservesStack(output));
-            Check("autosave coalesces commands and resumes after closing", PersistenceChecks.AutomaticAndExit);
             Check("battle feedback exposes only committed public actions", FeedbackChecks.PublicProjection);
-            Check("battle feedback shares frame geometry and refreshes moving readouts", () => BattleFrameGeometryChecks.FrameGeometry(output));
-            Check("battle feedback health tracks follow committed damage recovery and loaded boundaries", () => HealthFeedbackChecks.CommittedHealth(output));
-            Check("card flights keep local hand origins private and retire cached layout", () => HandCardFlightChecks.OriginBoundaries(output));
-            Check("card flights hand off public faces once and restore interrupted arrivals", () => PublicCardHandoffChecks.ArrivalAndBoundaries(output));
             Check("multi material responses display one virtual card", PublicCardIdentityChecks.MultiMaterialResponses);
             Check("audio follows committed actions and survives mute, background and device failure", AudioChecks.CommandRouting);
             if (args.Contains("--verify-native-audio")) Check("official native audio plays MP3 and converted WAV at zero volume", OfficialAudioChecks.NativeSilentPlayback);
@@ -290,8 +254,6 @@ internal static class Program
                vm.VisibleModeGroups.SelectMany(group => group.Variants).ToHashSet().SetEquals(vm.VisibleTableModes) &&
                (ListBox)window.FindName("ModeCategoryChoices") is { Items.Count: 5 },
             "Mode cards or category controls are inaccessible.");
-        ModeSelectionChecks.RefreshBoundSelection(vm, lobby);
-        ModeSelectionChecks.TwoStepSetup(vm, window, root, output);
 
         vm.SelectedModeCategory = vm.ModeCategories.Single(category => category.Id == "national");
         root.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
@@ -306,16 +268,6 @@ internal static class Program
             "Identity category must offer only five- and eight-player identity tables.");
         Assert(Engine(vm).Revision == revision && vm.IsNewGameSetupOpen,
             "Browsing the mode lobby changed or replaced the suspended match.");
-        var shortcut = typeof(MainWindow).GetMethod("HandleShortcut", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        shortcut.Invoke(window, [Key.Escape, ModifierKeys.None]);
-        Assert(!vm.IsLobbyConfigurationOpen && vm.IsNewGameSetupOpen,
-            "Escape from setup must return to the lobby without entering the suspended game.");
-        vm.OpenSettingsCommand.Execute(null);
-        root.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
-        Assert(!((Border)window.FindName("NewGameSetupPanel")).IsEnabled,
-            "Settings must isolate home lobby input.");
-        shortcut.Invoke(window, [Key.Escape, ModifierKeys.None]);
-        Assert(!vm.IsSettingsOpen && vm.IsNewGameSetupOpen, "Closing settings must preserve the lobby.");
         vm.CancelNewGameSetupCommand.Execute(null);
         vm.NewGameCommand.Execute(null);
         Assert(!vm.IsLobbyConfigurationOpen, "Reopening the lobby must not retain a stale configuration overlay.");

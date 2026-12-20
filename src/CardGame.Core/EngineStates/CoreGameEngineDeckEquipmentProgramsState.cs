@@ -3,7 +3,6 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEngineDeckEquipmentProgramsState : Contracts.ICoreGameEngineDeckEquipmentProgramsBeneficiarySuitShieldSequenceBeneficiarySuitShieldsAccess, Contracts.ICoreGameEngineDeckEquipmentProgramsBeneficiarySuitShieldsAccess
 {
     private long _beneficiarySuitShieldSequence = default !;
-    internal ref long ReferenceToBeneficiarySuitShieldSequence => ref _beneficiarySuitShieldSequence;
 
     private List<BeneficiarySuitShield> _beneficiarySuitShields = [];
     internal ref readonly List<BeneficiarySuitShield> ReferenceToBeneficiarySuitShields => ref _beneficiarySuitShields;

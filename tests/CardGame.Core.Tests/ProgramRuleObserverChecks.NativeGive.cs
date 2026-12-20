@@ -1,9 +1,10 @@
+using System.Reflection;
 using System.Text.Json;
 using CardGame.Core;
 
-internal static partial class ProgramRuleObserverChecks
+internal static class ProgramRuleObserverChecks
 {
-    private static void NativeGiveScopeUsesTheOriginalReentrantBoundary()
+    public static void NativeGiveScopeUsesTheOriginalReentrantBoundary()
     {
         var closedInsideGive = new NativeGiveScopeFixture(issueInsideEnd: false);
         closedInsideGive.IssueGive();
@@ -97,5 +98,13 @@ internal static partial class ProgramRuleObserverChecks
         public bool BeginHpChangedWindow() => false;
         public bool BeginCardsMovedWindow() => false;
         public void RequestStatePublication() { }
+    }
+
+    private static MethodInfo[] Methods(Type type) => type.GetMethods(
+        BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
     }
 }

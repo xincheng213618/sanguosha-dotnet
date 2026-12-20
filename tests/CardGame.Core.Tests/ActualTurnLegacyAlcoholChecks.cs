@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -59,8 +58,7 @@ internal static class ActualTurnLegacyAlcoholChecks
         ReachOption(game, Hp, "hp-return");
         var wine = Wine(game);
         var wineId = wine.Id;
-        var nativeHistory = ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(game)!).Get<IActualCardUseHistoryQueries>();
+        IActualCardUseHistoryQueries nativeHistory = game.ProgramEventHistoryEntries.Value.ProgramHistory;
         Require(nativeHistory.FindNativeUse(wineId) is { EffectiveKind: CardKind.Alcohol, ActorSeat: 0 } selfWine &&
             selfWine.DesignatedTargets.All(seat => seat == 0) && new CardUseHistoryTestWorld(nativeHistory, new(turn, 0, nativeHistory.CardUseHistoryCursor)).Bool(CardUseHistoryTestWorld.OtherDeclaredTarget) == false,
             "The real self-dying Wine and preceding self DrawTwo never count as another-player targeting in native history.");
@@ -187,7 +185,7 @@ internal static class ActualTurnLegacyAlcoholChecks
         Events = game.Events.Select(e => $"{e.Sequence}|{JsonSerializer.Serialize(e.Payload, e.Payload.GetType())}").ToArray(),
         Commands = CommandJson.Serialize(game.AcceptedCommands), Zones = game.CreateCardZoneDiagnostics()
     });
-    private static GameEngine Cold(GameEngine game, ContentRegistry registry)
+    internal static GameEngine Cold(GameEngine game, ContentRegistry registry)
     {
         var restored = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
         Require(State(restored) == State(game), "All private views, exact suspended parents, ordinal facts, movements and accepted commands cold-restore identically.");
@@ -209,7 +207,7 @@ internal static class ActualTurnLegacyAlcoholChecks
         return (game, registry);
     }
 
-    private sealed class Fixture(bool recoveryPolicy) : IGameContentPackage
+    internal sealed class Fixture(bool recoveryPolicy) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("legacy-actual-alcohol-fixture", new(1, 0, 0), []);
         public void Register(IContentRegistryBuilder builder)

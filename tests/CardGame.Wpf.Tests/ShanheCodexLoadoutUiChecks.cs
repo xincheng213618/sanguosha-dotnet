@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -219,7 +218,7 @@ internal static class ShanheCodexLoadoutUiChecks
     private static void Click(ShanheCodexPanel panel, Button button)
     {
         Program.Assert(button.IsEnabled && button.Command?.CanExecute(button.CommandParameter) == true, "The actual loadout control must be enabled: " + button.Name);
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null); Layout(panel);
+        button.Command!.Execute(button.CommandParameter); Layout(panel);
     }
     private static void Layout(FrameworkElement root)
     {

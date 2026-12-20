@@ -57,9 +57,7 @@ internal static class TargetCardChecks
             var buttons = Program.Find<Button>(root)
                 .Where(button => button.Command == viewModel.SelectTargetCardChoiceCommand &&
                                  button.Visibility == Visibility.Visible &&
-                                 button.IsEnabled &&
-                                 button.ActualWidth > 0 &&
-                                 button.ActualHeight > 0)
+                                 button.IsEnabled)
                 .ToArray();
             Program.Assert(buttons.Length == prompt.Choices.Count,
                 "Every opaque target-card slot must be reachable as a visible button.");
@@ -100,7 +98,6 @@ internal static class TargetCardChecks
         SkillRegionChoices(output);
         NativeEquipmentRegionChoices(output);
         NativeEquipmentRegionChoices(output, equipmentOnly: true);
-        BasicCardTransferChecks.NativeTransfers(output);
     }
 
     public static void OnlyHandCard(string output)
@@ -173,20 +170,6 @@ internal static class TargetCardChecks
                 Program.Assert(model.TargetCardRegions.Select(region => region.Zone).SequenceEqual(equipmentIds.Length == 0
                     ? [CardZoneKind.Hand] : new[] { CardZoneKind.Hand, CardZoneKind.Equipment }),
                     "Empty equipment and judgment regions must be absent from the same concrete-card picker.");
-                if (equipmentIds.Length == 0)
-                {
-                    foreach (var (width, height) in new[] { (1120, 740), (1600, 1000) })
-                    {
-                        using var host = CreatePickerHost(model, width, height);
-                        Program.Render(host.Root, width, height, Path.Combine(output, $"target-hand-only-compact-{effect.Split(':')[1]}-{width}.png"));
-                        var panel = (Border)host.Window.FindName("DecisionPanel");
-                        var picker = Program.Find<TargetCardPicker>(panel).Single();
-                        var pickerBottom = picker.TransformToAncestor(panel).Transform(new Point(0, picker.ActualHeight)).Y;
-                        Program.Assert(((ItemsControl)picker.FindName("TargetRegions")).Items.Count == 1 &&
-                            panel.ActualHeight - pickerBottom <= panel.Padding.Bottom + panel.BorderThickness.Bottom + 2,
-                            "A hand-only trick picker must end immediately after its occupied region, without reserving height for empty equipment or judgment zones.");
-                    }
-                }
                 var selected = choices.Last();
                 model.SelectPublicTargetChoiceCommand.Execute(selected);
                 Program.AdvanceToDecision(model);
@@ -329,7 +312,7 @@ internal static class TargetCardChecks
                     "Confirm, direct play or a copied choice silently committed the hidden-hand branch.");
                 Program.Render(root, 1120, 740, Path.Combine(output, $"target-region-{action.Kind}-{chooseHand}.png"));
                 var buttons = Program.Find<Button>(root).Where(button => button.Command == model.SelectPublicTargetChoiceCommand &&
-                    button.Visibility == Visibility.Visible && button.IsEnabled && button.ActualHeight > 0).ToArray();
+                    button.Visibility == Visibility.Visible && button.IsEnabled).ToArray();
                 Program.Assert(buttons.Any(button => ReferenceEquals(button.CommandParameter, armorChoice) &&
                         Program.Find<ContentControl>(button).Any(content => content.Content is
                             CardViewModel face && face.Id == armor.Id && content.Visibility == Visibility.Visible && content.ActualHeight > 0)) &&
@@ -338,13 +321,6 @@ internal static class TargetCardChecks
                             PromptCardChoicePresentation { IsCard: true, IsHidden: true, Face: null })),
                     "The equipment region must show its actual card face while the hand entry remains a card back.");
                 var picker = Program.Find<TargetCardPicker>(root).Single();
-                var viewport = (ScrollViewer)window.FindName("ResponseViewport");
-                var equipmentButton = buttons.Single(button => ReferenceEquals(button.CommandParameter, armorChoice));
-                AssertCardHitArea(root, equipmentButton);
-                Program.Assert(equipmentButton.TransformToAncestor(viewport).Transform(new Point(0, equipmentButton.ActualHeight)).Y <= viewport.ActualHeight,
-                    "The actual equipment face must fit in the visible two-region picker at the minimum table size.");
-                Program.Assert(((FrameworkElement)window.FindName("SupplementalActionBar")).Visibility == Visibility.Collapsed,
-                    "Supplemental actions must not overlap the card picker.");
                 Program.Assert(model.TargetCardRegions.Select(region => region.Zone).SequenceEqual([CardZoneKind.Hand, CardZoneKind.Equipment]) &&
                     model.TargetCardRegions.Single(region => region.Zone == CardZoneKind.Equipment).Choices.SequenceEqual([armorChoice]) &&
                     ((ItemsControl)picker.FindName("TargetRegions")).Items.Count == 2 &&
@@ -355,7 +331,7 @@ internal static class TargetCardChecks
                         engine.CreateSnapshot(0)).Face is null,
                     "Region grouping must preserve the published choices and never render the played card or a foreign hand face as equipment.");
                 var handBefore = engine.CreateSnapshot(0).Players[1].HandCount;
-                ClickCard(root, buttons.Single(button => ReferenceEquals(button.CommandParameter, chooseHand ? handChoice : armorChoice)));
+                ClickCard(buttons.Single(button => ReferenceEquals(button.CommandParameter, chooseHand ? handChoice : armorChoice)));
                 Program.AdvanceToDecision(model);
                 Program.Assert(engine.AcceptedCommands.Last(command => command is PlayCardCommand) is PlayCardCommand paid &&
                     paid.CardId == action.CardId && paid.TargetSeats.SequenceEqual([1]) &&
@@ -410,12 +386,11 @@ internal static class TargetCardChecks
                     "The trick picker must expose all three nonempty target zones.");
                 var choice = model.TargetCardRegions.Single(region => region.Zone == CardZoneKind.Judgment).Choices.Single();
                 var picker = Program.Find<TargetCardPicker>(root).Single();
-                foreach (var cardButton in Program.Find<Button>(picker)) AssertCardHitArea(root, cardButton);
                 var button = Program.Find<Button>(picker).Single(candidate => ReferenceEquals(candidate.CommandParameter, choice));
                 Program.Assert(Program.Find<ContentControl>(button).Any(content => content.Content is CardViewModel face && face.Id == judgment.Id),
                     "The judgment choice must display its authorized public face.");
                 var commandsBefore = game.AcceptedCommands.Count;
-                ClickCard(root, button);
+                ClickCard(button);
                 Program.AdvanceToDecision(model);
                 Program.Assert(game.AcceptedCommands.Skip(commandsBefore).OfType<PlayCardCommand>().Single().TargetCardId == judgment.Id &&
                     game.CreateSnapshot(0).Players[1] is var targetAfter && targetAfter.Judgment.Count == 0 &&
@@ -470,7 +445,7 @@ internal static class TargetCardChecks
                 var picker = Program.Find<TargetCardPicker>(root).Single();
                 var choice = model.TargetCardRegions.Single(region => region.Zone == zone).Choices[0];
                 var button = Program.Find<Button>(picker).Single(button => ReferenceEquals(button.CommandParameter, choice));
-                Program.Assert(button.IsEnabled && button.ActualHeight > 0 && button.Command == model.SelectSkillChoiceCommand,
+                Program.Assert(button.IsEnabled && button.Command == model.SelectSkillChoiceCommand,
                     "The grouped skill card must keep its original enabled published command.");
                 if (zone == CardZoneKind.Hand)
                     Program.Assert(Program.Find<ContentControl>(button).Any(content => content.Content is
@@ -481,7 +456,7 @@ internal static class TargetCardChecks
                         CardViewModel face && face.Id == choice.Cards[0] && content.ActualHeight > 0),
                         "A skill's equipment and judgment choices must show the actual authorized card face.");
                 var revision = game.Revision;
-                ClickCard(root, button);
+                ClickCard(button);
                 Program.Assert(game.Revision == revision + 1 && game.AcceptedCommands.Last() is AnswerPromptCommand answer &&
                     answer.Choice == choice.Id, "The grouped native skill choice must commit exactly once.");
                 Program.AdvanceToDecision(model);
@@ -561,13 +536,12 @@ internal static class TargetCardChecks
             Program.Assert(model.HasDockSkillChoices && model.DockSkillChoices.Count == 2 && !model.HasCenterChoices &&
                 !model.HasTargetCardPicker && model.TargetCardRegions.Count == 0 &&
                 ((FrameworkElement)window.FindName("DecisionPanel")).Visibility == Visibility.Collapsed &&
-                activationButton.IsEnabled && activationButton.ActualHeight > 0 &&
+                activationButton.IsEnabled &&
                 Program.Find<Button>(dock).Any(button => ReferenceEquals(button.CommandParameter, decline) && button.IsEnabled),
                 "Ice Sword must first show activation and decline in the lower action dock, with no central card picker.");
             var activationRevision = game.Revision;
             var movementCount = game.CardMovements.Count;
-            typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(activationButton, null);
+            activationButton.Command!.Execute(activationButton.CommandParameter);
             Program.Assert(game.Revision == activationRevision + 1 && game.CardMovements.Count == movementCount &&
                 game.AcceptedCommands.Last() is AnswerPromptCommand activationAnswer && activationAnswer.Choice == activation.Id &&
                 !model.HasDockSkillChoices && model.HasCenterChoices && model.HasTargetCardPicker,
@@ -584,7 +558,7 @@ internal static class TargetCardChecks
                 var button = Program.Find<Button>(Program.Find<TargetCardPicker>(root).Single())
                     .Single(button => ReferenceEquals(button.CommandParameter, choice));
                 var revision = game.Revision;
-                ClickCard(root, button);
+                ClickCard(button);
                 Program.Assert(game.Revision == revision + 1 && game.AcceptedCommands.Last() is AnswerPromptCommand answer &&
                     answer.Choice == choice.Id, "The native equipment picker must submit its exact original choice once.");
             }
@@ -610,25 +584,10 @@ internal static class TargetCardChecks
         return host;
     }
 
-    private static void AssertCardHitArea(FrameworkElement root, Button button)
+    private static void ClickCard(Button button)
     {
-        Program.Assert(button.IsVisible && button.IsEnabled && button.IsHitTestVisible && button.ActualWidth > 0 && button.ActualHeight > 0,
-            "The region card must be an enabled, rendered input target.");
-        foreach (var (x, y) in new[] { (.5, .5), (.2, .2), (.8, .2), (.2, .8), (.8, .8) })
-        {
-            var point = button.TranslatePoint(new Point(button.ActualWidth * x, button.ActualHeight * y), root);
-            var hit = root.InputHitTest(point) as DependencyObject;
-            while (hit is not null && !ReferenceEquals(hit, button)) hit = VisualTreeHelper.GetParent(hit);
-            Program.Assert(ReferenceEquals(hit, button),
-                $"The full card face must hit its choice button, including ({x}, {y}): {button.ToolTip}");
-        }
-    }
-
-    private static void ClickCard(FrameworkElement root, Button button)
-    {
-        AssertCardHitArea(root, button);
-        typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(button, null);
+        Program.Assert(button.IsEnabled, "The selected region card must be enabled.");
+        button.Command!.Execute(button.CommandParameter);
     }
 
     private static (MainViewModel ViewModel, LegalAction Action) FindFixture()

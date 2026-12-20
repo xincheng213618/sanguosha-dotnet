@@ -3,16 +3,12 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEngineCardConversionsState : Contracts.ICoreGameEngineCardConversionsHasSelectedUseConversionChoiceSelectedUseConversionAccess, Contracts.ICoreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess, Contracts.ICoreGameEngineCardConversionsSelectedResponseConversionSelectedUseConversionAccess, Contracts.ICoreGameEngineCardConversionsHasSelectedResponseConversionChoiceSelectedResponseConversionAccess, Contracts.ICoreGameEngineCardConversionsSelectedResponseConversionAccess, Contracts.ICoreGameEngineCardConversionsSelectedUseConversionAccess
 {
     private bool _hasSelectedResponseConversionChoice = default !;
-    internal ref bool ReferenceToHasSelectedResponseConversionChoice => ref _hasSelectedResponseConversionChoice;
 
     private bool _hasSelectedUseConversionChoice = default !;
-    internal ref bool ReferenceToHasSelectedUseConversionChoice => ref _hasSelectedUseConversionChoice;
 
     private CardConversionSource? _selectedResponseConversion = default !;
-    internal ref CardConversionSource? ReferenceToSelectedResponseConversion => ref _selectedResponseConversion;
 
     private CardConversionSource? _selectedUseConversion = default !;
-    internal ref CardConversionSource? ReferenceToSelectedUseConversion => ref _selectedUseConversion;
 
     ref CardConversionSource? Contracts.ICoreGameEngineCardConversionsHasSelectedUseConversionChoiceSelectedUseConversionAccess._selectedUseConversion => ref _selectedUseConversion;
 

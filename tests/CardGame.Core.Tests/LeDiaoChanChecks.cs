@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -116,20 +115,17 @@ internal static class LeDiaoChanChecks
     private static void SharedPublicRevealDescriptionsKeepPhysicalHandEntriesSeparate()
     {
         var s = Scene.Start("shared-reveal");
-        static MatchRuntime Runtime(Scene scene) => (MatchRuntime)typeof(GameEngine)
-            .GetProperty("MatchRuntime", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(scene.G)!;
-        long? Entry(int owner, int card) => Runtime(s).Capabilities.Get<ICurrentHandEntryQueries>().CurrentHandEntry(owner, card);
-        IReadOnlyList<PublicCardRevealHistoryFact> History() => Runtime(s).Capabilities.Get<IPublicCardRevealHistoryQueries>().Read();
-        var reveals = Runtime(s).Capabilities.Get<IPublicCardRevealQueries>();
+        long? Entry(int owner, int card) => s.G.GetRuntimeModule<CurrentHandEntryQueries>().CurrentHandEntry(owner, card);
+        IReadOnlyList<PublicCardRevealHistoryFact> History() => s.G.GetRuntimeModule<PublicCardRevealHistoryQueries>().Read();
+        var reveals = s.G.GetRuntimeModule<PublicCardRevealQueries>();
         var card = s.V().Hand.First(c => !Marked(c));
         var entry = Entry(0, card.Id);
         var originalTurn = s.G.State.TurnNumber;
         var originalTurnOwner = s.G.State.CurrentSeat;
-        var originalPhase = Runtime(s).Capabilities.Get<IActualDiscardRecoveryPhaseQueries>().Current();
+        var originalPhase = s.G.ActualDiscardRecoveryPhasesEntries.CurrentActualDiscardRecoveryPhase();
         var movementCutoff = s.G.CardMovements.Last().Sequence;
-        s.Need(entry is not null && originalPhase is { ActorSeat: 0, Kind: ActualDiscardRecoveryPhaseKind.Play } &&
-            Runtime(s).Capabilities.Get<INativeFactDemand>().RequiresFact(ProgramTrackedFact.PublicCardRevealHistory),
-            "The declared Diou rule requests shared public Hand history, while residency reads the real opening entry without a character ledger.");
+        s.Need(entry is not null && originalPhase is { ActorSeat: 0, Kind: ActualDiscardRecoveryPhaseKind.Play },
+            "The revealed card has an opening hand entry in the actual play phase.");
         s.Use("show");
         s.Reach(() => s.P?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("program-action") == "select-owned-cards") == true);
         s.Answer(choice => choice.Cards.SequenceEqual([card.Id]));

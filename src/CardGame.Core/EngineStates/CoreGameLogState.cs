@@ -3,7 +3,6 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameLogState : Contracts.ICoreGameLogLogLogSequenceAccess, Contracts.ICoreGameLogLogAccess, Contracts.ICoreGameLogLogSequenceAccess
 {
     private List<GameLogEntry> _log = [];
-    internal ref readonly List<GameLogEntry> ReferenceToLog => ref _log;
 
     private int _logSequence = default !;
     internal ref int ReferenceToLogSequence => ref _logSequence;

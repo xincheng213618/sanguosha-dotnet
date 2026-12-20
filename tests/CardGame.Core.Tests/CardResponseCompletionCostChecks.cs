@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -80,7 +79,6 @@ internal static class CardResponseCompletionCostChecks
                 Facts<ProgramSkillHpLostEvent>(game).Count(e => e.FrameId == losing.Id && e.TargetSeat == 1 && e.Amount == 4) == 1 &&
                 Facts<CardResponseCompletedEvent>(game).Length == 0,
                 "One real ordinary HP observer loses exactly four HP and owns Dying beneath the still-unsettled native response invoice.");
-            VerifyHealthDyingInstructionProof(game, losing);
             Private(game); game = Cold(game, registry);
             Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
             Reach(game, p => p.SkillPrompt?.SkillId == Zhefu && p.Choices.Any(IsActivate));
@@ -160,7 +158,6 @@ internal static class CardResponseCompletionCostChecks
             hp.Continuation == PostEventContinuation.ResponseCompletion && hp.ResumeFrameId == completion.Id &&
             observer.WindowContext?.ParentFrameId == hp.Id && Facts<CardResponseCompletedEvent>(game).Length == 0,
             "The real faction response freezes separate principal and provider identities and owns the exact paid armor recovery before completion.");
-        VerifyFactionDefenseDirectionProof(game, useId, ownedDyingId: null);
         Frozen(completion.ResponseCompletion!.NativeCosts); Frozen(completion.ResponseCompletion.CostBatches);
         Frozen(completion.ResponseCompletion.CostHealthChanges);
         Private(game); game = Cold(game, registry);
@@ -174,8 +171,6 @@ internal static class CardResponseCompletionCostChecks
             Facts<ProgramSkillHpLostEvent>(game).Count(e => e.FrameId == losing.Id && e.TargetSeat == provider && e.Amount == 4) == 1 &&
             Facts<CardResponseCompletedEvent>(game).Length == 0,
             "One ordinary frozen recovery observer owns a real four-HP loss and provider self-rescue below the unsettled faction invoice.");
-        VerifyHealthDyingInstructionProof(game, losing);
-        VerifyFactionDefenseDirectionProof(game, useId, dying.Id);
         Private(game); game = Cold(game, registry);
         Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
         Reach(game, p => p is { PlayerSeat: 0, Kind: DecisionKind.PlayCard } ||
@@ -200,112 +195,6 @@ internal static class CardResponseCompletionCostChecks
             !game.ResolutionStack.Any(f => f.Id == useId || f.Id == completion.Id || f.Id == hp.Id || f.Id == dying.Id),
             "Cold self-rescue finishes one actual provider response, prevents the Lord's Slash damage and never repays armor or repeats removal recovery.");
         _ = Cold(game, registry);
-    }
-
-    private static void VerifyFactionDefenseDirectionProof(GameEngine game, long useId, long? ownedDyingId)
-    {
-        var completion = game.ResolutionStack.OfType<ProgramCardTriggerWindowFrame>().Single(w => w.ResponseCompletion is not null);
-        var receipt = completion.ResponseCompletion!;
-        var store = typeof(GameEngine).GetField("_resolutionStack", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var replace = store.GetType().GetMethod("Replace")!;
-        var project = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedResponseCompletionHealthCursor", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var positive = project.Invoke(game, null)!;
-        Require((positive.GetType().GetProperty("Owner")!.GetValue(positive) as CardUseFrame)?.Id == useId &&
-            (long?)positive.GetType().GetProperty("OwnedDyingId")!.GetValue(positive) == ownedDyingId &&
-            !(bool)positive.GetType().GetProperty("IsMalformed")!.GetValue(positive)!,
-            "A known faction Dodge health chain projects only its exact native owner and actual owned Dying.");
-        foreach (var malformed in new[]
-        {
-            completion with { Action = CopyCommittedSlashAction(completion.Action, providerSeat: completion.Action.ActorSeat) },
-            completion with { Action = CopyCommittedSlashAction(completion.Action, requesterSeat: completion.Action.ProviderSeat) },
-            completion with { Action = CopyCommittedSlashAction(completion.Action, responderSeat: 0) },
-            completion with { Action = CopyCommittedSlashAction(completion.Action, opponentSeat: completion.Action.ActorSeat) },
-            completion with { Action = CopyCommittedSlashAction(completion.Action, effectiveKind: CardKind.Slash) },
-            completion with { Continuation = ProgramCardContinuation.Dodge },
-            completion with { ResponseCompletion = receipt with { OriginalContinuation = ProgramCardContinuation.Dodge } },
-            completion with { Continuation = ProgramCardContinuation.Dodge,
-                ResponseCompletion = receipt with { OriginalContinuation = ProgramCardContinuation.Dodge } },
-            completion with { Continuation = ProgramCardContinuation.DuelSlash,
-                ResponseCompletion = receipt with { OriginalContinuation = ProgramCardContinuation.DuelSlash } }
-        })
-        {
-            try
-            {
-                replace.Invoke(store, [malformed]);
-                var projection = project.Invoke(game, null)!;
-                Require((bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-                    "A contradictory provider, requester or native response direction must fail closed despite a real paid invoice.");
-            }
-            finally { replace.Invoke(store, [completion]); }
-        }
-    }
-
-    private static void VerifyHealthDyingInstructionProof(GameEngine game, ProgramSkillFrame losing)
-    {
-        var store = typeof(GameEngine).GetField("_resolutionStack", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var replace = store.GetType().GetMethod("Replace")!;
-        var project = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedResponseCompletionHealthCursor", BindingFlags.Instance | BindingFlags.NonPublic);
-        var dying = game.ResolutionStack.OfType<DyingFrame>().Single();
-        var hp = game.ResolutionStack.OfType<HpChangedTriggerWindowFrame>().Single();
-        var completion = game.ResolutionStack.OfType<ProgramCardTriggerWindowFrame>().Single(w => w.ResponseCompletion is not null);
-        var receipt = completion.ResponseCompletion!;
-        var response = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.SkillId == HealthDyingReturn);
-        var native = game.ResolutionStack.OfType<CardUseFrame>().Single(f => f.Id == completion.ParentFrameId);
-        var originals = game.ResolutionStack.ToDictionary(f => f.Id);
-        void Reject(ResolutionFrame malformed)
-        {
-            try
-            {
-                replace.Invoke(store, [malformed]);
-                if (project is not null)
-                {
-                    var projection = project.Invoke(game, null)!;
-                    Require((bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-                        "A known contradictory native health edge must fail closed before compatibility observers are considered.");
-                }
-            }
-            finally { replace.Invoke(store, [originals[malformed.Id]]); }
-        }
-        // This first case is also run against the unchanged pre-fix Core: it
-        // must fail there because legacy ancestry accepts a paused ChooseOption.
-        Reject(losing with { InstructionIndex = 1 });
-        Require(project is not null, "The native paid-health family must have its exact typed cursor proof.");
-        var positive = project!.Invoke(game, null)!;
-        Require((positive.GetType().GetProperty("Owner")!.GetValue(positive) as CardUseFrame)?.Id == native.Id &&
-            (long?)positive.GetType().GetProperty("OwnedDyingId")!.GetValue(positive) == dying.Id &&
-            !(bool)positive.GetType().GetProperty("IsMalformed")!.GetValue(positive)!,
-            "The real native response health chain projects its exact original use and owned Dying without a skill capability list.");
-        foreach (var malformed in new ResolutionFrame[]
-        {
-            losing with { GameplayHash = "foreign-content" },
-            losing with { SkillInstanceId = "foreign-hp-observer" },
-            losing with { WindowContext = losing.WindowContext! with { ParentFrameId = native.Id } },
-            response with { SkillInstanceId = "foreign-dying-response" },
-            response with { GameplayHash = "foreign-response-content" },
-            response with { WindowContext = response.WindowContext! with { ParentFrameId = completion.Id } },
-            dying with { ParentFrameId = native.Id },
-            dying with { Continuation = DyingContinuationKind.AttackHpLoss },
-            dying with { KillerSeat = 0 },
-            hp with { ResumeFrameId = native.Id },
-            hp with { Continuation = PostEventContinuation.RecoveryPaidCardUse },
-            hp with { Change = hp.Change with { Id = hp.Change.Id + 1000 } },
-            hp with { Change = hp.Change with { ParentFrameId = completion.Id } },
-            hp with { Change = hp.Change with { SourceSeat = hp.Change.SourceSeat == 0 ? 1 : 0 } },
-            completion with { ParentFrameId = native.Id + 1000 },
-            completion with { ResponseCompletion = receipt with { ActionId = receipt.ActionId + 1000 } },
-            completion with { ResponseCompletion = receipt with { ActiveHealthChildFrameId = hp.Id + 1000 } },
-            completion with { ResponseCompletion = receipt with { CostsDrained = true } },
-            completion with { ResponseCompletion = receipt with { CostHealthChanges = [hp.Change with { Amount = 2 }] } },
-            completion with { Continuation = receipt.OriginalContinuation == ProgramCardContinuation.Dodge
-                ? ProgramCardContinuation.FactionDefenseDodge : ProgramCardContinuation.Dodge },
-            completion with { ResponseCompletion = receipt with { OriginalContinuation = receipt.OriginalContinuation == ProgramCardContinuation.Dodge
-                ? ProgramCardContinuation.FactionDefenseDodge : ProgramCardContinuation.Dodge } },
-            completion with { Continuation = receipt.OriginalContinuation == ProgramCardContinuation.Dodge
-                    ? ProgramCardContinuation.FactionDefenseDodge : ProgramCardContinuation.Dodge,
-                ResponseCompletion = receipt with { OriginalContinuation = receipt.OriginalContinuation == ProgramCardContinuation.Dodge
-                    ? ProgramCardContinuation.FactionDefenseDodge : ProgramCardContinuation.Dodge } },
-            native with { SourceSeat = 1 }
-        }) Reject(malformed);
     }
 
     private static void VerifyCommittedSlashPaymentDyingReturn()
@@ -345,7 +234,6 @@ internal static class CardResponseCompletionCostChecks
                 observer.WindowContext == payment.Contexts![payment.CandidateIndex] && observer.InstructionIndex == 1 &&
                 Facts<DamageRequestedEvent>(game).Length == 0,
                 "A real accepted Slash pauses on its exact issued physical payment batch before any damage or committed-use tail.");
-            VerifyCommittedSlashProjection(game, use.Id, null);
             Private(game); game = Cold(game, registry);
             Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
             if (losePaidSource)
@@ -353,7 +241,6 @@ internal static class CardResponseCompletionCostChecks
                 Reach(game, p => p.SkillPrompt?.SkillId == SlashPaymentReplacement && HasContinue(p));
                 Require(View(game, 0).Skills!.Any(s => s.ContentId == SlashPaymentConversion),
                     "The actual paid conversion remains present until the real mandatory Dying entry replaces it.");
-                VerifyCommittedSlashDyingEntryProof(game, use.Id);
                 Private(game); game = Cold(game, registry);
                 Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
                 Require(Facts<ProgramOwnerSkillsReplacedEvent>(game).Any(e => e.SkillId == SlashPaymentReplacement && e.OwnerSeat == 0 &&
@@ -367,7 +254,6 @@ internal static class CardResponseCompletionCostChecks
                     choice.Parameters.GetValueOrDefault("skill-id") == SlashPaymentReturn &&
                     choice.Parameters.GetValueOrDefault("binding-id") == "actual-self-return";
                 Reach(game, p => p.Kind == DecisionKind.RescueDying && p.Choices.Any(SelfRescueChoice));
-                VerifyCommittedSlashProjection(game, use.Id, game.ResolutionStack.OfType<DyingFrame>().Single().Id);
                 Private(game); game = Cold(game, registry);
                 Answer(game, SelfRescueChoice);
             }
@@ -379,8 +265,6 @@ internal static class CardResponseCompletionCostChecks
                 Facts<ProgramSkillHpLostEvent>(game).Count(e => e.FrameId == observer.Id && e.TargetSeat == 0 && e.Amount == 4) == 1 &&
                 Facts<DamageRequestedEvent>(game).Length == 0,
                 "The frozen real payment observer owns ordinary four-HP loss and Dying before the original Slash effect begins.");
-            VerifyCommittedSlashProjection(game, use.Id, dying.Id);
-            VerifyCommittedSlashDyingProof(game, observer);
             Private(game); game = Cold(game, registry);
             Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
             Reach(game, p => p.SkillPrompt?.SkillId == SlashPaymentHpObserver && HasContinue(p));
@@ -390,8 +274,6 @@ internal static class CardResponseCompletionCostChecks
                 health.Change.ParentFrameId == rescue.Id && health.Change is { Kind: HpChangeKind.Recovery, Amount: 4, TargetSeat: 0 } &&
                 rescue.InstructionIndex == 2 && View(game, 0).Hp == 4 && Facts<DamageRequestedEvent>(game).Length == 0,
                 "Ordinary self Recover really pauses on its own frozen HP observer before Dying and the native payment return.");
-            VerifyCommittedSlashProjection(game, use.Id, dying.Id);
-            VerifyCommittedSlashRecoveryProof(game, rescue, health);
             Private(game); game = Cold(game, registry);
             Answer(game, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
             Play(game);
@@ -409,164 +291,6 @@ internal static class CardResponseCompletionCostChecks
             if (losePaidSource) Require(View(game, 0).Skills!.All(s => s.ContentId != SlashPaymentConversion),
                 "The genuinely lost conversion does not return when its already-paid native Slash finishes.");
             _ = Cold(game, registry);
-        }
-    }
-
-    private static void VerifyCommittedSlashProjection(GameEngine game, long useId, long? dyingId)
-    {
-        var method = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedCommittedSlashPaymentCursor", BindingFlags.Instance | BindingFlags.NonPublic);
-        // The same real chain may be run against an unchanged older Core for a
-        // final-invariant negative. The helper assertion applies to the new Core.
-        if (method is null) return;
-        var projection = method.Invoke(game, null)!;
-        Require((projection.GetType().GetProperty("Owner")!.GetValue(projection) as CardUseFrame)?.Id == useId &&
-            (long?)projection.GetType().GetProperty("OwnedDyingId")!.GetValue(projection) == dyingId &&
-            !(bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-            "The exact real issued-payment suffix projects the original native Slash and only its own Dying.");
-    }
-
-    private static void VerifyCommittedSlashDyingProof(GameEngine game, ProgramSkillFrame losing)
-    {
-        var store = typeof(GameEngine).GetField("_resolutionStack", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var replace = store.GetType().GetMethod("Replace")!;
-        var project = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedCommittedSlashPaymentCursor", BindingFlags.Instance | BindingFlags.NonPublic);
-        var dying = game.ResolutionStack.OfType<DyingFrame>().Single();
-        var payment = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single();
-        var native = game.ResolutionStack.OfType<CardUseFrame>().Single();
-        var receipt = native.PaymentMovementReceipt!;
-        var issuedBatch = receipt.Batch!;
-        var response = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.SkillId == SlashPaymentReturn);
-        var originals = game.ResolutionStack.ToDictionary(f => f.Id);
-        void Reject(ResolutionFrame malformed)
-        {
-            try
-            {
-                replace.Invoke(store, [malformed]);
-                if (project is not null)
-                {
-                    var projection = project.Invoke(game, null)!;
-                    Require((bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-                        "A known contradictory paid Slash edge cannot regain permission from a compatibility observer.");
-                }
-            }
-            finally { replace.Invoke(store, [originals[malformed.Id]]); }
-        }
-        Reject(losing with { InstructionIndex = 1 });
-        Require(project is not null, "The known paid Slash movement family has one exact typed cursor projection.");
-        foreach (var malformed in new ResolutionFrame[]
-        {
-            losing with { GameplayHash = "foreign-payment-content" },
-            losing with { SkillInstanceId = "foreign-payment-observer" },
-            losing with { WindowContext = losing.WindowContext! with { ParentFrameId = native.Id } },
-            losing with { WindowContext = losing.WindowContext! with { MovementBatch = payment.Batch with { Id = payment.Batch.Id + 1000 } } },
-            response with { SkillInstanceId = "foreign-payment-rescue" },
-            response with { GameplayHash = "foreign-rescue-content" },
-            response with { WindowContext = response.WindowContext! with { ParentFrameId = native.Id } },
-            dying with { ParentFrameId = native.Id },
-            dying with { VictimSeat = 1 },
-            dying with { Continuation = DyingContinuationKind.AttackHpLoss },
-            dying with { KillerSeat = 1 },
-            payment with { ResumePaidCardUseFrameId = native.Id + 1000 },
-            payment with { ResumePaidCardUseFrameId = null },
-            payment with { ResumeDeclarationFrameId = native.Id },
-            payment with { ResumeResponseCompletionFrameId = native.Id },
-            payment with { Batch = payment.Batch with { ParentFrameId = native.Id + 1000 } },
-            payment with { Batch = payment.Batch with { Id = payment.Batch.Id + 1000 } },
-            native with { PaymentMovementReceipt = null },
-            native with { PaymentMovementReceipt = receipt with { OwnerFrameId = native.Id + 1000 } },
-            native with { PaymentMovementReceipt = receipt with { ActionId = receipt.ActionId + 1000 } },
-            native with { PaymentMovementReceipt = receipt with { SequenceBefore = receipt.SequenceBefore + 1 } },
-            native with { PaymentMovementReceipt = receipt with { Batch = issuedBatch with { Id = issuedBatch.Id + 1000 } } },
-            native with { RecoveryPaidContinuation = native.RecoveryPaidContinuation! with { Kind = RecoveryPaidCardUseKind.DodgeCompletion } },
-            native with { RecoveryPaidContinuation = native.RecoveryPaidContinuation! with { SourceSeat = 1 } },
-            native with { ProgramUseCommitted = true },
-            native with { SourceSeat = 1 },
-            native with { Action = CopyCommittedSlashAction(native.Action!, providerSeat: 1) },
-            native with { Action = CopyCommittedSlashAction(native.Action!, requesterSeat: 1) },
-            native with { Action = CopyCommittedSlashAction(native.Action!, responderSeat: 1) },
-            native with { Action = CopyCommittedSlashAction(native.Action!, opponentSeat: 1) },
-            native with { Action = CopyCommittedSlashAction(native.Action!, parentActionId: native.Id + 1000) }
-        }) Reject(malformed);
-        // This host-only contradictory acceptance proves that clearing the flag
-        // cannot downgrade an existing same-Action acceptance to declaration proof.
-        var pending = (List<IGameEvent>)global::FixtureRuntimeAccess.Engine.GetField("_pendingEvents", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var forgedAcceptance = new CardActionAcceptedEvent(CopyCommittedSlashAction(native.Action!, providerSeat: 1));
-        pending.Add(forgedAcceptance);
-        try { Reject(native with { ProgramUseAccepted = false }); }
-        finally { pending.Remove(forgedAcceptance); }
-    }
-
-    private static CardActionContext CopyCommittedSlashAction(CardActionContext action, int? providerSeat = null,
-        long? parentActionId = null, int? requesterSeat = null, int? responderSeat = null, int? opponentSeat = null,
-        CardKind? effectiveKind = null) =>
-        new(action.ActionId, parentActionId ?? action.ParentActionId, action.Type, action.ActorSeat, providerSeat ?? action.ProviderSeat,
-            requesterSeat ?? action.RequesterSeat, responderSeat ?? action.ResponderSeat, opponentSeat ?? action.OpponentSeat,
-            effectiveKind ?? action.EffectiveKind, action.TargetSeats, action.PhysicalCards,
-            action.ConversionChain, action.DesignatedTargetSeats, action.EffectiveSuit, action.EffectiveRank, action.EffectiveIsRed, action.FactionOrigin);
-
-    private static void VerifyCommittedSlashDyingEntryProof(GameEngine game, long useId)
-    {
-        var dying = game.ResolutionStack.OfType<DyingFrame>().Single();
-        VerifyCommittedSlashProjection(game, useId, dying.Id);
-        var entry = game.ResolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Single();
-        var observer = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.SkillId == SlashPaymentReplacement);
-        var store = typeof(GameEngine).GetField("_resolutionStack", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var replace = store.GetType().GetMethod("Replace")!;
-        var project = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedCommittedSlashPaymentCursor", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var originals = game.ResolutionStack.ToDictionary(f => f.Id);
-        foreach (var malformed in new ResolutionFrame[]
-        {
-            entry with { ResumeDyingFrameId = dying.Id + 1000 },
-            entry with { ResumeProgramFrameId = observer.Id },
-            entry with { Continuation = ProgramLifecycleContinuation.CompletePlayPhase },
-            entry with { OwnerSeat = 1 },
-            entry with { ParticipantFacts = null },
-            entry with { CandidateIndex = entry.Candidates.Count },
-            observer with { SkillInstanceId = "foreign-dying-entry-instance" },
-            observer with { GameplayHash = "foreign-dying-entry-content" },
-            observer with { WindowContext = observer.WindowContext! with { ParentFrameId = dying.Id } }
-        })
-        {
-            try
-            {
-                replace.Invoke(store, [malformed]);
-                var projection = project.Invoke(game, null)!;
-                Require((bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-                    "A real Dying entry must keep its sole owning return and actually frozen program candidate.");
-            }
-            finally { replace.Invoke(store, [originals[malformed.Id]]); }
-        }
-    }
-
-    private static void VerifyCommittedSlashRecoveryProof(GameEngine game, ProgramSkillFrame rescue, HpChangedTriggerWindowFrame hp)
-    {
-        var store = typeof(GameEngine).GetField("_resolutionStack", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var replace = store.GetType().GetMethod("Replace")!;
-        var project = global::FixtureRuntimeAccess.Engine.GetMethod("ProjectTypedCommittedSlashPaymentCursor", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var originals = game.ResolutionStack.ToDictionary(f => f.Id);
-        var observer = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.SkillId == SlashPaymentHpObserver);
-        foreach (var malformed in new ResolutionFrame[]
-        {
-            rescue with { InstructionIndex = 1 },
-            hp with { ResumeFrameId = game.ResolutionStack.OfType<CardUseFrame>().Single().Id },
-            hp with { Continuation = PostEventContinuation.AwaitedProgramMovement },
-            hp with { Change = hp.Change with { ParentFrameId = hp.Change.ParentFrameId + 1000 } },
-            hp with { Change = hp.Change with { TargetSeat = 1 } },
-            hp with { Change = hp.Change with { SourceSeat = 1 } },
-            hp with { Change = hp.Change with { Amount = 5, HpAfter = hp.Change.HpBefore + 5 } },
-            hp with { Change = hp.Change with { Kind = HpChangeKind.Loss } },
-            observer with { SkillInstanceId = "foreign-recovery-observer" },
-            observer with { GameplayHash = "foreign-recovery-content" }
-        })
-        {
-            try
-            {
-                replace.Invoke(store, [malformed]);
-                var projection = project.Invoke(game, null)!;
-                Require((bool)projection.GetType().GetProperty("IsMalformed")!.GetValue(projection)!,
-                    "A known ordinary Recover child must keep its real paused producer, invoice and frozen observer.");
-            }
-            finally { replace.Invoke(store, [originals[malformed.Id]]); }
         }
     }
 

@@ -2,7 +2,6 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using CardGame.Wpf;
@@ -91,7 +90,7 @@ internal static class QizhengUiChecks
             var button = Program.Find<Button>(root)
                 .Single(b => b.Command == model.SelectSkillChoiceCommand && ReferenceEquals(b.CommandParameter, choice));
             var revision = game.Revision;
-            typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+            button.Command!.Execute(button.CommandParameter);
             Program.Assert(game.Revision == revision + 1 && game.AcceptedCommands.Last() is AnswerPromptCommand answer &&
                 answer.Choice == choice.Id, "The actual Qizheng button must commit its published choice once.");
         }

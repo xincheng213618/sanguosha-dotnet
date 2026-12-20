@@ -37,12 +37,12 @@ internal static class BoundaryLiDianChecks
             Reach(game,p=>p.SkillPrompt?.SkillId=="fixture:li-recovery");
             Require(game.ResolutionStack.OfType<HpChangedTriggerWindowFrame>().Any(),"A real optional HP recovery observer pauses the rescue subtree.");
             ReplayFourViews(game,registry);
-            recoveredHand=Zones(game).CardsAt(CardLocation.Hand(1)).Count;
+            recoveredHand=game.CreateSnapshot(1).Players[1].HandCount;
             if(child.EndsWith("-activate",StringComparison.Ordinal))Activate(game);else Skip(game);
             ReplayFourViews(game,registry);
         }
         Reach(game,p=>p.Choices.Any(c=>c.Parameters.GetValueOrDefault("program-action")=="select-subset"));
-        Require(recoveredHand is null || Zones(game).CardsAt(CardLocation.Hand(1)).Count==recoveredHand+(child.EndsWith("-activate",StringComparison.Ordinal)?1:0),
+        Require(recoveredHand is null || game.CreateSnapshot(1).Players[1].HandCount==recoveredHand+(child.EndsWith("-activate",StringComparison.Ordinal)?1:0),
             "The actual optional recovery observer completes its selected effect once or skips it.");
         Require(game.State.Players[1].IsAlive&&game.State.Players[1].Hp==1&&P(game)!.ValidCardIds.SequenceEqual(receipt)&&
             P(game)!.Choices.All(c=>c.Cards.Count==1&&receipt.Contains(c.Cards[0])),"The saved participant receives only a complete real Draw receipt choice.");
@@ -52,7 +52,7 @@ internal static class BoundaryLiDianChecks
         Reach(game,p=>p.Choices.Any(c=>c.Parameters.GetValueOrDefault("program-action")=="skip"));Skip(game);if(converted)Reach(game,p=>p.SkillPrompt?.SkillId=="fixture:li-offturn");else Settle(game);ReplayFourViews(game,registry);
         Require(game.CardMovements.Count(m=>m.CardId==peach.Id&&m.From==CardLocation.Hand(0))==1&&
             game.CardMovements.Count(m=>m.CardId==receipt[0]&&m.From==CardLocation.Hand(0)&&m.To==CardLocation.Hand(1))==1&&
-            Zones(game).GetLocation(receipt[1])==CardLocation.Hand(0)&&
+            game.CreateCardZoneDiagnostics().Single(c => c.CardId == receipt[1]).Location==CardLocation.Hand(0)&&
             game.Events.Select(e=>e.Payload).OfType<DyingResolvedEvent>().Any(e=>e.Survived),
             "One original-hand Peach saves the recipient once, then one receipt entity transfers once.");
         Console.WriteLine($"{(converted?"Converted Peach/Jijiu rescue":"Physical Peach rescue")} ({child}) accepted revision={game.Revision}; originalCost={peach.Id}/{peach.Kind}; receipt=[{string.Join(',',receipt)}]; four-view cold prefixes match.");
@@ -82,9 +82,7 @@ internal static class BoundaryLiDianChecks
     private static void Driver(GameEngine g,string id,int[]? targets=null)=>Accept(g,new UseProgramSkillCommand(0,"fixture:li-driver",id,[],targets??[],g.Revision,P(g)!.PromptId));
     internal static void Accept(GameEngine g,GameCommand command){var r=g.Submit(command);Require(r.Accepted,r.Error?.Message??"Command rejected.");}
     internal static void Require(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
-    internal static int[] Pile(GameEngine g)=>Zones(g).CardsAt(CardLocation.DrawPile).Reverse().Select(c=>c.Id).ToArray();
-    private static CardZoneStore Zones(GameEngine g)=>(CardZoneStore)typeof(GameEngine).GetField("_cardZones",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(g)!;
-    private static CharacterState[] Players(GameEngine g)=>((IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(g)!).ToArray();
+    internal static int[] Pile(GameEngine g) => g.CreateCardZoneDiagnostics().Where(c => c.Location == CardLocation.DrawPile).OrderByDescending(c => c.ZoneIndex).Select(c => c.CardId).ToArray();
     internal static ProgramSkillFrame Frame(GameEngine g)=>g.ResolutionStack.OfType<ProgramSkillFrame>().Last();
     internal static void Private(GameEngine g){var rev=g.Revision;var p=P(g)!;var ids=Frame(g).TopReorder!.ViewedCardIds;for(var i=0;i<4;i++){var view=g.CreateSnapshot(i);Require((view.PendingDecision!=null)==(i==p.PlayerSeat) && (i==p.PlayerSeat ? view.PrivateRevealedCards!.Select(c=>c.Id).SequenceEqual(ids) : view.PrivateRevealedCards==null),"Four viewers see only their own private prompt and exact private faces.");}Require(g.Revision==rev,"Pure views do not advance.");}
     internal static void Replay(GameEngine g,ContentRegistry r){var restored=GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())),r);Require(restored.Revision==g.Revision&&Pile(restored).SequenceEqual(Pile(g))&&JsonSerializer.Serialize(restored.CreateSnapshot(0))==JsonSerializer.Serialize(g.CreateSnapshot(0)),"Cold accepted-command prefix reconstructs state and private prompt.");}

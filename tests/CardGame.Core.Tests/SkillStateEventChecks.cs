@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -85,8 +84,7 @@ internal static class SkillStateEventChecks
     {
         public GameEngine G { get; private set; } = game;
         public PendingDecision? Pending => Enumerable.Range(0, 4).Select(seat => G.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);
-        private CharacterState Player(int seat) => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(G)!)[seat];
+        private CharacterState Player(int seat) => G.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
         public bool Effective(int seat, string skill) => G.NationalSkillsEntries.HasRuntimeSkill(Player(seat), skill);
         public SkillStateRestriction[] Leases() => Enumerable.Range(0, 4).SelectMany(seat => Player(seat).SkillGrants.Restrictions).ToArray();
         public T[] E<T>() => G.Events.Select(e => e.Payload).OfType<T>().ToArray();

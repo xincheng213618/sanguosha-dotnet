@@ -16,12 +16,10 @@ using CardGame.Core;
 internal static class IdentityAiEvaluation
 {
     private static readonly string[] Camps = ["LordAndLoyalists", "Rebels", "Renegade"];
-    private static readonly FieldInfo BrainsField = global::FixtureRuntimeAccess.Engine.GetField(
+    private static readonly PropertyInfo BrainsField = typeof(GameEngine).GetProperty(
         "_aiBrains", BindingFlags.Instance | BindingFlags.NonPublic) ??
         throw new InvalidOperationException("Identity evaluation cannot find the engine AI map.");
-    private static readonly FieldInfo GeneratedCardsField = global::FixtureRuntimeAccess.Engine.GetField(
-        "_generatedPhysicalCardIds", BindingFlags.Instance | BindingFlags.NonPublic) ??
-        throw new InvalidOperationException("Identity evaluation cannot find native physical-card generation provenance.");
+    private static readonly FieldInfo Weapons = typeof(GameEngine).GetField("_advancedWeapons", BindingFlags.Instance | BindingFlags.NonPublic)!;
     private const int MaximumTurns = 240;
 
     public static int Run(string output, int seeds = 12,
@@ -392,8 +390,7 @@ internal static class IdentityAiEvaluation
     private static string BoundedError(Exception exception) => BoundedText(exception.ToString());
     private static string BoundedText(string text) => text.Length <= 16384 ? text : text[..16384] + "\n[truncated at 16384 characters]";
     private static IReadOnlySet<int> GeneratedCards(GameEngine game) =>
-        GeneratedCardsField.GetValue(game) as IReadOnlySet<int> ??
-        throw new InvalidOperationException("Identity evaluation found an unexpected native generated-card set.");
+        ((CardGame.Core.EngineStates.Contracts.ICoreGameEngineAdvancedWeaponsGeneratedPhysicalCardIdsAccess)Weapons.GetValue(game)!)._generatedPhysicalCardIds;
     private static string SelectedDecisionHash(IReadOnlyList<AiThoughtRecord> thoughts)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -442,13 +439,6 @@ internal static class IdentityAiEvaluation
     private sealed class MatchProgressProbe : IDisposable
     {
         private const int MaximumProgressSamples = 256;
-        private static readonly Dictionary<string, MemberInfo> DiagnosticFields = new[]
-        {
-            "_turnNumber", "_currentSeat", "_phase", "_status", "_thoughtSequence", "_resolutionSequence",
-            "_movementSequence", "_pendingEvents", "_cardMovements", "_resolutionStack", "_aiThoughts", "_pendingDecisionBacking"
-        }.ToDictionary(name => name, name => (MemberInfo?)FixtureRuntimeAccess.Engine.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic) ??
-            (name == "_resolutionSequence" ? FixtureRuntimeAccess.Engine.GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic) : null) ??
-            throw new InvalidOperationException("Identity progress diagnostics cannot find " + name));
         private readonly EvaluationJournal _journal;
         private readonly MatchIdentity _identity;
         private readonly Stopwatch _watch = Stopwatch.StartNew();
@@ -475,13 +465,6 @@ internal static class IdentityAiEvaluation
             _journal.Write(new { Kind = "InitialSetup", Utc = DateTimeOffset.UtcNow, Match = _identity,
                 InitialStateHash = hash, Roster = roster, TrustedLocalOnly = true });
 
-        private static object? ReadDiagnostic(GameEngine game, string name) => DiagnosticFields[name] switch
-        {
-            FieldInfo field => field.GetValue(game),
-            PropertyInfo property => property.GetValue(game),
-            _ => throw new InvalidOperationException("Unsupported identity progress diagnostic " + name)
-        };
-
         private void Sample()
         {
             try
@@ -499,25 +482,12 @@ internal static class IdentityAiEvaluation
                 // diagnostic scalars and immutable last-record references; never
                 // project a view, enumerate mutable zones, call rules or lock it.
                 // Samples need not describe an atomic/committed game state.
-                object? Read(string name) => game is null ? null : ReadDiagnostic(game, name);
-                var frames = Read("_resolutionStack") as IReadOnlyList<ResolutionFrame>;
-                var thoughts = Read("_aiThoughts") as IList;
-                var pending = Read("_pendingDecisionBacking") as PendingDecision;
-                var last = thoughts is { Count: > 0 } ? thoughts[thoughts.Count - 1] as AiThoughtRecord : null;
-                var top = frames is { Count: > 0 } ? frames[frames.Count - 1] as ResolutionFrame : null;
-                var decision = last?.Decision;
+                var match = game?.ComposeNativePlayerViewMatchQueries();
                 _journal.Write(new { Kind = "Progress", Utc = DateTimeOffset.UtcNow, Match = _identity,
                     Stage = Volatile.Read(ref _stage), ElapsedMilliseconds = _watch.ElapsedMilliseconds,
                     ProcessCpuMilliseconds = Math.Round(_process.TotalProcessorTime.TotalMilliseconds, 2),
-                    _process.WorkingSet64, Turn = Read("_turnNumber"), CurrentSeat = Read("_currentSeat"),
-                    Phase = Read("_phase")?.ToString(), Status = Read("_status")?.ToString(),
-                    ThoughtSequence = Read("_thoughtSequence"), ResolutionSequence = Read("_resolutionSequence"),
-                    MovementSequence = Read("_movementSequence"), PendingEvents = (Read("_pendingEvents") as IList)?.Count,
-                    MovementRecords = (Read("_cardMovements") as IList)?.Count, ResolutionDepth = frames?.Count,
-                    TopFrameId = top?.Id, TopFrameKind = top?.Kind.ToString(),
-                    PendingDecisionKind = pending?.Kind.ToString(), PendingActorSeat = pending?.PlayerSeat,
-                    LastDecision = decision is { Length: > 600 } ? decision[..600] : decision,
-                    LastDecisionTurn = last?.TurnNumber,
+                    _process.WorkingSet64, Turn = match?.TurnNumber, CurrentSeat = match?.CurrentSeat,
+                    Phase = match?.Phase.ToString(), Status = match?.Status.ToString(), ResolutionDepth = match?.FrameCount,
                     Limit = "Approximate trusted local observation of uncommitted work; not a snapshot, outcome or decision input." });
             }
             catch (Exception exception)
@@ -543,7 +513,7 @@ internal static class IdentityAiEvaluation
                 // records the actual failed boundary, even for sub-5s failures.
                 StopSampling();
                 const int jsonCharacterLimit = 32768;
-                var pending = ReadDiagnostic(game, "_pendingDecisionBacking") as PendingDecision;
+                var pending = game.PendingDecision;
                 var frames = game.ResolutionStack.TakeLast(6).Select(frame =>
                 {
                     var program = frame as ProgramSkillFrame;

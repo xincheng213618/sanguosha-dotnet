@@ -1,5 +1,4 @@
 using CardGame.Core;
-using System.Reflection;
 using System.Text.Json;
 
 internal static partial class WushuangModeChecks
@@ -40,17 +39,13 @@ internal static partial class WushuangModeChecks
             Accept(game, new FinishWushuangShopCommand(0, game.Revision));
             Drive(game, () => game.State.CurrentSeat == 1 && E<TurnStartedEvent>(game)
                 .Any(turn => turn.ActorSeat == 1 && turn.TurnNumber > ownerTurn));
-            var owner = ((IEnumerable<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(game)!).Single(player => player.Seat == 0);
-            var actualLimit = (int)global::FixtureRuntimeAccess.Engine.GetMethod("GetHandLimit", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(game, [owner])!;
-            var evaluation = (RuleQueryEvaluation)global::FixtureRuntimeAccess.Engine.GetMethod("EvaluateHandLimit", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(game, [owner, false])!;
+            var owner = game.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
+            var actualLimit = game.ComposeNativePlayerViewRulesQueries().GetHandLimit(owner);
             Require(E<TurnEndedEvent>(game).Count(turn => turn.ActorSeat == 0 && turn.TurnNumber == ownerTurn) == 1 &&
                 game.CreateSnapshot(0).Players[0] is { HandLimit: null, MaxHp: 30 } && actualLimit == 30,
                 "After the actual turn ends the temporary Jigong Set expires and the original MaxHp base remains; the off-turn public HandLimit is absent. " +
                 JsonSerializer.Serialize(new { game.State.CurrentSeat, game.State.TurnNumber, OwnerTurn = ownerTurn,
-                    owner.Hp, owner.MaxHp, ActualLimit = actualLimit, evaluation.BaseTerms, evaluation.Stages }));
+                    owner.Hp, owner.MaxHp, ActualLimit = actualLimit }));
             Cold(game, registry);
         }
     }

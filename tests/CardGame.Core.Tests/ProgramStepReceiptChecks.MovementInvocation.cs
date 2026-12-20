@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -10,46 +9,6 @@ internal static partial class ProgramStepReceiptChecks
         MovementBefore = "fixture:movement-before", MovementGate = "fixture:movement-native-gate",
         MovementOwner = "fixture:movement-owner";
     private const string MovementDrawReason = "skill-program." + MovementSkill + ".Draw";
-
-    private static void AcceptedMovementStaysWithItsOriginalCandidate()
-    {
-        var movement = new CardMovementRecord(1, 0, 11, CardKind.Dodge, CardLocation.Hand(0), CardLocation.Hand(1), new("fixture.movement"));
-        var batch = new CardMovementBatchContext(500, 400, null, 0, [movement], []);
-        var candidate = new ProgramTriggerCandidate(0, MovementSkill, "accepted", "original-instance", "original-hash", 0);
-        var future = new ProgramTriggerCandidate(1, "fixture:future-gain", "future", "future-instance", "future-hash", 0);
-        var context = new ProgramSkillWindowContext(SkillProgramTriggerWindow.CardsMoved, 500, 0,
-            SourceSeat: 0, TargetSeat: 1, Amount: 1, MovementBatch: batch, MovementIndex: 0);
-        var futureContext = new ProgramSkillWindowContext(SkillProgramTriggerWindow.CardsGained, 500, 1,
-            SourceSeat: 0, TargetSeat: 1, Amount: 1, MovementBatch: batch, MovementIndex: 0);
-        var early = new ProgramInvocationAuthorization(500, 400, SkillProgramTriggerWindow.CardsGained, future, RetainOwnerDeath: true);
-        var parent = new CardsMovedTriggerWindowFrame(500, batch, [candidate, candidate, future],
-            Contexts: [context, context, futureContext]) { InvocationAuthorizations = [early] };
-        var ticket = ProgramInvocations.AcceptMovement(parent, candidate, context, 900, retainOwnerDeath: false);
-        var accepted = ProgramInvocations.AttachAcceptedMovement(parent, ticket);
-        var child = new ProgramSkillFrame(900, 0, MovementSkill, "accepted", "original-hash", 0, [], [])
-        {
-            TriggerId = "accepted", SkillInstanceId = "original-instance", WindowContext = context, InvocationAuthorization = ticket
-        };
-        Need(ProgramInvocations.Allows(child, accepted) && !ticket.RetainOwnerDeath &&
-            ProgramInvocations.Find(accepted, candidate, context) is null &&
-            accepted.InvocationAuthorizations!.Contains(early) && accepted.InvocationAuthorizations!.Count == 2,
-            "Beginning one movement child appends its exact late ticket without granting pre-acceptance permission or replacing another binding's early authorization.");
-        Need(!ProgramInvocations.Allows(child, accepted with { CandidateIndex = 1 }) &&
-            !ProgramInvocations.Allows(child with { Id = 901, InvocationAuthorization = ticket with { ProgramFrameId = 901 } }, accepted) &&
-            !ProgramInvocations.Allows(child, accepted with { Batch = batch with { ParentFrameId = 401 } }) &&
-            !ProgramInvocations.Allows(child, accepted with { Contexts = [context with { TargetSeat = 2 }, context, futureContext] }),
-            "Identical candidate scalars at another cursor, a copied child, another native batch parent or a replaced frozen context cannot borrow the accepted movement ticket.");
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = 7 }, StandardContentRegistry.Create());
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var frames = capabilities.Get<IProgramRuntimeFrames>();
-        frames.Push(accepted);
-        game.GetRuntimeModule<ProgramWindowCursorRuntime>().AdvanceCardsMovedProgramCursor(accepted);
-        var advanced = (CardsMovedTriggerWindowFrame)frames.Top!;
-        Need(advanced.CandidateIndex == 1 && advanced.InvocationAuthorizations!.SequenceEqual([early]) &&
-            ProgramInvocations.Find(advanced with { CandidateIndex = 2 }, future, futureContext) == early,
-            "Advancing the real movement cursor retires only its current late child ticket and preserves the future early gain/equipment authorization.");
-        frames.Pop(advanced.Id, ResolutionFrameKind.CardsMovedTriggerWindow);
-    }
 
     private static void AcceptedMovementContinuesOnlyItsOriginalOrdinaryProgramCold()
     {

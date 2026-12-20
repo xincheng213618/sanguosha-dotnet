@@ -16,8 +16,7 @@ internal static class FengLinKuaiChecks
         Reach(g, p => p.Choices.Any(c => c.Parameters.GetValueOrDefault("gift-action") == "observed"));
         PromptChoice AiChoice()
         {
-            var router = (ProgramInteractionRouter)typeof(GameEngine).GetProperty("ProgramInteractions",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(g)!;
+            var router = g.GetRuntimeModule<CardGame.Core.EngineOwners.CoreGameEngineProgramLifecycleRuntime>().ProgramInteractions;
             var frame = g.ResolutionStack.OfType<ProgramSkillFrame>().Last();
             var effect = ProgramInstructionResolver.Default.Resolve(frame, r.GetSkill(frame.SkillId).Program!)
                 .GetPausedInstruction(frame.InstructionIndex).Effect;

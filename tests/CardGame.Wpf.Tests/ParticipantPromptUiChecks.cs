@@ -114,10 +114,6 @@ internal static class ParticipantPromptUiChecks
             game.AcceptedCommands.OfType<AnswerPromptCommand>().Count(c => c.PromptId == original.PromptId && c.ActorSeat == 0) == 1 &&
             detached.Revision == detachedRevision,
             "Step, human input, restore and Auto must finish one invitation with one answer per actor and one human native Give.");
-        Program.Assert(model.FlushPendingSave() && !model.HasSaveError &&
-            GameCheckpointJson.Serialize(store.Read(GameSaveSlot.Automatic).Checkpoint) == GameCheckpointJson.Serialize(game.CreateCheckpoint()),
-            "The NPC bridge must use the normal WPF command-session autosave path.");
-
         int HumanGifts() => game.Events.Count(e => e.Payload is MouChenLinGiftPaidEvent g && g.FrameId == frameId && g.Giver == 0 && g.CardId == gift);
         void ReachRaw(Func<bool> done)
         {

@@ -34,8 +34,7 @@ internal static class FrozenHandRosterChecks
         var source=issued.ConditionalSourceReceipt!.Source;
         Answer(g,c=>Branch(c,"draw"));
         Reach(g,()=>P(g)?.SkillPrompt?.SkillId==Watch && P(g)!.Choices.Any(c=>c.Parameters.GetValueOrDefault("option-id")=="continue"));
-        var owner=((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(g)!)[0];
+        var owner=g.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
         Need(owner.IsAlive && owner.SkillGrants.Grants.Any(grant=>grant.GrantId==source.CapabilityGrantId && !grant.IsEnabled) &&
             !owner.SkillGrants.Grants.Any(grant=>grant.SkillId==Skill) && Root(g).Id==id && Root(g).FrozenHandRoster is{Stage:"movement"} &&
             E<ConditionalSkillGrantChangedEvent>(g).Any(e=>!e.Added && e.Source==source && e.SkillId==Skill) &&

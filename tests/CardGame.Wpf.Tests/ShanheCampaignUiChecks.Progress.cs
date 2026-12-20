@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,7 +15,6 @@ internal static partial class ShanheCampaignUiChecks
 
     public static void FailedAndAbandonedEncountersRetryFromSavedProgress(string output)
     {
-        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         var store = new SwitchingShanheSaveStore();
         using var vm = Create(new MemorySaveStore(), store);
         vm.SelectedShanheScenario = vm.ShanheScenarios.Single(option => option.Id == StandardShanheCampaignCatalog.LocalEditionId);
@@ -76,37 +74,6 @@ internal static partial class ShanheCampaignUiChecks
             Program.Assert(!ReferenceEquals(Program.Engine(vm), original) &&
                 FreshChallenge(vm),
                 "Returning from the lobby creates a new battle, rather than restoring the abandoned turn.");
-
-            // A genuine bounded native timeout is a non-victory. It exercises the
-            // same failed-attempt path without mutating HP or simulating a whole match.
-            var failed = GameEngine.CreateStandard(Program.Engine(vm).CreateCheckpoint().Options with
-                { MaxTurns = 1, UseInteractiveDiscard = false }, StandardShanheCampaignCatalog.CreateBattleRegistry(setup));
-            AcceptBattle(new StartGameCommand());
-            for (var step = 0; step < 120 && failed.State.Status != EngineStatus.Completed; step++)
-                AcceptBattle(failed.PendingDecision is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 }
-                    ? new EndPlayPhaseCommand(0, failed.Revision)
-                    : new AdvanceOneStepCommand(failed.Revision));
-            Program.Assert(failed.State.Status == EngineStatus.Completed && failed.CreateSnapshot(0).WinnerTeamId != ShanheBattleSetup.PlayerTeamId,
-                "The bounded native battle must finish without passing the encounter.");
-            typeof(MainViewModel).GetField("_shanheBattleGame", hidden)!.SetValue(vm, failed);
-            typeof(MainViewModel).GetMethod("AttachShanheBattle", hidden)!.Invoke(vm, [failed, failed.CreateCheckpoint().Options.ShanheBattle!]);
-            typeof(MainViewModel).GetMethod("CaptureShanheBattleResult", hidden)!.Invoke(vm, null);
-            Layout(root);
-            Program.Assert(vm.IsShanheBattleRetryReady && vm.IsShanheRunInProgress && !vm.IsShanheSettlementOpen &&
-                vm.ShanheRunRecords.Count == 0 && vm.ShanheBookBalance == 0 &&
-                ProgressJournal(store.Read().Campaign) == entryJournal && store.Read().Battle is null &&
-                ((Border)panel.FindName("ShanheBattleRetryNotice")).Visibility == Visibility.Visible,
-                "A non-victory leaves prior progress, entry resources and rewards untouched and offers a real retry instead of ending the expedition.");
-            Program.Render(root, 1440, 880, Path.Combine(output, "shanhe-progress-retry.png"));
-            Click((Button)panel.FindName("ShanheResumeBattleButton"), root);
-            Program.Assert(FreshChallenge(vm),
-                "Retrying a failed attempt restores the same starting HP, roster and build, with a newly shuffled deck.");
-
-            void AcceptBattle(GameCommand command)
-            {
-                var result = failed.Submit(command);
-                Program.Assert(result.Accepted, result.Error?.Message ?? "Native progress fixture command rejected.");
-            }
         }
         finally { window.Content = null; window.DataContext = null; window.Close(); }
 

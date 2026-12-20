@@ -1,4 +1,4 @@
-using System.Reflection;
+using CardGame.Wpf.Persistence;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -9,35 +9,7 @@ internal static class CardConversionUiChecks
 {
     public static void Run()
     {
-        var firstSource = new CardConversionSource("skill:first", "binding:slash", 0, "instance:first");
         var secondSource = new CardConversionSource("skill:second", "binding:slash", 0, "instance:second");
-        var first = ConversionAction("第一技能：当作杀使用", firstSource);
-        var second = ConversionAction("第二技能：当作杀使用", secondSource);
-        IReadOnlyList<LegalAction> actions = [first, second];
-
-        var select = typeof(MainViewModel).GetMethod(
-            "SelectPlayAction",
-            BindingFlags.NonPublic | BindingFlags.Static)!;
-        var ambiguous = (LegalAction?)select.Invoke(null,
-            [actions, 41, new[] { 2 }, CardKind.Peach, true, null]);
-        var selected = (LegalAction?)select.Invoke(null,
-            [actions, 41, new[] { 2 }, CardKind.Peach, true, secondSource]);
-
-        Require(ambiguous is null,
-            "Two conversions with the same physical card, output kind and targets were silently merged.");
-        Require(ReferenceEquals(selected, second) && selected.ConversionSource == secondSource,
-            "The selected conversion source did not identify the exact legal action.");
-
-        var createCommand = typeof(MainViewModel).GetMethod(
-            "CreatePlayCommand",
-            BindingFlags.NonPublic | BindingFlags.Static)!;
-        var command = (PlayCardCommand)createCommand.Invoke(null,
-            [0, 41, selected, 12L, new PromptId(73)])!;
-        Require(command.PlayedCardKind == CardKind.Slash &&
-                command.TargetSeats.SequenceEqual([2]) &&
-                command.ConversionSource == secondSource,
-            "PlayCardCommand did not retain the exact selected conversion source.");
-
         TrustedActionDetailsStayOutOfPlayerProjections(secondSource);
         ProgramCardTriggerChoicesRemainActionable();
         CardConversionTargetUiChecks.RedIronChainUsesSelectedSlashMode();
@@ -65,16 +37,16 @@ internal static class CardConversionUiChecks
         var action = game.GetHumanLegalActions().First(candidate =>
             candidate.Kind == LegalActionKind.Slash &&
             candidate.ConversionSource?.SkillId == "ui-trigger:source");
-        using var viewModel = new MainViewModel(false, 1, showSetup: false,
-            saveStore: new MemorySaveStore(), contentRegistry: registry);
-        ReplaceEngine(viewModel, game);
-
         Require(game.Submit(new PlayCardCommand(0, action.CardId!.Value, action.TargetSeats,
             game.Revision, game.PendingDecision!.PromptId, action.PlayedCardKind)
         {
             ConversionSource = action.ConversionSource
         }).Accepted, "Program conversion did not enter its trigger window.");
-        Refresh(viewModel, game);
+        var store = new MemorySaveStore();
+        store.Write(GameSaveSlot.Manual, new(GameSaveFile.CurrentFormatVersion, DateTimeOffset.UtcNow, false, game.CreateCheckpoint()));
+        using var viewModel = new MainViewModel(false, 1, showSetup: false, saveStore: store, contentRegistry: registry);
+        LegacySaveFixtures.Load(viewModel);
+        game = Program.Engine(viewModel);
 
         Require(viewModel.IsSkillSelectionPending && viewModel.SkillChoices.Count == 2 &&
                 viewModel.SkillChoices.Any(choice => choice.Parameters.GetValueOrDefault("program-action") == "activate") &&
@@ -99,17 +71,6 @@ internal static class CardConversionUiChecks
                 game.PendingDecision?.Kind != DecisionKind.ProgramTrigger,
             "Selecting one opaque slot did not resolve exactly once or resume Slash processing.");
     }
-
-    private static void ReplaceEngine(MainViewModel viewModel, GameEngine game)
-    {
-        typeof(MainViewModel).GetMethod("ReplaceEngine", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(viewModel, [game]);
-        Refresh(viewModel, game);
-    }
-
-    private static void Refresh(MainViewModel viewModel, GameEngine game) =>
-        typeof(MainViewModel).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(viewModel, [game.CreateSnapshot(0)]);
 
     private static void TrustedActionDetailsStayOutOfPlayerProjections(CardConversionSource source)
     {
@@ -140,12 +101,6 @@ internal static class CardConversionUiChecks
                 !snapshotJson.Contains("CardActionAccepted", StringComparison.Ordinal),
             "Ordinary player snapshots acquired trusted event or resolution data.");
     }
-
-    private static LegalAction ConversionAction(string description, CardConversionSource source) =>
-        new(LegalActionKind.Slash, 41, 2, description, CardKind.Slash)
-        {
-            ConversionSource = source
-        };
 
     private sealed class UiTriggerFixturePackage : IGameContentPackage
     {

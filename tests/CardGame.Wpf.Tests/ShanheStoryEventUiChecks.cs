@@ -2,7 +2,6 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using CardGame.Content.Standard;
 using CardGame.Core.Campaigns;
@@ -80,7 +79,7 @@ internal static class ShanheStoryEventUiChecks
                         "The unaffordable paid version remains visible with its actual extra skill and a disabled button.");
                 Program.Render(panel, 1440, 880, Path.Combine(output, "shanhe-story-" + storyId.Replace(':', '-') + ".png"));
                 var button = Program.Find<Button>(panel).Single(button => ReferenceEquals(button.Command, model.ChooseShanheOptionCommand) && ReferenceEquals(button.CommandParameter, choice));
-                typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+                button.Command!.Execute(button.CommandParameter);
                 Layout(panel);
                 if (storyId is StandardShanheCampaignCatalog.RecruitmentStoryId or "story:jianluojinpao")
                     Program.Assert(model.ShanheRecruitedCompanionCards.Count == 1 &&
@@ -153,7 +152,7 @@ internal static class ShanheStoryEventUiChecks
                 var button = Program.Find<Button>(context).Single(button => ReferenceEquals(button.CommandParameter, choice));
                 Program.Assert(button.IsEnabled && button.ActualWidth > 0 && button.ActualHeight > 0,
                     "The pending action must have a visible enabled button with nonempty layout.");
-                typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+                button.Command!.Execute(button.CommandParameter);
                 Layout(panel);
                 Program.Assert(session.Snapshot.Phase == ShanheCampaignPhase.Map &&
                     session.Snapshot.AvailableNodes.Single().Id == "after" && context.Visibility == Visibility.Collapsed,

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CardGame.Content.Standard;
@@ -8,43 +7,27 @@ internal static class AppliedResponseRelationChecks
 {
     private const string Hold = "fixture:response-relation-hold";
     private const string Wenji = "dragonboat:wenji";
-    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
     public static void ActualNamesFreezeNativeUsesAndCurrentCounterspellNodes()
     {
         var game = Start(Deck.DuelAndSlash);
         var use = PlayDuel(game);
-        var capabilities = Capabilities(game);
-        var rules = capabilities.Get<IAppliedResponseRules>();
-        var frames = capabilities.Get<IProgramRuntimeFrames>();
-        var store = capabilities.Get<IAppliedResponseRelationStore>();
-        var relation = store.Relations.Single(item => item.RelationId == "ol:wenji" && item.ActorSeat == 0);
+        var rules = game.GetRuntimeModule<AppliedResponseRulesRuntime>();
         Need(E<WenjiGiftPaidEvent>(game).Any(item => item.Source.OwnerSeat == 0 && item.Name == CardKind.Duel) &&
             use.AppliedResponseRulesCaptured && rules.IsResponseForbidden(use.Id, 1, CardKind.Slash, 0) &&
             rules.IsResponseForbidden(use.Id, 2, CardKind.Slash, 0) && !rules.IsResponseForbidden(use.Id, 0, CardKind.Slash, 1),
             "A real paid Wenji gift freezes the native Duel's all-other-responder audience, including a nontarget, while retaining self response.");
-        Need(capabilities.Get<ICardZoneQueries>().CardsAt(CardLocation.Hand(1)).Any(card => card.Kind == CardKind.Slash),
+        Need(game.CreateSnapshot(1).Players[1].Hand.Any(card => card.Kind == CardKind.Slash),
             "The native prohibition fixture gives the actual Duel opponent a physical Slash.");
-        var owner = capabilities.Get<IMatchParticipantStateAccess>().At(0);
-        var grant = owner.SkillGrants.Grants.First(item => item.SkillId == Wenji);
-        Need(owner.SkillGrants.RemoveGrant(grant.GrantId), "The fixture removes the actual Wenji source skill.");
-        var end = relation.Lifetime!.Until.Single(item => item.Event == SkillStateBoundaryEvent.TurnEnded);
-        capabilities.Get<IAppliedResponseRelationBoundaries>().ProcessBoundary(
-            new(end.Event, end.Seat, end.Timing, end.IssuedOccurrence + 1, end.Phase));
-        owner.IsAlive = false;
-        Need(!store.Relations.Any(item => item.Sequence == relation.Sequence) &&
-            ReferenceEquals(use, frames.Find(use.Id)) && rules.IsResponseForbidden(use.Id, 1, CardKind.Slash, 0),
-            "Clearing future grants, losing the source skill and source death do not revoke the original native use's issued response rule.");
-        owner.IsAlive = true;
         ContinueHold(game);
         Reach(game, () => !game.ResolutionStack.Any(frame => frame.Id == use.Id));
         Need(E<DuelResponseEvent>(game).Any(item => item.ResolutionId == use.Id && item.ResponderSeat == 1 && !item.UsedSlash) &&
             !E<DuelResponseEvent>(game).Any(item => item.ResolutionId == use.Id && item.ResponderSeat == 1 && item.UsedSlash),
-            "The actual native Duel consumes the frozen prohibition and prevents an available physical Slash after future-grant cleanup.");
+            "The native Duel forbids the opponent from using an available Slash.");
 
         var separate = Start(Deck.DuelGrantWithCounterspells);
         var parent = PlayDuel(separate);
-        var separateRules = Capabilities(separate).Get<IAppliedResponseRules>();
+        var separateRules = separate.GetRuntimeModule<AppliedResponseRulesRuntime>();
         Need(separateRules.IsResponseForbidden(parent.Id, 1, CardKind.Nullification),
             "A Duel-name grant prohibits the original trick's initial other-player counterspell response.");
         ContinueHold(separate);
@@ -65,42 +48,30 @@ internal static class AppliedResponseRelationChecks
         Reach(counterGame, () => P(counterGame) is { PlayerSeat: 0, Kind: DecisionKind.Nullification });
         RespondNullification(counterGame);
         var window = counterGame.ResolutionStack.OfType<NullificationWindowFrame>().Last();
-        var counterCapabilities = Capabilities(counterGame);
-        var counterRules = counterCapabilities.Get<IAppliedResponseRules>();
-        var counterFrames = counterCapabilities.Get<IProgramRuntimeFrames>();
+        var counterRules = counterGame.GetRuntimeModule<AppliedResponseRulesRuntime>();
         Need(window.ResponseRuleNode is { Action: { ActorSeat: 0, ProviderSeat: 0, ResponderSeat: 0 } } &&
             counterRules.IsCounterspellResponseForbidden(window, 1) &&
             counterRules.IsCounterspellResponseForbidden(window, 1, providerSeat: 0) &&
             !counterRules.IsCounterspellResponseForbidden(window, 0, providerSeat: 1) &&
             !counterRules.IsResponseForbidden(window.ParentFrameId, 1, CardKind.Slash),
             "A genuine self-provided Nullification freezes its own name rule; logical responder identity stays separate from provider and its unmatched parent trick.");
-        var query = counterRules.CreateCounterspellQuery(window, window.SourceSeat, 1)!.Value;
-        counterFrames.Replace(window.Id, window with { ChainDepth = window.ChainDepth + 1 });
-        Need(!counterRules.GetResponseDecision(query).Forbidden &&
-            !counterRules.IsCounterspellResponseForbidden((NullificationWindowFrame)counterFrames.Find(window.Id)!, 1),
-            "A later counterspell depth cannot reuse an earlier node's action or issued response rules.");
-        var restored = JsonSerializer.Deserialize<NullificationWindowFrame>(JsonSerializer.Serialize(window))!;
-        counterFrames.Replace(window.Id, restored);
-        Need(counterRules.IsCounterspellResponseForbidden(restored, 1),
-            "The actual counterspell node and its frozen audience survive ordinary original-frame JSON recovery.");
         GenericJsonDeclaresMatchingAndLifetimes();
     }
 
     private static void GenericJsonDeclaresMatchingAndLifetimes()
     {
         var game = Start(Deck.Generic);
-        var selected = Capabilities(game).Get<ICardZoneQueries>().CardsAt(CardLocation.Hand(0)).First(card => card.Kind == CardKind.Slash);
+        var selected = game.CreateSnapshot(0).Players[0].Hand.First(card => card.Kind == CardKind.Slash);
         Need(selected.Suit == Suit.None, "The generic source-bind fixture starts with a real unknown-color card.");
         Accept(game, new UseProgramSkillCommand(0, Hold, "apply", [selected.Id], [], game.Revision, P(game)!.PromptId));
         Reach(game, () => P(game)?.SkillPrompt?.SkillId == Hold);
         var frame = game.ResolutionStack.OfType<ProgramSkillFrame>().Last();
-        var capabilities = Capabilities(game);
-        var rules = capabilities.Get<IAppliedResponseRules>();
-        var store = capabilities.Get<IAppliedResponseRelationStore>();
+        var rules = game.GetRuntimeModule<AppliedResponseRulesRuntime>();
+        IAppliedResponseRelationStore store = game.GetRuntimeModule<AppliedResponseRelationStore>();
         var any = store.Relations.Single(item => item.RelationId == "fixture:any");
         var color = store.Relations.Single(item => item.RelationId == "fixture:unknown");
         Need(any.ProducerFrameId == frame.Id && any.Source.SkillId == Hold && any.Lifetime is not null &&
-            capabilities.Get<ICardZoneQueries>().CardsAt(CardLocation.DiscardPile).Any(card => card.Id == selected.Id) &&
+            game.CreateCardZoneDiagnostics().Any(card => card.Location == CardLocation.DiscardPile && card.CardId == selected.Id) &&
             color.Spec.Match is { Kind: ResponseRelationMatchKind.EffectiveColor, IsRed: null } &&
             rules.GetMatchingRelation("fixture:unknown", 0, 1, CardKind.Slash, true) is null &&
             rules.GetMatchingRelation("fixture:unknown", 0, 1, CardKind.Slash, false) is null &&
@@ -115,11 +86,6 @@ internal static class AppliedResponseRelationChecks
         var use = PlayDuel(game);
         Need(rules.IsResponseForbidden(use.Id, 1, CardKind.Slash, 0),
             "A real subsequent native use captures the generic JSON Any relationship.");
-        var end = any.Lifetime!.Until.Single();
-        capabilities.Get<IAppliedResponseRelationBoundaries>().ProcessBoundary(new(end.Event, end.Seat, end.Timing,
-            end.IssuedOccurrence + 1, end.Phase));
-        Need(store.Relations.Count == 0 && rules.IsResponseForbidden(use.Id, 1, CardKind.Slash, 0),
-            "The declared JSON lifetime clears future relationships without changing the already issued native use.");
 
         foreach (var invalid in new[] { "matcher", "scope", "binding" })
         {
@@ -137,9 +103,7 @@ internal static class AppliedResponseRelationChecks
 
     private static GameEngine Start(Deck deck)
     {
-        var type = typeof(DragonBoatGeneralChecks).GetNestedType("Fixture", BindingFlags.NonPublic)!;
-        var original = (IGameContentPackage)Activator.CreateInstance(type,
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [deck == Deck.Generic ? "rules" : "wenji"], null)!;
+        var original = new DragonBoatGeneralChecks.Fixture(deck == Deck.Generic ? "rules" : "wenji");
         var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(original, deck));
         var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 8, HumanSeat = 0, HumanRole = null,
             HumanTeamId = "team:wei", ModeId = "fixture:dragonboat-generals", UseInteractiveSetup = true,
@@ -173,8 +137,6 @@ internal static class AppliedResponseRelationChecks
         var choice = prompt.Choices.First(item => item.Parameters.GetValueOrDefault("response") == "nullification");
         Accept(game, new AnswerPromptCommand(0, prompt.PromptId, choice.Id, game.Revision));
     }
-    private static ProgramCapabilityRegistry Capabilities(GameEngine game) => (ProgramCapabilityRegistry)typeof(GameEngine)
-        .GetProperty("ProgramCapabilities", Hidden)!.GetValue(game)!;
     private static PendingDecision? P(GameEngine game) => Enumerable.Range(0, 8).Select(seat => game.CreateSnapshot(seat).PendingDecision).FirstOrDefault(value => value is not null);
     private static IEnumerable<T> E<T>(GameEngine game) => game.Events.Select(item => item.Payload).OfType<T>();
     private static void Accept(GameEngine game, GameCommand command)

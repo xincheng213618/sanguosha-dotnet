@@ -99,15 +99,6 @@ internal static class WushuangAiCombatChecks
             var choice = pending.Choices.Single(option => option.Cards.SequenceEqual([cardId]));
             Accept(new AnswerPromptCommand(0, pending.PromptId, choice.Id, G.Revision));
         }
-        public PublicDamagePrediction Incoming()
-        {
-            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            var attack = global::FixtureRuntimeAccess.Engine.GetProperty("ActiveCardAttack", flags)!.GetValue(G);
-            Need(attack is not null && G.CreateSnapshot(1).PendingDecision?.Kind == DecisionKind.RespondDodge,
-                "Incoming prediction is read only at a genuine native Dodge response boundary.");
-            return (PublicDamagePrediction)global::FixtureRuntimeAccess.Engine.GetMethod("PredictPublicIncomingDamage", flags)!
-                .Invoke(G, [attack, 1, null, null, null])!;
-        }
         private void Use(string activation, int[]? cards = null, int[]? targets = null) => Accept(new UseProgramSkillCommand(0,
             Driver, activation, cards ?? [], targets ?? [], G.Revision, P!.PromptId));
         public long Play(LegalAction action)

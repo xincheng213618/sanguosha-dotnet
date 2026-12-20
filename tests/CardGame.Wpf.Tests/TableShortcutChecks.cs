@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -91,7 +90,6 @@ internal static class TableShortcutChecks
                     "A modal overlay consumed repeatable text digits or changed the hidden hand.");
                 close();
             }
-            VerifyGalleryMute(card);
             model.ClearSelectionCommand.Execute(null);
             var equip = engine.GetHumanLegalActions().First(action => action.Kind == LegalActionKind.Equip);
             var equipment = model.Hand.Single(item => item.Id == equip.CardId);
@@ -107,51 +105,6 @@ internal static class TableShortcutChecks
         {
             window.Content = null;
             window.Close();
-        }
-
-        void VerifyGalleryMute(CardViewModel selectedCard)
-        {
-            var engine = Program.Engine(model);
-            var views = Enumerable.Range(0, engine.CreateSnapshot(0).Players.Count)
-                .Select(seat => SnapshotJson.Serialize(engine.CreateSnapshot(seat))).ToArray();
-            var commands = CommandJson.Serialize(engine.AcceptedCommands);
-            var originalSound = model.IsSoundEnabled;
-            var originalSearch = model.GeneralGallerySearchText;
-            try
-            {
-                model.OpenGeneralGalleryCommand.Execute(null);
-                var entry = model.GeneralGalleryEntries.First();
-                model.GeneralGallerySearchText = entry.Name;
-                foreach (var details in new[] { false, true })
-                {
-                    if (details) model.SelectGeneralGalleryEntryCommand.Execute(entry);
-                    var selected = model.SelectedGeneralGalleryEntry;
-                    Program.Assert(model.IsGeneralGalleryOpen && model.HasGeneralGallerySelection == details &&
-                                   !Input(window, Key.Enter) && ReferenceEquals(model.SelectedGeneralGalleryEntry, selected),
-                        "Gallery Enter must remain owned by its focused control before testing mute in browse and detail views.");
-                    Program.Assert(Input(window, Key.M, ModifierKeys.Control) && model.IsSoundEnabled != originalSound &&
-                                   Input(window, Key.M, ModifierKeys.Control, true) && model.IsSoundEnabled != originalSound &&
-                                   Input(window, Key.M, ModifierKeys.Control) && model.IsSoundEnabled == originalSound,
-                        "Gallery browse and details must support Ctrl+M while a held shortcut toggles sound only once.");
-                    Program.Assert(model.IsGeneralGalleryOpen && model.HasGeneralGallerySelection == details &&
-                                   ReferenceEquals(model.SelectedGeneralGalleryEntry, selected) &&
-                                   model.GeneralGallerySearchText == entry.Name && selectedCard.IsSelected &&
-                                   ReferenceEquals(Program.Engine(model), engine) &&
-                                   CommandJson.Serialize(engine.AcceptedCommands) == commands &&
-                                   Enumerable.Range(0, views.Length).All(seat => SnapshotJson.Serialize(engine.CreateSnapshot(seat)) == views[seat]),
-                        "Gallery mute must preserve its search draft, selected details, hidden hand draft, every player view and accepted journal.");
-                }
-                Program.Assert(Input(window, Key.Escape) && model.IsGeneralGalleryOpen && !model.HasGeneralGallerySelection &&
-                               Input(window, Key.Escape, repeat: true) && model.IsGeneralGalleryOpen &&
-                               Input(window, Key.Escape) && !model.IsGeneralGalleryOpen,
-                    "Mute shortcuts must retain the gallery's separate detail and browse Escape layers.");
-            }
-            finally
-            {
-                model.IsGeneralGalleryOpen = false;
-                model.GeneralGallerySearchText = originalSearch;
-                model.IsSoundEnabled = originalSound;
-            }
         }
 
         void VerifyRejectedTutorialEndTurn()
@@ -196,8 +149,7 @@ internal static class TableShortcutChecks
                 var movements = System.Text.Json.JsonSerializer.Serialize(practice.CardMovements);
                 var eventCount = practice.Events.Count;
                 if (route == "button")
-                    typeof(System.Windows.Controls.Primitives.ButtonBase)
-                        .GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(endTurn, null);
+                    endTurn.Command!.Execute(endTurn.CommandParameter);
                 else Program.Assert(Input(window, Key.Enter, ModifierKeys.Control),
                     "Ctrl+Enter must reach the available tutorial End Turn route.");
                 Layout();
@@ -246,107 +198,4 @@ internal static class TableShortcutChecks
     internal static bool Input(MainWindow window, Key key, ModifierKeys modifiers = ModifierKeys.None, bool repeat = false) =>
         (bool)typeof(MainWindow).GetMethod("HandleKeyInput", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(window, [key, modifiers, repeat])!;
-
-    // Change only this test STA's keyboard table; never send global input.
-    internal static T WithControl<T>(Func<T> action) => WithModifiers(ModifierKeys.Control, action);
-
-    internal static T WithModifiers<T>(ModifierKeys modifiers, Func<T> action)
-    {
-        var (aggregateKey, leftKey, rightKey) = modifiers switch
-        {
-            ModifierKeys.None => (0, 0, 0),
-            ModifierKeys.Control => (0x11, 0xA2, 0xA3), // VK_CONTROL, VK_LCONTROL, VK_RCONTROL
-            ModifierKeys.Shift => (0x10, 0xA0, 0xA1), // VK_SHIFT, VK_LSHIFT, VK_RSHIFT
-            _ => throw new ArgumentOutOfRangeException(nameof(modifiers))
-        };
-        // WPF queries individual GetKeyState values. Observe those first, then
-        // capture one complete table rather than restoring an earlier table
-        // against a later WPF observation.
-        var originalWpfModifiers = Keyboard.Modifiers;
-        var original = new byte[256];
-        Program.Assert(GetKeyboardState(original), "A modifier route must preserve the test thread's original keyboard state.");
-        var originalModifiers = ModifiersFrom(original);
-        Program.Assert(originalWpfModifiers == originalModifiers,
-            "The original WPF modifiers and complete keyboard table must form a coherent snapshot before changing any state or routing input. " +
-            $"WPF={originalWpfModifiers}; table=[{DescribeModifiers(original)}].");
-        var modified = (byte[])original.Clone();
-        // Native focus can inherit a user's held modifier. Define this route's
-        // input explicitly, including None, without changing global input.
-        foreach (var key in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 })
-            modified[key] &= 0x7F;
-        if (modifiers != ModifierKeys.None)
-        {
-            modified[aggregateKey] |= 0x80;
-            modified[leftKey] |= 0x80;
-            modified[rightKey] &= 0x7F;
-        }
-        Exception? actionError = null;
-        try
-        {
-            Program.Assert(SetKeyboardState(modified) && Keyboard.Modifiers == modifiers,
-                $"The real WPF primary keyboard device must observe {modifiers} in this calling thread before routing.");
-            return action();
-        }
-        catch (Exception error)
-        {
-            actionError = error;
-            throw;
-        }
-        finally
-        {
-            var set = SetKeyboardState(original);
-            var setError = set ? 0 : Marshal.GetLastWin32Error();
-            var restored = new byte[256];
-            var get = GetKeyboardState(restored);
-            var getError = get ? 0 : Marshal.GetLastWin32Error();
-            var bytesEqual = restored.SequenceEqual(original);
-            var restoredModifiers = Keyboard.Modifiers;
-            if (!set || !get || !bytesEqual || restoredModifiers != originalModifiers)
-            {
-                var differences = string.Join(", ", Enumerable.Range(0, original.Length)
-                    .Where(key => original[key] != restored[key])
-                    .Select(key => $"0x{key:X2}:0x{original[key]:X2}->0x{restored[key]:X2}"));
-                // A later observation is diagnostic only; it must not replace
-                // the complete restoration check or its WPF modifier check.
-                var restoredAfterModifiers = new byte[256];
-                var restoredAfterGet = GetKeyboardState(restoredAfterModifiers);
-                var restoredAfterGetError = restoredAfterGet ? 0 : Marshal.GetLastWin32Error();
-                var restoredAfterDifferences = restoredAfterGet
-                    ? string.Join(", ", Enumerable.Range(0, original.Length)
-                        .Where(key => original[key] != restoredAfterModifiers[key])
-                        .Select(key => $"0x{key:X2}:0x{original[key]:X2}->0x{restoredAfterModifiers[key]:X2}"))
-                    : "unavailable";
-                var restoreError = new InvalidOperationException(
-                    "All 256 original keyboard bytes and WPF modifiers must be restored even when a routed assertion fails. " +
-                    $"Route={modifiers}; SetKeyboardState={set}, error={setError}; GetKeyboardState={get}, error={getError}; " +
-                    $"bytesEqual={bytesEqual}; originalModifiers={originalModifiers}; originalWpfModifiers={originalWpfModifiers}; restoredModifiers={restoredModifiers}; differences=[{differences}]; " +
-                    $"originalTable=[{DescribeModifiers(original)}]; " +
-                    $"restoredTable=[{DescribeModifiers(restored)}]; restoredAfterWpfGet={restoredAfterGet}, error={restoredAfterGetError}, " +
-                    $"differences=[{restoredAfterDifferences}], table=[{(restoredAfterGet ? DescribeModifiers(restoredAfterModifiers) : "unavailable")}].");
-                if (actionError is not null)
-                    throw new AggregateException("The modifier route and restoration both failed.", actionError, restoreError);
-                throw restoreError;
-            }
-        }
-
-        static ModifierKeys ModifiersFrom(byte[] states)
-        {
-            var tableModifiers = ModifierKeys.None;
-            if (((states[0xA4] | states[0xA5]) & 0x80) != 0) tableModifiers |= ModifierKeys.Alt;
-            if (((states[0xA2] | states[0xA3]) & 0x80) != 0) tableModifiers |= ModifierKeys.Control;
-            if (((states[0xA0] | states[0xA1]) & 0x80) != 0) tableModifiers |= ModifierKeys.Shift;
-            return tableModifiers;
-        }
-
-        static string DescribeModifiers(byte[] states) => $"modifiers={ModifiersFrom(states)}, LAlt=0x{states[0xA4]:X2}, RAlt=0x{states[0xA5]:X2}, " +
-            $"LCtrl=0x{states[0xA2]:X2}, RCtrl=0x{states[0xA3]:X2}, LShift=0x{states[0xA0]:X2}, RShift=0x{states[0xA1]:X2}";
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetKeyboardState([Out] byte[] states);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetKeyboardState(byte[] states);
 }

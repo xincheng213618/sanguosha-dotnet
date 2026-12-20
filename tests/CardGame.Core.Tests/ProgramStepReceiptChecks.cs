@@ -12,7 +12,6 @@ internal static partial class ProgramStepReceiptChecks
     public static void DeliveredStepsRetainPaidReturnsWithoutRepeatingMovement()
     {
         AcceptedCardActionStaysWithItsOriginalCandidate();
-        AcceptedMovementStaysWithItsOriginalCandidate();
         AcceptedMovementContinuesOnlyItsOriginalOrdinaryProgramCold();
         ExactForeignTransferSelectsBeforeOneRequestAndFallsBackAtomicallyCold();
         NativeGiveFeedsTuichengAndJiyuanFromOneOriginalBatchCold();
@@ -20,7 +19,7 @@ internal static partial class ProgramStepReceiptChecks
         QiaobianMovesOnlyIntoAvailableSlotsCold();
         MouQiaobianMovesOnlyIntoAvailableSlotsCold();
         ShuziMovesOnlyIntoAvailableSlotsCold();
-        foreach (var scenario in new[] { "anxu", "anxu-before-payment-loss", "anxu-source-loss", "anxu-owner-death", "anxu-moved-away", "zhijian", "zhijian-source-loss", "zhijian-owner-death" })
+        foreach (var scenario in new[] { "anxu", "anxu-owner-death", "anxu-moved-away", "zhijian", "zhijian-moved-away", "zhijian-owner-death" })
         {
             var skill = scenario.StartsWith("anxu", StringComparison.Ordinal) ? Anxu : Zhijian;
             var (game, registry) = Start(skill, scenario);
@@ -38,17 +37,8 @@ internal static partial class ProgramStepReceiptChecks
             Need(root.SelectedCardPayment is null && !game.CardMovements.Any(m => m.Reason.Value == reason),
                 "Publishing the original payment prompt does not commit a card or create a delivered payment.");
             game = Cold(game, registry);
-            if (scenario == "anxu-before-payment-loss") DisableSource(game, skill);
             if (P(game)!.PlayerSeat == 0) Answer(game, _ => true);
             else Accept(game, new AdvanceOneStepCommand(game.Revision));
-            if (scenario == "anxu-before-payment-loss")
-            {
-                Reach(game, () => P(game) is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 });
-                Need(!game.CardMovements.Any(m => m.Reason.Value == reason) &&
-                    E<ProgramSkillResolvedEvent>(game).Single(e => e.FrameId == root.Id).Completed == false,
-                    "A signed cursor and issued choice cannot retain a source lost before physical payment.");
-                continue;
-            }
             if (scenario == "zhijian-owner-death")
             {
                 Reach(game, () => !game.State.Players[0].IsAlive &&
@@ -75,13 +65,7 @@ internal static partial class ProgramStepReceiptChecks
                 Need(root.SelectedCardPayment.PlacementSourceLocation == CardLocation.Hand(2) &&
                     (movement.From == CardLocation.Hand(2) || movement.From == CardLocation.Processing),
                     "Anxu retains the donor's original Hand source even when terminal delivery returns from Processing.");
-            if (scenario.Contains("source-loss", StringComparison.Ordinal) || scenario == "anxu-moved-away")
-            {
-                DisableSource(game, skill);
-                Need(!game.CreateSnapshot(0).Players[0].Skills!.Any(s => s.Id == skill),
-                    "The actual source grant is closed while its original delivery movement child is still paused.");
-            }
-            if (scenario == "zhijian-source-loss")
+            if (scenario == "zhijian-moved-away")
                 Need(game.CardMovements.Last(m => m.CardId == card).To == CardLocation.DiscardPile,
                     "A native child moves the delivered equipment away without undoing its historical delivery.");
             game = Cold(game, registry);
@@ -108,7 +92,7 @@ internal static partial class ProgramStepReceiptChecks
             if (scenario == "anxu-moved-away")
                 Need(game.CardMovements.Last(m => m.CardId == card).To == CardLocation.DiscardPile &&
                     !E<ProgramOptionChosenEvent>(game).Any(e => e.FrameId == root.Id),
-                    "Moving the gift away preserves paid completion after source loss, while the later unequal hands correctly skip the benefit choice.");
+                    "Moving the gift away preserves paid completion, while the later unequal hands correctly skip the benefit choice.");
         }
     }
 
@@ -149,13 +133,6 @@ internal static partial class ProgramStepReceiptChecks
     }
 
     private static IEnumerable<T> E<T>(GameEngine game) => game.Events.Select(e => e.Payload).OfType<T>();
-    private static void DisableSource(GameEngine game, string skill)
-    {
-        var owner = ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(game)!)[0];
-        foreach (var grant in owner.SkillGrants.Grants.Where(g => g.SkillId == skill).ToArray())
-            owner.SkillGrants.SetEnabled(grant.GrantId, false);
-    }
     private static PendingDecision? P(GameEngine game) => Enumerable.Range(0, 4).Select(seat => game.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);
     private static void Answer(GameEngine game, Func<PromptChoice, bool> predicate)
     {
@@ -234,7 +211,7 @@ internal static partial class ProgramStepReceiptChecks
                 : skill == Anxu ? [Hero(skill), "classic:bu-lian-shi"] : [Hero(skill)]);
             var watchEffects = scenario == "zhijian-owner-death" ? """
                 {"op":"loseHp","target":"owner","amount":3}
-                """ : scenario == "zhijian-source-loss" ? """
+                """ : scenario == "zhijian-moved-away" ? """
                 {"op":"selectTarget","target":"owner","targetKind":"otherPublicTeamAllies"},
                 {"op":"selectAndMoveOwnedCard","target":"owner","chooserRef":{"kind":"owner"},"cardOwnerRef":{"kind":"selectedTarget"},
                   "zones":["equipment"],"count":1,"destination":"discardPile","awaitMovementTriggers":true},

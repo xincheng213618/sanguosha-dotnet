@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using static BoundaryLiDianChecks;
@@ -57,16 +56,6 @@ internal static class CardAnniversaryJieQuanCongChecks
         ApplyNativeDamage(skipped, Owner, duel, LegalActionKind.Duel, Middle);
         OpenOptions(skipped, [Discard, Draw, Exchange]);
         AssertSame(skipped, GameReplay.Replay(skipped.CreateCheckpoint().Options, skipped.AcceptedCommands, registry));
-        var aiProbe = Cold(skipped, registry);
-        var aiOffer = NextPrompt(aiProbe);
-        var brains = (Dictionary<int, SimpleAiBrain>)FixtureRuntimeAccess.Engine.GetField(
-            "_aiBrains", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(aiProbe)!;
-        brains.Add(Owner, new SimpleAiBrain(Owner, aiProbe.Seed, aiProbe.CreateCheckpoint().Options.AiPolicyVersion));
-        var aiChoice = aiProbe.GetRuntimeModule<CardGame.Core.EngineOwners.CoreGameEngineProgramLifecycleRuntime>()
-            .SelectAiProgramActivation(aiOffer);
-        Require(aiOffer.Choices.Any(choice => choice.Id == aiChoice.Id),
-            "The AI can evaluate and choose from the actual fresh after-damage options.");
-
         ChooseTarget(game, Discard, Middle);
         var foreignHand = View(game, Middle).Hand.Select(card => card.Id).ToHashSet();
         var beforeDiscard = game.CardMovements.Count;

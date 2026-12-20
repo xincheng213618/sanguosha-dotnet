@@ -3,10 +3,8 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEngineOrderedPrintedSkillLossState : Contracts.ICoreGameEngineOrderedPrintedSkillLossOrderedPrintedSkillLossLeasesAccess, Contracts.ICoreGameEngineOrderedPrintedSkillLossOrderedPrintedSkillLossLeasesOrderedPrintedSkillLossStateStartedAccess
 {
     private List<OrderedPrintedSkillLossLease> _orderedPrintedSkillLossLeases = [];
-    internal ref readonly List<OrderedPrintedSkillLossLease> ReferenceToOrderedPrintedSkillLossLeases => ref _orderedPrintedSkillLossLeases;
 
     private bool _orderedPrintedSkillLossStateStarted = default !;
-    internal ref bool ReferenceToOrderedPrintedSkillLossStateStarted => ref _orderedPrintedSkillLossStateStarted;
 
     ref readonly List<OrderedPrintedSkillLossLease> Contracts.ICoreGameEngineOrderedPrintedSkillLossOrderedPrintedSkillLossLeasesAccess._orderedPrintedSkillLossLeases => ref _orderedPrintedSkillLossLeases;
 

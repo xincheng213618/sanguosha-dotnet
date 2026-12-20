@@ -136,9 +136,7 @@ internal static class CardResponseRuleChecks
         applied.Reach(() => applied.P?.SkillPrompt?.SkillId == Watch);
         var incoming = applied.G.ResolutionStack.OfType<CardUseFrame>().Single();
         var lifecycle = applied.G.GetRuntimeModule<CoreGameEngineCardUseLifecycleRuntime>();
-        var history = ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(applied.G)!)
-            .Get<IProgramEventHistoryQueries>();
+        IProgramEventHistoryQueries history = applied.G.ProgramEventHistoryEntries.Value.ProgramHistory;
         var source = new CardConversionSource("mou:yingbo", "whole-use-notification", 0, "fixture-notification");
         lifecycle.IssueResponseRule(incoming.Id, new(forbid: true, audience: ResponseRuleAudience.All, source: source));
         var policy = new IssuedCardNoResponse(incoming.Action!.ActionId, incoming.Id, source, 1, 0);

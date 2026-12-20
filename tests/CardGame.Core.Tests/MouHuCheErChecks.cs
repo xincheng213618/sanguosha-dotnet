@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -38,8 +37,7 @@ internal static class MouHuCheErChecks
             }, registry);
             PendingDecision? P() => game.CreateSnapshot(0).PendingDecision;
             T[] E<T>() where T : IGameEvent => game.Events.Select(e => e.Payload).OfType<T>().ToArray();
-            CharacterState Player(int seat) => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!)[seat];
+            CharacterState Player(int seat) => game.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
             bool Effective(int seat, string skill) => game.GetRuntimeModule<CoreGameEngineNationalSkillsRuntime>().HasRuntimeSkill(Player(seat), skill);
             void CheckPrintedEffect(int? cardId, int expected, string boundary)
             {

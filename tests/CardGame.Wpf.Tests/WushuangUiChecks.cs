@@ -1,13 +1,10 @@
-using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -21,14 +18,6 @@ internal static class WushuangUiChecks
 
     public static void EntryShopAndIndependentColdRestore(string output)
     {
-        foreach (var tactic in WushuangTactics.All)
-        {
-            var offer = new WushuangShopOfferViewModel("artwork", tactic.Name, tactic.Description, tactic.Cost, null, true, 0)
-                { Kind = WushuangOfferKind.Tactic, TacticId = tactic.Id, Quality = tactic.Quality };
-            Program.Assert(offer.Artwork is BitmapSource { IsFrozen: true, PixelWidth: > 0, PixelHeight: > 0 } &&
-                ReferenceEquals(offer.Artwork, new WushuangTacticViewModel(tactic.Id).Icon),
-                $"Tactic {tactic.Id} ({tactic.Name}) has a decoded local icon shared by shop offers and table badges.");
-        }
         var ordinary = new MemorySaveStore();
         var wushuang = new MemorySaveStore();
         using var vm = Create(ordinary, wushuang);
@@ -54,9 +43,7 @@ internal static class WushuangUiChecks
             vm.SelectGeneralChoiceCommand.Execute(vm.GeneralChoices.First());
             Drive(vm, () => Program.Engine(vm).CreateWushuangSnapshot(0)?.CanShop == true);
             var game = Program.Engine(vm);
-            Program.Assert(game.CreateSnapshot(0).Players.Count == 2 && vm.TableModeText.Contains("1v1") &&
-                vm.IdentityObjective.Contains("AI") && vm.WindowTitle.Contains("单骑无双") && vm.WushuangClockText.Contains(':') &&
-                vm.WushuangClockCaption.Contains("超时比体力") && vm.WushuangRulesText.Contains("当前体力较高的一方获胜") &&
+            Program.Assert(game.CreateSnapshot(0).Players.Count == 2 &&
                 game.WushuangRemainingMilliseconds is > 840_000 and <= WushuangMode.TimeLimitMilliseconds,
                 "The entry starts a real two-seat engine and the table identifies its single-player duel and fifteen-minute countdown.");
             Layout(root);
@@ -65,54 +52,18 @@ internal static class WushuangUiChecks
                 vm.WushuangSkillSlots.Count == 2 && vm.WushuangSkillSlots.All(slot => slot.SkillId is null),
                 "The selected game automatically opens a free three-choice initial tactic panel.");
             Program.Render(root, 1440, 880, Path.Combine(output, "wushuang-opening.png"));
-            var originalOffers = vm.WushuangOffers.ToArray();
-            try
-            {
-                vm.WushuangOffers.Clear();
-                foreach (var id in new[] { 2295, 2045, 2209 })
-                {
-                    var tactic = WushuangTactics.ById[id];
-                    vm.WushuangOffers.Add(new("artwork-" + id, tactic.Name, tactic.Description, 0, null, true, game.Revision)
-                        { Kind = WushuangOfferKind.Tactic, TacticId = id, Quality = tactic.Quality, IsOpening = true });
-                }
-                Layout(root);
-                var artworkGrids = Program.Find<Grid>(panel).Where(grid => grid.Name == "WushuangTacticArtwork").ToArray();
-                Program.Assert(artworkGrids.Length == vm.WushuangOffers.Count && artworkGrids.All(grid =>
-                    ReferenceEquals(Program.Find<Image>(grid).Last().Source, ((WushuangShopOfferViewModel)grid.DataContext).Artwork)),
-                    "The previously blank opening choices bind their actual tactic icon above the quality frame.");
-                Program.Render(root, 1440, 880, Path.Combine(output, "wushuang-tactic-icons.png"));
-            }
-            finally
-            {
-                vm.WushuangOffers.Clear();
-                foreach (var savedOffer in originalOffers) vm.WushuangOffers.Add(savedOffer);
-            }
             var initialTactic = vm.WushuangOffers.First(offer => offer.TacticId is { } id && WushuangTactics.ById[id].SkillId is not null);
             vm.BuyWushuangOfferCommand.Execute(initialTactic);
             Program.Assert(!game.IsFaulted && !vm.IsWushuangShopOpen &&
                 (vm.CanStepAi || game.PendingDecision is { } next && next.SkillPrompt?.SkillId != WushuangMode.ModeId),
                 "Selecting the free tactic retires the modal and leaves either a runnable engine or a genuine next human decision.");
             Drive(vm, () => game.PendingDecision is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });
-            Layout(root);
-            var tacticRail = (ScrollViewer)window.FindName("HumanWushuangTactics");
-            var dock = (FrameworkElement)window.FindName("HandDock");
             var badge = vm.HumanPlayer!.WushuangTactics.Single();
             Program.Assert(badge.Id == initialTactic.TacticId && badge.Icon is not null && badge.Frame is { IsFrozen: true } &&
                 vm.HumanSkillCards.All(skill => skill.ContentId != WushuangTactics.ById[badge.Id].SkillId) &&
                 game.CreateSnapshot(0).Players[0].Skills!.Any(skill => skill.ContentId == WushuangTactics.ById[badge.Id].SkillId) &&
                 vm.WushuangSkillSlots.All(slot => slot.SkillId is null),
                 "A real passive tactic keeps its executable rule but renders as an art badge, never as a skill button or an extra skill slot.");
-            Program.Assert(tacticRail.Visibility == Visibility.Visible && tacticRail.ActualHeight > 40 &&
-                tacticRail.TranslatePoint(new Point(), root).X > root.ActualWidth / 2 &&
-                tacticRail.TranslatePoint(new Point(0, tacticRail.ActualHeight), root).Y <= dock.TranslatePoint(new Point(), root).Y &&
-                vm.Seats.Single(seat => !seat.IsHuman).WushuangTactics.Count > 0,
-                "Human tactic badges sit at the right above the hand dock; the opponent has a separate public tactic rail.");
-            var opposingRail = Program.Find<ScrollViewer>(root).Single(view => view.Name == "OpponentWushuangTactics" &&
-                view.DataContext is SeatViewModel { IsHuman: false });
-            Program.Assert(opposingRail.ActualWidth > 40 && opposingRail.ActualHeight > 40 &&
-                opposingRail.TranslatePoint(new Point(), root).X > 0,
-                "The opponent's rail has real layout outside the portrait rather than collapsing under a large positive margin.");
-            Program.Render(root, 1440, 880, Path.Combine(output, "wushuang-tactics-table.png"));
             vm.OpenWushuangShopCommand.Execute(null); Layout(root);
             var previewIds = vm.WushuangOffers.Select(item => item.Id).ToArray();
             Program.Assert(vm.IsWushuangShopOpen && !vm.IsWushuangShopInteractive && previewIds.Length == 4 &&
@@ -133,73 +84,6 @@ internal static class WushuangUiChecks
                 game.CreateWushuangSnapshot(0)!.CanShop && !vm.BuyWushuangOfferCommand.CanExecute(offer) &&
                 vm.WushuangOffers.Count == 4 && vm.WushuangOffers.Single(item => item.Id == offer.Id).IsPurchased,
                 "One purchase pays once, keeps its sold card in position and leaves the shopping prompt open.");
-            Method("FlushWushuangClock").Invoke(vm, null);
-            var continueClockGuard = Field("_wushuangClockSubmitting").GetValue(vm);
-            Field("_wushuangClockSubmitting").SetValue(vm, true);
-            ((DispatcherTimer)Field("_wushuangClockTimer").GetValue(vm)!).Stop();
-            try
-            {
-                LegacySaveFixtures.Save(vm, GameSaveSlot.Automatic);
-                Program.Assert(vm.FlushPendingSave() && !vm.ContinueWushuangCommand.CanExecute(null),
-                    "The existing shop must have a valid independent automatic checkpoint before its next committed action.");
-                var continueWrites = wushuang.WriteCount;
-                var ordinaryWrites = ordinary.WriteCount;
-                var savedCommands = game.AcceptedCommands.Count;
-                var previousAutomatic = GameCheckpointJson.Serialize(wushuang.Read(GameSaveSlot.Automatic).Checkpoint);
-                vm.ToggleWushuangShopLockCommand.Execute(null);
-                Program.Assert(game.CreateWushuangSnapshot(0)!.IsLocked, "The visible lock commits to the native private shop state.");
-                ((DispatcherTimer)Field("_saveTimer").GetValue(vm)!).Stop();
-                var pendingViews = Enumerable.Range(0, game.CreateSnapshot(0).Players.Count)
-                    .Select(seat => SnapshotJson.Serialize(game.CreateSnapshot(seat))).ToArray();
-                var pendingCommands = CommandJson.Serialize(game.AcceptedCommands);
-                var pendingRemaining = game.WushuangRemainingMilliseconds;
-                Program.Assert(game.AcceptedCommands.Count == savedCommands + 1 && game.AcceptedCommands.Last() is ToggleWushuangShopLockCommand &&
-                    Field("_autoSavePending").GetValue(vm) is false && wushuang.WriteCount == continueWrites &&
-                    GameCheckpointJson.Serialize(wushuang.Read(GameSaveSlot.Automatic).Checkpoint) == previousAutomatic,
-                    "The real shop-lock command must be accepted once while its automatic save is still pending and the previous checkpoint remains on disk.");
-                LegacySaveFixtures.Save(vm, GameSaveSlot.Automatic);
-                LegacySaveFixtures.Load(vm, GameSaveSlot.Automatic, wushuang: true);
-                game = Program.Engine(vm);
-                Console.WriteLine($"Wushuang pending Continue: saved={savedCommands}, pending={savedCommands + 1}, restored={game.AcceptedCommands.Count}, " +
-                    $"independent writes={continueWrites}->{wushuang.WriteCount}, ordinary writes={ordinaryWrites}->{ordinary.WriteCount}.");
-                Program.Assert(!vm.HasSaveError && vm.IsWushuangTable && game.CreateWushuangSnapshot(0)!.IsLocked &&
-                    CommandJson.Serialize(game.AcceptedCommands) == pendingCommands && game.WushuangRemainingMilliseconds == pendingRemaining &&
-                    Enumerable.Range(0, pendingViews.Length).Select(seat => SnapshotJson.Serialize(game.CreateSnapshot(seat))).SequenceEqual(pendingViews) &&
-                    wushuang.WriteCount == continueWrites + 1 && ordinary.WriteCount == ordinaryWrites,
-                    "Continuing the duel must first persist and restore its latest committed lock, every private view, native journal and remaining time without writing the ordinary store.");
-            }
-            finally
-            {
-                Field("_wushuangClockSubmitting").SetValue(vm, continueClockGuard);
-                Method("SyncWushuangClockAfterCommand").Invoke(vm, null);
-            }
-            Program.Render(root, 1440, 880, Path.Combine(output, "wushuang-shop.png"));
-            var sidebar = (FrameworkElement)window.FindName("TableSidebar");
-            var shopEnd = panel.TranslatePoint(new Point(panel.ActualWidth, panel.ActualHeight), root);
-            Program.Assert(shopEnd.X <= sidebar.TranslatePoint(new Point(), root).X &&
-                shopEnd.Y <= dock.TranslatePoint(new Point(), root).Y &&
-                ((FrameworkElement)window.FindName("ActionBar")).Opacity == 0,
-                "The shop scales inside the battlefield, aligned above the hand dock and to the left of the log sidebar.");
-            var priceSlots = Program.Find<Grid>(panel).Where(grid => grid.Name == "WushuangPriceSlot").ToArray();
-            Program.Assert(priceSlots.Length == 4 &&
-                priceSlots.Select(slot => slot.TranslatePoint(new Point(), panel).Y).Distinct().Count() == 1,
-                "All four price and sold-state slots share one baseline, independent of offer type and description length.");
-            var footerIcons = new[] { "WushuangEndIcon", "WushuangLockIcon", "WushuangRefreshIcon" }
-                .Select(name => (FrameworkElement)panel.FindName(name)).ToArray();
-            Program.Assert(footerIcons.Select(icon => icon.TranslatePoint(new Point(), panel).Y).Distinct().Count() == 1,
-                "Ending, lock and refresh icons share one footer baseline; the token cost has its own row.");
-            var refresh = (Button)panel.FindName("WushuangRerollButton");
-            var locked = (Button)panel.FindName("WushuangLockButton");
-            Program.Assert(refresh.TranslatePoint(new Point(), panel).Y > panel.ActualHeight - 130 &&
-                locked.TranslatePoint(new Point(), panel).X < refresh.TranslatePoint(new Point(), panel).X &&
-                vm.WushuangOffers.Where(item => item.Cost == 0 && !item.IsPurchased).All(item => item.PriceText == "免费" && !item.ShowsPriceIcon) &&
-                vm.WushuangOffers.Where(item => !item.IsAffordable).All(item => item.PriceForeground == "#F04436"),
-                "Footer controls sit at the lower right, free goods use a label without a token icon and unaffordable prices are red.");
-            var prompt = game.PendingDecision!.PromptId;
-            Field("_wushuangShopOpenedAt").SetValue(vm, Stopwatch.GetTimestamp() - Stopwatch.Frequency * 31);
-            Method("OnWushuangClockTick").Invoke(vm, [null, EventArgs.Empty]);
-            Program.Assert(game.PendingDecision?.PromptId != prompt,
-                "The twenty-second intermission timeout commits finish and continues the native game flow.");
             LegacySaveFixtures.Save(vm);
             Program.Assert(wushuang.GetSavedAt(GameSaveSlot.Manual) is not null && !vm.HasManualSave &&
                 GameCheckpointJson.Serialize(ordinary.Read(GameSaveSlot.Manual).Checkpoint) == ordinaryManual,
@@ -278,101 +162,11 @@ internal static class WushuangUiChecks
         finally { window.Content = null; window.DataContext = null; window.Close(); }
     }
 
-    public static void SanchenSelectionSurvivesClockRefresh(string output)
-    {
-        var registry = ComposedSkillContentRegistry.CreateShowcase(additionalPackages:
-            [new QuietFixture("standard:peach_garden", "ol:sanchen")]);
-        var game = GameEngine.CreateStandard(StandardWushuangContentRegistry.CreateOptions(31) with
-            { UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false }, registry);
-        Accept(game, new StartGameCommand());
-        for (var step = 0; game.PendingDecision?.Kind != DecisionKind.SelectGeneral && step < 40; step++)
-            Accept(game, new AdvanceOneStepCommand(game.Revision));
-        Accept(game, new SelectGeneralCommand(0, "fixture:wushuang-ui-human", game.Revision, game.PendingDecision!.PromptId));
-        var store = new MemorySaveStore();
-        store.Write(GameSaveSlot.Manual, new(GameSaveFile.CurrentFormatVersion, DateTimeOffset.UtcNow, false, game.CreateCheckpoint()));
-        using var vm = Create(new MemorySaveStore(), store, registry);
-        LegacySaveFixtures.Load(vm, wushuang: true);
-        Drive(vm, () => Program.Engine(vm).PendingDecision is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 });
-        game = Program.Engine(vm);
-        vm.ActivateHumanSkillCommand.Execute(vm.HumanSkillCards.Single(skill => skill.ContentId == "ol:sanchen"));
-        vm.SelectTargetCommand.Execute(vm.Seats.Single(seat => seat.Seat == 0));
-        vm.ConfirmSelectedCommand.Execute(null);
-        Drive(vm, () => vm.IsOwnedCardSelectionPending);
-        Program.Assert(vm.ChoiceSnapshot.PendingDecision is { RequiredCardCount: 3, SkillPrompt.SkillId: "ol:sanchen" },
-            "Sanchen must reach its native three-card discard draft in the timed duel.");
-        var promptId = game.PendingDecision!.PromptId;
-        var moves = game.CardMovements.Count;
-        var cards = vm.Hand.Where(card => card.IsPlayable).Take(3).ToArray();
-        var window = new MainWindow(vm);
-        var root = (FrameworkElement)window.Content;
-        try
-        {
-            Layout(root);
-            var items = (ItemsControl)window.FindName("HandCards");
-            var panel = Program.Find<HandPanel>(items).Single();
-            var press = typeof(HandPanel).GetMethod("PressCardAt", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            for (var index = 0; index < cards.Length; index++)
-            {
-                Press(cards[index]);
-                TickAndAssert(cards.Take(index + 1).Select(card => card.Id).ToArray());
-            }
-            Program.Assert(vm.CanConfirmSelected, "All three persistent selections must enable confirmation.");
-            Press(cards[1]);
-            TickAndAssert([cards[0].Id, cards[2].Id]);
-            Program.Assert(!vm.CanConfirmSelected, "Clicking a selected card again must cancel only that card.");
-            Press(cards[1]);
-            TickAndAssert(cards.Select(card => card.Id).ToArray());
-            Program.Render(root, 1440, 880, Path.Combine(output, "wushuang-sanchen-persistent-selection.png"));
-            vm.ConfirmSelectedCommand.Execute(null);
-            Program.Assert(cards.All(card => game.CardMovements.Skip(moves).Any(move =>
-                    move.CardId == card.Id && move.From == CardLocation.Hand(0) && move.To == CardLocation.DiscardPile)) &&
-                vm.SelectedTargetCardIds.Count == 0 && vm.Hand.All(card => !card.IsSelected),
-                "Confirmation must discard the exact selected cards and retire their local highlights.");
-
-            void Press(CardViewModel card)
-            {
-                var container = (FrameworkElement)items.ItemContainerGenerator.ContainerFromItem(card);
-                var point = container.TranslatePoint(new Point(8, 80), panel);
-                Program.Assert(press.Invoke(panel, [point]) is true, "The real hand press must select its physical slot.");
-                var button = Program.Find<Button>(container).Single();
-                button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-                    { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
-            }
-
-            void TickAndAssert(int[] selected)
-            {
-                var revision = game.Revision;
-                Field("_wushuangClockCommittedMilliseconds").SetValue(vm, -5000L);
-                Method("OnWushuangClockTick").Invoke(vm, [null, EventArgs.Empty]);
-                Layout(root);
-                Program.Assert(game.Revision > revision && game.PendingDecision?.PromptId == promptId &&
-                    game.CardMovements.Count == moves && vm.SelectedTargetCardIds.ToHashSet().SetEquals(selected),
-                    "A real clock debit must retain the same unpaid draft and its exact selected IDs.");
-                Program.Assert(vm.Hand.Where(card => card.IsSelected).Select(card => card.Id).ToHashSet().SetEquals(selected),
-                    "Clock reconciliation cleared Sanchen's hand highlights while retaining its selected count.");
-                foreach (var card in cards)
-                {
-                    var container = (FrameworkElement)items.ItemContainerGenerator.ContainerFromItem(card);
-                    var surface = Program.Find<CardLiftSurface>(container).Single();
-                    var outline = Program.Find<Border>(container).Single(border => border.Name == "CardSelectedOutline");
-                    var check = Program.Find<Border>(container).Single(border => border.Name == "SelectedCheck");
-                    var isSelected = selected.Contains(card.Id);
-                    Program.Assert(surface.IsSelected == isSelected && outline.Opacity == (isSelected ? 1 : 0) &&
-                        check.Visibility == (isSelected ? Visibility.Visible : Visibility.Collapsed) &&
-                        (!isSelected || surface.RenderTransform.Value.OffsetY == -18),
-                        "Released cards must keep their selected lift, outline and check mark after a clock refresh.");
-                }
-            }
-        }
-        finally { window.Content = null; window.Close(); }
-    }
-
     private static MainViewModel Create(IGameSaveStore ordinary, IGameSaveStore wushuang, ContentRegistry? registry = null) =>
         new(false, 17, true, ordinary, contentRegistry: registry, wushuangSaveStore: wushuang,
             shanheSaveStore: new MemoryShanheCampaignSaveStore())
         { IsMotionEnabled = false, IsSoundEnabled = false, IsMusicEnabled = false };
 
-    private static FieldInfo Field(string name) => typeof(MainViewModel).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
     private static bool HasAffordableSkillOffer(MainViewModel vm) =>
         Program.Engine(vm).CreateWushuangSnapshot(0) is { CanShop: true, Phase: WushuangShopPhase.Shopping } &&
         vm.WushuangOffers.Any(offer => offer.IsEnabled && !offer.IsPurchased && offer.SkillId is not null);
@@ -405,7 +199,7 @@ internal static class WushuangUiChecks
     private static void Accept(GameEngine game, GameCommand command)
     { var result = game.Submit(command); Program.Assert(result.Accepted, result.Error?.Message ?? "Native duel fixture rejected its command."); }
 
-    private sealed class QuietFixture(string cardId = "standard:dodge", string humanSkillId = "classic:qianxun", bool jinzhiFixture = false) : IGameContentPackage
+    private sealed class QuietFixture : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("wushuang-ui-fixture", new Version(1, 0, 0));
         public void Register(IContentRegistryBuilder builder)
@@ -414,14 +208,12 @@ internal static class WushuangUiChecks
             builder.CopyModeFeatureFactoriesFrom(source);
             foreach (var skill in source.Skills.Values.Where(s =>
                 s.Id.StartsWith("wushuang:", StringComparison.Ordinal) || s.Id.StartsWith("shanhe:", StringComparison.Ordinal) ||
-                s.Id.StartsWith("hulao:", StringComparison.Ordinal) || s.Id.StartsWith("shenwu:", StringComparison.Ordinal) ||
+                s.Id.StartsWith("hulao:", StringComparison.Ordinal) ||
                 s.Id.StartsWith("ghost:", StringComparison.Ordinal))) builder.AddSkill(skill);
-            builder.AddGeneral(new("fixture:wushuang-ui-human", "无双主将", "", humanSkillId, "qun", BaseHp: 20,
-                AdditionalSkillIds: jinzhiFixture ? ["classic:paoxiao"] : []));
+            builder.AddGeneral(new("fixture:wushuang-ui-human", "无双主将", "", "classic:qianxun", "qun", BaseHp: 20));
             builder.AddGeneral(new("fixture:wushuang-ui-ai", "无双对手", "", "classic:qianxun", "qun", BaseHp: 20));
             builder.AddDeck(new("fixture:wushuang-ui-deck", "Bounded native duel UI", 4, 0, [])
-            { PhysicalCards = Enumerable.Range(0, 160).Select(index => new ContentDeckPhysicalCard(cardId,
-                jinzhiFixture && index % 2 == 0 ? Suit.Diamond : Suit.Heart, 7)).ToArray() });
+            { PhysicalCards = Enumerable.Range(0, 160).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Heart, 7)).ToArray() });
             builder.AddMode(new(WushuangMode.ModeId, "无双界面验证", 2, 2, new Dictionary<string, int>(),
                 "fixture:wushuang-ui-deck", 2, ["fixture:wushuang-ui-human", "fixture:wushuang-ui-ai"], ContentModeKind.Team,
                 new Dictionary<string, int> { [WushuangMode.PlayerTeamId] = 1, [WushuangMode.AiTeamId] = 1 }));

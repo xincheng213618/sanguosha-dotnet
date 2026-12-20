@@ -59,7 +59,6 @@ internal static class FanJiangZhangDaChecks
     private static T[] E<T>(GameEngine g) where T : IGameEvent => g.Events.Select(e => e.Payload).OfType<T>().ToArray();
     private static bool Action(GameEngine g, string action) => P(g)?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == action) == true;
     private static bool Optional(GameEngine g, string skill) => P(g)?.SkillPrompt?.SkillId == skill && Action(g, "activate");
-    private static bool BingTargets(GameEngine g) => P(g)?.SkillPrompt?.SkillId == "ol:bingzhong" && P(g)!.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "bingzhong-target");
     private static void Need(bool yes, string why) { if (!yes) throw new InvalidOperationException(why); }
     private static void Accept(GameEngine g, GameCommand command) { var result = g.Submit(CommandJson.Deserialize(CommandJson.Serialize([command])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected genuine Fan Jiang Zhang Da command."); }
     private static void Answer(GameEngine g, Func<PromptChoice, bool> predicate) { var p = P(g)!; var choice = p.Choices.FirstOrDefault(predicate); Need(p.PlayerSeat == 0 && choice is not null, "Missing actual human choice: " + Diagnostic(g)); Accept(g, new AnswerPromptCommand(0, p.PromptId, choice!.Id, g.Revision)); }
@@ -91,12 +90,12 @@ internal static class FanJiangZhangDaChecks
     private static string Diagnostic(GameEngine g) => JsonSerializer.Serialize(new { g.State.TurnNumber, g.State.CurrentSeat, g.State.Phase, Players = Enumerable.Range(0, 4).Select(s => new { Seat = s, V(g, s).Hp, V(g, s).HandCount, V(g, s).IsAlive }), Prompt = P(g) is { } p ? new { p.PlayerSeat, p.Kind, Skill = p.SkillPrompt?.SkillId, Choices = p.Choices.Take(6).Select(c => new { c.Cards, c.Targets, c.Parameters }) } : null, Frames = g.ResolutionStack.TakeLast(5).Select(f => new { f.Id, Type = f.GetType().Name }), Facts = g.Events.TakeLast(5).Select(e => e.Payload.ToString()) });
     private static string State(GameEngine g) => JsonSerializer.Serialize(new { Views = Enumerable.Range(0, 4).Select(s => SnapshotJson.Serialize(g.CreateSnapshot(s))), Frames = g.ResolutionStack.Select(f => JsonSerializer.Serialize(f, f.GetType())), g.CardMovements, Events = g.Events.Select(e => JsonSerializer.Serialize(e.Payload, e.Payload.GetType())), Commands = CommandJson.Serialize(g.AcceptedCommands) });
     private static GameEngine Cold(GameEngine g, ContentRegistry r) { var copy = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(g.CreateCheckpoint())), r); Need(State(g) == State(copy), "Cold recovery preserves every permitted private view, permanent spend, lifetime facts, whole Duel and independently owned temporary grant."); return copy; }
-    private static (GameEngine, ContentRegistry) Start(string scene)
+    internal static (GameEngine, ContentRegistry) Start(string scene)
     {
         var r = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scene)); var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 4, HumanSeat = 0, HumanRole = scene == "lion-death" ? Role.Rebel : Role.Lord, ModeId = Mode, UseInteractiveSetup = true, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 8 }, r);
         Accept(g, new StartGameCommand()); Reach(g, () => P(g) is { Kind: DecisionKind.SelectGeneral }); Accept(g, new SelectGeneralCommand(0, Owner, g.Revision, P(g)!.PromptId)); Play(g); return (g, r);
     }
-    private sealed class Fixture(string scene) : IGameContentPackage
+    internal sealed class Fixture(string scene) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-fan-jiang-zhang-da", new(1, 0, 0), []);
         public void Register(IContentRegistryBuilder b)

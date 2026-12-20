@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -37,12 +36,12 @@ internal static class NativeCardActionInvalidationDamageChecks
             Events<DamageAppliedEvent>().Count(e => e.SourceSeat == 3 && e.TargetSeat == 0 && e.Amount == 1) == 1 &&
             !Events<DamageAppliedEvent>().Any(e => e.SourceSeat == 3 && e.TargetSeat == 1) &&
             episode.Issue.Source.SkillId == Repeat && episode.Started == 0 &&
-            !Capabilities().Get<INativeCardActionInvalidations>().IsUseIneffective(use.Id),
+            !game.GetRuntimeModule<NativeCardActionInvalidationRuntime>().IsUseIneffective(use.Id),
             "The real first elemental hit is already applied, while its linked non-target damage and independently issued extra pass are still pending.");
         Cold(); Answer(c => c.Parameters.GetValueOrDefault("program-action") == "activate");
         Drive(() => Prompt()?.SkillPrompt?.SkillId == Hold &&
             Prompt()!.Choices.Any(c => c.Parameters.GetValueOrDefault("option-id") == "continue"));
-        var shared = Capabilities().Get<INativeCardActionInvalidations>();
+        var shared = game.GetRuntimeModule<NativeCardActionInvalidationRuntime>();
         Need(shared.IsUseIneffective(use.Id) && shared.SuppressesRemainingCardDamage(use.Id) &&
             Events<ChijieUseInvalidatedEvent>().Single().Proof is { UseId: var ownedUse, SourceSeat: 3, TargetSeat: 0 } && ownedUse == use.Id &&
             Events<ChijieUsedEvent>().Count(e => e.UseId == use.Id && e.Branch == "invalidate") == 1 &&
@@ -67,8 +66,6 @@ internal static class NativeCardActionInvalidationDamageChecks
         PendingDecision? Prompt() => game.CreateSnapshot(0).PendingDecision;
         PlayerSnapshot View(int seat) => game.CreateSnapshot(0, true).Players[seat];
         T[] Events<T>() where T : IGameEvent => game.Events.Select(e => e.Payload).OfType<T>().ToArray();
-        ProgramCapabilityRegistry Capabilities() => (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
         void Accept(GameCommand command)
         { var result = game.Submit(CommandJson.Deserialize(CommandJson.Serialize([command])).Single()); Need(result.Accepted, result.Error?.Message ?? "Rejected Chijie native command."); }
         void Answer(Func<PromptChoice, bool> predicate)

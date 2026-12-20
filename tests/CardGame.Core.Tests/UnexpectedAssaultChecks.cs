@@ -136,8 +136,7 @@ internal static class UnexpectedAssaultChecks
         Require(F<SkillsAcquiredEvent>(g).Count(e => e.PlayerSeat == 0 && e.SourceSkillId == Driver && e.SkillIds.Contains(Pochu)) == 2 &&
             !g.GetHumanLegalActions().Any(a => a.ConversionSource?.SkillId == Pochu),
             "A physical loss and regrant cannot refresh the failed skill inside the same actual turn.");
-        var owner = ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(g)!)[0];
+        var owner = g.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
         var suppression = owner.SkillGrants.Restrictions.Single(restriction => restriction.Lifetime.Origin?.CardUseFrameId == use.Id);
         Use(g, Driver, "extra"); Play(g); End(g);
         Until(g, e => F<TurnStartedEvent>(e).Count(t => t.ActorSeat == 0) == 2 && P(e) is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 });

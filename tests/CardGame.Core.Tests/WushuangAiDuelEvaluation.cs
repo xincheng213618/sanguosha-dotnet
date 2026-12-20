@@ -12,9 +12,10 @@ internal static class WushuangAiDuelEvaluation
     private const int MaximumTurns = 20;
     private const double DrawUtility = WushuangMode.DrawEvaluationScore;
     private static readonly string[] SmokeGenerals = ["classic:zhao-yun", "classic:zhang-fei", "classic:guo-jia", "classic:zhang-liao"];
-    private static readonly FieldInfo Brains = Field("_aiBrains"), Generated = Field("_generatedPhysicalCardIds"), Random = Field("_random");
-    private static FieldInfo Field(string name) => global::FixtureRuntimeAccess.Engine.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException("Wushuang evaluation cannot find engine " + name);
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static readonly PropertyInfo Brains = typeof(GameEngine).GetProperty("_aiBrains", Private)!;
+    private static readonly FieldInfo Weapons = typeof(GameEngine).GetField("_advancedWeapons", Private)!;
+    private static readonly FieldInfo Random = typeof(GameEngine).GetField("_random", Private)!;
 
     internal static int Run(string output, int pairs, int baseline, int? candidatePolicy, int firstPair, string profile, string? generalPoolSnapshot = null)
     {
@@ -262,7 +263,7 @@ internal static class WushuangAiDuelEvaluation
         {
             result = result with { Error = Bounded(ex.ToString()), FailureKind = watch.Stage == "Constructing" ? "SetupException" :
                 watch.Stage == "FinalAudit" ? "AuditException" : "NativeCommandException", Status = game is null ? "NotCreated" :
-                global::FixtureRuntimeAccess.Engine.GetField("_status", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(game)?.ToString() ?? "Unknown" };
+                game.ComposeNativePlayerViewMatchQueries().Status.ToString() };
             if (game is not null)
                 try
                 {
@@ -328,8 +329,8 @@ internal static class WushuangAiDuelEvaluation
             facts.OfType<WushuangShopEquipmentDestroyedEvent>().Count(), facts.OfType<TurnStartedEvent>().Any(), transcript.ToArray());
     }
 
-    private static HashSet<int> NativeGenerated(GameEngine game) => Generated.GetValue(game) is HashSet<int> ids
-        ? ids.ToHashSet() : throw new InvalidOperationException("Unknown native entity-generation provenance.");
+    private static HashSet<int> NativeGenerated(GameEngine game) =>
+        ((CardGame.Core.EngineStates.Contracts.ICoreGameEngineAdvancedWeaponsGeneratedPhysicalCardIdsAccess)Weapons.GetValue(game)!)._generatedPhysicalCardIds.ToHashSet();
     private static string StateHash(GameEngine game, string contentHash) => Hash(new
     {
         ContentHash = contentHash,
@@ -413,11 +414,9 @@ internal static class WushuangAiDuelEvaluation
                 var g = Volatile.Read(ref game);
                 // Approximate trusted scalar diagnostics only. Never project a view,
                 // enumerate mutable zones or submit clock commands from this timer.
-                var type = typeof(GameEngine);
-                object? Read(string name) => g is null ? null : type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(g);
+                var match = g?.ComposeNativePlayerViewMatchQueries();
                 journal.Write(new { Kind = "Progress", Utc = DateTimeOffset.UtcNow, Match = identity, Stage,
-                    ElapsedMilliseconds = clock.ElapsedMilliseconds, Turn = Read("_turnNumber"), CurrentSeat = Read("_currentSeat"),
-                    MovementSequence = Read("_movementSequence"), ThoughtSequence = Read("_thoughtSequence"),
+                    ElapsedMilliseconds = clock.ElapsedMilliseconds, Turn = match?.TurnNumber, CurrentSeat = match?.CurrentSeat,
                     Limit = "Approximate uncommitted scalar observation; not an outcome, replay snapshot or brain input." });
             }
             catch { /* Diagnostics must not affect the game command. */ }

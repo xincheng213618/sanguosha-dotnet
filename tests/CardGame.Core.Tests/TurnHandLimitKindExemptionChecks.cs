@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -9,7 +8,6 @@ internal static class TurnHandLimitKindExemptionChecks
     private const string Source = "fixture:turn-kind-source";
     private const string Driver = "fixture:turn-kind-driver";
     private const string Mode = "identity:classic-turn-kind-fixture";
-    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
     private const string Grant = """{"op":"grantTurnHandLimitCardKindExemption","target":"owner","cardKinds":["slash","fireSlash","thunderSlash"]}""";
 
     public static void IssuedKindPolicySurvivesSourceSuppressionUntilActualTurnEnd()
@@ -83,11 +81,11 @@ internal static class TurnHandLimitKindExemptionChecks
     private static void Use(GameEngine g, string skill, string activation) =>
         Accept(g, new UseProgramSkillCommand(0, skill, activation, [], [], g.Revision, g.PendingDecision!.PromptId));
     private static IReadOnlyList<CharacterState> Players(GameEngine g) =>
-        (IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", Flags)!.GetValue(g)!;
+        g.ComposeNativeProgramTriggerFactQueries().Players;
     private static IReadOnlyList<Card> Eligible(GameEngine g, int seat) =>
-        (IReadOnlyList<Card>)global::FixtureRuntimeAccess.Engine.GetMethod("GetDiscardEligibleHand", Flags)!.Invoke(g, [Players(g)[seat]])!;
+        g.DeferredCardsEntries.GetDiscardEligibleHand(Players(g)[seat]);
     private static bool HasSource(GameEngine g, SkillGrant grant) =>
-        (bool)global::FixtureRuntimeAccess.Engine.GetMethod("HasRuntimeSkillInstance", Flags)!.Invoke(g, [Players(g)[0], grant.SkillId, grant.SkillInstanceId])!;
+        g.NationalSkillsEntries.HasRuntimeSkillInstance(Players(g)[0], grant.SkillId, grant.SkillInstanceId);
     private static bool Expired(GameEngine g, long sequence) => g.Events.Select(envelope => envelope.Payload)
         .OfType<TurnCardUseEffectsExpiredEvent>().Any(envelope => envelope.GrantSequences.Contains(sequence));
     private static void AssertFrozen<T>(IReadOnlyList<T> values)

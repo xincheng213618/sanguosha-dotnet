@@ -89,3 +89,10 @@ internal static class ModeActivityPolicyChecks
         public void PlaceStartingCard(ShanheStartingCard card, int seat, bool equipment) => throw new NotSupportedException();
     }
 }
+
+/// <summary>Construction may resolve a dedicated host, but every attempted live operation fails immediately.</summary>
+public class ColdModeHostConstructionProbe : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+        throw new InvalidOperationException($"Mode construction accessed live host member '{targetMethod?.DeclaringType?.Name}.{targetMethod?.Name}'.");
+}

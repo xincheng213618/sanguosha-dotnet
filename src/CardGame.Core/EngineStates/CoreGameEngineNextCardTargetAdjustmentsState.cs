@@ -6,7 +6,6 @@ internal sealed class CoreGameEngineNextCardTargetAdjustmentsState : Contracts.I
     internal ref readonly Dictionary<int, CardConversionSource> ReferenceToNextCardTargetAdjustmentOwners => ref _nextCardTargetAdjustmentOwners;
 
     private IReadOnlyList<int>? _selectedNextCardTargetSeats = default !;
-    internal ref IReadOnlyList<int>? ReferenceToSelectedNextCardTargetSeats => ref _selectedNextCardTargetSeats;
 
     ref IReadOnlyList<int>? Contracts.ICoreGameEngineNextCardTargetAdjustmentsSelectedNextCardTargetSeatsAccess._selectedNextCardTargetSeats => ref _selectedNextCardTargetSeats;
 

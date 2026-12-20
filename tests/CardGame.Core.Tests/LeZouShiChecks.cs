@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -57,8 +56,7 @@ internal static class LeZouShiChecks
         public PendingDecision? Pending => Game.CreateSnapshot(0).PendingDecision;
         public PlayerSnapshot View(int seat) => Game.CreateSnapshot(seat).Players[seat];
         public T[] Events<T>() => Game.Events.Select(e => e.Payload).OfType<T>().ToArray();
-        private CharacterState Player(int seat) => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Game)!)[seat];
+        private CharacterState Player(int seat) => Game.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
         public bool Effective(int seat, string skill) => Game.NationalSkillsEntries.HasRuntimeSkill(Player(seat), skill);
         public int[] DiscardEligible(int seat) => Game.DeferredCardsEntries.GetDiscardEligibleHand(Player(seat)).Select(card => card.Id).ToArray();
         public bool Marked(int id) => Events<CardEntityMarkedEvent>().Any(e => e.Mark == "zheng" && e.CardId == id);

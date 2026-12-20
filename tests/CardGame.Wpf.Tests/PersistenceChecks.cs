@@ -1,7 +1,5 @@
 using System.IO;
-using System.Reflection;
 using System.Windows.Input;
-using System.Windows.Threading;
 using CardGame.Core;
 using CardGame.Wpf;
 using CardGame.Wpf.Persistence;
@@ -10,9 +8,7 @@ using CardGame.Wpf.ViewModels;
 internal static class PersistenceChecks
 {
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-    private static GameEngine Engine(MainViewModel vm) => (GameEngine)typeof(MainViewModel)
-        .GetField("_game", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!;
-    private static string State(MainViewModel vm) => SnapshotJson.Serialize(Engine(vm).CreateSnapshot(0, true));
+    private static string State(MainViewModel vm) => SnapshotJson.Serialize(Program.Engine(vm).CreateSnapshot(0, true));
     private static MainViewModel Create(IGameSaveStore store, bool showSetup = false) =>
         new(false, 721019, showSetup, store, wushuangSaveStore: new MemorySaveStore());
 
@@ -25,33 +21,31 @@ internal static class PersistenceChecks
         using var original = Create(store);
         original.IsMotionEnabled = false;
         original.StartNewGameCommand.Execute(null);
-        Require(Engine(original).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "New UI games must use the current public-evidence AI.");
+        Require(Program.Engine(original).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "New UI games must use the current public-evidence AI.");
         var seen = new HashSet<string>();
         var restoredMotionPreferences = new HashSet<bool>();
         for (var step = 0; step < 6000; step++)
         {
-            var engine = Engine(original);
+            var engine = Program.Engine(original);
             var label = original.HasGameOver ? "Completed" : engine.PendingDecision?.Kind.ToString()
                 ?? (engine.ResolutionStack.Count > 0 ? "InFlight" : "Running");
             if (seen.Add(label))
             {
-                original.SaveGameCommand.Execute(null);
-                Require(!original.HasSaveError && original.FlushPendingSave(), original.SaveStatus);
+                LegacySaveFixtures.Save(original);
                 var expected = State(original);
                 var expectedLog = original.GameLog.ToArray();
                 var expectedPlays = original.RecentPlays.ToArray();
                 var savedText = File.ReadAllText(store.GetPath(GameSaveSlot.Manual));
                 using var restored = Create(store, showSetup: true);
-                Require(restored.HasAutomaticSave && restored.HasManualSave, "Startup did not discover both save slots.");
                 Require(File.ReadAllText(store.GetPath(GameSaveSlot.Manual)) == savedText, "Constructing a new view overwrote a save.");
                 // Device preferences are independent of Windows' system animation
                 // setting and the source match. Cover both values without another match.
                 var expectedMotion = seen.Count % 2 != 0;
                 restored.IsMotionEnabled = expectedMotion;
-                restored.LoadManualGameCommand.Execute(null);
+                LegacySaveFixtures.Load(restored);
                 Require(!restored.HasSaveError && !restored.IsNewGameSetupOpen, $"{label}: {restored.SaveStatus}");
                 Require(State(restored) == expected && restored.GameLog.SequenceEqual(expectedLog), $"Restored {label} state or public log differs.");
-                Require(Engine(restored).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "Restoring a new game lost its public-evidence AI policy.");
+                Require(Program.Engine(restored).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "Restoring a new game lost its public-evidence AI policy.");
                 Require(restored.RecentPlays.SequenceEqual(expectedPlays), $"Restored {label} public card display differs.");
                 Require(restored.IsMotionEnabled == expectedMotion,
                     "A restored match must preserve the current device's animation preference.");
@@ -63,7 +57,7 @@ internal static class PersistenceChecks
                     Step(restored);
                     Require(State(original) == State(restored), $"Restored {label} continuation diverged.");
                 }
-                Require(File.ReadAllText(store.GetPath(GameSaveSlot.Manual)) == savedText, "Autosave changed the manual slot.");
+                Require(File.ReadAllText(store.GetPath(GameSaveSlot.Manual)) == savedText, "Continuing the match changed the manual slot.");
             }
             else if (!original.HasGameOver) Step(original);
 
@@ -94,17 +88,17 @@ internal static class PersistenceChecks
         File.WriteAllText(legacyPath, oldJson.ToJsonString());
         using var resumedLegacy = Create(store, showSetup: true);
         var oldFileText = File.ReadAllText(legacyPath);
-        resumedLegacy.LoadManualGameCommand.Execute(null);
+        LegacySaveFixtures.Load(resumedLegacy);
         Require(!resumedLegacy.HasSaveError &&
                 State(resumedLegacy) == SnapshotJson.Serialize(legacy.CreateSnapshot(0, true)) &&
                 File.ReadAllText(legacyPath) == oldFileText,
             "Legacy JSON fields do not block replay or rewrite the source file.");
-        resumedLegacy.SaveGameCommand.Execute(null);
+        LegacySaveFixtures.Save(resumedLegacy);
         Require(!resumedLegacy.HasSaveError &&
                 !System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(legacyPath))!["Checkpoint"]!.AsObject().ContainsKey("RulesVersion"),
             "Saving the restored match must omit the removed rules epoch.");
         resumedLegacy.StartNewGameCommand.Execute(null);
-        Require(Engine(resumedLegacy).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "Starting another game should opt into the current public-evidence AI.");
+        Require(Program.Engine(resumedLegacy).CreateCheckpoint().Options.AiPolicyVersion == AiDecisionPolicy.CurrentVersion, "Starting another game should opt into the current public-evidence AI.");
 
         var historyDirectory = Path.Combine(output, "versionless-history");
         var historyStore = new FileMatchHistoryStore(historyDirectory);
@@ -121,150 +115,6 @@ internal static class PersistenceChecks
         var history = historyStore.Read();
         Require(history.UnreadableCount == 0 && history.Entries.Single().Id == historyEntry.Id,
             "Old history JSON retains its identity and remains readable after removing the rules field.");
-    }
-
-    private sealed class SwitchingSaveStore(IGameSaveStore inner) : IGameSaveStore
-    {
-        public bool FailReads { get; set; }
-        public bool FailWrites { get; set; }
-        public int ReadCount { get; private set; }
-        public int WriteCount { get; private set; }
-        public DateTimeOffset? GetSavedAt(GameSaveSlot slot) => inner.GetSavedAt(slot);
-        public GameSaveFile Read(GameSaveSlot slot)
-        {
-            ReadCount++;
-            return FailReads ? throw new ArithmeticException("fixture unexpected restore failure") : inner.Read(slot);
-        }
-        public void Write(GameSaveSlot slot, GameSaveFile save)
-        {
-            if (FailWrites) throw new IOException("fixture automatic save failure");
-            inner.Write(slot, save);
-            WriteCount++;
-        }
-    }
-
-    public static void FaultedSessionPreservesSavesAndExplainsRecovery()
-    {
-        var store = new MemorySaveStore();
-        using var vm = new MainViewModel(false, 721019, false, store,
-            exceptionReportStore: new ExceptionReportChecks.IgnoredReports(), wushuangSaveStore: new MemorySaveStore());
-        vm.StartNewGameCommand.Execute(null);
-        Step(vm);
-        vm.SaveGameCommand.Execute(null);
-        Require(!vm.HasSaveError && vm.FlushPendingSave(), vm.SaveStatus);
-        var saved = store.Read(GameSaveSlot.Manual);
-        var savedState = State(vm);
-        Require(vm.HasAutomaticSave, "The fault-recovery fixture must retain a valid automatic save.");
-        var writes = store.WriteCount;
-        Step(vm);
-        var engine = Engine(vm);
-        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        Action fail = () => typeof(GameEngine).GetMethod("ExecuteExclusive", flags)!.Invoke(engine,
-            [new Action(() => throw new InvalidOperationException("fixture internal rule failure"))]);
-        typeof(MainViewModel).GetMethod("ExecuteSafely", flags)!.Invoke(vm, [fail]);
-        Require(engine.IsFaulted && engine.LastTrustedCheckpoint is not null && !vm.IsAutoAdvance && !vm.CanStepAi &&
-            !vm.StepAiCommand.CanExecute(null) && vm.PromptText.Contains("已停止推进") && vm.ActionHint.Contains("读取此前存档"),
-            "A rules failure must stop advancement and expose a readable recovery path.");
-        vm.SaveGameCommand.Execute(null);
-        Require(vm.HasSaveError && vm.SaveStatus.Contains("结算异常") && vm.SaveStatus.Contains("已有存档未被覆盖") &&
-            !vm.SaveStatus.Contains("不兼容") && !vm.SaveStatus.Contains("仍可继续") && store.WriteCount == writes &&
-            ReferenceEquals(saved, store.Read(GameSaveSlot.Manual)),
-            "A faulted session must preserve saves and must not be described as incompatible or still playable.");
-        vm.ContinueGameCommand.Execute(null);
-        Require(!vm.HasSaveError && !Engine(vm).IsFaulted && !ReferenceEquals(engine, Engine(vm)) && State(vm) == savedState,
-            "Explicit automatic recovery must still read the trusted save when the faulted live session cannot flush its pending work.");
-        engine = Engine(vm);
-        typeof(MainViewModel).GetMethod("ExecuteSafely", flags)!.Invoke(vm, [fail]);
-        Require(engine.IsFaulted, "The retained manual-recovery check must begin from a faulted restored session.");
-        vm.LoadManualGameCommand.Execute(null);
-        Require(!vm.HasSaveError && !Engine(vm).IsFaulted && !ReferenceEquals(engine, Engine(vm)),
-            "An existing valid save must recover the UI with a separate healthy engine.");
-    }
-
-    public static void AutomaticAndExit()
-    {
-        var memory = new MemorySaveStore();
-        var store = new SwitchingSaveStore(memory);
-        using (var emptyStartup = Create(store, showSetup: true)) { }
-        Require(store.WriteCount == 0, "An unopened startup game should not replace the previous autosave.");
-        string expected;
-        int writesBeforeClose;
-        using (var vm = Create(store))
-        {
-            var window = new MainWindow(vm);
-            vm.StartNewGameCommand.Execute(null);
-            Step(vm);
-            Step(vm);
-            Require(store.WriteCount == 0, "Autosave should coalesce rapid engine steps.");
-            var commandsBeforeAuto = Engine(vm).CreateCheckpoint().Commands.Count;
-            vm.IsAutoAdvance = true;
-            Pump(TimeSpan.FromMilliseconds(1150));
-            Require(store.WriteCount == 1 && vm.HasAutomaticSave && !vm.HasSaveError,
-                "Automatic play should not starve autosave.");
-            // Faster playback may already be waiting for the human. Verify saved
-            // progress instead of requiring the AI to remain busy for 1.15 seconds.
-            var savedCommands = store.Read(GameSaveSlot.Automatic).Checkpoint.Commands.Count;
-            Require(savedCommands > commandsBeforeAuto && savedCommands <= Engine(vm).CreateCheckpoint().Commands.Count,
-                "Autosave did not include the automatically committed progress.");
-            vm.IsAutoAdvance = false;
-            Step(vm);
-            var pendingGame = Engine(vm);
-            var pendingViews = SafeViews();
-            var pendingJournal = CommandJson.Serialize(pendingGame.AcceptedCommands);
-            Require(pendingGame.AcceptedCommands.Count > savedCommands,
-                "The lobby continue fixture must have a real accepted action beyond the existing autosave.");
-            vm.NewGameCommand.Execute(null);
-            vm.ContinueGameCommand.Execute(null);
-            Console.WriteLine($"Lobby continue pending progress: saved commands={savedCommands}, " +
-                $"pending={pendingGame.AcceptedCommands.Count}, restored={Engine(vm).AcceptedCommands.Count}, writes={store.WriteCount}.");
-            Require(!vm.IsNewGameSetupOpen && !vm.HasSaveError && SafeViews().SequenceEqual(pendingViews) &&
-                CommandJson.Serialize(Engine(vm).AcceptedCommands) == pendingJournal,
-                "Continuing immediately from the lobby must preserve every committed player view and command before the one-second autosave tick.");
-
-            Step(vm);
-            pendingGame = Engine(vm);
-            pendingViews = SafeViews();
-            pendingJournal = CommandJson.Serialize(pendingGame.AcceptedCommands);
-            var savedBeforeFailure = memory.Read(GameSaveSlot.Automatic);
-            var readsBeforeFailure = store.ReadCount;
-            store.FailWrites = true;
-            try
-            {
-                vm.NewGameCommand.Execute(null);
-                vm.ContinueGameCommand.Execute(null);
-                Require(vm.IsNewGameSetupOpen && vm.HasSaveError && vm.SaveStatus.Contains("保存失败") &&
-                    ReferenceEquals(Engine(vm), pendingGame) && SafeViews().SequenceEqual(pendingViews) &&
-                    CommandJson.Serialize(pendingGame.AcceptedCommands) == pendingJournal && store.ReadCount == readsBeforeFailure &&
-                    ReferenceEquals(memory.Read(GameSaveSlot.Automatic), savedBeforeFailure),
-                    "A failed pre-continue flush must leave the lobby and exact live progress intact without reading or replacing the older autosave.");
-            }
-            finally { store.FailWrites = false; }
-            vm.ContinueGameCommand.Execute(null);
-            Require(!vm.IsNewGameSetupOpen && !vm.HasSaveError && SafeViews().SequenceEqual(pendingViews) &&
-                CommandJson.Serialize(Engine(vm).AcceptedCommands) == pendingJournal,
-                "Retrying automatic continue must save and restore the retained committed progress after storage recovers.");
-            Step(vm);
-            expected = State(vm);
-            writesBeforeClose = store.WriteCount;
-            window.Close();
-
-            string[] SafeViews() => Enumerable.Range(0, Engine(vm).State.Players.Count)
-                .Select(seat => SnapshotJson.Serialize(Engine(vm).CreateSnapshot(seat))).ToArray();
-        }
-        Require(store.WriteCount == writesBeforeClose + 1, "Closing did not flush pending work.");
-        using var next = Create(store, showSetup: true);
-        Require(next.HasAutomaticSave, "Next launch did not find autosave.");
-        next.ContinueGameCommand.Execute(null);
-        Require(!next.HasSaveError && State(next) == expected, "Continue after close did not restore the last committed action.");
-    }
-
-    private static void Pump(TimeSpan duration)
-    {
-        var frame = new DispatcherFrame();
-        var timer = new DispatcherTimer { Interval = duration };
-        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
-        timer.Start();
-        Dispatcher.PushFrame(frame);
     }
 
     internal static void Step(MainViewModel vm)

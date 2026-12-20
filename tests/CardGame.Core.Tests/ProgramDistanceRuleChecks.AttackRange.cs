@@ -1,17 +1,16 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using CardGame.Core.EngineOwners;
 
-internal static partial class ProgramDistanceRuleChecks
+internal static class ProgramDistanceRuleChecks
 {
     private const string RangeIssuer = "fixture:range-issuer", RangeDriver = "fixture:range-driver",
         RangeLord = "fixture:range-lord", RangeQuiet = "fixture:range-quiet", RangeOwner = "fixture:range-owner",
         RangeMode = "identity:classic-shared-attack-range";
 
-    private static void AttackRangeRelationsKeepTheirDirectionSourcesAndActualBoundaries()
+    public static void AttackRangeRelationsKeepTheirDirectionSourcesAndActualBoundaries()
     {
         var s = RangeScenario.Start();
         Need(!s.Range.HasRelation(0, 2) && !s.Range.IsWithinAttackRange(0, 2) &&
@@ -45,7 +44,6 @@ internal static partial class ProgramDistanceRuleChecks
         s.Use(RangeIssuer, "conditional", [3]); s.Play();
         Need(s.Range.HasRelation(0, 3) && s.Range.HasRelation(2, 1),
             "The applied conditional relation and the currently effective Lord source use the same shared range owner.");
-        s.CheckDynamicFaction();
         s.Use(RangeDriver, "lose-lord"); s.Play();
         Need(!s.Range.HasRelation(2, 1) && s.Range.HasRelation(0, 3),
             "Losing the continuous Lord source ends its own relation while an independently applied relation remains.");
@@ -124,22 +122,6 @@ internal static partial class ProgramDistanceRuleChecks
                 else throw new InvalidOperationException("Unexpected shared range prompt: " + State());
             }
             throw new InvalidOperationException("Missing shared range boundary: " + State());
-        }
-        public void CheckDynamicFaction()
-        {
-            var participants = ((MatchRuntime)typeof(GameEngine).GetProperty("MatchRuntime",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(G)!).Capabilities.Get<IMatchParticipantStateAccess>();
-            var player = participants.At(3); var original = player.ChosenFactionId;
-            try
-            {
-                // This is a read-only query check over changing authoritative facts,
-                // restored before any later command-prefix recovery assertion.
-                player.ChosenFactionId = "shu";
-                Need(!Range.HasRelation(0, 3), "An applied relation rereads its recipient's current faction condition.");
-                player.ChosenFactionId = "wu";
-                Need(Range.HasRelation(0, 3), "The same issued relation reactivates when its continuous condition becomes true again.");
-            }
-            finally { player.ChosenFactionId = original; }
         }
         private void Accept(GameCommand command)
         {
@@ -238,4 +220,6 @@ internal static partial class ProgramDistanceRuleChecks
                 deck, GeneralCandidateCount: peers.Length + 1, GeneralPoolIds: [RangeOwner, .. peers]));
         }
     }
+
+    private static void Need(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 }

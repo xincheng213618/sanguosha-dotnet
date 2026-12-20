@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -66,7 +65,7 @@ internal static class AppliedResponseColorChecks
 
         s.Accept(new UseProgramSkillCommand(0, Driver, "lose-source", [], [], s.G.Revision, s.P!.PromptId));
         s.Play();
-        s.Need(!s.Capabilities.Get<IMatchParticipantStateAccess>().At(0).SkillGrants.EffectiveSkillIds.Contains(Duorui) &&
+        s.Need(!s.G.ComposeNativePlayerViewMatchQueries().PlayerAt(0).SkillGrants.EffectiveSkillIds.Contains(Duorui) &&
             s.Rules.GetMatchingRelation(Duorui, 0, 1, CardKind.Slash, true) is not null,
             "A genuine JSON skill loss does not remove the applied relation issued by the earlier private take.");
         var afterLoss = s.Use(s.V(0).Hand.Single(card => card.Kind == CardKind.Slash).Id, [1]);
@@ -104,9 +103,7 @@ internal static class AppliedResponseColorChecks
         public int Taken;
         public PendingDecision? P => G.CreateSnapshot(0).PendingDecision;
         public PlayerSnapshot V(int seat) => G.CreateSnapshot(0, true).Players[seat];
-        public ProgramCapabilityRegistry Capabilities => (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(G)!;
-        public IAppliedResponseRules Rules => Capabilities.Get<IAppliedResponseRules>();
+        public IAppliedResponseRules Rules => G.GetRuntimeModule<AppliedResponseRulesRuntime>();
         public T[] E<T>() where T : IGameEvent => G.Events.Select(e => e.Payload).OfType<T>().ToArray();
         public void Accept(GameCommand command)
         { var result = G.Submit(command); Need(result.Accepted, result.Error?.Message ?? "The color-relation command was rejected."); }

@@ -9,13 +9,10 @@ internal sealed class CoreCurrentTurnStatisticsState : Contracts.ICoreCurrentTur
     internal ref int ReferenceToPlayPhaseKillCountByCurrentPlayer => ref _playPhaseKillCountByCurrentPlayer;
 
     private int _slashCountThisTurn = default !;
-    internal ref int ReferenceToSlashCountThisTurn => ref _slashCountThisTurn;
 
     private bool _usedOrPlayedSlashDuringPlayPhase = default !;
-    internal ref bool ReferenceToUsedOrPlayedSlashDuringPlayPhase => ref _usedOrPlayedSlashDuringPlayPhase;
 
     private bool _woodenOxUsedThisTurn = default !;
-    internal ref bool ReferenceToWoodenOxUsedThisTurn => ref _woodenOxUsedThisTurn;
 
     ref int Contracts.ICoreCurrentTurnStatisticsPlayPhaseDamageDealtByCurrentPlayerAccess._playPhaseDamageDealtByCurrentPlayer => ref _playPhaseDamageDealtByCurrentPlayer;
 

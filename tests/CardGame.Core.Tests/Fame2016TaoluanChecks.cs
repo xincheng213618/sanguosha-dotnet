@@ -29,7 +29,7 @@ internal static class Fame2016TaoluanChecks
     { var result = game.Submit(CommandJson.Deserialize(CommandJson.Serialize([command])).Single()); Require(result.Accepted, result.Error?.Message ?? "Command rejected."); }
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 
-    private static (GameEngine Game, ContentRegistry Registry) Create(bool slashCards = false, bool sameKind = false, bool dyingFixture = false, bool wooden = false,
+    internal static (GameEngine Game, ContentRegistry Registry) Create(bool slashCards = false, bool sameKind = false, bool dyingFixture = false, bool wooden = false,
         bool teamAi = false, int policy = 1)
     {
         var registry = ContentRegistry.Build(new StandardContentPackage(), new StandardActiveSkillExpansionPackage(true), new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(), new Scenario(slashCards, sameKind, dyingFixture, wooden, teamAi));

@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -43,7 +41,7 @@ internal static class TacticalPlanningIntegrationChecks
     {
         // Reuse the existing real-command fixture rather than duplicate its
         // native Liubing registration, guaranteed black deck and paced setup.
-        var (game, registry) = StartExistingWuJingBlackFixture();
+        var (game, registry) = WuJingChecks.Start("black");
         var checkpoint = GameCheckpointJson.Serialize(game.CreateCheckpoint());
         var zones = JsonSerializer.Serialize(game.CreateCardZoneDiagnostics());
         var eventCount = game.Events.Count;
@@ -98,7 +96,7 @@ internal static class TacticalPlanningIntegrationChecks
 
     public static void NativeYuanchouTraitsRespectOwnerAndTargetVisibility()
     {
-        var (ownerGame, _) = StartExistingFixture(typeof(FanJiangZhangDaChecks), "black");
+        var (ownerGame, _) = FanJiangZhangDaChecks.Start("black");
         var ownerCheckpoint = GameCheckpointJson.Serialize(ownerGame.CreateCheckpoint());
         var ownerUse = ownerGame.GetHumanLegalActions().First(action => action.Kind == LegalActionKind.Slash &&
             action.TargetSeats.Count == 1 && action.SlashTraits?.IsRed == false);
@@ -107,13 +105,7 @@ internal static class TacticalPlanningIntegrationChecks
             GameCheckpointJson.Serialize(ownerGame.CreateCheckpoint()) == ownerCheckpoint,
             "The native Fan Jiang Zhang Da fixture must publish its owner's black-Slash armor bypass without consuming any rule state.");
 
-        // Reuse the retained fixture's native Yuanchou registration and real
-        // physical card definition; the projection scene adds a minimal source.
-        var fixtureType = typeof(FanJiangZhangDaChecks).GetNestedType("Fixture", BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("The retained native Fan Jiang Zhang Da content fixture is missing.");
-        var native = Activator.CreateInstance(fixtureType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            binder: null, args: ["black"], culture: null) as IGameContentPackage ??
-            throw new InvalidOperationException("The retained native Fan Jiang Zhang Da content fixture could not be loaded.");
+        var native = new FanJiangZhangDaChecks.Fixture("black");
         var registry = ContentRegistry.Build(new StandardContentPackage(), new YuanchouProjectionFixture(native));
         var options = new GameOptions
         {
@@ -245,21 +237,6 @@ internal static class TacticalPlanningIntegrationChecks
                 GeneralPoolIds: Enumerable.Range(0, 4).SelectMany(index => new[] { SourcePrefix + index, TargetPrefix + index }).ToArray(),
                 ModeKind: ContentModeKind.NationalWarLite,
                 FactionCounts: new Dictionary<string, int> { ["wu"] = 2, ["qun"] = 2 }));
-        }
-    }
-
-    private static (GameEngine Game, ContentRegistry Registry) StartExistingWuJingBlackFixture()
-        => StartExistingFixture(typeof(WuJingChecks), "black");
-
-    private static (GameEngine Game, ContentRegistry Registry) StartExistingFixture(Type fixture, string scene)
-    {
-        var start = fixture.GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic) ??
-            throw new InvalidOperationException("The retained native fixture no longer exposes its paced setup helper.");
-        try { return ((GameEngine, ContentRegistry))start.Invoke(null, [scene])!; }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
-            throw;
         }
     }
 

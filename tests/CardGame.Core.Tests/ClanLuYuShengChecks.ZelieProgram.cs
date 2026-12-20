@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Core;
 using static BianXiDunxiChecks;
 using static BoundaryLiDianChecks;
@@ -66,8 +65,7 @@ internal static partial class ClanLuYuShengChecks
                 "A shortened program discard consumes the permission once, even with no further payable card.");
             ReplayAll(game, registry);
 
-            int Grants(GameEngine branch) => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-                .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(branch)!)[recipient].ZelieGrants.Count;
+            int Grants(GameEngine branch) => branch.ComposeNativePlayerViewMatchQueries().PlayerAt(recipient).ZelieGrants.Count;
         }
     }
 }

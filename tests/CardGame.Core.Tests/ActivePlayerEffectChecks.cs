@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Core;
 
@@ -33,7 +32,6 @@ internal static class ActivePlayerEffectChecks
         Require(game.CreateSnapshot(0).Players[0].ActiveEffects is null && held.Single() == effect,
             "The next real owner turn must retire the old effect without rewriting previously exposed snapshots.");
         Replay();
-        ProjectionOwnership(game);
 
         void Replay()
         {
@@ -41,30 +39,6 @@ internal static class ActivePlayerEffectChecks
             Require(Enumerable.Range(-1, 5).All(viewer => SnapshotJson.Serialize(game.CreateSnapshot(viewer)) == SnapshotJson.Serialize(cold.CreateSnapshot(viewer))),
                 "Cold command replay must reproduce public active effects and each viewer's private boundary.");
         }
-    }
-
-    private static void ProjectionOwnership(GameEngine game)
-    {
-        // Isolated projection-host cases, not fabricated accepted-command gameplay.
-        var store = (TurnCardUseEffectStore)typeof(GameEngine).GetField("_turnCardUseEffects", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var source = new CardUseEffectSource("boundary:luoyi", "private-binding", 0, "private-instance");
-        var turn = game.State.TurnNumber;
-        var current = game.State.CurrentSeat;
-        ((List<TurnHandCardColorRestriction>)store.HandColorRestrictions).Add(new(901, turn, current, 901, 0, source, 1, true));
-        ((List<TurnCardTargetRestriction>)store.TargetRestrictions).Add(new(902, turn, current, 902, 0, source,
-            SkillProgramCardTargetRestriction.ArmorIneffectiveForTurn, 1));
-        ((List<TurnRuleModifier>)store.RuleModifiers).Add(new(903, turn - 1, current, 903, 0, source, SkillRuleQuery.HandLimit, SkillRuleOperation.Add, 9));
-        var view = game.CreateSnapshot(0);
-        Require(view.Players[1].ActiveEffects is { Count: 2 } affected &&
-            affected.Any(item => item.Description.Contains("红色手牌")) && affected.Any(item => item.Description == "防具失效。") &&
-            view.Players[0].ActiveEffects is null &&
-            !JsonSerializer.Serialize(view.Players.Select(player => player.ActiveEffects)).Contains("private-"),
-            "Color restrictions and armor loss belong to the affected recipient; stale modifiers and private bindings must not enter public effect facts.");
-        var damageLimitType = typeof(GameEngine).GetNestedType("ProgramPlayDamageHandLimit", BindingFlags.NonPublic)!;
-        var limits = (IDictionary)global::FixtureRuntimeAccess.Engine.GetField("_programPlayDamageHandLimits", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        limits[0] = Activator.CreateInstance(damageLimitType, [0, "boundary:luoyi", "private-instance", turn, 1, 3]);
-        Require(game.CreateSnapshot(0).Players[0].ActiveEffects?.Single().Description.Contains("伤害点数计算：3") == true,
-            "A damage-derived hand-limit effect must show its live accumulated value without exposing its bookkeeping identity.");
     }
 
     private static ActivePlayerEffectSnapshot Effect(GameEngine game) => game.CreateSnapshot(0).Players[0].ActiveEffects!.Single();

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -52,10 +51,7 @@ internal static class ShanheQianlongChecks
 
     private static int Limit(GameEngine game, int seat)
     {
-        var players = (IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
-        var evaluation = (RuleQueryEvaluation)global::FixtureRuntimeAccess.Engine
-            .GetMethod("CalculateSlashUseLimit", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, [players[seat], null, null])!;
+        var evaluation = game.RuleQueriesEntries.CalculateSlashUseLimit(game.ComposeNativePlayerViewMatchQueries().PlayerAt(seat));
         Need(evaluation.Value is FiniteRuleQueryValue, "Potential fixture must retain a finite native Slash limit.");
         return ((FiniteRuleQueryValue)evaluation.Value).Value;
     }

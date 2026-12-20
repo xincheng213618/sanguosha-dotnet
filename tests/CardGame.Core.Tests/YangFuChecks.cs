@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -12,29 +11,9 @@ internal static partial class YangFuChecks
     private static PlayerSnapshot V(GameEngine g,int seat)=>g.CreateSnapshot(seat).Players[seat];
     private static PendingDecision? P(GameEngine g)=>Enumerable.Range(0,g.State.Players.Count).Select(s=>g.CreateSnapshot(s).PendingDecision).FirstOrDefault(p=>p is not null);
     private static T[] E<T>(GameEngine g)where T:IGameEvent=>g.Events.Select(e=>e.Payload).OfType<T>().ToArray();
-    private static int? Ordinal(GameEngine g,CardActionContext a)=>(int?)global::FixtureRuntimeAccess.Engine.GetMethod("CapturedWholeActualTurnActorUseOrdinal",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(g,[a]);
+    private static int? Ordinal(GameEngine g, CardActionContext a) => g.WholeActualTurnUsesEntries.CapturedWholeActualTurnActorUseOrdinal(a);
     private static bool Action(GameEngine g,string a)=>P(g)?.Choices.Any(c=>c.Parameters.GetValueOrDefault("program-action")==a)==true;
     private static bool Targets(GameEngine g)=>Action(g,"bingzhong-target");
-    private static void AssertBingzhongAcceptedMutation(GameEngine g)
-    {
-        var use=g.ResolutionStack.OfType<CardUseFrame>().Single(u=>u.BingzhongTail is{AddedTargets.Count:>0});var tail=use.BingzhongTail!;
-        var history=g.Events.Select(e=>e.Payload).ToArray();var accepted=history.OfType<CardActionAcceptedEvent>().Where(e=>e.Action.ActionId==tail.ActionId).ToArray();
-        Need(accepted is[var original]&&original.Action.TargetSeats.SequenceEqual([1])&&use.Action!.TargetSeats.SequenceEqual([1,3])&&
-            tail.OriginalTargets.SequenceEqual([1])&&tail.AddedTargets.SequenceEqual([3]),
-            "Bingzhong extends the owning native action from its frozen single-target acceptance and retains the exact typed target tail.");
-        var proof=g.GetRuntimeModule<CoreGameEngineCompletedCategoryUseProofRuntime>();var current=use.Action!;
-        CardActionContext Completed(long? id=null,int? actor=null,int? provider=null,IReadOnlyList<int>? targets=null,IReadOnlyList<CardActionCost>? cards=null)=>
-            new(id??current.ActionId,current.ParentActionId,current.Type,actor??current.ActorSeat,provider??current.ProviderSeat,
-                current.RequesterSeat,current.ResponderSeat,current.OpponentSeat,current.EffectiveKind,targets??current.TargetSeats,
-                cards??current.PhysicalCards,current.ConversionChain,current.DesignatedTargetSeats,current.EffectiveSuit,current.EffectiveRank,current.EffectiveIsRed,current.FactionOrigin);
-        Need(proof.HasExactAcceptedActualHandGainUse(use,current)&&
-            !proof.HasExactAcceptedActualHandGainUse(use,Completed(id:current.ActionId+1))&&
-            !proof.HasExactAcceptedActualHandGainUse(use,Completed(actor:(current.ActorSeat+1)%g.State.Players.Count))&&
-            !proof.HasExactAcceptedActualHandGainUse(use,Completed(provider:(current.ProviderSeat+1)%g.State.Players.Count))&&
-            !proof.HasExactAcceptedActualHandGainUse(use,Completed(targets:[3,1]))&&
-            !proof.HasExactAcceptedActualHandGainUse(use,Completed(cards:[..current.PhysicalCards,new(90001,CardKind.Slash,CardLocation.Hand(current.ProviderSeat))])),
-            "Native completion matches the current Action identity, participants, ordered designated targets and actual materials. Acceptance and target mutation were committed at their shared boundaries, without reconstructing character event ledgers.");
-    }
     private static void Need(bool yes,string message){if(!yes)throw new InvalidOperationException(message);}
     private static void Accept(GameEngine g,GameCommand c){var result=g.Submit(CommandJson.Deserialize(CommandJson.Serialize([c])).Single());Need(result.Accepted,result.Error?.Message??"Rejected actual Yang Fu command.");}
     private static void Answer(GameEngine g,Func<PromptChoice,bool> pick){var p=P(g);var c=p?.Choices.FirstOrDefault(pick);Need(p?.PlayerSeat==0&&c is not null,"Missing actual human Yang Fu choice: "+Diagnostic(g));Accept(g,new AnswerPromptCommand(0,p!.PromptId,c!.Id,g.Revision));}

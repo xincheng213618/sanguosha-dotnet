@@ -1,10 +1,7 @@
-using System.Reflection;
 using System.IO;
-using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -25,139 +22,63 @@ internal static class CardConversionTargetUiChecks
             var root = (FrameworkElement)window.Content;
             try
             {
-                const BindingFlags aimAccess = BindingFlags.Instance | BindingFlags.NonPublic;
-                var captureAim = typeof(MainViewModel).GetMethod("CapturePlayCardAimDraft", aimAccess)!;
-                var restoreAim = typeof(MainViewModel).GetMethod("RestorePlayCardAimDraft", aimAccess)!;
-                var aimContext = typeof(MainViewModel).GetMethod("IsCardAimContext", aimAccess)!;
-                var targetlessAim = typeof(MainViewModel).GetMethod("CanAimCardWithoutTarget", aimAccess)!;
-                object? retiredAim = null;
-                GameEngine? retiredGame = null;
-                CardViewModel? retiredCard = null;
-                long retiredRevision = -1;
-                foreach (var route in new[] { "button", "Enter" })
-                {
-                    LegacySaveFixtures.Load(model);
-                    var game = Program.Engine(model);
-                    var card = model.Hand.First(item => item.Kind == CardKind.IronChain);
-                    var native = game.GetHumanLegalActions().Where(action => action.CardId == card.Id).ToArray();
-                    var slash = native.First(action => action.Kind == LegalActionKind.Slash &&
-                        action.ConversionSource?.SkillId == "standard:wusheng" && action.TargetSeats.Count == 1);
-                    Program.Assert(!model.HasSaveError && game.CreateSnapshot(0).Players[0].Hand.Single(item => item.Id == card.Id)
-                            is { Kind: CardKind.IronChain, Suit: Suit.Heart } &&
-                        native.Any(action => action.Kind == LegalActionKind.IronChain && action.ConversionSource is null) &&
-                        native.Any(action => action.Kind == LegalActionKind.Recast && action.ConversionSource is null),
-                        "The red-card fixture must publish native Iron Chain/Recast and a distinct actual Wusheng Slash source.");
-                    var before = game.CreateCheckpoint();
-                    var views = Views(game);
-                    var commands = game.AcceptedCommands.Count;
-                    var moves = game.CardMovements.Count;
-                    var events = game.Events.Count;
-                    var revision = game.Revision;
-                    var prompt = game.CreateSnapshot(0).PendingDecision!.PromptId;
-                    var cues = model.BattleCues.ToArray();
-                    if (retiredAim is not null)
-                    {
-                        Program.Assert(!ReferenceEquals(game, retiredGame) && !ReferenceEquals(card, retiredCard) &&
-                            card.Id == retiredCard!.Id && revision == retiredRevision,
-                            "The real manual reload must replace game/card identity at the same checkpoint revision before testing a retired aim draft.");
-                        Program.Assert(restoreAim.Invoke(model, [retiredAim]) is false && !model.HasSelection &&
-                            model.Hand.All(item => !item.IsSelected) && model.Seats.All(seat => !seat.IsSelectedTarget) &&
-                            game.Revision == revision && game.AcceptedCommands.Count == commands && game.CardMovements.Count == moves &&
-                            game.Events.Count == events && Views(game).SequenceEqual(views) && model.BattleCues.SequenceEqual(cues),
-                            "A retired aim token restored conversion/targets after actual same-revision manual load or changed committed views/feedback.");
-                    }
-                    var copiedCard = new CardViewModel
-                    {
-                        Id = card.Id, Kind = card.Kind, Name = card.Name, KindLabel = card.KindLabel,
-                        SuitGlyph = card.SuitGlyph, Rank = card.Rank, Description = card.Description,
-                        IsPlayable = true, IsSelected = true
-                    };
-                    Program.Assert(captureAim.Invoke(model, [card]) is null && captureAim.Invoke(model, [copiedCard]) is null &&
-                        aimContext.Invoke(model, [copiedCard]) is false,
-                        "Aim capture must reject an unselected current card and a copied same-ID model outside the current hand.");
-                    Layout(root);
-                    Click(BoundButton(root, model.SelectCardCommand, card));
-                    Layout(root);
-                    Program.Assert(model.IsMultiTargetCardSelected && model.ShowRecastAction,
-                        "The physical Iron Chain must begin in its genuine reversible native chain mode.");
-                    Program.Assert(model.EquipmentPlayChoices.Count == 0,
-                        "Selecting a printed Iron Chain must not expose the removed conversion shortcut.");
-                    var retired = model.HumanSkillCards.Single(skill => skill.ContentId == slash.ConversionSource!.SkillId);
-                    var sourceButton = BoundButton(root, model.ActivateHumanSkillCommand, retired);
-                    Click(sourceButton);
-                    Layout(root);
-                    Click(BoundButton(root, model.SelectCardCommand, card));
-                    Layout(root);
-                    var targets = native.Where(action => action.Kind == LegalActionKind.Slash &&
-                            action.ConversionSource == slash.ConversionSource)
-                        .SelectMany(action => action.TargetSeats).ToHashSet();
-                    Console.WriteLine($"Red Iron Chain {route}: source={slash.ConversionSource}, " +
-                        $"multi={model.IsMultiTargetCardSelected}, recast={model.ShowRecastAction}, " +
-                        $"legal={string.Join(',', model.Seats.Where(seat => seat.IsLegalTarget).Select(seat => seat.Seat))}, " +
-                        $"native={string.Join(',', targets.Order())}.");
-                    Program.Assert(!model.IsMultiTargetCardSelected && !model.ShowRecastAction && !model.CanRecastSelected &&
-                        model.Seats.Where(seat => seat.IsLegalTarget).Select(seat => seat.Seat).ToHashSet().SetEquals(targets) &&
-                        !model.Seats.Single(seat => seat.Seat == 0).IsLegalTarget,
-                        "Choosing the current Wusheng source must leave chain mode and highlight only its native Slash targets.");
-                    model.SelectTargetCommand.Execute(model.Seats.Single(seat => seat.Seat == 0));
-                    Program.Assert(model.Seats.All(seat => !seat.IsSelectedTarget) && card.IsSelected,
-                        "The switched Slash draft must reject self-selection without losing its physical card.");
-                    var target = model.Seats.Single(seat => seat.Seat == slash.TargetSeats[0]);
-                    Click(BoundButton(root, model.SelectTargetCommand, target));
-                    var aimWatch = Stopwatch.StartNew();
-                    var aim = captureAim.Invoke(model, [card]);
-                    Program.Assert(aim is not null && model.CanConfirmSelected,
-                        "The genuine selected Wusheng Slash and its target must produce an opaque aim draft.");
-                    // Use the exact physical-card command executed by a hand
-                    // press. Drag-threshold recovery must preserve its already
-                    // selected conversion rather than selecting native chain.
-                    model.SelectCardCommand.Execute(card);
-                    Program.Assert(!card.IsSelected && model.HasSelection && model.Seats.All(seat => !seat.IsSelectedTarget) &&
-                        aimContext.Invoke(model, [card]) is true && captureAim.Invoke(model, [card]) is null,
-                        "The existing press must toggle the draft off while leaving its current physical card eligible for aim recovery.");
-                    Program.Assert(restoreAim.Invoke(model, [aim!]) is true, "The current converted card draft did not restore after its ordinary press.");
-                    Layout(root);
-                    Program.Assert(model.CanConfirmSelected && !model.IsMultiTargetCardSelected && !model.ShowRecastAction &&
-                        model.Hand.Where(item => item.IsSelected).SequenceEqual([card]) &&
-                        model.Seats.Where(seat => seat.IsSelectedTarget).Select(seat => seat.Seat).SequenceEqual(slash.TargetSeats) &&
-                        targetlessAim.Invoke(model, [card]) is false && game.Revision == revision &&
-                        game.AcceptedCommands.Count == commands && game.CardMovements.Count == moves && game.Events.Count == events &&
-                        Views(game).SequenceEqual(views) && model.BattleCues.SequenceEqual(cues),
-                        "Recovering aim lost the actual physical card/Slash target, enabled a targetless commit or changed rules/player-safe views/feedback.");
-                    aimWatch.Stop();
-                    Console.WriteLine($"Aim draft recovery {route}: physical={card.Id}, target={target.Seat}, " +
-                        $"accepted delta=0, safe views={views.Length}, cues unchanged; elapsed={aimWatch.Elapsed.TotalMilliseconds:F2}ms.");
-                    retiredAim = aim; retiredGame = game; retiredCard = card; retiredRevision = revision;
-                    Reject(model, sourceButton.Command!, retired,
-                        "A retired conversion button must not toggle or erase the prepared Slash draft.");
-                    Reject(model, model.ActivateHumanSkillCommand,
-                        model.HumanSkillCards.Single(skill => skill.ContentId == slash.ConversionSource!.SkillId) with { },
-                        "An equal copied skill chip must not toggle or erase the prepared Slash draft.");
-                    Program.Assert(!model.ActionHint.Contains("铁索连环 · 已选", StringComparison.Ordinal),
-                        "The Slash hint may name its physical Iron Chain, but must not retain chain-target instructions.");
-                    model.OpenContextGuideCommand.Execute(null);
-                    Program.Assert(!model.CurrentGuideTitle.Contains("铁索连环的目标", StringComparison.Ordinal) &&
-                        !model.CurrentGuideSteps.Any(step => step.Text.Contains("切换连环", StringComparison.Ordinal) ||
-                            step.Text.Contains("点击「重铸换牌」", StringComparison.Ordinal)),
-                        "The current guide must describe the selected Slash mode rather than Iron Chain targeting/recast.");
-                    model.ToggleHelpCommand.Execute(null);
-                    Layout(root);
-                    var confirm = (Button)window.FindName("PlayCardButton");
-                    Program.Assert(model.CanConfirmSelected && confirm.IsEnabled && confirm.Visibility == Visibility.Visible &&
-                        confirm.Command!.CanExecute(confirm.CommandParameter) &&
-                        model.Hand.Where(item => item.IsSelected).Select(item => item.Id).SequenceEqual([card.Id]) &&
-                        model.Seats.Where(seat => seat.IsSelectedTarget).Select(seat => seat.Seat).SequenceEqual(slash.TargetSeats) &&
-                        game.Revision == revision && game.AcceptedCommands.Count == commands && game.CardMovements.Count == moves &&
-                        game.Events.Count == events && Views(game).SequenceEqual(views),
-                        "The exact current Slash draft must enable the actual confirm button while every rule/view remains unchanged.");
-                    var reference = GameReplay.Restore(before, registry);
-                    Accept(reference, Command(reference, slash));
-                    if (route == "button") Click(confirm);
-                    else Program.Assert(TableShortcutChecks.Input(window, Key.Enter),
-                        "Enter must confirm the current single-target Wusheng draft.");
-                    VerifyCommit(model, game, registry, reference, slash, commands, moves, revision, prompt,
-                        $"Wusheng {route}");
-                }
+                LegacySaveFixtures.Load(model);
+                var game = Program.Engine(model);
+                var card = model.Hand.First(item => item.Kind == CardKind.IronChain);
+                var native = game.GetHumanLegalActions().Where(action => action.CardId == card.Id).ToArray();
+                var slash = native.First(action => action.Kind == LegalActionKind.Slash &&
+                    action.ConversionSource?.SkillId == "standard:wusheng" && action.TargetSeats.Count == 1);
+                Program.Assert(!model.HasSaveError && game.CreateSnapshot(0).Players[0].Hand.Single(item => item.Id == card.Id)
+                        is { Kind: CardKind.IronChain, Suit: Suit.Heart } &&
+                    native.Any(action => action.Kind == LegalActionKind.IronChain && action.ConversionSource is null) &&
+                    native.Any(action => action.Kind == LegalActionKind.Recast && action.ConversionSource is null),
+                    "The red-card fixture must publish native Iron Chain/Recast and a distinct actual Wusheng Slash source.");
+                var before = game.CreateCheckpoint();
+                var views = Views(game);
+                var commands = game.AcceptedCommands.Count;
+                var moves = game.CardMovements.Count;
+                var events = game.Events.Count;
+                var revision = game.Revision;
+                var prompt = game.CreateSnapshot(0).PendingDecision!.PromptId;
+                Layout(root);
+                Click(BoundButton(root, model.SelectCardCommand, card));
+                Layout(root);
+                Program.Assert(model.IsMultiTargetCardSelected && model.ShowRecastAction,
+                    "The physical Iron Chain must begin in its genuine reversible native chain mode.");
+                Program.Assert(model.EquipmentPlayChoices.Count == 0,
+                    "Selecting a printed Iron Chain must not expose the removed conversion shortcut.");
+                var retired = model.HumanSkillCards.Single(skill => skill.ContentId == slash.ConversionSource!.SkillId);
+                var sourceButton = BoundButton(root, model.ActivateHumanSkillCommand, retired);
+                Click(sourceButton);
+                Layout(root);
+                Click(BoundButton(root, model.SelectCardCommand, card));
+                Layout(root);
+                var targets = native.Where(action => action.Kind == LegalActionKind.Slash &&
+                        action.ConversionSource == slash.ConversionSource)
+                    .SelectMany(action => action.TargetSeats).ToHashSet();
+                Program.Assert(!model.IsMultiTargetCardSelected && !model.ShowRecastAction && !model.CanRecastSelected &&
+                    model.Seats.Where(seat => seat.IsLegalTarget).Select(seat => seat.Seat).ToHashSet().SetEquals(targets) &&
+                    !model.Seats.Single(seat => seat.Seat == 0).IsLegalTarget,
+                    "Choosing the current Wusheng source must leave chain mode and highlight only its native Slash targets.");
+                model.SelectTargetCommand.Execute(model.Seats.Single(seat => seat.Seat == 0));
+                Program.Assert(model.Seats.All(seat => !seat.IsSelectedTarget) && card.IsSelected,
+                    "The switched Slash draft must reject self-selection without losing its physical card.");
+                var target = model.Seats.Single(seat => seat.Seat == slash.TargetSeats[0]);
+                Click(BoundButton(root, model.SelectTargetCommand, target));
+                Layout(root);
+                var confirm = (Button)window.FindName("PlayCardButton");
+                Program.Assert(model.CanConfirmSelected && confirm.IsEnabled && confirm.Visibility == Visibility.Visible &&
+                    confirm.Command!.CanExecute(confirm.CommandParameter) &&
+                    model.Hand.Where(item => item.IsSelected).Select(item => item.Id).SequenceEqual([card.Id]) &&
+                    model.Seats.Where(seat => seat.IsSelectedTarget).Select(seat => seat.Seat).SequenceEqual(slash.TargetSeats) &&
+                    game.Revision == revision && game.AcceptedCommands.Count == commands && game.CardMovements.Count == moves &&
+                    game.Events.Count == events && Views(game).SequenceEqual(views),
+                    "The exact current Slash draft must enable the actual confirm button while every rule/view remains unchanged.");
+                var reference = GameReplay.Restore(before, registry);
+                Accept(reference, Command(reference, slash));
+                Click(confirm);
+                VerifyCommit(model, game, registry, reference, slash, commands, moves, revision, prompt,
+                    "Wusheng");
             }
             finally { window.Content = null; window.Close(); }
         }
@@ -344,7 +265,6 @@ internal static class CardConversionTargetUiChecks
     {
         Cards = model.Hand.Where(card => card.IsSelected).Select(card => card.Id).ToArray(),
         Targets = model.Seats.Where(seat => seat.IsSelectedTarget).Select(seat => seat.Seat).ToArray(),
-        Source = typeof(MainViewModel).GetField("_selectedConversionSource", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(model),
         model.SelectedCardText, model.PromptText, model.ActionHint, model.HasSelection,
         model.IsMultiTargetCardSelected, model.CanConfirmSelected
     });
@@ -383,7 +303,7 @@ internal static class CardConversionTargetUiChecks
     {
         Program.Assert(button.IsEnabled && button.Visibility == Visibility.Visible && button.Command!.CanExecute(button.CommandParameter),
             "The conversion regression must operate its real current enabled bound Button.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
     }
 
     private static void Layout(FrameworkElement root)

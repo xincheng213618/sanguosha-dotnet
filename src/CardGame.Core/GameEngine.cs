@@ -15,13 +15,8 @@ public sealed partial class GameEngine
     private readonly DeterministicRandom _random;
     private ref readonly int _playerCount => ref _matchDefinition.ReferenceToPlayerCount;
     private ref readonly List<CharacterState> _players => ref _matchParticipants.ReferenceToPlayers;
-    private ref readonly List<GeneralDefinition> _availableGenerals => ref _matchSetup.ReferenceToAvailableGenerals;
-    private ref readonly List<int> _selectionOrder => ref _matchSetup.ReferenceToSelectionOrder;
 
     private readonly CardZoneStore _cardZones;
-    private ref readonly List<GameLogEntry> _log => ref _gameLog.ReferenceToLog;
-    private ref readonly List<AiThoughtRecord> _aiThoughts => ref _aiDiagnostics.ReferenceToAiThoughts;
-    private ref readonly List<AiGeneralThought> _aiGeneralThoughts => ref _aiDiagnostics.ReferenceToAiGeneralThoughts;
     private ref readonly List<CardMovementRecord> _cardMovements => ref _cardMovementJournal.ReferenceToCardMovements;
 
     private readonly ResolutionScheduler _resolutionScheduler;
@@ -32,7 +27,6 @@ public sealed partial class GameEngine
     private ref readonly List<ObserverFailure> _observerFailures => ref _commandJournalStorage.ReferenceToObserverFailures;
     private ref readonly Queue<EngineNotification> _pendingNotifications => ref _commandJournalStorage.ReferenceToPendingNotifications;
     private ref readonly Dictionary<int, SimpleAiBrain> _aiBrains => ref _aiBrains2.ReferenceToAiBrains;
-    private ref readonly Dictionary<int, CardKind> _judgmentEffectiveCardKinds => ref _judgmentEffectiveCards.ReferenceToJudgmentEffectiveCardKinds;
 
     private readonly SkillRuntimeStateStore _skillRuntimeState = new();
     private readonly TurnCardUseEffectStore _turnCardUseEffects = new();
@@ -44,32 +38,12 @@ public sealed partial class GameEngine
     private ref string? _winnerTeamId => ref _matchOutcome.ReferenceToWinnerTeamId;
     private ref string? _winnerFactionId => ref _matchOutcome.ReferenceToWinnerFactionId;
     private ref TurnPhase _phase => ref _actualTurnProgress.ReferenceToPhase;
-    private ref int _turnNumber => ref _actualTurnProgress.ReferenceToTurnNumber;
     private ref int _currentSeat => ref _actualTurnProgress.ReferenceToCurrentSeat;
-    private ref int _slashCountThisTurn => ref _currentTurnStatistics.ReferenceToSlashCountThisTurn;
-    private ref int _playPhaseKillCountByCurrentPlayer => ref _currentTurnStatistics.ReferenceToPlayPhaseKillCountByCurrentPlayer;
-    private ref ActualTurnProgression _turnProgression => ref _actualTurnProgress.ReferenceToTurnProgression;
-    private ref int _playPhaseDamageDealtByCurrentPlayer => ref _currentTurnStatistics.ReferenceToPlayPhaseDamageDealtByCurrentPlayer;
-    // Guzheng ledger: hand cards the current turn owner moved into the discard
-    // pile during this turn's discard phase. Scoped to its owning turn number so
-    // an interrupted turn can never serve a stale pool to the next boundary.
-    private ref readonly List<int> _discardPhaseHandDiscardIds => ref _actualDiscardLedger.ReferenceToDiscardPhaseHandDiscardIds;
-    private ref int _discardPhaseHandDiscardTurnNumber => ref _actualDiscardLedger.ReferenceToDiscardPhaseHandDiscardTurnNumber;
-    private ref bool _usedOrPlayedSlashDuringPlayPhase => ref _currentTurnStatistics.ReferenceToUsedOrPlayedSlashDuringPlayPhase;
-    private ref bool _woodenOxUsedThisTurn => ref _currentTurnStatistics.ReferenceToWoodenOxUsedThisTurn;
-    private ref int _logSequence => ref _gameLog.ReferenceToLogSequence;
-    private ref int _thoughtSequence => ref _aiDiagnostics.ReferenceToThoughtSequence;
-    private ref int _movementSequence => ref _cardMovementJournal.ReferenceToMovementSequence;
     private ref long _eventSequence => ref _commandJournalStorage.ReferenceToEventSequence;
-    private ref int _initialCardCount => ref _physicalCardPopulation.ReferenceToInitialCardCount;
     private ref int _initialHandSize => ref _matchDefinition.ReferenceToInitialHandSize;
     private ref int _drawPerTurn => ref _matchDefinition.ReferenceToDrawPerTurn;
-    private ref long _nextPromptId => ref _playerDecision.ReferenceToNextPromptId;
-    private ref int _selectionIndex => ref _matchSetup.ReferenceToSelectionIndex;
     private ref bool _started => ref _actualTurnProgress.ReferenceToStarted;
     private ref bool _setupComplete => ref _matchSetup.ReferenceToSetupComplete;
-    private ref PendingDecision? _pendingDecisionBacking => ref _playerDecision.ReferenceToPendingDecisionBacking;
-    private ref DelayedTurnEffects _pendingTurnDelayedEffects => ref _delayedTurnEffects.ReferenceToPendingTurnDelayedEffects;
 
     private readonly CardMovementBatchStore _cardMovementBatches;
     // Interim aliases for native batch metadata producers; storage belongs to the batch store.

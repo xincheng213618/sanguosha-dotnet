@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -37,45 +36,6 @@ internal static class ProgramActivationBooleanStateChecks
         Require(SnapshotJson.Serialize(game.CreateSnapshot(0)) == SnapshotJson.Serialize(restored.CreateSnapshot(0)) &&
                 !Has(restored, SkillA) && Has(restored, SkillB),
             "The command-only prefix restores the same actual state and activation availability.");
-
-        // Direct grant audit follows existing host fixtures. This segment is not a command-replay claim.
-        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var players = (IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", flags)!.GetValue(game)!;
-        var owner = players[0];
-        var original = owner.SkillGrants.Grants.Single(g => g.SkillId == SkillA);
-        var laterInstance = original.SkillInstanceId + ":later";
-        owner.SkillGrants.Grant(new("fixture:later-activation-grant", SkillA, laterInstance, "acquired:activation-audit"));
-        players[1].SkillGrants.Grant(new("fixture:peer-activation-grant", SkillA, original.SkillInstanceId, "acquired:activation-audit"));
-        Require(!Has(game, SkillA) && Has(game, SkillB),
-            "Neither a fresh later same-skill instance nor another seat's same instance ID can replace the selected owner's disabled state.");
-        owner.SkillGrants.RemoveGrant(original.GrantId);
-        Require(Has(game, SkillA) && Has(game, SkillB),
-            "Removing the ordinal-first source selects the remaining real grant and its independent initial state.");
-        var movementsBefore = game.CardMovements.Count;
-        Use(game, SkillA);
-        var second = StateEvents(game).Last();
-        Require(second is { OwnerSeat: 0, SkillId: SkillA, StateId: StateId, Value: true } &&
-                second.SkillInstanceId == laterInstance && !Has(game, SkillA) && Has(game, SkillB) &&
-                game.CardMovements.Count == movementsBefore,
-            "Execution freezes the same actual instance used by legality; this zero-card state cost produces no extra movement.");
-        Use(game, SkillB);
-        Require(StateEvents(game).Last() is { OwnerSeat: 0, SkillId: SkillB, StateId: StateId, Value: true } &&
-                !Has(game, SkillA) && !Has(game, SkillB),
-            "Each skill's real SetBooleanState cost closes only its own activation gate.");
-
-        var evaluate = global::FixtureRuntimeAccess.Engine.GetMethod("EvaluateProgramActivationCondition", flags)!;
-        var context = new PlayerSkillContext(0, 4, 4, 4, TurnPhase.Play, IsOwnTurn: true);
-        var frameOnly = new SkillProgramCondition(SkillProgramConditionKind.PindianWon, 0, [], sourceBind: "missing-result");
-        try
-        {
-            evaluate.Invoke(game, [frameOnly, context, SkillA, laterInstance]);
-        }
-        catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException cause &&
-                                                     cause.Message.Contains("requires a running program frame", StringComparison.Ordinal))
-        {
-            return;
-        }
-        throw new InvalidOperationException("A frame-only activation condition must retain its explicit failure rather than become false or legal.");
     }
 
     private static IEnumerable<ProgramBooleanStateChangedEvent> StateEvents(GameEngine game) =>

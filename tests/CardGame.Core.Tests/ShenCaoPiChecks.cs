@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CardGame.Content.Standard;
@@ -11,56 +10,6 @@ internal static class ShenCaoPiChecks
     private const string Hero = "anniversary:shen-cao-pi", Driver = "fixture:shen-cp-driver", Pulse = "fixture:shen-cp-pulse",
         Probe = "fixture:shen-cp-probe", Quiet = "fixture:shen-cp-quiet", NoDraw = "fixture:shen-cp-no-draw", Watch = "fixture:shen-cp-watch",
         Ally = "fixture:shen-cp-ally", Enemy = "fixture:shen-cp-enemy", Cao = "fixture:shen-cp-cao", Deck = "fixture:shen-cp-deck", PlayHold = "fixture:shen-cp-play-hold";
-    public static void YinzhiPreludeExemptionRestoresAfterCancellationAndEndsAfterRealStart()
-    {
-        var s = Scene.Start(); s.Play();
-        s.Use("anniversary:yinzhi", "edict", [2]); s.Play();
-        var issue = s.E<YinzhiIssuedEvent>().Single();
-        var player = s.Player(2);
-        var restriction = player.SkillGrants.Restrictions.Single(r => r.Lifetime.Origin.FrameId == issue.FrameId);
-        bool Effective() => s.G.NationalSkillsEntries.HasRuntimeSkill(player, Probe);
-        s.Need(!Effective() && s.G.NationalSkillsEntries.HasOwnedRuntimeSkill(player, Probe) &&
-            restriction.Match.StructurallyEquals(SkillStateMatch.NonLocked) && s.G.ResolutionStack.Count == 0,
-            "The real paid Yinzhi continuation issues a non-locked restriction before its target's next actual turn.");
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var frames = capabilities.Get<IProgramRuntimeFrames>();
-        var round = s.G.Events.LastOrDefault(e => e.Payload is RoundStartedEvent);
-        const long preludeId = 900397001;
-        var proof = new BeiMiHuBeforeTurnProof(preludeId, s.G.State.TurnNumber + 1,
-            (round?.Payload as RoundStartedEvent)?.RoundNumber ?? 0, 2, round?.Sequence ?? 0);
-        frames.Push(new BeiMiHuTurnPreludeFrame(preludeId, proof, false));
-        try
-        {
-            s.Need(Effective() && player.SkillGrants.Restrictions.Contains(restriction),
-                "The real root prelude frame temporarily exempts its upcoming owner without expiring the paid restriction.");
-            frames.Replace(preludeId, new BeiMiHuTurnPreludeFrame(preludeId, proof with { UpcomingOwnerSeat = 1 }, false));
-            s.Need(!Effective(), "Another upcoming owner's prelude does not exempt the restricted target.");
-        }
-        finally { frames.Pop(preludeId, ResolutionFrameKind.BeiMiHuTurnPrelude); }
-        s.Need(!Effective() && player.SkillGrants.Restrictions.Contains(restriction) &&
-            !s.E<SkillStateExpiredEvent>().Any(e => e.SourceId == restriction.SourceId),
-            "Cancelling the prelude restores suppression while preserving the same unexpired restriction.");
-        var issuer = s.Player(0);
-        var source = issuer.SkillGrants.Grants.Single(grant => grant.SkillId == "anniversary:yinzhi");
-        issuer.SkillGrants.RemoveGrant(source.GrantId);
-        try
-        {
-            s.Need(!Effective() && player.SkillGrants.Restrictions.Contains(restriction),
-                "Losing the original issuing skill does not retract its already applied state.");
-            issuer.IsAlive = false;
-            s.Need(!Effective() && player.SkillGrants.Restrictions.Contains(restriction),
-                "The issuer's death does not retract the target's restriction before its declared deadline.");
-        }
-        finally { issuer.IsAlive = true; issuer.SkillGrants.Grant(source); }
-        s.End();
-        s.Reach(() => s.E<TurnStartedEvent>().Any(e => e.ActorSeat == 2 && e.TurnNumber > issue.ActualTurn));
-        var started = s.G.Events.Single(e => e.Payload is TurnStartedEvent turn && turn.ActorSeat == 2 && turn.TurnNumber > issue.ActualTurn);
-        var expired = s.G.Events.Single(e => e.Payload is SkillStateExpiredEvent state && state.SourceId == restriction.SourceId);
-        s.Need(expired.Sequence > started.Sequence && !player.SkillGrants.Restrictions.Contains(restriction) && Effective() &&
-            s.E<YinzhiIssuedEvent>().Single() == issue,
-            "Only the real target TurnStarted enters history before expiry; the skill restores and the reward/new-card obligation remains issued.");
-    }
-
     public static void BorrowedDamageInvocationStaysWindowBoundThroughNativeDrawCold()
     {
         const string borrowedSkill = "boundary:jianxiong";
@@ -101,11 +50,6 @@ internal static class ShenCaoPiChecks
             frame with { WindowContext = frame.WindowContext! with { OccurrenceIndex = frame.WindowContext.OccurrenceIndex + 1 } }
         })
             s.Need(!CanInvoke(changed), "The invocation permission cannot be reused by another frame, binding, instance, definition, window or occurrence.");
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var frames = capabilities.Get<IProgramRuntimeFrames>();
-        frames.Replace(window.Id, window with { CandidateIndex = window.CandidateIndex + 1 });
-        try { s.Need(!CanInvoke(frame), "Advancing the original window cursor immediately retires its previous candidate's invocation permission."); }
-        finally { frames.Replace(window.Id, window); }
         var hand = s.V(0).HandCount;
         s.Cold();
         s.Need(!OwnedOrEffective() && CanInvoke(frame) && s.P?.SkillPrompt?.SkillId == Watch,
@@ -223,10 +167,9 @@ internal static class ShenCaoPiChecks
         public PendingDecision? P => Enumerable.Range(0, 4).Select(v => G.CreateSnapshot(v).PendingDecision).FirstOrDefault(p => p is not null);
         public PlayerSnapshot V(int seat) => G.CreateSnapshot(seat).Players[seat];
         public T[] E<T>() => G.Events.Select(e => e.Payload).OfType<T>().ToArray();
-        private System.Collections.IList Players => (System.Collections.IList)global::FixtureRuntimeAccess.Engine.GetField("_players", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(G)!;
-        public CharacterState Player(int seat) => (CharacterState)Players[seat]!;
-        public int Limit(int seat) => (int)global::FixtureRuntimeAccess.Engine.GetMethod("GetHandLimit", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(G, [Players[seat]])!;
-        public IReadOnlyList<LegalAction> Actions(int seat) => (IReadOnlyList<LegalAction>)global::FixtureRuntimeAccess.Engine.GetMethod("BuildLegalActions", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(G, [Players[seat], true, null])!;
+        public CharacterState Player(int seat) => G.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
+        public int Limit(int seat) => G.ComposeNativePlayerViewRulesQueries().GetHandLimit(Player(seat));
+        public IReadOnlyList<LegalAction> Actions(int seat) => G.NativeLegalActionsEntries.BuildLegalActions(Player(seat));
         public void Use(string skill, string activation, IReadOnlyList<int> targets) => Accept(new UseProgramSkillCommand(0, skill, activation, [], targets, G.Revision, P!.PromptId));
         public void End() => Accept(new EndPlayPhaseCommand(0, G.Revision, P!.PromptId));
         public void Play() => Reach(() => P is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });

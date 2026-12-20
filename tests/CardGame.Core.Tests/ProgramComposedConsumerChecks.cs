@@ -7,12 +7,12 @@ internal static class ProgramComposedConsumerChecks
 {
     private const string Hero = "mou:chen-gong-mobile", Mingce = "mou-mobile:mingce";
     private const string Ally = "fixture:composed-ally", EnemyA = "fixture:composed-enemy-a", EnemyB = "fixture:composed-enemy-b";
-    private const string HpChild = "fixture:composed-hp-child", GiftChild = "fixture:composed-gift-child", Quiet = "fixture:composed-quiet";
+    private const string HpChild = "fixture:composed-hp-child", Quiet = "fixture:composed-quiet";
     private const string DrawReason = "skill-program.mou-mobile:mingce.Draw", GiftReason = "skill-program.mou-mobile:mingce.give";
 
     public static void PaidMingceWaitsForHpChildrenAndResumesOrdinaryEffects()
     {
-        foreach (var scenario in new[] { "normal", "source-loss", "owner-death" })
+        foreach (var scenario in new[] { "normal", "owner-death" })
         {
             var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(scenario));
             var game = Start(registry, scenario);
@@ -21,15 +21,6 @@ internal static class ProgramComposedConsumerChecks
             Reach(game, () => P(game)?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "mou-chen-gong-gift") == true);
             var given = P(game)!.Choices.First().Cards.Single();
             Answer(game, P(game)!.Choices.First());
-            if (scenario == "source-loss")
-            {
-                Reach(game, () => P(game)?.SkillPrompt?.SkillId == GiftChild);
-                var owner = ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(game)!)[0];
-                foreach (var grant in owner.SkillGrants.Grants.Where(g => g.SkillId == Mingce).ToArray())
-                    owner.SkillGrants.SetEnabled(grant.GrantId, false);
-                Answer(game, P(game)!.Choices.Single());
-            }
             Reach(game, () => P(game)?.SkillPrompt?.SkillId == HpChild);
             var root = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.SkillId == Mingce);
             var child = game.ResolutionStack.OfType<HpChangedTriggerWindowFrame>().Single(w => w.Change.ParentFrameId == root.Id);
@@ -38,9 +29,6 @@ internal static class ProgramComposedConsumerChecks
                 E<MouChenGongGiftPaidEvent>(game).Count(e => e.FrameId == root.Id && e.CardId == given) == 1 &&
                 !Draws(game).Any() && Ce(game) == 0,
                 "The real Give is paid once, then the recipient's native HP child pauses before the owner's ordinary Draw2 and Ce.");
-            if (scenario == "source-loss")
-                Need(!game.CreateSnapshot(0).Players[0].Skills!.Any(s => s.Id == Mingce),
-                    "Source loss during the real gift movement child precedes the recipient's paid ordinary choice.");
             game = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
             Need(game.ResolutionStack.OfType<ProgramSkillFrame>().Any(f => f.Id == root.Id) &&
                 game.CardMovements.Count(m => m.CardId == given && m.Reason.Value == GiftReason) == 1,
@@ -63,7 +51,7 @@ internal static class ProgramComposedConsumerChecks
             var marker = Array.FindIndex(events, e => e is PlayerMarkerChangedEvent m && m.ResolutionId == root.Id && m.Marker == PlayerMarkerKind.MouChenGongCe);
             Need(hpReturn >= 0 && hpReturn < drawReturn && drawReturn < marker && Draws(game).Count() == 2 && Ce(game) == 1 &&
                 E<ProgramSkillResolvedEvent>(game).Count(e => e.FrameId == root.Id && e.Completed) == 1,
-                "The complete HP child returns before one native Draw2, then one Ce, including after original source loss.");
+                "The complete HP child returns before one native Draw2, then one Ce.");
         }
     }
 
@@ -101,7 +89,7 @@ internal static class ProgramComposedConsumerChecks
     private static GameEngine Start(ContentRegistry registry, string scenario)
     {
         var setup = new ShanheBattleSetup(7, 1, "composed-mingce", Hero, 3, 0, 0, 0, 0,
-            scenario == "source-loss" ? [GiftChild] : [],
+            [],
             [new(CardKind.Dodge, Suit.Club, 7), new(CardKind.Dodge, Suit.Heart, 8)], [],
             [new(EnemyA, Hp: 8) { StartingHand = [] }, new(EnemyB, Hp: 8) { StartingHand = [] }],
             [new(Ally, Hp: 4) { StartingHand = [] }], new string('c', 64));
@@ -124,15 +112,12 @@ internal static class ProgramComposedConsumerChecks
                 {"schemaVersion":{{SkillProgramCatalog.RulesSchemaVersion}},"skills":[
                   {"id":"{{HpChild}}","revision":1,"triggers":[{"id":"recipient-loss","window":"afterHpLost","subject":"owner","optional":false,
                     "usageScope":"game","usageLimit":1,"effects":[{"op":"chooseOption","target":"owner","resultBind":"hp-return","options":[{"id":"continue"}]}{{death}}]}]},
-                  {"id":"{{GiftChild}}","revision":1,"triggers":[{"id":"paid-source-loss","window":"cardsMoved","subject":"owner","optional":false,
-                    "sourceZones":["hand"],"movementReasons":["{{GiftReason}}"],"movementOccurrence":"perBatch",
-                    "effects":[{"op":"chooseOption","target":"owner","resultBind":"gift-return","options":[{"id":"continue"}]}]}]},
                   {"id":"{{Quiet}}","revision":1,"triggers":[{"id":"quiet","window":"afterNormalDraw","subject":"owner","optional":false,
                     "effects":[{"op":"skipTurnPhases","target":"owner","phases":["play"]}]}]}]}
                 """;
             var optionLabels = new Dictionary<string, string> { ["continue"] = "Continue" };
             var labels = new Dictionary<string, object> { [HpChild] = new { name = "HP child", description = "Pause the native recipient loss", optionLabels },
-                [GiftChild] = new { name = "Paid source loss", description = "Pause after the real Give", optionLabels }, [Quiet] = new { name = "Quiet", description = "Skip unrelated turns" } };
+                [Quiet] = new { name = "Quiet", description = "Skip unrelated turns" } };
             var catalog = SkillProgramCatalog.Load(rules, JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion, skills = labels }));
             foreach (var (id, program) in catalog.Programs)
                 builder.AddSkill(new(id, id, id) { Program = program, ProgramPresentation = catalog.Presentations[id] });

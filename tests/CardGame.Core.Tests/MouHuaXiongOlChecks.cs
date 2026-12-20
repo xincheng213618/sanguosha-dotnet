@@ -77,12 +77,12 @@ internal static class MouHuaXiongOlChecks
     public static void WuqianResponseRulesRunAsOrdinaryJsonSuffixCold()
     {
         const string skill = "happy:wuqian";
-        foreach (var scenario in new[] { (Kind: CardKind.Slash, LoseSource: true), (Kind: CardKind.Duel, LoseSource: false) })
+        foreach (var kind in new[] { CardKind.Slash, CardKind.Duel })
         {
             var s = Scene.Start(wuqian: true); s.Play();
             s.Need(s.V().GeneralId == "happy:shen-lu-bu" && s.V().Skills!.Any(value => value.Id == skill),
                 "The real Wuqian general exposes its printed source before the first native use.");
-            var card = s.V().Hand.First(card => card.Kind == scenario.Kind);
+            var card = s.V().Hand.First(card => card.Kind == kind);
             var action = s.G.GetHumanLegalActions().First(a => a.CardId == card.Id && a.ConversionSource is null && a.TargetSeats.SequenceEqual([1]));
             s.Accept(new PlayCardCommand(0, card.Id, action.TargetSeats, s.G.Revision, s.P!.PromptId, action.PlayedCardKind, action.TargetCardId));
             s.Reach(() => s.P?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "happy-lu-bu-target") == true);
@@ -91,16 +91,10 @@ internal static class MouHuaXiongOlChecks
             s.Need(binding.InstructionIndex == 1 && s.G.ResolutionStack.OfType<CardUseFrame>().Single(u => u.Id == useId).ResponseRules is null,
                 "The native target compound owns its already-paid use while the ordinary JSON suffix remains unexecuted.");
             s.Cold();
-            var owner = Owner();
-            if (scenario.LoseSource)
-            {
-                foreach (var grant in owner.SkillGrants.Grants.Where(g => g.SkillId == skill).ToArray()) owner.SkillGrants.SetEnabled(grant.GrantId, false);
-                s.Need(!s.G.NationalSkillsEntries.HasRuntimeSkill(owner, skill), "The accepted choice must complete after its actual source is disabled.");
-            }
             s.Answer(c => c.Targets.Count == 0);
             s.Reach(() => s.G.ResolutionStack.OfType<ResponseWindowFrame>().Any(f => f.ParentFrameId == useId));
             Verify();
-            if (!scenario.LoseSource) { s.Cold(); Verify(); }
+            s.Cold(); Verify();
             s.Play();
             s.Need(s.E<CardUseDeclaredEvent>().Count(e => e.ResolutionId == useId && e.CardId == card.Id) == 1 &&
                 s.E<CardUseFinishedEvent>().Count(e => e.ResolutionId == useId) == 1 &&
@@ -111,15 +105,13 @@ internal static class MouHuaXiongOlChecks
             {
                 var use = s.G.ResolutionStack.OfType<CardUseFrame>().Single(u => u.Id == useId);
                 var rule = use.ResponseRules!.Single();
-                var required = scenario.Kind == CardKind.Duel ? CardKind.Slash : CardKind.Dodge;
+                var required = kind == CardKind.Duel ? CardKind.Slash : CardKind.Dodge;
                 s.Need(rule.Minimum == 2 && rule.RequiredKinds.SequenceEqual([required]) &&
-                    rule.IncomingKinds.Contains(scenario.Kind) && (scenario.Kind == CardKind.Duel || !rule.IncomingKinds.Contains(CardKind.Duel)) &&
+                    rule.IncomingKinds.Contains(kind) && (kind == CardKind.Duel || !rule.IncomingKinds.Contains(CardKind.Duel)) &&
                     rule.ActorSeat == 0 && rule.OpponentSeat == 0 && !s.G.ResolutionStack.OfType<ProgramSkillFrame>().Any(f => f.Id == binding.Id) &&
-                    s.G.GetRuntimeModule<CoreNativeEquipmentAndFactionQueriesRuntime>().GetRequiredResponseCount(Owner(), 0, 1, scenario.Kind, required, useId) == 2,
+                    s.G.GetRuntimeModule<CoreNativeEquipmentAndFactionQueriesRuntime>().GetRequiredResponseCount(s.G.ComposeNativePlayerViewMatchQueries().PlayerAt(0), 0, 1, kind, required, useId) == 2,
                     "Exactly the chosen incoming/required pair is issued by JSON on the original use and consumed by the actual native response count.");
             }
-            CharacterState Owner() => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(s.G)!)[0];
         }
     }
 

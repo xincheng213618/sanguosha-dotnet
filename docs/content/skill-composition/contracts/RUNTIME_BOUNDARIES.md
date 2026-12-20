@@ -13,7 +13,7 @@ Required when changing these mechanisms or their consumers. See the
 
 - Dependency direction: shared modules depend on shared capabilities; character implementations depend on shared capabilities and do not depend on other character implementations. Entries and per-target injection are transitional wiring, not capability boundaries. Do not hide reverse dependencies in large context objects, service locators or generic query interfaces, and do not optimize constructor length independently of removing reverse dependencies.
 
-- The existing runtime-composition check locks current constructor-direction violations to an exact baseline: new violations fail, and removed violations require deleting their baseline entries. A passing legacy baseline does not complete a concept. From the use/response legality batches onward, completion also requires the concept's shared modules to have no concrete character dependencies.
+- The CI smoke check follows constructor dependencies through entries and capabilities. It rejects new links to character runtime modules by simple module name. The legacy list permits existing source/target pairs. Removing a dependency needs no list edit. Review character modules outside the naming convention separately.
 
 ## Command commits and public projections
 

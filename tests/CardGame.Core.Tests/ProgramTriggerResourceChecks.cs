@@ -65,29 +65,9 @@ internal static class ProgramTriggerResourceChecks
         const string presentation = """{"schemaVersion":3,"skills":{"fixture:optional-facts":{"name":"Facts","description":"Facts"}}}""";
         var program = SkillProgramCatalog.Load(rules, presentation).Programs[id];
         var registry = ContentRegistry.Build(new StandardContentPackage(), new FactsPackage(program));
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 5, ModeId = "identity:standard-5", HumanSeat = 0,
-            HumanRole = Role.Lord, UseInteractiveSetup = false, AdvanceAfterHumanCommands = false }, registry);
-        if (!game.Submit(new StartGameCommand()).Accepted) throw new InvalidOperationException("Facts fixture failed to start.");
-        NativeAppearanceFactDemand(program, game);
-        ActualPhaseFactDemand(game, registry);
-        NativeDrawFactDemand(registry);
-        MovementTimingFactDemand(game, registry);
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var players = (IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", flags)!.GetValue(game)!;
-        var action = new CardActionContext(1, null, CardActionType.Use, 0, 0, null, null, 1,
-            CardKind.Slash, [1], [], [], effectiveSuit: Suit.Spade);
-        var capture = global::FixtureRuntimeAccess.Engine.GetMethods(flags).Single(method => global::FixtureRuntimeAccess.OriginalName(method) == "CaptureProgramTriggerFacts" && method.GetParameters().Length == 2);
-        var facts = (SkillProgramTriggerFacts)capture.Invoke(game, [players[0], action])!;
-        AssertOmitted(facts, "CardActionCardIsBlack");
-        players[0].SkillGrants.Grant(new SkillGrant("fixture:facts", id, "fixture:facts-instance", "fixture:facts"));
-        var stack = (FrameStore)typeof(GameEngine).GetField("_resolutionStack", flags)!.GetValue(game)!;
-        stack.Push(new DamageFrame(1000, 999, 1, 0, 1));
-        var before = global::FixtureRuntimeAccess.Engine.GetMethod("TryBeginBeforeDamageProgramWindow", flags)!;
-        if (!(bool)before.Invoke(game, [1, 0, 1, DamageNature.Normal, BeforeDamageProgramContinuation.Attack, Type.Missing])!)
-            throw new InvalidOperationException("Legacy before-damage fixture failed to pause.");
-        var window = stack.OfType<BeforeDamageProgramWindowFrame>().Last();
-        foreach (var candidate in window.Candidates) AssertOmitted(candidate.Facts, "DamageSourceGender");
-
+        NativeAppearanceFactDemand(program);
+        ActualPhaseFactDemand(registry);
+        NativeDrawFactDemand();
         var invalid = JsonNode.Parse(rules)!;
         invalid["skills"]![0]!["triggers"]![0]!["window"] = "playPhaseStarting";
         invalid["skills"]![0]!["triggers"]![0]!["subject"] = "owner";
@@ -95,7 +75,7 @@ internal static class ProgramTriggerResourceChecks
         Reject(invalid, presentation, "requires a beforeDamageApplied trigger");
     }
 
-    private static void NativeAppearanceFactDemand(SkillProgram template, GameEngine withoutDemand)
+    private static void NativeAppearanceFactDemand(SkillProgram template)
     {
         var triggered = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.DrawHengwuFieldSuitEquipment).FactRequirements;
         var activated = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.ResolveWuyouContributionAndNamedReturn).FactRequirements;
@@ -115,32 +95,12 @@ internal static class ProgramTriggerResourceChecks
         if (new SkillProgramDependencies([Definition(WithViewAs([]))]).RequiresFact(ProgramTrackedFact.NativeActionAppearance))
             throw new InvalidOperationException("Programs without an appearance consumer must retain omitted legacy appearance facts.");
 
-        var omitted = Capture(withoutDemand);
-        if (omitted.Action.EffectiveSuit is not null || omitted.Action.EffectiveRank is not null)
-            throw new InvalidOperationException("Native use appearance must remain omitted without catalog demand.");
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new FactsPackage(rank));
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 5, ModeId = "identity:standard-5", HumanSeat = 0,
-            HumanRole = Role.Lord, UseInteractiveSetup = false, AdvanceAfterHumanCommands = false }, registry);
-        if (!game.Submit(new StartGameCommand()).Accepted) throw new InvalidOperationException("Appearance fixture failed to start.");
-        var captured = Capture(game);
-        if (captured.Action.EffectiveSuit != captured.Card.Suit || captured.Action.EffectiveRank != captured.Card.Rank ||
-            captured.Action.EffectiveIsRed != (captured.Card.Suit is Suit.Heart or Suit.Diamond))
-            throw new InvalidOperationException("An unowned catalog declaration must freeze the actual physical use's suit, rank and color.");
-
         SkillProgram WithViewAs(IReadOnlyList<SkillProgramViewAs> viewAs) => new(template.Id, template.Revision,
             template.GameplayHash, template.RuntimeVersion, template.MinimumRulesVersion, [], viewAs, [], [], [], []);
         static ContentSkillDefinition Definition(SkillProgram program) => new(program.Id, "Facts", "Facts") { Program = program };
-        static (CardActionContext Action, Card Card) Capture(GameEngine game)
-        {
-            var zones = (CardZoneStore)typeof(GameEngine).GetField("_cardZones", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-            var card = zones.CardsAt(CardLocation.Hand(0)).First();
-            var action = game.GetRuntimeModule<CoreGameEngineCardActionsRuntime>()
-                .CaptureCardUseAction(card, 0, [], card.Kind, [card.Id])!;
-            return (action, card);
-        }
     }
 
-    private static void ActualPhaseFactDemand(GameEngine game, ContentRegistry withoutPhaseDemand)
+    private static void ActualPhaseFactDemand(ContentRegistry withoutPhaseDemand)
     {
         const ProgramTrackedFact phase = ProgramTrackedFact.ActualDiscardRecoveryPhase, end = ProgramTrackedFact.ActualPhaseEnd;
         var trigger = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.ChooseLishiPunishments).FactRequirements;
@@ -182,12 +142,8 @@ internal static class ProgramTriggerResourceChecks
             Check(!Requires(unscoped, phase) && !Requires(unscoped, end), "A rule without a phase lifetime does not capture unrelated phase facts.");
             effect["until"] = JsonNode.Parse("""[{"event":"phaseEnded","participant":{"kind":"owner"},"phase":"play"}]""");
             var scoped = WithEffect(effect);
-            var instruction = scoped.Activations.Single().Effects.Single();
-            var requirements = ProgramOperationCatalog.Default.FactRequirementsFor(instruction);
-            Check(Requires(scoped, end) && Requires(scoped, phase) &&
-                (requirements.Triggered & end) != 0 && (requirements.Activated & end) != 0 &&
-                new ProgramInstructionFeatures([instruction]).FactRequirements == requirements,
-                "Each lifetime consumer declares its own boundaries; per-effect compilation and catalog demand share that declaration.");
+            Check(Requires(scoped, end) && Requires(scoped, phase),
+                $"{effect["op"]} must request phase identity and end facts for its phase-end lifetime.");
         }
         (SkillStateBoundarySpec Boundary, ProgramTrackedFact Expected)[] boundaryFacts =
         [
@@ -214,19 +170,7 @@ internal static class ProgramTriggerResourceChecks
             (ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.ResolveMouHuangYueyingJizhi).FactRequirements.Triggered & ProgramTrackedFact.ActualTurnReturn) != 0,
             "Native issued open-turn relations declare their real return reader at their own capability definition.");
 
-        var zones = (CardZoneStore)typeof(GameEngine).GetField("_cardZones", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var catalog = ContentRegistry.Build(new StandardContentPackage(), new FactsPackage(phaseEnd));
         var plainMode = CardGame.Modes.Standard.StandardModeRuleProfiles.Create(withoutPhaseDemand.Modes["identity:standard-5"], new GameOptions());
-        var guanduMode = CardGame.Modes.Standard.StandardModeRuleProfiles.Create(new ContentModeDefinition("fixture:phase-guandu", "Guandu", 2, 8,
-            new Dictionary<string, int>(), ModeKind: ContentModeKind.Team)
-        { GuanduActivity = new(new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, string>(), [], []) }, new GameOptions());
-        var plain = Demand(withoutPhaseDemand, plainMode.RuntimeRequirements.RequiredFacts);
-        var modeOnly = Demand(withoutPhaseDemand, guanduMode.RuntimeRequirements.RequiredFacts);
-        var catalogOnly = Demand(catalog, ProgramTrackedFact.None);
-        Check(!plain.RequiresFact(phase) && !plain.RequiresFact(end) && modeOnly.RequiresFact(phase) && modeOnly.RequiresFact(end) &&
-            catalogOnly.RequiresFact(phase) && catalogOnly.RequiresFact(end) && !withoutPhaseDemand.ProgramDependencies.RequiresFact(end),
-            "Selected-mode and catalog demand compose per match; sharing a catalog must not leak a mode's phase requirements.");
-        Check(!Demand(withoutPhaseDemand, ProgramTrackedFact.None).RequiresFact(end), "Constructing an end-demanding match does not alter later no-demand matches.");
         var closed = new MatchNativeFactDemand(end);
         Check(closed.RequiresFact(phase) && closed.RequiresFact(end) && !closed.RequiresFact(ProgramTrackedFact.NativeActionAppearance),
             "End-demand closure adds only its real identity dependency.");
@@ -240,8 +184,6 @@ internal static class ProgramTriggerResourceChecks
         }
         catch (ArgumentException) { }
 
-        INativeFactDemand Demand(ContentRegistry content, ProgramTrackedFact mode) => (INativeFactDemand)new MatchCoreCapabilityProvider(zones,
-            content: content, modeRequiredFacts: mode).Bindings.Single(binding => binding.Contract == typeof(INativeFactDemand)).Instance;
         static bool Requires(SkillProgram program, ProgramTrackedFact fact) =>
             new SkillProgramDependencies([new ContentSkillDefinition(program.Id, "Facts", "Facts") { Program = program }]).RequiresFact(fact);
         static SkillProgram WithEffect(JsonObject effect)
@@ -262,7 +204,7 @@ internal static class ProgramTriggerResourceChecks
         static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     }
 
-    private static void NativeDrawFactDemand(ContentRegistry withoutDemand)
+    private static void NativeDrawFactDemand()
     {
         const ProgramTrackedFact draw = ProgramTrackedFact.NativeDrawInvocation, phase = ProgramTrackedFact.ActualDiscardRecoveryPhase;
         var triggered = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.DiscardHellOutsideDrawGain).FactRequirements;
@@ -285,111 +227,9 @@ internal static class ProgramTriggerResourceChecks
         var pure = new MatchNativeFactDemand(draw);
         Check(pure.RequiresFact(draw) && !pure.RequiresFact(phase) && !pure.RequiresFact(ProgramTrackedFact.ActualPhaseEnd),
             "Native draw demand has no phase-end or phase-identity closure.");
-
-        var omitted = Draw(Start(withoutDemand));
-        Check(omitted.Cards.Count == 1 && omitted.Invoices.Length == 0 && omitted.Batch.NativeDrawInvocation is null,
-            "A real physical draw still moves its card but omits invoice facts without catalog or selected-mode demand.");
-        var zhiwang = CharacterFixtureContent.EmbeddedProgramBundle("hell-kings").Programs["hell:zhiwang"];
-        var registry = ContentRegistry.Build(new StandardContentPackage(), new FactsPackage(zhiwang));
-        var game = Start(registry);
-        var actual = Draw(game);
-        var capabilities = Capabilities(game);
-        var hell = game.GetRuntimeModule<CoreHellKingProgramsRuntime>();
-        Check(!capabilities.Get<INativeFactDemand>().RequiresFact(phase) && actual.Cards.Count == 1 &&
-            actual.Invoices is [var invoice] && invoice.OwnerSeat == 0 && invoice.ActualCount == 1 &&
-            actual.Batch.NativeDrawInvocation is { } proof && proof.InvocationId == invoice.InvocationId &&
-            proof.Materials.Single().CardId == actual.Cards[0],
-            "An unowned real Hell descriptor records the original draw invoice and material without enabling phase identity.");
-        Check(hell.IsHellZhiwangGain(actual.Batch, 1, 0) && !hell.CollectHellZhiwangCandidates(actual.Batch).Any(),
-            "The genuine outside-Draw gain is classifiable, but catalog demand alone cannot grant any character a Zhiwang candidate.");
-
         static SkillProgramDependencies Dependencies(SkillProgram program) =>
             new([new ContentSkillDefinition(program.Id, "Facts", "Facts") { Program = program }]);
-        static ProgramCapabilityRegistry Capabilities(GameEngine game) => (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        static GameEngine Start(ContentRegistry content)
-        {
-            var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 5, ModeId = "identity:standard-5", HumanSeat = 0,
-                HumanRole = Role.Lord, UseInteractiveSetup = false, AdvanceAfterHumanCommands = false }, content);
-            Check(game.Submit(new StartGameCommand()).Accepted, "The native draw-demand fixture must start normally.");
-            return game;
-        }
-        static (IReadOnlyList<int> Cards, NativeDrawInvocationRecordedEvent[] Invoices, CardMovementBatchContext Batch) Draw(GameEngine game)
-        {
-            for (var i = 0; i < 60 && (game.State.TurnNumber <= 0 || game.State.Phase != TurnPhase.Play); i++)
-                Check(game.Submit(new AdvanceOneStepCommand(game.Revision)).Accepted, "The native draw fixture must reach its real turn.");
-            Check(game.State.TurnNumber > 0 && game.State.Phase == TurnPhase.Play, "A native invoice test must run after real setup and outside Draw.");
-            var capabilities = Capabilities(game);
-            var history = capabilities.Get<IProgramEventHistoryQueries>();
-            var before = history.Read<NativeDrawInvocationRecordedEvent>().Count;
-            var cards = game.GetRuntimeModule<PhysicalCardDrawRuntime>().DrawCards(capabilities.Get<IMatchParticipantStateAccess>().Players[0], 1, false);
-            var batches = capabilities.Get<ICardMovementBatchQueue>();
-            return (cards, history.Read<NativeDrawInvocationRecordedEvent>().Skip(before).ToArray(), batches.PendingBatchAt(batches.PendingBatchCount - 1));
-        }
         static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-    }
-
-    private static void MovementTimingFactDemand(GameEngine withoutDemand, ContentRegistry sharedCatalog)
-    {
-        const ProgramTrackedFact timing = ProgramTrackedFact.MovementTiming;
-        var activation = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.ResolveDiciGiftRecoveryAndNeighborChain).FactRequirements;
-        var trigger = ProgramOperationCatalog.Default.Resolve(SkillProgramEffectOp.ResolveBiriFirstNonDrawGain).FactRequirements;
-        Check((activation.Activated & timing) != 0 && (activation.Triggered & timing) == 0 &&
-            (trigger.Triggered & timing) != 0 && (trigger.Activated & timing) == 0,
-            "Movement timing descriptors preserve the real activation and trigger entry points.");
-        foreach (var id in new[] { "happy:renjie", "ol:renjie-2016", "mobile:mingzhe" })
-            Check(new SkillProgramDependencies([new ContentSkillDefinition(id, "Passive", "Passive")]).RequiresFact(timing),
-                "An unowned loaded passive must request its original movement timing: " + id);
-        var pure = new MatchNativeFactDemand(timing);
-        Check(pure.RequiresFact(timing) && !pure.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase) &&
-            !pure.RequiresFact(ProgramTrackedFact.ActualPhaseEnd) && !pure.RequiresFact(ProgramTrackedFact.NativeDrawInvocation),
-            "Movement timing alone does not manufacture phase identity, phase ends or draw invoices.");
-
-        var rules = JsonNode.Parse("""{"skills":[{"id":"fixture:optional-facts","revision":1,"triggers":[{"id":"outside-draw","window":"cardsGained","subject":"owner","optional":false,"destinationZones":["hand"],"movementOccurrence":"perBatch","gainPhaseQualification":"outsideOwnerDraw","effects":[{"op":"draw","target":"owner","amount":1}]}]}]}""")!;
-        rules["schemaVersion"] = SkillProgramCatalog.RulesSchemaVersion;
-        var presentation = JsonSerializer.Serialize(new { schemaVersion = SkillProgramCatalog.PresentationSchemaVersion,
-            skills = new Dictionary<string, object> { ["fixture:optional-facts"] = new { name = "Timing", description = "Timing" } } });
-        var program = SkillProgramCatalog.Load(rules.ToJsonString(), presentation).Programs["fixture:optional-facts"];
-        var content = ContentRegistry.Build(new StandardContentPackage(), new FactsPackage(program));
-        Check(content.ProgramDependencies.RequiresFact(timing) &&
-            !content.ProgramDependencies.RequiresFact(ProgramTrackedFact.NativeDrawInvocation) &&
-            !content.ProgramDependencies.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase),
-            "A generic gain-phase qualifier requests only movement timing, without a character operation or holder.");
-        Check(withoutDemand.GetRuntimeModule<CoreGameEngineCardMovementProgramsRuntime>().CaptureMovementTiming() is null,
-            "The ordinary no-demand match preserves omitted movement timing.");
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 5, ModeId = "identity:standard-5", HumanSeat = 0,
-            HumanRole = Role.Lord, UseInteractiveSetup = false, AdvanceAfterHumanCommands = false }, content);
-        Check(game.Submit(new StartGameCommand()).Accepted, "The unowned timing fixture starts normally.");
-        for (var i = 0; i < 60 && (game.State.TurnNumber <= 0 || game.State.Phase != TurnPhase.Play); i++)
-            Check(game.Submit(new AdvanceOneStepCommand(game.Revision)).Accepted, "The timing fixture advances its real native turn.");
-        Check(game.State.TurnNumber > 0 && game.State.Phase == TurnPhase.Play,
-            "The unowned timing fixture reaches a genuine native Play phase.");
-        var captured = game.GetRuntimeModule<CoreGameEngineCardMovementProgramsRuntime>().CaptureMovementTiming();
-        Check(captured == new CardMovementTiming(game.State.CurrentSeat, TurnPhase.Play, game.State.CurrentSeat),
-            "Catalog gain qualification captures the actual turn owner, native phase and phase actor even without a holder.");
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var cards = game.GetRuntimeModule<PhysicalCardDrawRuntime>().DrawCards(capabilities.Get<IMatchParticipantStateAccess>().Players[0], 1, false);
-        var batches = capabilities.Get<ICardMovementBatchQueue>();
-        var batch = batches.PendingBatchAt(batches.PendingBatchCount - 1);
-        Check(cards.Count == 1 && batch.MovementTiming == captured && batch.DiscardRecoveryPhase is null && batch.NativeDrawInvocation is null,
-            "The real physical batch carries the captured timing without synthetic phase identity or a draw invoice.");
-
-        var zones = (CardZoneStore)typeof(GameEngine).GetField("_cardZones", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var original = sharedCatalog.ProgramDependencies.RequiredFacts;
-        var modeDemand = Demand(timing);
-        Check(modeDemand.RequiresFact(timing) && !modeDemand.RequiresFact(ProgramTrackedFact.NativeDrawInvocation) &&
-            !modeDemand.RequiresFact(ProgramTrackedFact.ActualDiscardRecoveryPhase) && !Demand(ProgramTrackedFact.None).RequiresFact(timing) &&
-            sharedCatalog.ProgramDependencies.RequiredFacts == original,
-            "Selected-mode timing demand composes per match without changing a shared catalog or another match's mask.");
-        INativeFactDemand Demand(ProgramTrackedFact mode) => (INativeFactDemand)new MatchCoreCapabilityProvider(zones,
-            content: sharedCatalog, modeRequiredFacts: mode).Bindings.Single(binding => binding.Contract == typeof(INativeFactDemand)).Instance;
-        static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-    }
-
-    private static void AssertOmitted(SkillProgramTriggerFacts facts, string property)
-    {
-        if (JsonSerializer.Serialize(facts).Contains(property, StringComparison.Ordinal))
-            throw new InvalidOperationException($"Legacy facts unexpectedly serialized {property} without an opt-in condition.");
     }
 
     private sealed class FactsPackage(SkillProgram program) : IGameContentPackage

@@ -182,7 +182,7 @@ internal static class DragonBoatGeneralChecks
         Accept(g, new SelectGeneralCommand(0, id, g.Revision, P(g)!.PromptId));
         return (g, registry);
     }
-    private sealed class Fixture(string scenario) : IGameContentPackage
+    internal sealed class Fixture(string scenario) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("dragonboat-general-fixture", new(1, 0, 0));
         public void Register(IContentRegistryBuilder b)

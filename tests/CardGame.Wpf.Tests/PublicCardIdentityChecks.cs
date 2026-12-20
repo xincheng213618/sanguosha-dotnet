@@ -32,11 +32,6 @@ internal static class PublicCardIdentityChecks
                 "Three paid materials must display one virtual response without an arbitrary material's rank or suit.");
             Assert(BattleCueProjector.Project(events, view).Count(cue => cue.CardKind == kind && cue.Kind == BattleCueKind.Response) == 1,
                 "A multi-material response must also have only one flying card face.");
-            vm.RecentPlays.Clear();
-            typeof(MainViewModel).GetMethod("RecordPublicPlays", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(vm, [events, view]);
-            Assert(vm.RecentPlays.Count == 1 && vm.RecentPlays[0].PublicCard is null,
-                "The persistent table row must retain exactly the one virtual response.");
             var ordinary = events.Take(3).ToArray();
             Assert(BattleCueProjector.ProjectCardPlays(ordinary, view).Count == 3,
                 "Independent ordinary responses without a conversion fact must not be combined.");

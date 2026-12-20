@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using CardGame.Core.Campaigns;
@@ -107,13 +106,12 @@ internal static partial class ShanheCampaignChecks
 
     private static (int Draw, int Slash, int HandLimit) RankNativeCounters(GameEngine battle)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var player = ((IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", flags)!.GetValue(battle)!)[0];
-        var draw = (RuleQueryEvaluation)global::FixtureRuntimeAccess.Engine.GetMethod("EvaluateDrawCount", flags)!.Invoke(battle, [player])!;
+        var player = battle.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
+        var draw = battle.RuleQueriesEntries.EvaluateDrawCount(player);
         Require(draw.Value is FiniteRuleQueryValue, "The rank fixture's native normal draw count is finite.");
         return (((FiniteRuleQueryValue)draw.Value).Value,
-            (int)global::FixtureRuntimeAccess.Engine.GetMethod("GetSlashUseLimit", flags)!.Invoke(battle, [player, null, null])!,
-            (int)global::FixtureRuntimeAccess.Engine.GetMethod("GetHandLimit", flags)!.Invoke(battle, [player])!);
+            battle.RuleQueriesEntries.GetSlashUseLimit(player),
+            battle.ComposeNativePlayerViewRulesQueries().GetHandLimit(player));
     }
 
     public static void GeneralRankBonusesFreezeOnceAndLegacyRecipesStayUnchanged()

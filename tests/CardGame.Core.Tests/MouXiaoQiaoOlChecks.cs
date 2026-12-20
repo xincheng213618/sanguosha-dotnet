@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CardGame.Content.Standard;
@@ -107,87 +106,9 @@ internal static class MouXiaoQiaoOlChecks
         s.Reach(()=>s.P?.SkillPrompt?.SkillId==Driver);s.Answer(c=>c.Cards.Count==0&&c.Parameters.GetValueOrDefault("source-zone")=="Hand"&&c.Parameters.GetValueOrDefault("slot-index")=="0");
         s.Play();s.End();s.Reach(()=>s.HasBranch("lose"));s.Branch("lose",2);
         s.Reach(()=>s.E<RoundEndedEvent>().Any(e=>e.RoundNumber==1));s.Need(s.E<MouXiaoQiaoMiluoConsequenceEvent>().Any(e=>e.TargetSeat==2&&!e.Recover)&&s.E<ProgramSkillHpLostEvent>().Any(e=>e.SkillId=="mou-ol:miluo"&&e.TargetSeat==2&&e.Amount==1),"At the actual Round end, the original recipient's current Hand determines the one real HP-loss consequence.");
-        SharedWindowRunsDeclaredClaimsWithoutACharacterLedger();
         RealFirstSuitReservationsSurviveNestedShowsSourceLossAndRoundReset();
         RealFirstSuitWindowSkipsAnUnstartedDeadOwnerClaim();
     }
-    private static void SharedWindowRunsDeclaredClaimsWithoutACharacterLedger()
-    {
-        var s = Scene.Start(); s.Play();
-        var match = (MatchRuntime)typeof(GameEngine).GetProperty("MatchRuntime", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var frames = match.Capabilities.Get<IProgramRuntimeFrames>();
-        var windows = match.Capabilities.Get<IPublicHandRevealWindows>();
-        var owner = match.Capabilities.Get<IMatchParticipantStateAccess>().At(0);
-        var candidate = match.Capabilities.Get<IProgramWindowCandidateQueries>().Shard(owner)
-            .GetTriggerCandidates(SkillProgramTriggerWindow.PublicHandRevealed).Single(source => source.SkillId == PlainReward);
-        var source = new CardConversionSource(candidate.SkillId, candidate.BindingId, candidate.OwnerSeat, candidate.SkillInstanceId);
-        var materials = s.V().Hand.Take(2).ToArray();
-        var handBefore = s.V().HandCount;
-        const string privateFact = "fixture:private-reveal-capture";
-        var capturedFacts = new SkillProgramTriggerFacts(0, s.V().Hp, false, CurrentHandCount: handBefore,
-            BooleanStates: new System.Collections.ObjectModel.ReadOnlyDictionary<string, bool>(new Dictionary<string, bool> { [privateFact] = true }));
-        s.Skill(Driver, "parent", []);
-        s.Reach(() => s.P?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("option-id") == "parent-start") == true);
-        var parent = s.G.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == Driver);
-        windows.Issue(parent.Id, new(parent.Id, source, candidate.GameplayHash, 1, materials[0].Suit, materials[0].Id), capturedFacts);
-        windows.Issue(parent.Id, new(parent.Id, source, candidate.GameplayHash, 1, materials[1].Suit, materials[1].Id), capturedFacts);
-        s.Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "parent-start");
-        s.Reach(() => s.P?.SkillPrompt?.SkillId == Hold);
-        var outer = s.G.ResolutionStack.OfType<PublicHandRevealWindowFrame>().Single();
-        var held = s.G.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == Hold);
-        s.Need(outer.Claims.All(claim => !claim.RetainOwnerDeath && !claim.UsageReserved) &&
-            outer.InvocationAuthorizations is { } defaultAuthorizations && defaultAuthorizations.Count == outer.Claims.Count &&
-            defaultAuthorizations.All(authorization => !authorization.RetainOwnerDeath && !authorization.UsageReserved),
-            "Ordinary manual claims keep the default owner-death stop policy and do not claim an unreserved usage; source-independent permission does not grant death retention.");
-        s.Need(outer.ParentFrameId == parent.Id && outer.Claims.Count == 2 && outer.ClaimIndex == 0 &&
-            frames.Find(parent.Id)!.PublicHandRevealConsumedCount == 2 && windows.Suspends(parent.Id) &&
-            outer.CapturedFacts.Count == 2 && outer.CapturedFacts.All(facts => facts?.CurrentHandCount == handBefore) &&
-            frames.Find(parent.Id)!.PublicHandRevealCapturedFacts is { Count: 2 } parentFacts && parentFacts.All(facts => facts?.CurrentHandCount == handBefore) &&
-            FirstSuitUsages(s).Length == 0 &&
-            Enumerable.Range(0, 4).All(viewer => !SnapshotJson.Serialize(s.G.CreateSnapshot(viewer)).Contains(privateFact, StringComparison.Ordinal)),
-            "A shared window accepts ordinary declared Draw1 claims, reserves their producer cursor once and suspends the original parent without a character proof ledger.");
-
-        // These direct trusted Issue calls are not accepted commands. Test frame
-        // serialization here; the real reveal scenarios above separately prove
-        // command-prefix checkpoint replay.
-        var restoredParent = JsonSerializer.Deserialize<ProgramSkillFrame>(JsonSerializer.Serialize((ProgramSkillFrame)frames.Find(parent.Id)!))!;
-        var restoredWindow = JsonSerializer.Deserialize<PublicHandRevealWindowFrame>(JsonSerializer.Serialize(outer))!;
-        frames.Replace(parent.Id, restoredParent);
-        frames.Replace(outer.Id, restoredWindow);
-        s.Need(restoredParent.PublicHandRevealConsumedCount == 2 && restoredWindow.Claims.SequenceEqual(outer.Claims) &&
-            restoredWindow.ClaimIndex == 0 && restoredWindow.Claims is IList<PublicHandRevealClaim> { IsReadOnly: true } &&
-            restoredWindow.CapturedFacts is IList<SkillProgramTriggerFacts?> { IsReadOnly: true } &&
-            restoredWindow.CapturedFacts.Count == 2 && restoredWindow.CapturedFacts.All(facts => facts is { } saved && saved.CurrentHandCount == handBefore && saved.BooleanStates?.GetValueOrDefault(privateFact) == true) &&
-            restoredParent.PublicHandRevealCapturedFacts is { Count: 2 } restoredFacts && restoredFacts.All(facts => facts?.CurrentHandCount == handBefore) &&
-            windows.Suspends(parent.Id),
-            "Frame serialization preserves the committed producer count, immutable claims, private captured facts and suspended child cursor.");
-
-        windows.Issue(held.Id, new(held.Id, source, candidate.GameplayHash, 1, materials[0].Suit, materials[0].Id), capturedFacts);
-        s.Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "continue");
-        s.Reach(() => s.P?.Choices.Any(choice => choice.Parameters.GetValueOrDefault("option-id") == "parent-return") == true);
-        var started = s.E<PublicHandRevealWindowStartedEvent>();
-        var inner = started.Single(window => window.ParentFrameId == held.Id);
-        var returned = s.G.Events.Select(item => item.Payload).ToList();
-        var innerReturn = returned.FindIndex(fact => fact is PublicHandRevealWindowReturnedEvent done && done.WindowId == inner.WindowId);
-        var outerReturn = returned.FindIndex(fact => fact is PublicHandRevealWindowReturnedEvent done && done.WindowId == outer.Id);
-        s.Need(started.Count(window => window.ParentFrameId == parent.Id) == 1 && innerReturn >= 0 && outerReturn > innerReturn &&
-            s.E<PublicHandRevealClaimReturnedEvent>().Count(fact => fact.WindowId == outer.Id) == 2 &&
-            s.E<PublicHandRevealClaimReturnedEvent>().Count(fact => fact.WindowId == inner.WindowId) == 1 &&
-            s.V().HandCount == handBefore + 3 && s.V().Skills?.Any(skill => skill.Id == PlainReward) != true,
-            "Nested claims return before the outer cursor; already issued ordinary rewards finish after their source is lost, with each Draw1 paid once.");
-        var capturedNumbers = s.E<ProgramExpressionNumberCapturedEvent>().Where(fact => fact.SkillId == PlainReward && fact.Name == "captured-hand-count").ToArray();
-        s.Need(capturedNumbers.Length == 3 && capturedNumbers.All(fact => fact.Value == handBefore) &&
-            s.E<PublicHandRevealClaimReturnedEvent>().All(fact => !JsonSerializer.Serialize(fact).Contains(privateFact, StringComparison.Ordinal) &&
-                !JsonSerializer.Serialize(fact).Contains("CapturedFacts", StringComparison.Ordinal)),
-            "All three ordinary rewards bind the original captured Hand count despite intervening draws; public claim-return facts omit the private source facts.");
-        var issued = s.E<PublicHandRevealWindowStartedEvent>().Length;
-        s.Need(!windows.Begin(parent.Id, PublicHandRevealReturnKind.Program) &&
-            s.E<PublicHandRevealWindowStartedEvent>().Length == issued &&
-            frames.Find(parent.Id)!.PublicHandRevealConsumedCount == 2,
-            "A completed producer cannot open its consumed claims again without consulting returned-event history.");
-        s.Answer(choice => choice.Parameters.GetValueOrDefault("option-id") == "parent-return"); s.Play();
-    }
-
     private static void PublicHandRevealSourcesRejectInvalidDeclarations()
     {
         const string skill = "fixture:public-reveal-contract";

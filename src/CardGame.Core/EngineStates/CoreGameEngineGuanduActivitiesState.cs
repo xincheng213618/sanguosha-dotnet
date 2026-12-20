@@ -6,10 +6,8 @@ internal sealed class CoreGameEngineGuanduActivitiesState : Contracts.ICoreGameE
     internal ref GuanduBattleConfiguredEvent? ReferenceToGuanduInitialConfiguration => ref _guanduInitialConfiguration;
 
     private (long Underlying, int LivingMask, int FactionHash) _guanduQualificationDependencies = default !;
-    internal ref (long Underlying, int LivingMask, int FactionHash) ReferenceToGuanduQualificationDependencies => ref _guanduQualificationDependencies;
 
     private long _guanduQualificationStamp = default !;
-    internal ref long ReferenceToGuanduQualificationStamp => ref _guanduQualificationStamp;
 
     ref long Contracts.ICoreGameEngineGuanduActivitiesGuanduInitialConfigurationGuanduQualificationDependenciesGuanduQualificationStampAccess._guanduQualificationStamp => ref _guanduQualificationStamp;
 

@@ -6,10 +6,8 @@ internal sealed class CoreGameEngineStrategicProgramsState : Contracts.ICoreGame
     internal ref readonly List<GameEngine.ProgramSuppression> ReferenceToProgramSuppressions => ref _programSuppressions;
 
     private int _strategicEndPlayTurn = -1;
-    internal ref int ReferenceToStrategicEndPlayTurn => ref _strategicEndPlayTurn;
 
     private Dictionary<int, int> _strategicHandLimitPenaltyTurns = [];
-    internal ref readonly Dictionary<int, int> ReferenceToStrategicHandLimitPenaltyTurns => ref _strategicHandLimitPenaltyTurns;
 
     ref int Contracts.ICoreGameEngineStrategicProgramsStrategicEndPlayTurnAccess._strategicEndPlayTurn => ref _strategicEndPlayTurn;
 

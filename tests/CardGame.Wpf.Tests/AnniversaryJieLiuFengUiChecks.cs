@@ -1,7 +1,5 @@
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -72,7 +70,7 @@ internal static class AnniversaryJieLiuFengUiChecks
             {
                 Program.Assert(button.IsEnabled && button.Visibility == Visibility.Visible && button.ActualWidth > 0,
                     "The bound Xiansi interaction must be visible and enabled.");
-                typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+                button.Command!.Execute(button.CommandParameter);
                 Layout();
             }
             void Layout()

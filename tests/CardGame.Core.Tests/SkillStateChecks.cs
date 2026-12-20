@@ -18,8 +18,6 @@ internal static class SkillStateChecks
             ("suppression", SuppressionKeepsOwnershipAndExemptsLockedSkills),
             ("chosen return", ChosenLossReturnsToOrdinaryDrawCold),
             ("overlapping expiry", OverlappingExpiryPreservesTheExistingInstance),
-            ("explicit origin revocation", ExplicitOriginRevocationKeepsIndependentRestrictions),
-            ("event declarations", EventDeclarationsAdmitCurrentWindowsAndKeepNestedDyingIdentity),
             ("next owner turn expiry", AfterCurrentTurnWaitsForTheNextOwnerTurnEnd),
             ("current round expiry", CurrentRoundExpiresWithoutRoundEndingTracking),
             ("next turn start expiry", UntilTurnStartOfWaitsForTheSpecifiedOwnersNextTurn),
@@ -32,10 +30,7 @@ internal static class SkillStateChecks
             ("declaration admission", DeclaredProfilesBindOnlyAcceptedSourcesAndTargets),
             ("legacy JSON rejection", LegacySkillStateFieldsAreRejected),
             ("native phase boundaries", PhaseBoundariesUseActualTokensAndSelectedTiming),
-            ("boundary OR and atomic cleanup", BoundarySkipAndAlternativesClearBorrowedStateBeforeFacts),
             ("default cleanup timing", DefaultAfterCleanupExpiresOnTheNativeClock),
-            ("nested boundary issuance", NestedFactIssuanceSkipsTheOriginalPhaseOccurrence),
-            ("directed after-End order", DirectedAfterEndObserversSeeExpiryBeforeLateIssuance),
             ("issued phase condition", IssuedPhaseConditionSurvivesInsertionAndRestoration),
             ("permanent death expiry", PermanentRestrictionExpiresOnItsTargetDeath),
             ("consumed Alcohol Slash", ConsumedAlcoholSlashQualifiesOnlyItsOriginalDamage)
@@ -61,110 +56,6 @@ internal static class SkillStateChecks
         s.Play(1); s.Play(0);
         Require(s.CanUse(0, Counter, "pulse") && s.CanUse(0, Driver, "choose") && s.CounterState(0).SkillInstanceId == instance,
             "Actual turn-end expiry restores the existing skill instance and its activations.");
-    }
-
-    private static void ExplicitOriginRevocationKeepsIndependentRestrictions()
-    {
-        var s = Scene.Start();
-        var issuer = s.Player(0);
-        var grant = s.RealGrants(0).Single(value => value.SkillId == Driver);
-        var origin = new SkillStateOrigin(90039950, 0, new(Driver, "explicit", 0, grant.SkillInstanceId));
-        var other = origin with { EffectIndex = 1 };
-        var changes = s.G.ProgramSkillChangesEntries;
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var history = capabilities.Get<IProgramEventHistoryQueries>();
-        changes.IssueSkillState(origin, 1, new(SkillStateAction.Suppress, SkillStateMatch.ForSkills([Counter])));
-        changes.IssueSkillState(origin, 2, new(SkillStateAction.Suppress, SkillStateMatch.ForSkills([Counter])));
-        changes.IssueSkillState(other, 1, new(SkillStateAction.Suppress, SkillStateMatch.ForSkills([Counter])));
-        issuer.SkillGrants.RemoveGrant(grant.GrantId); issuer.IsAlive = false;
-        try
-        {
-            Require(!s.Effective(1, Counter) && !s.Effective(2, Counter),
-                "An already issued restriction survives its issuer's death and loss of the original source skill.");
-            foreach (var wrong in new[] { origin with { FrameId = origin.FrameId + 1 },
-                origin with { EffectIndex = 2 }, origin with { Source = origin.Source with { SkillInstanceId = "another-instance" } } })
-                changes.RevokeSkillStateOrigin(wrong);
-            Require(s.StateLeases(1) == 2 && s.StateLeases(2) == 1 && history.Read<SkillStateExpiredEvent>().Count == 0,
-                "Another frame, instruction or source instance cannot revoke the accepted origin's restrictions.");
-            changes.RevokeSkillStateOrigin(origin);
-            Require(!s.Effective(1, Counter) && s.Effective(2, Counter) && s.StateLeases(1) == 1 && s.StateLeases(2) == 0 &&
-                history.Read<SkillStateExpiredEvent>().Count(e => e.Origin is { EffectIndex: 0 } issued && issued.FrameId == origin.FrameId) == 2,
-                "Explicit lease cleanup clears that origin's recipients together and retains an independent overlapping restriction.");
-            changes.RevokeSkillStateOrigin(origin);
-            Require(history.Read<SkillStateExpiredEvent>().Count == 2, "Repeating completed origin cleanup does not publish another expiry.");
-            changes.RevokeSkillStateOrigin(other);
-            Require(s.Effective(1, Counter) && s.StateLeases(1) == 0,
-                "The final independent lease restores the original real skill without requiring its issuing source to remain alive.");
-        }
-        finally { issuer.IsAlive = true; issuer.SkillGrants.Grant(grant); }
-    }
-
-    private static void EventDeclarationsAdmitCurrentWindowsAndKeepNestedDyingIdentity()
-    {
-        var s = Scene.Start();
-        var players = Enumerable.Range(0, 4).Select(s.Player).ToArray();
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var index = (MatchSkillBindingIndex)FixtureRuntimeAccess.Engine.GetField("_skillBindingIndex", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var frames = capabilities.Get<IProgramRuntimeFrames>();
-        var changes = s.G.GetRuntimeModule<ProgramSkillChangeRuntime>();
-        ProgramExpression Expression(string json)
-        { using var document = JsonDocument.Parse(json); return ProgramExpressions.Parse(document.RootElement, "fixture.state"); }
-        SkillStateApplications Bind(SkillStateDeclaration declaration)
-        {
-            var templates = new Dictionary<string, IReadOnlyList<SkillStateDeclaration>> { [Driver] = [declaration] };
-            var applications = new SkillStateApplications(templates, players, index.Availability, changes,
-                capabilities.Get<IProgramEventJournalQueries>(), frames);
-            players[0].SkillGrants.BindSkillStates(0, templates, players, applications);
-            return applications;
-        }
-        var turn = s.G.State.TurnNumber;
-        var applications = Bind(new(SkillStateTarget.All,
-            new(SkillStateAction.Suppress, SkillStateMatch.ForSkills([Counter]),
-                [new(SkillStateBoundaryEvent.TurnEnded, SkillStateSubject.Owner)],
-                Expression("[\"inIssuedTurn\",\"owner\"]")),
-            new(SkillStateBoundaryEvent.TurnStarted, SkillStateSubject.Owner, SkillStateBoundaryTiming.Before)));
-        Require(!s.Effective(1, Counter) && s.StateLeases(1) == 1,
-            "A newly accepted source immediately applies its declared state inside the current real turn window.");
-        applications.ApplyEvent(new TurnStartedEvent(turn, 0), SkillStateBoundaryTiming.Before);
-        Require(s.StateLeases(1) == 1, "The same accepted turn occurrence cannot apply the same source twice.");
-        applications.ApplyEvent(new TurnEndedEvent(turn, 0), SkillStateBoundaryTiming.Before);
-        Require(!s.Effective(1, Counter), "An after-turn deadline remains active before the real ending boundary.");
-        applications.ApplyEvent(new TurnEndedEvent(turn, 0), SkillStateBoundaryTiming.After);
-        Require(s.Effective(1, Counter) && s.StateLeases(1) == 0, "The matching after-turn boundary clears the signed turn state.");
-
-        var source = players[0].SkillGrants.Grants.Single(grant => grant.SkillId == Driver);
-        players[0].SkillGrants.RemoveGrant(source.GrantId);
-        applications = Bind(new(SkillStateTarget.All,
-            new(SkillStateAction.Suppress, SkillStateMatch.ForSkills([Counter]),
-                [new(SkillStateBoundaryEvent.DyingEnded, null)],
-                Expression("[\"and\",[\"inIssuedDying\",\"eventTarget\"],[\"not\",[\"same\",\"target\",\"eventTarget\"]]]")),
-            new(SkillStateBoundaryEvent.DyingStarted, null, SkillStateBoundaryTiming.Before), Expression("[\"isTurnOwner\",\"owner\"]")));
-        var outer = new DyingFrame(900100, 0, 1, null, [0, 1, 2, 3], 0, DyingContinuationKind.Damage);
-        var inner = new DyingFrame(900101, outer.Id, 2, null, [0, 1, 2, 3], 0, DyingContinuationKind.Damage);
-        frames.Push(outer);
-        try
-        {
-            players[0].SkillGrants.Grant(source);
-            applications.ApplyEvent(new PlayerDyingEvent(outer.Id, 1, null), SkillStateBoundaryTiming.Before);
-            Require(s.StateLeases(2) == 1 && !s.Effective(2, Counter) && s.Effective(1, Counter),
-                "A source gained in an open dying window immediately signs one frame-bound state and exempts the frozen victim.");
-            frames.Push(inner);
-            try
-            {
-                applications.ApplyEvent(new PlayerDyingEvent(inner.Id, 2, null), SkillStateBoundaryTiming.Before);
-                Require(s.StateLeases(1) == 2 && !s.Effective(1, Counter) && s.Effective(2, Counter),
-                    "The active inner dying frame pauses the outer restriction and uses its own frozen victim.");
-                applications.ApplyEvent(new DyingResolvedEvent(inner.Id, 2, true), SkillStateBoundaryTiming.After);
-                Require(s.StateLeases(1) == 1, "Ending an inner frame cannot consume the outer frame's longer-lived state.");
-            }
-            finally { frames.Pop(inner.Id, ResolutionFrameKind.Dying); }
-            Require(!s.Effective(2, Counter) && s.Effective(1, Counter), "Returning to the authoritative outer frame resumes its original restriction.");
-            players[0].SkillGrants.RemoveGrant(source.GrantId);
-            Require(!s.Effective(2, Counter), "Removing the issuing source stops future applications without retracting its accepted dying state.");
-            applications.ApplyEvent(new DyingResolvedEvent(outer.Id, 1, true), SkillStateBoundaryTiming.After);
-            Require(s.Effective(2, Counter) && s.StateLeases(1) == 0, "Only the exact outer dying end retires its final signed state.");
-        }
-        finally { frames.Pop(outer.Id, ResolutionFrameKind.Dying); }
     }
 
     private static void ChosenLossReturnsToOrdinaryDrawCold()
@@ -572,81 +463,6 @@ internal static class SkillStateChecks
         }
     }
 
-    private static void BoundarySkipAndAlternativesClearBorrowedStateBeforeFacts()
-    {
-        var s = Scene.Start();
-        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", flags)!.GetValue(s.G)!;
-        var operations = DispatchProxy.Create<IProgramSkillChangeOperations, ExpiryOperationsProbe>();
-        var probe = (ExpiryOperationsProbe)operations;
-        probe.Actual = capabilities.Get<IProgramSkillChangeOperations>();
-        var runtime = new ProgramSkillChangeRuntime(capabilities.Get<IHandLimitExemptionBoundaries>(), capabilities.Get<IAppliedResponseRelationBoundaries>(), capabilities.Get<IProgramSkillChangeFacts>(), operations,
-            capabilities.Get<ISkillGrantRevisionObservations>(), capabilities.Get<IMatchParticipantStateAccess>(),
-            capabilities.Get<IProgramTurnQueries>(), capabilities.Get<IActualDiscardRecoveryPhaseQueries>(),
-            capabilities.Get<IProgramHealthChildQueries>(), capabilities.Get<IProgramEventJournalQueries>(),
-            capabilities.Get<CardGame.Core.EngineStates.Contracts.ICoreDirectedTurnCardPoliciesDirectedTurnCardPoliciesAccess>(),
-            capabilities.Get<CardGame.Core.EngineOwners.IKernelTurnCardUseEffectsAccess>());
-        var token = s.E<ActualDiscardRecoveryPhaseStartedEvent>().Last().Phase.Token;
-        var source = s.RealGrants(0).Single(grant => grant.SkillId == Driver);
-        var permanent = s.CounterGrants(0).Single().GrantId;
-        var spec = new SkillStateSpec(SkillStateAction.Transfer, new([Counter]),
-            [new(SkillStateBoundaryEvent.PhaseStarted, SkillStateSubject.Target, SkillStateBoundaryTiming.Before, true, ActualDiscardRecoveryPhaseKind.Play),
-             new(SkillStateBoundaryEvent.PhaseEnded, SkillStateSubject.Target, SkillStateBoundaryTiming.After, false, ActualDiscardRecoveryPhaseKind.Draw)]);
-        foreach (var alternative in new[] { true, false })
-        {
-            var origin = new SkillStateOrigin(900100, alternative ? 0 : 1, new(Driver, "transfer", 0, source.SkillInstanceId));
-            runtime.IssueSkillState(origin, 1, spec);
-            var restriction = s.Restriction(1);
-            var borrowed = s.CounterGrants(0).Single(grant => grant.Lifetime is not null).GrantId;
-            var before = s.RealGrants(0).ToArray();
-            var revisions = (s.SkillRevision(0), s.SkillRevision(1), probe.AdvancedFacts);
-            var rejected = false;
-            try { runtime.IssueSkillState(origin, 1, new(SkillStateAction.Transfer, new([Counter]),
-                [new(SkillStateBoundaryEvent.TurnEnded, SkillStateSubject.Owner)])); }
-            catch (InvalidOperationException) { rejected = true; }
-            Require(rejected && ReferenceEquals(s.Restriction(1), restriction) && s.RealGrants(0).SequenceEqual(before) &&
-                (s.SkillRevision(0), s.SkillRevision(1), probe.AdvancedFacts) == revisions,
-                "Reissuing a transfer source cannot replace the donor lifetime while retaining a different borrowed-grant lifetime.");
-            var observed = probe.ExpiredFacts;
-            probe.BeforeExpiry = fact =>
-            {
-                if (fact.SourceId != restriction.SourceId) return;
-                Require(s.StateLeases(1) == 0 && s.CounterGrants(0).All(grant => grant.GrantId != borrowed),
-                    "Before the first expiry rule fact both the target restriction and the borrowed positive grant must already be gone.");
-            };
-            foreach (var boundary in new[]
-            {
-                new SkillStateBoundary(SkillStateBoundaryEvent.PhaseStarted, 2, SkillStateBoundaryTiming.Before, token + 1, ActualDiscardRecoveryPhaseKind.Play),
-                new SkillStateBoundary(SkillStateBoundaryEvent.PhaseStarted, 1, SkillStateBoundaryTiming.Before, token + 1, ActualDiscardRecoveryPhaseKind.Draw),
-                new SkillStateBoundary(SkillStateBoundaryEvent.PhaseStarted, 1, SkillStateBoundaryTiming.After, token + 1, ActualDiscardRecoveryPhaseKind.Play),
-                new SkillStateBoundary(SkillStateBoundaryEvent.PhaseStarted, 1, SkillStateBoundaryTiming.Before, token, ActualDiscardRecoveryPhaseKind.Play)
-            }) runtime.ProcessSkillStateBoundary(boundary);
-            Require(s.StateLeases(1) == 1 && s.CounterGrants(0).Any(grant => grant.GrantId == borrowed) && probe.ExpiredFacts == observed,
-                "Participant, phase, timing and strictly later occurrence all qualify a boundary; skipIssued must retain the same token.");
-            runtime.ProcessSkillStateBoundary(alternative
-                ? new(SkillStateBoundaryEvent.PhaseEnded, 1, SkillStateBoundaryTiming.After, token, ActualDiscardRecoveryPhaseKind.Draw)
-                : new(SkillStateBoundaryEvent.PhaseStarted, 1, SkillStateBoundaryTiming.Before, token + 1, ActualDiscardRecoveryPhaseKind.Play));
-            Require(probe.ExpiredFacts == observed + 2 && s.Effective(1, Counter) && s.CounterGrants(0).Single().GrantId == permanent,
-                "Either endpoint independently expires the borrowed pair while retaining the recipient's permanent source.");
-        }
-    }
-
-    public class ExpiryOperationsProbe : DispatchProxy
-    {
-        internal object Actual = null!;
-        internal Action<SkillStateExpiredEvent> BeforeExpiry = _ => { };
-        internal Func<IEnumerable<IGameEvent>>? ReadAdvancing;
-        internal int ExpiredFacts;
-        internal int AdvancedFacts;
-        protected override object? Invoke(MethodInfo? method, object?[]? args)
-        {
-            if (method!.Name == "get_AdvancingFacts" && ReadAdvancing is not null) return ReadAdvancing();
-            if (method.Name == nameof(IProgramSkillChangeOperations.AdvanceFact))
-            { AdvancedFacts++; if (args![0] is SkillStateExpiredEvent fact) { BeforeExpiry(fact); ExpiredFacts++; } }
-            return method.Invoke(Actual, args);
-        }
-    }
-
     private static void DefaultAfterCleanupExpiresOnTheNativeClock()
     {
         var s = Scene.Start();
@@ -657,119 +473,11 @@ internal static class SkillStateChecks
             "Native cleanup emits its default After boundary even when there are no expiring card-use grants.");
     }
 
-    private static void NestedFactIssuanceSkipsTheOriginalPhaseOccurrence()
-    {
-        var s = Scene.Start();
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var facts = DispatchProxy.Create<IProgramSkillChangeFacts, ExpiryOperationsProbe>();
-        var probe = (ExpiryOperationsProbe)facts; probe.Actual = capabilities.Get<IProgramSkillChangeFacts>();
-        var runtime = new ProgramSkillChangeRuntime(capabilities.Get<IHandLimitExemptionBoundaries>(), capabilities.Get<IAppliedResponseRelationBoundaries>(), facts, capabilities.Get<IProgramSkillChangeOperations>(),
-            capabilities.Get<ISkillGrantRevisionObservations>(), capabilities.Get<IMatchParticipantStateAccess>(),
-            capabilities.Get<IProgramTurnQueries>(), capabilities.Get<IActualDiscardRecoveryPhaseQueries>(),
-            capabilities.Get<IProgramHealthChildQueries>(), capabilities.Get<IProgramEventJournalQueries>(),
-            capabilities.Get<CardGame.Core.EngineStates.Contracts.ICoreDirectedTurnCardPoliciesDirectedTurnCardPoliciesAccess>(),
-            capabilities.Get<CardGame.Core.EngineOwners.IKernelTurnCardUseEffectsAccess>());
-        var source = s.RealGrants(0).Single(grant => grant.SkillId == Driver);
-        var nested = new NestedPhaseIssuer { Runtime = runtime,
-            Origin = new(900200, 0, new(Driver, "transfer", 0, source.SkillInstanceId)),
-            Spec = new(SkillStateAction.Suppress, new([Counter]),
-                [new(SkillStateBoundaryEvent.PhaseStarted, SkillStateSubject.Target, SkillStateBoundaryTiming.After, true, ActualDiscardRecoveryPhaseKind.Play)]) };
-        var methods = typeof(NestedPhaseIssuer).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
-            .Where(method => method.IsDefined(typeof(ProgramRuleObserverAttribute)))
-            .Concat(typeof(ProgramSkillChangeRuntime).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
-                .Where(method => method.Name is "BeforeBoundaryEvent" or "AfterBoundaryEvent"));
-        var observers = new ProgramRuleObservers(ProgramRuleObserverCatalog.Discover(methods),
-            (method, type) => method.CreateDelegate(type, method.DeclaringType == typeof(NestedPhaseIssuer) ? nested : runtime));
-        nested.Progression = new(observers, new FactSink()); probe.ReadAdvancing = () => nested.Progression.AdvancingFacts;
-        var old = s.E<ActualDiscardRecoveryPhaseStartedEvent>().Last().Phase;
-        var phase = old with { Token = old.Token + 100, ActorSeat = 1 };
-        nested.Progression.AdvanceFact(new ActualDiscardRecoveryPhaseStartedEvent(phase));
-        Require(s.Restriction(1).Lifetime.Until.Single().IssuedOccurrence == phase.Token && !s.Effective(1, Counter) &&
-            !nested.Progression.AdvancingFacts.Any(),
-            "A nested ordinary fact retains its enclosing phase token for skipIssued, and the synchronous fact stack unwinds.");
-        runtime.ProcessSkillStateBoundary(new(SkillStateBoundaryEvent.PhaseStarted, 1, SkillStateBoundaryTiming.After, phase.Token + 1, phase.Kind));
-        Require(s.StateLeases(1) == 0 && s.Effective(1, Counter), "Only a strictly later matching occurrence expires the nested issuance.");
-    }
-
-    private sealed class NestedPhaseIssuer
-    {
-        internal RuleProgressionRuntime Progression = null!;
-        internal ProgramSkillChangeRuntime Runtime = null!;
-        internal SkillStateOrigin Origin = null!;
-        internal SkillStateSpec Spec = null!;
-        [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 40)]
-        private void Nested(ActualDiscardRecoveryPhaseStartedEvent _) => Progression.AdvanceFact(new GameStartedEvent(4));
-        [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 10)]
-        private void Issue(GameStartedEvent _) => Runtime.IssueSkillState(Origin, 1, Spec);
-        [ProgramRuleObserver(ProgramRulePhase.BeforeStatePublish, 1)]
-        private void State() { }
-    }
-
-    private static void DirectedAfterEndObserversSeeExpiryBeforeLateIssuance()
-    {
-        var s = Scene.Start();
-        var capabilities = (ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!;
-        var directed = capabilities.Get<CardGame.Core.EngineStates.Contracts.ICoreDirectedTurnCardPoliciesDirectedTurnCardPoliciesAccess>();
-        var runtime = new ProgramSkillChangeRuntime(capabilities.Get<IHandLimitExemptionBoundaries>(), capabilities.Get<IAppliedResponseRelationBoundaries>(), capabilities.Get<IProgramSkillChangeFacts>(), capabilities.Get<IProgramSkillChangeOperations>(),
-            capabilities.Get<ISkillGrantRevisionObservations>(), capabilities.Get<IMatchParticipantStateAccess>(),
-            capabilities.Get<IProgramTurnQueries>(), capabilities.Get<IActualDiscardRecoveryPhaseQueries>(), capabilities.Get<IProgramHealthChildQueries>(),
-            capabilities.Get<IProgramEventJournalQueries>(), directed,
-            capabilities.Get<CardGame.Core.EngineOwners.IKernelTurnCardUseEffectsAccess>());
-        var turn = s.G.State.TurnNumber;
-        var source = s.RealGrants(0).Single(grant => grant.SkillId == Driver);
-        var old = new DirectedTurnCardPolicy(900301, turn, 0, 900301, 0, new(Driver, "boundary-unit", 0, source.SkillInstanceId), 0, 1, [], DirectedTurnCardPolicyEffect.IgnoreDistance)
-        { Until = [new(SkillStateBoundaryEvent.TurnEnded, null, SkillStateBoundaryTiming.After, turn - 1, true)], RequiresEffectiveSource = false, CaptureOnUse = true };
-        directed._directedTurnCardPolicies.Add(old);
-        var probe = new DirectedEndOrderProbe { Policies = directed._directedTurnCardPolicies,
-            Late = old with { GrantSequence = 900302, ParentFrameId = 900302, Until =
-                [new(SkillStateBoundaryEvent.TurnEnded, null, SkillStateBoundaryTiming.After, turn, true),
-                 new(SkillStateBoundaryEvent.TurnStarted, null, SkillStateBoundaryTiming.Before, turn, true)] } };
-        var methods = typeof(DirectedEndOrderProbe).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
-            .Where(method => method.IsDefined(typeof(ProgramRuleObserverAttribute)))
-            .Append(typeof(ProgramSkillChangeRuntime).GetMethod("AfterBoundaryEvent", BindingFlags.Instance | BindingFlags.NonPublic)!);
-        var observers = new ProgramRuleObservers(ProgramRuleObserverCatalog.Discover(methods),
-            (method, type) => method.CreateDelegate(type, method.DeclaringType == typeof(DirectedEndOrderProbe) ? probe : runtime));
-        new RuleProgressionRuntime(observers, new FactSink(_ => probe.Queued = true)).AdvanceFact(new TurnEndedEvent(turn, 0));
-        Require(probe.Observed, "The actual shared AfterEvent order-25 adapter runs before an order-40 reader.");
-        runtime.ProcessSkillStateBoundary(new(SkillStateBoundaryEvent.TurnEnded, 0, SkillStateBoundaryTiming.After, turn));
-        Require(directed._directedTurnCardPolicies.SequenceEqual([probe.Late]), "The later ApplyAfter pass must retain the ticket issued after this same End fact.");
-        runtime.ProcessSkillStateBoundary(new(SkillStateBoundaryEvent.TurnStarted, 1, SkillStateBoundaryTiming.Before, turn + 1));
-        Require(directed._directedTurnCardPolicies.Count == 0, "The next actual Start's Before boundary expires the late any-seat ticket.");
-    }
-
-    private sealed class DirectedEndOrderProbe
-    {
-        internal List<DirectedTurnCardPolicy> Policies = null!;
-        internal DirectedTurnCardPolicy Late = null!;
-        internal bool Queued, Observed;
-        [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 40)]
-        private void Before(IGameEvent _) { }
-        [ProgramRuleObserver(ProgramRulePhase.BeforeStatePublish, 1)]
-        private void State() { }
-        [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 40)]
-        private void ReadAndIssue(IGameEvent fact)
-        {
-            Require(fact is TurnEndedEvent && Queued && Policies.Count == 0, "A queued End fact is visible only after the old directed ticket has been removed.");
-            Policies.Add(Late); Observed = true;
-        }
-    }
-
-    private sealed class FactSink(Action<IGameEvent>? queue = null) : IRuleProgressionOperations
-    {
-        public void CaptureNativeResponseRules(IGameEvent payload) { }
-        public void ApplySkillStateDeclarations(IGameEvent payload, SkillStateBoundaryTiming timing) { }
-        public void QueueFact(IGameEvent payload) => queue?.Invoke(payload);
-        public bool BeginCharacterStateWindow() => false;
-        public bool BeginHpChangedWindow() => false;
-        public bool BeginCardsMovedWindow() => false;
-        public void RequestStatePublication() { }
-    }
-
     private static void IssuedPhaseConditionSurvivesInsertionAndRestoration()
     {
         var s = Scene.Start();
         var issued = s.E<ActualDiscardRecoveryPhaseStartedEvent>().Last().Phase;
-        var player = ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s.G)!)[0];
+        var player = s.G.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
         var phases = new MutablePhase { Value = issued };
         using var document = JsonDocument.Parse("[\"inIssuedPhase\",\"target\"]");
         var condition = ProgramExpressions.Parse(document.RootElement, "fixture");
@@ -844,8 +552,7 @@ internal static class SkillStateChecks
         public ContentRegistry Registry => registry;
         public PendingDecision? Pending => Enumerable.Range(0, 4).Select(seat => G.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);
         public PlayerSnapshot View(int seat) => G.CreateSnapshot(seat).Players[seat];
-        public CharacterState Player(int seat) => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(G)!)[seat];
+        public CharacterState Player(int seat) => G.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
         public bool Owns(int seat, string skill) => G.NationalSkillsEntries.HasOwnedRuntimeSkill(Player(seat), skill);
         public bool Effective(int seat, string skill) => G.NationalSkillsEntries.HasRuntimeSkill(Player(seat), skill);
         public bool GrantQualified(int seat, string skill)

@@ -4,8 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using CardGame.Core;
 using CardGame.Wpf;
 using CardGame.Wpf.Controls;
@@ -18,27 +16,6 @@ using static Program;
 
 internal static class FeedbackChecks
 {
-
-    private static IEnumerable<ImageDrawing> Images(Drawing? drawing)
-    {
-        if (drawing is ImageDrawing image) yield return image;
-        if (drawing is DrawingGroup group)
-            foreach (var child in group.Children)
-                foreach (var nested in Images(child)) yield return nested;
-    }
-
-    private static IEnumerable<(ImageDrawing Image, Rect Bounds)> ImageBounds(Drawing? drawing, Matrix transform)
-    {
-        if (drawing is ImageDrawing image) yield return (image, new MatrixTransform(transform).TransformBounds(image.Rect));
-        if (drawing is DrawingGroup group)
-        {
-            var nestedTransform = group.Transform?.Value ?? Matrix.Identity;
-            nestedTransform.Append(transform);
-            foreach (var child in group.Children)
-                foreach (var nested in ImageBounds(child, nestedTransform)) yield return nested;
-        }
-    }
-
     public static void PublicProjection()
     {
         using var vm = new MainViewModel(false, 721019, false, new MemorySaveStore());
@@ -653,13 +630,5 @@ internal static class FeedbackChecks
         var sameCommit = Begin(800, 80).Append(End(800, 80)).ToArray();
         Assert(Project(sameCommit) is [{ Kind: BattleCueKind.Skill, SkillId: skill }],
             "A synchronous usage/start/completion must remain one banner after bounded public projection.");
-    }
-
-    private sealed class FrameClock : TimeProvider
-    {
-        private long _ticks;
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public override long GetTimestamp() => _ticks;
-        public void Advance(double seconds) => _ticks += TimeSpan.FromSeconds(seconds).Ticks;
     }
 }

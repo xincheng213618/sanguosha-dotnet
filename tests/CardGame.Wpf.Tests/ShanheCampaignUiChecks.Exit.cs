@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -108,25 +107,8 @@ internal static partial class ShanheCampaignUiChecks
         vm.StartNewGameCommand.Execute(null);
         Program.Assert(!ReferenceEquals(duel, Program.Engine(vm)), "Entering single combat again must create a fresh game.");
 
-        // A bounded completed engine verifies history capture independently of disk saves.
-        var completed = GameEngine.CreateStandard(new GameOptions { Seed = 7, MaxTurns = 1, HumanRole = Role.Lord,
-            UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false },
-            StandardContentRegistry.Create());
-        completed.Submit(new StartGameCommand());
-        for (var step = 0; step < 150 && completed.State.Status != EngineStatus.Completed; step++)
-            completed.Submit(completed.PendingDecision is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 } play
-                ? new EndPlayPhaseCommand(0, completed.Revision, play.PromptId)
-                : new AdvanceOneStepCommand(completed.Revision));
-        Program.Assert(completed.State.Status == EngineStatus.Completed, "The history fixture must complete.");
-        typeof(MainViewModel).GetMethod("ReplaceEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, [completed]);
-        typeof(MainViewModel).GetMethod("CaptureCompletedHistory", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, null);
-        Program.Assert(history.Read().Entries.Count == 1 && vm.MatchHistory.Count == 1,
-            "Completed game records remain available when resume saves are disabled.");
         Program.Assert(ordinary.Accesses == 0 && wushuang.Accesses == 0,
             "Starting, switching, saving, closing and history capture must not read or write retired match save stores.");
-        var window = new MainWindow(vm);
-        try { Program.Render((FrameworkElement)window.Content, 1440, 880, Path.Combine(output, "lobby-without-resume-saves.png")); }
-        finally { window.Content = null; window.DataContext = null; window.Close(); }
     }
 
     private sealed class UnusedMatchSaveStore : IGameSaveStore

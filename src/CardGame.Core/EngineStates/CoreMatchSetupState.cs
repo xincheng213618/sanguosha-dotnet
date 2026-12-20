@@ -3,7 +3,6 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreMatchSetupState : Contracts.ICoreMatchSetupSetupCompleteAccess, Contracts.ICoreMatchSetupAvailableGeneralsAccess, Contracts.ICoreMatchSetupGameStartingProgramsResolvedAccess, Contracts.ICoreMatchSetupAvailableGeneralsModeInitialActorSeatSelectionIndexSelectionOrderSetupCompleteAccess, Contracts.ICoreMatchSetupAvailableGeneralsSelectionOrderAccess, Contracts.ICoreMatchSetupGameStartingProgramsResolvedSetupCompleteAccess
 {
     private List<GeneralDefinition> _availableGenerals = [];
-    internal ref readonly List<GeneralDefinition> ReferenceToAvailableGenerals => ref _availableGenerals;
 
     private bool _gameStartingProgramsResolved = default !;
     internal ref bool ReferenceToGameStartingProgramsResolved => ref _gameStartingProgramsResolved;
@@ -12,10 +11,8 @@ internal sealed class CoreMatchSetupState : Contracts.ICoreMatchSetupSetupComple
     internal ref int? ReferenceToModeInitialActorSeat => ref _modeInitialActorSeat;
 
     private int _selectionIndex = default !;
-    internal ref int ReferenceToSelectionIndex => ref _selectionIndex;
 
     private List<int> _selectionOrder = [];
-    internal ref readonly List<int> ReferenceToSelectionOrder => ref _selectionOrder;
 
     private bool _setupComplete = default !;
     internal ref bool ReferenceToSetupComplete => ref _setupComplete;

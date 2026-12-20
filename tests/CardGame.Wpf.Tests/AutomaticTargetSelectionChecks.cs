@@ -1,8 +1,6 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -224,7 +222,7 @@ internal static class AutomaticTargetSelectionChecks
     {
         Program.Assert(button.IsEnabled && button.Visibility == Visibility.Visible && button.Command!.CanExecute(button.CommandParameter),
             "The actual bound control must be enabled before its click.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
     }
     private static void Layout(FrameworkElement root)
     {

@@ -1,8 +1,6 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -285,8 +283,7 @@ internal static class ActiveSkillTargetPairUiChecks
     }
     private static Button BoundButton(FrameworkElement root, ICommand command, object parameter) =>
         Program.Find<Button>(root).Single(button => ReferenceEquals(button.Command, command) && ReferenceEquals(button.CommandParameter, parameter));
-    private static void Click(Button button) => typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
-        .Invoke(button, null);
+    private static void Click(Button button) => button.Command!.Execute(button.CommandParameter);
     private static void Layout(FrameworkElement root)
     {
         root.Measure(new Size(1120, 740)); root.Arrange(new Rect(0, 0, 1120, 740)); root.UpdateLayout();

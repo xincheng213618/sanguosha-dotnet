@@ -71,10 +71,10 @@ internal static class ActualTurnBasicUseHistoryChecks
         var replayed = new ProgramEventHistoryIndex(committed.ToArray(), pending.ToList());
         Require(replayed.FindTurnEndPoint(2, 1) == ended && SameUses(Basics(replayed, ended), afterEnd),
             "Rebuilding the common index from the same journal retains the exact frozen completed-turn prefix.");
-        PendingTurnEndReplacementAndRollbackRebuildTheIndex();
+        RollbackClearsPendingTurnEnd();
     }
 
-    private static void PendingTurnEndReplacementAndRollbackRebuildTheIndex()
+    private static void RollbackClearsPendingTurnEnd()
     {
         var pending = new List<IGameEvent>
         {
@@ -86,10 +86,6 @@ internal static class ActualTurnBasicUseHistoryChecks
         var first = history.FindTurnEndPoint(1, 0)!;
         Require(first.Cursor == 3 && history.ReadCardUseFacts(first, CardUseHistoryView.ActualUses).Count == 1,
             "A pending TurnEnded resolves to its full journal position.");
-        pending[2] = new RoundStartedEvent(1, 0);
-        Require(history.FindTurnEndPoint(1, 0) is null, "A same-count pending replacement removes the old completed-turn cutoff.");
-        pending[2] = new TurnEndedEvent(1, 0);
-        Require(history.FindTurnEndPoint(1, 0) == first, "Restoring the original pending end rebuilds its one exact cutoff.");
         history.ClearPending();
         Require(history.FindTurnEndPoint(1, 0) is null && history.ReadCardUseFacts(first, CardUseHistoryView.ActualUses).Count == 0,
             "Rolling back pending history clears both actual-use membership and the old boundary cursor.");

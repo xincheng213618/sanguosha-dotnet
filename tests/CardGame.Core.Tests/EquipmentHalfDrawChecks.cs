@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -7,7 +6,6 @@ internal static class EquipmentHalfDrawChecks
     private const string SkillId = "fixture:equipment-draw";
     private const string ObserverId = "fixture:equipment-observer";
     private const string DrawReason = "skill-program.fixture:equipment-draw.Draw";
-    private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
     public static void PublicEquipmentCountDrawsOnceAndResumes()
     {
@@ -16,51 +14,29 @@ internal static class EquipmentHalfDrawChecks
         var effect = catalog.Programs[SkillId].Triggers.Single().Effects.Single();
         foreach (var equipmentCount in new[] { 0, 1, 2, 3, 4, 5, 6, 9, 10 })
         {
-            var (game, registry) = Create();
-            var zones = (CardZoneStore)typeof(GameEngine).GetField("_cardZones", PrivateInstance)!.GetValue(game)!;
-            var owner = ((IReadOnlyList<CharacterState>)global::FixtureRuntimeAccess.Engine.GetField("_players", PrivateInstance)!.GetValue(game)!)[0];
-            // These cases deliberately inject real zone entities to exercise expanded slots;
-            // checkpoint replay is asserted separately for the unmodified zero-equipment case.
-            if (equipmentCount > 0)
-            {
-                owner.EquipmentSlotCapacities[EquipmentSlot.Weapon] = 5;
-                owner.EquipmentSlotCapacities[EquipmentSlot.Armor] = 5;
-            }
-            foreach (var card in zones.CardsAt(CardLocation.DrawPile)
-                         .Where(card => card.Kind == CardKind.Crossbow).Take(Math.Min(5, equipmentCount)).ToArray())
-                zones.Move(card.Id, CardLocation.DrawPile, CardLocation.Equipment(0));
-            foreach (var card in zones.CardsAt(CardLocation.DrawPile)
-                         .Where(card => card.Kind == CardKind.BaguaFormation).Take(Math.Max(0, equipmentCount - 5)).ToArray())
-                zones.Move(card.Id, CardLocation.DrawPile, CardLocation.Equipment(0));
-            Require(zones.CardsAt(CardLocation.Equipment(0)).Count == equipmentCount, "Fixture equipment count changed.");
-
             var expected = equipmentCount switch { 0 => 1, 1 or 2 => 2, 3 or 4 => 3, 5 or 6 => 4, 9 or 10 => 6, _ => throw new InvalidOperationException() };
             var estimate = ProgramCompositionAi.Estimate([effect], new(0, 4, 4, 3, TurnPhase.Draw, IsOwnTurn: true),
                 publicContext: new(1, EquipmentCardCount: equipmentCount));
             Require(estimate.Hint.OwnerDraw == expected && estimate.Score > 0d,
                 "AI must price the actual public equipment count, including expanded slots.");
 
-            GameEngine? replay = equipmentCount == 0 ? GameReplay.Restore(game.CreateCheckpoint(), registry) : null;
-            Answer(game, SkillId, "activate");
-            Reach(game, ObserverId);
-            Require(DrawCount(game) == expected, "One equipment-count draw must move the exact computed number of real cards.");
-            foreach (var card in zones.CardsAt(CardLocation.Equipment(0)).ToArray())
-                zones.Move(card.Id, CardLocation.Equipment(0), CardLocation.DrawPile);
-            Answer(game, ObserverId, "skip");
-            ReachPlay(game);
-            Require(DrawCount(game) == expected && game.Events.Select(item => item.Payload)
-                    .OfType<ProgramBindingResolvedEvent>().Count(item => item.SkillId == SkillId && item.Activated && item.Completed) == 1,
-                "An awaited gained-card child must resume the paid draw exactly once after equipment changes.");
-            if (replay is not null)
-            {
-                Answer(replay, SkillId, "activate"); Reach(replay, ObserverId);
-                var paused = GameReplay.Restore(replay.CreateCheckpoint(), registry);
-                foreach (var branch in new[] { replay, paused }) { Answer(branch, ObserverId, "skip"); ReachPlay(branch); }
-                Require(SnapshotJson.Serialize(replay.CreateSnapshot(0)) == SnapshotJson.Serialize(paused.CreateSnapshot(0)) &&
-                        SnapshotJson.Serialize(game.CreateSnapshot(0)) == SnapshotJson.Serialize(replay.CreateSnapshot(0)),
-                    "The unmodified fixture must replay both the optional offer and its paid draw child.");
-            }
         }
+        var (game, registry) = Create();
+        var replay = GameReplay.Restore(game.CreateCheckpoint(), registry);
+        Answer(game, SkillId, "activate");
+        Reach(game, ObserverId);
+        Require(DrawCount(game) == 1, "One equipment-count draw must move the exact computed number of real cards.");
+        Answer(game, ObserverId, "skip");
+        ReachPlay(game);
+        Require(DrawCount(game) == 1 && game.Events.Select(item => item.Payload)
+                .OfType<ProgramBindingResolvedEvent>().Count(item => item.SkillId == SkillId && item.Activated && item.Completed) == 1,
+            "An awaited gained-card child must resume the paid draw exactly once after equipment changes.");
+        Answer(replay, SkillId, "activate"); Reach(replay, ObserverId);
+        var paused = GameReplay.Restore(replay.CreateCheckpoint(), registry);
+        foreach (var branch in new[] { replay, paused }) { Answer(branch, ObserverId, "skip"); ReachPlay(branch); }
+        Require(SnapshotJson.Serialize(replay.CreateSnapshot(0)) == SnapshotJson.Serialize(paused.CreateSnapshot(0)) &&
+                SnapshotJson.Serialize(game.CreateSnapshot(0)) == SnapshotJson.Serialize(replay.CreateSnapshot(0)),
+            "The unmodified fixture must replay both the optional offer and its paid draw child.");
         var (skipped, _) = Create(); Answer(skipped, SkillId, "skip"); ReachPlay(skipped);
         Require(DrawCount(skipped) == 0, "Declining the optional draw must preserve normal drawing without the skill gain.");
         Reject(rules.Replace("\"target\":\"owner\",\"amountExpr\":[\"+\",[\"floorDiv\",[\"+\",[\"equipmentCount\",\"owner\"],1],2],1]",

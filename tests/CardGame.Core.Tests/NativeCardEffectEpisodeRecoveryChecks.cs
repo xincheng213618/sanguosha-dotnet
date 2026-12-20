@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.ExceptionServices;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -8,7 +6,6 @@ internal static class NativeCardEffectEpisodeRecoveryChecks
     private const string Bingcai = "mou-ol:bingcai", Driver = "fixture:legacy-alcohol-driver",
         Rescue = "fixture:legacy-alcohol-rescue", Hp = "fixture:legacy-alcohol-hp";
     private const string OrdinalWatcher = "fixture:legacy-alcohol-completed";
-    private const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic;
 
     public static void RealRecastRepeatsBoundSelfRecoveryWithoutAnotherUseOrRescue()
     {
@@ -110,19 +107,12 @@ internal static class NativeCardEffectEpisodeRecoveryChecks
             }
             throw new InvalidOperationException("The verified legacy fixture did not reach the next recovery boundary.");
         }
-        public void Cold()
-        {
-            try { G = (GameEngine)typeof(ActualTurnLegacyAlcoholChecks).GetMethod("Cold", Hidden)!.Invoke(null, [G, registry])!; }
-            catch (TargetInvocationException error) when (error.InnerException is { } cause)
-            { ExceptionDispatchInfo.Capture(cause).Throw(); throw; }
-        }
+        public void Cold() => G = ActualTurnLegacyAlcoholChecks.Cold(G, registry);
         public void Need(bool condition, string message)
         { if (!condition) throw new InvalidOperationException(message + " " + System.Text.Json.JsonSerializer.Serialize(new { G.State, Prompt = P })); }
         public static Scene Start()
         {
-            var type = typeof(ActualTurnLegacyAlcoholChecks).GetNestedType("Fixture", BindingFlags.NonPublic)!;
-            var original = (IGameContentPackage)Activator.CreateInstance(type,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [false], null)!;
+            var original = new ActualTurnLegacyAlcoholChecks.Fixture(false);
             var registry = ContentRegistry.Build(new StandardContentPackage(), new Fixture(original));
             if (registry.ProgramDependencies.TracksActualTurnUseOrdinal ||
                 !registry.ProgramDependencies.RequiresFact(ProgramTrackedFact.NativeLegacyActualUseCompletion))

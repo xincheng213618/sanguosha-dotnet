@@ -3,7 +3,6 @@ namespace CardGame.Core.EngineStates;
 internal sealed class CoreGameEngineDeferredBenefitsProgramsState : Contracts.ICoreGameEngineDeferredBenefitsProgramsProgramNextTurnRuleModifiersAccess, Contracts.ICoreGameEngineDeferredBenefitsProgramsProgramFactionRecoveryDebtsProgramNextTurnRuleModifiersAccess
 {
     private List<ProgramFactionRecoveryDebt> _programFactionRecoveryDebts = [];
-    internal ref readonly List<ProgramFactionRecoveryDebt> ReferenceToProgramFactionRecoveryDebts => ref _programFactionRecoveryDebts;
 
     private List<ProgramNextTurnRuleModifier> _programNextTurnRuleModifiers = [];
     internal ref readonly List<ProgramNextTurnRuleModifier> ReferenceToProgramNextTurnRuleModifiers => ref _programNextTurnRuleModifiers;

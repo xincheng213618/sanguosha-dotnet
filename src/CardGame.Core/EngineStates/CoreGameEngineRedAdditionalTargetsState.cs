@@ -6,7 +6,6 @@ internal sealed class CoreGameEngineRedAdditionalTargetsState : Contracts.ICoreG
     internal ref readonly Dictionary<int, (CardConversionSource Source, int Maximum, bool? PersistAfterSkillLoss)> ReferenceToRedAdditionalTargetGrants => ref _redAdditionalTargetGrants;
 
     private CardConversionSource? _selectedRedAdditionalTargetSource = default !;
-    internal ref CardConversionSource? ReferenceToSelectedRedAdditionalTargetSource => ref _selectedRedAdditionalTargetSource;
 
     ref readonly Dictionary<int, (CardConversionSource Source, int Maximum, bool? PersistAfterSkillLoss)> Contracts.ICoreGameEngineRedAdditionalTargetsRedAdditionalTargetGrantsAccess._redAdditionalTargetGrants => ref _redAdditionalTargetGrants;
 

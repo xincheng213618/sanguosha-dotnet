@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -221,8 +220,7 @@ internal static class ShiDengAiChecks
         s.Cold(); s.Continue("cost-paid");
         s.Reach(() => s.P?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "select-target") == true);
         s.Answer(c => c.Targets.SequenceEqual([1])); s.Watch("history-after");
-        var history = ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(s.G)!).Get<IActualCardUseHistoryQueries>();
+        IActualCardUseHistoryQueries history = s.G.ProgramEventHistoryEntries.Value.ProgramHistory;
         s.Need(new CardUseHistoryTestWorld(history, new(receipt.Turn, receipt.TurnOwner, history.CardUseHistoryCursor)).Seats(CardUseHistoryTestWorld.EstablishedOtherTargets)!.Order().SequenceEqual([1, 2]) &&
             s.Root!.ShiDengAi!.History.SequenceEqual([2]) && receipt.History.SequenceEqual([2]),
             "A real nested late Slash expands live ever-target history but cannot change the paid parent's frozen eligible targets.");

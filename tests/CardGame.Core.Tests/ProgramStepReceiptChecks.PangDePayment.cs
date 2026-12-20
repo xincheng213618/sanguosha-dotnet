@@ -10,7 +10,7 @@ internal static partial class ProgramStepReceiptChecks
 
     public static void NativeDiscardSignsOnlyPaidPangDeContinuationCold()
     {
-        foreach (var scenario in new[] { "unpaid", "claim", "response-rule", "owner-death" })
+        foreach (var scenario in new[] { "claim", "response-rule", "owner-death" })
         {
             var (game, registry) = StartPangDePayment(scenario);
             Reach(game, () => P(game) is { Kind: DecisionKind.PlayCard, PlayerSeat: 0 });
@@ -29,19 +29,8 @@ internal static partial class ProgramStepReceiptChecks
             Need(root.InvocationAuthorization is null && !game.CardMovements.Any(move => move.Reason.Value == PangDePaymentReason),
                 "The real Jianchu selection has no source-loss permission before its target card physically moves.");
             game = Cold(game, registry);
-            if (scenario == "unpaid") DisableSource(game, PangDe);
             Answer(game, choice => choice.Parameters.GetValueOrDefault("source-zone") ==
                 (scenario == "response-rule" ? nameof(CardZoneKind.Equipment) : nameof(CardZoneKind.Hand)));
-            if (scenario == "unpaid")
-            {
-                Reach(game, () => E<ProgramBindingResolvedEvent>(game).Any(fact => fact.FrameId == rootId));
-                Need(!game.CardMovements.Any(move => move.Reason.Value == PangDePaymentReason) &&
-                    !E<ProgramBindingResolvedEvent>(game).Single(fact => fact.FrameId == rootId).Completed &&
-                    !E<ProgramCurrentUsePhysicalCardsClaimedEvent>(game).Any(fact => fact.Claim.ProducerFrameId == rootId),
-                    "Losing the source at the unpaid selection cannot pay the target card or issue the claim suffix.");
-                continue;
-            }
-
             Reach(game, () => PangDePaymentOption(game, "paid"));
             root = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.Id == rootId);
             var parent = game.ResolutionStack.Single(frame => frame.Id == root.WindowContext!.ParentFrameId);

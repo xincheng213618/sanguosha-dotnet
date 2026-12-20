@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -35,7 +34,7 @@ internal static class HandLimitExemptionIntegrationChecks
             "An actual markCards instruction activates the current skill's declared mark selector.");
         Issue("permanent", permanent);
         Issue("entry", entry);
-        var originalEntry = Capabilities().Get<ICurrentHandEntryQueries>().CurrentHandEntry(0, entry);
+        var originalEntry = game.GetRuntimeModule<CurrentHandEntryQueries>().CurrentHandEntry(0, entry);
         Need(Counted(0).Length == 2 && !Counted(0).Contains(permanent) && !Counted(0).Contains(entry) && originalEntry is not null,
             "The two real grant instructions issue distinct exact-entity and current-Hand-entry rights alongside the continuous declaration.");
         Cold();
@@ -44,8 +43,8 @@ internal static class HandLimitExemptionIntegrationChecks
             "An issued permanent entity right resumes only for its original recipient after a real give and return.");
         TransferAndReturn(entry);
         Need(Counted(0).Length == 3 && Counted(0).Contains(entry) &&
-            Capabilities().Get<ICurrentHandEntryQueries>().CurrentHandEntry(0, entry) != originalEntry &&
-            Capabilities().Get<IHandLimitExemptions>().GetMatchingRelations("fixture:entry", 0, entry).Count == 0,
+            game.GetRuntimeModule<CurrentHandEntryQueries>().CurrentHandEntry(0, entry) != originalEntry &&
+            game.GetRuntimeModule<HandLimitExemptionRuntime>().GetMatchingRelations("fixture:entry", 0, entry).Count == 0,
             "Returning the same physical card creates a new Hand entry and cannot revive the old entry-bound exemption.");
         Skill("lose-sources", []); Play();
         var counted = Counted(0);
@@ -78,10 +77,8 @@ internal static class HandLimitExemptionIntegrationChecks
             "Both native partial payments settle once: two counted cards remain under limit while the original recipient keeps its independent exempt entity.");
         Cold();
 
-        ProgramCapabilityRegistry Capabilities() => (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        CharacterState Owner(int seat) => Capabilities().Get<IMatchParticipantStateAccess>().At(seat);
-        int[] Counted(int seat) => Capabilities().Get<IHandLimitCounting>().GetCountedHand(Owner(seat)).Select(card => card.Id).ToArray();
+        CharacterState Owner(int seat) => game.ComposeNativePlayerViewMatchQueries().PlayerAt(seat);
+        int[] Counted(int seat) => game.GetRuntimeModule<CardGame.Core.EngineOwners.HandLimitCountingRuntime>().GetCountedHand(Owner(seat)).Select(card => card.Id).ToArray();
         PendingDecision? P() => game.CreateSnapshot(0).PendingDecision;
         PlayerSnapshot V(int seat) => game.CreateSnapshot(0, true).Players[seat];
         void Skill(string id, IReadOnlyList<int> cards, IReadOnlyList<int>? targets = null) =>

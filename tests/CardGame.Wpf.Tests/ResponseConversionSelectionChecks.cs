@@ -1,9 +1,7 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -226,6 +224,6 @@ internal static class ResponseConversionSelectionChecks
         root.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind); root.UpdateLayout();
         var button = Program.Find<Button>(root).Single(item => ReferenceEquals(item.Command, command) && ReferenceEquals(item.CommandParameter, parameter));
         Program.Assert(button.IsEnabled && button.Visibility == Visibility.Visible, "The actual conversion control must be enabled and visible.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
     }
 }

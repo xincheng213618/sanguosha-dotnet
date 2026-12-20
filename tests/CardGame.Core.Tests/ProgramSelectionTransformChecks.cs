@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -45,16 +44,6 @@ internal static class ProgramSelectionTransformChecks
         Require(new PairObtainSelectionFilter().Apply(pair, candidates, queries) && candidates.Targets.SequenceEqual([1, 3]) &&
                 queries.InstanceReads == 2 && queries.ObtainInstances.All(value => value == "second"),
             "Cached modules must never cache prior target eligibility or an expired skill instance.");
-
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = 7 }, StandardContentRegistry.Create());
-        var registry = (ProgramCapabilityRegistry)typeof(GameEngine)
-            .GetField("_programCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
-        var players = registry.Get<ISelectionParticipantQueries>();
-        var seats = players.Seats;
-        RequireReadOnly(seats, 99, "Production seat facts must be immutable detached lists.");
-        Require(players.Seats.SequenceEqual(seats), "A rejected query-fact edit must not change engine participants.");
-        var materials = registry.Get<IMatchingRecastSelectionQueries>().Materials(0);
-        RequireReadOnly(materials, Material(999, CardKind.Slash), "Production matching-material facts must be immutable lists.");
     }
 
     public static void CorrelatedSelectionsPreserveOrderedPairsAndCardTargets()

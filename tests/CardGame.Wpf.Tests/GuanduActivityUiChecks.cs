@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -226,7 +225,7 @@ internal static class GuanduActivityUiChecks
     {
         Layout(root);
         Program.Assert(button.IsEnabled && button.Command!.CanExecute(button.CommandParameter), "The real Guandu button must be enabled before its routed click.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
         Layout(root);
     }
     private static GameSnapshot View(GameEngine game) => game.CreateSnapshot(game.State.HumanSeat);

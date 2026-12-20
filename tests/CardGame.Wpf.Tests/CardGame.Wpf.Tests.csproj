@@ -7,21 +7,13 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\CardGame.Core.Tests\WushuangOfficialSkillsAChecks.cs" Link="WushuangOfficialSkillsAScenario.cs" />
-    <Compile Include="..\Shared\BaguaResponseScenario.cs" Link="BaguaResponseScenario.cs" />
     <Compile Include="..\Shared\CharacterFixtureContent.cs" Link="CharacterFixtureContent.cs" />
     <Compile Include="..\Shared\SkillProgramTestJson.cs" Link="SkillProgramTestJson.cs" />
     <Compile Include="..\CardGame.Core.Tests\ShenDengAiChecks.cs" Link="ShenDengAiScenario.cs" />
-    <Compile Include="..\CardGame.Core.Tests\Fame2017PublicPileChecks.cs" Link="Fame2017PublicPileScenario.cs" />
-    <Compile Include="..\CardGame.Core.Tests\NativeCollectedDiscardProjectionChecks.cs" Link="NativeCollectedDiscardScenario.cs" />
     <Compile Include="..\CardGame.Core.Tests\NativeAdditionalDiscardChecks.cs" Link="NativeAdditionalDiscardScenario.cs" />
     <Compile Include="..\Shared\ActiveEffectScenario.cs" Link="ActiveEffectScenario.cs" />
     <Compile Include="..\Shared\BorrowedSwordScenario.cs" Link="BorrowedSwordScenario.cs" />
-    <Compile Include="..\Shared\StoneAxeScenario.cs" Link="StoneAxeScenario.cs" />
     <EmbeddedResource Include="Fixtures\national-v7.json" />
     <ProjectReference Include="..\..\src\CardGame.Wpf\CardGame.Wpf.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="..\Shared\FixtureRuntimeAccess.cs" Link="FixtureRuntimeAccess.cs" />
   </ItemGroup>
 </Project>

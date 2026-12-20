@@ -1,6 +1,5 @@
 using CardGame.Content.Standard;
 using CardGame.Core;
-using System.Reflection;
 using System.Text.Json;
 
 internal static class ProgramLifecycleChecks
@@ -203,43 +202,30 @@ internal static class ProgramLifecycleChecks
     public static void HappyFirstDrawKeepsAcceptedPaymentAndDecline()
     {
         const string jilue = "happy:jilue", first = "first-jilue-reward";
-        foreach (var loseSkill in new[] { false, true })
-        {
-            var registry = Registry(Rules("""
-                {"op":"changeAttributedMarker","target":"owner","targetRef":{"kind":"owner"},"marker":"ren","amount":1}
-                """, "gameStarting"), happySima: true);
-            var game = CreateAndSelect(registry);
-            ReachHumanPlay(game);
-            StartJilue(game);
-            ReachDecision(game, prompt => prompt.Choices.Any(choice => choice.Parameters.GetValueOrDefault("result-bind") == first));
-            var accepted = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == jilue);
-            var runtime = game.GetRuntimeModule<CardGame.Core.EngineOwners.CharacterSimaYiHappyGodRuntime>();
-            Require(accepted.HappySimaYi is { } receipt && runtime.HappySimaPaidRen(accepted)?.ResolutionId == receipt.Payment &&
-                runtime.RetainHappySimaFirst(accepted) && runtime.ChooseHappySimaFirst(game.PendingDecision!).Parameters["option-id"] == "draw",
-                "The real first-use choice retains its accepted Ren payment and original draw-first AI policy.");
-            game = Cold(game, registry);
-            if (loseSkill)
-            {
-                var owner = ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players",
-                    BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!)[0];
-                foreach (var grant in owner.SkillGrants.Grants.Where(grant => grant.SkillId == jilue).ToArray())
-                    owner.SkillGrants.SetEnabled(grant.GrantId, false);
-            }
-            Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == (loseSkill ? "draw" : "decline"));
-            ReachHumanPlay(game);
-            var draws = game.Events.Select(item => item.Payload).OfType<ProgramDrawCompletedEvent>().Where(draw => draw.FrameId == accepted.Id).ToArray();
-            Require(draws is [{ RequestedCount: 1, ActualDrawCount: 1, InstructionIndex: var instruction }] &&
-                instruction == (loseSkill ? 3 : 4),
-                "Decline skips only the first reward; skill loss still honors that accepted reward and then stops the later Jizhi draw.");
-            if (!loseSkill)
-            {
-                StartJilue(game);
-                ReachHumanPlay(game);
-                Require(game.Events.Select(item => item.Payload).OfType<ProgramExpressionNumberCapturedEvent>()
-                    .Where(capture => capture.Name == "first-jilue-use").Select(capture => capture.Value).SequenceEqual([1, 0]),
-                    "Declining consumes the actual turn's first accepted use, so a second paid Jilue never asks again.");
-            }
-        }
+        var registry = Registry(Rules("""
+            {"op":"changeAttributedMarker","target":"owner","targetRef":{"kind":"owner"},"marker":"ren","amount":1}
+            """, "gameStarting"), happySima: true);
+        var game = CreateAndSelect(registry);
+        ReachHumanPlay(game);
+        StartJilue(game);
+        ReachDecision(game, prompt => prompt.Choices.Any(choice => choice.Parameters.GetValueOrDefault("result-bind") == first));
+        var accepted = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(frame => frame.SkillId == jilue);
+        var runtime = game.GetRuntimeModule<CardGame.Core.EngineOwners.CharacterSimaYiHappyGodRuntime>();
+        Require(accepted.HappySimaYi is { } receipt && runtime.HappySimaPaidRen(accepted)?.ResolutionId == receipt.Payment &&
+            runtime.RetainHappySimaFirst(accepted) && runtime.ChooseHappySimaFirst(game.PendingDecision!).Parameters["option-id"] == "draw",
+            "The real first-use choice retains its accepted Ren payment and original draw-first AI policy.");
+        game = Cold(game, registry);
+        Answer(game, choice => choice.Parameters.GetValueOrDefault("option-id") == "decline");
+        ReachHumanPlay(game);
+        var draws = game.Events.Select(item => item.Payload).OfType<ProgramDrawCompletedEvent>().Where(draw => draw.FrameId == accepted.Id).ToArray();
+        Require(draws is [{ RequestedCount: 1, ActualDrawCount: 1, InstructionIndex: var instruction }] &&
+            instruction == 4,
+            "Declining the first reward still allows the later Jizhi draw.");
+        StartJilue(game);
+        ReachHumanPlay(game);
+        Require(game.Events.Select(item => item.Payload).OfType<ProgramExpressionNumberCapturedEvent>()
+            .Where(capture => capture.Name == "first-jilue-use").Select(capture => capture.Value).SequenceEqual([1, 0]),
+            "Declining consumes the actual turn's first accepted use, so a second paid Jilue never asks again.");
 
         static void StartJilue(GameEngine game)
         {

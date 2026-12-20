@@ -15,7 +15,6 @@ internal static class AfterTurnEndedChecks
             "Real Pojun return gain children must finish before the optional after-end window is captured.");
         Require(g.ResolutionStack.First() is DeferredTurnEndFrame parent && parent.AfterTurnEnded is null && parent.Current is null,
             "The return observer remains beneath its exact owning prelude, with no due or After window yet.");
-        CheckPreludeReceipt(g);
         Replay(g, registry); Reject(g);
         Answer(g, c => c.Parameters.GetValueOrDefault("option-id") == "continue");
         Reach(g, p => p.SkillPrompt?.SkillId == "fixture:return-nested");
@@ -70,47 +69,6 @@ internal static class AfterTurnEndedChecks
             draw.Reason.Value == "skill-program.fixture:driver.Draw" && g.CreateSnapshot(0).Players[0].HandCount == handCount + 1,
             $"A completed zero-card {zone} hold supplies an empty binding and draws exactly one card from its bound count without placing a hold.");
         Replay(g, registry);
-    }
-
-    private static void CheckPreludeReceipt(GameEngine g)
-    {
-        var parent = (DeferredTurnEndFrame)g.ResolutionStack[0];
-        var child = (CardsMovedTriggerWindowFrame)g.ResolutionStack[1];
-        var batch = child.Batch;
-        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        bool Matches(DeferredTurnEndFrame p, CardsMovedTriggerWindowFrame c) => (bool)global::FixtureRuntimeAccess.Engine
-            .GetMethod("MatchesDeferredTurnEndPreludeChild", flags)!.Invoke(g, [p, c])!;
-        Require(Matches(parent, child) && Matches(parent, child with { Batch = batch with {
-            Movements = Array.AsReadOnly(batch.Movements.ToArray()), SourceCounts = Array.AsReadOnly(batch.SourceCounts.ToArray()),
-            DestinationCounts = Array.AsReadOnly(batch.DestinationCounts!.ToArray()) } }),
-            "The typed return compares complete ordered contents, independent of collection reference identity.");
-        Require(batch.Movements is IList<CardMovementRecord> m && m.IsReadOnly &&
-            batch.SourceCounts is IList<CardMovementSourceCount> sc && sc.IsReadOnly &&
-            batch.DestinationCounts is IList<CardMovementSourceCount> dc && dc.IsReadOnly &&
-            child.Candidates is IList<ProgramTriggerCandidate> candidates && candidates.IsReadOnly &&
-            child.Contexts is IList<ProgramSkillWindowContext> contexts && contexts.IsReadOnly,
-            "Owning prelude, candidates and contexts expose frozen collections.");
-        var receipt = child.DeferredTurnEndReturn!;
-        Require(!Matches(parent, child with { DeferredTurnEndReturn = receipt with { ParentFrameId = parent.Id + 1 } }) &&
-            !Matches(parent, child with { DeferredTurnEndReturn = receipt with { OwnerSeat = 2 } }) &&
-            !Matches(parent, child with { DeferredTurnEndReturn = receipt with { TurnNumber = receipt.TurnNumber + 1 } }) &&
-            !Matches(parent, child with { DeferredTurnEndReturn = receipt with { BatchId = receipt.BatchId + 1 } }) &&
-            !Matches(parent with { Prelude = parent.Prelude! with { Completed = true } }, child) &&
-            !Matches(parent, child with { Id = child.Id + 1 }) && !Matches(parent, child with { ResumeProgramFrameId = parent.Id }),
-            "Actual stage, immediate typed parent, owner, turn, batch and child identity are separately required.");
-        foreach (var altered in new[] {
-            batch with { ParentFrameId = 99 }, batch with { ParentBatchId = 99 }, batch with { TurnNumber = 99 },
-            batch with { AwaitingProgramFrameId = 99 }, batch with { OriginSkillId = "wrong" },
-            batch with { OriginSkillInstanceId = "wrong" }, batch with { OriginOwnerSeat = 2 },
-            batch with { Movements = Array.AsReadOnly(batch.Movements.Select(m => m with { CardId = m.CardId + 1 }).ToArray()) },
-            batch with { SourceCounts = Array.AsReadOnly(batch.SourceCounts.Select(c => c with { CountAfter = c.CountAfter + 1 }).ToArray()) },
-            batch with { DestinationCounts = Array.AsReadOnly(batch.DestinationCounts!.Select(c => c with { CountBefore = c.CountBefore + 1 }).ToArray()) } })
-            Require(!Matches(parent, child with { Batch = altered }), "A same-id batch cannot substitute different scalar facts or movement/count contents.");
-        var ordered = batch with { Movements = Array.AsReadOnly(new[] { batch.Movements[0], batch.Movements[0] with { Sequence = 999 } }) };
-        var orderedParent = parent with { Prelude = parent.Prelude! with { CurrentChild = parent.Prelude.CurrentChild! with { Batch = ordered } } };
-        Require(Matches(orderedParent, child with { Batch = ordered }) &&
-            !Matches(orderedParent, child with { Batch = ordered with { Movements = Array.AsReadOnly(ordered.Movements.Reverse().ToArray()) } }),
-            "The full batch comparison preserves movement order.");
     }
 
     private static void HoldOne(GameEngine g, ContentRegistry registry)

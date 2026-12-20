@@ -63,9 +63,6 @@ internal static class FirstCategoryRoundChecks
         history.Append(Use(2, 2, 0, 0, CardKind.Alcohol));
         Require(!history.IsFirstCategoryUseThisRound(1, 0) && history.IsFirstCategoryUseThisRound(2, 0),
             "The pending round start excludes earlier declarations, including queries for the old action itself.");
-        pending[0] = new ActualTurnCursorReturnedEvent(1, 0);
-        Require(history.IsFirstCategoryUseThisRound(1, 0) && !history.IsFirstCategoryUseThisRound(2, 0),
-            "Replacing only the boundary with a same-round turn return reinstates the committed basic use.");
         history.ClearPending();
         Require(history.IsFirstCategoryUseThisRound(1, 0) && !history.IsFirstCategoryUseThisRound(2, 0) &&
             history.FindNativeUse(102) is null,

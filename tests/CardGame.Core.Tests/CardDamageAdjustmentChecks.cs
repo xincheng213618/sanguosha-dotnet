@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -57,7 +56,7 @@ internal static class CardDamageAdjustmentChecks
         public GameEngine G = game;
         public PendingDecision? P => G.CreateSnapshot(0).PendingDecision;
         public T[] E<T>() where T : IGameEvent => G.Events.Select(e => e.Payload).OfType<T>().ToArray();
-        public IReadOnlyList<CharacterState> Players() => (IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine.GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(G)!;
+        public IReadOnlyList<CharacterState> Players() => G.ComposeNativeProgramTriggerFactQueries().Players;
         public int Card(CardKind kind) => G.CreateSnapshot(0).Players[0].Hand.First(card => card.Kind == kind).Id;
         public void Play() => Reach(() => P is { PlayerSeat: 0, Kind: DecisionKind.PlayCard });
         public void Use(string id, int target) => Accept(new UseProgramSkillCommand(0, Driver, id, [], [target], G.Revision, P!.PromptId));

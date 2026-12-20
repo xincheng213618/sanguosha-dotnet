@@ -1,8 +1,6 @@
 using System.IO;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
@@ -308,7 +306,7 @@ internal static class ConversionSkillSelectionChecks
     private static Button Button(FrameworkElement root, ICommand command, object value) => Program.Find<Button>(root)
         .Single(button => ReferenceEquals(button.Command, command) && ReferenceEquals(button.CommandParameter, value));
     private static void Click(Button button) { Program.Assert(button.IsEnabled && button.Visibility == Visibility.Visible, "The real bound button must be enabled.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null); }
+        button.Command!.Execute(button.CommandParameter); }
     private static void Layout(FrameworkElement root) { root.Measure(new Size(1120, 740)); root.Arrange(new Rect(0, 0, 1120, 740));
         root.UpdateLayout(); root.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind); root.UpdateLayout(); }
 }

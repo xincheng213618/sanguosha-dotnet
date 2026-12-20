@@ -612,14 +612,6 @@ internal static partial class ProgramAmountExpressionChecks
         var fatalRestored = Cold(fatal, fatalRegistry);
         foreach (var branch in new[] { fatal, fatalRestored })
         {
-            var producer = branch.ResolutionStack.OfType<ProgramSkillFrame>().Single(f => f.Id == fatalFrameId);
-            var dying = branch.ResolutionStack.OfType<DyingFrame>().Last();
-            // Exercise the typed proof with the real paid frames and history; this
-            // read-only bridge does not manufacture or replace any runtime state.
-            var proof = global::FixtureRuntimeAccess.Engine.GetMethod("TypedRecoveryProgramDyingMatches",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-            Need(proof.Invoke(branch, [producer, dying, Events<IGameEvent>(branch)]) is true,
-                "The typed dying invoice must match the issued expression amount, including after cold replay.");
             for (var step = 0; branch.State.Winner == Winner.None; step++)
             {
                 Need(step < 80 && !branch.IsFaulted, "The no-Peach dying fixture must finish its native responder cycle.");

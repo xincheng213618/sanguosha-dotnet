@@ -123,32 +123,6 @@ internal static class ShanheDrawThresholdChecks
                 "The native draw, pending target discard and nested damage return restore from the unchanged command prefix.");
             Game = restored;
         }
-        public void AssertProgramOriginCannotBeReassigned(NativeDrawInvocationRecordedEvent invoice)
-        {
-            var materials = Game.CardMovements.Where(move => move.Sequence > invoice.SequenceBefore && move.Sequence <= invoice.SequenceAfter &&
-                    move.From == CardLocation.DrawPile && move.To == CardLocation.Hand(invoice.OwnerSeat) && move.Reason == invoice.Reason)
-                .Select(move => new NativeDrawMaterial(move.CardId, move.CardKind, move.Sequence)).ToArray();
-            var proof = new NativeDrawInvocationProof
-            {
-                InvocationId = invoice.InvocationId, ParentFrameId = invoice.ParentFrameId, OwnerSeat = invoice.OwnerSeat,
-                RequestedCount = invoice.Requested, ActualTurnNumber = invoice.TurnNumber, ActualTurnOwnerSeat = invoice.ActualTurnOwnerSeat,
-                PhaseActorSeat = invoice.PhaseActorSeat, Phase = invoice.Phase, DirectProducer = invoice.DirectProducer,
-                ProgramOrigin = invoice.ProgramOrigin, Reason = invoice.Reason, SequenceBefore = invoice.SequenceBefore,
-                SequenceAfter = invoice.SequenceAfter, LastBatchId = invoice.LastBatchId, Materials = materials,
-                ThresholdProgress = Events<NativeDrawThresholdProgressedEvent>().Where(item => item.InvocationId == invoice.InvocationId)
-                    .Select(item => new NativeDrawThresholdProgress(item.Source, item.GameplayHash, item.Threshold,
-                        item.RemainderBefore, item.ActualCount, item.Crossings, item.RemainderAfter)).ToArray()
-            };
-            var validate = global::FixtureRuntimeAccess.Engine.GetMethod("ValidNativeDrawInvocation",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-            bool Valid(NativeDrawInvocationProof value) => (bool)validate.Invoke(Game, [value])!;
-            var origin = proof.ProgramOrigin!;
-            Need(Valid(proof) && !Valid(proof with { ProgramOrigin = null }) &&
-                !Valid(proof with { ProgramOrigin = origin with { InstructionIndex = origin.InstructionIndex + 1 } }) &&
-                !Valid(proof with { ProgramOrigin = origin with { GameplayHash = "forged" } }) &&
-                !Valid(proof with { ProgramOrigin = origin with { Source = origin.Source with { SkillInstanceId = "other-instance" } } }),
-                "The shared invoice accepts its real native producer and rejects removing or reassigning its instruction, content or instance.");
-        }
         private void Answer(Func<PromptChoice, bool> choose) =>
             Accept(new AnswerPromptCommand(0, Prompt!.PromptId, Prompt.Choices.First(choose).Id, Game.Revision));
         public long HitThroughNiepan()

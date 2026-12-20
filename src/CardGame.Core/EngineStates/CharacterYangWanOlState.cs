@@ -6,7 +6,6 @@ internal sealed class CharacterYangWanOlState : Contracts.ICharacterYangWanOlZhu
     // runtime trusted state; replay rebuilds it from the accepted choice
     // commands exactly like the 闭境 marked-card map.
     private Dictionary<long, int> _zhuihuanArmChoices = [];
-    internal ref readonly Dictionary<long, int> ReferenceToZhuihuanArmChoices => ref _zhuihuanArmChoices;
 
     ref readonly Dictionary<long, int> Contracts.ICharacterYangWanOlZhuihuanArmChoicesAccess._zhuihuanArmChoices => ref _zhuihuanArmChoices;
 }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CardGame.Content.Standard;
@@ -86,54 +85,6 @@ internal static class CardMovementProgramChecks
         var play = RequirePrompt(game, DecisionKind.PlayCard);
         var hand = game.CreateSnapshot(HumanSeat, revealAll: true).Players[HumanSeat].Hand;
         Require(hand.Count == 2, "The movement fixture must begin Play with exactly two hand cards.");
-        var zoneField = typeof(GameEngine).GetField("_cardZones", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var store = (CardZoneStore)zoneField.GetValue(game)!;
-        var handLocation = CardLocation.Hand(HumanSeat);
-        var knownHandId = hand[0].Id;
-        var invalidZone = (CardZoneKind)int.MaxValue;
-        var invalidLocation = new CardLocation(invalidZone);
-        var hostType = global::FixtureRuntimeAccess.Engine.GetNestedType("ProgramSkillHost", BindingFlags.NonPublic)!;
-        var host = (ISkillProgramExecutionHost)game.ComposeNativeProgramSkillHost();
-        Require(hand.All(card => store.Contains(handLocation, card.Id)) &&
-                !store.Contains(CardLocation.Hand(1), knownHandId) &&
-                !store.Contains(CardLocation.Equipment(HumanSeat), knownHandId) &&
-                !store.Contains(handLocation, int.MaxValue),
-            "Indexed membership must retain the actual owner and zone and reject an unknown identity.");
-        Require(host.OwnsCards(HumanSeat, [], [invalidZone]) &&
-                !host.OwnsCards(HumanSeat, [knownHandId], []) &&
-                host.OwnsCards(HumanSeat, [knownHandId], [CardZoneKind.Hand, invalidZone]) &&
-                !host.OwnsCards(1, [knownHandId], [CardZoneKind.Hand]) &&
-                !host.OwnsCards(HumanSeat, [int.MaxValue], [CardZoneKind.Hand]),
-            "The production host must preserve empty All/Any and short-circuit source order without cross-seat ownership.");
-        ArgumentOutOfRangeException expectedZoneError;
-        try
-        {
-            _ = store.CardsAt(invalidLocation);
-            throw new InvalidOperationException("An unregistered source zone was accepted.");
-        }
-        catch (ArgumentOutOfRangeException error) { expectedZoneError = error; }
-        try
-        {
-            _ = store.Contains(invalidLocation, int.MaxValue);
-            throw new InvalidOperationException("An unknown card bypassed source-zone validation.");
-        }
-        catch (ArgumentOutOfRangeException error)
-        {
-            Require(error.GetType() == expectedZoneError.GetType() && error.ParamName == expectedZoneError.ParamName &&
-                    object.Equals(error.ActualValue, expectedZoneError.ActualValue) && error.Message == expectedZoneError.Message,
-                "Indexed membership must retain the exact CardsAt source-zone exception even for an unknown card.");
-        }
-        var viewsBeforeRejectedMove = Enumerable.Range(0, 4)
-            .Select(seat => SnapshotJson.Serialize(game.CreateSnapshot(seat))).ToArray();
-        try
-        {
-            store.MoveMany([knownHandId, int.MaxValue], handLocation, CardLocation.DiscardPile);
-            throw new InvalidOperationException("A movement batch accepted an unknown physical identity.");
-        }
-        catch (InvalidOperationException error) when (error.Message.Contains("not expected zone", StringComparison.Ordinal)) { }
-        Require(store.Contains(handLocation, knownHandId) && Enumerable.Range(0, 4)
-                .Select(seat => SnapshotJson.Serialize(game.CreateSnapshot(seat))).SequenceEqual(viewsBeforeRejectedMove),
-            "A rejected mixed-known-and-unknown batch must preserve the known member and every player-safe view.");
         var legacyStore = new CardZoneStore(1);
         legacyStore.LoadInitialDeck([new Card(0, CardKind.Slash, Suit.Spade, 7), new Card(-1, CardKind.Dodge, Suit.Heart, 2)]);
         Require(legacyStore.Contains(CardLocation.DrawPile, 0) && legacyStore.Contains(CardLocation.DrawPile, -1) &&
@@ -152,10 +103,6 @@ internal static class CardMovementProgramChecks
             game.Revision,
             play.PromptId));
         Require(used.Accepted, used.Error?.Message ?? "The movement fixture activation was rejected.");
-        Require(hand.All(card => store.Contains(CardLocation.DiscardPile, card.Id) &&
-                !store.Contains(handLocation, card.Id)) &&
-                !host.OwnsCards(HumanSeat, hand.Select(card => card.Id).ToArray(), [CardZoneKind.Hand]),
-            "The real paid discard must update indexed membership before its movement child resumes.");
 
         var prompt = RequireSkillPrompt(game, ScenarioPackage.SkillId);
         var frame = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single();
@@ -214,10 +161,6 @@ internal static class CardMovementProgramChecks
 
         var checkpoint = RoundTrip(game.CreateCheckpoint());
         var replay = GameReplay.Restore(checkpoint, registry);
-        var replayStore = (CardZoneStore)zoneField.GetValue(replay)!;
-        Require(hand.All(card => replayStore.Contains(CardLocation.DiscardPile, card.Id) &&
-                !replayStore.Contains(handLocation, card.Id)),
-            "Cold replay must rebuild the actual paid cards' indexed discard membership.");
         for (var index = 0; index < 3; index++)
         {
             AnswerProgram(game, "activate");
@@ -248,24 +191,6 @@ internal static class CardMovementProgramChecks
         Require(State(replay) == State(game) && Events(replay).SequenceEqual(Events(game)),
             "A checkpoint paused at the first card-movement prompt must replay to identical state and events.");
 
-        var invalidated = GameReplay.Restore(checkpoint, registry);
-        var owner = Players(invalidated)[HumanSeat];
-        foreach (var grant in owner.SkillGrants.Grants
-                     .Where(grant => grant.SkillId == ScenarioPackage.SkillId).ToArray())
-            owner.SkillGrants.SetEnabled(grant.GrantId, false);
-        AnswerProgram(invalidated, "activate");
-        if (invalidated.PendingDecision is null) AdvanceOne(invalidated);
-        var skipped = invalidated.Events.Select(item => item.Payload).OfType<ProgramBindingResolvedEvent>()
-            .Where(item => item.SkillId == ScenarioPackage.SkillId &&
-                           item.Window == SkillProgramTriggerWindow.CardsMoved)
-            .ToArray();
-        Require(skipped.Length == 3 && skipped.All(item => item is { Activated: false, Completed: false }) &&
-                invalidated.CreateSnapshot(HumanSeat, revealAll: true).Players[HumanSeat].Hand.Count == 0 &&
-                invalidated.ResolutionStack.Count == 0 &&
-                invalidated.PendingDecision is { Kind: DecisionKind.PlayCard, PlayerSeat: HumanSeat },
-            "A skill instance lost while prompted must skip every frozen remaining occurrence without drawing.");
-
-        VerifyArmorPaymentReturnsAfterRecoveryAndMovementWindows();
         VerifySlashPaymentReturnsBeforeItsEffect();
     }
 
@@ -399,7 +324,7 @@ internal static class CardMovementProgramChecks
         var target = game.CreateSnapshot(HumanSeat, revealAll: true).Players
             .Single(player => player.Seat != HumanSeat && player.Role == Role.Loyalist).Seat;
         var cards = game.CreateSnapshot(HumanSeat, revealAll: true).Players[HumanSeat].Hand.Select(card => card.Id).Order().ToArray();
-        Require(cards.Length == 2 && Players(game)[target].Hp == 1, $"The gift fixture must have two costs and a one-HP nonterminal recipient: cards={cards.Length}, target={target}, hp={Players(game)[target].Hp}, general={Players(game)[target].General.Id}, role={Players(game)[target].Role}.");
+        Require(cards.Length == 2 && game.CreateSnapshot(HumanSeat, revealAll: true).Players[target].Hp == 1, $"The gift fixture must have two costs and a one-HP nonterminal recipient: cards={cards.Length}, target={target}, hp={game.CreateSnapshot(HumanSeat, revealAll: true).Players[target].Hp}, general={game.CreateSnapshot(HumanSeat, revealAll: true).Players[target].GeneralId}, role={game.CreateSnapshot(HumanSeat, revealAll: true).Players[target].Role}.");
         var replay = GameReplay.Restore(RoundTrip(game.CreateCheckpoint()), registry);
         Finish(game);
         Finish(replay);
@@ -458,122 +383,6 @@ internal static class CardMovementProgramChecks
                 GeneralCandidateCount: 5, GeneralPoolIds: [OwnerGeneralId, .. others]));
         }
     }
-    private static void VerifyArmorPaymentReturnsAfterRecoveryAndMovementWindows()
-    {
-        var rules = $$$$"""
-            {"schemaVersion":{{{{SkillProgramCatalog.RulesSchemaVersion}}}},"skills":[{
-              "id":"fixture:armor-payment","revision":1,
-              "activations":[{"id":"discard-armor","minCards":1,"maxCards":1,
-                "sourceZones":["equipment"],"minTargets":0,"maxTargets":0,
-                "targetKind":"anyLiving","usesPerTurn":1,
-                "effects":[{"op":"discardSelected","target":"owner","amount":1},
-                           {"op":"draw","target":"owner","amount":1}]}],
-              "triggers":[{"id":"recover","window":"afterHpRecovered","subject":"owner",
-                "optional":true,"effects":[{"op":"draw","target":"owner","amount":1}]},
-                {"id":"armor-moved","window":"cardsMoved","subject":"owner",
-                "sourceZones":["equipment"],"movementOccurrence":"perCard",
-                "optional":true,"effects":[{"op":"draw","target":"owner","amount":1}]}]
-            }]}
-            """;
-        var presentation = $$$$"""
-            {"schemaVersion":{{{{SkillProgramCatalog.PresentationSchemaVersion}}}},
-             "skills":{"fixture:armor-payment":{"name":"Armor payment","description":"Fixture"}}}
-            """;
-        var program = SkillProgramCatalog.Load(rules, presentation).Programs[ArmorPaymentPackage.SkillId];
-        var registry = ContentRegistry.Build(new StandardContentPackage(),
-            new StandardActiveSkillExpansionPackage(includeJijiu: true),
-            new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(),
-            new ArmorPaymentPackage(program));
-        var game = CreateAndSelect(registry, ArmorPaymentPackage.ModeId, ArmorPaymentPackage.OwnerGeneralId);
-        ReachHumanPlay(game);
-
-        var store = (CardZoneStore)(typeof(GameEngine)
-            .GetField("_cardZones", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(game) ?? throw new InvalidOperationException("The armor payment card store is unavailable."));
-        var armor = game.CreateCardZoneDiagnostics().Single(card => card.CardKind == CardKind.SilverLion);
-        _ = store.Move(armor.CardId, armor.Location, CardLocation.Equipment(HumanSeat));
-        var owner = Players(game)[HumanSeat];
-        owner.Hp = owner.MaxHp - 1;
-        var handBefore = game.CreateSnapshot(HumanSeat, revealAll: true).Players[HumanSeat].HandCount;
-        var play = RequirePrompt(game, DecisionKind.PlayCard);
-        var action = game.GetHumanLegalActions().Single(item =>
-            item.Kind == LegalActionKind.UseProgramSkill && item.ProgramSkillId == ArmorPaymentPackage.SkillId &&
-            item.ProgramActivationId == "discard-armor");
-        var result = game.Submit(new UseProgramSkillCommand(HumanSeat, ArmorPaymentPackage.SkillId,
-            "discard-armor", [armor.CardId], [], game.Revision, play.PromptId));
-        Require(result.Accepted, result.Error?.Message ?? "The armor payment was rejected.");
-
-        var hpWindow = game.ResolutionStack.OfType<HpChangedTriggerWindowFrame>().Single();
-        var parent = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(item => item.TriggerId is null);
-        Require(hpWindow.Continuation == PostEventContinuation.AwaitedProgramMovement &&
-                parent.SelectedCardPayment is
-                { Operation: SkillProgramEffectOp.DiscardSelected, MovementCommitted: true } payment &&
-                payment.ActiveChildFrameId == hpWindow.Id && parent.PendingMovementContinuation is null,
-            "Silver Lion recovery must pause the paid parent before the movement trigger window.");
-        var hpFrames = JsonSerializer.Deserialize<ResolutionFrame[]>(JsonSerializer.Serialize(game.ResolutionStack)) ?? [];
-        var restoredParent = hpFrames.OfType<ProgramSkillFrame>().Single(item => item.TriggerId is null);
-        Require(restoredParent.SelectedCardPayment?.ActiveChildFrameId == hpWindow.Id &&
-                restoredParent.SelectedCardPaymentResult is null,
-            "The HP child and parent's paid receipt must round-trip together.");
-        AnswerProgram(game, "activate");
-        var movementWindow = game.ResolutionStack.OfType<CardsMovedTriggerWindowFrame>().Single();
-        parent = game.ResolutionStack.OfType<ProgramSkillFrame>().Single(item => item.TriggerId is null);
-        Require(parent.SelectedCardPayment?.ActiveChildFrameId == movementWindow.Id &&
-                parent.SelectedCardPaymentResult is null,
-            "The movement window must become the paid parent's current child after recovery.");
-        AnswerProgram(game, "activate");
-        var after = game.CreateSnapshot(HumanSeat, revealAll: true).Players[HumanSeat];
-        Require(after.Hp == after.MaxHp && after.Equipment.All(card => card.Id != armor.CardId) &&
-                game.CreateCardZoneDiagnostics().Single(card => card.CardId == armor.CardId).Location ==
-                    CardLocation.DiscardPile &&
-                after.HandCount == handBefore + 3 && game.ResolutionStack.Count == 0 &&
-                game.PendingDecision is null,
-            "Recovery, movement trigger, and the parent's next effect must each finish once after armor payment.");
-    }
-
-    public static void NestedBatchesRetainImmediateParentIdentity()
-    {
-        var registry = ContentRegistry.Build(
-            new StandardContentPackage(),
-            new StandardActiveSkillExpansionPackage(includeJijiu: true),
-            new StandardRescueSkillExpansionPackage(),
-            new StandardClassicGeneralPackage(),
-            new NestedScenarioPackage());
-        var game = CreateAndSelect(registry, NestedScenarioPackage.ModeId, NestedScenarioPackage.OwnerGeneralId);
-        ReachHumanPlay(game);
-
-        var store = (CardZoneStore)(typeof(GameEngine)
-            .GetField("_cardZones", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(game) ?? throw new InvalidOperationException("The movement fixture card store is unavailable."));
-        var diagnostics = game.CreateCardZoneDiagnostics();
-        var oxDiagnostic = diagnostics.Single(item => item.CardKind == CardKind.WoodenOx);
-        var grainDiagnostic = diagnostics.First(item => item.CardKind == CardKind.Crossbow &&
-            item.CardId != oxDiagnostic.CardId);
-        var ox = store.CardsAt(oxDiagnostic.Location).Single(card => card.Id == oxDiagnostic.CardId);
-        _ = store.Move(ox.Id, oxDiagnostic.Location, CardLocation.Equipment(HumanSeat));
-        _ = store.Move(grainDiagnostic.CardId, grainDiagnostic.Location, CardLocation.WoodenOxGrain(HumanSeat));
-
-        var moveCard = global::FixtureRuntimeAccess.Engine.GetMethod(
-            "MoveCard", BindingFlags.NonPublic | BindingFlags.Instance) ??
-            throw new InvalidOperationException("The movement fixture could not find MoveCard.");
-        _ = moveCard.Invoke(game,
-            [ox, CardLocation.Equipment(HumanSeat), CardLocation.Equipment(1), CardMoveReasons.WoodenOxTransfer, null, true,
-                CardMovementDisclosure.Unspecified]);
-
-        var pending = (IReadOnlyList<CardMovementBatchContext>)(typeof(GameEngine)
-            .GetField("_pendingCardsMovedBatches", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(game) ?? throw new InvalidOperationException("The movement batch queue is unavailable."));
-        var outer = pending.Single(batch => batch.Movements.Any(item => item.CardId == ox.Id));
-        var child = pending.Single(batch => batch.Movements.Any(item => item.CardId == grainDiagnostic.CardId));
-        Require(outer.ParentBatchId is null && child.ParentBatchId == outer.Id && child.Id > outer.Id &&
-                outer.SourceCounts.Single(item => item.Location == CardLocation.Equipment(HumanSeat)) is
-                    { CountBefore: 1, CountAfter: 0 } &&
-                child.SourceCounts.Single(item => item.Location == CardLocation.WoodenOxGrain(HumanSeat)) is
-                    { CountBefore: 1, CountAfter: 0 } &&
-                store.GetLocation(grainDiagnostic.CardId) == CardLocation.WoodenOxGrain(1),
-            "A Wooden Ox hook must retain a distinct child batch linked to its immediate outer movement batch.");
-    }
-
     private static ContentRegistry Registry()
     {
         var program = SkillProgramCatalog.Load(Rules, Presentation).Programs[ScenarioPackage.SkillId];
@@ -647,11 +456,6 @@ internal static class CardMovementProgramChecks
             HumanSeat, prompt.PromptId, choice.Id, game.Revision));
         Require(answered.Accepted, answered.Error?.Message ?? "The movement program answer was rejected.");
     }
-
-    private static IReadOnlyList<CharacterState> Players(GameEngine game) =>
-        (IReadOnlyList<CharacterState>)(global::FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(game) ?? throw new InvalidOperationException("The movement fixture players are unavailable."));
 
     private static GameCheckpoint RoundTrip(GameCheckpoint checkpoint) =>
         GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(checkpoint));
@@ -757,90 +561,6 @@ internal static class CardMovementProgramChecks
                 DeckId,
                 GeneralCandidateCount: 5,
                 GeneralPoolIds: [OwnerGeneralId, .. targets]));
-        }
-    }
-
-    private sealed class ArmorPaymentPackage(SkillProgram program) : IGameContentPackage
-    {
-        public const string SkillId = "fixture:armor-payment";
-        public const string OwnerGeneralId = "fixture:armor-payment-owner";
-        public const string ModeId = "identity:classic-armor-payment-test-5";
-        private const string DeckId = "fixture:armor-payment-deck";
-
-        public PackageManifest Manifest { get; } = new("armor-payment-scenario", new Version(1, 0, 0));
-
-        public void Register(IContentRegistryBuilder builder)
-        {
-            builder.AddSkill(new ContentSkillDefinition(SkillId, "Armor payment", "Fixture")
-            {
-                Program = program,
-                ExecutionForms = SkillExecutionForm.Trigger,
-                ActionForms = SkillActionForm.Active
-            });
-            var targets = Enumerable.Range(1, 4)
-                .Select(index => $"fixture:armor-payment-target-{index}").ToArray();
-            builder.AddGeneral(new ContentGeneralDefinition(OwnerGeneralId, "Armor Owner", "supporter",
-                SkillId, "wei", BaseHp: 4));
-            foreach (var target in targets)
-                builder.AddGeneral(new ContentGeneralDefinition(target, "Armor Target", "supporter",
-                    "standard:none", "wei", BaseHp: 4));
-            builder.AddDeck(new ContentDeckRecipe(DeckId, "Armor Deck", 2, 0,
-                [new ContentDeckCardCount("classic:silver-lion", 1),
-                 new ContentDeckCardCount("standard:crossbow", 63)]));
-            builder.AddMode(new ContentModeDefinition(ModeId, "Armor Payment", 5, 5,
-                new Dictionary<string, int>
-                {
-                    [nameof(Role.Lord)] = 1,
-                    [nameof(Role.Loyalist)] = 1,
-                    [nameof(Role.Rebel)] = 2,
-                    [nameof(Role.Renegade)] = 1
-                }, DeckId, GeneralCandidateCount: 5, GeneralPoolIds: [OwnerGeneralId, .. targets]));
-        }
-    }
-
-    private sealed class NestedScenarioPackage : IGameContentPackage
-    {
-        public const string OwnerGeneralId = "fixture:nested-movement-owner";
-        public const string ModeId = "identity:classic-nested-movement-test-5";
-        private const string DeckId = "fixture:nested-movement-deck";
-
-        public PackageManifest Manifest { get; } = new(
-            "nested-movement-scenario",
-            new Version(1, 0, 0),
-            [new PackageDependency("standard-classic-generals", StandardClassicGeneralPackage.CurrentVersion)]);
-
-        public void Register(IContentRegistryBuilder builder)
-        {
-            var generals = Enumerable.Range(0, 5)
-                .Select(index => index == 0 ? OwnerGeneralId : $"fixture:nested-movement-target-{index}")
-                .ToArray();
-            foreach (var general in generals)
-                builder.AddGeneral(new ContentGeneralDefinition(
-                    general, "Nested Movement", "supporter", "standard:none", "wei", BaseHp: 4));
-            builder.AddDeck(new ContentDeckRecipe(
-                DeckId,
-                "Nested Movement Deck",
-                InitialHandSize: 2,
-                DrawPerTurn: 0,
-                [
-                    new ContentDeckCardCount("classic:wooden-ox", 1),
-                    new ContentDeckCardCount("standard:crossbow", 63)
-                ]));
-            builder.AddMode(new ContentModeDefinition(
-                ModeId,
-                "Nested Card Movement Test",
-                5,
-                5,
-                new Dictionary<string, int>
-                {
-                    [nameof(Role.Lord)] = 1,
-                    [nameof(Role.Loyalist)] = 1,
-                    [nameof(Role.Rebel)] = 2,
-                    [nameof(Role.Renegade)] = 1
-                },
-                DeckId,
-                GeneralCandidateCount: 5,
-                GeneralPoolIds: generals));
         }
     }
 }

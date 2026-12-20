@@ -167,11 +167,3 @@ internal static partial class ProgramStepReceiptChecks
         }
     }
 }
-
-// The shared Record unit uses an unstarted composition fixture: production
-// output correctly drops facts before Start, so this narrow port targets only
-// its existing journal. The real consumer fixture above keeps native output.
-internal sealed class NativeGiveJournalEvents(ProgramEventHistoryIndex journal) : IProgramRuntimeEvents
-{
-    public void AdvanceFact(IGameEvent fact) => journal.Append(fact);
-}

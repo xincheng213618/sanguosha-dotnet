@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json.Nodes;
 using CardGame.Core;
 using CardGame.Core.EngineOwners;
@@ -64,8 +63,8 @@ internal static partial class PhaseStartCardControlChecks
     }
 
     private static bool TargetQuota(GameEngine g, int actor, int target) =>
-        ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(g)!).Get<IProgramTargetQuotaQueries>().HasTargetCardQuotaAllowance(actor, target);
+        ((IProgramTargetQuotaQueries)g.GetRuntimeModule<CardGame.Core.EngineOwners.CoreProgramTargetRulesRuntime>())
+            .HasTargetCardQuotaAllowance(actor, target);
 
     private static void ConfigureQuotaFixture(JsonNode rules, string scenario)
     {

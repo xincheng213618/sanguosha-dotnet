@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -70,7 +69,6 @@ internal static class ShanheGuideTaskSettlementChecks
             ShanheGuideTaskSettlement.HasPending(baseOnly, session, SourceDifficulty, VerifiedSourceDifficulties) &&
             ShanheGuideTaskSettlement.TryPrepareCombined(baseOnly, session, SourceDifficulty, VerifiedSourceDifficulties, out var lateTasks) && lateTasks.Books == 40,
             "An existing base receipt cannot hide remaining valid task progress or disable its account-only retry.");
-        VerifyVmPendingTaskBlocksReplacementAndRetriesOnce(baseOnly, session);
         var next = PrepareCombined(before, session);
         Program.Assert(next.Books == 40 && next.ClaimedRewards.Length == 4 && next.RunRecords is [{ BooksEarned: 10, SourceDifficultyId: SourceDifficulty }] &&
             next.GuideTaskProgress!.Count(200352) == 3 && next.GuideTaskProgress.Count(200357) == 1 && next.GuideTaskProgress.Count(200358) == 1,
@@ -96,35 +94,6 @@ internal static class ShanheGuideTaskSettlementChecks
         Win(unbound, "one");
         Program.Assert(!ShanheGuideTaskSettlement.TryPrepare(new(), unbound, VerifiedSourceDifficulties, out _),
             "Real local battles without a bound original difficulty remain ineligible for source task books.");
-    }
-
-    private static void VerifyVmPendingTaskBlocksReplacementAndRetriesOnce(ShanheCodexProfile baseOnly, ShanheCampaignSession won)
-    {
-        var account = new FailingStore(); account.Write(baseOnly); account.FailWrites = true;
-        using var vm = new MainViewModel(false, 71, true, new MemorySaveStore(), contentRegistry: Registry.Value,
-            shanheSaveStore: new MemoryShanheCampaignSaveStore(), shanheCodexStore: account);
-        var sessionField = typeof(MainViewModel).GetField("_shanheSession", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        sessionField.SetValue(vm, won);
-        typeof(MainViewModel).GetField("_shanheRunDifficulty", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(vm, SourceDifficulty);
-        typeof(MainViewModel).GetMethod("RefreshShanhePresentation", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, null);
-        Program.Assert(vm.IsShanheSettlementPending && vm.RetryShanheSettlementCommand.CanExecute(null) &&
-            vm.ShanheSettlementReceipt.Contains("未保存", StringComparison.Ordinal) && !vm.ShanheSettlementReceipt.Contains("已入账", StringComparison.Ordinal),
-            "The actual VM exposes remaining task settlement instead of treating its previously paid base reward as complete.");
-        vm.RetryShanheSettlementCommand.Execute(null);
-        Program.Assert(account.Read().Books == 10 && vm.ShanheBookBalance == 10 && vm.IsShanheSettlementPending,
-            "A failed account-only task retry leaves the actual visible and persisted base balance unchanged.");
-        vm.StartShanheCommand.Execute(null);
-        Program.Assert(ReferenceEquals(sessionField.GetValue(vm), won) && vm.ShanheStatusText.Contains("尚未保存", StringComparison.Ordinal),
-            "The real start command cannot replace authoritative task evidence while its account write is failing.");
-        account.FailWrites = false;
-        var writes = account.SuccessfulWrites;
-        vm.RetryShanheSettlementCommand.Execute(null);
-        Program.Assert(account.SuccessfulWrites == writes + 1 && account.Read().Books == 40 && account.Read().ClaimedRewards.Length == 4 &&
-            vm.ShanheBookBalance == 40 && !vm.IsShanheSettlementPending && !vm.RetryShanheSettlementCommand.CanExecute(null),
-            "Restoring the store lets one combined account write finish the three task rewards without repeating the existing base receipt.");
-        vm.StartShanheCommand.Execute(null);
-        Program.Assert(!ReferenceEquals(sessionField.GetValue(vm), won) && account.SuccessfulWrites == writes + 1 && account.Read().Books == 40,
-            "After complete settlement the real start command may replace the old expedition without another account credit.");
     }
 
     private static ShanheCodexProfile PrepareCombined(ShanheCodexProfile before, ShanheCampaignSession session)

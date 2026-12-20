@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -111,8 +110,7 @@ internal static class ConditionalSkillGrantChecks
     {
         public GameEngine Game { get; private set; } = game;
         public PendingDecision? Pending => Game.CreateSnapshot(0).PendingDecision;
-        public CharacterState Player => ((IReadOnlyList<CharacterState>)FixtureRuntimeAccess.Engine
-            .GetField("_players", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Game)!)[0];
+        public CharacterState Player => Game.ComposeNativePlayerViewMatchQueries().PlayerAt(0);
         public SkillGrant? Derived(string skill) => Player.SkillGrants.Grants.SingleOrDefault(grant => grant.SkillId == skill && grant.ConditionalSource is not null);
         public bool Effective(string skill) => Game.NationalSkillsEntries.HasRuntimeSkill(Player, skill);
         public int PileCount() => Game.PublicPileSourcesEntries.PublicPileSources(0).Where(source => source.SkillId == PileSource)

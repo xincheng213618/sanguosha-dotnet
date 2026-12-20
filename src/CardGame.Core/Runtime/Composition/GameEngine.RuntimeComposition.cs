@@ -51,9 +51,6 @@ public sealed partial class GameEngine
     private IHellEncounterHost CreateHellEncounterHost() => this.ComposeNativeHellEncounterHost();
     // A match-local immutable service cache, never a second allegiance or pending-state store.
     private IMatchModeAllegiancePolicy? _allegiancePolicy;
-    private IMatchModeAllegiancePolicy ModeAllegiancePolicy => _allegiancePolicy ??=
-        _modeRuntime.Find<IMatchModeAllegiancePolicy>() ??
-            throw new InvalidOperationException("The mode requires its installed allegiance policy.");
     private MatchModeRuntime CreateMatchModeRuntime()
     {
         var context = new ModeFeatureCreationContext(_options, _modeDefinition, _contentRegistry, CreateModeHostServices());
@@ -79,7 +76,6 @@ public sealed partial class GameEngine
     private readonly MatchModeRuntime _modeRuntime;
 
     private MatchParticipantSetup? _participantSetup;
-    private MatchParticipantSetup ParticipantSetup => _participantSetup ??= new(_contentRegistry, _generalPool);
     private IModeSetupEquipmentHost CreateModeSetupEquipmentHost() => this.ComposeNativeModeSetupEquipmentHost();
 
     /// <summary>Only the acting seat receives its legal actions; this query never advances the match.</summary>
@@ -175,13 +171,8 @@ public sealed partial class GameEngine
     private ProgramTriggerProofRuntime ProgramTriggerProofs => _programTriggerProofs ??=
         new(ProgramTriggerProofCatalog.Default, ResolveRuntimeHandlerTarget);
     private ProgramInteractionRouter? _programInteractions;
-    private ProgramInteractionRouter ProgramInteractions => _programInteractions ??= new(ProgramInteractionCatalog.Default, BindRuntimeHandler, this.ProgramLifecycleEntries.ResolveProgramActivationChoice, _modeRuntime.PromptAnswers);
     private ProgramSelectionValidationRegistry? _programSelectionValidators;
-    private ProgramSelectionValidationRegistry ProgramSelectionValidators =>
-        _programSelectionValidators ??= new(EngineOwners.CoreGameEngineProgramSelectionValidationDefinitions.ProgramSelectionValidationMetadata.Value, ProgramSelectionQueries);
     private ProgramTargetResolverRegistry? _programTargetResolvers;
-    private ProgramTargetResolverRegistry ProgramTargetResolvers =>
-        _programTargetResolvers ??= new(EngineOwners.CoreGameEngineProgramTargetResolversDefinitions.ProgramTargetResolverMetadata.Value, ProgramSelectionQueries);
 
     /// <summary>Pure estimate of the viewer's proposed card and visible table; never issues an attempt or consumes usage.</summary>
     public PublicDamagePrediction PredictPublicActionDamage(int viewerSeat, LegalAction action, int targetSeat)
@@ -217,29 +208,18 @@ public sealed partial class GameEngine
     public int? WushuangRemainingMilliseconds =>GetRuntimeModule<EngineOwners.CoreWushuangModeProjectionRuntime>().WushuangRemainingMilliseconds;
     public WushuangSnapshot? CreateWushuangSnapshot(int viewerSeat) =>GetRuntimeModule<EngineOwners.CoreWushuangModeProjectionRuntime>().CreateWushuangSnapshot(viewerSeat);
     private ProgramActionRouter? _programActions;
-    private ProgramActionRouter ProgramActions => _programActions ??= new(EngineOwners.CoreProgramActionModulesDefinitions.ProgramActionMetadata.Value,
-        BindRuntimeHandler);
     // Legacy nested adapters and explicit independent modules share one contract
     // directory; independent hook/capability entry points share one match instance.
     private ProgramCapabilityRegistry? _programCapabilities;
     private ProgramCapabilityRegistry ProgramCapabilities =>_programCapabilities ??= MatchRuntime.Capabilities;
     private ProgramCardLegality? _cardLegality;
-    private ProgramCardLegality CardLegality => _cardLegality ??= new(EngineOwners.CoreProgramCardLegalityDefinitions.CardLegalityMetadata.Value,
-        BindRuntimeHandler);
     private ProgramCardUsePayments? _cardUsePayments;
-    private ProgramCardUsePayments CardUsePayments => _cardUsePayments ??= new(EngineOwners.CoreProgramCardUsePaymentsDefinitions.CardUsePaymentMetadata.Value,
-        row => BindRuntimeHandler(row.Method, row.DelegateType));
     private ProgramDamageHooks? _damageHooks;
-    private ProgramDamageHooks DamageHooks => _damageHooks ??= new(EngineOwners.CoreProgramDamageHooksDefinitions.DamageHookMetadata.Value, row => BindRuntimeHandler(row.Method, row.DelegateType), _modeRuntime.DamageRules, attack => this.ProgramDamageHooksEntries.CaptureModeDamageFacts((IDamageAttempt)attack));
     private ProgramDistanceRules? _distanceRules;
     private ProgramDistanceRules DistanceRules => _distanceRules ??= new(EngineOwners.CoreProgramDistanceRulesDefinitions.DistanceRuleMetadata.Value,
         BindRuntimeHandler);
     private ProgramNativeReturns? _nativeReturns;
-    private ProgramNativeReturns NativeReturns => _nativeReturns ??= new(EngineOwners.CoreProgramNativeReturnsDefinitions.NativeReturnMetadata.Value,
-        BindRuntimeHandler);
     private ProgramPhaseUsedProjections? _phaseUsedProjections;
-    private ProgramPhaseUsedProjections PhaseUsedProjections => _phaseUsedProjections ??= new(EngineOwners.CoreProgramPhaseUsedProjectionsDefinitions.PhaseUsedProjectionMetadata.Value,
-        method => (Func<int, string, int, int>)BindRuntimeHandler(method, typeof(Func<int, string, int, int>)));
     private ProgramRuntimeHooks? _runtimeHooks;
     private ProgramRuntimeHooks RuntimeHooks => _runtimeHooks ??= new(EngineOwners.CoreProgramRuntimeHooksDefinitions.RuntimeHookMetadata.Value,
         BindRuntimeHandler, _modeRuntime.RuntimeHooks);
@@ -262,15 +242,12 @@ internal sealed class MatchRuntimeAdapterFactory(GameEngine engine) : IMatchRunt
         public object CoreHandlerTarget(MethodInfo method) => engine;
     }
     private ProgramSelectionRegistry? _programSelections;
-    private ProgramSelectionRegistry ProgramSelections => _programSelections ??= new(EngineOwners.CoreProgramSelectionModulesDefinitions.ProgramSelectionMetadata.Value, ProgramSelectionQueries);
     private IProgramSelectionQueries? _programSelectionQueries;
     private IProgramSelectionQueries ProgramSelectionQueries => _programSelectionQueries ??= this.ComposeNativeSelectionQueries();
     private ProgramTargetRules? _targetRules;
     private ProgramTargetRules TargetRules => _targetRules ??= new(EngineOwners.CoreProgramTargetRulesDefinitions.TargetRuleMetadata.Value,
         BindRuntimeHandler);
     private ProgramTargetWindowProtocols? _targetWindowProtocols;
-    private ProgramTargetWindowProtocols TargetWindowProtocols => _targetWindowProtocols ??= new(EngineOwners.CoreProgramTargetWindowProtocolsDefinitions.TargetWindowMetadata.Value,
-        BindRuntimeHandler);
     private ProgramViewContributors? _viewContributors;
     private ProgramViewContributors ViewContributors => _viewContributors ??= new(EngineOwners.CoreProgramViewContributorsDefinitions.ViewContributionMetadata.Value,
         row => BindRuntimeHandler(row.Method, row.DelegateType));

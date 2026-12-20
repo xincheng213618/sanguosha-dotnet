@@ -3,7 +3,6 @@
 namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
 {
-    SkillProgramStepOutcome IDeckEquipmentProgramHost.UseRandomDeckEquipment(ProgramSkillFrame f, int seat, string bind) => UseProgramRandomDeckEquipment(f, seat, bind);
     void IDeckEquipmentProgramHost.GrantRandomSkillAndSuitShield(ProgramSkillFrame f, int seat, IReadOnlyList<string> skills, Suit suit) => GrantProgramRandomSkillAndSuitShield(f, seat, skills, suit);
     internal bool IsShieldedRescueSelection(CharacterState owner, ProgramMultiCardViewAsSelection selection) => _coreDyingCursorRuntimeOperations.Value.ActiveDying is { } dying && HasBeneficiarySuitShield(owner.Seat, dying.VictimSeat, _coreWushuangJinzhiOperations.IsWushuangJinzhiSelection(selection) ? Suit.None : selection.Cards.Select(card => _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card)).Distinct().ToArray()is [var suit] ? suit : null);
     internal bool HasBeneficiarySuitShield(int actor, int target, Suit? suit) => actor != target && suit is { } actual && (_coreGameEngineDeckEquipmentProgramsBeneficiarySuitShieldSequenceBeneficiarySuitShieldsAccess._beneficiarySuitShields.Any(s => s.BeneficiarySeat == target && s.Suit == actual) || _characterDuXiOlOperations.IsDuXiSuitTargetProhibited(actor, target, actual));
@@ -32,7 +31,15 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
     internal SkillProgramStepOutcome UseProgramRandomDeckEquipment(ProgramSkillFrame frame, int targetSeat, string bind)
     {
         var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
-        var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
+        // Typed callers own their instruction and its result binding.
+        if (active.SelectedTargetSeats is not [var selected] || selected != targetSeat || targetSeat == active.OwnerSeat)
+            throw new InvalidOperationException("Random equipment requires the selected other participant.");
+        return UseDeckEquipment(active, targetSeat, bind, null, null);
+    }
+
+    SkillProgramStepOutcome IDeckEquipmentProgramHost.UseRandomDeckEquipment(ProgramSkillFrame frame, int targetSeat, string bind)
+    {
+        var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         var instruction = ProgramInstructionResolver.Default.Resolve(active, _contentRegistryOperations._contentRegistry.GetSkill(active.SkillId).Program!).GetPausedInstruction(active.InstructionIndex).Effect;
         var ownRecipient = instruction.TargetReference?.Kind == ProgramParticipantRef.Owner && targetSeat == active.OwnerSeat;
         if (instruction.Op != SkillProgramEffectOp.UseRandomDeckEquipment || instruction.ResultBind != bind ||
@@ -45,6 +52,12 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
              active.ChoiceBindings.Any(b => b.Name == instruction.OutcomeBind)))
             throw new InvalidOperationException("Slot-matched equipment lost its selected other or already has an outcome.");
 
+        return UseDeckEquipment(active, targetSeat, bind, slot, instruction.OutcomeBind);
+    }
+
+    private SkillProgramStepOutcome UseDeckEquipment(ProgramSkillFrame frame, int targetSeat, string bind, EquipmentSlot? slot, string? outcome)
+    {
+        var target = _coreMatchParticipantsPlayersAccess._players[targetSeat];
         // Search the current pile without drawing or recycling. A matching card
         // that the recipient cannot use does not qualify for a missing-card draw.
         var equipment = _coreEquipmentContentOperations.EquipmentRules;
@@ -58,14 +71,14 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
             !_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(targetSeat, c.Id) &&
             !_coreProgramPhaseColorRestrictionsOperations.IsPlayPhasePhysicalCardRestricted(target, c))
             .OrderBy(c => c.Id).ToArray() : [];
-        if (instruction.OutcomeBind is { } outcome)
+        if (outcome is not null)
         {
             var value = candidates.Length > 0 ? UseRandomDeckEquipmentDescriptor.Used :
                 target.IsAlive && matching.Length == 0 ? UseRandomDeckEquipmentDescriptor.Missing :
                 UseRandomDeckEquipmentDescriptor.Unavailable;
-            _coreRuntimeOperations.ReplaceRuntimeTop(active with
+            _coreRuntimeOperations.ReplaceRuntimeTop(frame with
             {
-                ChoiceBindings = Array.AsReadOnly(active.ChoiceBindings.Append(
+                ChoiceBindings = Array.AsReadOnly(frame.ChoiceBindings.Append(
                     new ProgramChoiceResultBinding(outcome, value, targetSeat)).ToArray())
             });
         }
@@ -77,7 +90,7 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
 
         var card = candidates[_randomOperations._random.Next(candidates.Length)];
         _coreProgramLifecycleOperations.SetProgramCardSet(frame.Id, bind, [card.Id], SkillProgramCardSetVisibility.Public, [CardLocation.DrawPile], _coreNativeCardAppearanceOperations.EffectiveSuit(target, card));
-        active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
+        var active = _coreProgramLifecycleOperations.GetActiveProgramFrame(frame.Id);
         _coreRuntimeOperations.ReplaceRuntimeTop(active with { PendingMovementContinuation = new ProgramMovementContinuation(targetSeat, 0, null) });
         var source = new CardConversionSource(frame.SkillId, CoreGameEngineProgramLifecycleRuntime.GetProgramBindingId(frame), frame.OwnerSeat, frame.SkillInstanceId);
         var id = _coreNativeCardUseOperations.BeginCardUse(card, targetSeat, [], conversionSource: source);

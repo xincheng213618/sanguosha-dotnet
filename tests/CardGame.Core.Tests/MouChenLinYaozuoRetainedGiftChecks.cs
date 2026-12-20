@@ -1,4 +1,3 @@
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 using static BoundaryLiDianChecks;
@@ -119,8 +118,7 @@ internal static class MouChenLinYaozuoRetainedGiftChecks
         Accept(game, new AnswerPromptCommand(seat, prompt.PromptId, choice.Id, game.Revision));
     }
 
-    private static IHandLimitExemptions Exemptions(GameEngine game) => ((ProgramCapabilityRegistry)typeof(GameEngine)
-        .GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!).Get<IHandLimitExemptions>();
+    private static IHandLimitExemptions Exemptions(GameEngine game) => game.GetRuntimeModule<HandLimitExemptionRuntime>();
     private static bool IsPlay(PendingDecision prompt, int seat) => prompt is { Kind: DecisionKind.PlayCard } && prompt.PlayerSeat == seat;
     private static T[] Facts<T>(GameEngine game) where T : IGameEvent => game.Events.Select(entry => entry.Payload).OfType<T>().ToArray();
     private static PlayerSnapshot Player(GameEngine game, int seat) => game.CreateSnapshot(seat).Players[seat];

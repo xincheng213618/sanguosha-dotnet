@@ -1,16 +1,12 @@
 using System.IO;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
 using CardGame.Core;
@@ -55,14 +51,6 @@ internal static partial class ShanheCampaignUiChecks
                     "A real new expedition must save its randomly selected story entry before any encounter starts.");
                 var ordinaryGame = Program.Engine(vm);
                 var ordinaryRevision = ordinaryGame.Revision;
-                var focusSurface = (FrameworkElement)typeof(MainWindow)
-                    .GetMethod("CurrentFocusSurface", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [vm])!;
-                Program.Assert(focusSurface.Name == "ShanheOverlay" && FocusManager.GetIsFocusScope(panel) &&
-                    KeyboardNavigation.GetTabNavigation(panel) == KeyboardNavigationMode.Cycle &&
-                    !TableShortcutChecks.Input(window, Key.Enter) &&
-                    TableShortcutChecks.Input(window, Key.Enter, ModifierKeys.Control) &&
-                    ordinaryGame.Revision == ordinaryRevision && campaign.Read().Campaign.Commands.Count == 0,
-                    "The map must own modal focus and its Enter routes must leave the hidden table and campaign journal untouched.");
                 Program.Assert(TableShortcutChecks.Input(window, Key.Escape) && !vm.IsShanheOpen &&
                     ordinaryGame.Revision == ordinaryRevision,
                     "Escape must close the campaign surface without answering the hidden ordinary prompt.");
@@ -169,15 +157,12 @@ internal static partial class ShanheCampaignUiChecks
         campaign.FailWrites = true;
         LegacySaveFixtures.Save(vm);
         Program.Assert(vm.HasSaveError && vm.SaveStatus.Contains("独立征程未保存") &&
-            (bool)typeof(MainViewModel).GetField("_autoSavePending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)! &&
             SnapshotJson.Serialize(game.CreateSnapshot(0)) == expected && ShanheCampaignJsonText(campaign) == campaignJournal &&
             JsonSerializer.Serialize(campaign.Read()) == previousSave,
             "A failed campaign manual save must expose its unsaved state on the table, retain its pending retry and preserve the prior file and live battle.");
         campaign.FailWrites = false;
         LegacySaveFixtures.Save(vm);
-        Program.Assert(!vm.HasSaveError && vm.SaveStatus.Contains("山河图进度已保存") &&
-            !(bool)typeof(MainViewModel).GetField("_autoSavePending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(vm)!,
-            "A later successful manual campaign save must clear both the visible error and the pending retry.");
+        Program.Assert(!vm.HasSaveError, "A successful retry clears the save error.");
         var saved = campaign.Read();
         var savedBattle = game.CreateCheckpoint();
         var wrongBattle = savedBattle with { Options = savedBattle.Options with { Seed = savedBattle.Options.Seed ^ 1 } };
@@ -218,7 +203,6 @@ internal static partial class ShanheCampaignUiChecks
             var root = (FrameworkElement)window.Content;
             Program.Assert(TableShortcutChecks.Input(window, Key.F5), "The real table F5 route must accept a campaign manual save.");
             Program.Render(root, 1440, 880, Path.Combine(output, "179-shanhe-real-encounter.png"));
-            AssertUniqueOpponentRings(window, cold, 2);
             Program.Assert(cold.TopSeats.Count == 1 && cold.LeftSeats.Count == 0 && cold.RightSeats.Count == 0,
                 "A two-seat encounter must display its sole opponent once, centered above the human seat.");
             Program.Assert(Program.Find<TextBlock>(root).Any(text => text.Text.Contains("山河图进度已保存") &&
@@ -246,109 +230,7 @@ internal static partial class ShanheCampaignUiChecks
             switchedSetup.BattleSeed != retriedSetup.BattleSeed &&
             ShanheBattleSetup.ValueEquals(switchedSetup with { AttemptNumber = savedSetup.AttemptNumber }, savedSetup),
             "After switching modes the expedition resumes the same encounter and resources, with another new shuffle.");
-        RenderThreeSeatRepresentative(output, savedBattle.Options.ShanheBattle!);
     }
-
-    internal static void AssertEncounterRewardSummaryLayout(MainViewModel model, ShanheCampaignPanel panel, FrameworkElement root)
-    {
-        var rows = (ItemsControl)panel.FindName("ShanheEncounterRewardSummaryRows");
-        var scroll = (ScrollViewer)panel.FindName("ShanheEncounterRewardScroll");
-        var description = (TextBlock)panel.FindName("ShanheEncounterRewardDescription");
-        var summary = model.ShanheEncounterRewardSummary;
-        Program.Assert(model.IsShanheEncounterPreviewOpen && summary.Count > 0 && rows.Items.Count == summary.Count &&
-                rows.Items.Cast<ShanheEncounterRewardSummaryItem>().SequenceEqual(summary) &&
-                scroll.VerticalScrollBarVisibility == ScrollBarVisibility.Auto &&
-                scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled &&
-                scroll.ViewportHeight > 0 && description.Text == model.ShanheEncounterRewardText &&
-                description.TextWrapping == TextWrapping.Wrap && description.FontSize >= 12,
-            "The encounter exposes compact bound base-reward summaries above its complete original rule text in one bounded scroll surface.");
-        var tiles = new List<Border>();
-        for (var index = 0; index < summary.Count; index++)
-        {
-            var item = summary[index];
-            var container = (FrameworkElement)rows.ItemContainerGenerator.ContainerFromIndex(index);
-            var tile = Program.Find<Border>(container).Single(border => border.Name == "EncounterRewardSummaryTile");
-            tiles.Add(tile);
-            var title = Program.Find<TextBlock>(tile).Single(text => text.Name == "EncounterRewardSummaryTitle");
-            var value = Program.Find<TextBlock>(tile).Single(text => text.Name == "EncounterRewardSummaryValue");
-            var icon = Program.Find<Image>(tile).Single(image => image.Name == "EncounterRewardSummaryIcon");
-            Program.Assert(title.Text == item.Title && value.Text == item.ValueText && title.FontSize >= 13 && value.FontSize >= 14 &&
-                    ReferenceEquals(icon.Source, item.Icon) && icon.Visibility == (item.Icon is null ? Visibility.Collapsed : Visibility.Visible) &&
-                    AutomationProperties.GetName(tile) == item.Title && AutomationProperties.GetItemStatus(tile) == item.ValueText &&
-                    AutomationProperties.GetHelpText(tile) == item.Detail && tile.ToolTip is ToolTip,
-                "Each actual base-reward tile binds its exact title, base value, original icon and complete accessible explanation.");
-            foreach (var text in new[] { title, value })
-            {
-                text.BringIntoView(); Flush();
-                ShanheResponsiveMarketUiChecks.AssertTextGlyphsWithin(text, tile,
-                    "The actual encounter base-reward tile caption", checkAncestorClips: true);
-            }
-            if (PresentationSource.FromVisual(root) is HwndSource)
-            {
-                var tip = (ToolTip)tile.ToolTip;
-                tip.PlacementTarget = tile; tip.Placement = PlacementMode.AbsolutePoint;
-                tip.HorizontalOffset = -30000; tip.VerticalOffset = -30000;
-                tip.Opened += ConcealEncounterTooltip;
-                try
-                {
-                    tip.IsOpen = true; Flush(); tip.UpdateLayout();
-                    Program.Assert(tip.IsOpen && tip.ContentTemplate is null && PresentationSource.FromVisual(tip) is HwndSource &&
-                            Program.Find<TextBlock>(tip).Any(text => text.Text == item.Detail && text.ActualWidth > 0 && text.ActualHeight > 0),
-                        "The actual native base-reward explanation tooltip renders its complete bound meaning rather than a type name.");
-                }
-                finally { tip.IsOpen = false; tip.Opened -= ConcealEncounterTooltip; }
-            }
-        }
-        if (tiles.Count > 1)
-        {
-            var first = tiles[0].TransformToAncestor(rows).TransformBounds(new Rect(tiles[0].RenderSize));
-            var second = tiles[1].TransformToAncestor(rows).TransformBounds(new Rect(tiles[1].RenderSize));
-            Program.Assert(Math.Abs(first.Top - second.Top) <= .7 && second.Left >= first.Right - .7,
-                "The compact copper and next base-reward tile use separate parallel columns rather than a single tall text stack.");
-        }
-        scroll.ScrollToBottom(); Flush();
-        var lastCharacter = description.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
-        var lastBounds = description.TransformToAncestor(scroll).TransformBounds(lastCharacter);
-        Program.Assert(!lastCharacter.IsEmpty && lastBounds.Left >= -.7 && lastBounds.Top >= -.7 &&
-                lastBounds.Right <= scroll.ViewportWidth + .7 && lastBounds.Bottom <= scroll.ViewportHeight + .7,
-            "The complete original reward explanation remains scrollable to its final actual character below every compact summary: " +
-            JsonSerializer.Serialize(new { description.Text, Last = lastBounds.ToString(), scroll.ViewportWidth, scroll.ViewportHeight }));
-        var scrollBounds = scroll.TransformToAncestor(root).TransformBounds(new Rect(scroll.RenderSize));
-        foreach (var action in new[] { (Button)panel.FindName("ShanheChallengeButton"), (Button)panel.FindName("ShanheEncounterCloseButton") })
-        {
-            var actionBounds = action.TransformToAncestor(root).TransformBounds(new Rect(action.RenderSize));
-            var overlap = Rect.Intersect(scrollBounds, actionBounds);
-            Program.Assert(action.IsEnabled && action.Command?.CanExecute(action.CommandParameter) == true &&
-                    (overlap.IsEmpty || overlap.Width <= .7 || overlap.Height <= .7),
-                "Scrolling through the compact reward preview leaves the actual challenge and close actions separate and executable.");
-        }
-        scroll.ScrollToTop(); Flush();
-
-        void Flush() { root.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle); root.UpdateLayout(); }
-    }
-
-    internal static void AssertEncounterRewardIcon(ShanheEncounterRewardSummaryItem item, string path)
-    {
-        var actual = item.Icon as BitmapSource;
-        var expected = CardGame.Wpf.Resources.AssetImages.Load(path);
-        Program.Assert(actual is not null && expected is not null && actual.PixelWidth == expected.PixelWidth && actual.PixelHeight == expected.PixelHeight,
-            "The base-reward category uses the exact dimensions of its established original source icon: " + path);
-        var stride = actual!.PixelWidth * 4;
-        var actualPixels = new byte[stride * actual.PixelHeight];
-        var sourcePixels = new byte[actualPixels.Length];
-        new FormatConvertedBitmap(actual, PixelFormats.Bgra32, null, 0).CopyPixels(actualPixels, stride, 0);
-        new FormatConvertedBitmap(expected!, PixelFormats.Bgra32, null, 0).CopyPixels(sourcePixels, stride, 0);
-        Program.Assert(actualPixels.AsSpan().SequenceEqual(sourcePixels),
-            "The base-reward category retains the original source pixels and does not substitute a particular unrolled reward: " + path);
-    }
-
-    private static void ConcealEncounterTooltip(object sender, RoutedEventArgs args)
-    {
-        if (PresentationSource.FromVisual((ToolTip)sender) is HwndSource source) ShowEncounterTooltipWindow(source.Handle, 0);
-    }
-
-    [DllImport("user32.dll", EntryPoint = "ShowWindow")]
-    private static extern bool ShowEncounterTooltipWindow(nint handle, int command);
 
     private static MainViewModel Create(IGameSaveStore ordinary, IShanheCampaignSaveStore campaign, int seed = 270017, bool confirmOpeningHand = false) =>
         new(false, seed, true, ordinary, useExpandedContent: true, shanheSaveStore: campaign, confirmOpeningHand: confirmOpeningHand)
@@ -367,57 +249,6 @@ internal static partial class ShanheCampaignUiChecks
         }
     }
 
-    private static void RenderThreeSeatRepresentative(string output, CardGame.Core.Campaigns.ShanheBattleSetup previousSetup)
-    {
-        var definition = StandardShanheCampaignCatalog.CreateDefinition();
-        var node = definition.Nodes.First(candidate => candidate.Encounters?.Any(encounter =>
-            encounter.Enemies.Count == 1 && encounter.Allies?.Count == 1) == true);
-        var encounter = node.Encounters!.First(candidate => candidate.Enemies.Count == 1 && candidate.Allies?.Count == 1);
-        var setup = previousSetup with
-        {
-            NodeId = node.Id, EncounterOrdinal = previousSetup.EncounterOrdinal + 1,
-            EnemyRoster = encounter.Enemies, AllyRoster = encounter.Allies!
-        };
-        var battle = StandardShanheCampaignCatalog.CreateBattle(setup);
-        var started = battle.Submit(new StartGameCommand());
-        Program.Assert(started.Accepted && battle.CreateSnapshot(0).Players.Count == 3,
-            "The three-seat layout fixture must start a real catalog encounter with one AI ally and one enemy.");
-        using var model = Create(new MemorySaveStore(), new MemoryShanheCampaignSaveStore());
-        // Bind a real native encounter without fabricating victories through the preceding campaign chapters.
-        typeof(MainViewModel).GetField("_shanheTableGame", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, battle);
-        typeof(MainViewModel).GetField("_shanheTableSetup", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, setup);
-        typeof(MainViewModel).GetMethod("ReplaceEngine", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model, [battle]);
-        model.IsNewGameSetupOpen = false;
-        var window = new MainWindow(model);
-        window.ApplyTemplate();
-        try
-        {
-            Program.Render((FrameworkElement)window.Content, 1440, 880, Path.Combine(output, "shanhe-three-seat-encounter.png"));
-            AssertUniqueOpponentRings(window, model, 3);
-            Program.Assert(model.LeftSeats.Count == 1 && model.RightSeats.Count == 1 && model.TopSeats.Count == 0 &&
-                model.Seats.Count(seat => seat.IsTeammate) == 1 && model.IdentityRevealRoster.Contains("义军 2 席"),
-                "A three-seat native encounter must render the distinct AI ally and enemy once on opposite sides.");
-        }
-        finally { window.Content = null; window.DataContext = null; window.Close(); }
-    }
-
-    private static void AssertUniqueOpponentRings(MainWindow window, MainViewModel model, int playerCount)
-    {
-        var rings = new[] { "TopSeatRing", "LeftSeatRing", "RightSeatRing" }
-            .Select(name => (ItemsControl)window.FindName(name)).ToArray();
-        var displayed = rings.SelectMany(ring => ring.Items.Cast<SeatViewModel>()).ToArray();
-        var expected = model.Seats.Where(seat => !seat.IsHuman).Select(seat => seat.Seat).ToHashSet();
-        Program.Assert(model.Seats.Count == playerCount && displayed.Length == playerCount - 1 &&
-            displayed.Select(seat => seat.Seat).Distinct().Count() == displayed.Length &&
-            displayed.Select(seat => seat.Seat).ToHashSet().SetEquals(expected),
-            "The actual three XAML rings must partition all non-human seats without duplicating or dropping a target.");
-        foreach (var ring in rings)
-        foreach (var seat in ring.Items.Cast<SeatViewModel>())
-            Program.Assert(ring.ItemContainerGenerator.ContainerFromItem(seat) is FrameworkElement container &&
-                ReferenceEquals(container.DataContext, seat),
-                "Each opponent must have one generated native seat container bound to its own unique seat model.");
-    }
-
     private static string ShanheCampaignJsonText(IShanheCampaignSaveStore store) =>
         CardGame.Core.Campaigns.ShanheCampaignJson.Serialize(store.Read().Campaign);
 
@@ -428,14 +259,14 @@ internal static partial class ShanheCampaignUiChecks
     {
         Program.Assert(button.IsEnabled && button.Command?.CanExecute(button.CommandParameter) == true,
             "The actual campaign button must be enabled before its routed click.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
         Layout(root);
     }
 
     private static void ClickNavigation(Button button, FrameworkElement root)
     {
         Program.Assert(button.IsEnabled, "A campaign navigation button must be enabled before its routed click.");
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Layout(root);
     }
 

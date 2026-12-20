@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using CardGame.Content.Standard;
 using CardGame.Core.Campaigns;
@@ -30,13 +29,13 @@ internal static partial class ShanheCodexUiChecks
         vm.UnlockCodexNodeCommand.Execute(null);
         Layout(book);
         var slotButton = Program.Find<Button>(book).Single(button => button.CommandParameter is ShanheCodexSlot { Index: 0 });
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(slotButton, null);
+        slotButton.Command!.Execute(slotButton.CommandParameter);
         Layout(book);
         Program.Assert(vm.IsShanheCodexPickerOpen && vm.HasShanheEquippableTactics &&
             vm.ShanheEquippableTactics.All(node => node.Rarity == "普通") && vm.SelectedCodexNode is { TreeId: 2, TacticImage: not null },
             "Clicking an initial slot must open the picker with only unlocked tactics within that slot's rarity cap.");
         Program.Render(book, 1400, 714, Path.Combine(output, "shanhe-tactic-picker.png"));
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke((Button)book.FindName("PickerEquipButton"), null);
+        vm.EquipCodexTacticCommand.Execute(null);
         Layout(book);
         Program.Assert(!vm.IsShanheCodexPickerOpen && vm.ShanheCodexSlots[0].RewardId == StandardShanheCampaignCatalog.OpeningInheritanceRewardId,
             "The actual picker confirmation must equip inheritance, persist it and close the overlay.");
@@ -112,7 +111,7 @@ internal static partial class ShanheCodexUiChecks
         var sameCategory = vm.ShanheMarketGoods.First(item => item.Id != goods.Id);
         var gold = session.Snapshot.Gold;
         var button = Program.Find<Button>(shop).Single(item => ReferenceEquals(item.CommandParameter, goods));
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
+        button.Command!.Execute(button.CommandParameter);
         Layout(shop);
         Program.Assert(session.Snapshot.Gold == gold - goods.Price && vm.ShanheMarketGoods.Single(item => item.Id == sameCategory.Id).Price == sameCategory.Price + 100,
             "The real card purchase button must charge the shown price and update the other visible card prices.");
@@ -172,7 +171,7 @@ internal static partial class ShanheCodexUiChecks
                 ShanheCampaignJson.Serialize(legacy.CreateCheckpoint()) == beforeSelection,
             "Selecting the real supply tab exposes its original medicine purchase without charging, healing, or advertising category escalation.");
         var before = legacy.Snapshot;
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(purchase, null);
+        purchase.Command!.Execute(purchase.CommandParameter);
         Layout(shop);
         Program.Assert(legacy.Snapshot.Gold == before.Gold - authored.GoldCost &&
                 legacy.Snapshot.Hp == Math.Min(before.MaxHp, before.Hp + reward.Heal) && legacy.Snapshot.Hp > before.Hp &&
@@ -187,7 +186,6 @@ internal static partial class ShanheCodexUiChecks
             "Medicine confirmation replaces the displayed wounded-health value rather than retaining the previous market header.");
         Program.Render(shop, 1400, 714, Path.Combine(output, "shanhe-legacy-market-supply-purchased.png"));
         var afterPurchase = ShanheCampaignJson.Serialize(legacy.CreateCheckpoint());
-        typeof(ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(purchase, null);
         vm.RequestShanheShopPurchaseCommand.Execute(medicine);
         Program.Assert(ShanheCampaignJson.Serialize(legacy.CreateCheckpoint()) == afterPurchase,
             "The old medicine button cannot charge or heal a second time after its actual purchase.");

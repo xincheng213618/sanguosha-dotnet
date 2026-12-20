@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json.Nodes;
 using CardGame.Core;
 using CardGame.Core.Campaigns;
@@ -165,8 +164,7 @@ internal static partial class PhaseStartCardControlChecks
         return done(p);
     });
     private static IActualCardUseHistoryQueries History(GameEngine g) =>
-        ((ProgramCapabilityRegistry)typeof(GameEngine).GetProperty("ProgramCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(g)!).Get<IActualCardUseHistoryQueries>();
+        g.ProgramEventHistoryEntries.Value.ProgramHistory;
     private static ShanheStartingCard[] HistoryStartingHand() =>
         [new(CardKind.IronChain, Suit.Club, 7), new(CardKind.IronChain, Suit.Heart, 8), new(CardKind.BorrowedSword, Suit.Spade, 9),
             new(CardKind.DrawTwo, Suit.Diamond, 10), new(CardKind.Duel, Suit.Heart, 11), new(CardKind.Nullification, Suit.Club, 12), new(CardKind.Dodge, Suit.Spade, 2)];

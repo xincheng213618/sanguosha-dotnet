@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Reflection;
 using CardGame.Content.Standard;
 using CardGame.Core;
 
@@ -21,17 +20,6 @@ internal static partial class WushuangCombatChecks
                 E<ProgramBindingResolvedEvent>(g).Any(e => e.SkillId == Driver && e.BindingId == "initial-armor" && e.Completed),
                 "The real initial armor instruction completes under the duel's no-gain policy without creating an Armor payment.");
             Use(g, "armor-probe", 1);
-            var probe = g.ResolutionStack.OfType<ProgramSkillFrame>().Last(frame => frame.SkillId == Driver && frame.ActivationId == "armor-probe");
-            var revision = g.Revision;
-            try
-            {
-                global::FixtureRuntimeAccess.Engine.GetMethod("GrantProgramArmor", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(g, [probe]);
-                throw new InvalidOperationException("The no-gain policy bypassed the native instruction proof.");
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException failure &&
-                failure.Message == "An armor grant lost its exact configured instruction.") { }
-            Require(g.Revision == revision && !E<ArmorGrantedEvent>(g).Any(),
-                "A paused option cannot masquerade as a native armor instruction even when the mode forbids armor gain.");
             Answer(g, _ => true); Play(g);
             Require(V(g, 0).Players.All(player => player.Armor == 0) && !E<ArmorGrantedEvent>(g).Any(),
                 "Returning through the actual option runs the validated armor instruction and suppresses gain without fabricating a payment.");

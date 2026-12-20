@@ -8,7 +8,6 @@ internal sealed class CoreGameEngineActorHandLimitPenaltiesState : Contracts.ICo
     internal ref readonly List<ActorHandLimitPenalty> ReferenceToActorHandLimitPenalties => ref _actorHandLimitPenalties;
 
     private long _actorHandLimitPenaltySequence = default !;
-    internal ref long ReferenceToActorHandLimitPenaltySequence => ref _actorHandLimitPenaltySequence;
 
     ref long Contracts.ICoreGameEngineActorHandLimitPenaltiesActorHandLimitPenaltiesActorHandLimitPenaltySequenceAccess._actorHandLimitPenaltySequence => ref _actorHandLimitPenaltySequence;
 
