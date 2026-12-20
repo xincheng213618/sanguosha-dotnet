@@ -34,7 +34,8 @@ public sealed record KuangjiPaidEvent(int OwnerSeat, int HolderSeat, int PlayPha
 internal sealed class KuangjiRuntime(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IProgramTurnQueries turn, IProgramPhaseQueries phase, ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phaseId,
     ICoreMatchOutcomeWinnerAccess outcome, IMatchParticipantStateAccess participants, CoreGameEngineNationalSkillsEntries skills,
-    ICardZoneQueries zones, IOwnedCardMoveQueries moveRules, INativeLogicalDiscardOperations discard,
+    ICardZoneQueries zones, IProgramCardSnapshotQueries snapshots, IOwnedCardMoveQueries moveRules,
+    INativeLogicalDiscardOperations discard,
     IProgramMovementWindows movement, IMatchRandomSource random, IProgramRuntimeEvents events,
     IProgramEventHistoryQueries history, IKernelAcceptAndRejectOperations commands, CoreNativePromptBoundaryEntries promptBoundary,
     IKernelRuleProgressionOperations progression, IKernelAdvanceToHumanBoundaryOperations boundary,
@@ -163,7 +164,15 @@ internal sealed class KuangjiRuntime(IProgramRuntimeFrames frames, IProgramRunti
                 hiddenHand = true;
             }
             else
-                choices.Add(Choice(frame, $"discard-{card.Id}", $"弃置【{card.DisplayName}】", [card.Id], frame.HolderSeat));
+            {
+                var name = from.Zone switch
+                {
+                    CardZoneKind.Equipment => snapshots.EquipmentSnapshot(card, frame.Source.OwnerSeat, revealAll: false).DisplayName,
+                    CardZoneKind.Judgment => snapshots.JudgmentSnapshot(card).DisplayName,
+                    _ => card.DisplayName
+                };
+                choices.Add(Choice(frame, $"discard-{card.Id}", $"弃置【{name}】", [card.Id], frame.HolderSeat));
+            }
         }
         return choices;
     }

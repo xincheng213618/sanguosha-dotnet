@@ -26,8 +26,9 @@ public sealed record MobileJiaozhaoSelectionFrame(long Id, CardConversionSource 
 }
 
 [ProgramRuntimeModule]
-internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations declarations,
-    IAnniversaryJiaozhaoDeclarations anniversaryDeclarations,
+internal sealed partial class JiaozhaoActivationRuntime(
+    IProgramContentQueries content, IKernelMatchModeRulesAccess mode, IKernelContentRegistryAccess registry,
+    IProgramEventHistoryQueries journal,
     ICoreGameEngineConfiguredConversionsConfiguredConversionTiersAccess conversionTiers,
     IProgramTurnQueries turn, IProgramPhaseQueries phase, ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phaseId,
     ICoreMatchOutcomeWinnerAccess outcome, IMatchParticipantStateAccess participants, ICardZoneQueries zones,
@@ -53,7 +54,7 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
         if (Source(actor, MobileSkill) is { } mobile)
         {
             var seats = participants.Players.Where(player => Eligible(mobile, player.Seat)).Select(player => player.Seat).ToArray();
-            if (seats.Length > 0 && declarations.AllowedNames().Count > 0)
+            if (seats.Length > 0 && AllowedNames(MobileSkill).Count > 0)
                 yield return new(LegalActionKind.UseProgramSkill, null, null, "矫诏：展示一张手牌并声明牌名",
                     MinTargetCount: 1, MaxTargetCount: 1)
                 {
@@ -68,7 +69,7 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
         var hand = zones.CardsAt(CardLocation.Hand(actor.Seat));
         var stage = Stage(actor.Seat);
         if (hand.Count == 0 || stage == 0 && NearestOthers(actor.Seat).Count == 0 ||
-            !anniversaryDeclarations.CanStart(anniversary, phaseId._cardUseDebitPhaseInstanceId, stage))
+            !CanStartAnniversary(anniversary, phaseId._cardUseDebitPhaseInstanceId, stage))
             yield break;
         yield return new(LegalActionKind.UseProgramSkill, null, null, "矫诏：展示自己的一张手牌，声明牌名",
             MinCardCount: 1, MaxCardCount: 1)
@@ -125,7 +126,7 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
             var stage = Stage(actor.Seat);
             if (handCard is null || stage == 0 && NearestOthers(actor.Seat).Count == 0)
                 throw new InvalidOperationException("矫诏失去了本出牌阶段的手牌或牌名。");
-            anniversaryDeclarations.Begin(source, phaseId._cardUseDebitPhaseInstanceId, stage);
+            BeginAnniversary(source, phaseId._cardUseDebitPhaseInstanceId, stage);
             var anniversaryFrame = new MobileJiaozhaoSelectionFrame(frames.NextId(), source, actor.Seat,
                 phaseId._cardUseDebitPhaseInstanceId, [handCard.Id])
             {
@@ -137,7 +138,7 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
             return true;
         }
 
-        if (!Eligible(source, targets[0]) || declarations.AllowedNames().Count == 0)
+        if (!Eligible(source, targets[0]) || AllowedNames(MobileSkill).Count == 0)
             throw new InvalidOperationException("矫诏失去了本出牌阶段的合法目标。");
         var holder = targets[0];
         var frame = new MobileJiaozhaoSelectionFrame(frames.NextId(), source, holder, phaseId._cardUseDebitPhaseInstanceId,
@@ -216,9 +217,9 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
             if (!Enum.TryParse<CardKind>(choice.Parameters.GetValueOrDefault("kind"), out var kind) || !Names(frame).Contains(kind))
                 throw new InvalidOperationException("矫诏需要可声明的牌名。");
             if (frame.AnniversaryStage is { } stage)
-                anniversaryDeclarations.Issue(frame.Source, PromptSeat(frame), existing, entry, kind, frame.PlayPhaseInstanceId, stage);
+                IssueAnniversary(frame.Source, PromptSeat(frame), existing, entry, kind, frame.PlayPhaseInstanceId, stage);
             else
-                declarations.Issue(frame.Source, frame.HolderSeat, existing, entry, kind, frame.PlayPhaseInstanceId);
+                IssueMobile(frame.Source, frame.HolderSeat, existing, entry, kind, frame.PlayPhaseInstanceId);
             frames.Pop(frame.Id, frame.Kind);
             return;
         }
@@ -269,9 +270,12 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
             own ? [card.Id] : [], frame.HolderSeat, "slot", index.ToString(CultureInfo.InvariantCulture))).ToArray();
     }
 
+    private IReadOnlyList<CardKind> AllowedNames(string skill) =>
+        JiaozhaoCardNames.Allowed(content.Skill(skill).Program!, registry._contentRegistry, mode._modeRules);
+
     private IReadOnlyList<CardKind> Names(MobileJiaozhaoSelectionFrame frame) => frame.AnniversaryStage is { } stage
-        ? anniversaryDeclarations.AllowedNames(frame.Source, frame.PlayPhaseInstanceId, stage)
-        : declarations.AllowedNames();
+        ? AnniversaryNames(frame.Source, frame.PlayPhaseInstanceId, stage)
+        : AllowedNames(MobileSkill);
 
     private int Stage(int owner) => conversionTiers._configuredConversionTiers.GetValueOrDefault((owner, AnniversaryTier));
 
@@ -294,14 +298,14 @@ internal sealed class JiaozhaoActivationRuntime(IMobileJiaozhaoDeclarations decl
         (uint)holder < (uint)participants.Players.Count && participants.At(holder).IsAlive &&
         (holder == source.OwnerSeat || rules.GetCombatDistance(source.OwnerSeat, holder) <= 1) &&
         zones.CardsAt(CardLocation.Hand(holder)).Count > 0 &&
-        !declarations.HasDeclaredInPhase(source, holder, phaseId._cardUseDebitPhaseInstanceId);
+        !HasDeclaredInPhase(source, holder, phaseId._cardUseDebitPhaseInstanceId);
 
     private bool IsCurrent(MobileJiaozhaoSelectionFrame frame) =>
         frames.Top?.Id == frame.Id && frame.PlayPhaseInstanceId == phaseId._cardUseDebitPhaseInstanceId &&
         Source(participants.At(frame.Source.OwnerSeat), frame.Source.SkillId) == frame.Source && participants.At(frame.HolderSeat).IsAlive &&
         (frame.AnniversaryStage is not null
             ? participants.At(PromptSeat(frame)).IsAlive
-            : !declarations.HasDeclaredInPhase(frame.Source, frame.HolderSeat, frame.PlayPhaseInstanceId));
+            : !HasDeclaredInPhase(frame.Source, frame.HolderSeat, frame.PlayPhaseInstanceId));
 
     private CardConversionSource? Source(CharacterState actor, string skill) =>
         actor.IsAlive && outcome._winner == Winner.None && phase.Phase == TurnPhase.Play && turn.CurrentSeat == actor.Seat &&

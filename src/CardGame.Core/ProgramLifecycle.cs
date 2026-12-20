@@ -395,9 +395,16 @@ public sealed record ProgramPhaseSchedule(
     public DeferredTurnEndFrame? AfterTurnEndedReturn { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ProgramEndingPhaseReturn? EndingReturn { get; init; }
+    // Only the existing Ending return is part of the public diagnostic shape.
+    // A Play-ending insertion can suspend any active Play on this same link.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public ProgramPhaseSchedule? SuspendedEndingReplay { get; init; }
+    public ProgramPhaseSchedule? SuspendedEndingReplay
+    {
+        get => SuspendedSchedule is { IsPartOfEndingPhaseInsertion: true } ? SuspendedSchedule : null;
+        init => SuspendedSchedule = value;
+    }
 
+    internal ProgramPhaseSchedule? SuspendedSchedule { get; init; }
     internal ProgramAdditionalEndingPhaseReturn? AdditionalEndingReturn { get; init; }
     internal ActualDiscardRecoveryPhaseKey? StartedOwnTurnPlayPhase { get; init; }
 

@@ -1534,7 +1534,6 @@ sun-quan/boundary-mobile	CardGame.Core.EngineOwners.CharacterSunQuanBoundaryMobi
 sun-quan/ol-magic	CardGame.Core.EngineOwners.CharacterSunQuanOlMagicRuntime	CardGame.Core.RuntimeEntries.CharacterSunHongOlEntries	sun-hong/ol	CardGame.Core.EngineOwners.CharacterSunHongOlRuntime
 sun-quan/ol-magic	CardGame.Core.EngineOwners.CharacterSunQuanOlMagicRuntime	CardGame.Core.RuntimeEntries.CharacterWuJingOlEntries	wu-jing/ol	CardGame.Core.EngineOwners.CharacterWuJingOlRuntime
 sun-quan/ol-magic	CardGame.Core.EngineOwners.CharacterSunQuanOlMagicRuntime	CardGame.Core.RuntimeEntries.CharacterYanPuOlEntries	yan-pu/ol	CardGame.Core.EngineOwners.CharacterYanPuOlRuntime
-sun-shao/mobile-shi	CardGame.Core.EngineOwners.CharacterSunShaoMobileShiRuntime	CardGame.Core.RuntimeEntries.CharacterLuMengMouEntries	lu-meng/mou	CardGame.Core.EngineOwners.CharacterLuMengMouRuntime
 sun-yuan/ol	CardGame.Core.EngineOwners.CharacterSunYuanOlRuntime	CardGame.Core.RuntimeEntries.CharacterGuoTuOlEntries	guo-tu/ol	CardGame.Core.EngineOwners.CharacterGuoTuOlRuntime
 sun-yuan/ol	CardGame.Core.EngineOwners.CharacterSunYuanOlRuntime	CardGame.Core.RuntimeEntries.CharacterHuanShuJunOlEntries	huan-shu-jun/ol	CardGame.Core.EngineOwners.CharacterHuanShuJunOlRuntime
 sun-yuan/ol	CardGame.Core.EngineOwners.CharacterSunYuanOlRuntime	CardGame.Core.RuntimeEntries.CharacterLiuFengBoundaryEntries	liu-feng/boundary	CardGame.Core.EngineOwners.CharacterLiuFengBoundaryRuntime
@@ -1545,7 +1544,6 @@ taishi-ci/happy-god	CardGame.Core.EngineOwners.CharacterTaishiCiHappyGodRuntime	
 tang-tang/ol	CardGame.Core.EngineOwners.CharacterTangTangOlRuntime	CardGame.Core.RuntimeEntries.CharacterYanPuOlEntries	yan-pu/ol	CardGame.Core.EngineOwners.CharacterYanPuOlRuntime
 tao-qian/ol	CardGame.Core.EngineOwners.CharacterTaoQianOlRuntime	CardGame.Core.RuntimeEntries.CharacterSunHongOlEntries	sun-hong/ol	CardGame.Core.EngineOwners.CharacterSunHongOlRuntime
 tao-qian/ol	CardGame.Core.EngineOwners.CharacterTaoQianOlRuntime	CardGame.Core.RuntimeEntries.CharacterYanPuOlEntries	yan-pu/ol	CardGame.Core.EngineOwners.CharacterYanPuOlRuntime
-tian-feng/mobile-shi	CardGame.Core.EngineOwners.CharacterTianFengMobileShiRuntime	CardGame.Core.RuntimeEntries.CharacterLiuZanMobileEntries	liu-zan/mobile	CardGame.Core.EngineOwners.CharacterLiuZanMobileRuntime
 tian-yu/mou-mobile	CardGame.Core.EngineOwners.CharacterTianYuMouMobileRuntime	CardGame.Core.RuntimeEntries.CharacterYanPuOlEntries	yan-pu/ol	CardGame.Core.EngineOwners.CharacterYanPuOlRuntime
 wang-can/mobile	CardGame.Core.EngineOwners.CharacterWangCanMobileRuntime	CardGame.Core.RuntimeEntries.CharacterDaQiaoXiaoQiaoHappyGodEntries	da-qiao-xiao-qiao/happy-god	CardGame.Core.EngineOwners.CharacterDaQiaoXiaoQiaoHappyGodRuntime
 wang-can/mobile	CardGame.Core.EngineOwners.CharacterWangCanMobileRuntime	CardGame.Core.RuntimeEntries.CharacterYanPuOlEntries	yan-pu/ol	CardGame.Core.EngineOwners.CharacterYanPuOlRuntime

@@ -48,8 +48,6 @@ internal sealed class ActualPhaseEndRuntime(IProgramRuntimeFrames frames, INativ
         items.Add(new(candidate, frame.Id) { RetainAfterSkillLoss = true });
     }
 
-    internal bool HasUndamagedPlayGifts(ActualDiscardRecoveryPhaseKey phase) => _playGiftsWithoutDamage.ContainsKey(phase);
-
     [ProgramRuleObserver(ProgramRulePhase.AfterEvent, 18003)]
     internal void ObservePhaseActorDamage(DamageAppliedEvent damage)
     {

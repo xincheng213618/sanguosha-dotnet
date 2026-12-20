@@ -11,8 +11,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
     IProgramPhaseSchedulingFacts facts, IProgramPhaseScheduleState state, IProgramPhaseNativeEntries entries,
     IProgramPhaseNativeReturns returns, IProgramPhasePipelineHooks hooks,
     IActualDiscardRecoveryPhaseQueries actualPhases, IActualDiscardRecoveryPhaseOperations phaseOperations,
-    IActualPhaseHistoryQueries phaseHistory, IPlayDamageHandLimitPhaseEnd damageHandLimits,
-    RuntimeEntries.DeferredRuntime<ActualPhaseEndRuntime> phaseEnd,
+    IActualPhaseHistoryQueries phaseHistory,
     RuntimeEntries.DeferredRuntime<OwnedDrawPhaseRuntime> drawPhases)
     : IProgramEndingPhaseReplay, IProgramAdditionalEndingPhaseSchedule, IProgramScheduledPlayStartQueries
 {
@@ -113,7 +112,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
 
     private bool ReturnAdditionalEndingPhase(ProgramPhaseSchedule schedule, ProgramAdditionalEndingPhaseReturn issued)
     {
-        if (frames.Top is not null || schedule.EndingReturn is not null || schedule.SuspendedEndingReplay is not null ||
+        if (frames.Top is not null || schedule.EndingReturn is not null || schedule.SuspendedSchedule is not null ||
             schedule.ParentFrame is not null || schedule.Continuation != SkillProgramPhaseContinuation.DuringActualTurnEnding ||
             issued.Ending.Kind != ActualDiscardRecoveryPhaseKind.Ending || issued.Ending.TurnNumber != turn.TurnNumber ||
             issued.Ending.ActorSeat != turn.CurrentSeat || issued.Ending.ActualTurnOwnerSeat != turn.TurnOwnerSeat ||
@@ -212,7 +211,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
     private bool ReturnEndingPhaseReplay(ProgramPhaseSchedule schedule, ProgramEndingPhaseReturn replay)
     {
         if (schedule.ParentFrame is not null || schedule.AfterTurnEndedReturn is not null ||
-            schedule.SuspendedEndingReplay is not null ||
+            schedule.SuspendedSchedule is not null ||
             schedule.Continuation != SkillProgramPhaseContinuation.DuringActualTurnEnding ||
             schedule.Phase != CoarseReplayPhase(replay.PhaseKind) ||
             schedule.DiscardRecoveryReturnPhase is not { Kind: ActualDiscardRecoveryPhaseKind.Ending } ||
@@ -236,14 +235,13 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
         SkillProgramPhaseContinuation continuation, int? beneficiarySeat = null)
     {
         var playEndingGrant = frame.WindowContext?.Window == SkillProgramTriggerWindow.PlayEnding;
-        var suspendedEnding = playEndingGrant && phaseQueries.Phase == TurnPhase.Play &&
-            state.Current is { Phase: TurnPhase.Play, IsPartOfEndingPhaseInsertion: true } suspended ? suspended : null;
+        var suspended = state.Current;
         if (phase is not (TurnPhase.Play or TurnPhase.Draw) || continuation != SkillProgramPhaseContinuation.BeforeNormalPreparation ||
             frame.WindowContext is not { } context ||
             context.Window is not (SkillProgramTriggerWindow.TurnStartBeforeNormalFlow or SkillProgramTriggerWindow.PlayEnding) ||
-            context.OwnerSeat != frame.OwnerSeat || state.Current is not null && suspendedEnding is null ||
+            context.OwnerSeat != frame.OwnerSeat || suspended is not null && (!playEndingGrant || suspended.Phase != TurnPhase.Play) ||
             frames.ActiveProgram(frame.Id) != frame ||
-            playEndingGrant && (phase != TurnPhase.Play || beneficiarySeat is null))
+            playEndingGrant && (phase != TurnPhase.Play || phaseQueries.Phase != TurnPhase.Play || beneficiarySeat is null))
             throw new InvalidOperationException("The configured phase insertion does not match a clean turn-start or play-ending boundary.");
         // A play-ending grant belongs to the living current turn player; a
         // turn-start insertion keeps inserting for the program owner itself.
@@ -251,22 +249,31 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
         if (playEndingGrant && (beneficiary != turn.CurrentSeat || !participants.IsAlive(beneficiary)))
             throw new InvalidOperationException("A play-ending phase insertion requires the living current turn player.");
 
-        if (frames.ParentOf(frame.Id) is not ProgramLifecycleTriggerWindowFrame parent || parent.Id != context.ParentFrameId)
+        if (frames.ParentOf(frame.Id) is not ProgramLifecycleTriggerWindowFrame parent ||
+            parent.Id != context.ParentFrameId || parent.Window != context.Window)
             throw new InvalidOperationException("The inserted phase lost its lifecycle parent window.");
         var returnPhase = actualPhases.Current();
-        if (playEndingGrant && suspendedEnding is null &&
-            (returnPhase is null || !damageHandLimits.HasOpenRecovery(returnPhase) &&
-                !phaseEnd.Value.HasUndamagedPlayGifts(returnPhase))) returnPhase = null;
-        if (playEndingGrant && (returnPhase is not null || suspendedEnding is not null) &&
-            (parent.Window != SkillProgramTriggerWindow.PlayEnding || parent.OwnerSeat != beneficiary ||
-             returnPhase is not { Kind: ActualDiscardRecoveryPhaseKind.Play } play || play.ActorSeat != beneficiary ||
-             play.ActualTurnOwnerSeat != turn.TurnOwnerSeat || play.TurnNumber != turn.TurnNumber ||
-             !actualPhases.IsRecorded(play)))
+        if (playEndingGrant &&
+            (parent.Continuation != ProgramLifecycleContinuation.CompletePlayPhase || parent.OwnerSeat != beneficiary ||
+             frames.ParentOf(parent.Id) is not null ||
+             suspended?.IsPartOfEndingPhaseInsertion == true && returnPhase is null ||
+             suspended?.StartedOwnTurnPlayPhase is { } opening && opening != returnPhase ||
+             returnPhase is { } play && (play.Kind != ActualDiscardRecoveryPhaseKind.Play || play.ActorSeat != beneficiary ||
+                 play.ActualTurnOwnerSeat != turn.TurnOwnerSeat || play.TurnNumber != turn.TurnNumber ||
+                 !actualPhases.IsRecorded(play))))
             throw new InvalidOperationException("A Play-ending grant lost the actual phase it suspends.");
+        // The child resets Play counters. Freeze any issued trailer against its
+        // own phase now, and resume it only after the remaining ending candidates.
+        if (suspended is not null)
+        {
+            var frozen = returns.FreezeGrantedEntityPhaseEnd(suspended.Frame);
+            if (!ReferenceEquals(frozen, suspended.Frame))
+                suspended = suspended with { Frame = frozen };
+        }
         frames.Pop(frame.Id, ResolutionFrameKind.ProgramSkill);
         frames.Pop(parent.Id, ResolutionFrameKind.ProgramLifecycleTriggerWindow);
         state.Current = new ProgramPhaseSchedule(frame, parent, phase, continuation)
-        { DiscardRecoveryReturnPhase = returnPhase, SuspendedEndingReplay = suspendedEnding };
+        { DiscardRecoveryReturnPhase = returnPhase, SuspendedSchedule = suspended };
         events.AdvanceFact(new ProgramPhaseScheduledEvent(
             frame.Id, frame.SkillId, frame.TriggerId!, frame.OwnerSeat, phase, Started: true));
         if (phase == TurnPhase.Play) entries.EnterPlayPhase(beneficiary);
@@ -327,7 +334,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
         if (returns.TryResumeZhangShiPingHongjiPhase()) return true;
         if (state.Current is not { } schedule) return false;
         var frame = returns.FreezeGrantedEntityPhaseEnd(schedule.Frame);
-        state.Current = schedule.SuspendedEndingReplay;
+        state.Current = schedule.SuspendedSchedule;
         events.AdvanceFact(new ProgramPhaseScheduledEvent(
             frame.Id, frame.SkillId, frame.TriggerId!, frame.OwnerSeat, schedule.Phase, Started: false));
         if (schedule.AfterTurnEndedReturn is { } ended)
@@ -348,14 +355,12 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
             return true;
         }
         var parent = schedule.ParentFrame ?? throw new InvalidOperationException("An inserted phase lost its lifecycle return.");
-        var interruptedActor = schedule.SuspendedEndingReplay is not null ||
-            schedule.DiscardRecoveryReturnPhase is { Kind: ActualDiscardRecoveryPhaseKind.Play }
-            ? parent.OwnerSeat : frame.OwnerSeat;
+        var interruptedActor = parent.Window == SkillProgramTriggerWindow.PlayEnding ? parent.OwnerSeat : frame.OwnerSeat;
         if (facts.Winner != Winner.None || !participants.IsAlive(interruptedActor))
         {
             phaseOperations.Clear();
             returns.CompleteDetachedProgramBinding(frame, completed: false);
-            if (schedule.SuspendedEndingReplay is not null)
+            if (schedule.SuspendedSchedule is not null)
                 return ResumeScheduledProgramPhase();
             return true;
         }
@@ -396,7 +401,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
         if (hooks.CancelScheduledPhase()) return;
         if (returns.TryCancelZhangShiPingHongjiPhase()) return;
         if (state.Current is not { } schedule) return;
-        state.Current = schedule.SuspendedEndingReplay;
+        state.Current = schedule.SuspendedSchedule;
         phaseOperations.Clear();
         events.AdvanceFact(new ProgramPhaseScheduledEvent(
             schedule.Frame.Id,
@@ -406,7 +411,7 @@ internal sealed class ProgramPhaseSchedulingRuntime(IProgramRuntimeFrames frames
             schedule.Phase,
             Started: false));
         returns.CompleteDetachedProgramBinding(schedule.Frame, completed: false);
-        if (schedule.SuspendedEndingReplay is not null)
+        if (schedule.SuspendedSchedule is not null)
             CancelScheduledProgramPhase();
     }
 }

@@ -20,13 +20,23 @@ internal sealed class GeneratedEquipmentRuntime(ICardZoneQueries cards, ICardMov
             history.Read().Any(m => m.CardId == card.Id),
             history.Read().Any(m => m.CardId == card.Id && m.Reason.Value == DestroyReason)));
 
+    private bool DestroysOnDiscard(Card card) =>
+        card.EquipmentOrigin is { } origin &&
+        rules.Value.EquipmentRules.DestinationPolicies.TryGetValue(origin.SourceId, out var policy) &&
+        policy.DestroysOnArrival(CardLocation.DiscardPile);
+
+    internal bool IsDiscardDestruction(CardMovementRecord discard, CardMovementRecord destruction) =>
+        discard.To == CardLocation.DiscardPile && destruction.From == discard.To &&
+        destruction.To == CardLocation.OutsideGame && destruction.Reason.Value == DestroyReason &&
+        destruction.CardId == discard.CardId && destruction.CardKind == discard.CardKind &&
+        destruction.Sequence == discard.Sequence + 1 && destruction.TurnNumber == discard.TurnNumber &&
+        DestroysOnDiscard(Card(discard.CardId));
+
     internal void DestroyOnEntry(CardMovementRecord fact)
     {
         if (fact.To != CardLocation.DiscardPile) return;
         var card = Card(fact.CardId);
-        if (card.EquipmentOrigin is not { } origin ||
-            !rules.Value.EquipmentRules.DestinationPolicies.TryGetValue(origin.SourceId, out var policy) ||
-            !policy.DestroysOnArrival(fact.To) || cards.GetLocation(card.Id) != fact.To) return;
+        if (!DestroysOnDiscard(card) || cards.GetLocation(card.Id) != fact.To) return;
         movement.MoveCard(card, fact.To, CardLocation.OutsideGame, new(DestroyReason), beforeFact: destroyed =>
         {
             if (destroyed.From != CardLocation.DiscardPile || destroyed.To != CardLocation.OutsideGame ||

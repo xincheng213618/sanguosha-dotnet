@@ -84,7 +84,8 @@ internal sealed class ActualDiscardRecoveryPhaseRuntime(IProgramRuntimeFrames fr
 
     public void Restore(ProgramPhaseSchedule schedule)
     {
-        if (!Tracks || schedule.DiscardRecoveryReturnPhase is not { } key) return;
+        if (schedule.DiscardRecoveryReturnPhase is not { } key ||
+            !(key.Kind == ActualDiscardRecoveryPhaseKind.Play ? TracksPlay : Tracks)) return;
         var returnKind = schedule.EndingReturn is not null ? ActualDiscardRecoveryPhaseKind.Ending :
             schedule.ParentFrame?.Window == SkillProgramTriggerWindow.PlayEnding ? ActualDiscardRecoveryPhaseKind.Play :
             ActualDiscardRecoveryPhaseKind.Preparation;

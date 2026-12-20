@@ -57,9 +57,19 @@ internal sealed partial class CharacterKongShuOlRuntime
         if (!HasLeiluanCapability || !owner.IsAlive || _coreMatchOutcomeWinnerAccess._winner != Winner.None || _coreActualRoundProgressRoundNumberAccess._roundNumber < 1 || !LeiluanNativeDirection(owner, kind, forResponse))
             return[];
         var x = LeiluanCurrentX;
-        var candidates = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(owner)).Concat(_coreNativeDamageHandlesOperations.Value.UsesFormalWoodenOx && _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner).Any(c => c.Kind == CardKind.WoodenOx) ? _cardZonesOperations._cardZones.CardsAt(CardLocation.WoodenOxGrain(owner.Seat)) : []).Where(c => !_coreCardUseModulesOperations.IsTurnHandCardRestricted(owner, c) && !_coreCardConversionsOperations.HasProgramCardIdentity(owner, c)).OrderBy(c => c.Id).ToArray();
+        var equipment = _corePhysicalOwnedCardQueriesOperations.GetEquipment(owner);
+        var candidates = _corePhysicalOwnedCardQueriesOperations.GetHand(owner).Concat(equipment)
+            .Concat(_coreNativeDamageHandlesOperations.Value.UsesFormalWoodenOx && equipment.Any(c => c.Kind == CardKind.WoodenOx)
+                ? _cardZonesOperations._cardZones.CardsAt(CardLocation.WoodenOxGrain(owner.Seat)) : [])
+            .Where(card => !_coreCardUseModulesOperations.IsTurnHandCardRestrictedForMultiMaterial(owner, card) &&
+                !_coreCardConversionsOperations.HasProgramCardIdentity(owner, card))
+            .OrderBy(card => card.Id).ToArray();
         if (candidates.Length < x)
             return[];
+        // Play and payment validation also call this selector directly.
+        var blocked = _coreCardUseModulesOperations.CaptureWholeHandColorMaterialSets(owner, candidates);
+        if (blocked.Any(set => set.Count == candidates.Length))
+            return [];
         var result = new List<ProgramMultiCardViewAsSelection>();
         foreach (var instance in _coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances)
             foreach (var rule in instance.Program.ViewAs.Where(r => r.LeiluanBasicUse is not null && (r.OutputKind == kind || !forResponse && kind == CardKind.Slash && CoreNativeCardClassificationsRuntime.IsSlashCard(r.OutputKind))))
@@ -69,6 +79,8 @@ internal sealed partial class CharacterKongShuOlRuntime
                 var source = new CardConversionSource(instance.SkillId, rule.Id, owner.Seat, instance.SkillInstanceId);
                 foreach (var cards in CoreGameEngineCardConversionsRuntime.EnumerateCardCombinations(candidates, x))
                 {
+                    if (blocked.Any(set => cards.All(card => set.Contains(card.Id))))
+                        continue;
                     var ids = cards.Select(c => c.Id).ToArray();
                     if (forResponse ? !_coreRecordedSuitSlashOperations.IsRecordedSuitResponseAllowed(owner, cards, kind) || ((kind == CardKind.Nullification || kind == CardKind.Dodge && _coreAlternativeViewAsCostsOperations.IsProgramResponseCardUse(owner, kind)) && _appliedCardActionRestrictions.IsMaterialUseForbidden(owner.Seat, ids, cards.Count == 1 ? _coreNativeCardAppearanceOperations.EffectiveSuit(owner, cards[0]) : null)) : !ignoreSuitUseProhibition && (_coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(owner.Seat, ids) || _appliedCardActionRestrictions.IsMaterialUseForbidden(owner.Seat, ids, cards.Count == 1 ? _coreAlternatingSuitAndCompletedTopOperations.PhysicalGroupSuit(owner, cards) : Suit.None)))
                         continue;

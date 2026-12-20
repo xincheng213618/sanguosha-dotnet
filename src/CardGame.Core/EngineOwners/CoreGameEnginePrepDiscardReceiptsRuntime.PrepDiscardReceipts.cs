@@ -11,7 +11,7 @@ internal sealed partial class CoreGameEnginePrepDiscardReceiptsRuntime
         var reason = new CardMoveReason(ownerCost ? CoreGameEnginePrepDiscardPaymentsRuntime.PrepDiscardOwnerReason : CoreGameEnginePrepDiscardPaymentsRuntime.PrepDiscardTargetReason);
         var observesNativeDiscard = _corePrepDiscardPaymentsOperations.RequiresEquipmentFreeDiscard(f);
         var records = _coreCardMovementJournalCardMovementsAccess._cardMovements.Where(m => m.Sequence > p.SequenceBefore && m.Sequence <= p.SequenceAfter).ToArray();
-        var primary = records.Where(m => p.CardIds.Contains(m.CardId) && (!observesNativeDiscard || m.Reason == reason)).ToArray();
+        var primary = records.Where(m => p.CardIds.Contains(m.CardId) && m.Reason == reason).ToArray();
         if (primary.Length != p.CardIds.Count || p.CardIds.Where((id, index) => primary.Count(m => m.CardId == id &&
                 _corePrepDiscardPaymentsOperations.IsPrepDiscardPaymentMovement(f, m, p.From[index], reason)) != 1).Any() ||
             primary.Count(m => !_coreEquipmentContentOperations.EquipmentRules.IsEquipment(m.CardKind)) != p.NonEquipmentCount)
@@ -24,7 +24,9 @@ internal sealed partial class CoreGameEnginePrepDiscardReceiptsRuntime
     private bool IsPrepDiscardCleanup(ProgramSkillFrame frame, int payer, CardMovementRecord movement,
         IReadOnlyList<CardMovementRecord> primary, bool observesNativeDiscard)
     {
-        // Wooden Ox's grain and the Return Soul's retirement belong to their native cleanup.
+        // The discard pays once. Its generated equipment may be destroyed synchronously.
+        if (movement.Reason.Value == GeneratedEquipmentRuntime.DestroyReason)
+            return primary.Any(paid => equipmentLifetime.Value.IsDiscardDestruction(paid, movement));
         if (movement.Reason == CardMoveReasons.WoodenOxGrainDiscard)
             return primary.Any(paid => paid.CardKind == CardKind.WoodenOx && paid.From == CardLocation.Equipment(payer)) &&
                 _corePrepDiscardPaymentsOperations.IsPrepDiscardPaymentMovement(frame, movement, CardLocation.Grain(payer), CardMoveReasons.WoodenOxGrainDiscard);

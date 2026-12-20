@@ -3,11 +3,9 @@ using CardGame.Core.EngineStates.Contracts;
 
 namespace CardGame.Core;
 
-internal sealed class IssueJiuxianDuelDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+internal sealed class IssueJiuxianDuelDescriptor : ProgramOwnerChoiceDescriptor<IssueJiuxianDuelDescriptor>
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.IssueJiuxianDuel;
-    public override ISkillProgramEffectHandler Handler => this;
-    public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Damage,
         static (_, context) => context.PublicControlValue(1));
 
@@ -20,20 +18,12 @@ internal sealed class IssueJiuxianDuelDescriptor : ProgramOperationDescriptorBas
 
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireActivationEntry(), new ReadCardSet(effect.SourceBind!)];
-
-    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,
-        ISkillProgramEffectHost host) => host.GetCapability<IChenTaiJiuxian>().ChooseDuelTarget(frame);
-}
-
-internal interface IChenTaiJiuxian : IProgramRuntimeOperations
-{
-    SkillProgramStepOutcome ChooseDuelTarget(ProgramSkillFrame frame);
 }
 
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class ChenTaiJiuxian(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IMatchParticipantStateAccess participants, ICardZoneQueries zones, ICoreMatchOutcomeWinnerAccess outcome,
-    IKernelContentRegistryAccess content, INativeProgramDuelUses duels) : IChenTaiJiuxian
+    IKernelContentRegistryAccess content, INativeProgramDuelUses duels) : IProgramFrameOperation<IssueJiuxianDuelDescriptor>
 {
     private const string Skill = "card:jiuxian";
     private const string Activation = "jiuxian";
@@ -77,7 +67,7 @@ internal sealed class ChenTaiJiuxian(IProgramRuntimeFrames frames, IProgramRunti
     internal bool CanStart(ProgramActivationLegalityContext context) =>
         zones.CardsAt(CardLocation.Hand(context.OwnerSeat)).Count > 0 && LegalDuelTargets(context.OwnerSeat).Length > 0;
 
-    public SkillProgramStepOutcome ChooseDuelTarget(ProgramSkillFrame supplied)
+    public SkillProgramStepOutcome Begin(ProgramSkillFrame supplied)
     {
         var frame = frames.ActiveProgram(supplied.Id);
         if (!IsDuelInstruction(frame) || frame.SelectedTargetSeats.Count != 0 || frame.NativeProgramDuelChild is not null)

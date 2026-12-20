@@ -1,49 +1,30 @@
-using CardGame.Core.EngineOwners;
-using CardGame.Core.EngineStates.Contracts;
-
 namespace CardGame.Core;
 
 public sealed record AnniversaryJiaozhaoDeclaredEvent(CardConversionSource Issuer, int DeclarerSeat,
     int CardId, long HandEntry, CardKind DeclaredKind, int TurnNumber, int PlayPhaseInstanceId,
     bool ExcludesOwner) : IGameEvent;
 
-internal interface IAnniversaryJiaozhaoDeclarations : IProgramRuntimeOperations
+internal sealed partial class JiaozhaoActivationRuntime
 {
-    bool CanStart(CardConversionSource source, int playPhaseInstanceId, int stage);
-    void Begin(CardConversionSource source, int playPhaseInstanceId, int stage);
-    IReadOnlyList<CardKind> AllowedNames(CardConversionSource source, int playPhaseInstanceId, int stage);
-    void Issue(CardConversionSource source, int declarerSeat, int cardId, long handEntry,
-        CardKind kind, int playPhaseInstanceId, int stage);
-}
-
-[ProgramRuntimeModule, ProgramCapability]
-internal sealed class AnniversaryJiaozhaoDeclarations(IProgramTurnQueries turn, IProgramPhaseQueries phase,
-    ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phaseId,
-    ICurrentHandEntryQueries handEntries, IMatchParticipantStateAccess participants,
-    IProgramContentQueries content, IKernelMatchModeRulesAccess mode, IKernelContentRegistryAccess registry,
-    IProgramRuntimeEvents events) : IAnniversaryJiaozhaoDeclarations
-{
-    internal const string Skill = "card:anniversary-jie-jiaozhao";
-    private const string Declaration = "reveal-and-declare";
     private const string RestrictedPrefix = "declared-restricted-";
     private readonly List<AnniversaryJiaozhaoDeclaredEvent> _declarations = [];
     private readonly HashSet<(int Owner, int Turn, int Phase)> _initialUses = [];
 
-    public bool CanStart(CardConversionSource source, int playPhaseInstanceId, int stage) =>
+    private bool CanStartAnniversary(CardConversionSource source, int playPhaseInstanceId, int stage) =>
         (stage == 2 || !_initialUses.Contains((source.OwnerSeat, turn.TurnNumber, playPhaseInstanceId))) &&
-        AllowedNames(source, playPhaseInstanceId, stage).Count > 0;
+        AnniversaryNames(source, playPhaseInstanceId, stage).Count > 0;
 
-    public void Begin(CardConversionSource source, int playPhaseInstanceId, int stage)
+    private void BeginAnniversary(CardConversionSource source, int playPhaseInstanceId, int stage)
     {
-        if (!CanStart(source, playPhaseInstanceId, stage))
+        if (!CanStartAnniversary(source, playPhaseInstanceId, stage))
             throw new InvalidOperationException("矫诏在这个出牌阶段已无法发动。");
         if (stage < 2)
             _initialUses.Add((source.OwnerSeat, turn.TurnNumber, playPhaseInstanceId));
     }
 
-    public IReadOnlyList<CardKind> AllowedNames(CardConversionSource source, int playPhaseInstanceId, int stage)
+    private IReadOnlyList<CardKind> AnniversaryNames(CardConversionSource source, int playPhaseInstanceId, int stage)
     {
-        if (source is not { SkillId: Skill, BindingId: Declaration } ||
+        if (source is not { SkillId: AnniversarySkill, BindingId: Binding } ||
             (uint)source.OwnerSeat >= (uint)participants.Players.Count || !participants.At(source.OwnerSeat).IsAlive ||
             stage is < 0 or > 2 || phase.Phase != TurnPhase.Play ||
             playPhaseInstanceId <= 0 || playPhaseInstanceId != phaseId._cardUseDebitPhaseInstanceId ||
@@ -57,18 +38,18 @@ internal sealed class AnniversaryJiaozhaoDeclarations(IProgramTurnQueries turn, 
         if (stage < 2 && usedCategories != CardUseCategories.None)
             return [];
 
-        return JiaozhaoCardNames.Allowed(content.Skill(Skill).Program!, registry._contentRegistry, mode._modeRules)
+        return AllowedNames(AnniversarySkill)
             .Where(kind => stage < 2 || (usedCategories & CardUseCategoryCatalog.Get(kind)) == CardUseCategories.None)
             .ToArray();
     }
 
-    public void Issue(CardConversionSource source, int declarerSeat, int cardId, long handEntry,
+    private void IssueAnniversary(CardConversionSource source, int declarerSeat, int cardId, long handEntry,
         CardKind kind, int playPhaseInstanceId, int stage)
     {
         if ((uint)declarerSeat >= (uint)participants.Players.Count || !participants.At(declarerSeat).IsAlive ||
             (stage == 0 ? declarerSeat == source.OwnerSeat : declarerSeat != source.OwnerSeat) ||
             (stage < 2 && !_initialUses.Contains((source.OwnerSeat, turn.TurnNumber, playPhaseInstanceId))) ||
-            !AllowedNames(source, playPhaseInstanceId, stage).Contains(kind) ||
+            !AnniversaryNames(source, playPhaseInstanceId, stage).Contains(kind) ||
             handEntries.CurrentHandEntry(source.OwnerSeat, cardId) != handEntry)
             throw new InvalidOperationException("矫诏需要合法的声明者和仍在原手牌区的展示牌。");
 
@@ -79,7 +60,7 @@ internal sealed class AnniversaryJiaozhaoDeclarations(IProgramTurnQueries turn, 
     }
 
     [ProgramCardLegality(ProgramCardLegalityStage.ConfiguredConversionBan, 82031)]
-    internal bool RequiresIssuedHandEntry(ProgramConfiguredViewAsQuery query) => query.Instance.SkillId == Skill;
+    internal bool RequiresIssuedHandEntry(ProgramConfiguredViewAsQuery query) => query.Instance.SkillId == AnniversarySkill;
 
     [ProgramCardLegality(ProgramCardLegalityStage.IssuedSingleCardViewAs, 15)]
     internal IReadOnlyList<ProgramIssuedSingleCardViewAsMatch> FindIssuedConversion(ProgramIssuedSingleCardViewAsQuery query)
@@ -100,7 +81,7 @@ internal sealed class AnniversaryJiaozhaoDeclarations(IProgramTurnQueries turn, 
 
     [ProgramTargetRule(ProgramTargetRulePoint.ConvertedTargetProhibition, 15)]
     internal bool DenyOwnerTarget(ProgramConvertedTargetQuery query) =>
-        query.Source.SkillId == Skill && query.ActorSeat == query.TargetSeat &&
+        query.Source.SkillId == AnniversarySkill && query.ActorSeat == query.TargetSeat &&
         query.Source.BindingId.StartsWith(RestrictedPrefix, StringComparison.Ordinal);
 
     [ProgramRuleObserver(ProgramRulePhase.BeforeEvent, 89670)]

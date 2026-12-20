@@ -66,10 +66,6 @@ internal sealed partial class CoreGameEngineProgramPersistentCombatPoliciesRunti
             _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramDamageHandLimitChangedEvent(state.OwnerSeat, state.SkillId, state.TurnNumber, state.PhaseInstanceId, state.DamageCount));
     }
 
-    public bool HasOpenRecovery(ActualDiscardRecoveryPhaseKey phase) =>
-        _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits.TryGetValue(phase.ActorSeat, out var state) &&
-        state.Recoveries.Any(recovery => recovery.Phase == phase);
-
     public IReadOnlyList<ActualPhaseEndItem> CollectRecovery(ActualDiscardRecoveryPhaseKey phase)
     {
         var limits = _coreGameEngineProgramPersistentCombatPoliciesProgramGameFactionRangeTargetsProgramPlayDamageHandLimitsAccess._programPlayDamageHandLimits;

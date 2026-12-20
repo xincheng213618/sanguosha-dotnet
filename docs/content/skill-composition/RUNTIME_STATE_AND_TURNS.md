@@ -42,6 +42,8 @@
 
 `skipTurnPhases` 仅在受支持窗口接受允许的阶段值。当前阶段跳过、额外阶段、正常流程恢复与额外回合分别保留实际帧和游标；不靠 UI 阶段文案推断真实边界。
 
+`playEnding` 中的 `insertPhase` 可让当前回合角色再执行一个出牌阶段，即使原阶段也是额外阶段。例如【当先】期间发动【观微】，先执行【观微】授予的出牌阶段，随后从原候选继续结清【当先】的出牌阶段，再恢复正常的准备阶段流程。【观微】的支付与【当先】的阶段开始效果各执行一次。见[阶段调度与返回契约](contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
+
 巧变配置使用的判定/摸牌跳过入口及出牌后续点见[当前规则文件](../../../src/Characters/zhang-he/classic/Skills/classic-zhang-he.rules.json)。这种窗口选择的实现时点需要按实际配置描述，不能从官方“阶段开始”文字推定引擎在同一时点询问。
 
 `pendExtraTurn` 将额外回合提交给原生调度。`roundEnding` 在旧轮最后一次实际回合的 `afterTurnEnded` 和子结算完成后、归还游标前打开。正常轮末先结算扣留牌返还，再执行冻结候选。已排队的存活者额外回合优先于轮末；轮末新发行的额外回合仍保留，旧轮只关闭一次，新轮由下一普通回合推进。`roundEnding` 只提供通用回合效果资源。

@@ -5,42 +5,36 @@ namespace CardGame.Core;
 public sealed record MobileJiaozhaoDeclaredEvent(CardConversionSource Issuer, int HolderSeat,
     int CardId, long HandEntry, CardKind DeclaredKind, int PlayPhaseInstanceId) : IGameEvent;
 
+internal sealed partial class JiaozhaoActivationRuntime
+{
+    private bool HasDeclaredInPhase(CardConversionSource source, int holderSeat, int playPhaseInstanceId) =>
+        journal.Read<MobileJiaozhaoDeclaredEvent>().Any(row => row.Issuer == source &&
+            row.HolderSeat == holderSeat && row.PlayPhaseInstanceId == playPhaseInstanceId);
+
+    private void IssueMobile(CardConversionSource source, int holderSeat, int cardId, long handEntry, CardKind kind, int playPhaseInstanceId)
+    {
+        if (source is not { SkillId: MobileSkill, BindingId: Binding } || playPhaseInstanceId <= 0 ||
+            (uint)holderSeat >= (uint)participants.Players.Count || !participants.At(holderSeat).IsAlive ||
+            !AllowedNames(MobileSkill).Contains(kind) || HasDeclaredInPhase(source, holderSeat, playPhaseInstanceId) ||
+            handEntries.CurrentHandEntry(holderSeat, cardId) != handEntry)
+            throw new InvalidOperationException("矫诏需要当前出牌阶段一张可声明的手牌。");
+
+        events.AdvanceFact(new MobileJiaozhaoDeclaredEvent(source, holderSeat, cardId, handEntry, kind, playPhaseInstanceId));
+    }
+}
+
 internal interface IMobileJiaozhaoDeclarations : IProgramRuntimeOperations
 {
-    IReadOnlyList<CardKind> AllowedNames();
-    bool HasDeclaredInPhase(CardConversionSource source, int holderSeat, int playPhaseInstanceId);
-    void Issue(CardConversionSource source, int holderSeat, int cardId, long handEntry, CardKind kind, int playPhaseInstanceId);
     IReadOnlyList<MobileJiaozhaoDeclaredEvent> LiveDeclarations(int issuerSeat);
 }
 
 [ProgramRuntimeModule, ProgramCapability]
 [ProgramPassiveFactRequirements(Skill, ProgramTrackedFact.ActualCardUseHistory)]
 internal sealed class MobileJiaozhaoDeclarations(IProgramEventHistoryQueries journal,
-    IProgramEventBoundaryQueries boundaries, IProgramRuntimeEvents events, ICurrentHandEntryQueries handEntries,
-    IMatchParticipantStateAccess participants, IProgramContentQueries content, IKernelMatchModeRulesAccess mode,
-    IKernelContentRegistryAccess registry)
-    : IMobileJiaozhaoDeclarations
+    IProgramEventBoundaryQueries boundaries, ICurrentHandEntryQueries handEntries,
+    IMatchParticipantStateAccess participants) : IMobileJiaozhaoDeclarations
 {
     internal const string Skill = "card:mobile-jie-jiaozhao";
-    private const string Binding = "reveal-and-declare";
-
-    public IReadOnlyList<CardKind> AllowedNames() =>
-        JiaozhaoCardNames.Allowed(content.Skill(Skill).Program!, registry._contentRegistry, mode._modeRules);
-
-    public bool HasDeclaredInPhase(CardConversionSource source, int holderSeat, int playPhaseInstanceId) =>
-        journal.Read<MobileJiaozhaoDeclaredEvent>().Any(row => row.Issuer == source &&
-            row.HolderSeat == holderSeat && row.PlayPhaseInstanceId == playPhaseInstanceId);
-
-    public void Issue(CardConversionSource source, int holderSeat, int cardId, long handEntry, CardKind kind, int playPhaseInstanceId)
-    {
-        if (source is not { SkillId: Skill, BindingId: Binding } || playPhaseInstanceId <= 0 ||
-            (uint)holderSeat >= (uint)participants.Players.Count || !participants.At(holderSeat).IsAlive ||
-            !AllowedNames().Contains(kind) || HasDeclaredInPhase(source, holderSeat, playPhaseInstanceId) ||
-            handEntries.CurrentHandEntry(holderSeat, cardId) != handEntry)
-            throw new InvalidOperationException("矫诏需要当前出牌阶段一张可声明的手牌。");
-
-        events.AdvanceFact(new MobileJiaozhaoDeclaredEvent(source, holderSeat, cardId, handEntry, kind, playPhaseInstanceId));
-    }
 
     public IReadOnlyList<MobileJiaozhaoDeclaredEvent> LiveDeclarations(int issuerSeat) =>
         CurrentDeclarations().Where(row => row.Issuer.OwnerSeat == issuerSeat && IsLive(row)).ToArray();

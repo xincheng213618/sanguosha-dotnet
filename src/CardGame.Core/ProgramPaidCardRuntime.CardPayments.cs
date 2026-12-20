@@ -400,6 +400,7 @@ internal sealed partial class ProgramPaidCardRuntime
                 CardZoneKind.Authority or CardZoneKind.BuquWound or CardZoneKind.Chunlao) => CardMovementDisclosure.FaceUp,
             _ => CardMovementDisclosure.FaceDown
         };
+        CardLocation? paidDiscard = null;
         if (ProgramCardGiving.Giver(frame, effect.GiveBy, [source]) is { } giver)
             _operations.Give(frame, giver, card, source, destination, reason, effect.Destination == SkillProgramCardDestination.SelectedTargetHand, disclosure, recordMovement);
         else if (effect.Destination == SkillProgramCardDestination.SelectedTargetHand)
@@ -407,7 +408,7 @@ internal sealed partial class ProgramPaidCardRuntime
             if (_operations.MoveToProcessing(frame, card, source, reason, disclosure, recordMovement))
                 _operations.Move(card, CardLocation.Processing, destination, reason, disclosure, recordMovement);
         }
-        else _operations.Move(card, source, destination, reason, disclosure, recordMovement);
+        else paidDiscard = MoveSelectedCard(effect, card, source, destination, reason, disclosure, recordMovement);
         _logicalDiscards.Complete(discardInvocation);
         if (effect.Destination == SkillProgramCardDestination.SelectedTargetEquipment)
         {
@@ -424,7 +425,7 @@ internal sealed partial class ProgramPaidCardRuntime
             _operations.SetCardSet(frame.Id, bind, [card.Id],
                 effect.RevealBeforeMove || effect.SkipIfNoCards && effect.FreezeMovedCardSuit && effect.Destination == SkillProgramCardDestination.DiscardPile && effect.CardOwnerRef?.Kind == ProgramParticipantRef.SelectedTarget
                     ? SkillProgramCardSetVisibility.Public : SkillProgramCardSetVisibility.Private,
-                [_facts.Location(card.Id)], frozenMovedSuit ?? (effect.RevealBeforeMove ? card.Suit : null));
+                [paidDiscard ?? _facts.Location(card.Id)], frozenMovedSuit ?? (effect.RevealBeforeMove ? card.Suit : null));
         if (effect.AwaitMovementTriggers)
         {
             if (!_operations.BeginMovementWindow())
@@ -439,6 +440,23 @@ internal sealed partial class ProgramPaidCardRuntime
 
     internal static CardMoveReason SelectedOwnedCardMoveReason(string skillId) =>
         new($"skill-program.{skillId}.{SkillProgramEffectOp.SelectAndMoveOwnedCard}");
+
+    private CardLocation? MoveSelectedCard(SkillProgramEffect effect, Card card, CardLocation source,
+        CardLocation destination, CardMoveReason reason, CardMovementDisclosure disclosure,
+        Action<CardMovementRecord>? recordMovement = null)
+    {
+        // Capture the actual discard before an equipment lifetime policy can retire the card.
+        // A redirect straight to OutsideGame never enters the discard pile.
+        CardLocation? paid = null;
+        if (effect.ResultBind is not null && destination == CardLocation.DiscardPile && card.EquipmentOrigin is not null)
+            recordMovement += move =>
+            {
+                if (move.CardId == card.Id && move.From == source && move.To == destination && move.Reason == reason)
+                    paid = move.To;
+            };
+        _operations.Move(card, source, destination, reason, disclosure, recordMovement);
+        return paid;
+    }
 
     private bool CanPayIntoCorrespondingZone(Card card, CardLocation source, int recipient,
         bool prohibitReplacingEquipment, string skillId) =>
@@ -582,6 +600,7 @@ internal sealed partial class ProgramPaidCardRuntime
         if(effect.AwaitMovementTriggers)_frames.ReplaceTop(frame=frame with{PendingMovementContinuation=new(ownerSeat,beforeCoverage,effect.CoverageResultBind)});
         var disclosure = effect.RevealBeforeMove || destination.Zone is CardZoneKind.DiscardPile or CardZoneKind.Equipment or CardZoneKind.Judgment
             ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.FaceDown;
+        CardLocation? paidDiscard = null;
         if (ProgramCardGiving.Giver(frame, effect.GiveBy, [source]) is { } giver)
             _operations.Give(frame, giver, card, source, destination, reason, effect.Destination == SkillProgramCardDestination.SelectedTargetHand, disclosure);
         else if (effect.Destination == SkillProgramCardDestination.SelectedTargetHand)
@@ -589,7 +608,7 @@ internal sealed partial class ProgramPaidCardRuntime
             if (_operations.MoveToProcessing(frame, card, source, reason, disclosure))
                 _operations.Move(card, CardLocation.Processing, destination, reason, disclosure: disclosure);
         }
-        else _operations.Move(card, source, destination, reason, disclosure: disclosure);
+        else paidDiscard = MoveSelectedCard(effect, card, source, destination, reason, disclosure);
         _logicalDiscards.Complete(discardInvocation);
         if (effect.Destination == SkillProgramCardDestination.SelectedTargetEquipment)
         {
@@ -606,7 +625,7 @@ internal sealed partial class ProgramPaidCardRuntime
             _operations.SetCardSet(frame.Id, bind, [card.Id],
                 effect.RevealBeforeMove || effect.SkipIfNoCards && effect.FreezeMovedCardSuit && effect.Destination == SkillProgramCardDestination.DiscardPile && effect.CardOwnerRef?.Kind == ProgramParticipantRef.SelectedTarget
                     ? SkillProgramCardSetVisibility.Public : SkillProgramCardSetVisibility.Private,
-                [_facts.Location(card.Id)], frozenMovedSuit ?? (effect.RevealBeforeMove ? card.Suit : null));
+                [paidDiscard ?? _facts.Location(card.Id)], frozenMovedSuit ?? (effect.RevealBeforeMove ? card.Suit : null));
         if (effect.AwaitMovementTriggers)
         {
             if (!_operations.BeginMovementWindow())

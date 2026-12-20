@@ -4,26 +4,14 @@ using CardGame.Core.RuntimeEntries;
 
 namespace CardGame.Core;
 
-internal interface IOlJiePingkou
-{
-    SkillProgramStepOutcome Begin(ProgramSkillFrame frame);
-}
-
-internal sealed class ResolveOlJiePingkouDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+internal sealed class ResolveOlJiePingkouDescriptor : ProgramOwnerChoiceDescriptor<ResolveOlJiePingkouDescriptor>
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveOlJiePingkou;
-    public override ISkillProgramEffectHandler Handler => this;
-    public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy =>
         new(ProgramOperationAiSemantic.SelectTarget, static (_, context) => context.PublicControlValue(3));
 
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader) => ParseOwnerAlways(reader);
-
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireTriggerWindow(SkillProgramTriggerWindow.TurnEnding)];
-
-    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,
-        ISkillProgramEffectHost host) => host.GetCapability<IOlJiePingkou>().Begin(frame);
 
     [ProgramCatalogValidation(922400)]
     private static void Validate(string path, SkillProgram program)
@@ -62,7 +50,7 @@ internal sealed class OlJiePingkouRuntime(IProgramRuntimeFrames frames, IProgram
     IMatchParticipantStateAccess participants, CoreGameEngineTableOrderEntries order,
     CoreGameEngineSkillProgramsEntries damage, IKernelCreateProgramSkillHostOperations programHost,
     IProgramOperationDraws draws, IProgramEndingPhaseReplay repeat,
-    EngineStates.Contracts.ICoreMatchOutcomeWinnerAccess outcome) : IOlJiePingkou
+    EngineStates.Contracts.ICoreMatchOutcomeWinnerAccess outcome) : IProgramFrameOperation<ResolveOlJiePingkouDescriptor>
 {
     internal const string Skill = "card:ol-jie-pingkou";
     private const string Action = "ol-jie-pingkou";

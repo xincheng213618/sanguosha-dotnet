@@ -13,7 +13,8 @@ internal sealed partial class ClanXunChenRuntime(IProgramRuntimeFrames frames, I
     CoreGameEngineAlternatingSuitAndCompletedTopEntries completedMaterials, CoreGameEngineNationalSkillsEntries skills,
     CoreGameEngineProgramSkillChangesEntries skillChanges, CoreGameEnginePrepPoisonOutcomesEntries hpCosts,
     CoreGameEngineHpChangeProgramsEntries hpWindows, CoreGameEngineSkillOwnershipWindowsEntries skillWindows,
-    CoreGameEngineTreatedWoundedEntries wounded, CoreGameEngineProgramLifecycleEntries lifecycle) : IClanXunChenCompletion
+    CoreGameEngineTreatedWoundedEntries wounded, CoreGameEngineProgramLifecycleEntries lifecycle)
+    : IProgramFrameOperation<ClanXunChenCompletionDescriptor>
 {
     private const string Sankuang = "clan:xun-chen-sankuang";
     private const string Beishi = "clan:xun-chen-beishi";

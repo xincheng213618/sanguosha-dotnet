@@ -22,21 +22,14 @@ public sealed partial record ProgramSkillFrame
     public WencanResolution? Wencan { get; init; }
 }
 
-internal sealed class ResolveXiZhengWencanDescriptor : ProgramOperationDescriptorBase, ISkillProgramEffectHandler
+internal sealed class ResolveXiZhengWencanDescriptor : ProgramOwnerChoiceDescriptor<ResolveXiZhengWencanDescriptor>
 {
     public override SkillProgramEffectOp Op => SkillProgramEffectOp.ResolveXiZhengWencan;
-    public override ISkillProgramEffectHandler Handler => this;
-    public override ProgramOperationInteraction Interaction => ProgramOperationInteraction.Choice;
     public override ProgramOperationAiPolicy AiPolicy { get; } = new(ProgramOperationAiSemantic.Damage,
         static (_, context) => context.PublicControlValue(1));
 
-    public override SkillProgramEffect Parse(ProgramOperationNodeReader reader) => ParseOwnerAlways(reader);
-
     public override IReadOnlyList<ProgramResourceOperation> Resources(SkillProgramEffect effect) =>
         [new RequireActivationEntry(), new ReadTargetSet(1, 2)];
-
-    public SkillProgramStepOutcome Execute(SkillProgramEffect effect, ProgramSkillFrame frame, int targetSeat,
-        ISkillProgramEffectHost host) => host.GetCapability<IXiZhengWencan>().Begin(frame);
 }
 
 [ProgramSelectionModule(ProgramSelectionStage.Relationships, 87431, SkillProgramEffectOp.ResolveXiZhengWencan)]
@@ -73,11 +66,6 @@ internal sealed class WencanSelectionValidator : IProgramSelectionValidator
     }
 }
 
-internal interface IXiZhengWencan : IProgramRuntimeOperations
-{
-    SkillProgramStepOutcome Begin(ProgramSkillFrame frame);
-}
-
 [ProgramRuntimeModule, ProgramCapability]
 internal sealed class XiZhengWencan(IProgramRuntimeFrames frames, IProgramRuntimePrompts prompts,
     IMatchParticipantStateAccess participants, ICardZoneQueries zones, IProgramChildWindows children,
@@ -85,7 +73,7 @@ internal sealed class XiZhengWencan(IProgramRuntimeFrames frames, IProgramRuntim
     CoreGameEngineProgramCardPaymentsEntries payments, CoreNativeCardAppearanceEntries appearance,
     CoreGameEngineTableOrderEntries table, ICoreMatchOutcomeWinnerAccess outcome, IKernelContentRegistryAccess content,
     ICoreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess turn,
-    ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phase) : IXiZhengWencan
+    ICoreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdAccess phase) : IProgramFrameOperation<ResolveXiZhengWencanDescriptor>
 {
     private const string Skill = "card:wencan", Activation = "wencan", AnswerAction = "xi-zheng-wencan";
     private const int Order = 87431;

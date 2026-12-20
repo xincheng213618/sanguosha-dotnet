@@ -8,7 +8,6 @@ internal interface IPersistentCombatPolicyProgramHost
 
 internal interface IPlayDamageHandLimitPhaseEnd : IProgramSelectionQuery
 {
-    bool HasOpenRecovery(ActualDiscardRecoveryPhaseKey phase);
     IReadOnlyList<ActualPhaseEndItem> CollectRecovery(ActualDiscardRecoveryPhaseKey phase);
 }
 
