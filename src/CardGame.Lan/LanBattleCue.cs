@@ -4,6 +4,10 @@ using CardGame.Presentation;
 
 namespace CardGame.Lan;
 
+public sealed record LanHarvest(string Stage, long Key,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CardSnapshot>? Cards = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Slot = null);
+
 /// <summary>Public, ordered presentation facts. Never serialize a host event, prompt or movement.</summary>
 public sealed record LanBattleCue(long Sequence, long Revision, BattleCueKind Kind, int SourceSeat,
     IReadOnlyList<int> TargetSeats, string Label, string ActorName, DamageNature Nature)
@@ -12,6 +16,8 @@ public sealed record LanBattleCue(long Sequence, long Revision, BattleCueKind Ki
     public CardKind? CardKind { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSnapshot? PublicCard { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LanHarvest? Harvest { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SkillId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -37,6 +43,7 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
     private const int Capacity = 64;
     private const int HistoryCapacity = 4096;
     private readonly BattleCueProjectionState _projection = new();
+    private readonly Dictionary<long, (long Key, Dictionary<int, int> Slots)> _harvestPools = [];
     private readonly Queue<LanBattleCue> _tail = new();
     private readonly Queue<LanBattleCue> _history = new();
     private long _sequence;
@@ -83,6 +90,33 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
         Snapshot = Array.AsReadOnly(_tail.ToArray());
     }
 
+    private static CardSnapshot Printed(CardSnapshot card) =>
+        new(card.Id, card.Kind, card.Suit, card.Rank, card.DisplayName, card.RankText);
+
+    // Only the public opening sequence is sent as an identifier. A repeated
+    // effect under the same use still opens a new ordered pool of cards.
+    private LanHarvest? HarvestCue(BattleCue cue)
+    {
+        if (cue.SourceCardUseResolutionId is not { } use) return null;
+        if (cue is { Kind: BattleCueKind.PublicReveal, HarvestCards: { Count: > 0 } cards })
+        {
+            _harvestPools[use] = (_sequence + 1, cards.Select((card, index) => (card.Id, index))
+                .ToDictionary(entry => entry.Id, entry => entry.index));
+            return new("Open", _sequence + 1, Array.AsReadOnly(cards.Select(Printed).ToArray()));
+        }
+        if (!_harvestPools.TryGetValue(use, out var pool)) return null;
+        if (cue is { Kind: BattleCueKind.PublicReveal, IsUseCompletion: true })
+        {
+            _harvestPools.Remove(use);
+            return new("Close", pool.Key);
+        }
+        // A pickup can only consume a slot previously opened in this use. A
+        // transfer never introduces a face or emits an arbitrary physical ID.
+        return cue is { Kind: BattleCueKind.CardTransfer, OriginZone: CardZoneKind.Processing,
+            SourceSeat: -1, PublicCardId: { } id, TargetSeats.Count: 1 } && pool.Slots.Remove(id, out var slot)
+            ? new("Pick", pool.Key, Slot: slot) : null;
+    }
+
     public void Append(IEnumerable<EventEnvelope> events, GameSnapshot view)
     {
         var batch = BattleCueProjector.Project(events, view, _projection, includeWholeBatch: true);
@@ -92,6 +126,7 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
             if (cue.IsInquiry) continue;
             var actor = view.Players.FirstOrDefault(player => player.Seat == cue.SourceSeat);
             var name = PublicName(view, cue.SourceSeat);
+            var harvest = HarvestCue(cue);
             // Never forward free-form choice text, a viewer-relative turn label, the hidden
             // material ID of a virtual use or an unrevealed owner's skill.
             var label = cue.Kind switch
@@ -104,20 +139,24 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                 BattleCueKind.Weapon when cue.IsWeaponActivated && cue.WeaponKind is { } weapon =>
                     CardCatalog.Get(weapon).DisplayName,
                 BattleCueKind.Turn => $"{name}的回合",
+                BattleCueKind.PublicReveal when harvest is not null || cue.PublicCard is not null => cue.Label,
+                BattleCueKind.CardTransfer when harvest is { Stage: "Pick" } =>
+                    cue.PublicCard is { } picked ? $"获得【{CardCatalog.Get(picked.Kind).DisplayName}】" : "获得一张牌",
                 BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Draw or
                     BattleCueKind.Dying or BattleCueKind.Death or BattleCueKind.Rescued or BattleCueKind.ChainPropagation => cue.Label,
                 _ => null
             };
             if (label is null) continue;
-            var face = cue.Kind == BattleCueKind.Judgment ? cue.JudgmentCard : cue.PublicCard;
+            var face = harvest is not null ? null : cue.Kind == BattleCueKind.Judgment ? cue.JudgmentCard : cue.PublicCard;
             Push(new(++_sequence, cue.Revision, cue.Kind, cue.SourceSeat, cue.TargetSeats, label, name, cue.Nature)
             {
-                CardKind = cue.CardKind ?? cue.WeaponKind ?? face?.Kind, SkillId = cue.SkillId, HpDelta = cue.HpDelta,
+                CardKind = harvest is not null ? null : cue.CardKind ?? cue.WeaponKind ?? face?.Kind,
+                SkillId = cue.SkillId, HpDelta = cue.HpDelta,
                 RemainingHp = cue.RemainingHp, MaximumHp = cue.MaximumHp, DrawCount = cue.DrawCount,
                 OriginSeat = cue.OriginSeat,
                 TargetNames = preserveTargetNames && cue.TargetSeats.Count > 0
                     ? Array.AsReadOnly(cue.TargetSeats.Select(seat => PublicName(view, seat)).ToArray()) : null,
-                PublicCard = face is null ? null : new(face.Id, face.Kind, face.Suit, face.Rank, face.DisplayName, face.RankText)
+                Harvest = harvest, PublicCard = face is null ? null : Printed(face)
             });
         }
         if (_sequence != previous) Snapshot = Array.AsReadOnly(_tail.ToArray());

@@ -64,6 +64,24 @@ public sealed partial record RoomView(RoomSummary Room, long Version, int Viewer
 {
     public IReadOnlyList<LanBattleCue> Cues { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? PrintedFactions { get; init; }
+
+    // A nameplate is artwork, not an effective faction or a revealed identity.
+    // Use only the current room registry and the seat's already public faces.
+    internal static IReadOnlyDictionary<string, string>? Nameplates(GameSnapshot? view, ContentRegistry? registry)
+    {
+        if (view is null || registry is null || view.ModeKind == ContentModeKind.NationalWarLite) return null;
+        Dictionary<string, string>? result = null;
+        foreach (var player in view.Players)
+        {
+            if (player.IdentityConcealed || !player.IsGeneralPublic || player.FactionId is not null) continue;
+            if (registry.Generals.TryGetValue(player.GeneralId, out var general) && general.FactionId is { Length: > 0 } faction)
+                (result ??= new(StringComparer.Ordinal))[player.GeneralId] = faction;
+        }
+        return result;
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CreateRoomRequest? QuickIdentity { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ClockRunning { get; init; }

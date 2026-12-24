@@ -41,8 +41,18 @@ internal sealed partial class WushuangModeFeature : IMatchModeCommandHandler, IM
     public RuleQueryEvaluation AdjustNumericEvaluation(int seat, RuleQueryEvaluation ordinary, SkillRuleQuery query) =>
         ApplyWushuangEnemyQuota(seat, ordinary, query);
 
-    public PlayerSnapshot ProjectPlayer(PlayerSnapshot player, int viewerSeat, bool revealAll) =>
-        player with { WushuangTacticIds = TacticIds(player.Seat) };
+    public PlayerSnapshot ProjectPlayer(PlayerSnapshot player, int viewerSeat, bool revealAll)
+    {
+        var visible = player with { WushuangTacticIds = TacticIds(player.Seat) };
+        if (!player.IsGeneralPublic || player.IdentityConcealed || player.Skills is not { } skills) return visible;
+        var extra = ExtraSkillIds(player.Seat);
+        if (extra.Any(id => !skills.Any(skill => skill.Id == id))) return visible;
+        return visible with
+        {
+            WushuangExtraSkillIds = Array.AsReadOnly(extra),
+            WushuangFreeSkillSlots = Math.Max(0, WushuangExtraSkillCapacity(player.Seat) - extra.Length)
+        };
+    }
     public GameSnapshot ProjectGame(GameSnapshot game, int viewerSeat, bool revealAll) => game with
     {
         Wushuang = CreateWushuangSnapshot(viewerSeat) is { } shop

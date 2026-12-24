@@ -39,6 +39,11 @@ internal static class LanDuelChecks
                     game.GetPlayActionView(1).JinzhiMaterials is not { RequiredCount: 1 } invoice ||
                     !invoice.CardIds.Contains(material) || game.GetPlayActionView(0).JinzhiMaterials is not null)
                     throw new InvalidOperationException("The guest's conversion materials were missing or disclosed to the host.");
+                var opponentView = game.CreateSnapshot(0).Players.Single(p => p.Seat == 1);
+                if (opponentView.WushuangExtraSkillIds is not IList<string> { IsReadOnly: true } slots ||
+                    !slots.Contains(jinzhi) || slots.Any(id => opponentView.Skills?.Any(s => s.Id == id) != true) ||
+                    opponentView.WushuangFreeSkillSlots != shop.ExtraSkillCapacity - shop.ExtraSkillIds.Count)
+                    throw new InvalidOperationException("The public duel slots must describe only the opponent's visible skills.");
                 var checkpoint = GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint()));
                 var restored = GameReplay.Restore(checkpoint, content);
                 var command = Select(slash);

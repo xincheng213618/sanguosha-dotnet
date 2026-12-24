@@ -32,6 +32,7 @@ public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat
     public int? PublicCardId { get; init; }
     public CardSnapshot? PublicCard { get; init; }
     public IReadOnlyList<int> RevealedCardIds { get; init; } = [];
+    public IReadOnlyList<CardSnapshot>? HarvestCards { get; init; }
     public CardKind? WeaponKind { get; init; }
     public long? WeaponResolutionId { get; init; }
     public bool IsWeaponActivated { get; init; }
@@ -156,8 +157,6 @@ public static class BattleCueProjector
         {
             if (envelope.Payload is GroupCardUsedEvent { CardKind: CardKind.FiveGrains } publicDraft)
                 projectionState.RememberPublicDraftUse(publicDraft.ResolutionId, envelope.Sequence);
-            if (envelope.Payload is CardUseFinishedEvent finishedUse)
-                projectionState.FinishPublicDraftUse(finishedUse.ResolutionId);
             if (envelope.Payload is CardsRevealedEvent revealedCards)
                 projectionState.RememberPublicCards(revealedCards.Cards);
             if (envelope.Payload is ProgramSkillResolvedEvent completed)
@@ -171,9 +170,20 @@ public static class BattleCueProjector
             }
             BattleCue? cue = envelope.Payload switch
             {
+                // A shown hand card stays in hand. Match the committed reveal only
+                // against public faces, never the hand present in the host view.
+                FireAttackCardRevealedEvent shown when playerView.PublicRevealedCards.FirstOrDefault(card =>
+                    card.Id == shown.CardId && card.Kind == shown.CardKind && card.Suit == shown.Suit) is { } face =>
+                    new(envelope.Sequence, BattleCueKind.PublicReveal, shown.TargetSeat, [],
+                        $"展示【{CardCatalog.Get(shown.CardKind).DisplayName}】", Name(shown.TargetSeat))
+                    { CardKind = shown.CardKind, PublicCard = face, SourceCardUseResolutionId = shown.ResolutionId },
                 CardsRevealedEvent revealed when projectionState.IsPublicDraftUse(revealed.ResolutionId) =>
                     new(envelope.Sequence, BattleCueKind.PublicReveal, -1, [], "五谷丰登", "亮牌")
-                    { RevealedCardIds = Array.AsReadOnly(revealed.Cards.Select(card => card.Id).ToArray()) },
+                    { RevealedCardIds = Array.AsReadOnly(revealed.Cards.Select(card => card.Id).ToArray()),
+                        HarvestCards = Array.AsReadOnly(revealed.Cards.ToArray()), SourceCardUseResolutionId = revealed.ResolutionId },
+                CardUseFinishedEvent finished when projectionState.IsPublicDraftUse(finished.ResolutionId) =>
+                    new(envelope.Sequence, BattleCueKind.PublicReveal, -1, [], "五谷丰登", "结算完毕")
+                    { IsUseCompletion = true, SourceCardUseResolutionId = finished.ResolutionId },
                 TargetCardTakenEvent taken => new(envelope.Sequence, BattleCueKind.CardTransfer,
                     taken.TargetSeat, Seats([taken.SourceSeat]), "顺手牵羊 · 获得牌", Name(taken.SourceSeat),
                     Detail: "获得一张牌")
@@ -341,6 +351,8 @@ public static class BattleCueProjector
                 _ => null
             };
 
+            if (envelope.Payload is CardUseFinishedEvent finishedUse)
+                projectionState.FinishPublicDraftUse(finishedUse.ResolutionId);
             if (draws.TryGetValue(envelope.Sequence, out var draw)) cue = draw;
             if (gifts.TryGetValue(envelope.Sequence, out var gift)) cue = gift;
 

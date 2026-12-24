@@ -20,9 +20,17 @@ public static partial class LanActions
         };
     }
 
-    public static IReadOnlyList<LanAction> Describe(GameEngine game, int seat, bool allowRoster = false)
+    public static IReadOnlyList<LanAction> Describe(GameEngine game, int seat, bool allowRoster = false) =>
+        Describe(game, game.CreateSnapshot(seat), allowRoster);
+
+    internal static IReadOnlyList<LanAction> Describe(GameEngine game, GameSnapshot view, bool allowRoster = false) =>
+        Describe(game, view, allowRoster, out _);
+
+    private static IReadOnlyList<LanAction> Describe(GameEngine game, GameSnapshot view, bool allowRoster,
+        out IReadOnlyList<LegalAction> legalActions)
     {
-        var view = game.CreateSnapshot(seat);
+        legalActions = [];
+        var seat = view.HumanSeat;
         var prompt = view.PendingDecision;
         if (prompt is null) return [];
         if (view.Wushuang is { CanShop: true } shop) return DescribeShop(shop);
@@ -57,7 +65,10 @@ public static partial class LanActions
             }];
         }
         if (prompt.Kind == DecisionKind.PlayCard)
-            return DescribePlay(view, game.GetLegalActions(seat));
+        {
+            legalActions = game.GetLegalActions(seat);
+            return DescribePlay(view, legalActions, game.ContentRegistry);
+        }
         var choices = prompt.Choices.Select(choice => new LanAction("choice:" + choice.Id.Value, choice.Description)
         {
             FixedCardIds = choice.Cards,
@@ -69,9 +80,12 @@ public static partial class LanActions
         // National-war reveals can be issued inside a response window as well as on the player's turn.
         // They are native commands and are not included in the ordinary answer choices.
         if (view.ModeKind == ContentModeKind.NationalWarLite)
-            choices.AddRange(game.GetLegalActions(seat).Select((action, index) => (action, index))
+        {
+            legalActions = game.GetLegalActions(seat);
+            choices.AddRange(legalActions.Select((action, index) => (action, index))
                 .Where(item => item.action.Kind == LegalActionKind.RevealGeneral)
-                .Select(item => DescribePlay(view, item.action, item.index)));
+                .Select(item => DescribePlay(view, item.action, item.index, game.ContentRegistry)));
+        }
         return choices;
     }
 
@@ -94,10 +108,23 @@ public static partial class LanActions
                 _ => null
             };
 
-    internal static IReadOnlyList<LanAction> DescribePlay(GameSnapshot view, IReadOnlyList<LegalAction> actions) =>
-        actions.Select((action, index) => DescribePlay(view, action, index)).ToArray();
+    internal static IReadOnlyList<LanAction> DescribePlay(GameSnapshot view, IReadOnlyList<LegalAction> actions,
+        ContentRegistry content) => actions.Select((action, index) => DescribePlay(view, action, index, content)).ToArray();
 
-    private static LanAction DescribePlay(GameSnapshot view, LegalAction action, int index)
+    // Only a published, single-effect activation can name its exact conversion.
+    // The original legal action still owns the activation, payment and targets.
+    private static CardKind? ActivationOutput(ContentRegistry content, LegalAction action)
+    {
+        if (action.Kind != LegalActionKind.UseProgramSkill || action.ProgramSkillOwnerSeat is not null ||
+            action.ProgramSkillId is not { } skill || action.ProgramActivationId is not { } id ||
+            !content.Skills.TryGetValue(skill, out var definition) || definition.Program is not { } program ||
+            program.Activations.SingleOrDefault(a => a.Id == id)?.Effects is not
+                [{ Op: SkillProgramEffectOp.UseSelectedCardsAs, SourceBind: { } bind, OutputKind: { } kind }])
+            return null;
+        return program.ViewAs.Any(rule => rule.Id == bind && rule.ForPlay && rule.OutputKind == kind) ? kind : null;
+    }
+
+    private static LanAction DescribePlay(GameSnapshot view, LegalAction action, int index, ContentRegistry content)
     {
         var id = "play:" + index;
         if (action.Kind is not (LegalActionKind.UseEquipmentEffect or LegalActionKind.UseProgramSkill))
@@ -113,7 +140,7 @@ public static partial class LanActions
             action.MaxTargetCount, action.SelectableCardIds, action.SelectableTargetSeats)
         {
             Kind = action.Kind.ToString(), SkillId = action.ProgramSkillId, EquipmentKind = action.EquipmentKind,
-            PlayedCardKind = action.PlayedCardKind,
+            PlayedCardKind = action.PlayedCardKind ?? ActivationOutput(content, action),
             SelectedCardCountMatchesTargets = action.SelectedCardCountMatchesTargets,
             SelectedCardsSameSuit = action.SelectedCardsSameSuit,
             SelectedCardsDistinctSuits = action.SelectedCardsDistinctSuits,
@@ -137,7 +164,7 @@ public static partial class LanActions
         var prompt = view.PendingDecision ?? throw new RoomException("现在没有轮到你操作。", 409);
         if (input.ExpectedRevision != view.Revision || input.PromptId != prompt.PromptId.Value)
             throw new RoomException("牌局已经更新，请根据最新提示重新选择。", 409);
-        var action = Describe(game, seat, allowRoster).SingleOrDefault(a => a.Id == input.ActionId)
+        var action = Describe(game, view, allowRoster, out var legalActions).SingleOrDefault(a => a.Id == input.ActionId)
             ?? throw new RoomException("这项操作已不可用。", 409);
         if (input.TargetHandSlot is { } slot && (prompt.Kind != DecisionKind.PlayCard ||
             action.Kind is not (nameof(LegalActionKind.Snatch) or nameof(LegalActionKind.Dismantlement)) ||
@@ -161,7 +188,8 @@ public static partial class LanActions
             return new DiscardCardsCommand(seat, cards, prompt.PromptId, view.Revision);
         if (input.ActionId.StartsWith("choice:", StringComparison.Ordinal))
             return new AnswerPromptCommand(seat, prompt.PromptId, new ChoiceId(input.ActionId[7..]), view.Revision);
-        var legal = game.GetLegalActions(seat)[int.Parse(input.ActionId[5..], System.Globalization.CultureInfo.InvariantCulture)];
+        // Use the exact list that authorized this action handle on the current prompt.
+        var legal = legalActions[int.Parse(input.ActionId[5..], System.Globalization.CultureInfo.InvariantCulture)];
         var command = CreatePlayCommand(view, legal, cards, targets);
         return command is PlayCardCommand play && input.TargetHandSlot.HasValue
             ? play with { TargetHandSlot = input.TargetHandSlot } : command;

@@ -590,6 +590,7 @@ var tests = new (string Name, Action Body)[]
     ("Multiplayer: human seats prompts privacy and cold replay", MultiplayerChecks.MultipleHumansWaitRespondAndReplay),
     ("LAN rooms: supplied Slash excludes a private own-use policy and replays", LanProvidedSlashChecks.OwnUse),
     ("LAN rooms: original grain counterspell keeps its source and rank on replay", LanPublicPileChecks.GrainCounterspell),
+    ("LAN rooms: Longhun projects exact conversion outputs and retains its skill command", LanConversionChecks.Longhun),
     ("LAN rooms: HTTP players AI isolation retries and match completion", LanRoomChecks.HttpPlayersAiAndIsolation),
     ("LAN rooms: WebSocket privacy reconnect and military decks", LanStreamChecks.StreamsAndQuickMatch),
     ("LAN rooms: atomic creation idle retirement and isolation", LanStreamChecks.RoomLifetime),
@@ -609,6 +610,9 @@ var tests = new (string Name, Action Body)[]
     ("LAN duel: the guest keeps a fresh shop after host handover", LanModeChecks.DuelHandover),
     ("LAN duel: guest Jinzhi shop purchase and payment survive replay", LanDuelChecks.GuestPurchase),
     ("LAN participants: Hell invitation continues after a player's first gift", LanParticipantChecks.HellInvitation),
+    ("LAN Fire Attack: only commit the matching public face without payment", LanHarvestChecks.FireAttack),
+    ("LAN Harvest: ordered public pool, picks and repeated effects", LanHarvestChecks.PublicDraft),
+    ("LAN Harvest: eight-seat selection and a nullified recipient", LanHarvestChecks.RoomDraft),
     ("LAN participants: Shanhe NPC gifts and private continuation replay", LanParticipantChecks.ShanheInvitation),
     ("LAN modes: Nian server clock and unattended expiry", LanModeChecks.TimedNian),
     ("LAN modes: Shenwu Xunyou obtains judgment-zone cards", LanModeChecks.ShenwuJudgment),
@@ -2080,7 +2084,10 @@ static void StandardContentRegistryBuilds()
     TrueWithMessage(!string.IsNullOrWhiteSpace(registry.ContentHash), "registry exposes a content hash");
     Equal(registry.ContentHash, secondRegistry.ContentHash);
     Equal(35, registry.Cards.Count);
-    Equal(14, registry.Skills.Count);
+    Equal(16, registry.Skills.Count);
+    foreach (var equipment in new[] { "shenwu:delusion-crown", "equipment:chiwen-pendant" })
+        TrueWithMessage(registry.GetSkill(equipment) is { Program: not null, Tags: SkillTag.Locked },
+            $"{equipment} registers its shared, locked equipment program");
     Equal(
         "装备至防具槽；成为普通/火/雷杀的直接目标时可选择公开判定，红色判定牌视为闪。",
         registry.GetCard("standard:bagua").Description);

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CardGame.Core;
@@ -173,10 +174,34 @@ internal sealed class CharacterContentCatalog
                 pools.Add(pool.Key, System.Array.AsReadOnly(pool.OrderBy(entry => entry.Order).Select(entry => entry.Id).ToArray()));
             }
             result.Add(packageId, new PackageEntries(ordered, new Lazy<IReadOnlyList<object>>(
-                () => System.Array.AsReadOnly(ordered.Select(Bind).ToArray()), LazyThreadSafetyMode.ExecutionAndPublication),
+                () => BindPackage(ordered), LazyThreadSafetyMode.ExecutionAndPublication),
                 new ReadOnlyDictionary<string, IReadOnlyList<string>>(pools)));
         }
         return new CharacterContentCatalog(new ReadOnlyDictionary<string, PackageEntries>(result));
+    }
+
+    private static IReadOnlyList<object> BindPackage(Declaration[] ordered)
+    {
+        var workers = Math.Min(Environment.ProcessorCount, 4);
+        if (workers == 1 || ordered.Length < 64 || ordered.Count(entry => entry.Bundle is not null) < 64)
+            return System.Array.AsReadOnly(ordered.Select(Bind).ToArray());
+
+        // Only resolve independent, immutable bundles here. RegisterDefinitions still writes to
+        // the builder on the caller's thread, in manifest order, after the entire package succeeds.
+        var definitions = new object[ordered.Length];
+        var errors = new ExceptionDispatchInfo?[ordered.Length];
+        var result = Parallel.For(0, ordered.Length, new ParallelOptions { MaxDegreeOfParallelism = workers }, (i, loop) =>
+        {
+            try { definitions[i] = Bind(ordered[i]); }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                errors[i] = ExceptionDispatchInfo.Capture(error);
+                // Complete earlier declarations so the first error is independent of worker timing.
+                loop.Break();
+            }
+        });
+        if (result.LowestBreakIteration is long first) errors[first]!.Throw();
+        return System.Array.AsReadOnly(definitions);
     }
 
     private static object Bind(Declaration declaration)

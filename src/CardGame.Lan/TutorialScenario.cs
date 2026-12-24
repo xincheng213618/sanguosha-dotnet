@@ -75,7 +75,11 @@ public static class TutorialScenario
         var room = new RoomSummary($"lesson-{lesson.Action}", "新手演练", "tutorial", "新手演练", seats.Length,
             1, seats.Length - 1, RoomPhase.Playing) { DeckId = "standard:basic-demo" };
         var view = new RoomView(room, game.Revision, 0, true, seats, snapshot, input is null ? allowed : [], [])
-            { Cues = feed.Snapshot, SkillProgress = SkillProgressProjector.ForViewer(snapshot, 0, game.ContentRegistry) };
+        {
+            Cues = feed.Snapshot,
+            PrintedFactions = RoomView.Nameplates(snapshot, game.ContentRegistry),
+            SkillProgress = SkillProgressProjector.ForViewer(snapshot, 0, game.ContentRegistry)
+        };
         return new(view, input is not null, input is null ? lesson.Instruction : lesson.Success);
     }
 

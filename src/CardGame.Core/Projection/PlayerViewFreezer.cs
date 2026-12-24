@@ -51,6 +51,7 @@ internal static class PlayerViewFreezer
             ? Array.AsReadOnly(whirls.Select(p => p with { Cards = FreezeViewList(p.Cards) }).ToArray()) : null,
         Markers = FreezeViewList(player.Markers),
         WushuangTacticIds = FreezeViewList(player.WushuangTacticIds),
+        WushuangExtraSkillIds = FreezeViewList(player.WushuangExtraSkillIds),
         ActiveEffects = FreezeViewList(player.ActiveEffects),
         WoodenOxGrain = FreezeViewList(player.WoodenOxGrain),
         BuquWounds = FreezeViewList(player.BuquWounds),

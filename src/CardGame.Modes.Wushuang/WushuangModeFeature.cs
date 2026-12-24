@@ -35,13 +35,16 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
     public bool HasWushuangIntermissionBoundary() => _host.Frames.FirstOrDefault() is WushuangIntermissionFrame f &&
         f.SeatCursor >= 0 && f.SeatCursor <= _host.PlayerCount && IsValidSeat(f.EndedSeat) &&
         _host.Frames.Count(frame => frame is WushuangIntermissionFrame) == 1;
+    private string[] ExtraSkillIds(int seat) => _host.Player(seat).SkillGrants
+        .Where(g => g.SourceId == WushuangGrantSource).Select(g => g.SkillId).ToArray();
+
     public WushuangSnapshot? CreateWushuangSnapshot(int viewerSeat)
     {
         if (!IsValidSeat(viewerSeat)) return null;
         var p = _players.GetValueOrDefault(viewerSeat);
         var intermission = _host.Frames.OfType<WushuangIntermissionFrame>().LastOrDefault();
         var f = intermission?.SeatCursor == viewerSeat ? intermission : null;
-        var extra = _host.Player(viewerSeat).SkillGrants.Where(g => g.SourceId == WushuangGrantSource).Select(g => g.SkillId).ToArray();
+        var extra = ExtraSkillIds(viewerSeat);
         return new(viewerSeat, 1, 0, 0, p?.Tokens ?? 0, Array.AsReadOnly(extra),
             p?.Offers ?? Array.AsReadOnly(Array.Empty<WushuangShopOffer>()), CanUseWushuangShop(viewerSeat), p?.FreeRerolls > 0 ? 0 : 1, 0, WushuangRemainingMilliseconds!.Value, _host.Revision)
         {

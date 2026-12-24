@@ -23,7 +23,9 @@ public sealed partial class ShanhePlayer
     private static string GeneralName(string id) =>
         Catalog.PlayerRosterRegistry.Generals.TryGetValue(id, out var general) ? general.Name : id;
 
-    public object View() => new
+    public object View() => Project(_battle is { IsFaulted: false } game ? game.CreateSnapshot(0) : null);
+
+    private object Project(GameSnapshot? battle) => new
     {
         Version = _version, HasSave = _saves.Exists, HasCodex = _books.Exists, SavedAt = _savedAt,
         SaveIssue = _saveIssue, CodexIssue = _codexIssue, SettlementPending = _settlementPending,
@@ -39,16 +41,16 @@ public sealed partial class ShanhePlayer
                 Claimed = ShanheGuideTaskSettlement.HasClaimed(_profile, t.SourceId)
             }).ToArray()
         },
-        Run = _journey is { } session ? Expedition(session) : null,
-        Battle = BattleView()
+        Run = _journey is { } session ? Expedition(session, battle) : null,
+        Battle = BattleView(battle)
     };
 
     // Never serialize a pending battle setup, encounter pools or an expedition checkpoint:
     // they include seeds and candidates which the viewer has not yet seen.
-    private object Expedition(ShanheCampaignSession session)
+    private object Expedition(ShanheCampaignSession session, GameSnapshot? battle)
     {
         var state = session.Snapshot;
-        var live = _battle is { IsFaulted: false } game && game.State.Status != EngineStatus.Completed
+        var live = _battle is { IsFaulted: false } game && battle is { Status: not EngineStatus.Completed }
             ? game.CreateShanheMarketSnapshot(0) : null;
         var build = live ?? state;
         var region = ShanheMapArt.Region(session.ActiveChapterRouteId);

@@ -61,6 +61,7 @@ public sealed partial class ShanhePlayer
         Verify(request.Version);
         if (_settlementPending && request.Operation is not ("settle" or "dismiss"))
             throw new RoomException("上次结算未完成，请先重试结算。");
+        GameSnapshot? battle = null;
         switch (request.Operation)
         {
             case "start": Start(request); break;
@@ -69,7 +70,7 @@ public sealed partial class ShanhePlayer
             case "unlock": case "equip": case "remove":
             case "plan-select": case "plan-create": case "plan-rename": case "plan-delete":
                 UpdateBook(request); break;
-            case "begin": BeginBattle(); break;
+            case "begin": battle = BeginBattle(); break;
             case "save":
                 if (_journey is null || _battle?.State.Status == EngineStatus.Completed)
                     throw new RoomException("当前没有可保存的征程。");
@@ -94,11 +95,11 @@ public sealed partial class ShanhePlayer
                 ResetBattle();
                 break;
             case "input": case "bot": case "buy" when _battle is not null: case "refresh" when _battle is not null:
-                Play(request); break;
+                battle = Play(request); break;
             default: Travel(request); break;
         }
         _version = Guid.NewGuid();
-        return View();
+        return battle is null ? View() : Project(battle);
     }
 
     private void Start(ShanheInput input)

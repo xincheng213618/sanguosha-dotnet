@@ -19,9 +19,15 @@ public enum WushuangShopPhase { Closed, OpeningTactic, Shopping }
 
 public sealed partial record PlayerSnapshot
 {
-    /// <summary>Public acquired tactics, independent of the private shop and extra skill slots.</summary>
+    /// <summary>Public acquired tactics, independent of the private shop.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? WushuangTacticIds { get; init; }
+
+    /// <summary>Extra-slot layout only when all equipped skills are already public to the viewer.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WushuangExtraSkillIds { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? WushuangFreeSkillSlots { get; init; }
 }
 
 public sealed record WushuangShopOffer(string Id, string Name, string Description, int Cost,

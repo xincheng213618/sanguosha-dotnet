@@ -234,6 +234,7 @@ public sealed partial class GameRoom
                     : new(false, "同一个请求编号不能用于不同操作。", View(seat));
             var accepted = false;
             string? error = null;
+            GameSnapshot? host = null;
             if (_phase != RoomPhase.Playing || _game is null) error = "当前牌局不能接受操作。";
             else
             {
@@ -248,7 +249,7 @@ public sealed partial class GameRoom
                     error = result.Error?.Message;
                     if (accepted || clockChanged)
                     {
-                        AdvanceMatch(eventIndex);
+                        host = AdvanceMatch(eventIndex);
                         Changed(null);
                     }
                 }
@@ -258,7 +259,7 @@ public sealed partial class GameRoom
             member.Requests[input.RequestId] = (fingerprint, accepted, error);
             member.RequestOrder.Enqueue(input.RequestId);
             if (member.RequestOrder.Count > 128) member.Requests.Remove(member.RequestOrder.Dequeue());
-            return new(accepted, error, View(seat));
+            return new(accepted, error, View(seat, host));
         }
     }
 
@@ -286,9 +287,9 @@ public sealed partial class GameRoom
             }, OverrideContent ?? LanContent.ForMode(Mode));
             var start = GameDiagnostics.Submit(_game, new StartGameCommand(), Reports);
             if (!start.Accepted) throw new InvalidOperationException(start.Error?.Message);
-            Pump();
-            AddPublicEvents(0);
-            _phase = _game.State.Status == EngineStatus.Completed ? RoomPhase.Completed : RoomPhase.Playing;
+            var host = Pump();
+            AddPublicEvents(0, host);
+            _phase = host.Status == EngineStatus.Completed ? RoomPhase.Completed : RoomPhase.Playing;
             Changed(_phase == RoomPhase.Completed ? "本局已结束。" : "对局开始，请按各自的提示操作。");
         }
         catch (Exception error) { throw FaultMatch(error, "start"); }
@@ -302,34 +303,40 @@ public sealed partial class GameRoom
         return incident;
     }
 
-    private void AdvanceMatch(int eventIndex)
+    private GameSnapshot AdvanceMatch(int eventIndex)
     {
-        Pump();
-        AddPublicEvents(eventIndex);
-        if (_game!.State.Status != EngineStatus.Completed) return;
-        _phase = RoomPhase.Completed;
-        _messages.Add("本局已结束。");
+        var host = Pump();
+        AddPublicEvents(eventIndex, host);
+        if (host.Status == EngineStatus.Completed)
+        {
+            _phase = RoomPhase.Completed;
+            _messages.Add("本局已结束。");
+        }
+        return host;
     }
 
-    private void Pump()
+    private GameSnapshot Pump()
     {
         var game = _game!;
         var advances = 0;
         // A dead spectator may be the last connected member. Several full turns of
         // replacement decisions can then be necessary before a terminal state.
-        for (var step = 0; game.State.Status != EngineStatus.Completed; step++)
+        for (var step = 0; ; step++)
         {
+            // State also builds a full snapshot. Keep only the post-command host view for this step.
+            var host = game.CreateSnapshot(_hostSeat);
+            if (host.Status == EngineStatus.Completed) return host;
             if (step >= 8192) throw new InvalidOperationException("Replacement players did not reach a player boundary.");
             GameCommand? command = null;
             for (var seat = 0; seat < _members.Length; seat++)
             {
                 if (_members[seat] is null && !_replacements.ContainsKey(seat)) continue;
-                var view = game.CreateSnapshot(seat);
+                var view = seat == _hostSeat ? host : game.CreateSnapshot(seat);
                 if (view.PendingDecision is null) continue;
                 if (_members[seat] is not null)
                 {
                     command = ForcedAnswer(game, view.PendingDecision);
-                    if (command is null) return;
+                    if (command is null) return host;
                     break;
                 }
                 var bot = _replacements[seat];
@@ -376,7 +383,7 @@ public sealed partial class GameRoom
             : null;
     }
 
-    private RoomView View(int seat)
+    private RoomView View(int seat, GameSnapshot? host = null)
     {
         if (_views.TryGetValue(seat, out var cached)) return WithClock(cached);
         var seats = Enumerable.Range(0, _members.Length).Select(i => new RoomSeat(i,
@@ -387,18 +394,22 @@ public sealed partial class GameRoom
                 CanRelease = _phase is RoomPhase.Waiting or RoomPhase.Playing && _members[i]?.CanRelease == true
             }).ToArray();
         // Never use GameEngine.State/CommandResult.State here: they belong to the legacy primary viewer.
-        var game = _game is not null && !_game.IsFaulted ? _game.CreateSnapshot(seat) : null;
+        var game = _game is not { IsFaulted: false } engine ? null
+            : seat == _hostSeat && host?.HumanSeat == seat && host.Revision == engine.Revision
+                ? host : engine.CreateSnapshot(seat);
         if (game is not null && _replacements.Count > 0)
             game = game with { Players = game.Players.Select(player => _replacements.ContainsKey(player.Seat)
                 ? player with { IsHuman = false } : player).ToArray() };
         var play = _phase == RoomPhase.Playing && game is { PendingDecision.Kind: DecisionKind.PlayCard } &&
             game.HumanSeat == seat && game.PendingDecision.PlayerSeat == seat && game.Wushuang is not { CanShop: true }
             ? _game!.GetPlayActionView(seat) : null;
-        var actions = play is not null ? LanActions.DescribePlay(game!, play.LegalActions)
-            : _phase == RoomPhase.Playing ? LanActions.Describe(_game!, seat, IsQuickMatch) : [];
+        var actions = play is not null ? LanActions.DescribePlay(game!, play.LegalActions, _game!.ContentRegistry)
+            : _phase == RoomPhase.Playing && game?.PendingDecision is not null
+                ? LanActions.Describe(_game!, game, IsQuickMatch) : [];
         var view = new RoomView(_summary, _version, seat, seat == _hostSeat, seats, game, actions, _messages.ToArray())
         {
             HandGuidance = play?.HandGuidance,
+            PrintedFactions = RoomView.Nameplates(game, _game?.ContentRegistry),
             QuickIdentity = IsQuickMatch && Mode.Category == "identity" && seat == _hostSeat &&
                 game?.PendingDecision?.Kind == DecisionKind.SelectGeneral &&
                 string.IsNullOrEmpty(game.Players[seat].GeneralId) ? Setup : null,
@@ -413,10 +424,10 @@ public sealed partial class GameRoom
         return WithClock(view);
     }
 
-    private void AddPublicEvents(int start)
+    private void AddPublicEvents(int start, GameSnapshot host)
     {
         var committed = _game!.Events.Skip(start).ToArray();
-        _feed.Append(committed, _game.CreateSnapshot(_hostSeat));
+        _feed.Append(committed, host);
         foreach (var envelope in committed)
         {
             if (Mode.Category == "activity") ObserveActivity(envelope.Payload);
