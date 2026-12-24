@@ -23,6 +23,10 @@ internal static class ShanheUnlimitedRefreshChecks
         Buy(session, session.Snapshot.ShopItems.First(item => item.Reward?.Id.StartsWith("card-", StringComparison.Ordinal) == true), 100);
         var oldQuote = session.Snapshot;
         Buy(session, session.Snapshot.ShopItems.Single(item => item.Reward?.Id == Final), 700);
+        Need(!oldQuote.Schools.Single(p => p.School.Id == 1).IsComplete &&
+            session.Snapshot.Schools.Single(p => p.School.Id == 1) is { IsComplete: true } currentSchool &&
+            currentSchool.OwnedCounts.SequenceEqual([2, 2, 2, 1]),
+            "The public market snapshot includes the earned tier immediately and keeps the prior quote frozen.");
         Need(session.Snapshot.Gold == 2500 && session.Snapshot.TacticIds.Count == 7 &&
             session.GetSchoolProgress().Single(p => p.School.Id == 1).IsComplete && !oldQuote.ShopPaidRefreshUnlimited,
             "Buying the real missing legendary component completes 2/2/2/1 immediately without a separate bundle or old-quote mutation.");

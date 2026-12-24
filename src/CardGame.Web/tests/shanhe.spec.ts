@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { Command, JourneyView } from '../src/shanhe/protocol'
+import type { Command, JourneyView, Setup } from '../src/shanhe/protocol'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const click = (page: Page, name: string) => button(page, name).click()
@@ -19,8 +19,8 @@ async function prepare(page: Page) {
   await page.goto('/#shanhe')
   await expect(button(page, '新的征程')).toBeVisible({ timeout: 45000 })
   await click(page, '新的征程')
-  await expect(page.locator('.sh-recruits button')).toHaveCount(5)
-  await expect(page.locator('select[aria-label="难度"] option')).toHaveCount(25)
+  await expect(page.locator('.sh-recruits button[data-general]')).toHaveCount(5)
+  await expect(button(page, '确认出征')).toBeDisabled()
   await click(page, '五阶 · 重生')
   await click(page, '自选武将')
   await page.getByRole('searchbox').fill('classic:guan-yu')
@@ -33,14 +33,83 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('card.profile', JSON.stringify({ name: '行旅', speed: 2, effects: false })))
 })
 
+test('山河图 · 任务分册、候选换将与小屏确认均不提前写入征程', async ({ page }) => {
+  const commands: Command[] = []
+  page.on('request', r => {
+    if (r.url().endsWith('/api/shanhe/command')) commands.push(r.postDataJSON())
+  })
+  // Use the real entries but constrain the draw to five people with one pair of editions.
+  await page.route('**/api/shanhe/setup', async route => {
+    const response = await route.fetch()
+    const setup: Setup = await response.json()
+    const pool = ['classic:guan-yu', 'boundary:guan-yu', 'classic:cao-cao', 'classic:sun-quan', 'classic:zhao-yun', 'classic:zhang-fei']
+    setup.generals = setup.generals.filter(g => pool.includes(g.id))
+    await route.fulfill({ response, json: setup })
+  })
+  await page.goto('/#shanhe')
+  await click(page, '任务')
+  const rows = page.locator('.sh-register-pages article')
+  await expect(rows).toHaveCount(6)
+  await click(page, '第二阶段')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toContainText('武圣立威')
+  await click(page, '征程记录')
+  await expect(button(page, '仅看通关')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await click(page, '新的征程')
+  await expect(page.locator('.sh-recruits [data-general]')).toHaveCount(5)
+  const swap = page.locator('.sh-swap')
+  await swap.click()
+  await page.keyboard.press('Escape')
+  await expect(button(page, '确认出征')).toBeDisabled()
+  await swap.click()
+  const alternative = page.locator('.sh-variants button[aria-pressed=false]')
+  const id = await alternative.getAttribute('data-general')
+  await alternative.click()
+  await expect(page.locator('.sh-recruits button[aria-pressed=true]')).toHaveAttribute('data-general', id!)
+  for (const [width,height] of [[320,568],[844,390]]) {
+    await page.setViewportSize({ width,height })
+    await expect(page.locator('.sh-general h2')).toContainText('关羽')
+    await expect(button(page, '确认出征')).toBeInViewport({ ratio: 0.98 })
+  }
+  expect(commands).toEqual([])
+  await command(page, button(page, '确认出征'), 'start')
+  expect(commands.map(c => [c.operation,c.id])).toEqual([['start',id]])
+})
+
 test('山河图 · 原生地图、战斗退出、关卡重试与浏览器身份隔离', async ({ page, browser }) => {
   await prepare(page)
+  await click(page, '选择难度')
+  const groups = page.locator('.sh-tier-grid nav button')
+  await expect(groups).toHaveCount(5)
+  for (const group of await groups.all()) {
+    await group.click()
+    await expect(page.locator('.sh-tier-levels button')).toHaveCount(5)
+  }
+  await page.locator('.sh-tier-levels button').last().click()
+  await expect(button(page, '提高难度')).toBeDisabled()
+  await click(page, '难度说明')
+  await expect(page.locator('.sh-ladder > div')).toHaveCount(25)
+  const current = page.locator('.sh-ladder [aria-current=true]')
+  await expect(current).toContainText('炼狱5')
+  await expect(current).toBeInViewport({ ratio: 0.98 })
+  await page.keyboard.press('Escape')
+  await expect(button(page, '提高难度')).toBeDisabled()
+  await click(page, '关闭')
+  await click(page, '篇章说明')
+  await expect(page.locator('.sh-guide details[open]')).toContainText('追击')
+  await page.keyboard.press('Escape')
   const initial = await command(page, button(page, '确认出征'), 'start')
+  expect(initial.run?.difficulty).toBe(1)
   expect(initial.run?.phase).toBe('Map')
   expect(initial.run?.playerRank).toBe(5)
   await expect(page.locator('.sh-site.open')).toHaveCount(2)
+  await click(page, '难度说明')
+  await expect(current).toContainText('普通1')
+  await expect(current).toBeInViewport({ ratio: 0.98 })
+  await click(page, '关闭')
   expect(await page.locator('.sh-atlas').evaluate(e => getComputedStyle(e).backgroundImage)).toContain('map5_')
-  await click(page, '查看敌情')
+  await page.locator('.sh-site.open').first().click()
   await expect(page.locator('.sh-member').first()).toBeVisible()
   const attempt = await command(page, button(page, '进入战斗'), 'begin')
   expect(attempt.battle?.game?.pendingDecision?.kind).toBe('OpeningHand')
@@ -77,6 +146,27 @@ test('山河图 · 原生地图、战斗退出、关卡重试与浏览器身份�
   expect((await state(page)).run?.pending?.attemptNumber).toBe(2)
 })
 
+test('山河册 · 连续装备优先使用空槽，滚动到后排仍可读图', async ({ page }) => {
+  await page.goto('/#shanhe')
+  await click(page, '存档管理')
+  await page.getByLabel('导入山河册').setInputFiles({ name: 'codex.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ FormatVersion: 1, Books: 180 })) })
+  await click(page, '确认导入')
+  await click(page, '山河册')
+  for (const [i, id] of [2, 16].entries()) {
+    await page.locator('.sh-tree [data-entry="' + id + '"]').click()
+    await page.getByRole('button', { name: /^研习路线 ·/ }).click()
+    await command(page, button(page, '确认研习'), 'unlock')
+    await command(page, button(page, '装备至第 ' + (i+1) + ' 位'), 'equip')
+    await click(page, '收起条目')
+  }
+  const equipped = (await state(page)).profile.equippedTacticIds
+  expect(equipped.slice(0,2)).toEqual(['codex-2', 'tactic-ruoxi'])
+  const icon = page.locator('.sh-tree img.sh-icon').last()
+  await icon.scrollIntoViewIfNeeded()
+  await expect.poll(() => icon.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+})
+
 test('山河册 · 桌面版进度、研习、方案复制、出征草拟和结算', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/#shanhe')
@@ -95,23 +185,39 @@ test('山河册 · 桌面版进度、研习、方案复制、出征草拟和结�
   expect(studied.profile.books).toBe(14)
   const equipped = await command(page, button(page, '装备至第 1 位'), 'equip')
   expect(equipped.profile.equippedTacticIds[0]).toBe('codex-2')
+  await click(page, '收起条目')
   await click(page, '复制方案')
   await page.getByLabel('方案名称').fill('战法副本')
   await command(page, button(page, '确认复制'), 'plan-create')
+  const slot = page.locator('.sh-slots button').first()
+  await slot.click()
+  await expect(page.locator('.sh-pick-list button')).toContainText('传承')
   const changed = await command(page, button(page, '卸下战法'), 'remove')
   expect(changed.profile.equippedTacticIds[0]).toBeNull()
   const original = changed.profile.loadoutPlans[0]
   expect(original.equippedTacticIds[0]).toBe('codex-2')
   await page.getByLabel('战法方案').selectOption(original.id)
+  await expect(slot).toHaveAttribute('data-equipped','true')
+  await page.locator('.sh-slots button').nth(1).click()
+  await expect(page.locator('.sh-pick-list button')).toHaveCount(0)
+  await expect(page.locator('.sh-pick-empty')).toContainText('暂无可装备的战法')
+  await click(page, '返回山河册')
+  await slot.click()
   await expect(button(page, '卸下战法')).toBeEnabled()
+  await page.keyboard.press('Escape')
   await click(page, '关闭')
   await click(page, '新的征程')
+  await page.locator('.sh-recruits button').first().click()
   const began = await command(page, button(page, '确认出征'), 'start')
   expect(began.run?.phase).toBe('OpeningSkillDraft')
-  await page.locator('.sh-offer').first().click()
-  await click(page, '重新选择')
+  const offers = page.locator('.spoils-card[aria-pressed]')
+  await offers.first().click()
+  await offers.nth(1).click()
+  await expect(offers.nth(1)).toHaveAttribute('aria-pressed', 'true')
   expect((await state(page)).version).toEqual(began.version)
-  await page.locator('.sh-offer').first().click()
+  await page.keyboard.press('Escape')
+  await expect(button(page,'确认领取')).toBeDisabled()
+  await offers.first().click()
   await command(page, button(page,'确认领取'), 'opening')
   await expect(page.locator('.sh-route')).toBeVisible()
   const progress = await (await page.request.get('/api/shanhe/export/campaign')).json()
@@ -154,7 +260,11 @@ async function checkMarket(page: Page, stock: NonNullable<JourneyView['run']>['s
 test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page }) => {
   await prepare(page)
   await click(page, '2026专属形态')
-  await expect(page.locator('select[aria-label="难度"] option')).toHaveCount(3)
+  await click(page, '选择难度')
+  await expect(page.locator('.sh-tier-levels button')).toHaveCount(3)
+  await click(page, '提高难度')
+  await click(page, '降低难度')
+  await click(page, '确定')
   const start = await command(page, button(page, '确认出征'), 'start')
   expect(start.run?.hasPersistentMarket).toBe(true)
   const screen = page.viewportSize()!
@@ -181,10 +291,12 @@ test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page })
   await expect.poll(() => face.locator('.card-picture').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   expect((await state(page)).version).toEqual(start.version)
   await click(page, '关闭')
-  await click(page, '查看敌情')
+  await page.locator('.sh-site.open').first().click()
   await command(page, button(page, '进入战斗'), 'begin')
   await expect(button(page, '战中集市')).toBeDisabled()
-  await command(page, button(page, '确定起手牌'), 'input')
+  const live = await command(page, button(page, '确定起手牌'), 'input')
+  expect(live.run?.liveSchools).toBe(true)
+  expect(live.run?.schools).toEqual(start.run!.schools)
   await click(page, '战中集市')
   await expect(page.getByRole('dialog', { name: '战中集市' })).toBeVisible()
   await checkMarket(page, start.run!.shopItems)
@@ -197,6 +309,34 @@ test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page })
   expect(result.run?.gold).toEqual(start.run?.gold)
 })
 
+test('山河图 · 返回页面自动续走未完成的电脑行动并停在玩家决策', async ({ page }) => {
+  await prepare(page)
+  await command(page, button(page, '确认出征'), 'start')
+  await page.locator('.sh-site.open').first().click()
+  const hand = await command(page, button(page, '进入战斗'), 'begin')
+  // Simulate reloading during an automatic step, then return a real player decision.
+  const working = structuredClone(hand)
+  const battle = working.battle!
+  Object.assign(battle.game!, { status: 'Running', pendingDecision: null })
+  battle.actions = []
+  const commands: string[] = []
+  await page.route('**/api/shanhe', route => route.fulfill({ json: working }))
+  await page.route('**/api/shanhe/command', route => {
+    commands.push(route.request().postDataJSON().operation)
+    return route.fulfill({ json: hand })
+  })
+  await page.addInitScript(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }))
+  await page.reload()
+  await expect(button(page, '托管')).toHaveAttribute('aria-pressed', 'false')
+  expect(commands).toEqual([])
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(button(page, '确定起手牌')).toBeEnabled()
+  expect(commands).toEqual(['bot'])
+})
+
 test('行军集市 · 只读查阅、横向翻页、购买与替换各自提交正确的商品', async ({ page }) => {
   await prepare(page)
   await click(page, '2026专属形态')
@@ -204,6 +344,9 @@ test('行军集市 · 只读查阅、横向翻页、购买与替换各自提交�
   const run = market.run!
   // Fix only the offers and purse. A normal start is random and too poor to buy a tactic.
   const items = run.shopItems
+  // Reuse the intended tactic when it already rolled in another stall.
+  const existing = items.findIndex(item => item.name.includes('招募后勤Ⅲ'))
+  if (existing > 0) [items[0], items[existing]] = [items[existing], items[0]]
   const first = items[0]
   const gear = items.find(i => i.reward?.startingEquipment?.length)!
   const skill = items.find(i => i.reward?.skillId)!
@@ -258,7 +401,10 @@ test('行军集市 · 只读查阅、横向翻页、购买与替换各自提交�
   await purchase.click()
   const replace = page.getByRole('dialog', { name: '选择替换技能' })
   await expect(replace).toBeVisible()
-  await command(page, replace.getByRole('button', { name: /旧技能/ }), 'buy')
+  await expect(replace.getByRole('button', { name: '确认替换' })).toBeDisabled()
+  await replace.getByRole('button', { name: /旧技能/ }).click()
+  expect(calls).toHaveLength(2)
+  await command(page, replace.getByRole('button', { name: '确认替换' }), 'buy')
   await command(page, page.locator('.stall-refresh'), 'refresh')
   expect(calls.map(({operation, id, replace}) => [operation, id, replace])).toEqual([
     ['buy', first.choiceId, undefined], ['buy', gear.choiceId, undefined],
@@ -278,9 +424,9 @@ test('山河图 · 2024 篇章的出征准备和旧版本写入保护', async ({
   await atlas.getByRole('button',{ name: '关闭' }).click()
   const began = await command(page, button(page, '确认出征'), 'start')
   expect(began.run?.hasPersistentMarket).toBe(false)
-  const arrived = await command(page, button(page, '前往此地'), 'move')
+  const arrived = await command(page, page.locator('.sh-site.open').first(), 'move')
   expect(arrived.run?.phase).toBe('NodeChoice')
-  const choice = await command(page, page.locator('.sh-option:enabled').filter({ hasText: '近身术' }), 'choice')
+  const choice = await command(page, page.locator('.story-option').filter({ hasText: '近身术' }).locator('.story-select'), 'choice')
   expect(choice.run?.phase).toBe('Map')
   expect(choice.run?.tactics[0]?.name).toContain('近身术')
   const stale = await page.request.post('/api/shanhe/command', {
@@ -291,8 +437,8 @@ test('山河图 · 2024 篇章的出征准备和旧版本写入保护', async ({
   expect((await state(page)).version).toBe(choice.version)
   await page.keyboard.press('F5')
   await expect(page.getByRole('status')).toContainText('已保存')
-  await expect(button(page, '查看敌情')).toBeVisible()
-  await click(page, '查看敌情')
+  await expect(page.locator('.sh-site.open').first()).toBeVisible()
+  await page.locator('.sh-site.open').first().click()
   const attempt = await command(page, button(page, '进入战斗'), 'begin')
   const beforeInspect = attempt.version
   const mark = button(page, '查看战法 近身术')

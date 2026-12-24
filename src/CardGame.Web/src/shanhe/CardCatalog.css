@@ -1,0 +1,76 @@
+dialog.sh-cards { width:min(94vw,153dvh,1400px); max-height:96dvh; font-family:var(--serif) }
+dialog.sh-cards::backdrop { background:#090603c9; backdrop-filter:none }
+dialog.sh-cards > .panel {
+  border-color:#8f7d63; background:linear-gradient(115deg,#332924f0,#262325ef),url('/art/shanhe-desk.png') center/cover;
+}
+dialog.sh-cards > .panel > header { justify-content:center; position:relative; padding:6px 42px }
+dialog.sh-cards > .panel > header h2 { font-size:clamp(21px,3dvh,32px) }
+dialog.sh-cards > .panel > header .icon { position:absolute; right:6px; width:34px; height:34px }
+.sh-cards > .panel > .modal-body { padding:clamp(6px,1.5dvh,18px) }
+.sh-card-catalog { container-type:inline-size; display:grid; grid-template-columns:15% minmax(0,1fr); gap:1.4% }
+.sh-card-catalog nav { display:flex; flex-direction:column; gap:1cqw; padding-block:5cqw }
+.sh-card-catalog nav button {
+  min-height:max(36px,5.15cqw); font:bold clamp(14px,2cqw,24px)/1.2 var(--serif); color:#edcf98; text-shadow:1px 1px 2px #27120b;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center/100% 100% no-repeat;
+}
+.sh-card-catalog nav button[aria-pressed=true] {
+  color:#fff0c6; background-image:url('/art/Shanhe/Encounter/red_small_btn_over.png');
+  filter:brightness(1.28) drop-shadow(0 0 4px #ffb339a8);
+}
+.sh-prints, .sh-card-catalog > .card-book {
+  min-width:0; background:#1b1510c2; box-shadow:inset 0 2px 9px #080500bd; border:1px solid #806b56;
+  padding:1cqw; font-size:clamp(13px,1.36cqw,19px);
+}
+.sh-prints { display:flex; flex-direction:column; gap:.7em }
+.sh-prints header, .sh-prints footer, .sh-card-catalog .book-filter { display:flex; flex-wrap:wrap; align-items:center; gap:.7em }
+.sh-prints header b { margin-right:auto; color:#f8dca6 }
+.sh-prints input, .sh-prints select, .sh-card-catalog .book-filter :is(input, select) {
+  color:#ffedd4; border:1px solid #806751; font:inherit; background:#110b07a6; min-height:32px; padding:.36em .64em;
+}
+.sh-prints input { width:40%; min-width:0 }
+.sh-prints input::placeholder { color:#b4a28a }
+.sh-prints select { max-width:45% }
+.sh-print-grid {
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1.25cqw; align-content:start; height:min(52cqw,60dvh);
+  padding:.8cqw; overflow:auto; scrollbar-color:#b49d72 #2c251f; overscroll-behavior:contain;
+}
+.sh-print-grid > p { grid-column:1/-1; padding:1em; text-align:center }
+.sh-printed-face { display:block; position:relative; width:100%; font-size:clamp(10px,1.25cqw,18px) }
+.sh-printed-face:is(:hover,:focus-visible) { outline:2px solid #f8cb63; outline-offset:2px; border-radius:4% }
+.sh-printed-face small {
+  position:absolute; right:6%; bottom:5%; color:#fff5df; font:bold 1.15em/1 Georgia; text-shadow:0 1px 2px #211308;
+  -webkit-text-stroke:.18em #3c2315; paint-order:stroke fill;
+}
+.sh-face-sources { position:absolute; top:26%; right:4%; display:flex; gap:1px }
+.sh-face-sources i, .sh-prints footer i {
+  display:inline-grid; place-items:center; background:#912e1c; border:1px solid #d6aa62; border-radius:50%; color:#fff5d8;
+  width:1.46em; height:1.46em; font:normal 1em/1 var(--serif);
+}
+.sh-prints i.sh-source-shop { background:#795124 }
+.sh-prints footer { font-size:.92em; color:#d2be9b; justify-content:space-between }
+.sh-card-catalog .book-filter { margin-bottom:.7em }
+.sh-card-catalog .card-glossary { height:min(52cqw,60dvh); max-height:none }
+@media (max-width:750px), (orientation:portrait) {
+  dialog.sh-cards { width:96vw }
+  .sh-card-catalog { display:block }
+  .sh-card-catalog nav { padding:0 0 8px; flex-direction:row; gap:2px }
+  .sh-card-catalog nav button { min-height:34px; flex:1; font-size:clamp(11px,3.5cqw,18px) }
+  .sh-prints header b { width:100%; text-align:center }
+  .sh-prints input { flex:1 }
+  .sh-prints { padding:6px; gap:8px }
+  .sh-print-grid { height:clamp(120px,calc(90dvh - 237px),70dvh); grid-template-columns:repeat(auto-fill,minmax(min(25cqw,114px),1fr)); gap:2.6cqw; padding:1.5cqw }
+  .sh-card-catalog .card-glossary { height:clamp(110px,calc(90dvh - 205px),70dvh) }
+  .sh-prints footer { justify-content:center; gap:4px 2em }
+}
+@media (max-height:535px) and (orientation:landscape) {
+  dialog.sh-cards { width:96vw; max-height:98dvh }
+  dialog.sh-cards > .panel > header { padding-block:2px }
+  .sh-card-catalog { display:grid; grid-template-columns:15% minmax(0,1fr) }
+  .sh-card-catalog nav { padding-block:0; flex-direction:column; gap:4px; justify-content:center }
+  .sh-card-catalog nav button { min-height:30px; flex:none; font-size:14px }
+  .sh-print-grid, .sh-card-catalog .card-glossary { grid-template-columns:repeat(6,minmax(0,1fr)); gap:1.5cqw; height:calc(95dvh - 162px) }
+  .sh-prints footer { font-size:11px }
+}
+@media (max-width:750px) and (orientation:landscape) {
+  .sh-prints header b { display:none }
+}

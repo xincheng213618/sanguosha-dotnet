@@ -1,145 +1,142 @@
-.sh-run-scene {
-  background:linear-gradient(#081416c2,#071114ec),url('/art/shanhe-desk.png') center/cover fixed;
-  --edge:clamp(16px,3.4vw,80px);
+.shanhe.sh-run-scene {
+  --sh-topbar: clamp(30px,3.85dvh,48px);
+  background:#24180f;
+  height:100dvh;
+  min-height:0;
 }
-.sh-run-scene .sh-header { border-bottom:1px solid var(--line); background:#04111555; padding-block:7px }
-.sh-hud, .sh-route {
-  width: min(calc(100% - 2 * var(--edge)), 1720px); margin-inline:auto;
+.sh-run-scene .sh-banner { flex-shrink:0; z-index:2; font-size:14px; padding:5px 12px }
+.sh-world {
+  flex:1; display:grid; place-items:center; position:relative; isolation:isolate;
+  min-height:0; container-type:size; overflow:hidden; background:#302014;
 }
-.sh-hud { display:flex; align-items:center; justify-content:space-between; gap:clamp(14px,2.4vw,42px); padding:clamp(12px,2vh,25px) 0 }
-.sh-hud-hero { display:flex; gap:12px; align-items:center; text-align:left; flex:1; color:#f6e6c4; min-width:170px }
-.sh-hud-hero > img { width:clamp(42px,5vw,70px); aspect-ratio:1; border:1px solid #eec580bf; padding:2px; border-radius:50%; object-fit:cover; object-position:center 20% }
-.sh-hud-hero b { font:400 25px/1.15 var(--brush) }
-.sh-hud-hero b small { font:14px var(--serif) }
-.sh-hud-hero span { font-size:14px; color:#ffe3a9; margin-top:4px; font-variant-numeric:tabular-nums; display:flex; gap:6px; align-items:center; white-space:nowrap }
-.sh-hud-hero span svg:first-child, .sh-member span svg { color:#db6650; fill:#b24738 }
-.sh-hud-hero > svg { color:var(--gold) }
-.sh-hud-chapter { flex:1; text-align:center }
-.sh-hud-chapter h2 { font-size:clamp(28px,2.6vw,40px); color:#f4d69f }
-.sh-hud-chapter small { letter-spacing:.15em }
-.sh-hud-actions { display:flex; align-items:center; gap:12px; white-space:nowrap }
-.sh-steps { min-width:136px }
-.sh-steps > div { display:flex; gap:4px; margin-top:5px }
-.sh-steps i { flex:1; height:6px; background:#d4ad7526; transform:skewX(-25deg) }
-.sh-steps .done { background:#e8c379; box-shadow:0 0 7px #fad98473 }
-.sh-store-entry { color:#ffd995; height:45px; display:flex; gap:7px; align-items:center; justify-content:center; padding:0 16px; border:1px solid #edc5868c; background:#8e4f2530; border-radius:3px }
-.sh-store-entry:disabled { opacity:.7 }
-.sh-store-entry small { letter-spacing:0 }
-.sh-route { flex:1; display:grid; grid-template-columns:minmax(0,1fr) clamp(260px,22vw,365px); padding-bottom:min(5vh,52px); margin-block:auto; align-items:center }
-.sh-map { position:relative; background:#1f271f; padding:6px; border:1px solid #c4a35e9c; box-shadow:0 14px 50px #0b0d0d99 }
-.sh-atlas { width:100%; aspect-ratio:1220/732; background-size:100% 100%; position:relative; isolation:isolate; overflow:hidden; container-type:inline-size; box-shadow:inset 0 0 65px #341900a8 }
+.sh-world::before {
+  content:''; position:absolute; inset:-16px; background:var(--sh-region-art) center/cover;
+  z-index:-1; filter:brightness(.56) saturate(.86) blur(7px);
+}
+.sh-route {
+  width:min(100cqw,166.66667cqh); aspect-ratio:5/3; position:relative; isolation:isolate;
+  container-type:inline-size; font-family:var(--serif); color:#fce5bb; box-shadow:0 0 35px #1b0c0799;
+}
+.sh-atlas, .sh-hud { position:absolute; inset:0; pointer-events:none }
+.sh-atlas {
+  background:var(--sh-region-art) center/100% 100% no-repeat;
+  box-shadow:inset 0 0 22px #36190866; user-select:none;
+}
 .sh-paths { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.sh-paths path { fill:none; stroke:#57300c9c; stroke-width:3px; stroke-dasharray:7 6 }
-.sh-paths .done { stroke:#a42f1c; stroke-width:5px; stroke-dasharray:none }
-.sh-site { position:absolute; display:grid; justify-items:center; transition: filter .14s; z-index:1 }
-.sh-site::before { content:''; position:absolute; inset:-6% -4%; opacity:0; background:url('/art/Shanhe/Map/rogue_city_select.png') center/100% 100% no-repeat; z-index:-1 }
-.sh-site-view { width:100%; height:100%; object-fit:contain; filter:drop-shadow(1px 5px 2px #51250e54); position:absolute; inset:0; transition:transform .2s }
-.sh-site:hover .sh-site-view { transform:translateY(-5%) }
-.sh-site-view.local { clip-path:inset(0 28% 0 0); left:11%; width:108% }
-.sh-site.chosen { z-index:4 }
-.sh-site.open { z-index:3 }
-.sh-site.chosen::before, .sh-site:hover::before { opacity:1 }
-.sh-site.locked .sh-site-view { filter:grayscale(.55) brightness(.78); opacity:.77 }
-.sh-site.past .sh-site-view { filter:saturate(.76) }
-.sh-site span { pointer-events:none; position:absolute; top:94%; display:inline-flex; align-items:center; justify-content:center; width:max-content; max-width:15cqw;
-  padding:.2em .75em; background:#242218d9; color:#fbe4b2; border:1px solid #d2b67c99; box-shadow:0 2px 6px #37210d56;
-  font:600 clamp(10px,1.4cqw,18px)/1.4 var(--serif); letter-spacing:.09em; border-radius:2px }
-.sh-site.open span { background:linear-gradient(110deg,#722118,#ab3522); color:#ffeebe; border-color:#efcb88 }
-.sh-site.past span { background:#233e34 }
-.sh-site-icon { position:absolute; height:55%; width:100%; object-fit:contain; inset:-45% 0 auto; pointer-events:none; filter:drop-shadow(0 2px 2px #33190690) }
-.sh-site.chosen.open .sh-site-icon { animation:sh-float 1.7s ease-in-out infinite }
-@keyframes sh-float { 50% { transform:translateY(-8%) } }
-@media(prefers-reduced-motion:reduce){ .sh-site.chosen.open .sh-site-icon { animation:none } }
-.sh-travel { margin-left:clamp(15px,2.2vw,40px); border-block:1px solid #dbbb834c; padding:20px 0; max-height:max(455px,calc(100dvh - 230px)); overflow:auto; scrollbar-width:thin }
-.sh-travel .sh-kicker { margin-bottom:13px }
-.sh-destinations { display:grid; gap:7px }
-.sh-destinations button { display:flex; align-items:center; gap:11px; padding:11px; border:1px solid #f2ce8947; color:#e2c998; background:#10191ac9; text-align:left; border-radius:3px }
-.sh-destinations button span { flex:1 }
-.sh-destinations small { font-size:12px; letter-spacing:.1em }
-.sh-destinations [aria-pressed=true] { background:linear-gradient(95deg,#8642269c,#ba742924); border-color:#f0c782; color:#ffe0a4 }
-.sh-destinations [aria-pressed=true] small { color:var(--gold) }
-.sh-details { padding-top:26px }
-.sh-details h2 { color:#f4dfad; font-size:clamp(27px,2.4vw,36px); margin:5px 0 14px }
-.sh-details > p:not(.sh-notes) { color:#f2e4ca; line-height:1.7; font-size:15px }
-.sh-travel-log { margin-top:23px; padding-top:17px; font-size:13px; line-height:1.8; color:#b9b3a6; border-top:1px solid #ddbb8742 }
-dialog.sh-encounter { width:min(94vw,910px) }
-.sh-encounter .panel { background:linear-gradient(#190e0d70,#190e0d4a),url('/art/Shanhe/Encounter/roguelike_fight_bg1.png') center/100% 100% }
-.sh-encounter.boss .panel { background-image:linear-gradient(#190e0d70,#190e0d4a),url('/art/Shanhe/Encounter/roguelike_fight_bg2.png') }
-.sh-encounter .panel > header { border:0; padding:20px 26px 0 }
-.sh-encounter .panel h2 { color:#ffe3ad; text-shadow:0 1px 5px #220c00 }
-.sh-encounter .modal-body { padding:15px 5% 7% }
-.sh-recon { display:grid; grid-template-columns:35% 1fr; gap:7%; min-height:270px }
-.sh-recon section { padding:8px 0 12px 12px }
-.sh-recon h2 { margin:9px 0 14px }
-.sh-recon p { font-size:15px; line-height:1.8; margin-top:10px }
-.sh-recon small { display:block; margin-top:10px; color:#f2d194 }
-.sh-preview-reward { display:grid; margin-top:16px; gap:5px; padding-top:12px; border-top:1px solid var(--line); font-size:14px }
-.sh-preview-reward b { display:flex; align-items:center; gap:8px; color:#ffe0a2 }
-.sh-preview-reward small { margin:0; font-size:13px; color:#f1debf }
-.sh-armies h4 { color:#f9d792; margin:10px 0 6px; font-weight:500; letter-spacing:.13em }
-.sh-member { margin-bottom:8px; background:#140f0cad; border:1px solid #ecc17957 }
-.sh-member summary { display:flex; align-items:center; gap:12px; list-style:none; padding:7px 11px; cursor:pointer }
-.sh-member summary::-webkit-details-marker { display:none }
-.sh-member summary div { flex:1 }
-.sh-member summary img { width:58px; height:64px; object-fit:cover; object-position:center 15%; border:1px solid var(--line) }
-.sh-member summary small { display:block; margin-top:3px; color:#dbccae }
-.sh-member summary span { font-size:14px; display:flex; align-items:center; gap:5px }
-.sh-member em { font-style:normal; margin-right:8px; padding:2px 5px; background:#8c2b1c; font-size:13px; color:#fcda93 }
-.sh-member[open] summary > svg { transform:rotate(90deg) }
-.sh-member > p { font-size:14px; line-height:1.75; margin:6px 14px 10px; color:#eadabe }
-.sh-member > p b { color:#f5cf8b }
+.sh-paths path { stroke:#563219ac; stroke-width:2.8; fill:none; stroke-dasharray:5 5 }
+.sh-paths path.done { stroke:#ffe3a1; stroke-dasharray:none; stroke-width:3.3; filter:drop-shadow(0 1px 1px #401b08) }
+.sh-site { position:absolute; line-height:1; display:block; pointer-events:none; font-size:1.13cqw; color:#ffedc4 }
+.sh-site.open { z-index:2; pointer-events:auto; border-radius:45%; cursor:pointer }
+.sh-site.open:focus-visible { outline:2px solid #ffed97; outline-offset:1px; box-shadow:0 0 24px #fff295 }
+.sh-site.open::before {
+  content:''; position:absolute; inset:-32% -22%; opacity:0; pointer-events:none;
+  background:url('/art/Shanhe/Map/rogue_city_select.png') center/contain no-repeat;
+}
+.sh-site.open:hover, .sh-site.open:focus-visible { z-index:3 }
+.sh-site.open:is(:hover,:focus-visible)::before { opacity:1 }
+.sh-site-view { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none }
+.sh-site-view.local { clip-path:inset(0 18% 0 10%); object-fit:contain }
+.sh-site.dormant .sh-site-view { filter:grayscale(1) contrast(.82) }
+.sh-site.dormant .sh-place-label { opacity:.67 }
+.sh-site-icon { position:absolute; z-index:1; bottom:33%; left:50%; translate:-50% 0; width:6.15cqw; height:auto }
+.sh-site-icon.kind-3_2 { width:8.52cqw; bottom:18% }
+.sh-site-icon.kind-1 { width:9cqw }
+.sh-site-icon.kind-2 { width:5cqw }
+.with-effects .sh-site.open .sh-site-icon { animation:sh-beacon 3.2s ease-in-out infinite }
+@keyframes sh-beacon { 50% { translate:-50% -4%; filter:brightness(1.16) drop-shadow(0 1px 5px #ff8b41bf) } }
+.sh-place-label, .sh-route-flag, .sh-arena {
+  position:absolute; left:50%; translate:-50% 0; z-index:1; padding:.21em .75em;
+  white-space:nowrap; background:linear-gradient(90deg,#2514159f,#24130ede 25% 75%,#2514159f);
+  clip-path:polygon(0 0,94% 0,100% 100%,6% 100%); text-shadow:0 1px 2px #000;
+}
+.sh-place-label { top:91%; font:600 1.34cqw/1.25 var(--serif) }
+.sh-route-flag { top:91%; font:600 max(10px,1.02cqw)/1.1 var(--serif); color:#ffdf94 }
+.sh-route-flag.lead { background:linear-gradient(90deg,#6d100eb5,#92220ff5,#58110fbf); color:#fff4d2 }
+.sh-arena { top:-24%; min-width:11cqw; text-align:center; font-size:1.45cqw; background:#282938dd; color:#fff; font-weight:700 }
+.sh-arena::before { content:'⚑'; margin-right:.45em }
+.sh-site.open .sh-arena,.sh-site.visiting .sh-arena { background:linear-gradient(110deg,#93150d,#bf2719,#831708); color:#fff1b9 }
+.sh-site.open:has(.sh-arena) .sh-site-view { filter:drop-shadow(0 0 .88cqw #da2715) }
+.sh-wayfarer {
+  position:absolute; width:4.6%; aspect-ratio:112/146; translate:-50% -100%; z-index:4;
+  background:url('/art/Shanhe/Map/rogue_play_move_bg.png') center/contain no-repeat; pointer-events:none;
+}
+.sh-wayfarer img { position:absolute; top:8%; left:15%; width:70%; height:54%; object-fit:cover; object-position:50% 16%; border-radius:50% }
+.sh-hud { z-index:5; text-shadow:0 1px 3px #421d09; color:#ffe6bb }
+.sh-hud button { pointer-events:auto }
+.sh-hud .sh-itinerary {
+  position:absolute; inset:2.8% auto auto 0; min-width:16%; padding:.35em .5em .35em .2em;
+  color:#ffde8d; font:400 1.92cqw/1.15 var(--brush); white-space:nowrap;
+  background:linear-gradient(90deg,#32201507,#3120156b 68%,transparent); text-shadow:1px 1px 2px #431400;
+}
+.sh-itinerary button { font:inherit; text-shadow:inherit }
+.sh-itinerary .sh-tier-info { display:inline-grid; place-items:center; vertical-align:middle; width:max(22px,1.26em); height:max(22px,1.26em); margin-left:.45em;
+  border:1px solid #d5b87f; border-radius:18%; background:#24140fe3; font:bold 1.27cqw/1 var(--serif) }
+.sh-itinerary button:disabled { opacity:1; pointer-events:none }
+.sh-chapter { position:absolute; top:.3%; left:50%; width:21.15%; translate:-50% 0; text-align:center }
+.sh-chapter strong { color:#ffe4b8; font-size:1.67cqw; line-height:1.55; text-shadow:0 1px 3px #4b250f,0 0 7px #6a3416 }
+.sh-chapter small { display:block; font-size:1.14cqw }
+.sh-steps { position:relative; width:100%; aspect-ratio:516/38; background:url('/art/Shanhe/Map/rogue_day_pro_bg.png') center/100% 100% no-repeat }
+.sh-step-total,.sh-step-goal { position:absolute; top:50%; translate:0 -50%; white-space:nowrap; font-weight:700 }
+.sh-step-total { right:104%; font-size:1.4cqw; color:#fff3ce }
+.sh-step-goal {
+  left:104%; padding:.25em 2em .25em 2.45em; font-size:1.04cqw; color:#ffe5b4;
+  background:linear-gradient(90deg,#28191555,#28191596,transparent); z-index:-1;
+}
+.sh-step-fill { display:block; height:100%; position:relative; background:url('/art/Shanhe/Map/rogue_day_pro_bar.png') left center/21.15cqw 100% no-repeat }
+.with-effects .sh-step-fill { transition:width 700ms ease-out }
+.sh-step-fill.lit::after { content:''; position:absolute; right:0; top:15%; bottom:15%; width:4%; background:#ffed9f; box-shadow:0 0 .8cqw #ffc758; filter:blur(2px) }
+.sh-steps i { position:absolute; height:68.4%; width:.77%; top:15.8%; background:url('/art/Shanhe/Map/rogue_day_split.png') center/100% 100% no-repeat }
+.sh-steps img { position:absolute; left:102%; top:50%; translate:-50% -50%; width:54.65%; filter:grayscale(1) }
+.sh-steps.ready img { filter:drop-shadow(0 0 .6cqw #ffa830) }
+.sh-purse { position:absolute; right:1.5%; top:3.6%; width:7%; padding-left:1%; line-height:1.3; font-size:1.2cqw;
+  background:linear-gradient(90deg,#30211b99,#271816e6); color:#ffe2ad; text-align:center; border-radius:.25em; font-weight:700 }
+.sh-purse::before {
+  content:''; position:absolute; top:50%; left:-17%; width:36%; aspect-ratio:1; translate:0 -50%;
+  background:url('/art/Shanhe/Encounter/14021801.png') center/contain no-repeat;
+}
+.sh-store-entry { position:absolute; left:3%; top:22%; width:4.6%; aspect-ratio:112/116; border-radius:50%; filter:drop-shadow(1px 2px 3px #39180988) }
+.sh-store-entry img { display:block; width:100%; height:100% }
+.sh-store-entry:hover:not(:disabled) { filter:brightness(1.2) drop-shadow(0 0 8px #ffdc70) }
+.sh-stall-backdrop { position:fixed; inset:0; background:#120905c9; z-index:20; display:flex; align-items:center; justify-content:center }
+.sh-route-book .panel { background:#241712; color:#eadabd; border-color:#a88346 }
+.sh-route-book .modal-body { display:grid; gap:10px; padding:8px }
+.sh-portrait-travel { display:none }
+.sh-legs { display:grid; gap:7px }
+.sh-legs button { display:grid; grid-template-columns:6em 1fr auto; align-items:center; padding:14px 10px;
+  text-align:left; border:1px solid #936535; background:linear-gradient(110deg,#522e19,#271a16) }
+.sh-legs button:hover { border-color:#ffca66 }
+.sh-route-book h3,.sh-legs b { color:#ffdb8d }
+.sh-legs small { display:block; font-size:13px; color:#e6cdaa; margin-top:4px; line-height:1.55 }
+.sh-legs b small { color:#e8a95a }
 .sh-actions { display:flex; justify-content:flex-end; gap:13px; margin-top:19px }
-.sh-pending .sh-armies { text-align:left; margin:22px 0 }
-.sh-pending > .primary { margin-top:12px }
-.sh-counts { display:flex; justify-content:space-evenly; gap:15px; margin:28px 0; border-block:1px solid var(--line); padding:23px 0; color:#c2b098 }
-.sh-counts b { color:var(--gold); display:block; margin-top:5px; font:28px var(--brush) }
-@media(min-width:1100px) and (max-height:760px) {
-  .sh-run-scene .sh-hud { padding-block:8px }
-  .sh-run-scene .sh-hud-hero img { width:48px }
-  .sh-run-scene .sh-hud-chapter h2 { font-size:27px }
-  .sh-run-scene .sh-route { max-width:calc((100dvh - 155px) * 1.666 + 22vw); padding-bottom:12px }
-  .sh-run-scene .sh-travel { max-height:calc(100dvh - 155px); padding-block:12px }
-}
-@media(max-width:950px) {
-  .sh-hud { gap:12px }
-  .sh-steps { min-width:110px }
-  .sh-store-entry { padding-inline:8px }
-  .sh-run-scene .sh-pack { padding-inline:13px }
-  .sh-route { grid-template-columns:minmax(0,1fr); align-content:start; gap:10px }
-  .sh-travel { margin:0; padding:13px 0; max-height:none; overflow:visible }
-  .sh-details { padding-top:10px }
-  .sh-run-scene .sh-details h2 { margin-block:3px 6px; font-size:26px }
-  .sh-destinations { display:flex; flex-wrap:wrap }
-  .sh-destinations button { padding:7px 11px; font-size:14px }
-  .sh-details .primary { width:auto; min-width:160px; margin-top:12px }
-}
-@media(max-width:780px) {
-  .sh-hud { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-block:10px }
-  .sh-hud-hero { gap:8px; min-width:0 }
-  .sh-hud-hero b { font-size:20px }
-  .sh-hud-hero span { font-size:12px; margin-top:1px; gap:3px }
-  .sh-hud-chapter { text-align:right }
-  .sh-run-scene .sh-hud-chapter h2 { font-size:23px }
-  .sh-hud-chapter small { font-size:12px; letter-spacing:0 }
-  .sh-steps { max-width:155px }
-  .sh-hud-actions { grid-column:2; justify-self:end; gap:8px }
-  .sh-run-scene .sh-pack, .sh-store-entry { font-size:14px; min-height:35px; height:35px; padding-inline:10px }
-  .sh-store-entry small { font-size:10px }
-}
-@media(max-width:460px) {
-  .sh-store-entry small, .sh-hud-hero > svg { display:none }
-  .sh-store-entry { gap:4px; padding-inline:6px }
-  .sh-hud-hero > img { width:36px }
-}
 @media(max-width:660px) {
-  .sh-map { padding:2px }
-  .sh-site span { max-width:20cqw; padding:.13em .36em; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; display:block }
-  .sh-recon { grid-template-columns:1fr; gap:0 }
-  .sh-recon section { padding:0 }
-  .sh-encounter .panel { background-size:cover; background-position:center right }
-  .sh-member summary { padding:6px; gap:7px }
-  .sh-member summary img { width:44px; height:54px }
+  .sh-route-flag { top:90%; font-size:9px }
+  .sh-place-label { font-size:10px }
+  .sh-step-goal { display:none }
+  .sh-hud .sh-itinerary { font-size:clamp(10px,2.25cqw,15px); min-height:28px; top:0 }
+  .sh-itinerary .sh-tier-info { font-size:12px }
+  .sh-steps .sh-step-total { font-size:10px }
+  .sh-chapter strong { font-size:11px }
+  .sh-purse { min-width:42px; font-size:10px }
+  .sh-store-entry { width:7%; left:1%; top:17% }
   .sh-actions { justify-content:center }
   .sh-actions button { padding-inline:15px; font-size:15px }
-  .sh-details .primary { width:100% }
+}
+@media(max-aspect-ratio:1/1) {
+  .sh-route { width:100cqw; height:100cqh; aspect-ratio:auto; background:linear-gradient(#23170e55,#1a0e07ee) }
+  .sh-atlas, .sh-hud { height:min(60cqw,60%); margin:auto auto 0; top:0; bottom:auto }
+  .sh-portrait-travel { display:block; position:absolute; inset:min(60cqw,60%) 0 40cqw;
+    overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:0 3%; background:linear-gradient(#180e07b3,transparent) }
+  .sh-portrait-travel h3 { display:flex; justify-content:space-between; align-items:center; margin-block:.6em; color:#ffdd91 }
+  .sh-portrait-travel h3 span { font:14px var(--serif) }
+  .sh-legs button { padding:9px 8px; grid-template-columns:5em 1fr auto; font-size:15px }
+  .sh-legs small { margin-top:2px; font-size:13px }
+  .sh-portrait-travel .sh-legs { padding-bottom:12px }
+}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:4/5) {
+  .sh-portrait-travel { display:none }
+}
+@media(prefers-reduced-motion:reduce) {
+  .with-effects .sh-site.open .sh-site-icon { animation:none }
+  .with-effects .sh-step-fill { transition:none }
 }

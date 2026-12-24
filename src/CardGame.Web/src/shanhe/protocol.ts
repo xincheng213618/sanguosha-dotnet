@@ -28,6 +28,8 @@ export interface Setup {
   editions: Edition[]
   tiers: Tier[]
   generals: GeneralChoice[]
+  completionBooks?: number
+  maximumRunRecords?: number
   icons: Record<string, number>
   slotRarities: number[]
   tasks: {
@@ -36,7 +38,14 @@ export interface Setup {
   }[]
   codex: CodexNode[]
 }
-export interface Available { startingGold: number; extraSkillSlots: number; nodes: number[]; tactics: ShanheTactic[] }
+export interface Available {
+  startingGold: number
+  extraSkillSlots: number
+  introText?: string
+  nodes: number[]
+  tactics: ShanheTactic[]
+  cards?: (StartingCard & { deckCount: number; reward: boolean; shop: boolean })[]
+}
 export interface Codex {
   books: number
   unlockedRewardIds: string[]
@@ -84,11 +93,23 @@ export interface Combatant {
   armorRecoveryPerRound: number
   armorRecoveryCap: number
   equipment: string[] | null
+  openingHandSize?: number
+  startingHand?: string[] | null
+  startingCards?: string[] | null
 }
 export interface Formation {
   attemptNumber: number; enemies: Combatant[]; allies: Combatant[]; terrain: string | null
   terrainRule: string | null
-  transition: { general: GeneralChoice; maxHp: number; hp: number; drawCards: number; enemyIndex: number; equipment: string[] | null } | null
+  initiative?: string
+  verifiedRoles?: boolean
+  encounterName?: string
+  victoryGold?: number
+  healAfterVictory?: number
+  rewardHints?: string[]
+  transition: {
+    general: GeneralChoice; maxHp: number; hp: number; drawCards: number; enemyIndex: number
+    equipment: string[] | null; combatant?: Combatant | null
+  } | null
 }
 export interface Encounter {
   formation: Formation; name: string; story: string; victoryGold: number; healAfterVictory: number
@@ -99,6 +120,7 @@ export interface Reward {
   id: string; name: string; description: string; rarity?: number
   gold: number; heal: number; skillId: string | null; tacticSkillId: string | null
   campaignEconomy?: { battleSkillId?: string | null } | null
+  bonuses?: Expedition['bonuses'] | null
   startingCards: StartingCard[] | null; startingEquipment: StartingCard[] | null
   addSkillSlots: number
   schoolMembership?: { sourceId: number; schoolId: number; rarity: number }
@@ -139,7 +161,7 @@ export interface Expedition {
   rewardOffers: Reward[]
   openingSkillOffers: Reward[]
   bossRewardSummary: {
-    title: string; fixedGold: number; skillSlots: number; canConfirm: boolean
+    title: string; fixedGold: number; skillSlots: number; canConfirm: boolean; isBonusOnly?: boolean
     groups: {
       id: string; name: string; offers: Reward[]; selectedReward: Reward | null
       isSkipped: boolean; skipGold: number; canSkip: boolean; isResolved: boolean
@@ -150,15 +172,17 @@ export interface Expedition {
   nodeChoices: {
     id: string; name: string; description: string; goldCost: number; hpCost: number
     rewardId: string | null; leavesNode: boolean; battleNodeId?: string; companion?: string; reward: Reward | null
+    companionInfo?: GeneralChoice | null
   }[]
   pending: Formation | null
-  companions: GeneralChoice[]
+  companions: (GeneralChoice & { source?: string; story?: string | null })[]
   completionBooks: number
   hp: number
   maxHp: number
   gold: number
   bonuses: { maxHp: number; initialHand: number; draw: number; slash: number }
   extraSkillSlots: number
+  lockedSkillSlots?: number
   startingCards: StartingCard[]
   startingEquipment: StartingCard[]
   extraSkills: { id: string; name: string; description: string }[]
@@ -170,6 +194,7 @@ export interface Expedition {
   hasPersistentMarket: boolean
   isChapterMarketUnlocked: boolean
   liveMarket: boolean
+  liveSchools?: boolean
   buying: boolean
   shopItems: Purchase[]
   shopRefreshCost: number

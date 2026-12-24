@@ -65,7 +65,7 @@ function Hint({ view }:{view:RoomView}) {
   </div>
 }
 
-function CardBook({modeId,deckId}:{modeId?:string;deckId?:string|null}) {
+export function CardBook({modeId,deckId}:{modeId?:string;deckId?:string|null}) {
   const [q,search]=useState('')
   const [category,setCategory]=useState('')
   const [pool,setPool]=useState<Set<string>>()

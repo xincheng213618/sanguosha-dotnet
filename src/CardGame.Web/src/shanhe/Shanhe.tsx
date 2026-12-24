@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Backpack, BookOpen, Bot, Coins, Download, FolderOpen, LoaderCircle, RefreshCw, Save, Upload } from 'lucide-react'
 import { CampaignBattle } from '../Battle'
+import { portrait } from '../art'
 import { Fullscreen, Modal } from '../Controls'
 import { rememberMatch } from '../history'
 import type { Profile } from '../preferences'
 import { Journey, JourneyError, command, download, read, report, upload } from './api'
 import { Book } from './Book'
 import { Gate, Prepare, candidates } from './Departure'
-import { ExpeditionScreen, HeroBar } from './Map'
-import { Inventory, TacticAtlas, tacticsFor } from './Rewards'
+import { canVisitMarket, ExpeditionScreen } from './Map'
+import { Inventory, TacticAtlas } from './Inventory'
+import { tacticsFor } from './Rewards'
 import { Market } from './Market'
 import type { Act, Available, JourneyView, Overlay, SaveKind, Selection, Setup } from './protocol'
 import './shanhe.css'
@@ -77,6 +79,21 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
   const combat = !!game && screen === 'run'
   const complete = battle?.room.phase === 'Completed'
   const settingUp = game?.status === 'AwaitingHumanOpeningHand'
+
+  useEffect(() => {
+    if (screen !== 'gate') return
+    const book = new Image()
+    book.fetchPriority = 'low'
+    book.src = '/art/shanhe-codex-book.png'
+    void book.decode().catch(() => {})
+    for (const hero of roster) {
+      const src = portrait(hero.id, profile.prefs.skins, hero.portraitKey)
+      if (!src.startsWith('/art/lobby-')) {
+        const image = new Image()
+        image.src = src
+      }
+    }
+  }, [roster, screen, profile.prefs.skins])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -162,11 +179,22 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
   const act: Act = request => execute(() => command(version.current, request))
   useEffect(() => {
     if (!combat || complete || busy || panel || error || !game || (!auto && game.status !== 'Running')) return
-    const task = window.setTimeout(() => {
+    // Pause while hidden. Coming back must finish any pending automatic
+    // steps, even when the player was making their own decisions.
+    let task: number | undefined
+    const schedule = () => {
+      window.clearTimeout(task)
       if (document.hidden) { pilot(false); return }
-      void act({ operation: 'bot' })
-    }, auto && profile.prefs.effects ? 360 : 40)
-    return () => window.clearTimeout(task)
+      task = window.setTimeout(() => {
+        if (!document.hidden) void act({ operation: 'bot' })
+      }, auto && profile.prefs.effects ? 360 : 40)
+    }
+    document.addEventListener('visibilitychange', schedule)
+    schedule()
+    return () => {
+      window.clearTimeout(task)
+      document.removeEventListener('visibilitychange', schedule)
+    }
   }, [auto, combat, complete, busy, panel, error, game, profile.prefs.effects])
 
   if (!setup || !view || !selection.edition) return <main className="sh-loading">
@@ -240,6 +268,9 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
           <button className="text-button" onClick={screen === 'gate' ? close : gate} disabled={busy}>
             <ArrowLeft/>{screen === 'gate' ? '返回大厅' : '山河图'}</button>
           <div className="tools">
+            {inRun && run.phase !== 'Map' && canVisitMarket(run) &&
+              <button className="icon" aria-label="集市" title="集市" onClick={market}><Coins/></button>}
+            {inRun && <button className="icon" aria-label="行囊" title="行囊" onClick={build}><Backpack/></button>}
             {inRun && run.phase !== 'Won' && run.phase !== 'Lost' && <button className="sh-link sh-quit"
               onClick={() => show('end')}>结束征程</button>}
             {inRun && <button className="icon" aria-label="保存进度" title="保存进度" disabled={busy} onClick={save}><Save/></button>}
@@ -253,11 +284,11 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
         {issue && <button className="sh-banner" onClick={() => show('files')}>{issue}　管理存档</button>}
         {view.settlementPending && <button className="sh-banner" disabled={busy}
           onClick={() => act({ operation: 'settle' })}>图册结算尚未完成，点击重试</button>}
-        {inRun ? <>
-          <HeroBar run={run} build={build} market={market}/>
-          <ExpeditionScreen run={run} leave={gate}/>
-        </> : screen === 'prepare' ? <Prepare roster={roster} setSelection={select} book={openBook} atlas={() => show('atlas')} start={start}/> :
-          <Gate prepare={() => visit('prepare')} resume={resume} book={openBook}/>}
+        {inRun ? <ExpeditionScreen run={run} leave={gate} build={build} market={market} book={openBook}/> :
+          screen === 'prepare' ? <Prepare roster={roster} setSelection={select} book={openBook}
+            atlas={() => show('atlas')} start={start} cancel={gate}/> :
+          <Gate prepare={() => visit('prepare')} change={select} refreshRoster={() => setRoster(candidates(setup.generals))}
+            resume={resume} book={openBook} atlas={() => show('atlas')}/>}
       </main>}
     {panel === 'book' && <Book close={dismiss}/>}
     {panel === 'atlas' && <Modal title="战法图鉴" close={dismiss} size="sh-market-dialog"><TacticAtlas/></Modal>}

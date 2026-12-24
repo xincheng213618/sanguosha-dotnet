@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Heart, RefreshCw, Search, X } from 'lucide-react'
 import { cardIndex } from '../art'
 import { rarity, useJourney } from './api'
@@ -128,6 +128,33 @@ export function Market({ run }: { run: Expedition }) {
   const hp = me?.hp ?? run.hp
   const [category, setCategory] = useState<Category>('战法')
   const [query, setQuery] = useState<string | null>(null)
+  const bazaar = useRef<HTMLDivElement>(null)
+  const searching = query !== null
+  useEffect(() => {
+    const root = bazaar.current!
+    const dialog = root.closest('dialog')
+    const host: HTMLElement = dialog ?? root
+    const cancel = (event: KeyboardEvent) => {
+      // The last Escape belongs to the dialog itself. A shop on the old route
+      // still requires the explicit leave action, which advances the expedition.
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented ||
+          !(event.target instanceof Element) || event.target.closest('dialog') !== dialog) return
+      const open = root.querySelector<HTMLDetailsElement>('.sh-product-rule[open]')
+      if (!open && !searching && !event.repeat) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.repeat) return
+      if (open) {
+        open.open = false
+        open.querySelector('summary')?.focus()
+      } else {
+        setQuery(null)
+        root.querySelector<HTMLButtonElement>('.stall-search')?.focus()
+      }
+    }
+    host.addEventListener('keydown', cancel)
+    return () => host.removeEventListener('keydown', cancel)
+  }, [searching])
   const term = query?.trim().toLowerCase()
   const tabs = categories.filter(t => run.shopItems.some(item => categoryOf(item, available) === t))
   const selected = tabs.includes(category) ? category : tabs[0] ?? '战法'
@@ -135,11 +162,15 @@ export function Market({ run }: { run: Expedition }) {
     (item.name + rewardText(item.description)).toLowerCase().includes(term) : categoryOf(item, available) === selected)
   const free = run.shopFreeRefreshRemaining
   const refreshing = free > 0 || run.shopPaidRefreshRemaining > 0 || run.shopPaidRefreshUnlimited
-  const gear = run.startingEquipment.map(card => cardIndex.get(card.kind))
+  const gear = [['Weapon', '武器'], ['Armor', '防具'], ['Treasure', '宝物']].map(([key, slot]) => {
+    const names = me ? me.equipment.filter(card => card.occupiedEquipmentSlot ?
+      card.occupiedEquipmentSlot === key : cardIndex.get(card.kind)?.slot === slot).map(card => card.displayName)
+      : run.startingEquipment.map(card => cardIndex.get(card.kind)).filter(item => item?.slot === slot).map(item => item?.displayName)
+    return slot + ' ' + (names.join('、') || '无')
+  })
   const heading = {
     '战法': '已获得战法 ' + run.tactics.length + ' 项',
-    '装备': ['武器', '防具', '宝物'].map(s => s + ' ' +
-      (gear.find(item => item?.slot === s)?.displayName ?? '无')).join('　'),
+    '装备': gear.join('　'),
     '卡牌': '随身卡牌 ' + run.startingCards.length + ' 张',
     '技能': '额外技能 ' + run.extraSkills.length + ' / ' + run.extraSkillSlots,
     '补给': '体力 ' + hp + ' / ' + (me?.maxHp ?? run.maxHp),
@@ -151,7 +182,7 @@ export function Market({ run }: { run: Expedition }) {
     '技能': '额外技能栏已满时，可选择替换技能',
     '补给': '',
   }
-  return <div className="sh-bazaar">
+  return <div className="sh-bazaar" ref={bazaar}>
     <aside>
       <div className="stall-title" aria-label="集市"><span>集</span><span>市</span></div>
       <nav aria-label="商品分类">{tabs.map(t => <button key={t} aria-pressed={!term && selected === t}
@@ -169,9 +200,7 @@ export function Market({ run }: { run: Expedition }) {
       <header className="stall-controls">
         {query == null ? <span className="stall-current">{heading[selected]}</span> :
           <input type="search" aria-label="搜索商品" placeholder="搜索全部商品" autoFocus value={query}
-            onChange={e => setQuery(e.target.value)} onKeyDown={e => {
-              if (e.key === 'Escape') { e.preventDefault(); setQuery(null) }
-            }}/>}
+            onChange={e => setQuery(e.target.value)}/>}
         <button className="stall-search" aria-label={query == null ? '搜索商品' : '关闭搜索'}
           onClick={() => setQuery(query == null ? '' : null)}>{query == null ? <Search/> : <X/>}</button>
         <span className="stall-vital"><Heart size="1em"/>{hp}/{me?.maxHp ?? run.maxHp}</span>

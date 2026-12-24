@@ -176,6 +176,9 @@ public sealed record ShanheCampaignSnapshot(
     public bool CanSkipReward => Phase == ShanheCampaignPhase.Reward && RewardSkipGold > 0;
     /// <summary>Acquired reward ids, retaining tactic names and their content provenance.</summary>
     public IReadOnlyList<string> TacticIds { get; init; } = Array.Empty<string>();
+    /// <summary>Derived from this build, including purchases in an ongoing battle.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<ShanheSchoolProgress> Schools { get; internal init; } = [];
     private readonly IReadOnlyList<ShanheShopItemSnapshot> _shopItems = Array.Empty<ShanheShopItemSnapshot>();
     /// <summary>All products at the current shop, including purchased and unavailable stock.</summary>
     public IReadOnlyList<ShanheShopItemSnapshot> ShopItems

@@ -128,10 +128,19 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
   </article>
 }
 
-function Hand({ cards, d, catalog, handOrder, notes, guidance }: {
+function Hand({ cards, d, catalog, handOrder, notes, guidance, reveal }: {
   cards: CardSnapshot[]; d?: Decision; catalog: CardText[]; handOrder?: HandOrder; notes:Map<number,string>
-  guidance?:RoomView['handGuidance']
+  guidance?:RoomView['handGuidance']; reveal?:number
 }) {
+  const expanded = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const card = expanded.current
+    if (!card) return
+    // A tap near a scroll edge may expose only part of the newly expanded card.
+    const observer = new ResizeObserver(() => card.scrollIntoView({block:'nearest',inline:'nearest'}))
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [reveal])
   const [peek, setPeek] = useState<CardSnapshot>()
   const timer = useRef<number>(0)
   const hold = useRef(false)
@@ -164,6 +173,7 @@ function Hand({ cards, d, catalog, handOrder, notes, guidance }: {
         const selected = d?.selectedCards.includes(c.id)
         const viewAs = available ? d?.viewAs.get(c.id) : undefined
         return <button key={c.id} className={'hand-card' + (available ? ' playable' : '') + (drop === c.id ? ' drop-at' : '')}
+          ref={reveal === c.id ? expanded : undefined}
           aria-pressed={!!selected} aria-disabled={!available} aria-label={cardLabel(c)} data-card-id={c.id}
           aria-description={viewAs && cardIndex.has(viewAs) ? '当' + cardIndex.get(viewAs)!.displayName : undefined}
           aria-describedby={visible && peek.id === c.id ? 'card-detail' : undefined}
@@ -293,6 +303,7 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
   const circle = order?.length === players.length ? order : players.map(p => p.seat)
   const start = circle.indexOf(viewer)
   const self = players.find(p => p.seat === viewer)!
+  const shanhe = view?.room.modeId === 'campaign:shanhe-battle'
   function name(p: PlayerSnapshot) {
     return seats?.find(s => s.seat === p.seat)?.name || p.name
   }
@@ -329,9 +340,10 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
     </section>
     {game && record && <LiveRecord entries={record} game={game} viewer={viewer}/>}
     </div>
-    <section className="dock" aria-label="我的牌区" onContextMenuCapture={cancelSelection}>
-      {!practice && <Gear self={self} d={decision} inspect={() => inspect(viewer)}/>}
+    <section className="dock" data-shanhe={shanhe || undefined} aria-label="我的牌区" onContextMenuCapture={cancelSelection}>
+      {!practice && <Gear self={self} d={decision} inspect={() => inspect(viewer)} hideEmptyMounts={shanhe}/>}
       {self.isAlive || self.hand.length ? <Hand cards={handOrder?.cards ?? self.hand} d={decision} catalog={catalog}
+        reveal={shanhe ? decision?.selectedCards.at(-1) : undefined}
         handOrder={handOrder} notes={handNotes(game,self)} guidance={view?.handGuidance}/> :
         <div className="spectating" data-fx-hand>{self.isResting ? '正在休整' : '观战中'} · 仍有 {players.filter(p => p.isAlive).length} 人存活</div>}
       {!practice && handOrder && self.hand.length > 1 && <SortHand order={handOrder} d={decision} catalog={catalog}/>}

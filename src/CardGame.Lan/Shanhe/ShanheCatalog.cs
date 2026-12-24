@@ -13,8 +13,20 @@ public static class ShanheCatalog
 {
     internal static readonly int[] SlotRarities = [1, 1, 2, 2, 3, 4];
     internal static readonly int[] Tiers = StandardShanheSourceDifficultyCatalog.Season5.Entries.Select(row => row.SourceId).ToArray();
-    private static readonly Lazy<LanGeneral[]> Generals = new(() => Catalog.GetPlayerGeneralIds()
-        .Select(id => LanActions.DescribeGeneral(Catalog.PlayerRosterRegistry, id)).ToArray());
+    private static readonly Lazy<LanGeneral[]> Generals = new(() =>
+    {
+        var registry = Catalog.PlayerRosterRegistry;
+        // Some older generals have no CharacterId. Use the existing identity
+        // roster's explicit version groups for the draft, never a name match.
+        var families = registry.Modes["identity:classic-8"].GeneralVariantGroups?
+            .SelectMany(group => group.Value.Select(id => (Id: id, Family: group.Key)))
+            .ToDictionary(pair => pair.Id, pair => pair.Family, StringComparer.Ordinal);
+        return Catalog.GetPlayerGeneralIds().Select(id =>
+        {
+            var general = LanActions.DescribeGeneral(registry, id);
+            return families?.TryGetValue(id, out var family) == true ? general with { CharacterId = family } : general;
+        }).ToArray();
+    });
 
     internal static ShanheCampaignDefinition Definition(string? edition, int difficulty)
     {
@@ -30,6 +42,8 @@ public static class ShanheCatalog
         Tiers = StandardShanheSourceDifficultyCatalog.Season5.Entries.Select(row =>
             new { row.SourceId, row.GroupName, row.Name, row.Description }),
         Generals = Generals.Value,
+        CompletionBooks = ShanheCodexSettlement.NormalOneCompletionBooks,
+        ShanheCodexSettlement.MaximumRunRecords,
         Icons = Catalog.ShopMetadataByRewardId.Where(p => icons.Contains(p.Value.SourceRewardId))
             .ToDictionary(p => p.Key, p => p.Value.SourceRewardId),
         SlotRarities,
@@ -52,7 +66,8 @@ public static class ShanheCatalog
         var known = definition.Rewards.Select(reward => reward.Id).ToHashSet(StringComparer.Ordinal);
         return new
         {
-            definition.StartingGold, definition.ExtraSkillSlots,
+            definition.StartingGold, definition.ExtraSkillSlots, definition.IntroText,
+            Cards = ShanheCards.Catalog(definition),
             Tactics = definition.Rewards.Where(IsTactic).Select(reward =>
             {
                 Catalog.ShopMetadataByRewardId.TryGetValue(reward.Id, out var shop);

@@ -1,0 +1,186 @@
+/* The map is 1220 × 732. One em on the dock equals one logical map pixel.
+   Only the occupied hit areas take pointer input, so locations remain reachable. */
+.sh-expedition-hud {
+  position:absolute; inset:auto 0 0; display:flex; align-items:flex-end; justify-content:flex-end;
+  gap:5em; padding-left:20em; font-size:calc(100cqw / 1220); pointer-events:none;
+  color:#f9ebc7; font-family:var(--serif); text-shadow:0 1px 2px #0c0703;
+}
+.exp-track, .exp-leader, .exp-gear, .exp-trait-toggle, .exp-readout { pointer-events:auto }
+.exp-track {
+  overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; scrollbar-color:#b2955d94 #1b100522;
+  display:flex; flex:none; width:max-content; max-width:100%;
+}
+/* Keep scrollbars proportional when Windows reserves their height on narrow boards. */
+@supports selector(::-webkit-scrollbar) {
+  .exp-track { scrollbar-width:auto; scrollbar-color:auto }
+  .exp-track::-webkit-scrollbar { height:8em }
+  .exp-track::-webkit-scrollbar-track { background:#1b100555; border-radius:12px }
+  .exp-track::-webkit-scrollbar-thumb { background:#b2955d; border-radius:12px }
+}
+.exp-track, .exp-gear-row { line-height:1 }
+.exp-track > * { direction:ltr }
+.sh-expedition-hud button { text-shadow:inherit }
+.sh-expedition-hud button:focus-visible { outline:2px solid #ffe89e; outline-offset:-2px }
+.exp-cards { gap:1.5em; margin-right:auto; margin-bottom:10em; flex-shrink:1; min-width:0 }
+.exp-card {
+  flex:none; display:block; width:92em; padding:2em; background:#130c0d; border:1em solid #574444;
+  border-radius:2em; margin-bottom:1em;
+}
+.exp-card .card-face { width:100%; border-radius:2% }
+.exp-card .card-face::after { inset:0 }
+.exp-skills, .exp-tactics {
+  display:grid; grid-auto-flow:column; justify-items:center; align-items:center; align-content:end;
+}
+.exp-skills {
+  grid-auto-columns:117em; grid-template-rows:repeat(3,39em); max-width:234em;
+  margin:0 -3em 17em 0;
+}
+.exp-skill {
+  display:grid; place-items:center; width:117em; height:39em; color:#fffef3;
+  background:url('/art/Shanhe/Hud/roguesmall_skill_up.png') center / 100% 100% no-repeat;
+}
+.exp-skill span {
+  font:600 min(16em,80em / var(--letters,3))/1.1 var(--serif); letter-spacing:.03em; overflow:hidden;
+  text-shadow:0 1px 2px #142510,1px 0 1px #274016; white-space:nowrap;
+}
+.exp-skill:is(:hover,:focus-visible) { background-image:url('/art/Shanhe/Hud/roguesmall_skill_over.png') }
+.exp-skill:active { background-image:url('/art/Shanhe/Hud/roguesmall_skill_down.png') }
+.exp-skill.spent { background-image:url('/art/Shanhe/Hud/roguesmall_skill_disabled.png') }
+.exp-skill.empty { background-image:url('/art/Shanhe/Hud/roguesmall_skill_null.png') }
+.exp-skill.locked { background-image:url('/art/Shanhe/Hud/roguesmall_skill_lock.png') }
+.exp-skill.locked span { margin-left:.7em }
+.exp-tactics {
+  grid-auto-columns:37em; grid-template-rows:repeat(3,36em); max-width:185em; margin-bottom:21em;
+  border-image:url('/art/Shanhe/Hud/rogue_zhanfa_bg.png') 8 fill / 4em stretch;
+}
+.exp-tactic {
+  width:36em; height:36em; border-radius:50%; display:grid; place-items:center;
+  background:url('/art/Shanhe/Hud/zhanfa_slot_bg.png') center / 88% 88% no-repeat;
+}
+.exp-tactic .sh-tactic-seal { width:35em }
+.exp-tactic .sh-char { font-size:16em }
+.exp-mates { gap:4em; position:absolute; right:var(--mate-inset,198em); bottom:145em; max-width:var(--mate-width,226em) }
+.exp-mate {
+  flex:none; position:relative; width:64em; height:64em; padding:4.5em;
+  border-image:url('/art/Shanhe/Hud/toolTipBg.png') 22 fill / 11em stretch;
+}
+.exp-mate > img:first-child { width:55em; height:55em; object-fit:cover; object-position:50% 12% }
+.exp-mate-tag { position:absolute; top:4.5em; left:4.5em; width:33em; height:17em }
+.exp-mate span {
+  position:absolute; inset:auto .32em .34em auto; font-size:13em; max-width:4.2em; white-space:nowrap;
+  text-overflow:ellipsis; overflow:hidden; background:linear-gradient(90deg,#732b55ae,#352030ed);
+  color:#ffd2ef; padding:.12em .25em;
+}
+.exp-hero { position:relative; width:164em; height:180em; flex:none }
+.exp-frame { position:absolute; inset:auto 0 0 auto; width:174em; height:196em }
+.exp-leader {
+  position:absolute; inset:auto 7em 4em auto; width:150em; height:173em;
+  border-image:url('/art/Shanhe/Hud/genearlBaseBg.png') 20 fill / 10em stretch;
+}
+.exp-portrait { width:100%; height:100%; padding:1.5em; object-fit:cover; object-position:50% 12% }
+.exp-sash {
+  position:absolute; inset:0 auto auto -2em; width:19em; height:87em; padding-top:1em;
+  display:flex; align-items:center; flex-direction:column; gap:2em; color:#fff1cf; background:linear-gradient(#55412cb3,#382414);
+  border:1em solid #dcb974; text-shadow:0 1px 2px #070504, 1px 0 1px #070504;
+  clip-path:polygon(0 0,100% 0,100% 92%,50% 100%,0 92%);
+}
+.exp-sash[data-faction="qun"] { background:linear-gradient(#bad4b57d,#131d16 80%) }
+.exp-sash[data-faction="shu"] { background:linear-gradient(#bb3022cd,#330701 80%) }
+.exp-sash[data-faction="wei"] { background:linear-gradient(#284daaba,#090f39 80%) }
+.exp-sash[data-faction="wu"] { background:linear-gradient(#217e28da,#06220c 80%) }
+.exp-sash[data-faction="god"] { background:linear-gradient(#b57726d1,#4e2c09 80%) }
+.exp-sash b { font:18em/1 var(--brush); color:#fff5ca }
+.exp-sash em { font:700 12em/1 Arial; color:#ffde48 }
+.exp-sash span { display:block; height:100%; writing-mode:vertical-rl; text-orientation:upright; font-family:var(--brush); line-height:1 }
+.exp-life b {
+  position:absolute; inset:7em auto auto -.5em; min-width:2.45em; padding:.08em .3em;
+  font:700 12em/1.08 Arial; color:#fffbdf; text-shadow:0 1px 1px black;
+  background:linear-gradient(120deg,#72441c,#23150cd9); border-bottom:1px solid #bd8e54; transform:skew(-9deg);
+}
+.exp-jade {
+  position:absolute; inset:auto -1em 0 auto; background:#1b150fda; border:1px solid #a2774075;
+  display:flex; align-items:center; flex-direction:column-reverse; padding:3em 1em 1em; border-radius:5em 5em 0 0; gap:1em;
+}
+.exp-jade i {
+  width:16em; height:16em; background:url('/art/gallery-hp-empty.png') center / contain no-repeat;
+  filter:drop-shadow(1px 1px 1px #120b07);
+}
+.exp-jade i.lit { background-image:url('/art/gallery-hp-wu.png') }
+.exp-jade.wounded i.lit { filter:hue-rotate(-43deg) }
+.exp-jade.critical i.lit { background-image:url('/art/gallery-hp-shu.png') }
+.exp-jade small { writing-mode:vertical-rl; text-orientation:upright; font:600 13em/1 Arial; color:#eed475 }
+.exp-gear-row {
+  position:absolute; inset:auto auto 1em 9em; display:grid; grid-template-rows:repeat(5,14em); gap:1em;
+}
+.exp-gear {
+  width:111em; position:relative; display:flex; align-items:center; color:#1c1106;
+  background:#eddfc3; border:1em solid #221406; border-radius:2em;
+}
+.exp-gear[data-slot="武器"] { grid-row:1 }
+.exp-gear[data-slot="防具"] { grid-row:2 }
+.exp-gear[data-slot="进攻坐骑"] { grid-row:3 }
+.exp-gear[data-slot="防御坐骑"] { grid-row:4 }
+.exp-gear[data-slot="宝物"] { grid-row:5 }
+.exp-gear img { width:100%; height:100%; object-fit:fill }
+.exp-gear span { width:80%; font:600 11em/1 var(--serif); text-shadow:none }
+.exp-gear b {
+  position:absolute; right:.12em; font:700 11em/1 var(--serif); padding-left:.16em;
+  background:#f2e6d1; color:#150c04; text-shadow:none;
+}
+.exp-gear b.red { color:#ae1f0b }
+.exp-trait-toggle { position:absolute; inset:-65em 11em auto auto; width:55em; height:59em; border-radius:50% }
+.exp-trait-toggle img { width:100% }
+.exp-readout {
+  position:fixed; inset:auto; width:min(380px,calc(100vw - 12px)); margin:0; height:max-content;
+  direction:ltr; text-align:left; text-shadow:0 1px 2px #150c04; color:#f1ddbc;
+  background:#170e05c2 padding-box; border:11px solid transparent; padding:5px 9px;
+  border-image:url('/art/Shanhe/Hud/toolTipBg.png') 22 fill / 11px stretch;
+  font:clamp(14px,1vw,18px)/1.7 'Microsoft YaHei UI',sans-serif; scrollbar-width:thin; scrollbar-color:#b28d5c #19100a;
+  overflow:auto; overscroll-behavior:contain;
+}
+.exp-readout strong { font:600 1.2em/1.45 var(--serif); color:#ffe392; margin-right:.85em }
+.exp-readout small { color:#d1b481; font-size:.9em }
+.exp-readout p { white-space:pre-line; margin-top:.3em; overflow-wrap:anywhere }
+.exp-readout p b { color:#fbd88f }
+.exp-mate + .exp-readout { width:min(calc(100vw - 12px),clamp(465px,38vw,740px)) }
+.exp-mate + .exp-readout > strong { position:absolute; clip-path:inset(50%) }
+.exp-companion {
+  display:grid; grid-template-columns:28% minmax(0,1fr); grid-template-rows:auto auto 1fr auto;
+  column-gap:.95em; align-items:start; font-family:var(--serif); line-height:1.45;
+}
+.exp-companion-art {
+  position:relative; container-type:inline-size; background:#14100d;
+  aspect-ratio:150/178; border:2px solid #140e08; box-shadow:0 2px 4px #1009028c;
+}
+.exp-companion-art .exp-sash,.exp-companion-art .exp-jade,.exp-companion-art .exp-portrait { font-size:calc(100cqw / 150) }
+.exp-companion-art .exp-mate-tag { inset:5% 1% auto auto; width:31%; height:auto }
+.exp-companion-art .exp-jade small { font-size:13em }
+.exp-companion > small { text-align:center; margin-top:.6em; text-wrap:balance }
+.exp-companion > small span { display:block }
+.exp-companion > small i { display:none }
+.exp-companion .sh-companion-rules { grid-column:2; grid-row:1/4; color:#f0d9a8 }
+.exp-companion .sh-companion-rules p { margin:0 0 .8em }
+.exp-companion .sh-companion-rules b { margin-bottom:.2em; display:block; color:#efc658 }
+.exp-companion .sh-companion-story { grid-column:1/-1; color:#d1c098 }
+.exp-traits button {
+  display:block; margin:12px 0 0 auto; padding:.38em 1.9em; color:#ffe3a4;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center / 100% 100% no-repeat;
+}
+@media (max-aspect-ratio:1/1) {
+  .sh-expedition-hud {
+    height:40cqw; padding:0 7em 4em; gap:4em; font-size:calc(100cqw / 640);
+    background:linear-gradient(transparent,#211508b0 45%,#171009e0);
+  }
+  .exp-skills { margin-bottom:0; grid-template-rows:repeat(3,43em) }
+  .exp-skill { height:43em }
+  .exp-skill span { font-size:min(19em,80em / var(--letters,3)) }
+  .exp-tactics {
+    grid-auto-columns:43em; grid-template-rows:repeat(3,43em);
+    max-width:215em; margin:0 auto 0 0;
+  }
+  .exp-tactic { width:43em; height:43em }
+  .exp-tactic .sh-tactic-seal { width:42em }
+  .exp-mates { bottom:153em; right:173em; max-width:204em }
+  .exp-cards { position:absolute; left:12em; top:0; margin:0; max-width:540em; font-size:.82em }
+  .exp-cards:has(~ .exp-mates) { max-width:300em }
+}

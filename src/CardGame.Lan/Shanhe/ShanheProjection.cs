@@ -1,23 +1,59 @@
 using CardGame.Core;
 using CardGame.Core.Campaigns;
+using CardGame.Modes.Standard;
 using Catalog = CardGame.Content.Standard.StandardShanheCampaignCatalog;
 
 namespace CardGame.Lan.Shanhe;
 
 public sealed partial class ShanhePlayer
 {
-    private readonly Dictionary<string, LanGeneral> _companionFaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Edition, string Id, string Skills, bool Starting), object> _companionFaces = new();
 
-    private LanGeneral Companion(ShanheCampaignSession session, ShanheCombatantDefinition companion)
+    private object Companion(ShanheCampaignSession session, ShanheCombatantDefinition companion, bool starting)
     {
-        var key = companion.GeneralId;
+        // The free and elite recruit can share a portrait but have different skills.
+        var extra = companion.ExtraSkillIds ?? [];
+        var key = (session.ContentHash, companion.GeneralId, string.Join('\0', extra), starting);
         if (_companionFaces.TryGetValue(key, out var found)) return found;
-        // Story recruits are not necessarily playable generals. Resolve their own
-        // content package without creating a match or revealing another encounter.
-        var probe = new ShanheBattleSetup(1, 1, "companion-display", session.Snapshot.PlayerGeneralId, 1, 0, 0, 0, 0,
-            [], [], [], [new("classic:cao-cao")], [companion], session.ContentHash);
-        var registry = Catalog.CreateBattleRegistry(probe);
-        return _companionFaces[key] = LanActions.DescribeGeneral(registry, key);
+        var registry = Catalog.PlayerRosterRegistry;
+        if (!registry.Generals.ContainsKey(companion.GeneralId) || !extra.All(registry.Skills.ContainsKey))
+        {
+            // Dependency discovery needs two non-empty rosters. Use only the player
+            // and this recruit. No match is started and no other general is loaded.
+            registry = Catalog.CreateBattleRegistry(new ShanheBattleSetup(1, 1, "companion-display",
+                session.Snapshot.PlayerGeneralId, 1, 0, 0, 0, 0, [], [], [], [companion], [], session.ContentHash));
+        }
+        var general = LanActions.DescribeGeneral(registry, companion.GeneralId);
+        var skills = general.Skills.Concat(extra.Select(id =>
+        {
+            var skill = registry.GetSkill(id);
+            return new LanSkill(id, skill.Name, skill.Description);
+        })).DistinctBy(s => s.Id).ToArray();
+        // A recruited companion carries its build, not the originating event ID.
+        // Show only metadata unambiguous for that build across all possible routes.
+        var offers = starting ? [] : session.Definition.Nodes
+            .SelectMany(n => (n.StoryEvents ?? []).Concat(n.SupplementalStoryEvents ?? []))
+            .SelectMany(story => story.Choices)
+            .Where(c => c.Companion is { } member && member.GeneralId == general.Id &&
+                (member.ExtraSkillIds ?? []).SequenceEqual(extra))
+            .Select(c => (Elite: c.GoldCost > 0, c.Description)).Distinct().ToArray();
+        return _companionFaces[key] = new
+        {
+            general.Id, general.Name, general.CharacterId, general.Variant, general.FactionId, general.PortraitKey,
+            general.BaseHp, Skills = skills, Story = offers.Length == 1 ? offers[0].Description : null,
+            Source = starting ? "开局队友" : offers.Length > 0 && offers.All(o => o.Elite) ? "奇遇队友 · 精英" : "奇遇队友"
+        };
+    }
+
+    private static int RemainingBossSlots(ShanheCampaignDefinition definition, ShanheCampaignSnapshot state)
+    {
+        // Only promise slots shared by all routes through a chapter. Victory credits
+        // the slots before reward selection, when the node itself is still open.
+        var victories = state.CompletedBattles.Where(b => b.Won).Select(b => b.NodeId).ToHashSet(StringComparer.Ordinal);
+        return definition.Nodes.Where(n => n.Kind == ShanheNodeKind.BossBattle && !n.IsStoryBattle)
+            .GroupBy(n => n.ChapterNumber)
+            .Where(chapter => !chapter.Any(n => victories.Contains(n.Id)))
+            .Sum(chapter => chapter.Min(n => n.BossRewards?.SkillSlots ?? n.AddSkillSlotsOnVictory));
     }
 
     private static string GeneralName(string id) =>
@@ -92,10 +128,14 @@ public sealed partial class ShanhePlayer
             NodeChoices = state.NodeChoices.Select(n => new
             {
                 n.Id, n.Name, n.Description, n.GoldCost, n.HpCost, n.RewardId, n.LeavesNode, n.BattleNodeId,
-                Companion = n.Companion?.GeneralId, Reward = Reward(n.RewardId)
+                Companion = n.Companion?.GeneralId, Reward = Reward(n.RewardId),
+                CompanionInfo = n.Companion is null ? null : Companion(session, n.Companion, starting: false)
             }).ToArray(),
-            Pending = _battle is null && state.PendingBattleSetup is { } setup ? Formation(setup, []) : null,
-            Companions = state.StartingCompanions.Concat(state.RecruitedCompanions).Select(c => Companion(session, c)).ToArray(),
+            Pending = _battle is null && state.PendingBattleSetup is { } setup
+                ? Formation(setup, session, state.CurrentBattleNode, session.PendingEncounter, pending: true) : null,
+            Companions = state.StartingCompanions.Select(c => Companion(session, c, starting: true))
+                .Concat(state.RecruitedCompanions.Select(c => Companion(session, c, starting: false))).ToArray(),
+            LockedSkillSlots = RemainingBossSlots(session.Definition, state),
             build.Hp, build.MaxHp, build.Gold, build.Bonuses, build.ExtraSkillSlots, build.StartingCards, build.StartingEquipment,
             ExtraSkills = build.ExtraSkillIds.Select(id => new
             {
@@ -103,7 +143,7 @@ public sealed partial class ShanhePlayer
                 Description = Catalog.PlayerRosterRegistry.Skills.GetValueOrDefault(id)?.Description ?? ""
             }).ToArray(),
             Tactics = build.TacticIds.Select(Reward).OfType<ShanheRewardDefinition>().Where(ShanheCatalog.IsTactic).ToArray(),
-            Schools = session.GetSchoolProgress(),
+            build.Schools, LiveSchools = live is not null,
             session.HasPersistentMarket, session.IsChapterMarketUnlocked,
             LiveMarket = live is not null, Buying = _battle is { IsFaulted: false, HasPendingShanheMarketPurchase: true },
             build.ShopItems, build.ShopRefreshCost, build.ShopPaidRefreshRemaining, build.ShopFreeRefreshRemaining,
@@ -135,7 +175,7 @@ public sealed partial class ShanhePlayer
             HealAfterVictory = journey.Definition.SourceDifficultyId is >= 6 ? 0 : encounter.HealAfterVictory,
             RewardHints = PreviewRewards(journey, scene),
             Story = encounter.StoryText ?? scene.StoryText,
-            Formation = Formation(setup, ShanheEncounterArt.Match(journey.Definition, scene, encounter))
+            Formation = Formation(setup, journey, scene, encounter)
         };
     }
 
@@ -182,21 +222,40 @@ public sealed partial class ShanhePlayer
         return hints.ToArray();
     }
 
-    private static object Formation(ShanheBattleSetup setup, IReadOnlyList<bool> bosses)
+    // Only the selected public lineup is rendered. On a retry the campaign
+    // supplies the same frozen setup, including growth and recruited allies.
+    private static object Formation(ShanheBattleSetup setup, ShanheCampaignSession session,
+        ShanheNodeDefinition? scene, ShanheEncounterDefinition? encounter, bool pending = false)
     {
         var registry = Catalog.CreateBattleRegistry(setup);
+        var mode = registry.Modes[ShanheBattleSetup.BattleModeId];
+        var baseHand = registry.Decks[mode.DeckId!].InitialHandSize;
+        IReadOnlyList<bool> bosses = scene is not null && encounter is not null
+            ? ShanheEncounterArt.Match(session.Definition, scene, encounter with { Enemies = setup.EnemyRoster }) : [];
+        static string[]? Cards(IReadOnlyList<ShanheStartingCard>? cards) =>
+            cards?.Select(c => CardCatalog.Get(c.Kind).DisplayName).ToArray();
         object Member(ShanheCombatantDefinition row, bool boss) => new
         {
             General = LanActions.DescribeGeneral(registry, row.GeneralId), Boss = boss,
-            row.MaxHpBonus, row.Hp, row.InitialHandBonus, row.DrawBonus, row.SlashBonus, row.InitialArmor, row.ExtraDamage,
+            row.MaxHpBonus, Hp = row.Hp ?? registry.Generals[row.GeneralId].InitialHp,
+            row.InitialHandBonus, row.DrawBonus, row.SlashBonus, row.InitialArmor, row.ExtraDamage,
             row.ArmorRecoveryPerRound, row.ArmorRecoveryCap,
-            Equipment = row.StartingEquipment?.Select(c => CardCatalog.Get(c.Kind).DisplayName).ToArray(),
-            Skills = (row.ExtraSkillIds ?? []).Select(id => registry.Skills.GetValueOrDefault(id)).OfType<ContentSkillDefinition>()
+            OpeningHandSize = (row.StartingHand?.Count ?? baseHand) + row.InitialHandBonus,
+            StartingHand = Cards(row.StartingHand), StartingCards = Cards(row.StartingCards), Equipment = Cards(row.StartingEquipment),
+            Skills = (row.ExtraSkillIds ?? []).Except(registry.Generals[row.GeneralId].SkillIds, StringComparer.Ordinal)
+                .Select(id => registry.Skills.GetValueOrDefault(id)).OfType<ContentSkillDefinition>()
                 .Select(s => new { s.Name, s.Description }).ToArray()
         };
         return new
         {
             setup.AttemptNumber,
+            VerifiedRoles = bosses.Count == setup.EnemyRoster.Count,
+            Initiative = Initiative(setup, registry),
+            EncounterName = pending ? encounter?.Name : null,
+            VictoryGold = pending ? scene?.BossRewards?.FixedGold ?? encounter?.VictoryGold : null,
+            HealAfterVictory = pending && encounter is not null
+                ? session.Definition.SourceDifficultyId is >= 6 ? 0 : encounter.HealAfterVictory : (int?)null,
+            RewardHints = pending && scene is not null ? PreviewRewards(session, scene) : null,
             Enemies = setup.EnemyRoster.Select((row, index) => Member(row, bosses.ElementAtOrDefault(index))).ToArray(),
             Allies = setup.AllyRoster.Select(row => Member(row, false)).ToArray(),
             Terrain = setup.TerrainSkillId is { } id ? registry.Skills.GetValueOrDefault(id)?.Name : null,
@@ -205,8 +264,30 @@ public sealed partial class ShanhePlayer
             {
                 General = LanActions.DescribeGeneral(registry, stage.GeneralId),
                 stage.MaxHp, stage.Hp, stage.DrawCards, stage.EnemyIndex,
-                Equipment = stage.StartingEquipment?.Select(c => CardCatalog.Get(c.Kind).DisplayName).ToArray()
+                Equipment = Cards(stage.StartingEquipment),
+                Combatant = stage.Combatant is { } second ? Member(second, false) : null
             } : null
         };
+    }
+
+    // Ask the mode opening rule without consuming the campaign's random stream.
+    private static string Initiative(ShanheBattleSetup setup, ContentRegistry registry)
+    {
+        var options = new GameOptions
+        {
+            ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup, HumanRole = null,
+            PlayerCount = 1 + setup.EnemyRoster.Count + setup.AllyRoster.Count
+        };
+        var opening = StandardModeRuleProfiles.Create(registry.Modes[options.ModeId], options).Opening;
+        var seats = Enumerable.Range(0, options.PlayerCount).Select(seat =>
+            new ModePlayerLife(seat, Role.Loyalist, true, seat <= setup.AllyRoster.Count
+                ? ShanheBattleSetup.PlayerTeamId : ShanheBattleSetup.EnemyTeamId, null)).ToArray();
+        var random = false;
+        var first = opening.GetStartingSeat(seats, _ => { random = true; return 0; });
+        if (random) return "开战时确定";
+        if (first == 0) return "玩家";
+        var member = first <= setup.AllyRoster.Count ? setup.AllyRoster[first - 1]
+            : setup.EnemyRoster[first - setup.AllyRoster.Count - 1];
+        return registry.Generals[member.GeneralId].Name;
     }
 }

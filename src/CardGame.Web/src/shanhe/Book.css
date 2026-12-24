@@ -1,70 +1,233 @@
-dialog.sh-book { width:min(96vw,1260px); max-height:96dvh }
-.sh-book .modal-body { padding:12px clamp(10px,2vw,28px) 24px }
-.sh-book .sh-tabs { margin-bottom:14px }
-.sh-library { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr); gap:clamp(15px,2vw,30px) }
-.sh-codex { min-width:0; display:flex; flex-direction:column; gap:10px }
-.sh-tree-scroll { position:relative; height:clamp(330px,calc(95dvh - 244px),760px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
-  background:#d7b984 url('/art/shanhe-codex-book.png') 95% 45%/162% 122% no-repeat; box-shadow:inset 0 0 48px #4a210ebb; border:2px solid #917349 }
-.sh-tree { min-width:480px; position:relative; isolation:isolate }
-.sh-tree svg { position:absolute; inset:0; width:100%; height:100%; z-index:-1; stroke:#87562c77; fill:none; stroke-width:1.8; pointer-events:none }
-.sh-tree svg .owned { stroke:#295344; stroke-width:3 }
-.sh-tree svg .planned { stroke:#9e2a1b; stroke-width:3 }
-.sh-tree svg .conditional { stroke-dasharray:4 5 }
-.sh-tree button {
-  position:absolute; width:18%; height:80px; display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center;
-  color:#251a10; text-shadow:0 1px 3px #fff1bd; font:600 14px/1.15 var(--serif); border-radius:5px; border:1px solid transparent;
+dialog.sh-book {
+  width:min(95vw,161dvh,1600px); background:transparent; border:0; border-radius:0; box-shadow:none;
+  scrollbar-width:none; max-height:96dvh;
 }
-.sh-tree button:hover, .sh-tree button:focus-visible { border-color:#956832; background:#f9e2a892 }
-.sh-tree button.muted { opacity:.42 }
-.sh-tree button small { display:grid; place-items:center; position:absolute; top:4px; left:calc(50% + 9px); min-width:21px; height:21px; padding:1px 4px;
-  font:600 12px/1 sans-serif; border:1px solid #efcf93; color:#fbe2aa; text-shadow:none; border-radius:15px; background:#35251c }
-.sh-tree .sh-icon { width:45px; height:45px; font-size:26px; text-shadow:none; filter:drop-shadow(0 2px 3px #58260769) }
-.sh-tree button b { line-height:1.1; text-align:center; letter-spacing:0 }
-.sh-tree button.owned small { background:#2a6553; color:#f1ffd6 }
-.sh-tree button.planned small { background:#93382a }
-.sh-tree [aria-pressed=true] { background:#f2d598; border-color:#892e18; box-shadow:0 2px 7px #552a1257,inset 0 0 0 3px #a9442538 }
-.sh-research { min-width:0; display:flex; flex-direction:column; gap:13px }
-.sh-plan-actions { display:flex; align-items:center; gap:3px }
-.sh-plan-actions select { flex:1; padding:.48em .7em; margin-right:8px; width:50% }
-.sh-plan-actions .icon { width:36px; height:36px }
-.sh-plan-actions .icon svg { width:18px; height:18px }
-.sh-slots { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px }
-.sh-slots button { border:1px solid var(--shade); display:grid; justify-items:center; align-items:center; grid-template-rows:43px auto;
-  padding:5px 2px; color:var(--grade); background:#0a1419; border-radius:3px; box-shadow:inset 0 0 15px #06090780 }
-.sh-slots button[aria-pressed=true] { border-color:var(--gold); outline:1px solid #eac38b8f; outline-offset:2px; background:#4e382a }
-.sh-slots small { width:100%; margin-top:4px; color:var(--grade); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.sh-slots .sh-icon { width:100%; max-width:40px; height:41px; font-size:22px }
-.sh-research-info { padding:clamp(14px,1.6vw,23px); display:grid; gap:14px; border:1px solid var(--line); background:linear-gradient(130deg,#213134,#0b161a); border-radius:3px }
-.sh-research .sh-research-info h2 { font-size:32px; color:var(--grade); margin:0 }
-.sh-research-info small { color: var(--grade) }
-.sh-research-info p { font-size:15px; line-height:1.78; color:#e6dece; white-space:pre-line }
-.sh-research-info details { color:var(--gold); font-size:14px }
-.sh-research-info summary { cursor:pointer }
-.sh-research-info details p { margin-top:6px; color:var(--quiet); font-size:13px; max-height:90px; overflow:auto }
-.sh-research-info .wide { margin-top:5px }
-.sh-tasks { display:grid; gap:12px; overflow:auto; max-height:calc(96dvh - 190px); padding-right:8px; scrollbar-width:thin }
-.sh-tasks article { display:flex; justify-content:space-between; gap:16px; padding:16px; background:#0e1b1de6; border:1px solid var(--line); border-radius:3px }
-.sh-tasks b { color:var(--gold) }
-.sh-tasks p { line-height:1.6; font-size:14px; margin:7px 0 }
-.sh-tasks strong { align-self:start }
-@media(max-width:850px) {
-  .sh-library { grid-template-columns:minmax(0,1fr) }
-  .sh-tree-scroll { height:clamp(235px,32dvh,400px) }
-  .sh-tree { min-width:0 }
-  .sh-tree button { font-size:12px }
-  .sh-tree .sh-icon { width:38px; height:38px; font-size:21px }
-  .sh-tree button small { min-width:18px; height:18px; font-size:10px }
-  .sh-research { gap:9px }
-  .sh-research-info { gap:7px }
-  .sh-plan-actions .icon { width:30px }
-  .sh-slots { gap:5px }
-  .sh-slots button { grid-template-rows:30px auto }
-  .sh-slots .sh-icon { height:27px }
-  .sh-slots small { font-size:11px }
-  .sh-book .panel > header { padding:4px 10px 4px 16px }
-  .sh-book .panel > header h2 { font-size:23px }
-  .sh-book .sh-tabs { margin:0 0 8px; gap:0 }
-  .sh-book .sh-tabs button { padding:6px 8px; font-size:14px }
-  .sh-book .sh-find { gap:4px }
-  .sh-book .sh-find input { font-size:14px }
+dialog.sh-book::backdrop { background:#0d0604d9; backdrop-filter:none }
+.sh-book > .panel { background:none; border:none; margin:0; position:relative }
+.sh-book > .panel > header { display:contents }
+.sh-book > .panel > header h2 { display:none }
+.sh-book > .panel > header .icon {
+  position:absolute; z-index:2; right:.5%; top:.5%; border-radius:2px; background:#21150f; border:1px solid #96724a;
+  width:clamp(26px,2.55vw,40px); height:auto; aspect-ratio:1; color:#f9dca1;
+}
+.sh-book > .panel > .modal-body { padding:0 }
+.sh-folio { container-type:inline-size; font-family:var(--serif) }
+.sh-folio > header {
+  display:flex; align-items:center; justify-content:space-between; min-height:4cqw;
+  font-size:clamp(13px,1.35cqw,20px); padding:0 6% .4% 11.5%; color:#ffe2a5;
+}
+.sh-folio .sh-tabs { gap:1.8cqw; flex-wrap:nowrap }
+.sh-folio .sh-tabs button { padding:.4em .65em }
+.sh-folio > header b, .sh-tasks strong, .sh-tree small { display:flex; gap:.4em; align-items:center; white-space:nowrap }
+.sh-leaves {
+  height:51cqw; position:relative; background:url('/art/shanhe-codex-book.png') center/100% 100% no-repeat;
+  color:#3e2216; font-size:clamp(12px,1.18cqw,19px);
+}
+.sh-leaves > h2 {
+  position:absolute; top:48%; left:5.45%; translate:-50% -50%; writing-mode:vertical-rl;
+  font:6.85cqw/1 var(--brush); letter-spacing:.13em; color:#ffd06d; text-shadow:0 2px #9e4f17,1px 4px 8px #110600;
+}
+.sh-library { position:absolute; inset:0 }
+.sh-loadout {
+  position:absolute; left:12%; width:22%; top:4%; bottom:9%; display:grid;
+  grid-template-rows:auto 1fr auto; justify-items:center;
+}
+.sh-plan-actions, .sh-book-search { display:flex; gap:.12em; align-items:center; width:100%; min-width:0 }
+.sh-plan-actions { color:#ffe4b3; background:linear-gradient(#362218,#18120e); border:1px solid #86532c }
+.sh-plan-actions select {
+  min-width:0; flex:1; font-size:inherit; color:inherit; height:100%; padding:0 .2em; border:none;
+  background:none; box-shadow:none; text-align:center; text-overflow:ellipsis;
+}
+.sh-plan-actions option { background:#34211a }
+.sh-plan-actions .icon, .sh-book-search .icon {
+  width:clamp(21px,2.12cqw,34px); height:auto; aspect-ratio:1; color:inherit; border-radius:0;
+}
+.sh-plan-actions .icon svg, .sh-book-search .icon svg { width:65%; height:65% }
+.sh-slots { display:grid; width:100%; grid-template:repeat(7,minmax(0,1fr)) / repeat(2,minmax(0,1fr)); padding:2% 3% }
+.sh-slots button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; grid-row:span 2;
+  font-size:1.22cqw; font-weight:700; color:var(--grade);
+}
+.sh-slots button:nth-child(2) { grid-row:2 / 4; grid-column:2 }
+.sh-slots button:nth-child(3) { grid-row:3 / 5 }
+.sh-slots button:nth-child(4) { grid-row:4 / 6; grid-column:2 }
+.sh-slots button:nth-child(5) { grid-row:5 / 7 }
+.sh-slots button:nth-child(6) { grid-row:6 / 8; grid-column:2 }
+.sh-slots button > span {
+  width:6.9cqw; aspect-ratio:1; border-radius:50%; display:grid; place-items:center;
+  background:radial-gradient(ellipse,#442f1e,#221312); border:.28cqw solid var(--shade);
+  box-shadow:0 0 0 1px var(--grade),0 .2em .35em #260f08b0,inset 0 0 .8em #0f0b07;
+}
+.sh-slots button:hover > span, .sh-slots button[aria-pressed=true] > span {
+  box-shadow:0 0 0 .16cqw #fff3c6,0 0 .95em #fff0ad, inset 0 0 .8em #0f0b07;
+}
+.sh-slots button > span > svg { width:42%; height:auto }
+.sh-slots button small {
+  margin-top:-.36em; font-size:.98em; padding:.15em .78em; z-index:1; line-height:1.2;
+  background:linear-gradient(90deg,#271512,var(--shade),#271512); white-space:nowrap; text-shadow:1px 1px #080301;
+  clip-path:polygon(8% 0,92% 0,100% 50%,92% 100%,8% 100%,0 50%);
+}
+.sh-folio-help { color:#56301c; font-weight:700; padding:.25em 1em }
+.sh-folio-help:hover { text-decoration:underline }
+.sh-codex {
+  position:absolute; inset:3.5% 2.5% 8% 36.4%; display:grid; min-width:0;
+  grid-template: auto minmax(0,1fr) / 5.4% minmax(0,1fr);
+}
+.sh-book-search { grid-column:1/-1; background:#6833181a; color:#533218; padding:0 .5em; gap:.5em }
+.sh-book-search input {
+  flex:1; min-width:0; border:0; color:inherit; font-size:inherit; background:none; padding:.25em 0; box-shadow:none;
+}
+.sh-book-search input::placeholder { color:#774828 }
+.sh-book-search small { white-space:nowrap; color:#784120 }
+.sh-book-search .icon:hover { background:#70492630 }
+.sh-branches {
+  display:grid; grid-template-rows:repeat(5,1fr); padding:2.5cqw 0 10px;
+}
+.sh-branches b {
+  display:grid; place-items:center; writing-mode:vertical-rl; margin:2px 0;
+  background:#452818a3; color:#ffe7b8; font-size:1.35cqw; letter-spacing:.12em;
+}
+.sh-tree-scroll { overflow:auto hidden; overscroll-behavior:contain; padding-top:2.5cqw; scrollbar-color:#69422799 #69361520; scrollbar-width:thin }
+.sh-tree { position:relative; height:100%; min-height:0; min-width:100% }
+.sh-tree > svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:#604329aa; stroke-width:3; pointer-events:none }
+.sh-tree path.conditional { stroke-dasharray:6 4 }
+.sh-tree path.planned { stroke:#b85c1d }
+.sh-tree path.owned { stroke:#348043 }
+.sh-tree > em {
+  position:absolute; top:-2.15cqw; translate:-50% 0; font:700 1.3cqw/1.3 var(--serif); color:#84502b;
+}
+.sh-tree > button {
+  position:absolute; translate:-50% -50%; display:flex; align-items:center; flex-direction:column;
+  color:var(--grade); font-size:1.16cqw; line-height:1.3; text-shadow:1px 1px 2px #190d06; white-space:nowrap;
+}
+.sh-tree > button[data-kind=随机战法] { background:#371c08bf; padding:.32em 1em; border-radius:3px }
+.sh-tree > button b { padding:.05em .62em; background:linear-gradient(90deg,transparent,#371e0de0 16% 84%,transparent) }
+.sh-tree > button[data-kind=技能] b { background:#543923; border:1px solid #825a34; box-shadow:0 1px 3px #4824088c; padding:.06em 1.35em }
+.sh-tree small {
+  position:absolute; bottom:90%; right:5%; font:700 .95em/1.18 var(--serif); color:#8b2511; text-shadow:0 1px #fde6b8;
+}
+.sh-tree small svg { width:1.15em; height:1.15em; color:#6d3b17 }
+.sh-tree .owned small { top:-.25em; bottom:auto; right:-.1em; border-radius:50%; background:#375726 }
+.sh-tree .owned small svg { color:#ffe5a4 }
+.sh-codex-seal {
+  display:grid; place-items:center; width:56px; aspect-ratio:1; border-radius:50%; background-position:center;
+  background-size:contain; background-repeat:no-repeat; color:var(--grade); filter:drop-shadow(0 .18em .18em #2c170c88);
+}
+.sh-codex-seal > strong { font:700 2em/1 var(--serif) }
+.sh-codex-seal .sh-icon { width:78%; height:auto; aspect-ratio:1; border-radius:50%; font-size:1.65em }
+.sh-slots .sh-codex-seal { width:108% }
+.sh-tree .sh-codex-seal { width:5.6cqw }
+.sh-tree .sh-icon.sh-card { width:3.68cqw; height:5.17cqw }
+.sh-tree > button:not(.owned) :is(.sh-codex-seal,.sh-card) { filter:grayscale(1) drop-shadow(0 .15em .14em #2c170c88) }
+.sh-tree > button:is([aria-pressed=true],:hover,:focus-visible) { filter:drop-shadow(0 0 5px #ffac00); color:#fff9c2; z-index:1 }
+.sh-tree > button:is([aria-pressed=true],:hover,:focus-visible) b { background:#7d2e0f }
+.sh-tree > button.muted:not(:hover,:focus-visible) { opacity:.42 }
+
+.sh-entry-info {
+  position:absolute; z-index:3; top:5%; left:2.3%; width:32%; max-height:86%; overflow:auto; padding:1.25em;
+  background:#1b100bf2; color:#ffe8c5; border:1px solid #987548; box-shadow:0 6px 15px #1d0a075f;
+  line-height:1.6; pointer-events:none; scrollbar-width:thin;
+}
+.sh-entry-info.pinned { pointer-events:auto }
+.sh-entry-info > .icon { position:absolute; top:2px; right:2px }
+.sh-entry-info > .row { gap:.7em; padding-right:1.8em }
+.sh-entry-info h3 { font-size:1.34em; color:var(--grade); margin:0 }
+.sh-entry-info p { margin:.78em 0 }
+.sh-entry-info small { display:block; color:#dab786 }
+.sh-entry-info summary { cursor:pointer }
+.sh-entry-info :is(summary,.sh-entry-cost) { color:#f0c682 }
+.sh-entry-info > .sh-red-button { margin:.5em 0; min-height:32px }
+.sh-tasks { position:absolute; inset:6% 4% 10% 13.4%; display:grid; grid-template-columns:23.5% 1fr; grid-template-rows:minmax(0,1fr); gap:5.5% }
+.sh-register-pages,.sh-register { overflow:auto; scrollbar-color:#7046279c transparent; scrollbar-width:thin }
+.sh-register-pages { padding-right:.8em }
+.sh-register { text-align:center; color:#592c13; padding-top:2.25cqw; line-height:1.8 }
+.sh-register b { display:block; font:2.65cqw var(--brush); letter-spacing:.15em; margin-bottom:.65em }
+.sh-register small { color:#683818 }
+.sh-register nav { margin-top:2.8cqw; display:grid; gap:.65em; justify-items:center }
+.sh-register button { padding:.55em 1em; width:84%; border-block:1px solid #7b452432; font-weight:700 }
+.sh-register button[aria-pressed=true] { color:#fff1c5; background:linear-gradient(100deg,#542a11,#8c461c,#502610); border-color:#eec175 }
+.sh-register button:hover { text-decoration:underline; text-underline-offset:.2em }
+.sh-tasks article { padding:.82em 0; display:flex; justify-content:space-between; align-items:center; gap:1em; border-bottom:1px solid #89633c6b }
+.sh-register-pages > p, .sh-tasks article small { color:#653d27 }
+.sh-tasks article b { font-size:1.13em }
+.sh-tasks article p { margin:.28em 0 }
+.sh-tasks article strong { color:#80200b }
+dialog.sh-loadout-picker { width:min(92vw,max(1040px,154dvh),1570px); font-size:clamp(16px,min(1.42vw,2.35dvh),24px) }
+.sh-loadout-picker > .panel > header > h2 { margin-inline:auto; padding-left:1em; font-size:clamp(19px,5.5vw,30px) }
+.sh-loadout-picker:has(.sh-pick-empty) { max-width:min(92vw,31em) }
+.sh-pick-empty { border-top:1px solid #8363437d; margin-top:.85em; padding:1em .5em .35em }
+.sh-pick-empty p { margin:0 auto 1em; max-width:19em; color:#daba92; text-wrap:balance }
+.sh-loadout-picker > .panel > .modal-body { padding:1em; text-align:center }
+.sh-pick-body {
+  display:grid; gap:.6em; grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr); padding:.6em;
+  margin-top:.75em; border:1px solid #b699735e; background:#100c09a6; text-align:left;
+}
+.sh-pick-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(6.6em,1fr)); align-content:start; overflow:auto; height:min(58dvh,690px) }
+.sh-pick-body .sh-codex-seal { width:clamp(56px,min(8vw,13.5dvh),140px) }
+.sh-pick-body .sh-red-button { font-size:max(19px,1.16em); padding-inline:2.4em }
+.sh-pick-list > p { grid-column:1/-1; line-height:1.65; margin:1.5em }
+.sh-pick-list button { padding:.65em .1em; display:grid; place-items:center; gap:.2em; font-weight:700; border:1px solid transparent; color:#f1d29b }
+.sh-pick-list button:hover, .sh-pick-list button[aria-pressed=true] { border-color:#e9b45a; background:#bc8d4b25; color:#ffdc7f }
+.sh-pick-body section { display:flex; flex-direction:column; gap:1em; padding:1em; line-height:1.6; border:1px solid #e9cc9552; background:#201610 }
+.sh-pick-body .row { padding-bottom:1em; border-bottom:1px solid #876b4d; color:var(--grade) }
+.sh-pick-body small { display:block; font-size:.84em; border:1px solid #a68352; padding:.1em .64em; background:#452715; margin-top:.35em }
+.sh-pick-body footer { display:flex; justify-content:center; flex-wrap:wrap; align-items:center; gap:.8em; margin-top:auto }
+@media (max-width:820px) and (orientation:portrait), (max-aspect-ratio:4/5) {
+  dialog.sh-book { width:min(96vw,720px) }
+  .sh-folio > header { padding:.25em 10% .65em 0; font-size:clamp(11px,3.2cqw,16px) }
+  .sh-folio .sh-tabs { gap:1cqw }
+  .sh-folio .sh-tabs button { padding:.5em .35em; letter-spacing:0 }
+  .sh-folio > header b { gap:.12em }
+  .sh-folio > header svg { width:1.14em }
+  .sh-leaves { height:min(86dvh,950px); background-size:175% 100%; background-position:right; font-size:clamp(12px,3.45cqw,17px) }
+  .sh-leaves > h2 { display:none }
+  .sh-loadout {
+    position:absolute; inset:3.5% 5% auto 4.5%; width:auto; height:23%; grid-template: min-content minmax(0,1fr) / 1fr auto;
+    gap:.65em .45em; align-items:center;
+  }
+  .sh-plan-actions { grid-column:1; grid-row:1 }
+  .sh-plan-actions .icon, .sh-book-search .icon { width:clamp(27px,7cqw,36px) }
+  .sh-folio-help { grid-column:2; grid-row:1; font-size:.91em; padding:.25em 0 }
+  .sh-slots { grid-area:2/1/3/3; display:flex; align-items:center; justify-content:space-between; padding:0 }
+  .sh-slots button { flex:1; min-width:0; font-size:clamp(10px,2.65cqw,15px) }
+  .sh-slots button > span { width:min(11.6cqw,9dvh) }
+  .sh-slots button small { padding:.15em 0; max-width:100%; background:none; clip-path:none; white-space:normal; color:#492411; text-shadow:none }
+  .sh-codex { inset:27% 5% 8% 4%; grid-template-columns:8% minmax(0,1fr) }
+  .sh-branches { padding-top:1.7em }
+  .sh-branches b { font-size:1em }
+  .sh-tree-scroll { padding-top:1.7em }
+  .sh-tree > em { top:-1.55em; font-size:.95em }
+  .sh-tree > button { font-size:clamp(10px,1.96dvh,14px) }
+  .sh-tree > button[data-kind=技能] b { padding:.1em .65em }
+  .sh-tree > button[data-kind=随机战法] { padding:.13em .4em }
+  .sh-tree .sh-codex-seal { width:min(7.1dvh,56px) }
+  .sh-tree .sh-icon.sh-card { width:min(4.45dvh,38px); height:min(6.23dvh,53px) }
+  .sh-entry-info { top:auto; bottom:8%; left:4%; width:91%; max-height:65%; padding:.75em 1em }
+  .sh-tasks { inset:4.5% 4% 9% 6%; grid-template: auto minmax(0,1fr) / 1fr; gap:.5em }
+  .sh-register { padding:0 }
+  .sh-register b { display:none }
+  .sh-register nav { display:flex; margin-top:.4em }
+  .sh-register button { padding:.35em .22em }
+  .sh-tasks article { padding:.65em 0 }
+  .sh-pick-body { grid-template-columns:1fr; font-size:14px }
+  .sh-pick-list { height:min(27dvh,220px); grid-template-columns:repeat(auto-fill,minmax(74px,1fr)) }
+  .sh-pick-body section { padding:.8em; gap:.65em }
+  .sh-pick-body .row { padding-bottom:.6em }
+}
+@media (max-height:570px) and (orientation:landscape) {
+  .sh-loadout-picker > .panel > header { padding-block:0 }
+  .sh-loadout-picker > .panel > header > h2 { font-size:21px }
+  .sh-loadout-picker > .panel > .modal-body { padding:.5em; font-size:14px }
+  .sh-pick-list { height:48dvh }
+  .sh-pick-body { padding:.35em; margin-top:.3em }
+  .sh-pick-body section { padding:.5em; gap:.4em }
+  .sh-pick-body .row { padding-bottom:.3em }
+  dialog.sh-book { width:min(98vw,166dvh); max-height:99dvh }
+  .sh-folio > header { font-size:12px; min-height:27px }
+  .sh-leaves { font-size:11px }
+  .sh-entry-info { width:34%; left:1.2%; padding:.7em }
+  .sh-tree > button { font-size:max(9px,1.18cqw) }
+  .sh-folio-help { padding:0 }
+  .sh-slots button > span { width:6cqw }
+  .sh-folio .sh-tabs button { padding:.25em .6em }
 }

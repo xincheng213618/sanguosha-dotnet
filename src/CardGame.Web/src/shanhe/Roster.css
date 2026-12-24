@@ -1,0 +1,195 @@
+/* The plan selector and its controls stay in view while browsing portraits. */
+dialog.sh-roster {
+  width:min(96vw,134dvh,1580px); height:min(93dvh,67vw,1050px); max-height:96dvh;
+  background:#191410; color:#f1dfba; border:1px solid #ab9575; border-radius:2px;
+  container-type:inline-size; overflow:hidden; font-family:var(--serif);
+}
+dialog.sh-roster::backdrop { backdrop-filter:none; background:#0f09064a }
+.sh-roster > .panel {
+  height:100%; margin:0; border:3px double #736557; display:grid; grid-template-rows:auto minmax(0,1fr);
+  background:linear-gradient(105deg,#393432e0,#2d2928e6 67%,#211e1be6),url('/art/shanhe-desk.png') center/cover;
+  box-shadow:inset 0 0 24px #080505b0;
+}
+.sh-roster > .panel > header {
+  position:relative; padding:0; min-height:max(37px,3.8cqw); justify-content:center;
+  background:linear-gradient(#18131277,#0c0907ad),url('/art/Table/gameBase__game_right_top_bg.png') center top/125% 580%;
+}
+.sh-roster > .panel > header h2 {
+  font:700 max(22px,2.2cqw)/1.35 var(--serif); letter-spacing:.5em; padding-left:.5em;
+  text-shadow:0 2px 2px #090805; color:#fff0ca;
+}
+.sh-roster > .panel > header .icon {
+  position:absolute; right:.5%; width:max(31px,2.6cqw); height:auto; aspect-ratio:1; border-radius:0;
+  background:url('/art/Shanhe/Encounter/window_close_btn2_normal.png') center/78% auto no-repeat;
+}
+.sh-roster > .panel > header .icon svg { visibility:hidden }
+.sh-roster > .panel > .modal-body { padding:1cqw 1.5cqw 2cqw 1cqw; min-height:0 }
+.pool-layout {
+  height:100%; display:grid; grid-template-columns:14% minmax(0,1fr);
+  color:#dfca9e; font:400 max(13px,1.39cqw)/1.35 var(--serif); text-shadow:0 1px 2px #100901;
+}
+.pool-layout :focus-visible { outline-offset:-2px }
+.pool-layout svg { display:block; width:1.2em; height:1.2em }
+.pool-layout button { font-weight:600 }
+.pool-layout button:hover { color:#ffeda8 }
+.pool-layout aside { display:flex; flex-direction:column; gap:.3cqw; min-height:0; padding-block:.75cqw }
+.pool-layout aside header {
+  margin:0 1cqw .35cqw .4cqw; padding:.25em .5em; display:flex; align-items:center; justify-content:space-between;
+  background:#0d0a0791; border:1px solid #82694988; white-space:nowrap;
+}
+.pool-layout aside header button { padding:.27em; color:#e8d1a2; background:#161410; border:1px solid #a28b65 }
+.pool-layout aside header svg { width:.9em; height:.9em }
+.pool-layout aside p { font-size:.85em; line-height:1.6; margin:1.4em .75em; text-wrap:pretty; color:#c9b693 }
+.pool-plan {
+  min-height:5.24cqw; padding:.3em .6em; display:flex; gap:.25em; align-items:center; position:relative;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center/100% 100% no-repeat;
+  text-shadow:1px 1px 1px #200e02; color:#f7dda7;
+}
+.pool-plan i {
+  width:1.53em; flex:none; aspect-ratio:1; display:grid; place-items:center; color:#ffdf7c; border-radius:50%;
+  background:radial-gradient(ellipse at 50% 60%,#0c0805 38%,#6b1706); border:1px solid #c48a48; font-style:normal;
+}
+.pool-plan b { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.pool-plan svg {
+  position:absolute; top:.12em; left:.11em; width:.94em; height:.94em; color:#f7f8cc; stroke-width:3;
+  background:#537144; border:1px solid #eed68b; border-radius:50%;
+}
+.pool-plan[aria-pressed=true] {
+  color:#ffefb5; background-image:url('/art/Shanhe/Encounter/red_small_btn_over.png');
+  filter:brightness(1.34); outline:1px solid #f1c56c; outline-offset:-3px;
+}
+.pool-plan[aria-pressed=true]::after {
+  content:''; position:absolute; right:-.2em; width:.65em; height:.65em; border:1px solid #9c7739;
+  background:#e9bd6b; transform:rotate(45deg); box-shadow:1px 1px 3px #2b1607;
+}
+.pool-selection, .pool-gallery {
+  display:grid; min-height:0; min-width:0; grid-template-rows:auto minmax(0,1fr) auto;
+  border:1px solid #635649; border-radius:6px; box-shadow:inset 0 0 4px #0c0806;
+}
+.pool-selection { padding:1.45cqw 1.35cqw 0; background:#17110d3b }
+.pool-editions { display:flex; align-items:center; padding-inline:.3em; min-width:0 }
+.pool-editions > div { flex:1; display:flex; overflow-x:auto; scrollbar-width:none }
+.pool-editions > div button {
+  flex:none; min-width:8.35cqw; white-space:nowrap; padding:.48em .7em .32em;
+  border:1px solid #867155; border-bottom:none; border-radius:.45em .45em 0 0;
+  background:linear-gradient(#443b338f,#201b19),url('/art/gallery-tab-selected.png') center/100% 100%;
+  box-shadow:inset 0 0 0 2px #1712109e;
+}
+.pool-editions > div button[aria-pressed=true] {
+  background:linear-gradient(#7a5b3b,#463523); color:#fff0b6; border-color:#c4a676;
+}
+.pool-editions > button { padding:.27em; color:#ffd57e }
+.pool-gallery { background:#0e0b09ac; padding:1cqw 1.25cqw .6cqw; gap:.65cqw }
+.pool-filters, .pool-actions, .pool-summary, .pool-actions > div, .pool-filters > div, .pool-filters label {
+  display:flex; align-items:center; gap:.48em;
+}
+.pool-filters { justify-content:space-between; gap:.6em }
+.pool-filters button, .pool-actions button {
+  padding:.25em .5em; border:1px solid #89745087; background:linear-gradient(#51433680,#261d139e);
+  color:#dbc795; white-space:nowrap;
+}
+.pool-filters > div { gap:.25em }
+.pool-filters button[aria-pressed=true] { background:#805023; border-color:#e8b55b; color:#ffdf8c }
+.pool-filters label { width:26cqw; border:1px solid #817057a6; background:#130e0c; padding-inline:.5em; min-width:0 }
+.pool-filters input { font-size:.94em; background:none; border:none; padding:.3em 0 }
+.pool-filters input::placeholder { color:#c3af91 }
+.pool-grid {
+  display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); align-content:start; gap:.77cqw 1.2cqw;
+  padding:.35cqw; overflow:auto; scrollbar-width:thin; scrollbar-color:#b99a63 #191410; overscroll-behavior:contain;
+}
+.pool-grid > p { grid-column:1/-1; text-align:center; margin-top:10%; color:#b8a68a }
+.pool-grid button { min-width:0; position:relative; text-shadow:1px 1px 2px #120a03 }
+.pool-grid button:focus-visible { outline-offset:1px }
+.pool-grid button > span {
+  display:grid; width:100%; aspect-ratio:1; place-items:center; background:#2f241d; position:relative;
+  border:2px solid #826641; box-shadow:0 0 0 1px #0a0605,0 2px 3px #07040395;
+}
+.pool-grid button:hover > span { border-color:#ffdf89 }
+.pool-grid strong { font:3.2cqw var(--brush) }
+.pool-grid img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; object-position:50% 14% }
+.pool-grid img.pool-insignia, .sh-candidate img.pool-insignia {
+  object-fit:contain; object-position:center; padding:15% 14% 24%;
+  background:radial-gradient(circle at center,#543924b0,#190f0bd9),url('/art/gallery-detail-background.png') center / cover;
+}
+.pool-grid [data-side=wu] { --side:#226641 }
+.pool-grid [data-side=shu] { --side:#963b24 }
+.pool-grid [data-side=wei] { --side:#355980 }
+.pool-grid [data-side=jin] { --side:#685077 }
+.pool-grid [data-side=god] { --side:#997128 }
+.pool-grid i {
+  position:absolute; top:-.18em; left:-.19em; padding:.12em .16em; font:1em/1 var(--brush); color:#fff4ba;
+  background:var(--side,#605d4f); border:1px solid #9e8759; border-radius:2px 2px 47% 47%;
+}
+.pool-grid b {
+  position:absolute; inset:auto 0 0; color:#fff4c9; background:linear-gradient(90deg,#17100ab5,var(--side,#555347));
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.4; font-size:.93em;
+}
+.pool-grid b.dense { font-size:.75em; letter-spacing:-.04em }
+.pool-grid small { display:block; min-height:1.3em; margin-top:.12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d8c399; font-weight:400 }
+.pool-grid button[aria-pressed=true] > span { filter:grayscale(1) brightness(.72) }
+.pool-grid button[aria-pressed=true] small { color:#e59b7b }
+.pool-grid button[aria-pressed=true] svg { position:absolute; width:44%; height:44%; color:white; filter:drop-shadow(0 1px 3px black) }
+.pool-actions { border-top:1px solid #8a754875; padding-top:.6cqw; font-size:.9em; white-space:nowrap }
+.pool-actions > div { margin-left:auto }
+.pool-results { margin-right:.7em; color:#d3b885 }
+.pool-actions > div button { padding:.29em }
+.pool-summary { padding:.95cqw .45cqw; gap:1.25cqw }
+.pool-summary .sh-red-button { font-size:max(15px,1.79cqw); margin-right:auto }
+.pool-summary span {
+  flex:none; border:1px solid #6b5b46; min-width:12.8cqw; text-align:center; padding:.24em .6em;
+  font-size:.92em; background:#110e0c80; white-space:nowrap;
+}
+.pool-summary b { display:block; color:#eec665 }
+.pool-summary p { font-size:.89em; color:#ffbc98; max-width:27em }
+@media (max-width:940px), (max-height:580px) {
+  dialog.sh-roster { width:97vw; height:95dvh }
+  .pool-layout { grid-template-columns:16.5% minmax(0,1fr) }
+  .pool-grid { grid-template-columns:repeat(8,minmax(0,1fr)) }
+  .pool-editions > div button { min-width:9.2cqw }
+  .pool-layout aside { overflow:auto }
+  .pool-layout aside p { margin:.75em .25em }
+  .pool-plan { min-height:41px }
+}
+@media (max-width:760px) {
+  .pool-layout { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr); gap:5px }
+  .pool-layout aside { display:flex; flex-direction:row; gap:4px; padding:0; scrollbar-width:thin }
+  .pool-layout aside header { margin:0; gap:3px }
+  .pool-results { display:none }
+  .pool-plan { flex:1 0 88px; min-height:36px }
+  .pool-plan i, .pool-layout aside p { display:none }
+  .pool-selection { padding-inline:5px }
+  .pool-gallery { gap:6px }
+  .pool-filters { flex-wrap:wrap; gap:4px }
+  .pool-filters label { flex:1; width:auto; min-width:8em }
+  .pool-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px }
+  .pool-summary { gap:6px; flex-wrap:wrap }
+  .pool-summary p { order:-1; flex-basis:100%; max-width:none }
+  .pool-summary .sh-red-button { padding-inline:1.22em }
+}
+@media (max-width:525px) {
+  .pool-grid { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .pool-filters > div { width:100%; justify-content:space-between }
+  .pool-filters button { padding:.32em .4em }
+  .pool-actions { font-size:12px; gap:4px; flex-wrap:wrap }
+  .pool-actions button { padding:.34em .23em }
+  .pool-actions > div { gap:3px }
+  .pool-summary span { padding:.2em .35em }
+}
+@media (max-height:440px) and (orientation:landscape) {
+  .sh-roster > .panel > header { min-height:30px }
+  .pool-selection { padding-top:3px }
+  .pool-layout { grid-template-columns:17% minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
+  .pool-layout aside { display:flex; flex-direction:column }
+  .pool-grid { grid-template-columns:repeat(8,minmax(0,1fr)) }
+  .pool-plan { flex:none; min-height:36px }
+  .pool-layout aside p { display:none }
+  .pool-grid small { display:none }
+  .pool-summary { padding-block:3px }
+  .pool-summary span { display:flex; gap:4px; min-width:max-content; padding-inline:.3em }
+  .pool-summary .sh-red-button { font-size:14px; padding:.5em 1em }
+  .pool-filters label { flex:1; min-width:0 }
+}
+@media (max-height:310px) {
+  .sh-roster > .panel > .modal-body { overflow-y:auto }
+  .pool-layout { min-height:260px }
+}

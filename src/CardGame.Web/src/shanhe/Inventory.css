@@ -1,0 +1,121 @@
+/* The same folio opens before departure, from the map and at the battle table. */
+dialog.modal:has(.sh-inventory, .sh-tactic-atlas) {
+  width:min(92vw,1120px); max-width:97vw; height:min(89dvh,735px); max-height:96dvh;
+  border:1px solid #bc9051; border-radius:3px; background:#271b12 url('/art/gallery-detail-background.png') center / cover;
+  color:#f9e7c8; overflow:hidden; box-shadow:0 14px 60px #100800bc, inset 0 0 14px #120902;
+}
+dialog:has(.sh-inventory, .sh-tactic-atlas)::backdrop { background:#0f0907b0; backdrop-filter:none }
+.modal:has(.sh-inventory, .sh-tactic-atlas) > .panel {
+  margin:5px; height:calc(100% - 10px); display:flex; flex-direction:column; border:1px solid #ad854a96;
+  background:linear-gradient(115deg,#58291030,#20140de6 63%); min-height:0;
+}
+.modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > header {
+  position:relative; justify-content:center; padding:8px 42px; border-bottom:1px solid #cc975665;
+  background:linear-gradient(90deg,transparent,#170d07ba,transparent);
+}
+.modal:has(.sh-inventory, .sh-tactic-atlas) h2 {
+  padding:0 1.8em; font:clamp(24px,2.45vw,34px)/1.4 var(--brush); text-shadow:0 2px 4px #1d0700;
+  background:url('/art/Shanhe/Encounter/roguelike_fight_title.png') center / 100% 90% no-repeat; color:#ffe89a;
+}
+.modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > header button {
+  position:absolute; inset:auto 8px auto auto; width:32px; height:32px;
+  background:url('/art/Shanhe/Encounter/window_close_btn2_normal.png') center / 100% no-repeat;
+}
+.modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > header svg { visibility:hidden }
+.modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > .modal-body {
+  flex:1; min-height:0; padding:12px clamp(10px,1.6vw,24px) 14px; overflow:hidden;
+}
+.sh-inventory, .sh-tactic-atlas {
+  display:flex; flex-direction:column; gap:11px; height:100%; min-height:0;
+  text-align:left; color:#f4deb3; font-size:clamp(13px,1vw,16px); line-height:1.6;
+}
+.sh-inventory > .sh-tactic-atlas { flex:1 }
+.sh-inventory p, .sh-tactic-atlas p { line-height:1.7; color:#e9d8bc; white-space:pre-line; overflow-wrap:anywhere }
+.sh-inventory small, .sh-tactic-atlas small { font-size:.9em; color:#d6b784 }
+.sh-inventory nav { justify-content:center; gap:1.1em }
+.sh-inventory nav button { min-width:6.8em; padding:.45em; font-size:1.2em }
+.sh-pack-tabs { display:flex; align-items:center; gap:.4em }
+.sh-pack-tabs button {
+  color:#e3cda6; font:600 1.06em/1.25 var(--serif); padding:.42em .85em; white-space:nowrap;
+  background:#28170b88; border:1px solid #b1814c8a; border-radius:3px; transition:filter .15s;
+}
+.sh-pack-tabs button[aria-pressed=true] {
+  color:#462608; border-color:#e3bc74; box-shadow:inset 0 0 0 2px #82502e; text-shadow:0 1px 1px #ffeabb7d;
+  background:linear-gradient(110deg,#c79656,#f6dfaa,#c59658);
+}
+.sh-pack-content, .sh-tactic-atlas > .sh-tactic-list {
+  min-height:0; overflow:auto; scrollbar-color:#b38b57 #1c10065e; scrollbar-width:thin; overscroll-behavior:contain;
+  background:#11080560; box-shadow:inset 0 0 0 1px #c18e534a; padding:clamp(9px,1.4vw,18px); flex:1;
+}
+.sh-pack-content h3 {
+  font:600 1.18em/1.6 var(--serif); color:#ffdc8b; margin:1.1em 0 .7em; padding-left:.7em;
+  background:url('/art/gallery-skill-title.png') left center/17em 100% no-repeat;
+}
+.sh-pack-content b { color:#ffe295; font:600 1.18em/1.4 var(--serif) }
+.sh-pack-hero { display:flex; align-items:center; gap:1.3em }
+.sh-pack-hero img {
+  width:6.4em; aspect-ratio:154/180; object-fit:cover; object-position:50% 14%;
+  border:1px solid #e4b965; box-shadow:0 3px 12px #0009;
+}
+.sh-pack-hero b { font:2em/1.3 var(--brush) }
+.sh-pack-hero p { margin:.45em 0 }
+.sh-pack-hero details { color:#e2c28a; font-size:.94em }
+.sh-pack-hero summary { cursor:pointer; width:max-content }
+.sh-companion-story { border-top:1px solid #c899504f; padding-top:.55em; font-size:.95em }
+.sh-pack-skills, .sh-pack-cards, .sh-pack-schools, .sh-pack-party, .sh-tactic-list {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr)); align-content:start; gap:10px 16px;
+}
+.sh-pack-content article, .sh-tactic-entry { border-top:1px solid #c39a573d; padding:10px 0 4px }
+.sh-pack-content article p, .sh-tactic-entry p { margin-top:.32em }
+.sh-pack-schools header, .sh-tactic-entry header { display:flex; align-items:baseline; justify-content:space-between; gap:.3em }
+.sh-pack-schools span { color:var(--grade); margin-right:1em; white-space:nowrap }
+.sh-pack-cards article, .sh-pack-party article, .sh-tactic-entry { display:flex; align-items:flex-start; gap:.9em }
+.sh-pack-party img { width:5em; aspect-ratio: .81; object-fit:cover; object-position:top; border:1px solid #95703e }
+.sh-pack-cards .card-face { width:5em; flex:none }
+.sh-tactic-atlas > header { display:flex; align-items:center; justify-content:space-between; gap:.6em; flex-wrap:wrap }
+.sh-tactic-find {
+  display:flex; align-items:center; gap:.4em; max-width:100%; padding:0 .7em; background:#11080394;
+  border:1px solid #b38e57b3; border-radius:3px; color:#daba79;
+}
+.sh-tactic-find input { padding:.35em 0; color:#faeccf; border:none; background:none; text-align:left }
+.sh-tactic-list { grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr)) }
+.sh-tactic-list .sh-tactic-entry {
+  padding:.9em; border:1px solid color-mix(in srgb,var(--grade) 35%,transparent);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--shade) 40%,transparent),#0b070491);
+}
+.sh-tactic-entry > div { flex:1; min-width:0 }
+.sh-tactic-entry b, .sh-tactic-entry small { color:var(--grade) }
+.sh-tactic-entry b { font:600 1.18em/1.4 var(--serif) }
+.sh-tactic-entry small { white-space:nowrap }
+.sh-tactic-seal {
+  display:grid; place-items:center; width:3.7em; aspect-ratio:1; flex:none;
+  background:center / contain no-repeat; filter:drop-shadow(0 1px 2px #1a0a00);
+}
+.sh-tactic-seal .sh-icon { width:80%; height:auto; aspect-ratio:1; object-fit:contain; border-radius:50% }
+.sh-tactic-entry .sh-char { font-size:1.7em }
+.sh-tactic-atlas > footer { display:flex; align-items:center; gap:.6em }
+.sh-tactic-atlas > footer small { margin-right:auto }
+.sh-tactic-atlas > footer span { min-width:4.5em; text-align:center; white-space:nowrap }
+.sh-tactic-atlas > footer button {
+  width:2.2em; height:2.2em; flex:none;
+  background:url('/art/Shanhe/Encounter/rogue_arrow_left.png') center / contain no-repeat;
+}
+.sh-tactic-atlas > footer button:last-child { background-image:url('/art/Shanhe/Encounter/rogue_arrow_right.png') }
+.sh-pack-empty { grid-column:1/-1; text-align:center; padding:1.2em }
+@media(max-width:700px), (max-height:540px) {
+  dialog.modal:has(.sh-inventory, .sh-tactic-atlas) { width:97vw; height:96dvh }
+  .modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > header { padding-block:4px }
+  .modal:has(.sh-inventory, .sh-tactic-atlas) > .panel > .modal-body { padding:7px }
+  .sh-inventory, .sh-tactic-atlas, .sh-inventory nav { gap:.5em }
+  .sh-inventory nav button { min-width:0; flex:1; padding:.42em; font-size:1.1em }
+  .sh-pack-tabs { gap:.28em; flex-wrap:wrap }
+  .sh-pack-tabs button { padding:.4em; font-size:1em }
+  .sh-pack-hero { align-items:start; gap:.7em }
+  .sh-pack-hero img { width:5em }
+  .sh-tactic-entry .sh-tactic-seal { width:3em }
+  .sh-tactic-atlas > footer { gap:.35em }
+}
+@media(max-width:540px) {
+  .sh-tactic-atlas > header { justify-content:center }
+  .sh-tactic-find { width:100% }
+}

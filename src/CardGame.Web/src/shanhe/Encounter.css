@@ -1,0 +1,238 @@
+/* Map art is 1220x732. The briefing occupies five eighths of that stage.
+   Keep its painted left panel and gold rails aligned on wide screens. */
+dialog.sh-encounter, .sh-pending {
+  --recon-width:clamp(770px, min(62.5vw, 104.17dvh), 1568px);
+  width:min(var(--recon-width), 96vw, 164dvh); max-width:96vw; max-height:97dvh;
+  border:0; background:none; box-shadow:none; color:#ecd6aa; overflow:visible;
+  container-type:inline-size;
+}
+.sh-pending {
+  position:fixed; inset:var(--sh-topbar,0) 0 0; z-index:9; margin:auto; width:min(var(--recon-width),96vw,151dvh);
+  height:fit-content; background:#090603ac; box-shadow:0 0 0 120vmax #090603ac;
+}
+dialog.sh-encounter::backdrop { background:#090603b4; backdrop-filter:none }
+.sh-encounter > .panel { border:0; margin:0; background:none; position:relative }
+.sh-encounter > .panel > .modal-body { padding:0 }
+.sh-encounter > .panel > header { display:contents }
+.sh-encounter > .panel > header h2 { display:none }
+.sh-encounter > .panel > header .icon {
+  position:absolute; right:1.05%; top:1.4%; width:max(26px,2.9%); border-radius:2px; outline-offset:-2px; height:auto; aspect-ratio:1; z-index:2;
+  background:url('/art/Shanhe/Encounter/window_close_btn2_normal.png') center / 78% auto no-repeat;
+}
+.sh-encounter > .panel > header .icon:focus-visible { outline:1px solid #ffdd96 }
+.sh-encounter > .panel > header .icon:hover { background-image:url('/art/Shanhe/Encounter/window_close_btn2_over.png') }
+.sh-encounter > .panel > header .icon:active { background-image:url('/art/Shanhe/Encounter/window_close_btn2_down.png') }
+.sh-encounter > .panel > header svg { visibility:hidden }
+
+.sh-recon {
+  position:relative; width:100%; aspect-ratio:1568/904; color:#ebd7a7; isolation:isolate;
+  font:400 1.74cqw/1.33 var(--serif); text-shadow:0 1px 1px #231405;
+  background:url('/art/Shanhe/Encounter/roguelike_fight_bg1.png') center/100% 100% no-repeat;
+}
+.boss .sh-recon { background-image:url('/art/Shanhe/Encounter/roguelike_fight_bg2.png') }
+.boss .sh-recon::before {
+  content:'首领'; position:absolute; box-sizing:border-box; top:8.4%; left:34.8%; width:7.5%; aspect-ratio:.87; z-index:1;
+  display:grid; align-items:end; place-content:end center; padding-bottom:1.48cqw; color:#ffdfaf; font:2.3cqw var(--brush);
+  background:url('/art/Shanhe/Map/rogue_event_icon3_2.png') center 5%/94% auto no-repeat,
+    linear-gradient(140deg,#77160a,#c85c27); clip-path:polygon(0 0,100% 0,100% 77%,50% 100%,0 77%);
+}
+.sh-recon :is(.recon-story,.recon-line,.recon-items,.recon-skills) { scrollbar-width:thin; scrollbar-color:#ba924e #180d085c; overscroll-behavior:contain }
+.sh-recon button:focus-visible { outline:1px solid #ffd890; outline-offset:-1px }
+.recon-scroll {
+  position:absolute; inset:12.8% 62.55% 11.5% 7.27%; text-align:center;
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:1cqw;
+}
+.sh-recon .recon-scroll h2 {
+  margin:0; color:#f1b55c; font:400 3.16cqw/1.08 var(--brush); letter-spacing:.04em;
+  text-wrap:balance; overflow-wrap:anywhere; text-shadow:0 2px 3px #50200aba;
+}
+.recon-story {
+  min-height:0; text-align:left; overflow:auto; white-space:pre-line;
+  color:#e1cdac; overflow-wrap:anywhere; padding:0 .9cqw;
+}
+.recon-story > p:not(.recon-hint) { text-indent:2em }
+.boss .recon-scroll :is(.recon-story,h2) { padding-inline:2.93cqw }
+.recon-hint { color:#efd295; font-size:.91em; margin-bottom:.68em; text-align:center }
+.recon-features { display:flex; flex-wrap:wrap; justify-content:center; gap:.42em; margin-top:.75em }
+.recon-tag {
+  padding:.17em .55em; background:#1a0c09a8; border-block:1px solid #c49c5559;
+  color:#f3c779; font-size:.94em;
+}
+
+.recon-loot { min-width:0; display:grid; align-content:start; justify-items:center; gap:1cqw; min-height:14.8cqw }
+.recon-loot-title {
+  width:22cqw; height:2.9cqw; color:#f3d9a2; font:400 2.12cqw/1 var(--brush); letter-spacing:.06em;
+  background:url('/art/Shanhe/Encounter/roguelike_fight_title.png') center/100% 100% no-repeat;
+}
+.recon-items { display:flex; align-items:start; justify-content:safe center; gap:.9cqw; width:100%; overflow:auto }
+.recon-item { flex:0 0 auto; min-width:8.8cqw; color:#f7e2ac; line-height:1.2; font-size:.88em }
+.recon-item > span {
+  display:grid; width:7.3cqw; aspect-ratio:1; position:relative; padding:5%; margin:0 auto .28em;
+  place-items:center; border:1px solid #a88b68; background:linear-gradient(#30221f,#463830);
+  box-shadow:inset 0 0 0 .21cqw #130c0a,inset 0 0 0 .32cqw #977d617a;
+}
+.recon-item img { width:90%; max-height:100%; object-fit:contain; filter:drop-shadow(1px 2px 1px #17080080) }
+.recon-item strong { position:absolute; right:6%; bottom:7%; color:white; font:800 2cqw/1 Arial,sans-serif; text-shadow:1px 1px 2px black,-1px -1px 2px black }
+.recon-item small { display:block; font-size:.9em; color:#e2bf81 }
+.recon-item img.recon-category { position:absolute; width:29%; left:6%; top:6% }
+.recon-item > [data-grade="稀有"] { border-color:#a888bf; background:linear-gradient(#2b222c,#583f5a) }
+.recon-item > [data-grade="史诗"] { border-color:#e85f31; background:linear-gradient(#5a200d,#6a311c) }
+.recon-item > [data-grade="传说"] { border-color:#efbc64; background:linear-gradient(#593206,#6a4a1d) }
+.recon-items:has(> .recon-item:nth-of-type(4)) { gap:.28cqw }
+.recon-items:has(> .recon-item:nth-of-type(4)) .recon-item { min-width:0; flex:1 0 22%; font-size:.8em; text-wrap:balance }
+.recon-items:has(> .recon-item:nth-of-type(4)) .recon-item > span { width:6.45cqw }
+.recon-footnotes { display:flex; flex-wrap:wrap; justify-content:center; gap:.4em; font-size:.88em; color:#e4ba75 }
+.recon-footnotes:empty { display:none }
+
+.recon-force {
+  position:absolute; inset:10% 11.4% 9% 50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2cqw;
+}
+.recon-roster { position:relative; width:100%; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) }
+.recon-prev,.recon-next {
+  position:absolute; top:47%; translate:0 -50%; width:max(24px,3cqw); aspect-ratio:.75; border-radius:10%;
+  background:#1c0e09b0 center/100% auto no-repeat;
+}
+.recon-prev { left:0; background-image:url('/art/Shanhe/Encounter/rogue_arrow_left.png') }
+.recon-next { right:0; background-image:url('/art/Shanhe/Encounter/rogue_arrow_right.png') }
+.recon-line {
+  display:flex; align-items:flex-start; gap:1.9cqw; justify-content:safe center;
+  overflow:auto; width:100%; padding:.4cqw .6cqw; min-height:0;
+}
+.recon-trio { gap:.7cqw }
+.sh-recon .sh-member { flex:none; width:16.15cqw; display:grid; justify-items:center; gap:1.35cqw }
+.sh-recon .recon-trio .sh-member { width:11.8cqw }
+.sh-recon .sh-member:only-child:not(.recon-minor) { width:100% }
+.sh-recon .sh-member:only-child:not(.recon-minor) .recon-person { width:16.15cqw }
+.sh-recon .sh-member:only-child .recon-skills { width:100% }
+.recon-person { display:block; width:100%; container-type:inline-size }
+.recon-card {
+  display:block; width:100%; position:relative; aspect-ratio:146/172; color:#fffaea;
+  border:.022em solid #180d09; border-radius:.2em; background:#39271d;
+  box-shadow:0 2px 3px #130b0563; font:700 11.4cqw/1.1 var(--serif);
+}
+.recon-face {
+  width:100%; height:100%; object-fit:cover; object-position:50% 12%;
+  border:.19em solid #201b17; border-radius:.2em;
+}
+.recon-glyph { display:grid; width:100%; height:100%; place-items:center; color:#dec48d; font:3em var(--brush) }
+.recon-name {
+  position:absolute; top:1%; left:-1%; display:flex; flex-direction:column; align-items:center; min-width:1.1em;
+  background:linear-gradient(#695134,#96763a); box-shadow:1px 1px 2px #0a0505aa;
+  text-shadow:1px 1px 2px #000,-1px -1px 1px #000; white-space:nowrap;
+}
+.recon-name b { color:#fff2ac; font:1.06em/1.22 var(--brush) }
+.recon-name strong { padding:.27em 0; writing-mode:vertical-rl; letter-spacing:.04em }
+.recon-name small { font:700 .96em/1.1 Georgia,serif; background:#0006 }
+.recon-card[data-faction=wei] .recon-name { background:linear-gradient(#345369,#194067) }
+.recon-card[data-faction=shu] .recon-name { background:linear-gradient(#8f3323,#781d15) }
+.recon-card[data-faction=qun] .recon-name { background:linear-gradient(#61745d,#3c4b46) }
+.recon-card[data-faction=wu] .recon-name { background:linear-gradient(#306c3a,#154921) }
+.recon-role { position:absolute; right:3%; top:9%; width:22% }
+.recon-armor {
+  display:grid; position:absolute; right:5%; top:32%; width:1.46em; aspect-ratio:1;
+  place-items:center; color:#ffeb98; font:700 .9em/1 Georgia,serif; isolation:isolate;
+}
+.recon-armor svg { position:absolute; width:100%; height:100%; color:#dfb779; fill:#843626; z-index:-1 }
+.recon-life {
+  display:flex; flex-direction:column-reverse; position:absolute; right:2.4%; bottom:2%;
+  background:#110a0677; padding:.08em; color:#79ce4f; font:700 .98em/1 Georgia,serif;
+}
+.recon-life:has(> :only-child) { flex-direction:row; writing-mode:vertical-rl; text-orientation:upright; letter-spacing:-.13em }
+.recon-life.two-digits { font-size:.78em }
+.recon-life i { display:block; width:1em; height:1em; background:url('/art/gallery-hp-wu.png') center/contain no-repeat }
+.recon-life.wounded { color:#ffa947 }
+.recon-life.wounded i { filter:hue-rotate(-31deg) }
+.recon-life.critical { color:#ff6647 }
+.recon-life.critical i { background-image:url('/art/gallery-hp-shu.png') }
+.recon-life i.empty { background-image:url('/art/gallery-hp-empty.png') }
+.recon-skills { display:flex; flex-wrap:wrap; justify-content:center; gap:.25cqw; width:calc(100% + 1.7cqw) }
+.recon-skills:empty { min-height:3cqw }
+.recon-skill {
+  min-width:5.55cqw; max-width:100%; padding:.34em .55em; font:700 1.64cqw/1.08 var(--serif); color:#fae3a4;
+  background:url('/art/Shanhe/Encounter/win_noborder_btn_normal.png') center/100% 100% no-repeat;
+  text-shadow:1px 1px 2px #000;
+}
+.recon-skill:is(:hover,:focus-visible) { background-image:url('/art/Shanhe/Encounter/win_noborder_btn_over.png') }
+.recon-vanguard { width:100%; flex:none }
+.recon-vanguard > img { width:22.5cqw; margin-bottom:1cqw }
+.recon-vanguard .recon-line { gap:.8cqw }
+.sh-recon .recon-minor { width:7.9cqw }
+.recon-minor > .recon-person .recon-card { aspect-ratio:1 }
+.recon-minor > .recon-person .recon-card :is(.recon-name,.recon-role,.recon-life,.recon-armor) { display:none }
+.recon-challenge {
+  display:grid; place-items:center; flex:none; width:16.7cqw; height:5.6cqw; min-height:36px;
+  color:#ffe1a4; font:700 2.05cqw/1 var(--serif); text-shadow:0 1px 2px #822306;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center/100% 100% no-repeat;
+}
+.recon-challenge:is(:hover,:focus-visible) { background-image:url('/art/Shanhe/Encounter/red_small_btn_over.png') }
+.recon-challenge:active { background-image:url('/art/Shanhe/Encounter/red_small_btn_down.png') }
+.recon-challenge:disabled { background-image:url('/art/Shanhe/Encounter/red_small_btn_disable.png'); opacity:1 }
+.recon-grouped .recon-force { gap:1.3cqw }
+.recon-grouped .recon-challenge { margin-top:.9cqw }
+
+.recon-profile { display:grid; grid-template-columns:28% 1fr; gap:1em; align-items:start }
+.recon-profile > div:first-child { display:grid; gap:.4em; text-align:center; container-type:inline-size }
+.sh-detail .recon-profile > div:first-child { position:sticky; top:58px }
+.recon-profile > div > div { margin-bottom:.82em }
+.recon-profile small { font-size:.93em }
+
+/* A compressed desktop panel would reduce the story below 10 px. In portrait
+   use the same artwork as a single page, preserving both the map and footer. */
+@media (max-width:720px) and (max-aspect-ratio:4/3) {
+  dialog.sh-encounter,.sh-pending { width:min(96vw,500px); max-height:95dvh }
+  .sh-pending { max-height:calc(96dvh - var(--sh-topbar,0px)) }
+  .sh-encounter > .panel > header .icon { top:2px; right:2px; width:34px }
+  .sh-recon {
+    aspect-ratio:auto; border:2px solid #bc955b; border-radius:3px; display:flex; flex-direction:column;
+    gap:14px; padding:16px 9px 10px; font-size:15px; max-height:93dvh; overflow:auto;
+    background-size:cover; background-position:84% center; background-color:#674532; background-blend-mode:multiply;
+  }
+  .sh-pending .sh-recon { max-height:calc(94dvh - var(--sh-topbar,0px)) }
+  .boss .sh-recon::before { left:4px; top:3px; width:36px; font-size:12px; padding-bottom:8px }
+  .recon-scroll, .recon-force { position:static; width:100%; flex:none; gap:8px }
+  .sh-recon .recon-scroll h2, .boss .recon-scroll h2 { font-size:23px; padding:3px 31px }
+  .recon-scroll { grid-template-rows:auto auto auto }
+  .recon-story { padding:0 7px; max-height:24dvh; font-size:14px; line-height:1.5 }
+  .recon-tag { min-height:31px }
+  .recon-loot { display:flex; flex-direction:column; align-items:center; gap:6px }
+  .recon-loot-title { width:174px; height:23px; font-size:17px }
+  .recon-items { gap:14px }
+  .recon-item { font-size:13px }
+  .recon-item > span, .recon-items:has(> .recon-item:nth-of-type(4)) .recon-item > span { width:50px; padding:4px }
+  .recon-item strong { font-size:15px }
+  .recon-item small, .recon-footnotes { font-size:12px }
+  .sh-recon .sh-member { width:min(35cqw,138px); gap:7px }
+  .sh-recon .sh-member:only-child:not(.recon-minor) .recon-person { width:min(35cqw,138px) }
+  .sh-recon .recon-trio .sh-member { width:min(29cqw,119px) }
+  .recon-line { gap:12px; padding:3px }
+  .recon-trio { gap:6px }
+  .recon-skills { gap:2px; width:100% }
+  .recon-skills:empty { display:none }
+  .recon-skill { min-width:45px; min-height:28px; font-size:14px }
+  .recon-vanguard > img { width:146px }
+  .recon-vanguard .recon-line { gap:5px }
+  .sh-recon .recon-minor { width:51px }
+  .recon-challenge { width:145px; height:45px; font-size:18px }
+}
+@media (max-width:720px) and (max-aspect-ratio:4/3) and (max-height:690px) {
+  .sh-recon { gap:8px; padding-block:9px }
+  .recon-scroll, .recon-force { gap:5px }
+  .recon-story { max-height:19dvh }
+  .recon-story .recon-features { margin-top:.25em }
+  .recon-grouped .recon-force {
+    display:grid; grid-template-columns:minmax(0,1fr) 35cqw; justify-items:center;
+  }
+  .recon-grouped .recon-challenge { grid-column:1/-1; margin-top:0 }
+  .recon-grouped .recon-vanguard > img { width:100% }
+  .recon-grouped .recon-vanguard .recon-line { flex-wrap:wrap; max-height:115px }
+}
+@media (max-height:455px) and (min-aspect-ratio:4/3) {
+  .sh-recon { font-size:max(12px,1.74cqw) }
+  .sh-recon .recon-scroll { top:11%; gap:.65cqw; bottom:11% }
+  .recon-hint { margin-bottom:.35em }
+  .recon-skill { min-width:42px; min-height:21px; font-size:max(11px,1.63cqw) }
+  .recon-challenge { font-size:max(14px,2.05cqw); min-height:28px }
+  .recon-loot { gap:.6cqw }
+  .recon-item { font-size:max(11px,.85em) }
+}

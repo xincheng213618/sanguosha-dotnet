@@ -417,3 +417,65 @@
   .skill-button { font-size:max(11px,calc(var(--skill-w) * .19)) }
   .self { align-self:flex-end; font-size:max(10px,calc(var(--seat) * .12)) }
 }
+
+/* A Shanhe row can grow to eleven badges. The transparent measuring area
+   stays out of hit testing so only the displayed badges occupy the table. */
+.shanhe-tactic-space {
+  position:absolute; inset:auto calc(var(--record-w) + 1.1vw) calc(100% + 4px) 1vw;
+  height:var(--tactic-cell); display:flex; justify-content:flex-end; pointer-events:none;
+}
+.my-tactics.shanhe-tactics {
+  position:relative; inset:auto; flex-flow:row nowrap; max-width:none; max-height:none;
+  overflow:visible; pointer-events:auto;
+}
+.my-tactics.shanhe-tactics [data-tactic] > * { pointer-events:none }
+.my-tactics.shanhe-tactics button:not([data-tactic]) {
+  width:calc(var(--tactic-cell) / 2); background:center / 84% auto no-repeat;
+  filter:drop-shadow(0 1px 2px #41270a) brightness(1.35);
+}
+.my-tactics.shanhe-tactics button:is(.tactic-toggle,.tactic-previous) {
+  background-image:url('/art/Shanhe/Encounter/rogue_arrow_left.png');
+}
+.my-tactics.shanhe-tactics button:is(.tactic-toggle[aria-expanded=true],.tactic-next) {
+  background-image:url('/art/Shanhe/Encounter/rogue_arrow_right.png');
+}
+.my-tactics.shanhe-tactics button.tactic-toggle {
+  filter:brightness(1.6) saturate(1.45) drop-shadow(0 0 4px #fc9629);
+}
+.my-tactics.shanhe-tactics button:disabled { opacity:.32 }
+.my-tactics.shanhe-tactics button:not(:disabled):hover { filter:brightness(1.4) drop-shadow(0 0 4px #ffae35) }
+.battle:has(.shanhe-tactics[data-wide]) .arena .instructions { bottom:calc(var(--tactic-cell) + 9px) }
+@media (min-width:1031px) and (min-height:556px) and (aspect-ratio > 1/1) {
+  /* A compact row shares the bottom line with the controls. Reserve the same
+     inset on each side so even a full opening-hand search stays centered. */
+  .battle:has(.shanhe-tactics:not([data-wide])) .arena .instructions {
+    inset-inline:max(var(--side-width),calc(3.5 * var(--tactic-cell) + 1.6vw));
+  }
+}
+@media (max-width:1030px), (max-height:555px), (max-aspect-ratio:1/1) {
+  .shanhe-tactic-space { right:1vw }
+  .battle:has(.shanhe-tactics) .arena .instructions { bottom:calc(var(--tactic-cell) + 9px) }
+}
+@media (orientation:landscape) and (max-width:1030px), (orientation:landscape) and (max-height:555px) {
+  .battle:has(.shanhe-tactics) .arena .instructions { right:var(--side-width) }
+  .battle:has(.station.rail) .shanhe-tactic-space { inset-inline:16vw }
+}
+
+/* Long campaign hands overlap instead of dropping the last cards off a wide
+   table. Make room for the entire selected face, including during conversion. */
+.dock[data-shanhe] .hand { padding-top:min(1dvh,calc(var(--card) * .09)) }
+.dock[data-shanhe] .hand-card:is([aria-pressed=true],:focus-visible) { flex-shrink:0; scroll-margin-inline:3px }
+@media (hover:hover) {
+  .dock[data-shanhe] .hand-card:hover { flex-shrink:0 }
+}
+@media (max-aspect-ratio:1/1) {
+  .dock[data-shanhe] .hand-card[aria-pressed=true] { transform:translateY(-5%) }
+}
+@media (min-width:900px) and (aspect-ratio > 1/1) {
+  .dock[data-shanhe] .hand { min-width:0 }
+  .dock[data-shanhe] .hand-card { min-width:clamp(3px,.32vw,8px) }
+}
+@container held (aspect-ratio < .15) {
+  .dock[data-shanhe] .hand-card:not(:last-child) .hand-tab { display:none }
+  .dock[data-shanhe] .hand-card:not(:last-child) .rank { left:1.8%; font-size:inherit; width:min(17%,1em) }
+}

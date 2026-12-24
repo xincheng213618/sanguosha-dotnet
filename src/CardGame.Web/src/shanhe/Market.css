@@ -171,6 +171,13 @@ dialog.sh-bazaar-dialog::backdrop { background:#080503c9; backdrop-filter:none }
 .stall-detail .sh-slot-info { color:#953b21 }
 .stall-item [open] .stall-kind::after { content:'×'; font:1em Georgia; color:#fff5cf }
 .stall-item [open] summary > :not(.stall-kind) { visibility:hidden }
+@media (pointer:coarse) {
+  /* Preserve the printed heading, but reserve a full tap target above the scrolling rule. */
+  .stall-item [open] .stall-kind { min-height:36px; align-items:start; line-height:10.75cqw }
+  .stall-item [open] .stall-kind img { margin-top:calc((10.75cqw - 1em) / 2) }
+  .stall-item [open] .stall-kind::after { content:'收起'; font:inherit; letter-spacing:0 }
+  .stall-item [open] .stall-detail { top:max(8%,36px) }
+}
 .stall-item .sh-purchase {
   flex:none; width:53%; margin-top:1.05cqw; height:3.12cqw;
   display:flex; align-items:center; justify-content:center; gap:.56em;

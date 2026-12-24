@@ -286,6 +286,11 @@ public sealed partial class ShanheCampaignSession
         return PrepareEncounter(node, checked(_state.EncounterOrdinal + 1), _state);
     }
 
+    /// <summary>Authored information for the already chosen encounter. Use the pending setup for the actual seats.</summary>
+    public ShanheEncounterDefinition? PendingEncounter => _state.Phase == ShanheCampaignPhase.Battle
+        ? _snapshot.CurrentBattleNode?.Encounters?.SingleOrDefault(encounter => encounter.Id == _state.EncounterId)
+        : null;
+
     private ShanheEncounterDefinition SelectEncounter(ShanheNodeDefinition node, int ordinal)
     {
         var encounters = node.Encounters!;
@@ -657,6 +662,7 @@ public sealed partial class ShanheCampaignSession
             PlayerRank = _options.PlayerRank ?? 1, RebirthUsed = state.RebirthUsed,
             StartingCompanions = state.StartingCompanions,
             StartingEquipment = state.StartingEquipment, EncounterOrdinal = state.EncounterOrdinal, TacticIds = state.TacticIds,
+            Schools = SchoolProgress(state),
             ChapterNumber = state.CurrentNodeId is { } chapterNode ? _nodes[chapterNode].ChapterNumber : 0,
             ChapterTitle = state.CurrentNodeId is { } titleNode ? _nodes[titleNode].ChapterTitle : null,
             BossRewardSummary = CreateBossRewardSummary(state, revision),

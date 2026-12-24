@@ -1,0 +1,61 @@
+dialog.sh-skill-replacement {
+  width:clamp(min(92vw,455px),40vw,755px); container-type:inline-size; padding:0;
+  color:#eddcb3; background:#241c14; border:3px ridge #776652; border-radius:3px;
+  font:normal 16px/1.5 var(--serif); text-align:center; text-shadow:0 1px 2px #190f08;
+}
+.sh-skill-replacement::backdrop { background:#0907069e; backdrop-filter:none }
+.sh-skill-replacement > .panel {
+  margin:0; border:1px solid #9a8e79;
+  background:linear-gradient(145deg,#373535ec,#2d2a2ade,#353330ee),url('/art/shanhe-desk.png') center / cover;
+}
+.sh-skill-replacement .panel > header {
+  background:linear-gradient(90deg,#19171888,#241f1c88,#19171888); position:relative;
+  padding:.75cqw 10cqw; justify-content:center; border-bottom:1px solid #9c846044;
+}
+.sh-skill-replacement .panel > header h2 {
+  font:bold max(18px,4cqw)/1.35 var(--serif); color:#fff0ce; text-shadow:1px 1px 3px #100b07;
+}
+.sh-skill-replacement .panel > header .icon {
+  position:absolute; right:1%; width:max(24px,4.8cqw); height:auto; aspect-ratio:1;
+  background:url('/art/Shanhe/Encounter/window_close_btn2_normal.png') center / contain no-repeat;
+}
+.sh-skill-replacement .panel > header svg { display:none }
+.sh-skill-replacement .modal-body {
+  display:grid; gap:1.4cqw; padding:2cqw 4cqw 4cqw; font-size:max(13px,2.75cqw); color:#e2d0ac;
+}
+.replace-incoming, .replacement-grid button {
+  display:inline-grid; place-items:center; min-height:1.7em; color:#ffdf93; font:bold max(15px,3.25cqw)/1.26 'KaiTi',var(--serif);
+  position:relative; border:1px solid #806f53b5; border-radius:.7cqw; background:#191615bd;
+}
+.replace-incoming { min-width:16cqw; padding:0 .6em; justify-self:center }
+.replacement-grid button[aria-pressed=true], .replace-incoming {
+  background:#352a1fdb; border-color:#f8cc57; box-shadow:inset 0 0 0 1px #f2a632,0 0 .6cqw #f3b143;
+}
+.replacement-grid button svg {
+  position:absolute; width:1em; height:1em; top:-.42em; right:-.34em; color:#e6c990;
+  fill:#584631; stroke-width:2;
+}
+.replacement-grid button:disabled { color:#e3caa0; opacity:.65 }
+.replacement-box {
+  padding:4cqw 3cqw 2cqw; background:#17121180; border:1px solid #97886b83; border-radius:.6cqw;
+  box-shadow:inset 1px 1px 4px #1a140f; height:max(135px,24cqw); overflow:auto; scrollbar-width:thin;
+}
+.replacement-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:3cqw 2.25cqw }
+.replacement-rule { margin-top:1.5cqw; text-align:left; font-size:max(13px,2.4cqw); color:#f8ecd4; white-space:pre-line }
+.replacement-rule b { color:#ffdb90 }
+.replacement-actions {
+  display:flex; align-items:center; justify-content:center; margin-top:1.5cqw; gap:6cqw;
+}
+.replacement-actions button {
+  width:max(77px,15cqw); aspect-ratio:2.7; font:bold max(15px,3.1cqw)/1.2 'KaiTi',var(--serif);
+  color:#ffdc96; text-shadow:0 1px 2px #140904;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center / 100% 100% no-repeat;
+}
+.replacement-actions button:disabled {
+  background-image:url('/art/Shanhe/Encounter/red_small_btn_disable.png'); opacity:.83;
+}
+@container (max-width:440px) {
+  .replacement-grid { grid-template-columns:repeat(3,1fr) }
+  .replacement-box { height:clamp(130px,30dvh,210px) }
+  .sh-skill-replacement .modal-body { padding:2cqw; gap:2.4cqw }
+}

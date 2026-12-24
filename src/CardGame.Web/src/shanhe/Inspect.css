@@ -1,0 +1,15 @@
+.sh-note, dialog.sh-detail {
+  width:min(94vw,clamp(390px,36vw,650px)); max-height:80dvh;
+  scrollbar-width:thin; scrollbar-color:#ba924e #180d085c; overscroll-behavior:contain;
+  background:#201a15f5; border:1px solid #796951; border-radius:4px; color:#f2d99f;
+  box-shadow:0 4px 14px #110a058c; font:400 clamp(14px,1vw,19px)/1.5 var(--serif); text-align:left; text-shadow:0 1px 2px #170b04;
+}
+.sh-note { position:fixed; z-index:82; overflow:hidden; pointer-events:none; padding:12px; max-height:min(54dvh,470px) }
+.sh-note, .sh-detail .modal-body { overflow-wrap:anywhere; white-space:pre-line }
+.sh-note b, .sh-detail b { color:#f0be53 }
+.sh-note p, .sh-detail p { margin:.25em 0 }
+dialog.sh-detail::backdrop { background:#0a060336; backdrop-filter:none }
+.sh-detail > .panel { border:none; margin:0; background:none }
+.sh-detail > .panel > header { padding:5px 10px 5px 18px; position:sticky; top:0; background:#22180ff7; z-index:1 }
+.sh-detail > .panel > header h2 { font:1.35em var(--brush); letter-spacing:0 }
+.sh-detail .modal-body { padding:12px 18px 18px }
