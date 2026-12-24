@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowRight, BookOpen, Check, ChevronRight, Copy, DoorOpen, Flag, LibraryBig,
-  LoaderCircle, PencilLine, Plus, RefreshCw, RotateCw, ScrollText, Shield, Swords, Users, UserRound, X,
+  ArrowRight, BookOpen, Castle, Check, ChevronRight, Copy, DoorOpen, Flag, GraduationCap, LibraryBig, Map, PenTool,
+  LoaderCircle, LockKeyhole, PencilLine, Plus, RefreshCw, RotateCw, ScrollText, Shield, Swords, Users, UserRound, X,
 } from 'lucide-react'
-import type { GeneralChoice, RoomSummary, RoomView } from './game/protocol'
+import type { LanMode, RoomSummary, RoomView } from './game/protocol'
 import { api, ApiError } from './transport'
 import { type RoomSession, setRoomLink } from './useRoom'
 import { ErrorNote, Fullscreen, Modal, Settings, ModePicker } from './Controls'
 import { Library, ProfilePanel, Rules } from './Library'
+import { HistoryPanel } from './MatchStats'
+import { Modes, Picker, tablePolicy } from './Modes'
 import type { Profile } from './preferences'
 import { numerals, portrait } from './art'
 
@@ -20,32 +22,21 @@ function creation(profile: Profile, name: string) {
 
 export function Lobby({ session, profile, practice }: LobbyProps & { practice: () => void }) {
   const { prefs } = profile
-  const [panel, setPanel] = useState<'rules' | 'profile' | 'library' | 'rooms' | null>(
+  const [modes, setModes] = useState<LanMode[]>([])
+  const [panel, setPanel] = useState<'rules' | 'profile' | 'library' | 'rooms' | 'history' | 'modes' | null>(
     new URLSearchParams(location.search).has('room') ? 'rooms' : null)
-  const [generals, setGenerals] = useState<GeneralChoice[]>([])
   const [online, setOnline] = useState<boolean | null>(null)
 
   useEffect(() => {
     let active = true
     const refresh = () => {
-      api.modes().then(modes => { if (active) setOnline(modes.length > 0) })
+      api.modes().then(modes => { if (active) { setOnline(modes.length > 0); setModes(modes) } })
         .catch(() => { if (active) setOnline(false) })
     }
     refresh()
     const timer = window.setInterval(refresh, 15000)
     return () => { active = false; clearInterval(timer) }
   }, [])
-  useEffect(() => {
-    if (!online || generals.length) return
-    let active = true
-    let retry = 0
-    function load() {
-      api.generals().then(data => { if (active) setGenerals(data) })
-        .catch(() => { if (active) retry = window.setTimeout(load, 2500) })
-    }
-    load()
-    return () => { active = false; clearTimeout(retry) }
-  }, [online, generals.length])
 
   function close() {
     if (panel === 'rooms') setRoomLink()
@@ -61,7 +52,10 @@ export function Lobby({ session, profile, practice }: LobbyProps & { practice: (
           <small><i className={'signal ' + (online ? 'online' : '')}/>{online === null ? '连接中' : online ? '已连接' : '服务离线'}</small>
         </span>
       </button>
-      <div className="tools"><Settings profile={profile}/><Fullscreen/></div>
+      <div className="tools">
+        <button className="journey text-button" disabled={session.busy} onClick={() => { location.hash='shanhe' }}><Map/>山河图</button>
+        <Settings profile={profile}/><Fullscreen/>
+      </div>
     </header>
     <section className="home-entry">
       <div className="masthead">
@@ -73,29 +67,47 @@ export function Lobby({ session, profile, practice }: LobbyProps & { practice: (
         onClick={() => { profile.update({}); void session.create(creation(profile, prefs.name + '的对局'), true) }}>
         {session.busy && panel !== 'rooms' ? <><LoaderCircle className="spin"/> 正在入场</> : <><Swords/> 快速开局 <ChevronRight/></>}
       </button>
-      <button className="secondary hero-action" disabled={session.busy} onClick={() => setPanel('rooms')}>
-        <Users/> 联机房间 <ChevronRight/>
-      </button>
+      <div className="home-actions">
+        <button className="secondary hero-action" disabled={session.busy || !modes.length} onClick={() => setPanel('modes')}>
+          <Castle/> 玩法大厅 <ChevronRight/>
+        </button>
+        <button className="secondary hero-action" disabled={session.busy} onClick={() => setPanel('rooms')}>
+          <Users/> 联机房间 <ChevronRight/>
+        </button>
+      </div>
     </section>
     <footer className="home-footer">
+      <button onClick={() => { location.hash='tutorial' }} disabled={session.busy}><GraduationCap/>新手教学</button>
       <button onClick={practice} disabled={session.busy}><Shield/>演武场</button>
-      <button disabled={!generals.length} onClick={() => setPanel('library')}><LibraryBig/>武将图鉴</button>
+      <button disabled={session.busy} onClick={() => setPanel('library')}><LibraryBig/>武将图鉴</button>
+      <button disabled={session.busy} onClick={() => { location.hash='custom' }}><PenTool/>自定义</button>
+      <button onClick={() => setPanel('history')}><BookOpen/>对局战绩</button>
       <button onClick={() => setPanel('rules')}><ScrollText/>对局规则</button>
     </footer>
-    {panel === 'profile' && <ProfilePanel profile={profile} generals={generals} close={close}/>}
-    {panel === 'rooms' && <Rooms session={session} profile={profile} close={close}/>}
-    {panel === 'library' && <Library profile={profile} generals={generals} close={close}/>}
+    {panel === 'profile' && <ProfilePanel profile={profile} close={close}/>}
+    {panel === 'modes' && <Modes {...{profile,session,modes,close}} shanhe={() => { location.hash='shanhe' }}
+      customize={() => { location.hash='custom' }}/>}
+    {panel === 'rooms' && <Rooms session={session} profile={profile} modes={modes} close={close}/>}
+    {panel === 'library' && <Library profile={profile} close={close}/>}
     {panel === 'rules' && <Rules close={close}/>}
+    {panel === 'history' && <HistoryPanel close={close}/>}
     {!panel && <ErrorNote text={session.error} dismiss={session.dismiss}/>}
   </main>
 }
 
-function Rooms({ session, profile, close }: LobbyProps & { close: () => void }) {
+function Rooms({ session, profile, modes, close }: LobbyProps & { modes:LanMode[]; close: () => void }) {
   const [id, setId] = useState(() => new URLSearchParams(location.search).get('room')?.match(/^\d{6}$/)?.[0] ?? '')
   const [create, setCreate] = useState(false)
   const [name, setName] = useState(profile.prefs.name + '的房间')
   const [nickname, setNickname] = useState(profile.prefs.name)
+  const [modeId, setModeId] = useState('')
+  const selected = modes.find(m => m.id === modeId && m.multiplayer)
+  const [deckId, setDeckId] = useState<string>()
+  const [teamId, setTeamId] = useState<string>()
+  const team = selected?.humanSeatSlots ? teamId ?? selected.teamChoices?.[0]?.id : undefined
+  const [filter, setFilter] = useState('')
   const [rooms, setRooms] = useState<RoomSummary[]>([])
+  const results = rooms.filter(r=>(r.name+' '+r.modeName+' '+r.id).includes(filter.trim()))
   const [error, setError] = useState('')
   const [refresh, reload] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -125,12 +137,19 @@ function Rooms({ session, profile, close }: LobbyProps & { close: () => void }) 
     <label className="field">对局昵称<input autoComplete="off" maxLength={16} value={nickname} onChange={e => setNickname(e.target.value)}/></label>
     {create ? <>
       <label className="field">房间名称<input autoComplete="off" maxLength={30} value={name} onChange={e => setName(e.target.value)}/></label>
-      <ModePicker profile={profile}/>
+      <Picker title="联机玩法" value={modeId} change={id => { setModeId(id); setDeckId(undefined); setTeamId(undefined) }}
+        auto="经典身份 · 初代将池" options={modes.filter(m => m.multiplayer && m.groupId !== 'quick')}/>
+      {selected ? <div className="room-options">
+        <Picker title="牌堆" options={selected.deckChoices} value={deckId ?? selected.deckId} change={setDeckId}/>
+        {selected.humanSeatSlots && <Picker title="玩家阵营" options={selected.teamChoices} value={team} change={setTeamId}/>}
+        <small>{selected.playerCount} 人场 · {tablePolicy(selected)}</small>
+      </div> : <ModePicker profile={profile}/>}
       <div className="row">
         <button className="secondary" onClick={() => { setCreate(false); session.dismiss() }}>返回</button>
         <button className="primary grow" disabled={blocked || !name.trim()} onClick={() => {
           profile.update({ name: nickname.trim() })
-          void session.create({ ...creation(profile, name.trim()), playerName: nickname.trim() })
+          void session.create(selected ? {name:name.trim(),playerName:nickname.trim(),modeId:selected.id,deckId:deckId ?? selected.deckId,humanTeamId:team}
+            : { ...creation(profile, name.trim()), playerName: nickname.trim() })
         }}>确认创建</button>
       </div>
     </> : <>
@@ -140,12 +159,17 @@ function Rooms({ session, profile, close }: LobbyProps & { close: () => void }) 
         <button className="secondary" disabled={blocked || id.length !== 6}>加入</button>
       </form>
       <div className="bar"><h3>等待开局 · {rooms.length}</h3><button aria-label="刷新房间" className="icon" onClick={() => { setLoading(true); reload(refresh + 1) }}><RefreshCw className={loading ? 'spin' : ''}/></button></div>
+      {rooms.length>0 && <input value={filter} type="search" aria-label="筛选房间" placeholder="搜索房间、玩法或房间号"
+        onChange={e=>setFilter(e.target.value)}/>}
       <div className="rooms-list">
-        {error || (!rooms.length && <div className="empty"><Flag/>{loading ? '正在查找房间' : '暂无等待中的房间'}</div>)}
-        {rooms.map(r => <button key={r.id} onClick={() => join(r.id)} disabled={blocked || r.humans + r.ai >= r.capacity}>
-          <span><b>{r.name}</b><small>{r.modeName}　{r.id}</small></span>
-          <span>{r.humans + r.ai} / {r.capacity}<ArrowRight size={18}/></span>
-        </button>)}
+        {error || (!results.length && <div className="empty"><Flag/>{loading ? '正在查找房间' : rooms.length ? '没有匹配的房间' : '暂无等待中的房间'}</div>)}
+        {results.map(r => {
+          const free = r.capacity - r.humans - r.ai
+          return <button key={r.id} onClick={() => join(r.id)} disabled={blocked || !free}>
+            <span><b>{r.name}</b><small>{r.modeName}　{r.id}</small></span>
+            <span>{free ? '余 '+free+' 席' : '已满'}<ArrowRight size={18}/></span>
+          </button>
+        })}
       </div>
       <button className="primary wide" disabled={blocked} onClick={() => { setName(nickname.trim() + '的房间'); setCreate(true); session.dismiss() }}>
         <Plus size={20}/> 创建房间
@@ -199,6 +223,8 @@ export function WaitingRoom({ session, profile, view }: LobbyProps & { view: Roo
   const ready = view.seats.every(s => s.ready)
   const isHost = view.isHost
   const empty = view.seats.some(s => s.kind === 'Empty')
+  const playerSeats = view.seats.filter(s=>!s.fixedAi).length
+  const teamName = view.room.humanTeamId && view.room.teamNames?.[view.room.humanTeamId]
   const busy = session.busy || session.status === 'offline'
   const [rules, setRules] = useState(false)
   return <main className="waiting">
@@ -208,23 +234,28 @@ export function WaitingRoom({ session, profile, view }: LobbyProps & { view: Roo
         <Settings profile={profile}/><Fullscreen/></div>
     </header>
     <section className="room-content">
-      <div className="kicker">{view.room.modeName}</div>
+      <div className="kicker">{view.room.modeName}{teamName && ' · '+teamName}</div>
+      {view.room.modeId.startsWith('activity:guandu-') && <p className="waiting-tip">联机随机分配阵营和职责，牌堆耗尽且两位主帅都存活时平局。</p>}
+      {view.room.modeId.startsWith('activity:wenhe-') && <p className="waiting-tip">联机全员以夺魁为志向。</p>}
       <h1>{view.room.name}</h1>
       <div className="room-code">房间号 <b>{view.room.id}</b><Invite id={view.room.id}/></div>
       <div className={'seat-grid seats-' + view.seats.length}>
-        {view.seats.map(s => <div className={'room-seat ' + s.kind} key={s.seat}>
+        {view.seats.map(s => <div className={'room-seat ' + s.kind + (s.fixedAi ? ' fixed' : '')} key={s.seat}
+          data-role={s.fixedAi ? s.name.split(' ')[0] : undefined}>
           <span className="seat-num">{numerals[s.seat]}</span>
           {s.kind === 'Empty' ? <>
             {isHost ? <button className="seat-add" disabled={busy} aria-label={'添加 AI 到 ' + (s.seat + 1) + ' 号位'}
               onClick={() => session.edit('ai:add', s.seat)}><Plus/>添加 AI</button>
               : <span className="seat-add"><UserRound/>等待加入</span>}
           </> : <>
-            {isHost && s.kind === 'Ai' && <button className="icon remove-ai" disabled={busy} aria-label={'移除 AI ' + (s.seat + 1)} onClick={() => session.edit('ai:remove',s.seat)}><X/></button>}
-            {s.kind === 'Ai' ? <span className="bot-emblem"><Shield/></span> :
+            {isHost && s.kind === 'Ai' && !s.fixedAi && <button className="icon remove-ai" disabled={busy} aria-label={'移除 AI ' + (s.seat + 1)} onClick={() => session.edit('ai:remove',s.seat)}><X/></button>}
+            {s.kind === 'Ai' ? <span className="bot-emblem">{!s.fixedAi ? <Shield/> : s.name.startsWith('器械') ? <Castle/> :
+              s.name.startsWith('英灵') || s.name.startsWith('对手') ? <Swords/> : <Flag/>}</span> :
               s.seat === view.viewerSeat ? <img src={portrait(profile.prefs.avatar, profile.prefs.skins)} alt=""/> :
               <span className="bot-emblem"><UserRound/></span>}
             <b>{s.name}{s.seat === view.viewerSeat && ' (我)'}</b>
-            <span className={s.ready ? 'ready' : ''}>{s.ready && <Check size={15}/>}{s.isHost ? '房主' : s.kind === 'Ai' ? '电脑' : s.ready ? '已准备' : '未准备'}</span>
+            {s.fixedAi ? <span className="fixed-label"><LockKeyhole size={13}/>固定角色</span> :
+              <span className={s.ready ? 'ready' : ''}>{s.ready && <Check size={15}/>}{s.isHost ? '房主' : s.kind === 'Ai' ? '电脑' : s.ready ? '已准备' : '未准备'}</span>}
           </>}
         </div>)}
       </div>
@@ -236,10 +267,11 @@ export function WaitingRoom({ session, profile, view }: LobbyProps & { view: Roo
         </> : <button className={me.ready ? 'secondary' : 'primary'} disabled={busy} onClick={() => session.edit('ready', undefined, !me.ready)}>
           {me.ready ? <><RotateCw size={17}/> 取消准备</> : '准备'}</button>}
       </div>
-      <p className="waiting-tip">{empty ? '邀请同一服务器的玩家加入，房主也可以用 AI 补齐空位。' :
+      <p className="waiting-tip">{empty && playerSeats < view.seats.length ? '最多 '+playerSeats+' 人同队出战，可邀请好友或用 AI 补齐空位。' :
+        empty ? '邀请同一服务器的玩家加入，房主也可以用 AI 补齐空位。' :
         !ready ? '等待所有玩家准备' : '全员就绪，等待房主开局'}</p>
     </section>
-    {rules && <Rules close={() => setRules(false)}/>}
+    {rules && <Rules close={() => setRules(false)} modeId={view.room.modeId} view={view}/>}
     <ErrorNote text={session.error} dismiss={session.dismiss}/>
   </main>
 }

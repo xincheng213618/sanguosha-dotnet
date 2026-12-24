@@ -7,6 +7,7 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
     IMatchModeCardActionObserver, IMatchModeDamageRuleProvider, IMatchModeDamageNaturePolicy
 {
     private readonly ContentModeDefinition _mode;
+    private readonly bool _multiplayer;
     private readonly IModeBattleRulesHost _host;
     private readonly IGuanduEventFlowHost _flow;
     private bool Active => _mode.GuanduActivity is not null;
@@ -14,9 +15,9 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
     private const string BattleEventSkillId = "guandu:battle-event";
     private const string HoldLineBindingId = "hold-line";
 
-    internal GuanduBattleRulesFeature(ContentModeDefinition mode, IModeBattleRulesHost host, IGuanduEventFlowHost flow)
+    internal GuanduBattleRulesFeature(ContentModeDefinition mode, bool multiplayer, IModeBattleRulesHost host, IGuanduEventFlowHost flow)
     {
-        (_mode, _host, _flow) = (mode, host, flow);
+        (_mode, _multiplayer, _host, _flow) = (mode, multiplayer, host, flow);
         RuleObservers = Active ? Array.AsReadOnly<ModeRuleObserverRegistration>(
         [
             ModeRuleObserverRegistration.ForEvent<CardMovedEvent>(ProgramRulePhase.AfterEvent, 46000, ObserveDeckExhaustion),
@@ -50,11 +51,23 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
         return first >= 0 && first < players.Count && second >= 0 && second < players.Count &&
             players[first].TeamId is { } team && team == players[second].TeamId;
     }
-    public GuanduActivitySnapshot? Snapshot => Configuration is { } configuration ? new(configuration.Event,
-        _host.CaptureFacts().RoundNumber, configuration.PlayerTeamId == "team:cao" ? configuration.CaoCommanderSeat : configuration.YuanCommanderSeat,
-        configuration.PlayerTeamId == "team:cao" ? configuration.YuanCommanderSeat : configuration.CaoCommanderSeat,
-        _host.History<GuanduDeckExhaustedEvent>().Any(), configuration.PlayerTeamId, configuration.HumanRole, configuration.LayoutIndex) : null;
-    public GameSnapshot ProjectGame(GameSnapshot snapshot, int viewerSeat, bool revealAll) => snapshot with { GuanduActivity = Snapshot };
+    public GuanduActivitySnapshot? Snapshot => SnapshotFor(-1);
+    private GuanduActivitySnapshot? SnapshotFor(int viewerSeat)
+    {
+        if (Configuration is not { } configuration) return null;
+        var facts = _host.CaptureFacts();
+        var viewerTeam = _multiplayer && viewerSeat >= 0 && viewerSeat < facts.Players.Count
+            ? facts.Players[viewerSeat].TeamId : null;
+        var team = viewerTeam ?? configuration.PlayerTeamId;
+        var own = team == "team:cao" ? configuration.CaoCommanderSeat : configuration.YuanCommanderSeat;
+        var opposing = team == "team:cao" ? configuration.YuanCommanderSeat : configuration.CaoCommanderSeat;
+        var role = viewerTeam is null ? configuration.HumanRole :
+            viewerSeat == own ? GuanduSeatRole.Commander : GuanduSeatRole.General;
+        return new(configuration.Event, facts.RoundNumber, own, opposing, _host.History<GuanduDeckExhaustedEvent>().Any(),
+            team, role, configuration.LayoutIndex);
+    }
+    public GameSnapshot ProjectGame(GameSnapshot snapshot, int viewerSeat, bool revealAll) =>
+        snapshot with { GuanduActivity = SnapshotFor(viewerSeat) };
 
     public void OnMatchStart(ModeMatchStartPhase phase)
     {
@@ -96,8 +109,9 @@ internal sealed class GuanduBattleRulesFeature : IGuanduBattleRulesFeature, IMat
         if (caoAlive && yuanAlive && !exhausted) return false;
         if (facts.PendingMovementBatches != 0 || facts.PendingHpChanges != 0)
         { _host.ClearDecision(); _host.PublishState(); return true; }
-        var team = exhausted ? configuration.PlayerTeamId == "team:cao" ? "team:yuan" : "team:cao" :
-            !caoAlive && !yuanAlive ? null : caoAlive ? "team:cao" : "team:yuan";
+        // Only single-player rules give the opponent of the configured player a deck-exhaustion win.
+        var team = exhausted && !_multiplayer ? configuration.PlayerTeamId == "team:cao" ? "team:yuan" : "team:cao" :
+            caoAlive == yuanAlive ? null : caoAlive ? "team:cao" : "team:yuan";
         var winner = team is null ? Winner.Draw : _host.WinnerForTeam(team);
         _host.SetWinner(winner, team);
         _host.PublishFact(new WinnerDeterminedEvent(winner, team));

@@ -28,4 +28,5 @@ internal sealed partial class CoreGameEngineFriendTrioEntries
     internal void ReturnFriendXuanjianUse(CardUseFrame use) => _resolve().ReturnFriendXuanjianUse(use);
     internal PromptChoice SelectAiFriendTrioChoice(PendingDecision decision, ProgramSkillFrame frame) => _resolve().SelectAiFriendTrioChoice(decision, frame);
     internal bool ValidWholeHandSuitConversion(CharacterState owner, IReadOnlyList<Card> cards, CardConversionSource source) => _resolve().ValidWholeHandSuitConversion(owner, cards, source);
+    internal IEnumerable<int[]> WholeHandSuitPayments(CharacterState owner, CardConversionSource source) => _resolve().WholeHandSuitPayments(owner, source);
 }

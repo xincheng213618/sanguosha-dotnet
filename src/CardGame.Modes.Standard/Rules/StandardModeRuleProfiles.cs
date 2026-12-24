@@ -78,7 +78,7 @@ public static class StandardModeRuleProfiles
         if (mode.ModeKind == ContentModeKind.Survival || mode.DragonBoatActivity is not null)
             return new RandomSeatOpeningRule(options.PlayerCount);
         if (mode.BossActivity is not null || mode.ShenwuActivity is not null)
-            return new FixedSeatOpeningRule(Math.Max(0, options.HumanSeat));
+            return new FixedSeatOpeningRule(options.ActivityOriginSeat);
         if (mode.ModeKind == ContentModeKind.NationalWarLite) return new FixedSeatOpeningRule(0);
         return mode.ModeKind == ContentModeKind.Team
             ? new PublicTeamOpeningRule(mode.Id, teamIds.FirstOrDefault())
@@ -93,13 +93,13 @@ public static class StandardModeRuleProfiles
         if (mode.ModeKind == ContentModeKind.Team)
         {
             if (mode.ShenwuActivity is { } shenwu)
-                return new ShenwuDeathRule(options.PlayerCount, options.HumanSeat,
+                return new ShenwuDeathRule(options.PlayerCount, options.ActivityOriginSeat,
                     shenwu.PlayerSeatOffsets, shenwu.EnemyTeamId);
             if (mode.BossActivity is { } boss) return new BossEncounterDeathRule(boss.PlayerTeamId, boss.EnemyTeamId);
             if (mode.TeamActivity is not null)
             {
                 var playerTeam = options.HumanTeamId ?? teamIds.First();
-                return new JiangeDeathRule(options.PlayerCount, options.HumanSeat, playerTeam,
+                return new JiangeDeathRule(options.PlayerCount, options.ActivityOriginSeat, playerTeam,
                     teamIds.Single(team => team != playerTeam));
             }
             return new PublicTeamDeathRule();

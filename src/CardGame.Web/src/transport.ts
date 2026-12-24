@@ -1,4 +1,4 @@
-import type { CreateRoomRequest, GeneralChoice, JoinRoomResult, LanMode, RoomConnection, RoomEditRequest,
+import type { BattleCue, CreateRoomRequest, GeneralChoice, JoinRoomResult, LanMode, RoomConnection, RoomEditRequest,
   RoomInput, RoomReply, RoomSummary, RoomView } from './game/protocol'
 
 export class ApiError extends Error {
@@ -12,13 +12,16 @@ export interface CardText {
   description: string
 }
 
-async function request<T>(path: string, { body, token, method }: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
+export async function request<T>(path: string, { body, token, method, revision }: {
+  body?: unknown; token?: string; method?: string; revision?: string
+} = {}): Promise<T> {
   const headers = new Headers()
   if (body) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', 'Bearer ' + token)
+  if (revision) headers.set('If-Match', '"' + revision + '"')
   const response = await fetch('/api/' + path, {
     headers, method: method ?? (body ? 'POST' : 'GET'), body: JSON.stringify(body),
-    signal: AbortSignal.timeout(body ? 45000 : 12000), cache: 'no-store',
+    signal: AbortSignal.timeout(body || /^(modes|gallery|custom|shanhe|tutorial)/.test(path) ? 60000 : 12000), cache: 'no-store',
   })
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
@@ -30,11 +33,16 @@ async function request<T>(path: string, { body, token, method }: { body?: unknow
 export const api = {
   modes: () => request<LanMode[]>('modes'),
   generals: () => request<GeneralChoice[]>('generals'),
+  modeGenerals: (modeId: string) => request<GeneralChoice[]>('modes/' + encodeURIComponent(modeId) + '/generals'),
+  modeCards: (modeId: string, deckId?: string | null) => request<CardText[]>('modes/' + encodeURIComponent(modeId)
+    + '/cards' + (deckId ? '?deckId=' + encodeURIComponent(deckId) : '')),
   cards: () => request<CardText[]>('cards'),
   rooms: () => request<RoomSummary[]>('rooms'),
   create: (body: CreateRoomRequest, quick: boolean) => request<JoinRoomResult>(quick ? 'rooms/quick' : 'rooms', { body }),
   join: (id: string, playerName: string) => request<JoinRoomResult>('rooms/' + id + '/join', { body: { playerName } }),
   view: ({roomId, token}: RoomConnection) => request<RoomView>('rooms/' + roomId, { token }),
+  cues: ({roomId, token}: RoomConnection, after: number, through: number) =>
+    request<BattleCue[]>('rooms/' + roomId + '/cues?after=' + after + '&through=' + through, { token }),
   edit: ({roomId, token}: RoomConnection, body: RoomEditRequest) => request<RoomReply>('rooms/' + roomId + '/edit', { body, token }),
   input: ({roomId, token}: RoomConnection, body: RoomInput) => request<RoomReply>('rooms/' + roomId + '/input', { body, token }),
   leave: ({roomId, token}: RoomConnection) => request<void>('rooms/' + roomId + '/member', { method: 'DELETE', token }),

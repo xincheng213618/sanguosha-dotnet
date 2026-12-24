@@ -1,5 +1,6 @@
 import { cardPip, containsAll, materialIndex, startsWith, unique, validMaterials } from './materials.ts'
 import type { Material } from './materials.ts'
+import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, stagedPayment, type StagedPayment } from './selection.ts'
 import type { CardSnapshot, LanAction, PendingDecision, RoomInput, RoomView } from './protocol.ts'
 
 export interface Draft {
@@ -7,6 +8,8 @@ export interface Draft {
   actionId: string | null
   cards: number[]
   targets: number[]
+  skillId?: string
+  autoTarget?: boolean
 }
 
 export interface DeckOrder {
@@ -19,15 +22,21 @@ export interface DeckOrder {
 export interface DecisionState {
   prompt: PendingDecision | null
   actions: LanAction[]
+  shopActions: LanAction[]
   options: LanAction[]
   endAction: LanAction | null
   selectedAction: LanAction | null
+  selectedSkillId?: string
+  conversionStart?: string
   selectedCards: number[]
   selectedTargets: number[]
   availableCards: number[]
   availableTargets: number[]
   extraCards: Material[]
+  materials: ReadonlyMap<number, Material>
   deckOrder: DeckOrder | null
+  staged: StagedPayment | null
+  lockedCard: CardSnapshot | null
   hasSelection: boolean
   canConfirm: boolean
   disabled: boolean
@@ -48,6 +57,15 @@ export function requestId(): string {
 const hasInputs = (a: LanAction) => a.maxCards > 0 || a.maxTargets > 0
 const isActivation = (a: LanAction) => a.kind === 'UseProgramSkill' || a.kind === 'UseEquipmentEffect'
 const ordered = (a: LanAction) => a.kind === 'BorrowedSword' || a.kind === 'WumiaoFlood'
+// Multiple equipment and hand choices can share the same single recipient.
+// Leave optional, ordered and multi-target uses entirely to the player.
+function soleRecipient(candidates: LanAction[]) {
+  const seat = candidates[0]?.fixedTargetSeats[0]
+  return seat != null && candidates.every(a => a.fixedTargetSeats.length === 1 && a.fixedTargetSeats[0] === seat &&
+    !ordered(a) && a.kind !== 'IronChain') ? [seat] : []
+}
+const shopKinds = new Set(['BuyWushuangOffer', 'RerollWushuangShop', 'UpgradeWushuangShop',
+  'FinishWushuangShop', 'ToggleWushuangShopLock'])
 
 function acceptsTargets(action: LanAction, selected: number[]) {
   return ordered(action)
@@ -144,93 +162,161 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const prompt = view.room.phase === 'Playing' && pending?.playerSeat === viewerSeat &&
     pending.revision === game?.revision && pending.promptId.value > 0 ? pending : null
   const key = JSON.stringify([view.room.id, viewerSeat, game?.revision, prompt?.promptId.value])
-  const actions = prompt ? view.actions : []
-  const blank: Draft = { key, cards: [], targets: [], actionId: null }
-  const current = draft?.key === key && prompt ? draft : blank
-  const { cards, targets, actionId } = current
-  const hasSelection = !!(cards.length || targets.length || actionId)
+  // The timed market publishes a real, seat-private ProgramTrigger prompt.
+  const shopActions = prompt?.kind === 'ProgramTrigger' && game?.wushuang?.seat === viewerSeat &&
+    game.wushuang.canShop ? view.actions.filter(a => shopKinds.has(a.kind)) : []
+  const actions = prompt ? view.actions.filter(a => !shopKinds.has(a.kind)) : []
+  const staged = stagedPayment(view, prompt, actions)
+  const locked = forcedPlayCard(view, prompt)
+  const blank: Draft = { key, cards: locked ? [locked.id] : [], targets: [], actionId: null }
+  const tutorial = view.room.modeId === 'tutorial'
+  const skillChoices = !tutorial && !staged && prompt?.kind === 'ProgramTrigger' && prompt.skillPrompt
+    ? actions.filter(a => !a.isDecline) : []
+  const initial = skillChoices.length === 1 && skillChoices[0].kind === 'Choice' && !skillChoices[0].fixedCardIds.length
+    ? { ...blank, targets: soleRecipient(skillChoices) } : blank
+  const current = draft?.key === key && prompt ? draft : initial
+  const { cards, targets, actionId, skillId } = current
+  const lockedCard = !skillId && !actionId ? locked : null
+  const hasSelection = !!(staged?.count || cards.length || targets.length || actionId || skillId)
   const pinned = actions.find(a => a.id === actionId)
   const discard = actions.find(a => a.kind === 'DiscardCards')
   const payment = discard ?? (pinned && hasInputs(pinned) ? pinned : null)
   const endAction = actions.find(a => a.kind === 'EndPlay') ?? null
   const deckOrder = acceptedOrder(prompt, actions)
   const index = materialIndex(prompt ? game : null, viewerSeat)
+  const suggested = discard?.recommendedCardIds
+  const suggestedDiscard: Draft | null = prompt?.kind === 'DiscardCards' && discard && suggested?.length &&
+    suggested.length === prompt.requiredCardCount && suggested.every(id => index.get(id)?.zone === 'Hand') &&
+    containsAll(prompt.validCardIds,suggested) && validMaterials(discard,suggested,[],index,true)
+    ? {...blank,cards:[...suggested]} : null
   const play = prompt?.kind === 'PlayCard'
+  const scoped = skillId ? actions.filter(a => a.skillId === skillId) : actions
+  const conversion = play ? jinzhiChoices(scoped,skillId,cards) : null
+  const handFees = payment?.skillId && ['classic:zhiheng','boundary:zhiheng'].includes(payment.skillId)
+    ? unique([...cards,...(payment.cardIds ?? []).filter(id => index.get(id)?.zone === 'Hand')]) : []
+  const allHand:Draft | null = handFees.length > cards.length && payment &&
+    validMaterials(payment,handFees,targets,index,false) ? {...current,cards:handFees} : null
 
   // Fixed actions own their complete payment and target tuple. Permit a partial
   // match while selecting, then confirm only an unambiguous, complete tuple.
   // Keep actions with an opaque source in the menu. Card selection should
   // never rely on a face that the current seat was not given.
   const hasVisibleSources = (a: LanAction) => a.fixedCardIds.every(id => index.has(id))
-  const direct = actions.filter(a => a !== endAction && !hasInputs(a) && !isActivation(a) && hasVisibleSources(a))
+  const direct = scoped.filter(a => a !== endAction && !hasInputs(a) && !isActivation(a) && hasVisibleSources(a))
   const matches = direct.filter(a => containsAll(a.fixedCardIds, cards) &&
     (cards.length > 0 || (!play && !a.fixedCardIds.length)))
   const compatible = matches.filter(a => acceptsTargets(a, targets))
   const exact = compatible.filter(a => a.fixedCardIds.length === cards.length &&
     a.fixedTargetSeats.length === targets.length)
-  const resolved = hasSelection && !actionId && exact.length === 1 ? exact[0] : null
-  const selectedAction = payment ?? pinned ?? resolved
+  const resolved = (cards.length || targets.length) && !actionId && exact.length === 1 ? exact[0] : null
+  const selectedAction = payment ?? pinned ?? staged?.pay ?? resolved
   // Reorder/harvest choices already have a face-up row. A second row of
   // identically named buttons would lose the suit and rank distinction.
   const faceRow = deckOrder || prompt?.kind === 'SelectHarvestCard'
   const duplicateButton = (a: LanAction) => faceRow && exact.length <= 1 &&
     a.fixedCardIds.length === 1 && !a.fixedTargetSeats.length && hasVisibleSources(a)
   const directOptions = play
-    ? actions.filter(a => a !== endAction && (isActivation(a) || !a.fixedCardIds.length || !hasVisibleSources(a)))
-    : actions.filter(a => a !== discard && !duplicateButton(a))
+    ? scoped.filter(a => a !== endAction && (!conversion || a.skillId !== jinzhiSkill || a === conversion.first) &&
+      (isActivation(a) || !a.fixedCardIds.length || !hasVisibleSources(a) ||
+        // A forced hand selection still permits server-offered recasts and non-hand uses.
+        (lockedCard && !a.fixedCardIds.includes(lockedCard.id) &&
+          (a.kind === 'Recast' || a.fixedCardIds.every(id => index.get(id)?.zone !== 'Hand')))))
+    : scoped.filter(a => a !== discard && !duplicateButton(a))
 
   // An activation remains explicitly selected while its cost is edited.
   // Ordinary cards are handled on the table; the menu resolves ambiguity
   // (conversion, target zone, or different sources for the same play).
-  const options = payment || (!cards.length && !targets.length)
+  const options = staged ? staged.options
+    : conversion?.active ? conversion.options
+    : lockedCard && !targets.length ? [...directOptions, ...(exact.length > 1 ? exact : [])]
+    : prompt?.kind === 'OpeningHand' && !cards.length
+    ? directOptions.filter(a => !a.fixedCardIds.length)
+    : payment || (!cards.length && !targets.length)
     ? directOptions
-    : play ? exact.length > 1 ? exact : []
-    : directOptions.filter(a => a.isDecline || compatible.includes(a))
-  const availableCards = payment
+    : play ? exact.length > 1 || exact.some(a => handSlotCount(game, a) > 0) ? exact : []
+    : directOptions.filter(a => a.isDecline || a.kind === 'RevealGeneral' || compatible.includes(a))
+  const availableCards = staged ? [...staged.toggles.keys()] : lockedCard ? [lockedCard.id] :
+    conversion?.active ? conversion.available : payment
     ? (payment.cardIds ?? []).filter(id => cards.includes(id) ||
-      validMaterials(payment, toggle(cards, id, payment.maxCards), targets, index, false))
+      validMaterials(payment, toggle(cards, id, payment.maxCards), current.autoTarget ? [] : targets, index, false))
     : unique(direct.flatMap(a => a.fixedCardIds))
-  const availableTargets = payment
+  const availableTargets = staged ? [] : payment
     ? (payment.targetSeats ?? []).filter(seat => targets.includes(seat) ||
       validMaterials(payment, cards, toggle(targets, seat, payment.maxTargets), index, false))
     : offeredTargets(matches, targets.length === 1 && matches.every(a => a.fixedTargetSeats.length <= 1) ? [] : targets)
-  const extraCards = availableCards.flatMap(id => {
+  const extraCards = availableCards.flatMap<Material>((id, i) => {
     const material = index.get(id)
     if (material?.zone === 'Hand') return []
     if (material) return [material]
     // Unrevealed choices keep the server's own label and handle. Never show a
     // hidden identity simply because an action references an opaque ID.
-    return []
+    return payment ? [{ id, zone: 'Other', seat: null, card: null, label: '未知牌 ' + (i + 1) }] : []
   })
-  const canConfirm = !disabled && selectedAction !== null &&
+  const slots = handSlotCount(game, selectedAction)
+  const valid = !disabled && selectedAction !== null &&
     (!payment || validMaterials(payment, cards, targets, index, true))
+  const canConfirm = valid && !slots
   const state: DecisionState = {
-    prompt, actions, options, endAction, selectedAction, selectedCards: cards, selectedTargets: targets,
-    availableCards, availableTargets, extraCards, deckOrder, hasSelection, canConfirm, disabled,
-    hint: deckOrder ? orderHint(deckOrder, selectedAction)
+    prompt, actions, shopActions, options, endAction, selectedAction, selectedSkillId: skillId ?? selectedAction?.skillId,
+    selectedCards: staged?.selectedCards ?? cards, selectedTargets: targets, staged, lockedCard,
+    conversionStart:conversion && !conversion.active ? conversion.first.id : undefined,
+    availableCards, availableTargets, extraCards, materials: index, deckOrder, hasSelection, canConfirm, disabled,
+    hint: staged ? prompt!.prompt + ' 可多选手牌和体力，确认后一起支付。'
+      : slots ? selectedAction!.label + ' · 选择一张暗手牌使用此牌'
+      : deckOrder ? orderHint(deckOrder, selectedAction)
+      : conversion?.active && !pinned ? (cards.length === conversion.count ? '锦织 · 选择要使用的基本牌' :
+        '锦织 · 选择同色的牌　' + cards.length + ' / ' + conversion.count + ' 张')
+      : skillId && !cards.length && !targets.length ? (availableCards.length ? '请选择发动技能的牌' : '请选择技能的用法')
+      : prompt?.kind === 'OpeningHand' && cards.length ? '选择要换入的牌，或取消本次选择'
       : actionHint(prompt, selectedAction, cards, targets, options, compatible, availableTargets),
-    confirmLabel: confirmLabel(selectedAction),
+    confirmLabel: staged ? '确认支付' : confirmLabel(selectedAction),
+  }
+
+  // Re-evaluate an automatic target only on a new cost/skill choice. Clicking
+  // its portrait to deselect it must survive unrelated renders and reconnects.
+  function withRecipient(action: LanAction, next: Draft): Draft {
+    if (tutorial || !action.maxCards || action.minTargets !== 1 || action.maxTargets !== 1 ||
+        (next.targets.length && !next.autoTarget)) return next
+    const seats = (action.targetSeats ?? []).filter(target =>
+      validMaterials(action, next.cards, [target], index, true))
+    return { ...next, targets: seats.length === 1 ? seats : [], autoTarget: seats.length === 1 }
   }
 
   function selectAction(id: string): Draft {
     const action = actions.find(a => a.id === id)
     if (disabled || !action) return current
-    return { key, actionId: id, cards: action.fixedCardIds, targets: action.fixedTargetSeats }
+    if (conversion?.active && action.skillId === jinzhiSkill) {
+      if (!conversion.options.includes(action)) return current
+      return withRecipient(action, {...current,actionId:id,targets:[]})
+    }
+    return withRecipient(action, { key, actionId: id, cards: action.fixedCardIds, targets: action.fixedTargetSeats })
+  }
+
+  function selectSkill(id: string): Draft {
+    const entries = actions.filter(a => a.skillId === id)
+    if (disabled || !play || !entries.length) return current
+    if (skillId === id || pinned?.skillId === id) return blank
+    if (entries.length === 1 && isActivation(entries[0]) && !(id === jinzhiSkill && conversion))
+      return selectAction(entries[0].id)
+    return { ...blank, cards: [], skillId: id }
   }
 
   function selectCard(id: number): Draft {
-    if (disabled || !availableCards.includes(id)) return current
-    if (payment) return { ...current, cards: toggle(cards, id, payment.maxCards) }
+    if (disabled || lockedCard || !availableCards.includes(id)) return current
+    if (staged) return selectAction(staged.toggles.get(id)!.id)
+    if (conversion?.active) return {...blank,skillId,cards:toggle(cards,id,conversion.count)}
+    if (payment) return withRecipient(payment, { ...current, cards: toggle(cards, id, payment.maxCards) })
     const ids = toggle(cards, id, Infinity)
-    if (!ids.length) return blank
+    if (!ids.length) return { ...blank, cards: [], skillId }
     // In responses such as 丈八蛇矛 a second card may complete a published
     // pair. For two unrelated ordinary plays the second click switches cards.
     const together = direct.filter(a => containsAll(a.fixedCardIds, ids))
     const candidates = together.length ? together : direct.filter(a => a.fixedCardIds.includes(id))
     const next = together.length ? ids : [id]
-    const sameSelf = candidates.every(a => a.fixedTargetSeats.length === 1 && a.fixedTargetSeats[0] === viewerSeat)
+    const sole = soleRecipient(candidates)
     const exactChoice = !play && candidates.length === 1 && candidates[0].fixedCardIds.length === next.length
-    return { ...blank, cards: next, targets: sameSelf || exactChoice ? candidates[0].fixedTargetSeats : [] }
+    return { ...blank, skillId, cards: next, targets: exactChoice ? candidates[0].fixedTargetSeats
+      : (play && !tutorial || sole[0] === viewerSeat) ? sole : [] }
   }
 
   function selectTarget(seat: number): Draft {
@@ -240,15 +326,23 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     // Removing a required prefix invalidates the rest of an ordered pair.
     if (targets.includes(seat) && (payment ? payment.selectableTargetSequences : compatible.every(ordered)))
       next = targets.slice(0, targets.indexOf(seat))
-    return { ...current, actionId: payment ? actionId : null, targets: next }
+    return { ...current, actionId: payment ? actionId : null, targets: next, autoTarget: false }
   }
 
-  function input(): RoomInput | null {
-    if (!canConfirm || !prompt || !game || !selectedAction) return null
+  function input(targetHandSlot?: number): RoomInput | null {
+    if (!valid || !prompt || !game || !selectedAction) return null
+    if (targetHandSlot === undefined ? slots > 0 :
+        !Number.isInteger(targetHandSlot) || targetHandSlot < 0 || targetHandSlot >= slots) return null
     return {
       requestId: requestId(), expectedRevision: game.revision, promptId: prompt.promptId.value,
       actionId: selectedAction.id, cardIds: payment ? [...cards] : [], targetSeats: payment ? [...targets] : [],
+      ...(targetHandSlot === undefined ? {} : { targetHandSlot }),
     }
   }
-  return { state, selectCard, selectTarget, selectAction, input }
+  function shopInput(id: string): RoomInput | null {
+    if (disabled || !game || !prompt || !shopActions.some(action => action.id === id)) return null
+    return { requestId: requestId(), expectedRevision: game.revision, promptId: prompt.promptId.value, actionId: id,
+      cardIds: [], targetSeats: [] }
+  }
+  return { state, blank, selectCard, selectTarget, selectAction, selectSkill, allHand, suggestedDiscard, input, shopInput }
 }

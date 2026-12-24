@@ -1,4 +1,5 @@
 import type { BattleCue } from '../game/protocol'
+import { cardIndex, cardTile } from '../art'
 import type { Stage } from './stage'
 import { paper, randomStream } from './textures'
 import type { BattleAnchors } from './timeline'
@@ -20,13 +21,49 @@ export function faceAssets(stage: Stage, cue: BattleCue, cardArt: BattleAnchors[
 export function flyingCard(stage: Stage, cue: BattleCue, cardArt: BattleAnchors['cardArt']) {
   const card = cue.publicCard
   const { art, suit, rank } = faceAssets(stage, cue, cardArt)
-  const title = card?.displayName || cue.label
-  return stage.texture(`card/${art?.src}/${title}/${suit?.src}/${rank?.src}`, () => {
+  const kind = cue.cardKind || card?.kind || ''
+  const tile = cardTile(kind)
+  const info = cardIndex.get(kind)
+  const title = card?.displayName || info?.displayName || cue.label
+  return stage.texture(`card/${kind}/${art?.src}/${title}/${suit?.src}/${rank?.src}`, () => {
     const c = paper(186, 260)
     c.beginPath()
     c.roundRect(0, 0, 186, 260, 8)
     c.clip()
-    if (art) c.drawImage(art, 0, 0, 186, 260)
+    if (tile && art) {
+      // Share a single decoded image with the DOM. Compose only cards actually
+      // played, once per face, without encoding dozens of PNGs in the lobby.
+      const w = art.naturalWidth / 3, h = art.naturalHeight / 3
+      const paperTone = c.createLinearGradient(0,0,186,260)
+      paperTone.addColorStop(0,'#fff8e8')
+      paperTone.addColorStop(.6,'#f5e5cc')
+      paperTone.addColorStop(1,'#d8bc93')
+      c.fillStyle = paperTone
+      c.fillRect(0,0,186,260)
+      c.strokeStyle='#664727'
+      c.lineWidth=2
+      c.strokeRect(4,4,178,252)
+      c.save()
+      c.globalCompositeOperation='multiply'
+      c.drawImage(art,tile.x*w,tile.y*h,w,h,17,65,152,152)
+      c.restore()
+      c.textAlign='center'
+      c.fillStyle=kind==='FireSlash'?'#9c2413':kind==='ThunderSlash'?'#352353':kind==='ColdSlash'?'#114f71':'#271608'
+      c.font=`40px ${calligraphy}`
+      c.fillText(title,suit ? 106 : 93,51,suit ? 126 : 158)
+      const tag=(info?.slot ?? info?.categoryName ?? '').replace(/牌$/,'').replace('坐骑','骑')
+      c.font=`20px ${calligraphy}`
+      if (tag) {
+        c.fillStyle=c.strokeStyle='#8d3423'
+        c.lineWidth=1
+        c.strokeRect(14,221,51,25)
+        c.fillText(tag,39,242,47)
+      }
+      if (info?.range) {
+        c.fillStyle='#602614'
+        c.fillText('范围 ' + info.range,133,242,76)
+      }
+    } else if (art) c.drawImage(art, 0, 0, 186, 260)
     else {
       c.fillStyle = '#e5d4ae'
       c.fillRect(0, 0, 186, 260)

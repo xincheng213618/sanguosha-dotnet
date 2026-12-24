@@ -10,6 +10,23 @@ internal static class ShenwuFieldEquipmentChecks
     private const string FirstAlly = "fixture:shenwu-card-peer-1", SecondAlly = "fixture:shenwu-card-peer-2";
     private const string Enemy = "fixture:shenwu-card-boss";
 
+    internal static void TransplantWoodWithoutReachableTargets()
+    {
+        var (game, content) = Start(CardKind.TransplantWood);
+        var action = game.GetLegalActions(0).First(action => action.Kind == LegalActionKind.TransplantWood && action.TargetSeat == 1);
+        var card = action.CardId!.Value;
+        Require(new[] { 0, 2, 3 }.All(target => game.GetCombatDistance(1, target) > 1),
+            "The selected actor should have no reachable physical Slash target.");
+        Accept(game, new PlayCardCommand(0, card, [1], game.Revision, P(game)!.PromptId, CardKind.TransplantWood));
+        Settle(game);
+        var resolution = Facts<ShenwuTransplantResolvedEvent>(game).Single();
+        Require(resolution is { SourceSeat: 0, TargetSeat: 1, UsedSlash: false, Completed: true } &&
+            Facts<CardUseFinishedEvent>(game).Count(fact => fact.CardId == card) == 1 &&
+            game.CardMovements.Any(move => move.From == CardLocation.Hand(1) && move.To == CardLocation.Hand(0)),
+            "The declined branch must transfer cards and retire the original use without an empty prompt.");
+        Cold(game, content);
+    }
+
     internal static void QimenAndDustlessUseTheirOriginalFieldEquipmentCold()
     {
         var (armor, armorContent) = Start(CardKind.QimenEightTrigrams);
@@ -109,10 +126,16 @@ internal static class ShenwuFieldEquipmentChecks
                     skills = new Dictionary<string, object> { [Driver] = new { name = "取用装备", description = "令目标使用牌堆中的固定种类装备牌。" } } }));
             builder.AddSkill(new(Driver, catalog.Presentations[Driver].Name, catalog.Presentations[Driver].Description)
                 { Program = catalog.Programs[Driver], ProgramPresentation = catalog.Presentations[Driver] });
-            builder.AddGeneral(new(Owner, "实际出牌者", "supporter", Driver, "wei", 5));
-            foreach (var ally in new[] { FirstAlly, SecondAlly }) builder.AddGeneral(new(ally, "同队", "supporter", "standard:none", "wei", 8));
-            builder.AddGeneral(new(Enemy, "敌队", "supporter", "standard:none", "qun", 8));
-            var cardId = kind == CardKind.QimenEightTrigrams ? "shenwu:equipment-qimen-eight-trigrams" : "shenwu:equipment-dustless-golden-spear";
+            string[] distance = kind == CardKind.TransplantWood ? ["classic:feiying"] : [];
+            builder.AddGeneral(new(Owner, "实际出牌者", "supporter", Driver, "wei", 5, AdditionalSkillIds: distance));
+            foreach (var ally in new[] { FirstAlly, SecondAlly }) builder.AddGeneral(new(ally, "同队", "supporter", "standard:none", "wei", 8, AdditionalSkillIds: distance));
+            builder.AddGeneral(new(Enemy, "敌队", "supporter", "standard:none", "qun", 8, AdditionalSkillIds: distance));
+            var cardId = kind switch
+            {
+                CardKind.QimenEightTrigrams => "shenwu:equipment-qimen-eight-trigrams",
+                CardKind.TransplantWood => "shenwu:transplant-wood",
+                _ => "shenwu:equipment-dustless-golden-spear"
+            };
             builder.AddDeck(new(Deck, "固定神武装备", 1, 0, []) { PhysicalCards = Enumerable.Range(0, 180)
                 .Select(index => new ContentDeckPhysicalCard(index % 4 == 0 ? cardId : "standard:slash", Suit.Heart, index % 13 + 1)).ToArray() });
             builder.AddMode(new(Mode, "真实神武装备", 4, 4, new Dictionary<string, int>(), Deck, 3,

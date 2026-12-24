@@ -10,7 +10,7 @@ internal sealed class BossBattleNumericRules(GameOptions options, ContentModeDef
     public IEnumerable<RuleQueryContribution> NumericContributions(int seat, SkillRuleQuery query)
     {
         var activity = mode.BossActivity!;
-        var bossSeat = (Math.Max(0, options.HumanSeat) + 3) % options.PlayerCount;
+        var bossSeat = (options.ActivityOriginSeat + 3) % options.PlayerCount;
         var stage = encounter.History<BossActivityStageStartedEvent>().Select(fact => fact.StageIndex).DefaultIfEmpty(0).Last();
         var tier = activity.PlayerTier;
         var amount = seat == bossSeat
@@ -19,7 +19,7 @@ internal sealed class BossBattleNumericRules(GameOptions options, ContentModeDef
             {
                 SkillRuleQuery.InitialHandSize => (tier >= 3 ? 1 : 0) +
                     (mode.HulaoActivity is not null && stage == 0 ?
-                        3 + (seat - Math.Max(0, options.HumanSeat) + options.PlayerCount) % options.PlayerCount - host.InitialHandSize : 0),
+                        3 + (seat - options.ActivityOriginSeat + options.PlayerCount) % options.PlayerCount - host.InitialHandSize : 0),
                 SkillRuleQuery.DrawCount => tier >= 4 ? 1 : 0,
                 SkillRuleQuery.SlashLimit => tier >= 3 ? 1 : 0,
                 _ => 0

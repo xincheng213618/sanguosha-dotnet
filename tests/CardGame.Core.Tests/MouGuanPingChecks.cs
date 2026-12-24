@@ -29,6 +29,7 @@ internal static class MouGuanPingChecks
 
         Accept(game, new StartGameCommand());
         Settle(game);
+        CheckPublishedPayments();
         var targetHp = Player(target).Hp;
         var first = UseWholeColor(red: true);
         Require(first.MouGuanPing is { Use: { TypeCount: 3, Extra: false }, Cursor: 0 },
@@ -85,6 +86,42 @@ internal static class MouGuanPingChecks
         PlayerSnapshot Player(int seat) => game.CreateSnapshot(seat).Players[seat];
         T[] Facts<T>() => game.Events.Select(item => item.Payload).OfType<T>().ToArray();
         CardMovementRecord[] Draws() => game.CardMovements.Where(move => move.Reason.Value == DrawReason).ToArray();
+
+        void CheckPublishedPayments()
+        {
+            var view = game.CreateSnapshot(owner);
+            var action = game.GetLegalActions(owner).Single(candidate => candidate.ProgramSkillId == Wuwei);
+            var colors = view.Players[owner].Hand.GroupBy(card => card.Suit is Suit.Heart or Suit.Diamond)
+                .Select(color => color.Select(card => card.Id).Order().ToArray()).ToArray();
+            Require(colors.Length == 2 && colors.All(ids => ids.Length > 1) &&
+                action.SelectableCardGroupTargets is { } groups && groups.Count == 2 * action.SelectableTargetSeats.Count &&
+                action.SelectableTargetSeats.All(seat => colors.All(ids =>
+                    groups.Any(group => group.TargetSeat == seat && group.CardIds.Order().SequenceEqual(ids)))),
+                "Wuwei publishes both complete color groups against each legal target, including the distant opponent.");
+
+            var revision = game.Revision;
+            var prompt = P(game)!.PromptId;
+            foreach (var invalid in new[] { colors[0][..1], colors[0].Append(colors[1][0]).ToArray() })
+            {
+                var rejected = game.Submit(new UseProgramSkillCommand(owner, Wuwei, "color-hand-slash", invalid, [target], revision, prompt));
+                Require(!rejected.Accepted && rejected.Error?.Code == CommandErrorCode.InvalidCard &&
+                    game.Revision == revision && P(game)!.PromptId == prompt,
+                    "Partial and mixed-color payments remain invalid without consuming the decision.");
+            }
+
+            foreach (var policy in new[] { 1, AiDecisionPolicy.CurrentVersion })
+            {
+                var brain = new SimpleAiBrain(owner, setup.BattleSeed, policy);
+                var ids = brain.ChooseActiveSkillCards(view, action);
+                var targets = brain.ChooseActiveSkillTargets(view, action, ids);
+                Require(targets.Count == 1 && colors.Any(color => color.SequenceEqual(ids.Order())) &&
+                    action.SelectableCardGroupTargets!.Any(group => group.TargetSeat == targets[0] &&
+                        group.CardIds.Order().SequenceEqual(ids.Order())),
+                    "AI prepares a whole color and its compatible target from the acting seat's view.");
+                var copy = GameReplay.Restore(game.CreateCheckpoint(), registry);
+                Accept(copy, new UseProgramSkillCommand(owner, Wuwei, "color-hand-slash", ids, targets, revision, prompt));
+            }
+        }
 
         ProgramSkillFrame UseWholeColor(bool red)
         {

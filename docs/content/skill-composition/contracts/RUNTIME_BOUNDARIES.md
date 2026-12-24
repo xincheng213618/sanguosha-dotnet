@@ -17,6 +17,8 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Command commits and public projections
 
+- A simultaneous participant prompt can leave the engine running with no prompt for the primary viewer. A synchronous room or campaign owner first serves each outstanding external participant's private view. When those seats have no input, `ParticipantPromptHost.TryResolvePendingNpcs` runs the remaining NPC decisions concurrently from detached seat views. The owner submits their answers one at a time, revalidates after a revision change, and yields to child prompts. Replay consumes the accepted commands without starting workers.
+
 - Keep command commit and recovery in the command session. Prepare player views before commit; freeze all exposed nested collections so observers cannot change the prepared result. Player views must use `CreateSnapshot(viewerSeat)`; `ResolutionStack` is trusted diagnostics and may contain private state.
 
 - Freeze collection-bearing event payloads in commit preparation before they enter history or reach observers. A read-only record does not freeze its lists or nested policy/deposit objects; new built-in event collections must be covered by `CommittedEventProjection`.

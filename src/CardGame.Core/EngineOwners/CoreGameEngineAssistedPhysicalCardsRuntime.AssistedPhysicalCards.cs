@@ -20,7 +20,7 @@ internal sealed partial class CoreGameEngineAssistedPhysicalCardsRuntime
         _slashRequests.Issue(active, actorSeat,
             new(ProgramSlashRequestTargetSource.AllOtherLiving, ResultBind: bind, RangeOwnerSeat: rangeOwnerSeat, UsesChoiceResult: true));
         active = _coreProgramLifecycleOperations.GetActiveProgramFrame(active.Id);
-        if (!_coreMatchParticipantsPlayersAccess._players[actorSeat].IsAlive || _slashRequests.GetTargets(active, actorSeat).Count == 0)
+        if (!_coreMatchParticipantsPlayersAccess._players[actorSeat].IsAlive || !AssistedTargetChoices(active, actorSeat).Any())
         {
             _slashRequests.Close(active);
             _coreProgramSlashRequestOperations.CommitProgramChoiceResult(active.Id, bind, "declined", actorSeat, "没有合法目标。");
@@ -36,6 +36,14 @@ internal sealed partial class CoreGameEngineAssistedPhysicalCardsRuntime
         return SkillProgramStepOutcome.AwaitChoice;
     }
 
+    // The native offer can include living seats outside the actor's prospective
+    // attack range. Issue a prompt only if the actor can actually choose one.
+    private IEnumerable<int> AssistedTargetChoices(ProgramSkillFrame frame, int actorSeat)
+    {
+        var reachable = AssistedPhysicalSlashTargets(actorSeat);
+        return _slashRequests.GetTargets(frame, actorSeat).Where(seat => reachable.Contains(seat));
+    }
+
     internal IReadOnlyList<PromptChoice> AssistedPhysicalSlashChoices(ProgramSkillFrame frame)
     {
         var draft = frame.AssistedSlashRequest ?? throw new InvalidOperationException("Missing assisted Slash draft.");
@@ -47,7 +55,9 @@ internal sealed partial class CoreGameEngineAssistedPhysicalCardsRuntime
             ["request-option"] = option
         };
         if (draft.TargetSeat is null)
-            return _slashRequests.GetTargets(frame, actor.Seat).Where(seat => AssistedPhysicalSlashTargets(actor.Seat).Contains(seat)).Select(seat => new PromptChoice(new ChoiceId($"assisted-slash.{(frame.Id)}.target-{(seat)}"), $"指定 {(_coreMatchParticipantsPlayersAccess._players[seat].Name)} 为【杀】的目标", [], [seat], Parameters("target"))).ToArray();
+            return AssistedTargetChoices(frame, actor.Seat).Select(seat => new PromptChoice(
+                new ChoiceId($"assisted-slash.{frame.Id}.target-{seat}"),
+                $"指定 {_coreMatchParticipantsPlayersAccess._players[seat].Name} 为【杀】的目标", [], [seat], Parameters("target"))).ToArray();
         var targetSeat = draft.TargetSeat.Value;
         var choices = new List<PromptChoice>();
         foreach (var card in _coreActionQueriesOperations.GetSlashUseCards(actor))

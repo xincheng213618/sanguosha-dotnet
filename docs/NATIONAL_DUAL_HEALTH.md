@@ -1,9 +1,9 @@
 # 国战双将体力
 
-选主将时，卡片显示该将基础体力；选副将时，候选显示已选主将与本候选组合后的体力上限。悬停体力标记可以查看计算过程。确认后，牌桌、恢复上限和技能查询均使用 Core 初始化的实际体力。
+选主将时卡片显示基础体力。副将阶段按选将提示预览主将与候选的组合上限。确认后，牌桌、恢复上限和技能查询均使用 Core 初始化的实际体力。
 
 两名武将的基础体力相加后除以 2，向下取整：3+3 得 3，3+4 得 3，4+4 得 4。开局体力等于上限，明置武将不改变上限或回复体力，当前国战试验没有半体力奖励。
 
-`ContentGeneralDefinition.BaseHp` 和 `GeneralDefinition.BaseHp` 表达基础体力；注册表接受 1–20，并将内容数据纳入指纹。`GameEngine.NationalSkills` 统一计算玩家和 AI 的双将体力，并通过私有选将 Choice 提供基础值与组合预览，WPF 不自行决定规则结果。
+`ContentGeneralDefinition.BaseHp` 和 `GeneralDefinition.BaseHp` 表达基础体力。注册表接受 1–20，并将内容数据纳入指纹。`GameEngine.NationalSkills` 统一计算玩家和 AI 的双将体力，并通过私有选将 Choice 提供基础值与组合预览，浏览器按当前选择展示该结果。
 
-体力是公开桌面信息；候选、未明置武将与选将预览仍仅对所属玩家可见。选副将途中保存、读取与教学返回后，候选及组合上限从对应牌局状态重建。选将与明置流程见 [`NATIONAL_WAR_EXPERIENCE.md`](NATIONAL_WAR_EXPERIENCE.md)。
+体力是公开信息。候选、未明置武将与选将预览仅对所属玩家可见。选副将时刷新原标签页，候选与组合上限从原座位的当前快照重建。见[国战选将与明置](NATIONAL_WAR_EXPERIENCE.md)。

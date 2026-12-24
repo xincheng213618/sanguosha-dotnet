@@ -8,37 +8,46 @@ internal static class AnniversaryLiuLiDehuaRoundChecks
 {
     private const string Hero = "anniversary:liu-li", Dehua = "anniversary:dehua";
     private const string Peer = "fixture:dehua-round-peer", Deck = "fixture:dehua-round-deck";
+    private const string Ally = "fixture:dehua-round-ally";
+
+    private static GameEngine Create(ContentRegistry content, CardKind? weapon = null)
+    {
+        var setup = new ShanheBattleSetup(43, 1, "dehua-round", Hero, 3, 0, 0, 0, 0, [],
+            [new(CardKind.Slash, Suit.Spade, 7)], weapon is { } kind ? [new(kind, Suit.Club, 12)] : [],
+            [new(Peer) { StartingHand = weapon is null ? [] : [new(CardKind.BorrowedSword, Suit.Spade, 3)] }],
+            weapon is null ? [] : [new(Ally) { StartingHand = [] }], new string('b', 64));
+        return GameEngine.CreateStandard(new GameOptions
+        {
+            Seed = setup.BattleSeed, PlayerCount = 2 + setup.AllyRoster.Count, HumanSeat = 0, HumanRole = null,
+            HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
+            UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 3
+        }, content);
+    }
+
+    private static PendingDecision ReachHuman(GameEngine game, Func<PendingDecision, bool> ready)
+    {
+        for (var step = 0; step < 80 && game.State.Winner == Winner.None; step++)
+        {
+            if (game.CreateSnapshot(0).PendingDecision is { } prompt)
+            {
+                Require(ready(prompt), $"Unexpected Dehua choice {prompt.Kind}/{prompt.SkillPrompt?.SkillId}.");
+                return prompt;
+            }
+            Accept(game, new AdvanceOneStepCommand(game.Revision));
+        }
+        throw new InvalidOperationException($"Missing Dehua boundary at turn {game.State.TurnNumber}, phase {game.State.Phase}.");
+    }
 
     internal static void FirstRoundUsesNativeDamageNameBeforeActualTurnCold()
     {
         var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
-        var setup = new ShanheBattleSetup(43, 1, "dehua-round", Hero, 3, 0, 0, 0, 0, [],
-            [new(CardKind.Slash, Suit.Spade, 7)], [], [new(Peer) { StartingHand = [] }], [], new string('b', 64));
-        var game = GameEngine.CreateStandard(new GameOptions
-        {
-            Seed = setup.BattleSeed, PlayerCount = 2, HumanSeat = 0, HumanRole = null,
-            HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
-            UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 3
-        }, content);
+        var game = Create(content);
 
         T[] Facts<T>() where T : IGameEvent => game.Events.Select(entry => entry.Payload).OfType<T>().ToArray();
         PendingDecision? Prompt() => game.CreateSnapshot(0).PendingDecision;
-        void Reach(Func<PendingDecision, bool> ready)
-        {
-            for (var step = 0; step < 80 && game.State.Winner == Winner.None; step++)
-            {
-                if (Prompt() is { } prompt)
-                {
-                    Require(ready(prompt), $"Unexpected Dehua choice {prompt.Kind}/{prompt.SkillPrompt?.SkillId}.");
-                    return;
-                }
-                Accept(game, new AdvanceOneStepCommand(game.Revision));
-            }
-            throw new InvalidOperationException($"Missing Dehua boundary at turn {game.State.TurnNumber}, phase {game.State.Phase}.");
-        }
 
         Accept(game, new StartGameCommand());
-        Reach(prompt => prompt.SkillPrompt?.SkillId == Dehua);
+        ReachHuman(game, prompt => prompt.SkillPrompt?.SkillId == Dehua);
         var round = Facts<RoundStartedEvent>().Single();
         var prelude = game.ResolutionStack.OfType<BeiMiHuTurnPreludeFrame>().Single();
         var window = game.ResolutionStack.OfType<ProgramLifecycleTriggerWindowFrame>().Single(frame => frame.Window == SkillProgramTriggerWindow.RoundStarting);
@@ -62,7 +71,7 @@ internal static class AnniversaryLiuLiDehuaRoundChecks
         var choice = Prompt()!.Choices.Single(item => item.Targets.SequenceEqual([1]) && item.Label.Contains(fireSlash, StringComparison.Ordinal));
         var peerHp = game.CreateSnapshot(0).Players[1].Hp;
         Accept(game, new AnswerPromptCommand(0, promptId, choice.Id, game.Revision));
-        Reach(prompt => prompt.Kind == DecisionKind.PlayCard);
+        ReachHuman(game, prompt => prompt.Kind == DecisionKind.PlayCard);
 
         var issued = Facts<AnniversaryLiuLiNativeIssuedEvent>().Single();
         var chosen = Facts<AnniversaryLiuLiNameChosenEvent>().Single();
@@ -76,18 +85,60 @@ internal static class AnniversaryLiuLiDehuaRoundChecks
             "The same Liu Li frame uses and finishes one native Fire Slash before the actual turn and records the common Slash name.");
     }
 
-    private sealed class Fixture : IGameContentPackage
+    internal static void BorrowedSwordHonorsChosenHandName()
+    {
+        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(withAlly: true));
+        foreach (var kind in new[] { CardKind.Crossbow, CardKind.ZhangbaSerpentSpear })
+        {
+            var game = Create(content, kind);
+            Accept(game, new StartGameCommand());
+            var prelude = ReachHuman(game, p => p.SkillPrompt?.SkillId == Dehua);
+            var name = "【" + CardCatalog.Get(CardKind.FireSlash).DisplayName + "】";
+            var slash = prelude.Choices.Single(c => c.Targets.SequenceEqual([2]) && c.Label.Contains(name, StringComparison.Ordinal));
+            Accept(game, new AnswerPromptCommand(0, prelude.PromptId, slash.Id, game.Revision));
+            var play = ReachHuman(game, p => p.Kind == DecisionKind.PlayCard);
+            var before = game.CreateSnapshot(0).Players[0];
+            var weapon = before.Equipment.Single(c => c.Kind == kind).Id;
+            var material = before.Hand.Single(c => c.Kind == CardKind.Slash).Id;
+            Accept(game, new EndPlayPhaseCommand(0, game.Revision, play.PromptId));
+            BorrowedSwordResolvedEvent? Result() => game.Events.Select(e => e.Payload).OfType<BorrowedSwordResolvedEvent>().SingleOrDefault();
+            for (var step = 0; step < 80 && Result() is null; step++)
+            {
+                var prompt = game.CreateSnapshot(0).PendingDecision;
+                Require(prompt is null, $"Unexpected human prompt during Borrowed Sword: {prompt?.Prompt}.");
+                Accept(game, new AdvanceOneStepCommand(game.Revision));
+            }
+            Require(Result() is { UsedSlash: false } resolution && resolution.TransferredWeaponCardId == weapon &&
+                game.CreateSnapshot(2).Players[2].Hand.Any(c => c.Id == weapon) &&
+                game.CreateSnapshot(0).Players[0].Hand.Any(c => c.Id == material),
+                $"Dehua must bar Hand Slash uses under Borrowed Sword and deliver the original {kind}.");
+            Replay(game, content);
+        }
+    }
+
+    private sealed class Fixture(bool withAlly = false) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-dehua-round", new(1, 0));
 
         public void Register(IContentRegistryBuilder builder)
         {
             CharacterFixtureContent.Register(builder, Hero);
+            if (withAlly)
+            {
+                builder.AddGeneral(new(Ally, "固定同伴", "supporter", "standard:none", "shu", 12));
+                foreach (var (id, kind) in new[] { ("classic:borrowed-sword", CardKind.BorrowedSword),
+                             ("classic:zhangba-serpent-spear", CardKind.ZhangbaSerpentSpear) })
+                {
+                    var card = CardCatalog.Get(kind);
+                    builder.AddCard(new(id, card.DisplayName, card.CategoryName, card.Description, kind));
+                }
+            }
             builder.AddGeneral(new(Peer, "固定同桌", "supporter", "standard:none", "wei", 12));
             builder.AddDeck(new(Deck, "德化固定牌堆", 0, 2, [new("standard:dodge", 24)]));
-            builder.AddMode(new(ShanheBattleSetup.BattleModeId, "德化真实轮首", 2, 2, new Dictionary<string, int>(), Deck,
-                GeneralPoolIds: [Hero, Peer], ModeKind: ContentModeKind.Team,
-                TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 1 }));
+            var count = withAlly ? 3 : 2;
+            builder.AddMode(new(ShanheBattleSetup.BattleModeId, "德化真实轮首", count, count, new Dictionary<string, int>(), Deck,
+                GeneralPoolIds: withAlly ? [Hero, Peer, Ally] : [Hero, Peer], ModeKind: ContentModeKind.Team,
+                TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = count - 1, [ShanheBattleSetup.EnemyTeamId] = 1 }));
         }
     }
 }

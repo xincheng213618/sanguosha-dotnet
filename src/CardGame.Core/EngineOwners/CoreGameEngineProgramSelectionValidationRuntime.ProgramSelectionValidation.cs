@@ -41,6 +41,22 @@ internal sealed partial class CoreGameEngineProgramSelectionValidationRuntime
         _coreNextActualUseTargetAdjustmentsOperations.CanUseNextActualUseSelectedSlash(
             _coreMatchParticipantsPlayersAccess._players[ownerSeat], _coreMatchParticipantsPlayersAccess._players[targetSeat], selection);
     string IWholeHandSuitSelectionQuery.SkillInstance(int ownerSeat, string skillId) => _coreNationalSkillsOperations.GetRuntimeSkillInstanceId(_coreMatchParticipantsPlayersAccess._players[ownerSeat], skillId);
+    IReadOnlyList<ProgramMultiCardViewAsSelection> IWholeHandSuitSelectionQuery.Groups(int ownerSeat, CardConversionSource source)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
+        return Array.AsReadOnly(_coreFriendTrioOperations.WholeHandSuitPayments(owner, source)
+            .Select(ids => _coreCardConversionsOperations.FindProgramMultiCardViewAsSelection(owner, ids, CardKind.Slash, false, source))
+            .OfType<ProgramMultiCardViewAsSelection>().Select(group => ProgramSelectionProjection.Freeze(group)!).ToArray());
+    }
+    IReadOnlyList<int> IWholeHandSuitSelectionQuery.Targets(int ownerSeat, ProgramMultiCardViewAsSelection selection, bool ignoreDistance)
+    {
+        var owner = _coreMatchParticipantsPlayersAccess._players[ownerSeat];
+        return _coreNativeTargetLegalityOperations.GetVirtualSlashTargetSeats(owner, _coreMatchParticipantsPlayersAccess._players,
+            physicalSuit: _coreGuanHaiBridgesOperations.ProgramMultiCardSuit(owner, selection),
+            effectiveColor: _coreGuanHaiBridgesOperations.ProgramMultiCardColor(owner, selection),
+            physicalCardIds: selection.Cards.Select(card => card.Id).ToArray(),
+            ignoreDistance: ignoreDistance || _coreFriendTrioOperations.FriendXuanjianIgnoresDistance(owner, selection.Source));
+    }
     bool IWholeHandSuitSelectionQuery.IsValid(int ownerSeat, IReadOnlyList<int> cards, CardConversionSource source) => _coreFriendTrioOperations.ValidWholeHandSuitConversion(_coreMatchParticipantsPlayersAccess._players[ownerSeat], cards.Select(_coreCardAttackStateOperations.GetAttackCard).ToArray(), source);
     bool IDistinctFactionSelectionQuery.CanPay(int ownerSeat, string skillId) => _coreDistinctFactionDiscardsOperations.HasPayableDistinctFactionOwnerHe(ownerSeat, skillId, _coreNationalSkillsOperations.GetRuntimeSkillInstanceId(_coreMatchParticipantsPlayersAccess._players[ownerSeat], skillId));
 }

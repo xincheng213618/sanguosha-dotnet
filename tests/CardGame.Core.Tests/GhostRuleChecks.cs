@@ -62,6 +62,29 @@ internal static partial class GhostRuleChecks
         }
     }
 
+    public static void RedJudgmentAiUsesPublishedTargets()
+    {
+        var (game, registry) = Start("ghost:moyan", Suit.Diamond);
+        Use(game, "discard-other", 1);
+        Until(game, () => P(game)?.Choices.Any(choice =>
+            choice.Parameters.GetValueOrDefault("program-action") == "red-judgment-fire-target") == true);
+        var prompt = P(game)!;
+        var owner = V(game, 1);
+        Require(prompt.PlayerSeat == 1 && !owner.IsHuman && prompt.Choices.Count == 3 &&
+            prompt.Choices.Select(choice => choice.Targets.Single()).Order().SequenceEqual([0, 2, 3]),
+            "A red judgment offers every other living seat, including allies, before the AI chooses.");
+        Cold(game, registry);
+
+        // Step the real automatic prompt instead of supplying a hand-picked answer.
+        Accept(game, new AdvanceOneStepCommand(game.Revision));
+        Play(game);
+        var hit = E<DamageAppliedEvent>(game).Single(e => e.SourceSeat == owner.Seat && e.Nature == DamageNature.Fire);
+        Require(prompt.Choices.Any(choice => choice.Targets.SequenceEqual([hit.TargetSeat])) &&
+            V(game, hit.TargetSeat).TeamId != owner.TeamId,
+            "Moyan chooses an offered opposing seat for its single fire damage.");
+        Cold(game, registry);
+    }
+
     private static (GameEngine, ContentRegistry) Start(string skill, Suit suit)
     {
         var registry = ContentRegistry.Build(new StandardContentPackage(), new StandardActiveSkillExpansionPackage(true),

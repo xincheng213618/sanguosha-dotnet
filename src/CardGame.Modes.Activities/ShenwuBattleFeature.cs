@@ -25,10 +25,10 @@ internal sealed class ShenwuBattleFeature : IShenwuBattleFeature, IMatchModeNume
     int IMatchModeLifecycle.Order => 30;
     public IReadOnlyList<ModeRuleObserverRegistration> RuleObservers { get; }
     public IReadOnlyList<ModeRuntimeHookRegistration> RuntimeHooks { get; }
-    private int Seat(int offset) => (Math.Max(0, _options.HumanSeat) + offset) % _options.PlayerCount;
+    private int Seat(int offset) => (_options.ActivityOriginSeat + offset) % _options.PlayerCount;
     private int LeaderSeat => Seat(_activity.LeaderSeatOffset);
     public bool IsPlayerSlot(int seat) => _activity.PlayerSeatOffsets.Contains(
-        (seat - Math.Max(0, _options.HumanSeat) + _options.PlayerCount) % _options.PlayerCount);
+        (seat - _options.ActivityOriginSeat + _options.PlayerCount) % _options.PlayerCount);
 
     public int ReplacementDrawBonus(int seat) => _activity is { Edition: 2020, EnemyTier: >= 4 } &&
         !IsPlayerSlot(seat) ? 1 : 0;

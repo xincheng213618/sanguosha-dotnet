@@ -247,7 +247,8 @@ internal sealed partial class CoreNativeAiDecisionsRuntime
             _coreCardConversionsOperations.CaptureAiCardResponseChoice(decision, selectedSlash, _coreProgramCardLegalityOperations.CardLegality.SelectAiNativeSlashKind(new(decision, selectedSlash, _characterCaoZhiLeOperations.FuleForcedAiSlashKind(decision, selectedSlash, _coreOwnPublicPileConversionsOperations.PhysicalSlashUseBaseKind(owner, selectedSlash)))));
             _coreNativeBorrowedSwordOperations.ResolveBorrowedSwordSlashChoice(pending, selectedSlash);
         }
-        else if (useSlash && _coreNativeResponseMaterialQueriesOperations.FirstZhangbaSlashPair(owner)is { } pair)
+        else if (useSlash && decision.Choices.FirstOrDefault(c => c.Parameters.GetValueOrDefault("response") == "zhangba-slash") is { } spear &&
+            _coreNativeResponseMaterialQueriesOperations.FindZhangbaSlashPair(owner, spear.Cards) is { } pair)
         {
             _coreNativeBorrowedSwordOperations.ResolveBorrowedSwordZhangbaSlashChoice(pending, pair);
         }

@@ -1,0 +1,17 @@
+using CardGame.Core;
+
+namespace CardGame.Presentation;
+
+public sealed partial class SkillProgressProjector
+{
+    private SkillProgress ApplyMobileShiHuangZuProgress(SkillProgress skill)
+    {
+        if (skill.ContentId == "mobile:shi-chizhang") return skill with { ProgressText = "伤害牌无距离", StateText = "手牌中除闪电外的伤害牌指定目标后，可多选手牌弃置；此牌结算期间禁止其他角色以相同颜色的牌响应。" };
+        if (skill.ContentId is not ("mobile:shi-duanyang" or "card:spring-autumn-shi-duanyang") ||
+            _viewer.SkillRuntimeStates?.FirstOrDefault(s => s.SkillId == skill.ContentId) is not { } runtime) return skill;
+        var states = runtime.PublicRuleStates ?? []; var used = states.FirstOrDefault(s => s.StateId == "store-non-use-slash")?.Used ?? 0;
+        var stored = states.FirstOrDefault(s => s.StateId == "stored-current-phase")?.Value ?? 0;
+        var selection = skill.ContentId == "card:spring-autumn-shi-duanyang" ? "自行选择" : "随机储存";
+        return skill with { ProgressText = $"{used}/1 · 储杀{stored}", StateText = $"本回合储存 {used}/1 次 · 当前待用【杀】{stored}张。\n手牌非因使用进入弃牌堆时，可{selection}其中一张【杀】。本阶段结束时使用储存的原牌，不计次数。命中后可重铸受伤者至多2张手牌、装备或判定牌，再自己摸4张。" };
+    }
+}

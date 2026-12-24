@@ -138,13 +138,20 @@ internal sealed partial class CoreShenwuExpandedProgramsRuntime
     {
         if (frame.ShenwuExpanded is null)
         {
-            var candidates = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != frame.OwnerSeat).Select(p => (Player: p, Cards: _corePhysicalOwnedCardQueriesOperations.GetHand(p).Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(p)).Concat(_corePhysicalOwnedCardQueriesOperations.GetJudgment(p)).ToArray())).Where(entry => entry.Cards.Length > 0).ToArray();
+            var candidates = _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive && p.Seat != frame.OwnerSeat)
+                .Select(p => _corePhysicalOwnedCardQueriesOperations.GetHand(p)
+                    .Concat(_corePhysicalOwnedCardQueriesOperations.GetEquipment(p))
+                    .Concat(_corePhysicalOwnedCardQueriesOperations.GetJudgment(p)).ToArray())
+                .Where(cards => cards.Length > 0).ToArray();
             if (candidates.Length == 0)
                 return SkillProgramStepOutcome.Continue;
             var other = candidates[_randomOperations._random.Next(candidates.Length)];
-            var card = other.Cards[_randomOperations._random.Next(other.Cards.Length)];
+            var card = other[_randomOperations._random.Next(other.Length)];
+            // 巡游 can obtain a card in the judgment zone, even though it is not
+            // a playable material for the character it is taken from.
+            var sourceZone = _cardZonesOperations._cardZones.GetLocation(card.Id);
             _coreRuntimeOperations.ReplaceRuntimeTop(frame = frame with { ShenwuExpanded = new("equip", CardId: card.Id), ReexecuteParticipantInstruction = true });
-            _corePhysicalMovementFacadesOperations.MoveCard(card, _coreNativeOwnedCardQueriesOperations.FindOwnedCardLocation(other.Player, card), CardLocation.Hand(frame.OwnerSeat), new("shenwu.xunyou.obtain"));
+            _corePhysicalMovementFacadesOperations.MoveCard(card, sourceZone, CardLocation.Hand(frame.OwnerSeat), new("shenwu.xunyou.obtain"));
             var outcome = _coreBoundCardMovementContinuationOperations.AwaitProgramBoundCardMovements(frame.Id, frame.OwnerSeat);
             if (outcome != SkillProgramStepOutcome.Continue)
                 return outcome;

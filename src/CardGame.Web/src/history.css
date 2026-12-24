@@ -1,0 +1,20 @@
+.modal.history-panel{width:min(1130px,96vw)}
+.history-content{display:grid;grid-template-columns:minmax(208px,24%) minmax(0,1fr);gap:22px;min-height:280px}
+.history-list{max-height:53dvh;overflow:auto;padding-right:5px}
+.history-list button{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid #dbc99525;color:#e7dcc8;text-align:left}
+.history-list button[aria-pressed=true]{background:linear-gradient(90deg,#e2b7672b,transparent);box-shadow:inset 2px 0 #dfb364}
+.history-list small{display:block;font-size:11px;margin-top:5px;color:#98a6a7}
+.history-list b{font:600 16px serif;color:#efc877;white-space:nowrap}
+.history-list b[data-outcome=Loss]{color:#cb8d7e}
+.history-tools{flex-wrap:wrap;gap:8px;color:#dec99e}
+.history-tools .secondary{padding:6px 12px;min-height:34px;font-size:14px}
+.match-stats{min-width:0;text-align:left;color:#e9decd;width:100%;font-size:14px;line-height:1.6}
+.match-stats .bar{gap:10px;flex-wrap:wrap;margin:8px 0 10px}
+.match-stats small{color:#a6b4b5}
+.stats-scroll{overflow:auto;max-height:48dvh}
+.match-stats table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;color:inherit;font-size:13px}
+.match-stats th,.match-stats td{padding:10px 8px;border-bottom:1px solid #c6b89025}
+.match-stats th{position:sticky;top:0;color:#c4b597;background:#19252b;font-weight:500}
+.match-stats :is(th,td):first-child{text-align:left}
+.match-stats .mine{color:#f2cf86;background:#e3b46211}
+@media(max-width:800px){.history-content{grid-template-columns:minmax(0,1fr);gap:8px}.history-list{display:flex;max-height:none;overflow-x:auto}.history-list button{min-width:188px}.stats-scroll{max-height:42dvh}.match-stats td,.match-stats th{padding:7px}}

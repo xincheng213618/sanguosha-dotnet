@@ -1,4 +1,5 @@
-import type { BattleCue, PlayerSnapshot } from './protocol.ts'
+import { displaySeat, seatTitle } from './board.ts'
+import type { BattleCue, GameSnapshot, PlayerSnapshot } from './protocol.ts'
 
 export interface VisibleTable {
   players: PlayerSnapshot[]
@@ -30,6 +31,15 @@ export function opening(players: PlayerSnapshot[], cues: BattleCue[], viewer: nu
 export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSnapshot[]): VisibleTable {
   let players = table.players
   const target = cue.targetSeats[0] ?? cue.sourceSeat
+  if (cue.kind === 'Stage') {
+    // Reveal the new face at the stage boundary. Later damage and card
+    // movements in the same reply still belong to their own cues.
+    const next = confirmed?.find(p => p.seat === target && p.isGeneralPublic && !p.identityConcealed)
+    if (next) players = players.map(p => p.seat === target ? {
+      ...p, generalId: next.generalId, generalName: next.generalName, portraitKey: next.portraitKey,
+      isGeneralPublic: true, skills: next.skills,
+    } : p)
+  }
   if (cue.remainingHp != null || cue.kind === 'Death') {
     const reveal = cue.kind === 'Death' && confirmed?.find(p => p.seat === target && p.isRoleRevealed)
     players = players.map(p => p.seat === target ? {
@@ -65,15 +75,20 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
   }
 }
 
-export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = false) {
-  const names = cue.targetSeats.map(seat => players.find(p => p.seat === seat)?.generalName || (seat + 1) + '号位')
+export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = false, game?: GameSnapshot) {
+  const names = cue.targetSeats.map((seat, i) => {
+    // A stage transition can change a general's identity at the same seat.
+    const p = players.find(p => p.seat === seat)
+    if (cue.targetNames?.[i] && p?.isGeneralPublic && !p.identityConcealed) return cue.targetNames[i]
+    return p ? seatTitle(p, game?.humanSeat ?? -1, game?.tableOrder) : displaySeat(seat, game?.tableOrder) + '号位'
+  })
   const targets = compact && names.length > 1 ? names.length + ' 名角色' : names.join('、')
   const actor = cue.actorName
   switch (cue.kind) {
     case 'Damage': case 'HpLoss': case 'Recovery': return targets + ' 体力 ' + cue.label
     case 'Turn': return cue.label
     case 'Card': return actor + ' · ' + cue.label + (targets ? ' → ' + targets : '')
-    case 'Response': return actor + ' ' + cue.label
+    case 'Response': case 'Stage': return actor + ' ' + cue.label
     case 'Skill': case 'Weapon': return actor + ' 发动 ' + cue.label
     case 'Judgment': return actor + ' 判定 · ' + cue.label
     case 'Draw': return actor + ' 摸牌 × ' + cue.drawCount

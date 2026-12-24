@@ -13,5 +13,10 @@ public static partial class BuiltInEquipmentContent
     ],
     [
         new(CardKind.ThunderChariot, "guandu:thunder-chariot", "equipment:guandu")
+    ],
+    operationDependencies:
+    [
+        new(SkillProgramEffectOp.InitializeMoCaoCaoFuzai, CardKind.QiBaoDao),
+        new(SkillProgramEffectOp.InitializeMoCaoCaoFuzai, CardKind.BaiBiDao)
     ]);
 }

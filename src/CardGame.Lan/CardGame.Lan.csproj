@@ -8,5 +8,10 @@
     <ProjectReference Include="..\CardGame.Core\CardGame.Core.csproj" />
     <ProjectReference Include="..\CardGame.Presentation\CardGame.Presentation.csproj" />
     <ProjectReference Include="..\CardGame.Content.Standard\CardGame.Content.Standard.csproj" />
+    <EmbeddedResource Include="..\..\docs\content\general-art-catalog.json" LogicalName="CardGame.GeneralArtCatalog.json" />
+    <EmbeddedResource Include="..\..\docs\content\game-audio-catalog.json" LogicalName="CardGame.GameAudioCatalog.json" />
+    <EmbeddedResource Include="..\CardGame.Wpf\Assets\Data\shanhe-codex-2026.json" LogicalName="CardGame.ShanheCodex2026.json" />
+    <EmbeddedResource Include="..\CardGame.Wpf\Assets\Data\shanhe-map-layouts.json" LogicalName="CardGame.ShanheMapLayouts.json" />
+    <EmbeddedResource Include="..\CardGame.Wpf\Assets\Data\shanhe-encounter-layouts.json" LogicalName="CardGame.ShanheEncounterLayouts.json" />
   </ItemGroup>
 </Project>

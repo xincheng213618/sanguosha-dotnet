@@ -9,7 +9,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $webRoot = Join-Path $repoRoot 'src/CardGame.Web'
-$project = Join-Path $repoRoot 'src/CardGame.Server/CardGame.Server.csproj'
+$serverRoot = Join-Path $repoRoot 'src/CardGame.Server'
+$project = Join-Path $serverRoot 'CardGame.Server.csproj'
+# Per-port builds let the user try a new version while an earlier game is running.
+$runtime = Join-Path $repoRoot ".artifacts/web/$Port"
+$site = Join-Path $runtime 'site'
+$build = Join-Path $runtime 'server'
 $loopback = "http://127.0.0.1:$Port"
 $listenAddress = if ($Lan) { "http://0.0.0.0:$Port" } else { $loopback }
 $browserAddress = $loopback
@@ -27,7 +32,14 @@ try {
         $existing = Invoke-WebRequest -Uri "$loopback/" -MaximumRedirection 0 -TimeoutSec 2 -NoProxy -ErrorAction Stop
     } catch { }
     if ($existing) {
-        if (-not $Lan -and $existing.Content.Contains('name="application-name" content="CardGame.Web"')) {
+        $game = $existing.Content.Contains('name="application-name" content="CardGame.Web"')
+        if ($game -and -not $existing.Content.Contains('name="card-client" content="web"') -and
+            -not $PSBoundParameters.ContainsKey('Port') -and -not $Lan) {
+            Write-Host 'An earlier game is still open. Reusing a separate port for the new client.'
+            & $PSCommandPath -Port 5098 -NoOpen:$NoOpen
+            return
+        }
+        if (-not $Lan -and $game) {
             Write-Host 'The game is already running. Stop it with Ctrl+C in its original terminal to rebuild.'
             Open-CardWebClient
             return
@@ -44,19 +56,26 @@ try {
             & $npm ci --no-audit --no-fund
             if ($LASTEXITCODE -ne 0) { throw 'Web dependency installation failed.' }
         }
-        $page = Get-Item -LiteralPath 'dist/index.html' -ErrorAction SilentlyContinue
-        $inputs = @(Get-ChildItem -LiteralPath 'src' -File -Recurse) +
+        $stamp = Join-Path $runtime 'inputs.sha256'
+        $inputs = @(Get-ChildItem -LiteralPath 'src','public' -File -Recurse) +
             @(Get-ChildItem -LiteralPath '../CardGame.Wpf/Assets/Audio' -Filter '*.wav' -File) +
-            @(Get-Item -LiteralPath 'index.html','vite.config.ts','tsconfig.json','package.json','../../docs/content/general-art-catalog.json') +
-            @($locked)
-        if (-not $page -or ($inputs | Where-Object LastWriteTimeUtc -GT $page.LastWriteTimeUtc | Select-Object -First 1)) {
-            & $npm run build
+            @(Get-ChildItem -LiteralPath '../CardGame.Wpf/Assets/Cards' -Filter '*.png' -File) +
+            @(Get-Item -LiteralPath 'index.html','vite.config.ts','tsconfig.json','package.json','package-lock.json')
+        $manifest = ($inputs | Sort-Object FullName | ForEach-Object {
+            "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)"
+        }) -join "`n"
+        $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($manifest)))
+        if (-not (Test-Path -LiteralPath (Join-Path $site 'index.html')) -or
+            -not (Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -Raw).Trim() -ne $hash) {
+            & $npm run build -- --outDir $site
             if ($LASTEXITCODE -ne 0) { throw 'Web client build failed.' }
+            Set-Content -LiteralPath $stamp -Value $hash -Encoding ascii
         }
     }
     finally { Pop-Location }
-    & dotnet build $project --nologo --verbosity quiet
+    & dotnet build $project --configuration Release --artifacts-path $build --nologo --verbosity quiet
     if ($LASTEXITCODE -ne 0) { throw 'Server build failed.' }
+    $server = Join-Path $build 'bin/CardGame.Server/release/CardGame.Server.dll'
 
     if ($Lan) {
         Write-Host "LAN enabled. Other players can open http://<this computer's LAN address>:$Port/ on the same trusted network."
@@ -79,7 +98,7 @@ try {
     }
     Write-Host 'Keep this terminal open while playing. Ctrl+C stops the server and ends its in-memory matches.'
     $started = $false
-    & dotnet run --project $project --no-launch-profile --no-build -- --urls $listenAddress --Logging:LogLevel:Default Warning --Logging:LogLevel:Microsoft.Hosting.Lifetime Information |
+    & dotnet $server --contentRoot $serverRoot --WebClientRoot $site --urls $listenAddress --Logging:LogLevel:Default Warning --Logging:LogLevel:Microsoft.Hosting.Lifetime Information |
         ForEach-Object {
             Write-Host $_
             if (-not $started -and $_ -match 'Now listening on:') {

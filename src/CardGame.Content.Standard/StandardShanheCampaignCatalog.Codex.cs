@@ -213,7 +213,7 @@ public static partial class StandardShanheCampaignCatalog
 
     // Only recipes that actually carry a newly available equipment kind receive
     // this package. Historical battle registries therefore keep their old hash.
-    private sealed class ShanheCodexEquipmentPackage : IGameContentPackage
+    private sealed class ShanheCodexEquipmentPackage(bool hulaoAlreadyRegistered) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("shanhe-codex-equipment", new Version(1, 0, 0),
             [new("standard-classic-generals", StandardClassicGeneralPackage.CurrentVersion)]);
@@ -222,13 +222,20 @@ public static partial class StandardShanheCampaignCatalog
         {
             foreach (var (kind, id) in CodexAdditionalEquipment)
             {
+                // The encounter may already depend on the complete Hulao package.
+                // Keep one owner for these cards and their shared equipment skills.
+                if (hulaoAlreadyRegistered && kind is CardKind.LionBelt or CardKind.PurpleGoldCrown
+                    or CardKind.WushuangHalberd or CardKind.RedCottonRobe) continue;
                 var card = CardCatalog.Get(kind);
                 builder.AddCard(new("shanhe-codex:equipment-" + id, card.DisplayName, card.CategoryName, card.Description, kind));
             }
-            builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:lion-belt"));
-            builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:purple-gold-crown"));
-            builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:wushuang-halberd"));
-            builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:red-cotton-robe") with { Tags = SkillTag.Locked });
+            if (!hulaoAlreadyRegistered)
+            {
+                builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:lion-belt"));
+                builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:purple-gold-crown"));
+                builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:wushuang-halberd"));
+                builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("hulao-equipment", "hulao:red-cotton-robe") with { Tags = SkillTag.Locked });
+            }
             builder.AddSkill(EmbeddedSkillProgramCatalog.Definition("shenwu-equipment", "shenwu:shura-inferno-halberd") with { Tags = SkillTag.Locked });
         }
     }

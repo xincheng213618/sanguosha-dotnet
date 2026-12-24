@@ -90,13 +90,59 @@ internal static class FriendXiaxingDiscardEntryChecks
         Answer(game, choice => choice.Parameters.GetValueOrDefault("value") == nameof(PlayerMarkerKind.QihuiBasic));
     }
 
-    private static (GameEngine Game, ContentRegistry Content) Start()
+    internal static void XuanjianPaysGroupedSuitsAndHonorsAlliesCold()
     {
-        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture());
-        var peers = Enumerable.Range(0, 3).Select(_ => new ShanheCombatantDefinition(Peer) { StartingHand = [] }).ToArray();
+        foreach (var ally in new string?[] { null, "friend:zhuge-liang", "friend:pang-tong" })
+        {
+            var (game, content) = Start(playerCount: 8, ally: ally, cards:
+                [new(CardKind.Slash, Suit.Heart, 7), new(CardKind.Slash, Suit.Heart, 8),
+                 new(CardKind.Dodge, Suit.Club, 4), new(CardKind.Dodge, Suit.Diamond, 3)]);
+            var play = Next(game);
+            var view = game.CreateSnapshot(0);
+            var action = game.GetHumanLegalActions().Single(a => a.ProgramSkillId == "equipment:xuanjian");
+            var hand = view.Players[0].Hand;
+            var single = ally == "friend:zhuge-liang";
+            var far = ally == "friend:pang-tong";
+            var suits = hand.GroupBy(card => card.Suit).Select(group => group.Select(card => card.Id).Order().ToArray()).ToArray();
+            var expected = single ? hand.Select(card => new[] { card.Id }).ToArray() : suits;
+            Need(suits.All(suit => suit.Length > 1) && action.SelectableTargetSeats.Contains(4) == far &&
+                action.SelectableCardGroupTargets is { } groups && groups.Count == expected.Length * action.SelectableTargetSeats.Count &&
+                action.SelectableTargetSeats.All(seat => expected.All(ids => groups.Any(group =>
+                    group.TargetSeat == seat && group.CardIds.Order().SequenceEqual(ids)))),
+                "Xuanjian publishes whole suits, or singletons with allied Zhuge Liang. Only allied Pang Tong lifts its range.");
+            var brain = new SimpleAiBrain(0, 7, AiDecisionPolicy.CurrentVersion);
+            var ids = brain.ChooseActiveSkillCards(view, action);
+            var chosen = brain.ChooseActiveSkillTargets(view, action, ids);
+            Need(chosen.Count == 1 && expected.Any(payment => payment.SequenceEqual(ids.Order())),
+                "The AI chooses a complete permitted payment before selecting the recipient.");
+            var target = far ? 4 : chosen[0];
+            var use = new UseProgramSkillCommand(0, "equipment:xuanjian", "suit-slash", ids, [target], game.Revision, play.PromptId);
+            var badPayment = game.Submit(use with { CardIds = single ? suits[0] : suits[0][..1] });
+            Need(!badPayment.Accepted && badPayment.Error?.Code == CommandErrorCode.InvalidCard &&
+                (far || !game.Submit(use with { TargetSeats = [4] }).Accepted) && game.Revision == use.ExpectedRevision,
+                "The command boundary rejects the wrong material count and out-of-range targets without consumption.");
+            Submit(game, use);
+            Next(game);
+            var paid = Facts<CardActionAcceptedEvent>(game).Select(fact => fact.Action).Single(a =>
+                a.ConversionChain.Any(source => source.SkillId == "equipment:xuanjian"));
+            Need(paid.EffectiveKind == CardKind.Slash && paid.TargetSeats.SequenceEqual([target]) &&
+                paid.PhysicalCards.Select(card => card.CardId).Order().SequenceEqual(ids.Order()) &&
+                ids.All(id => game.CardMovements.Count(move => move.CardId == id &&
+                    move.From == CardLocation.Hand(0) && move.To == CardLocation.Processing) == 1),
+                "The native Slash paid the offered hand entities once against the selected target.");
+            Cold(game, content);
+        }
+    }
+
+    private static (GameEngine Game, ContentRegistry Content) Start(int playerCount = 4, string? ally = null,
+        IReadOnlyList<ShanheStartingCard>? cards = null)
+    {
+        ShanheCombatantDefinition[] allies = ally is null ? [] : [new(ally) { StartingHand = [] }];
+        var content = ContentRegistry.Build(new StandardContentPackage(), new Fixture(playerCount, allies.Length + 1));
+        var peers = Enumerable.Range(0, playerCount - allies.Length - 1).Select(_ => new ShanheCombatantDefinition(Peer) { StartingHand = [] }).ToArray();
         var setup = new ShanheBattleSetup(7, 1, "xiaxing-discard-entry", Hero, 3, 0, 0, 0, 0, [Driver],
-            [new(CardKind.Slash, Suit.Heart, 7)], [], peers, [], new string('e', 64));
-        var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = 4, HumanSeat = 0,
+            cards ?? [new(CardKind.Slash, Suit.Heart, 7)], [], peers, allies, new string('e', 64));
+        var game = GameEngine.CreateStandard(new GameOptions { Seed = setup.BattleSeed, PlayerCount = playerCount, HumanSeat = 0,
             HumanRole = null, HumanTeamId = ShanheBattleSetup.PlayerTeamId, ModeId = ShanheBattleSetup.BattleModeId, ShanheBattle = setup,
             UseInteractiveSetup = false, UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false }, content);
         Submit(game, new StartGameCommand());
@@ -136,7 +182,7 @@ internal static class FriendXiaxingDiscardEntryChecks
 
     private static void Need(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 
-    private sealed class Fixture : IGameContentPackage
+    private sealed class Fixture(int playerCount, int teamSize) : IGameContentPackage
     {
         public PackageManifest Manifest { get; } = new("fixture-xiaxing-discard-entry", new(1, 0));
 
@@ -162,9 +208,9 @@ internal static class FriendXiaxingDiscardEntryChecks
             builder.AddGeneral(new(Peer, "同桌", "supporter", "standard:none", "wei", 5));
             builder.AddDeck(new(Deck, "侠行摸牌堆", 0, 2, []) { PhysicalCards =
                 [new("standard:dodge", Suit.Club, 5), new("standard:dodge", Suit.Diamond, 6)] });
-            builder.AddMode(new(ShanheBattleSetup.BattleModeId, "侠行原入堆", 4, 4, new Dictionary<string, int>(), Deck,
-                GeneralPoolIds: [Hero, Peer], ModeKind: ContentModeKind.Team,
-                TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = 1, [ShanheBattleSetup.EnemyTeamId] = 3 }));
+            builder.AddMode(new(ShanheBattleSetup.BattleModeId, "侠行原入堆", playerCount, playerCount, new Dictionary<string, int>(), Deck,
+                GeneralPoolIds: [Hero, Peer, "friend:zhuge-liang", "friend:pang-tong"], ModeKind: ContentModeKind.Team,
+                TeamCounts: new Dictionary<string, int> { [ShanheBattleSetup.PlayerTeamId] = teamSize, [ShanheBattleSetup.EnemyTeamId] = playerCount - teamSize }));
         }
     }
 }

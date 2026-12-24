@@ -1,0 +1,166 @@
+@import './Map.css';
+@import './Rewards.css';
+@import './Book.css';
+
+.shanhe, .sh-loading {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at top, #293c38a6, #0b1518f5 70%),
+    url('/art/shanhe-map.png') center/cover fixed;
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  --edge: clamp(18px, 4vw, 80px);
+}
+.sh-loading { align-items: center; justify-content: center; gap: 20px }
+.sh-loading p { display:flex; align-items:center; gap:8px }
+.shanhe h1, .sh-loading h1, .shanhe h2 { font: 400 clamp(34px,3.3vw,54px)/1.18 var(--brush); letter-spacing: .05em; color:var(--gold) }
+.sh-header { display: flex; align-items: center; justify-content: space-between; position:relative; z-index:1; padding: 12px var(--edge); gap:12px }
+.sh-header .text-button { color: #fae4bc; letter-spacing:.08em }
+.sh-header .tools { gap: 4px }
+.sh-link { color:var(--gold); font-size: 14px; padding: 5px 0 }
+.sh-link:hover { text-decoration: underline; text-underline-offset: 4px }
+.sh-quit { margin-right:14px; color: #decfc0 }
+.sh-banner { color: #ffeaac; padding:10px; background:#662821 }
+.sh-kicker { display: flex; align-items: center; gap:10px; color:var(--gold); letter-spacing:.22em; font: 600 15px/1.6 var(--serif) }
+.sh-kicker::after { content:''; width:72px; height:1px; background: linear-gradient(90deg,#b48f5d,transparent) }
+.sh-notes { color:#ccbea7; line-height: 1.65; font-size:14px; margin: .55em 0 }
+.sh-link, .sh-tabs button { letter-spacing:.06em }
+.sh-tabs { display:flex; gap:5px; flex-wrap:wrap; align-items:center }
+.sh-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 15px; color:#d2c4ac; border-bottom:2px solid transparent }
+.sh-tabs button[aria-pressed=true] { color:#ffdc9a; border-color:var(--gold); background:linear-gradient(transparent,#f9c57b1c) }
+.sh-tabs button:hover { color: var(--paper) }
+.sh-find { display:flex; align-items:center; gap:8px; min-width: 0 }
+.sh-find small { flex-shrink:0; white-space: nowrap }
+.sh-find input { padding: .45em .65em; min-width:65px; flex:1 }
+.sh-find .icon { width:32px; height:32px }
+.sh-files { display:grid; gap:15px }
+.sh-files h3 { margin:6px 0 }
+.sh-files .tools { margin-top:10px }
+.sh-files label { position: relative; cursor:pointer }
+.sh-files input { position:absolute; inset:0; opacity:0; cursor:pointer; height:100% }
+.sh-files a { text-decoration:none }
+.sh-files label:focus-within { outline:2px solid var(--paper) }
+.sh-files .secondary { padding:0 16px; font-size:15px; min-height:38px }
+.sh-live-tools { display:flex; align-items:center; gap:3px }
+.sh-live-tools [aria-pressed=true] { color:#ffdb8c; background:#a83426; box-shadow: 0 0 12px #f5964333 }
+.sh-live-tools .icon { color: #f9d795 }
+.sh-saved { position:fixed; z-index:80; top:75px; left:50%; transform:translateX(-50%); padding:10px 18px; border:1px solid var(--line); border-radius:4px; background:#102024f5; color:#f0d4a3; pointer-events:none }
+.sh-exit-options { margin-top:17px }
+@media(max-width:900px){.sh-live-tools .sh-live-save { display:none }}
+
+/* The gate art has a transparent silhouette. Keep mountain ridges visible behind it. */
+.sh-gate-scene {
+  overflow:hidden;
+  position:relative;
+  background: url('/art/shanhe-map.png') center top/cover;
+}
+.sh-gate-scene::before, .sh-gate-scene::after, .sh-citadel::after {
+  content:''; pointer-events:none; position:absolute; inset:0;
+}
+.sh-gate-scene::before {
+  z-index:-2;
+  background: linear-gradient(0deg,#1716169c, transparent 44%), radial-gradient(ellipse at 72% 3%, #fff4afd8, transparent 45%);
+}
+.sh-gate-scene::after {
+  z-index:-1;
+  background:linear-gradient(180deg,#0d151cc4 0, transparent 14%),
+    linear-gradient(90deg,#061217fa 0,#0c1c20ee 21%,#102326b0 37%,transparent 66%),
+    linear-gradient(0deg,#0b1517d6, transparent 31%);
+}
+.sh-gate { width:100%; flex:1; display:flex; align-items:center; padding: 48px clamp(28px,10vw,200px) max(9vh,55px) }
+.sh-intro { position:relative; width:min(465px,100%); text-shadow:0 1px 6px #0007 }
+.sh-intro .sh-kicker { color:#ebd3a0; font-size:clamp(17px,1.65vw,22px); letter-spacing:.48em }
+.sh-intro h1 { font: 400 clamp(78px,9.5vw,156px)/1.15 var(--brush); letter-spacing:.018em; color:#ffe3a3; margin-top:14px;
+  text-shadow:0 4px 0 #8a6534,0 10px 35px #070a0baa }
+.sh-intro > p { color:#f4e2bd; font: 500 clamp(15px,1.4vw,20px)/1.6 var(--serif); margin:20px 0 clamp(32px,7vh,80px); letter-spacing:.08em }
+.sh-citadel { position:absolute; width:min(72vw,1030px); right:-5%; top:50%; transform:translateY(-50%); z-index:-2; pointer-events:none }
+.sh-citadel img { position:relative; width:100%; filter:drop-shadow(5px 17px 18px #33150482) saturate(1.08); z-index:1 }
+.sh-citadel::after { top:70%; background:radial-gradient(ellipse,#321909b0,transparent 65%); transform:rotate(-13deg); filter:blur(13px) }
+.sh-bookmark, .sh-open-book, .sh-gate-actions { display:flex; align-items:center; gap:16px }
+.sh-bookmark { margin-bottom:20px; color:#f6dfaf; max-width:390px; padding: 9px 0 }
+.sh-bookmark small, .sh-plan small { display:block; margin-top:4px }
+.sh-gate-actions { flex-wrap:wrap; gap:13px }
+.sh-gate-actions button { min-height:55px; min-width:165px; font-size:19px }
+.sh-open-book { margin-top:26px; max-width:390px; width:100%; gap:12px; letter-spacing:.12em; color:var(--gold); border-top:1px solid #eec78659; padding:16px 2px }
+.sh-open-book small { margin-left:auto; letter-spacing:0; color:#e0d2b9 }
+
+/* Selection desk */
+.sh-prepare-scene { background:linear-gradient(100deg,#080f16f0,#142729ba),url('/art/shanhe-desk.png') center/cover fixed }
+.sh-prep { width:min(91vw,1330px); margin:auto; display:grid; grid-template-columns:minmax(280px,31%) minmax(0, 1fr); padding: min(3vh,38px) 0 5vh;
+  gap:clamp(24px,4vw,64px); align-items:start }
+.sh-prep h1 { margin:5px 0 24px }
+.sh-prep aside { display:flex; flex-direction:column; gap:12px }
+.sh-editions { display:grid; gap:6px; margin-bottom:14px }
+.sh-editions button { display:flex; align-items:center; gap:11px; padding:13px; background:#0812166b; color:#d3c6ae; text-align:left; border:1px solid #fbd19027; border-radius:3px; font-size:15px }
+.sh-editions button.chosen svg:last-child { margin-left:auto }
+.sh-editions .chosen, .sh-editions button:hover { color:#f7d694; background:linear-gradient(90deg,#8c5e27aa,#56331338); border-color:#f1c274a1 }
+.sh-settings select, .sh-plan-actions select { background:#101e21; color:var(--paper) }
+.sh-settings .sh-notes { margin:0 }
+.sh-ranks { display:flex; gap:6px }
+.sh-ranks button { flex:1; padding:7px 0; font-size:14px; color:#d5c6ac; border:1px solid var(--line); border-radius:3px; background:#0e181e85 }
+.sh-ranks [aria-pressed=true] { background:#7f2f21; color:var(--paper); border-color:var(--gold) }
+.sh-settings strong { color:var(--gold) }
+.sh-plan { margin:16px 0 2px; padding:14px 0; color:var(--gold); display:flex; align-items:center; text-align:left; gap:12px; border-block:1px solid var(--line); min-width:0 }
+.sh-plan span { flex:1; min-width:0; overflow-wrap:anywhere }
+.sh-hero-choice { background:linear-gradient(150deg,#293b3ae8,#0d1a1de8); border:1px solid #f6d39869; padding:clamp(18px,2.4vw,36px);
+  box-shadow:0 15px 48px #0310134f; position:relative; display:grid; gap:20px; min-width:0 }
+.sh-hero-choice::after, .sh-scroll::after { content:''; position:absolute; inset:5px; pointer-events:none; border:1px solid #ddbd7d22 }
+.sh-hero-choice h2 { font-size:32px }
+.sh-hero-choice header .secondary { font-size:15px; padding:0 16px; min-height:36px }
+.sh-recruits { display:grid; gap:10px; grid-template-columns: repeat(5,minmax(0,1fr)) }
+.sh-recruits.full { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.sh-recruits button { position:relative; aspect-ratio: .7; border:1px solid #efc58169; overflow:hidden; border-radius:4px; background:#181c1e; isolation:isolate }
+.sh-recruits.full button { aspect-ratio: 1.45 }
+.sh-recruits img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 16%; position:absolute; inset:0; z-index:-1 }
+.sh-recruits [aria-pressed=true] { border-color:#ffe2a3; outline:2px solid #ebba6b; outline-offset:2px; box-shadow:0 0 17px #efce755c }
+.sh-recruits button::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#061417fc,transparent 45%) }
+.sh-recruits span { position:absolute; bottom:6px; left:0; width:100%; font: clamp(18px,1.65vw,26px)/1.2 var(--brush); text-shadow:0 1px 4px #000 }
+.sh-recruits i { position:absolute; inset:0 auto auto 5px; padding:3px 5px 8px; font: 400 15px var(--brush); background:#852a1ff2; clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%) }
+.sh-general { display:grid; grid-template-columns:minmax(120px,26%) minmax(0,1fr); gap:20px; padding-block:18px; border-block:1px solid var(--line); min-width:0 }
+.sh-general .row { align-items:center; flex-wrap:wrap; gap:8px 18px }
+.sh-general .row span { display:inline-flex; color:#eec280; gap:6px; align-items:center; font-size:14px }
+.sh-portrait { position:relative; min-height:188px; overflow:hidden }
+.sh-portrait img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 16%; border:1px solid var(--line) }
+.sh-skills { max-height:clamp(139px,19vh,250px); margin-top:12px; overflow:auto; scrollbar-width:thin; line-height:1.7 }
+.sh-skills p { color:#e1d8c8; margin-top:7px; font-size:14px }
+.sh-skills b { color:var(--gold); margin-right:10px }
+@media(max-width:1000px) {
+  .sh-prep { width:95vw; grid-template-columns:260px minmax(0,1fr); gap:16px }
+  .sh-recruits { gap:7px }
+  .sh-general { grid-template-columns:104px minmax(0,1fr); gap:12px }
+  .sh-editions button { font-size:14px; padding:10px }
+}
+@media(max-width:760px) {
+  .sh-header { padding:7px 12px }
+  .sh-header .icon { width:34px }
+  .sh-header .text-button { font-size:14px }
+  .sh-gate { align-items:flex-end; padding:28vh 24px 4vh }
+  .sh-citadel { right:-7%; top:7%; transform:none; width:109vw }
+  .sh-gate-scene::after { background:linear-gradient(180deg,#081115a6, transparent 14%, #0b1a1ecf 48%, #102224 82%) }
+  .sh-intro > p { margin:11px 0 23px }
+  .sh-gate-actions button { min-width:0; padding:0 16px; min-height:48px; font-size:16px }
+  .sh-prep { width:92vw; grid-template-columns:minmax(0,1fr); gap:20px }
+  .sh-prep aside { gap:8px }
+  .sh-prep h1 { margin:2px 0 8px }
+  .sh-editions { margin-bottom:4px }
+  .sh-plan { margin:4px 0 }
+  .sh-hero-choice { gap:14px; padding:17px }
+  .sh-recruits.full button { aspect-ratio:.88 }
+  .sh-recruits i { font-size:12px; left:2px; padding:1px 3px 5px }
+  .sh-recruits span { font-size:15px; bottom:3px; max-height:2.4em; overflow:hidden }
+  .sh-hero-choice h2 { font-size:25px }
+  .sh-general { grid-template-columns:85px minmax(0,1fr); padding-block:11px }
+  .sh-portrait { min-height:144px; max-height:190px }
+  .sh-hero-choice footer { gap:8px }
+  .sh-hero-choice footer button { padding:0 13px; font-size:15px }
+  .sh-hero-choice footer small { font-size:12px }
+}
+@media(max-width:450px) {
+  .sh-recruits span { font-size:14px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; padding-inline:2px }
+  .sh-recruits button::after { background:linear-gradient(0deg,#061417fc,transparent 55%) }
+  .sh-quit { margin-right:3px; font-size:12px }
+  .sh-header .tools { gap:0 }
+  .sh-live-tools .icon { width:26px; padding:0 }
+  .sh-live-tools .icon svg { width:17px }
+}

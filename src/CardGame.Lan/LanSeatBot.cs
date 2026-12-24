@@ -11,6 +11,33 @@ internal sealed class LanSeatBot(int seat, int seed)
 {
     private readonly SimpleAiBrain _brain = new(seat, unchecked(seed * 397) ^ (seat + 1), AiDecisionPolicy.CurrentVersion);
     private int _sequence;
+    private long _shopWindow;
+    private int _shopActions;
+
+    public GameCommand DecideShop(GameSnapshot view, WushuangSnapshot shop, ContentRegistry content)
+    {
+        if (shop.Seat != seat || view.HumanSeat != seat || view.PendingDecision?.PlayerSeat != seat || !shop.CanShop)
+            throw new InvalidOperationException("A replacement player received another seat's shop.");
+        if (_shopWindow != shop.WindowId)
+        {
+            _shopWindow = shop.WindowId;
+            _shopActions = 0;
+        }
+        // Follow the same bounded buying policy as a built-in AI. The original seat
+        // remains external, so each purchase still crosses the ordinary command boundary.
+        if (shop.Phase == WushuangShopPhase.Shopping && _shopActions++ >= WushuangMode.MaximumAiShopActions)
+            return new FinishWushuangShopCommand(seat, view.Revision);
+        var choice = _brain.ChooseWushuangShop(view, shop, content);
+        if (shop.Phase == WushuangShopPhase.OpeningTactic && choice.Action != WushuangShopAction.Buy)
+            return new BuyWushuangOfferCommand(seat, shop.Offers.First().Id, null, view.Revision);
+        return choice.Action switch
+        {
+            WushuangShopAction.Buy => new BuyWushuangOfferCommand(seat, choice.OfferId!, choice.ReplaceSkillId, view.Revision),
+            WushuangShopAction.Reroll => new RerollWushuangShopCommand(seat, view.Revision),
+            WushuangShopAction.Lock => new ToggleWushuangShopLockCommand(seat, view.Revision),
+            _ => new FinishWushuangShopCommand(seat, view.Revision)
+        };
+    }
 
     public GameCommand Decide(GameSnapshot view, IReadOnlyList<LegalAction> actions)
     {

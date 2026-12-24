@@ -7,7 +7,7 @@ internal sealed class JiangeBattleRules(GameOptions options, ContentModeDefiniti
 {
     int IMatchModeNumericRules.Order => 70;
     int IMatchModeDistanceRules.Order => 10;
-    private int Offset(int seat) => (seat - Math.Max(0, options.HumanSeat) + options.PlayerCount) % options.PlayerCount;
+    private int Offset(int seat) => (seat - options.ActivityOriginSeat + options.PlayerCount) % options.PlayerCount;
     private static bool SameTeam(StandardBattlePlayerFacts first, StandardBattlePlayerFacts second) =>
         first.TeamId is not null && first.TeamId == second.TeamId;
 

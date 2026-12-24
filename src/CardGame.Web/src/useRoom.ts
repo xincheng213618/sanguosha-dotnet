@@ -70,15 +70,30 @@ export function useRoom() {
     }
   }
 
-  function enter(join: () => Promise<JoinRoomResult>) {
+  function enter(join: () => Promise<JoinRoomResult>, replace?: RoomConnection) {
     return run(async () => {
       const result = await join()
+      if (replace && owner.current !== replace) {
+        await api.leave(result.connection)
+        return
+      }
+      if (replace) unsubscribe.current()
       owner.current = result.connection
       try { sessionStorage.setItem(sessionKey, JSON.stringify(result.connection)) }
       catch { setError('此浏览器禁用了会话存储，刷新后将无法恢复座位。') }
       setRoomLink(result.connection.roomId)
       setConnection(result.connection)
       setView(result.view)
+      setUncertain(null)
+      // A different starting identity is a fresh quick match with its own
+      // credentials. Never reuse inputs or the previous private draft.
+      if (replace) {
+        try { await api.leave(replace) }
+        catch (e) {
+          if (!(e instanceof ApiError && [401,404,410].includes(e.status)))
+            setError('已切换身份。原选将房间暂时无法关闭，空闲后将由服务端回收。')
+        }
+      }
     })
   }
 
@@ -109,6 +124,11 @@ export function useRoom() {
     forget: () => disconnect(),
     submit: send,
     create: (body: CreateRoomRequest, quick = false) => enter(() => api.create(body, quick)),
+    changeRole: (humanRole?: CreateRoomRequest['humanRole']) => {
+      const setup = view?.quickIdentity
+      if (setup && connection && !uncertain)
+        return enter(() => api.create({...setup, humanRole}, true), connection)
+    },
     join: (id: string, name: string) => enter(() => api.join(id, name)),
     edit: (operation: RoomEditRequest['operation'], seat?: number, ready?: boolean) =>
       view && send({ operation, seat, ready, expectedVersion: view.version }),

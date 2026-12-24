@@ -39,6 +39,4 @@ internal sealed partial class CoreGameEngineZhangbaSelectionsRuntime
 
         return choices.AsReadOnly();
     }
-
-    internal static bool MatchesPublishedCardGroupTarget(LegalAction action, IReadOnlyList<int> cardIds, IReadOnlyList<int> targets) => action.SelectableCardGroupTargets is not { } groups || targets.Count >= action.MinTargetCount && targets.Count <= action.MaxTargetCount && targets.All(target => groups.Any(group => group.TargetSeat == target && group.CardIds.Count == cardIds.Count && group.CardIds.Order().SequenceEqual(cardIds.Order())));
 }

@@ -80,7 +80,7 @@ public sealed record CommandError(CommandErrorCode Code, string Message);
 
 /// <summary>
 /// The only command input understood by the K2 control boundary. Commands are
-/// data only, so they can later be recorded and replayed without WPF objects.
+/// data only, so the host can record and replay them independently of its UI.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(StartGameCommand), "start")]

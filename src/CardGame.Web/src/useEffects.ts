@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BattleDirector } from './effects'
-import type { BattleCue, GameSnapshot, RoomView } from './game/protocol'
+import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
+import { api } from './transport'
 import { impact, latestCard, opening, type VisibleTable } from './game/visible'
 import { cardArt } from './art'
 import type { Preferences } from './preferences'
+import { soundNotice } from './battleFeedback'
 import { useBattleSounds } from './useBattleSounds'
 
 export function useDirector(seat: number, speed: number, onImpact: (cue: BattleCue, scrubbing: boolean) => void, onIdle: () => void,
@@ -55,18 +57,26 @@ function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
     piles: {draw:game.drawPileCount, discard:game.discardPileCount} }
 }
 
-export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences) {
+export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null) {
   const [table, show] = useState(() => snapshot(game, view.cues))
   const [playing, setPlaying] = useState(false)
+  const [pace, setPace] = useState<'normal' | 'paused' | 'fast'>('normal')
+  const recovering = useRef<RoomView | null>(null)
   const previous = useRef(view)
   const sequence = useRef(view.cues.at(-1)?.sequence ?? 0)
-  const sounds = useBattleSounds(prefs.sounds)
+  const sounds = useBattleSounds(prefs, game)
+  const deferred = useRef<ReturnType<typeof soundNotice>>(undefined)
 
   function settle() {
+    if (recovering.current) return
+    sounds.current?.notify(deferred.current)
+    deferred.current = undefined
     show(snapshot(game, view.cues))
     setPlaying(false)
+    setPace('normal')
   }
-  const { host, director, failed } = useDirector(view.viewerSeat, prefs.speed, cue => {
+  const speed = pace === 'paused' ? 0 : pace === 'fast' ? 4 : prefs.speed
+  const { host, director, failed } = useDirector(view.viewerSeat, speed, cue => {
     sounds.current?.play(cue)
     show(current => impact(current, cue, game.players))
   }, settle, undefined, prefs.effects)
@@ -78,33 +88,78 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     }
   }, [director,table.players])
 
-  function skip() { sounds.current?.stop(); director?.clear(); settle() }
+  function skip() {
+    recovering.current = null
+    sequence.current = view.cues.at(-1)?.sequence ?? sequence.current
+    previous.current = view
+    deferred.current = undefined
+    sounds.current?.stop()
+    director?.clear()
+    settle()
+  }
+
+  function step() {
+    setPace('paused')
+    director?.step()
+  }
 
   useLayoutEffect(() => {
     const old = previous.current
-    previous.current = view
-    const batch = view.cues.filter(cue => cue.sequence > sequence.current)
-    const gap = batch.length && batch[0].sequence !== sequence.current + 1
-    sequence.current = view.cues.at(-1)?.sequence ?? sequence.current
-    if (!prefs.effects || !director || gap || document.hidden) {
-      director?.clear()
-      if (!gap && !document.hidden && batch.length) sounds.current?.play(batch.at(-1)!)
-      show(snapshot(game, view.cues))
-      setPlaying(false)
-      return
+    const cursor = sequence.current
+    const fresh = view.cues.filter(cue => cue.sequence > cursor)
+    const gap = fresh.length > 0 && fresh[0].sequence !== cursor + 1
+    if (gap && seat && prefs.effects && director && !game.wushuang?.canShop && !document.hidden) {
+      // Keep the pre-impact table on screen while fetching only the missing
+      // public facts. A later version, Skip, or unmount cancels this delivery.
+      recovering.current = view
+      setPlaying(true)
+      const through = fresh[0].sequence - 1
+      let active = true
+      const complete = (prefix: BattleCue[]) => {
+        if (!active || recovering.current !== view) return
+        recovering.current = null
+        const ok = prefix.length === through - cursor && prefix.every((c,i) => c.sequence === cursor + i + 1)
+        deliver(ok ? [...prefix, ...fresh] : fresh, !ok)
+      }
+      void api.cues(seat, cursor, through).then(complete, () => complete([]))
+      return () => {
+        active = false
+        if (recovering.current === view) recovering.current = null
+      }
     }
-    if (old === view) return
-    if (!batch.length) {
-      if (!playing) show(snapshot(game, view.cues))
-      return
+    deliver(fresh, gap)
+
+    function deliver(batch: BattleCue[], missing: boolean) {
+      previous.current = view
+      sequence.current = view.cues.at(-1)?.sequence ?? cursor
+      const notice = old !== view && sounds.current ? soundNotice(old, view) : undefined
+      if (!missing && !document.hidden && batch.length) sounds.current?.prepare(batch, game, prefs)
+      if (!prefs.effects || !director || missing || document.hidden) {
+        director?.clear()
+        deferred.current = undefined
+        if (missing || document.hidden) sounds.current?.stop()
+        else if (batch.length || notice) sounds.current?.batch(batch, notice)
+        show(snapshot(game, view.cues))
+        setPlaying(false)
+        setPace('normal')
+        return
+      }
+      if (old === view) return
+      if (notice) {
+        if (playing || batch.length) deferred.current = notice
+        else sounds.current?.notify(notice)
+      } else if (old.game?.pendingDecision && !game.pendingDecision) deferred.current = undefined
+      if (!batch.length) {
+        if (!playing) show(snapshot(game, view.cues))
+        return
+      }
+      // Reveal the chosen portraits for the first draw, with pre-impact HP.
+      if (old.game?.players.some(p => !p.isGeneralPublic) && game.players.every(p => p.isGeneralPublic)) {
+        show(current => ({ ...current, players: opening(game.players,batch,view.viewerSeat), piles:undefined }))
+      }
+      setPlaying(true)
+      director.enqueue(batch)
     }
-    // On the transition from secret general selection to play, reveal portraits
-    // for the first draw. Start health at its value before the first impact.
-    if (old.game?.players.some(p => !p.isGeneralPublic) && game.players.every(p => p.isGeneralPublic)) {
-      show(current => ({ ...current, players: opening(game.players,batch,view.viewerSeat), piles:undefined }))
-    }
-    setPlaying(true)
-    director.enqueue(batch)
-  }, [view, game, prefs.effects, director, playing])
-  return { host, table, playing, skip, failed }
+  }, [view, game, prefs.effects, director, seat])
+  return { host, table, playing, skip, failed, pace, setPace, step }
 }

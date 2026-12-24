@@ -2251,7 +2251,7 @@ public sealed partial class SimpleAiBrain
         if (hint.OwnerHpLoss > 0 && self.Hp - hint.OwnerHpLoss <= 1)
             ownerValue -= 24d;
 
-        var correlatedInputs = action.SelectedCardCountMatchesTargets ||
+        var correlatedInputs = action.SelectedCardCountMatchesTargets || action.SelectableCardGroupTargets is not null ||
             _policyVersion >= AiDecisionPolicy.CorrelatedActiveSkillVersion &&
             (action.SelectableCardTargets is not null || action.SelectableTargetSequences is not null);
         var selectableCards = GetActiveSkillSelectableCards(view, self, action);

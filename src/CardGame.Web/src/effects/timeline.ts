@@ -20,6 +20,7 @@ export interface BattleDirectorOptions extends BattleAnchors {
 export interface BattleDirector {
   preparePortrait(seat: number, actor: string, skills: string[]): void
   enqueue(cues: BattleCue[]): void
+  step(): void
   clear(): void
   destroy(): void
   setSpeed(multiplier: number): void
@@ -65,6 +66,7 @@ function timing(cue: BattleCue): [impact: number, next: number, end: number] {
     case 'Recovery':
     case 'Rescued': return [0.09, 0.35, 0.85]
     case 'Death': return [0.21, 0.51, 0.92]
+    case 'Stage': return [0.16, 1.04, 1.23]
     case 'Dying': return [0.08, 0.25, 0.54]
     case 'Skill':
     case 'Weapon': return [0.22, 0.7, 0.9]

@@ -9,12 +9,15 @@ internal sealed partial class CoreGameEngineWushuangJinzhiRuntime
     internal bool IsWushuangJinzhiSelection(ProgramMultiCardViewAsSelection selection) => IsWushuangJinzhiSource(selection.Source);
     internal CardActionContext CaptureWushuangJinzhiAppearance(CardActionContext action) => !action.ConversionChain.Any(IsWushuangJinzhiSource) ? action : new(action.ActionId, action.ParentActionId, action.Type, action.ActorSeat, action.ProviderSeat, action.RequesterSeat, action.ResponderSeat, action.OpponentSeat, action.EffectiveKind, action.TargetSeats, action.PhysicalCards, action.ConversionChain, action.DesignatedTargetSeats, Suit.None, null, null, action.FactionOrigin);
     internal int WushuangJinzhiNextCount(int owner) => checked(_coreProgramEventHistoryOperations.Value.ProgramEventHistory<WushuangJinzhiPaidEvent>().Count(e => e.Owner == owner && e.RoundNumber == _coreActualRoundProgressRoundNumberAccess._roundNumber) + 1);
-    internal WushuangJinzhiMaterialSelection? HumanWushuangJinzhiMaterials()
+    internal WushuangJinzhiMaterialSelection? HumanWushuangJinzhiMaterials(int? actorSeat = null)
     {
-        if (_coreMatchDefinitionOptionsAccess._options.HumanSeat < 0 || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.PlayCard } prompt || prompt.PlayerSeat != _coreMatchDefinitionOptionsAccess._options.HumanSeat || _coreMatchOutcomeWinnerAccess._winner != Winner.None)
+        var seat = actorSeat ?? _coreMatchDefinitionOptionsAccess._options.HumanSeat;
+        if (seat < 0 || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.PlayCard } prompt ||
+            prompt.PlayerSeat != seat || _coreMatchOutcomeWinnerAccess._winner != Winner.None)
             return null;
-        var owner = _coreMatchParticipantsPlayersAccess._players[_coreMatchDefinitionOptionsAccess._options.HumanSeat];
-        if (!owner.IsAlive || !_coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Any(p => p.SkillId == WushuangJinzhiSkill))
+        var owner = _coreMatchParticipantsPlayersAccess._players[seat];
+        if (!owner.IsHuman || !owner.IsAlive ||
+            !_coreNationalSkillsOperations.GetSkillBindingShard(owner).ProgramInstances.Any(p => p.SkillId == WushuangJinzhiSkill))
             return null;
         return new(WushuangJinzhiNextCount(owner.Seat), Array.AsReadOnly(WushuangJinzhiDiscardableCards(owner).Select(card => card.Id).ToArray()));
     }

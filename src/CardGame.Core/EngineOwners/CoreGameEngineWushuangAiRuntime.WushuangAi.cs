@@ -9,7 +9,7 @@ internal sealed partial class CoreGameEngineWushuangAiRuntime
             throw new InvalidOperationException("Wushuang AI shopping lost its owning intermission.");
         // The limit belongs to the original window and survives acquisition
         // children. No cost or shop action is repeated when such a child returns.
-        if (!frame.Opening && frame.AiShopActions >= 12)
+        if (!frame.Opening && frame.AiShopActions >= WushuangMode.MaximumAiShopActions)
         {
             _coreWushuangOperations.AdvanceWushuangShopSeat(frame);
             return;

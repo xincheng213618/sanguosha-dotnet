@@ -1,4 +1,5 @@
-import type { CardSnapshot, GameSnapshot, LanAction } from './protocol.ts'
+import type { CardSnapshot, GameSnapshot, LanAction, PlayerSnapshot } from './protocol.ts'
+import { displaySeat } from './board.ts'
 
 export interface Material {
   id: number
@@ -8,17 +9,59 @@ export interface Material {
   label: string
 }
 
-const suits = { Heart: '♥', Diamond: '♦', Spade: '♠', Club: '♣', None: '' }
+export const suits = { Heart: '♥', Diamond: '♦', Spade: '♠', Club: '♣', None: '' }
 export const cardPip = (card: CardSnapshot) => suits[card.suit] + card.rankText
+
+export interface CardPile {
+  name: string
+  count: number
+  cards: CardSnapshot[]
+  private: boolean
+  recorded?: Record<number, string>
+}
+
+/** Count-only piles stay count-only in both the inspector and the picker. */
+export function playerPiles(player: PlayerSnapshot, viewer: number): CardPile[] {
+  const own = viewer === player.seat
+  const piles: CardPile[] = []
+  function add(name: string, faces?: CardSnapshot[], count?: number, hidden = false) {
+    const cards = hidden && !own ? [] : faces ?? []
+    const size = count ?? cards.length
+    if (size) piles.push({ name, count: size, cards, private: hidden })
+  }
+  add('木牛流马', player.woodenOxGrain, player.woodenOxGrainCount, true)
+  const stars = [...(player.skills ?? []),...(player.secondarySkills ?? [])].some(s => s.id?.endsWith(':qixing'))
+  add(stars ? '星' : '私有牌', player.privateReserveCards, player.privateReserveCount, true)
+  add(player.authorityName ?? '武将牌', player.authorityCards, player.authorityCount)
+  add('创', player.buquWounds)
+  add('醇', player.chunlaoCards, player.chunlaoCount)
+  add('破军', player.pojunHoldCards, player.pojunHoldCount)
+  add(player.publicDeferredPileName || '暂存', player.publicDeferredPileCards, player.publicDeferredPileCount)
+  for (const curse of player.sourceCurses ?? []) add('咒', [curse.card])
+  if (player.publicPersistentPiles?.length) {
+    for (const pile of player.publicPersistentPiles) add(pile.name || '武将牌', pile.cards, pile.count)
+  } else add(player.publicPersistentPileName || '武将牌', player.publicPersistentPileCards, player.publicPersistentPileCount)
+  for (const pile of player.namedAmbushPiles ?? []) {
+    if (!pile.count) continue
+    const entries = own ? pile.entries ?? [] : []
+    piles.push({name: pile.pileName, count: pile.count, cards: entries.map(e => e.card), private: true,
+      recorded: own ? Object.fromEntries(entries.map(e => [e.card.id, e.recordedKind])) : undefined})
+  }
+  for (const pile of player.privateWhirlPiles ?? []) add(pile.pileName, pile.cards, pile.count, true)
+  for (const pile of player.privateTurnHolds ?? []) add('暂扣', pile.cards, pile.count, true)
+  add('本轮暂扣', undefined, player.roundHoldCount, true)
+  return piles
+}
 
 /** Only index faces actually supplied to this viewer. Never assign IDs to a hidden hand. */
 export function materialIndex(game: GameSnapshot | null, viewer: number) {
   const entries = new Map<number, Material>()
   if (!game) return entries
+  const order = game.tableOrder
   function add(cards: CardSnapshot[] | undefined, zone: Material['zone'], area: string, seat: number | null = null) {
     for (const card of cards ?? []) {
       if (card.id <= 0 || entries.has(card.id)) continue
-      const owner = seat !== null && seat !== viewer ? `${seat + 1}号` : ''
+      const owner = seat !== null && seat !== viewer ? `${displaySeat(seat, order)}号` : ''
       const face = `${cardPip(card)} ${card.displayName}`.trim()
       entries.set(card.id, { id: card.id, card, zone, seat, label: `${owner}${area} · ${face}` })
     }
@@ -26,17 +69,17 @@ export function materialIndex(game: GameSnapshot | null, viewer: number) {
   for (const player of game.players) {
     if (player.seat === viewer) {
       add(player.hand, 'Hand', '手牌', viewer)
-      add(player.privateReserveCards, 'Private', '私有牌', viewer)
-      add(player.woodenOxGrain, 'Private', '木牛流马', viewer)
     } else if (player.viewerCanUseHand) {
       add(player.hand, 'Other', '手牌', player.seat)
+    } else {
+      add(player.hand.filter(card => card.publicHandOwnerSeat === player.seat), 'Public', '明牌', player.seat)
     }
     add(player.equipment, 'Equipment', '装备', player.seat)
     add(player.judgment, 'Judgment', '判定', player.seat)
-    add(player.authorityCards, 'Public', player.authorityName ?? '武将牌', player.seat)
-    add(player.buquWounds, 'Public', '创', player.seat)
-    add(player.chunlaoCards, 'Public', '醇', player.seat)
+    for (const pile of playerPiles(player, viewer))
+      add(pile.cards, pile.private ? 'Private' : 'Public', pile.name, player.seat)
   }
+  add(game.benevolenceCards, 'Public', '仁区')
   add(game.publicRevealedCards, 'Public', '亮出')
   add(game.pendingDecision?.deckReorder?.cards, 'Deck', '牌堆')
   add(game.privateRevealedCards, 'Private', '查看')

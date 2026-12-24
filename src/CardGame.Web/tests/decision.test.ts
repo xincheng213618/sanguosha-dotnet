@@ -22,19 +22,71 @@ test('a physical card selects only its published targets and does not send extra
   assert.equal(projectDecision(view, target.selectTarget(4)).input(), null)
   assert.equal(projectDecision(view, target.selectTarget(1)).input()?.actionId, 'a')
   const switched = projectDecision(view, target.selectCard(3))
-  assert.deepEqual(switched.state.selectedTargets, [])
+  assert.deepEqual(switched.state.selectedTargets, [2])
   assert.deepEqual(switched.state.availableTargets, [2])
+  assert.equal(switched.input()?.actionId, 'c')
+  const cancelled = projectDecision(view, switched.selectTarget(2))
+  assert.equal(cancelled.input(), null)
+  assert.deepEqual(cancelled.state.selectedCards, [3])
+  assert.deepEqual(cancelled.state.selectedTargets, [])
+  assert.equal(projectDecision(view, cancelled.selectTarget(2)).input()?.actionId, 'c')
+  view.room.modeId = 'tutorial'
+  assert.deepEqual(projectDecision(view, projectDecision(view).selectCard(3)).state.selectedTargets, [])
 })
 
 test('conversion and target equipment ambiguity requires an explicit opaque action', () => {
   const view = room([action('basic', 'Slash', [1], [1]),
     action('hand', 'Dismantlement', [1], [1], { skillId: 'qixi' }),
     action('equip', 'Dismantlement', [1], [1], { skillId: 'qixi', targetCardId: 7 })])
-  const source = projectDecision(view, projectDecision(view).selectCard(1))
-  const target = projectDecision(view, source.selectTarget(1))
+  const target = projectDecision(view, projectDecision(view).selectCard(1))
+  assert.deepEqual(target.state.selectedTargets, [1])
   assert.deepEqual(target.state.options, view.actions)
   assert.equal(target.input(), null)
   assert.equal(projectDecision(view, target.selectAction('equip')).input()?.actionId, 'equip')
+  assert.equal(projectDecision(view, target.selectAction('equip')).input(0), null)
+  const hidden = projectDecision(view, target.selectAction('hand'))
+  assert.equal(hidden.state.canConfirm, false)
+  assert.equal(hidden.input(), null)
+  assert.equal(hidden.input(2)?.targetHandSlot, 2)
+  assert.deepEqual(hidden.input(2)?.cardIds, [])
+  assert.deepEqual(hidden.input(2)?.targetSeats, [])
+  for (const slot of [-1,0.5,4]) assert.equal(hidden.input(slot), null)
+})
+
+test('a single hidden zone prompts for a back even when no competing target action exists', () => {
+  const view = room([action('take','Snatch',[1],[1])])
+  const target = projectDecision(view, projectDecision(view).selectCard(1))
+  assert.deepEqual(target.state.options, view.actions)
+  assert.equal(target.input(), null)
+  assert.equal(target.input(0)?.targetHandSlot, 0)
+  assert.equal(target.input(3)?.targetHandSlot, 3)
+  assert.equal(projectDecision(view, target.selectTarget(1)).input(0), null)
+})
+
+test('a single skill choice is preselected without declining or committing it', () => {
+  const view = room([action('help','Choice',[],[1]), action('pass','Choice',[],[],{isDecline:true})], 'ProgramTrigger')
+  view.game!.pendingDecision!.skillPrompt = {skillId:'gift',name:'赠',title:'赠',instructions:''}
+  const initial = projectDecision(view)
+  assert.deepEqual(initial.state.selectedTargets,[1])
+  assert.equal(initial.input()?.actionId,'help')
+  assert.equal(projectDecision(view, initial.selectTarget(1)).input(),null)
+  assert.equal(projectDecision(view, initial.blank).input(),null)
+  assert.equal(projectDecision(view, initial.selectAction('pass')).input()?.actionId,'pass')
+  view.actions.push(action('more','Choice',[],[2]))
+  assert.deepEqual(projectDecision(view).state.selectedTargets,[])
+})
+
+test('a forced hand selection still exposes a different weapon recast as a separate action', () => {
+  const recast = action('recast','Recast',[4])
+  const view = room([action('attack','Slash',[1],[1]),recast,action('end','EndPlay')])
+  view.room.modeId = 'activity:hulao-2022'
+  view.game!.pendingDecision!.forcedHandSelection = {skillId:'lock',lockId:1,phaseToken:3,cardId:1,remainingUses:1}
+  const locked = projectDecision(view)
+  assert.deepEqual(locked.state.availableCards,[1])
+  assert.deepEqual(locked.state.options,[recast])
+  assert.equal(locked.input(), null)
+  assert.equal(projectDecision(view,locked.selectAction(recast.id)).input()?.actionId,'recast')
+  assert.deepEqual(projectDecision(view,locked.blank).state.selectedCards,[1])
 })
 
 test('ordered Borrowed Sword targets never reverse, while Fangtian accepts the published set', () => {
@@ -123,7 +175,14 @@ test('equipment costs and correlated target sequences preserve order and exact a
   assert.equal(skill.state.extraCards[0].zone, 'Equipment')
   const first = projectDecision(view, skill.selectCard(5))
   assert.deepEqual(first.state.availableTargets, [1])
-  const final = projectDecision(view, first.selectTarget(1))
+  assert.deepEqual(first.state.selectedTargets, [1])
+  assert.deepEqual(first.state.availableCards, [1, 5])
+  const other = projectDecision(view, first.selectCard(1))
+  assert.deepEqual(other.input()?.targetSeats, [2])
+  assert.deepEqual(other.input()?.cardIds, [1])
+  const cancelled = projectDecision(view, first.selectTarget(1))
+  assert.equal(cancelled.input(), null)
+  const final = projectDecision(view, cancelled.selectTarget(1))
   assert.deepEqual(final.input()?.cardIds, [5])
   assert.deepEqual(final.input()?.targetSeats, [1])
   assert.deepEqual(final.state.availableCards, [5])
@@ -206,7 +265,8 @@ test('a borrowed hand is selectable only under an explicit grant, with an opaque
   assert.deepEqual(granted.state.availableCards, [99])
   assert.equal(granted.state.extraCards[0].seat, 1)
   const selected = projectDecision(view, granted.selectCard(99))
-  assert.equal(projectDecision(view, selected.selectTarget(1)).input()?.actionId, 'granted')
+  assert.deepEqual(selected.state.selectedTargets,[1])
+  assert.equal(selected.input()?.actionId, 'granted')
 })
 
 test('request IDs are unique v4 UUIDs even on HTTP LAN without randomUUID', () => {

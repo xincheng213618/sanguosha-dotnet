@@ -2,6 +2,7 @@ using System.Collections;
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
+using CardGame.Lan;
 using static GuanduCardChecks;
 
 internal static class GuanduModeChecks
@@ -95,6 +96,33 @@ internal static class GuanduModeChecks
             g.ResolutionStack.Count == 0 && g.CreateCardZoneDiagnostics().Count == 60 &&
             !g.CardMovements.Any(m => m.Reason == CardMoveReasons.Reshuffle),
             "The actual final draw-pile entity ends the battle in the AI army's favor after native children, without reshuffling the exhausted Guandu pile or duplicating entities."); Cold(g, r);
+    }
+
+    public static void MultiplayerSettlement()
+    {
+        foreach (var rules in new[] { GuanduRuleSet.Legacy, GuanduRuleSet.Activity2026 })
+        foreach (var exhaust in new[] { true, false })
+        {
+            var (game, registry) = Start(CardKind.Slash, deckSize: 60, ruleSet: rules, multiplayer: true);
+            var config = E<GuanduBattleConfiguredEvent>(game).Single();
+            var prompt = P(game)!;
+            Need(prompt.PlayerSeat == config.CaoCommanderSeat, "The Cao commander should act first regardless of room ownership.");
+            Accept(game, new UseProgramSkillCommand(prompt.PlayerSeat, Driver, exhaust ? "draw" : "kill",
+                [], exhaust ? [] : [config.YuanCommanderSeat], game.Revision, prompt.PromptId));
+            Until(game, () => game.CreateSnapshot(0).Winner != Winner.None);
+            Need(E<WinnerDeterminedEvent>(game).Count() == 1 && game.ResolutionStack.Count == 0 &&
+                E<GuanduDeckExhaustedEvent>(game).Count() == (exhaust ? 1 : 0), "Settlement ran before child resolution finished.");
+            foreach (var seat in Enumerable.Range(0, 8))
+            {
+                var view = game.CreateSnapshot(seat);
+                var team = view.Players[seat].TeamId;
+                var expected = exhaust ? MatchOutcome.Draw : team == "team:cao" ? MatchOutcome.Win : MatchOutcome.Loss;
+                Need((exhaust ? view.Winner == Winner.Draw && view.WinnerTeamId is null : view.WinnerTeamId == "team:cao") &&
+                    MatchResults.Create(game, seat, Mode)?.Outcome == expected,
+                    "Guandu winner or match history depended on which human created the table.");
+            }
+            Cold(game, registry);
+        }
     }
 
     private static PendingDecision? Prompt(GameEngine g) => Enumerable.Range(0, 8).Select(seat => g.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);

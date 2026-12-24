@@ -38,8 +38,8 @@ internal sealed partial class StandardModeSetupFeature(
         mode.GeneralSelectionPoolIds?.ToHashSet(StringComparer.Ordinal);
     private int PlayerCount => _options.PlayerCount;
     private bool Interactive => _options.UseInteractiveSetup;
-    private int RelativeSeat(int offset) => (Math.Max(0, _options.HumanSeat) + offset) % PlayerCount;
-    private int SeatOffset(int seat) => (seat - Math.Max(0, _options.HumanSeat) + PlayerCount) % PlayerCount;
+    private int RelativeSeat(int offset) => (_options.ActivityOriginSeat + offset) % PlayerCount;
+    private int SeatOffset(int seat) => (seat - _options.ActivityOriginSeat + PlayerCount) % PlayerCount;
     private string[] TeamIds => _mode.TeamCounts?.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray() ?? [];
     private IReadOnlyList<ContentGeneralDefinition> GeneralPool => _generalPool;
     private bool IsHuman(int seat) => _options.HumanSeats?.Contains(seat) ?? seat == _options.HumanSeat;

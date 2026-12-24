@@ -1,0 +1,369 @@
+/* Seats outside the original five/eight-player arrangements. */
+.station.crown {
+  left:calc((var(--position) + .5) * 100% / var(--slots));
+  top:5%; transform:translateX(-50%);
+}
+.station.rail {
+  top:calc(18% + (var(--position) + .5) * 80% / var(--slots)); transform:translateY(-50%);
+}
+.rail.left { left:var(--edge) }
+.rail.right { right:var(--edge) }
+.rail.right .equipped { left:auto; right:100% }
+.ring-2 .station.crown { --seat:min(25vw,22dvh); --seat-h:calc(var(--seat) * 1.33) }
+.ring-2 .table-center { top:62% }
+.fighter.dual .face:has(img + img) > img { width:57%; right:auto; object-position:50% 14% }
+.fighter.dual .face:has(img + img) > .deputy { left:46%; clip-path:polygon(15% 0,100% 0,100% 100%,0 100%) }
+.fighter.dual .deputy-name { left:auto; right:5% }
+.fighter.dual .vertical-name { font-size:1.42em }
+.fighter .face:has(.unknown) {
+  background:radial-gradient(ellipse,#47392256,#0e2026db),url('/art/lobby-river-city.png') 36% 50% / cover;
+}
+.fighter .face .unknown {
+  display:grid; place-items:center; width:2.4em; aspect-ratio:1; color:#e9c888;
+  border:1px solid #e2bf8085; border-radius:50%; background:#0e22259e;
+  box-shadow:0 0 0 3px #0c1a1b88,0 0 0 4px #dab27263; text-shadow:0 1px 3px black;
+}
+.pair-state {
+  position:absolute; top:3%; left:23%; width:54%; display:flex; gap:1px; justify-content:center;
+  font:.93em/1.35 var(--serif); white-space:nowrap; text-shadow:0 1px 2px black; color:#eddaaa;
+}
+.pair-state span { padding:0 .26em; background:#101716ca; border:1px solid #ceaa6d77; border-radius:2px }
+.fighter .face-flags { grid-auto-flow:column; grid-template-rows:repeat(4,1fr); direction:rtl }
+.fighter .face-flags span { direction:ltr; width:max-content; min-width:1.5em; padding-inline:.15em }
+.fighter.resting .fallen-seal { color:#99ebff; border-color:currentColor }
+.identity-seal.faction,.identity-seal.Contestant { background:#3b635b }
+.identity-seal.guess { min-width:22px; z-index:2; padding:0 0 .14em; cursor:pointer; pointer-events:auto }
+.identity-seal.guess:hover,.identity-seal.guess:focus-visible { background:#8d6430; color:white; border-color:#fff5a3 }
+.identity-seal.guess:not(.hidden-role)::after { content:'?'; position:absolute; right:1px; top:0; font:bold .5em Georgia,serif }
+.modal.identity-picker { max-width:min(95vw,425px); font-size:16px; text-align:left }
+.identity-picker p { line-height:1.65; color:#ddc7a4; margin-bottom:1em }
+.guess-choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.guess-choices .Loyalist { border-color:#ddba63 }
+.guess-choices .Rebel { border-color:#51bc93 }
+.guess-choices .Renegade { border-color:#bd8ace }
+.guess-choices button[aria-pressed=true] { color:var(--gold); background:#63441d }
+.guess-choices button:last-child { grid-column:1 / -1 }
+.hand-card.drop-at { z-index:4; transform:translateY(-13%); filter:drop-shadow(0 0 7px #a5ffec) }
+.hand-card.drop-at .card-face { outline:2px solid #a5ffec; border-radius:5px }
+.card-detail .current-use { color:#ffe0a0; line-height:1.5; margin-bottom:.45em }
+.dock .my-stats .sort-hand { display:flex; align-items:center; justify-content:center; gap:.25em; min-height:2em;
+  font-size:.88em; letter-spacing:0; color:#d0dece; background:#0e2729a1; border-color:#97bda074 }
+.sort-hand svg { flex-shrink:0 }
+.health .armor { display:inline-flex; align-items:center; color:#a7ceee; font-size:.95em }
+.fighter .health:has(.armor) { font-size:.9em }
+.equipped .equip-text { width:1.8em; padding:.2em; white-space:nowrap; overflow:hidden; border:1px solid var(--line); background:#211c16 }
+.dock .my-stats { max-width:15%; max-height:92% }
+.dock .my-stats button { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dock .my-stats small { display:block; overflow:hidden; text-overflow:ellipsis; font-size:.75em; letter-spacing:0 }
+.dock button.usable { color:#ffe5a2; border-color:#d3a05d; background:linear-gradient(#765329b5,#43301885) }
+.dock .gear button.usable { outline:1px solid #d3a05d }
+.dock .my-stats button[aria-pressed=true] { background:#8a3718; box-shadow:inset 0 0 0 1px var(--gold) }
+.dock .my-stats .my-tactics { background:linear-gradient(#16424383,#0e252673); letter-spacing:.04em }
+.battle-tactic { display:inline-grid; place-items:center; width:1.38em; height:1.38em; vertical-align:middle; flex:none;
+  color:var(--grade,var(--gold)); border:1px solid currentColor; border-radius:50%; background:#162a29; font-family:var(--brush) }
+.battle-tactic img { width:100%; height:100%; object-fit:contain }
+.my-tactics .battle-tactic + .battle-tactic { margin-left:-.18em }
+.player-tactics > div { display:flex; align-items:center; gap:12px; margin-bottom:.65em }
+.player-tactics .battle-tactic { font-size:27px }
+.player-tactics p { margin:0 }
+.journal .Stage { color:var(--gold) }
+.decision .hint .rescue { display:block; text-align:center; color:#ffb091; font-weight:bold }
+.fighter.rescue .face { outline:2px solid #ec835c; box-shadow:0 0 18px #fd4c23ab }
+.journal header small { margin-right:auto; margin-left:.6em; color:#c6ad84; font-variant-numeric:tabular-nums }
+.log-filter { display:grid; grid-template-columns:1fr 1fr; padding:12px 16px 4px; gap:7px; font-size:14px }
+.log-filter select,.log-filter label { display:flex; align-items:center; min-width:0; max-width:100%; min-height:34px;
+  color:#e7d4b3; background:#0b1e20; border:1px solid var(--line); padding-inline:8px }
+.log-filter label { grid-column:1 / -1; gap:7px }
+.log-filter input { background:transparent; border:0; min-width:0; width:100%; padding:3px 0; height:2.15em }
+.log-filter label:focus-within { border-color:var(--gold) }
+.log { flex:1; overscroll-behavior:contain }
+.log-scope { color:#b3bfc0; padding:8px 16px; font-size:12px }
+.opening-search { display:flex; align-items:center; justify-content:center; gap:.4em; max-width:100% }
+.opening-search .choice-filter { min-width:0 }
+.opening-search .secondary { flex:none; min-height:34px; padding:.2em .65em; font-size:14px }
+.opening-hand .action-options { overscroll-behavior:contain }
+@media(max-width:780px) {
+  .battle:not(.practice) .game-nav .help { display:inline-flex }
+  .battle:not(.practice) .game-nav .tools { gap:3px }
+  .battle:not(.practice) .game-nav .turn-info { position:static; transform:none; flex:1; min-width:0; justify-content:center; white-space:nowrap; gap:.4em }
+  .battle:not(.practice) .game-nav .turn-info b { min-width:0; overflow:hidden; text-overflow:ellipsis }
+  .battle:not(.practice) .game-nav:has(.sh-live-tools) .turn-info span:first-child { display:none }
+  .dock .my-stats .sort-hand { font-size:11px }
+  .sort-hand svg { display:none }
+  .opening-hand .actions { gap:5px; flex-wrap:wrap; justify-content:center }
+  .opening-hand .actions button { padding-inline:.7em }
+  .opening-search .secondary { padding-inline:.4em; font-size:12px }
+}
+.spectating { text-align:center; flex:1; color:#dccda9; font:clamp(15px,2dvh,24px) var(--serif) }
+
+/* Mode status, inspection and settlement. */
+.battle-status {
+  display:flex; flex:none; gap:clamp(8px,2.5vw,32px); max-width:100%; align-self:center;
+  overflow:auto; scrollbar-width:none; padding:3px 3vw; white-space:nowrap;
+  color:#e5d8bf; background:linear-gradient(90deg,transparent,#081516cf 12% 88%,transparent);
+  font:clamp(12px,1.75dvh,18px)/1.5 var(--serif); border-block:1px solid #d9b97f36;
+}
+.battle-status:hover { background-color:#332b1e7d }
+.battle-status span,.combat-clock,.market-loadout span,.market-level b { display:inline-flex; align-items:center; gap:.35em }
+.battle-status .own,.market-level b,.combat-clock { color:var(--gold) }
+.combat-clock { font:600 1.15em/1.25 Georgia,serif; font-variant-numeric:tabular-nums }
+.combat-clock.urgent { color:#ff9773 }
+.arena:has(.action-options,.available-materials,.reference-cards) .latest { visibility:hidden }
+.arena:has(.action-options,.available-materials,.reference-cards) .table-center { top:48% }
+.battle-guide p { margin-bottom:.9em; line-height:1.72 }
+.battle-row { display:grid; align-items:center; grid-template-columns:3em 1fr minmax(3em,26%) 3em; gap:8px;
+  padding:.55em 0; border-block-start:1px solid var(--line); font-size:14px }
+.battle-row:last-of-type { margin-bottom:1em }
+.battle-row b,.player-copy h3,.player-copy .player-flags { color:var(--gold) }
+.battle-row span:last-child { text-align:right }
+.panel .info-head:has(img + img) { gap:10px }
+.panel .info-head:has(img + img) img { width:23%; aspect-ratio:.64 }
+.panel .info-head h2 { letter-spacing:.02em; font-size:clamp(20px,2.8dvh,29px) }
+.panel .player-copy small { color:#c8ad83 }
+.panel .player-copy .info-cards { margin-bottom:12px }
+.library-portraits { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:8px }
+.library-portraits span { font-family:var(--serif); color:var(--gold) }
+.library-portraits img { width:100%; aspect-ratio:.78; object-fit:cover; object-position:50% 14%; border:1px solid var(--line) }
+.info-cards button[aria-pressed=true] { outline:2px solid var(--gold) }
+dialog.battle-result { width:min(94vw,900px) }
+.battle-result .wide { margin-top:16px }
+
+/* Options use the same choices as hand and target picking. */
+.decision .action-options button.reveal-general { color:#ffdaa0; background:linear-gradient(#71361f,#3d1b12) }
+.decision .action-options button:has(.card-face) {
+  display:flex; align-items:center; gap:.45em; text-align:left; font-size:clamp(12px,1.6dvh,18px); padding:.3em .6em;
+}
+.action-options button .card-face { flex:none; width:clamp(26px,4.8dvh,65px) }
+.choice-filter,.draft-filter label {
+  display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:3px; background:#0f191bdb;
+  padding:0 .65em; color:#d6b987;
+}
+.choice-filter input,.draft-filter label input { border:0; background:transparent; height:2.35em; min-width:0; width:100%; padding:0; font-size:14px }
+.choice-filter { width:min(100%,18em) }
+.cost-pips { display:inline-block; color:#fcd37f; margin-right:.45em; font-family:Georgia,serif }
+.decision .actions .advice { min-height:0; padding:0; color:#f3d797 }
+.advisor { text-align:left; line-height:1.7; white-space:pre-wrap }
+.advisor p,.advisor h3 { margin-bottom:1em }
+.reference-cards,.reference-cards section { display:flex; align-items:center; gap:6px; color:#ffecc4; white-space:nowrap }
+.reference-cards { max-width:100%; overflow-x:auto; scrollbar-width:thin; background:#112023cc; padding:6px 10px; gap:16px }
+.reference-cards section .card-face { width:clamp(34px,6dvh,78px); flex:none }
+.reference-cards b { writing-mode:vertical-rl; font:clamp(12px,1.5dvh,18px) var(--serif) }
+.arena:has(.card-stacks) .table-center { display:none }
+.decision.arranging { background:radial-gradient(ellipse at center,#0a191be6 40%,transparent 72%) }
+.card-stacks { display:grid; gap:6px; width:min(100%,72dvh); max-height:30dvh; overflow:auto }
+.stack-row { display:flex; align-items:center; gap:6px; padding:5px 8px; overflow:auto; min-height:7dvh;
+  color:#d5c299; border:1px solid #c3a07177; background:#0b1415c9; scrollbar-width:thin }
+.stack-row b { font:clamp(18px,3dvh,35px) var(--brush); color:var(--gold); margin-right:8px }
+.stack-row > span { font-size:clamp(12px,1.75dvh,17px) }
+.stack-row button { flex:none; width:clamp(34px,8.2dvh,96px); border-radius:4px }
+.stack-row button[aria-pressed=true] { outline:2px solid var(--gold); box-shadow:0 0 8px #fac260 }
+.stack-row button .card-face { pointer-events:none }
+.exchange .stack-row b { position:sticky; left:0; z-index:1; align-self:stretch; writing-mode:vertical-rl;
+  text-align:center; white-space:nowrap; padding-inline:3px; background:#101b1e; margin:0; font:clamp(12px,1.65dvh,18px) var(--serif) }
+.exchange .stack-row { min-height:max-content }
+.exchange .stack-row button { width:clamp(35px,min(8dvh,12vw),92px) }
+.exchange .stack-row button:disabled:not([aria-pressed=true]) { filter:grayscale(.7) brightness(.65) }
+.arranging .action-options button { display:inline-flex; align-items:center }
+.choice-filter:focus-within,.draft-filter label:focus-within { border-color:#d6b987 }
+
+/* Classic drafts retain large portraits. Full rosters share a scrollable detail column. */
+.draft:not(.expanded) .draft-content { display:contents }
+.draft-buttons { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; margin-bottom:auto }
+.draft-buttons .deploy { margin-bottom:0; width:min(42vw,290px) }
+.draft-buttons .deploy[aria-busy="true"] { opacity:1; cursor:progress }
+.draft-buttons button { flex-shrink:0 }
+.draft:not(.expanded) .offer[data-count='1'] { width:min(86vw,37dvh); grid-template-columns:1fr }
+.draft:not(.expanded) .offer[data-count='2'] { width:min(92vw,79dvh); grid-template-columns:repeat(2,minmax(0,1fr)) }
+.draft.expanded { gap:clamp(6px,1.45dvh,18px); padding:2.4dvh 3.2vw }
+.draft.expanded h1 { font-size:clamp(28px,5.5dvh,64px) }
+.draft.expanded .draft-role { max-height:8dvh; overflow:auto; font-size:clamp(14px,1.9dvh,22px) }
+.teammate-draft,.draft-filter,.draft-content.roster {
+  width:min(100%,148dvh,1560px); display:flex; align-items:center; gap:10px; justify-content:center;
+}
+.teammate-draft { color:#fbe4c1; font-size:clamp(12px,1.6dvh,18px); overflow:auto; white-space:nowrap; flex:none }
+.teammate-draft span { display:flex; gap:6px; align-items:center }
+.teammate-draft img { height:4.8dvh; aspect-ratio:.87; object-fit:cover; object-position:50% 15%; border:1px solid var(--line) }
+.draft-filter label { min-width:0; max-width:15em; flex:1 }
+.draft-filter select { width:auto; font-size:14px; height:2.4em; padding-block:0 }
+.draft-filter span { font-variant-numeric:tabular-nums; font-size:14px; white-space:nowrap }
+@media(max-width:540px){
+  .draft-filter{flex-wrap:wrap}
+  .draft-filter label{flex:1 0 100%;max-width:100%}
+  .draft-filter select{padding:0 4px;max-width:27%}
+}
+.draft-content.roster {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,30%); align-items:stretch;
+  flex:0 1 min(64dvh,940px); min-height:170px; gap:clamp(12px,1.5vw,24px);
+}
+.roster .offer {
+  display:grid; width:100%; margin:0; gap:clamp(8px,1.5dvh,20px); align-content:start; padding:8px;
+  grid-auto-rows:clamp(130px,23dvh,248px);
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,clamp(102px,16.5dvh,194px)),1fr));
+  min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b19660 #0f191b4d;
+}
+.roster .offer:is([data-count='4'],[data-count='5'],[data-count='6']) {
+  grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(130px,1fr);
+}
+@media (min-width:960px) and (min-height:660px) {
+  .roster .offer[data-fit] { grid-auto-rows:minmax(110px,1fr); grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .roster .offer[data-fit=four] { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+.roster .candidate { width:100%; justify-self:center; min-height:0; max-height:28dvh; max-width:22.4dvh }
+.roster .candidate-art { width:100%; min-height:0; flex:1; container-type:inline-size }
+.roster .candidate-art::after { background:linear-gradient(0deg,#071315 0%,#0a1419ad 20%,transparent 48%) }
+.roster .candidate h2 { bottom:max(13%,21px); max-width:85%; line-height:1.1; text-wrap:balance }
+.roster .candidate-art h2 { font-size:clamp(14px,min(3.3dvh,84cqw / var(--letters)),36px) }
+.roster .candidate[aria-pressed=true] { transform:translateY(-2px) }
+.roster .candidate .tag { font-size:clamp(14px,1.9dvh,24px) }
+.roster .candidate .base-hp { font-size:clamp(12px,1.8dvh,24px); bottom:2%; left:8%; right:auto }
+.roster .candidate .picked { width:24px; height:24px; top:5% }
+.roster .candidate .picked svg { width:17px }
+.draft-details { text-align:left; border-block:1px solid var(--line); background:linear-gradient(#101d21d1,#0a1417d9); padding:1.5em; overflow-y:auto; scrollbar-width:thin }
+.draft-details h2 { color:var(--gold); font:clamp(26px,4.4dvh,48px) var(--brush); letter-spacing:.08em }
+.draft-details .abilities { min-height:0; max-height:none; padding:1em 0; line-height:1.86; overflow:visible }
+.edition-count { position:absolute; z-index:1; bottom:3%; right:6%; padding:1px 4px; font:12px var(--serif); color:#ffe6a6;
+  background:#1b1510cd; border-radius:2px; outline:1px solid #dabb7f80 }
+.edition-chooser { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 }
+.edition-chooser button { border:1px solid var(--line); border-radius:3px; padding:6px 8px; font-size:14px; color:#ddcfb4 }
+.edition-chooser button:hover,.edition-chooser button[data-current=true] { color:var(--gold); border-color:#e8be76 }
+.edition-chooser button[aria-pressed=true] { background:#d5b776; color:#2b1d12 }
+.draft-details .health-preview { margin-top:8px; color:#b4d3bc; font-size:13px; line-height:1.6 }
+
+/* Single-rider shop. Keep controls and server countdown in view while browsing. */
+.battle.shopping::before { filter:saturate(.7) brightness(.48) }
+.battle-market { display:flex; flex-direction:column; align-self:center; margin:auto; width:min(95vw,1500px);
+  padding:3dvh 2vw; gap:clamp(10px,2.5dvh,32px); min-height:0; max-height:100%; overflow:auto }
+.market-head,.market-level,.market-loadout,.battle-market footer {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:clamp(.6em,2vw,2em);
+}
+.market-head { border-bottom:1px solid var(--line); padding-bottom:1.4dvh; color:#d9c498 }
+.market-head h2 { font:clamp(28px,5.4dvh,64px) var(--brush); color:#ffdf98; letter-spacing:.08em }
+.market-level { font-size:clamp(14px,2.2dvh,24px) }
+.market-level img,.battle-market footer img { width:1.55em; height:1.55em; object-fit:contain }
+.duel-store img { width:95%; height:95%; object-fit:contain }
+.duel-store[aria-pressed=true] { border-color:var(--gold) }
+.market-empty { margin:auto; color:#ecdaba; text-align:center }
+.market-loadout { justify-content:start; color:#d6c8ad; font-size:clamp(14px,1.75dvh,21px); gap:.75em }
+.market-loadout b { display:inline-flex; align-items:center; gap:.35em; color:#f3d59d; border:1px solid #e4c68c69; background:#0c161990; padding:.15em .5em }
+.market-grid { display:flex; gap:clamp(12px,1.5vw,24px); overflow:auto; padding:8px; min-height:min(51dvh,430px);
+  justify-content:safe center; scrollbar-width:thin; scroll-snap-type:x proximity }
+.market-offer {
+  --tone:#cfab74; display:flex; position:relative; flex-direction:column; align-items:center; scroll-snap-align:center;
+  gap:clamp(5px,1.12dvh,13px); min-width:190px; flex:1 0 0; max-width:clamp(245px,37dvh,404px);
+  padding:0 clamp(16px,1.65vw,27px) clamp(19px,3.4dvh,38px);
+  background:var(--shelf) center/100% 100% no-repeat; color:#452b19;
+  filter:drop-shadow(0 5px 6px #080d0e85);
+}
+.market-offer.quality-2 { --tone:#90c89f }
+.market-offer.quality-3 { --tone:#86caff }
+.market-offer.quality-4 { --tone:#c9abff }
+.market-offer.quality-5 { --tone:#f2bd69 }
+.market-offer.sold { filter:grayscale(.42) brightness(.85) }
+.market-offer .sold-seal { position:absolute; width:42%; right:8%; top:17%; transform:rotate(-12deg); filter:drop-shadow(0 2px 2px #0006) }
+.market-offer small { display:grid; align-items:center; height:7%; min-height:19px; color:#fff0b8; font-weight:700;
+  white-space:nowrap; font-size:clamp(11px,1.56dvh,17px); text-shadow:0 1px 2px #180b04 }
+.duel-tactic { width:1.5em; height:1.5em; object-fit:contain; background:center/contain no-repeat }
+.market-offer > .duel-tactic { width:clamp(58px,12dvh,128px); height:auto; aspect-ratio:1; flex:none; filter:drop-shadow(0 4px 5px #552d1677) }
+.offer-mark { display:grid; place-items:center; width:clamp(50px,11dvh,128px); aspect-ratio:1; flex:none;
+  color:var(--tone); font:clamp(32px,6.3dvh,68px) var(--brush); text-shadow:0 1px 4px black;
+  background:radial-gradient(closest-side,#493021,#211a14 88%,var(--tone) 91%,transparent 93% 97%,var(--tone)); border-radius:50% }
+.market-offer > .card-face { width:clamp(36px,7.85dvh,92px); flex:none }
+.market-offer h3 { color:#53290f; font:clamp(21px,3.4dvh,38px) var(--brush); text-align:center; line-height:1.1 }
+.market-offer p { font-size:clamp(13px,1.8dvh,20px); line-height:1.58; margin-bottom:auto; min-height:3.16em; max-height:18dvh; overflow:auto; scrollbar-width:thin }
+.market-offer .primary:disabled { opacity:1; color:#e3d6bc; background:#716353; text-shadow:none }
+.market-offer .offer-price { font-size:1.15em; border-top:1px solid #713d1a55; width:100%; padding-top:.35em; text-align:center }
+.market-offer select,.market-offer button { width:100%; font-size:clamp(13px,1.75dvh,18px); padding-inline:.4em }
+.battle-market footer { justify-content:center; gap:12px }
+.battle-market footer:empty { display:none }
+.battle-market footer [aria-pressed=true] { color:var(--gold); border-color:currentColor }
+
+@media (max-width:780px) {
+  .battle-status { gap:12px; color:#edd7af }
+  .draft-filter { gap:5px }
+  .draft-filter .icon { width:27px; height:32px }
+  .teammate-draft { justify-content:start }
+  .market-offer { min-width:165px }
+  .battle-market footer button,.market-offer button { font-size:13px; min-height:34px; padding:.2em .6em }
+}
+@media (max-width:620px) and (orientation:portrait) {
+  .battle .dock:has(.my-stats) { height:calc(var(--dock) + 32px); padding-top:32px }
+  .battle .dock .my-stats { display:flex; position:absolute; top:3px; inset-inline:2vw; align-items:center;
+    height:31px; max-width:none; gap:5px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none }
+  .battle .my-stats .my-role { white-space:nowrap; margin:0 3px 0 0 }
+  .battle .dock .my-stats button { display:flex; align-items:center; gap:4px; height:29px; padding-inline:7px; flex:none; font-size:12px }
+  .battle .dock .my-stats button small { display:inline; font-size:11px; max-width:9em }
+  .battle .ring-8 .instructions .decision.opening-hand { max-width:100% }
+  .opening-hand .hint { max-width:56vw; text-align:center }
+  .opening-hand .opening-search { width:min(85vw,330px) }
+  .opening-hand .action-options { flex-wrap:nowrap; max-width:95vw; justify-content:start; overflow-x:auto; scroll-snap-type:x proximity }
+  .opening-hand .action-options button { flex:none; scroll-snap-align:start }
+  .station.rail { top:calc(22% + (var(--position) + .5) * 58% / var(--slots)) }
+  .battle-status { gap:9px; padding-inline:7px }
+  .battle .turn-info b { max-width:30vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .battle .turn-info { white-space:nowrap }
+  .ring-8 .hint { max-height:7dvh; padding-inline:.4em; font-size:12px }
+  .ring-8 .hint:has(small) { width:52%; background:#0d191cbb }
+  .ring-8 .instructions:has(.available-materials) .decision,
+  .ring-8 .instructions:has(.choice-filter) .decision { max-width:52% }
+  .ring-8 .instructions .arranging:has(.card-stacks) { max-width:52% }
+  .stack-row button { width:clamp(34px,10vw,60px) }
+  .stack-row b { margin:0 }
+  .card-stacks .stack-row { min-height:52px }
+  .arranging .action-options button { padding:.25em .52em }
+  .draft:not(.expanded) .offer[data-count='1'],.draft:not(.expanded) .offer[data-count='2'] { width:96%; flex:0 0 auto }
+  .draft.expanded { padding-inline:2.2vw; gap:8px }
+  .draft-content.roster { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(120px,32%); gap:8px; flex:1; min-height:330px }
+  .roster .offer { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:36vw; padding:5px; gap:8px }
+  .roster .offer:is([data-count='4'],[data-count='5'],[data-count='6']) { grid-auto-rows:min(36vw,20dvh) }
+  .roster .candidate { max-height:20dvh; max-width:16dvh }
+  .roster .candidate-art { flex:1; width:100% }
+  .roster .candidate h2 { font-size:20px; bottom:17% }
+  .draft-filter label input,.draft-filter span,.draft-filter select { font-size:12px }
+  .draft-details { padding:9px 14px }
+  .draft-details .abilities { font-size:14px; padding:.45em 0; line-height:1.6 }
+  .draft-details h2 { font-size:24px }
+  .battle-market { padding:1.5dvh 0 }
+  .market-head,.market-level,.market-loadout,.battle-market footer { gap:9px }
+  .market-level { width:100%; justify-content:start }
+  .market-level .combat-clock { margin-left:auto }
+  .market-head h2 { font-size:clamp(24px,4dvh,32px) }
+  .market-head > div:first-child { display:flex; flex-direction:row-reverse; gap:1em; align-items:center }
+  .market-head { padding-bottom:7px }
+  .battle-market { gap:10px }
+  .market-grid { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; min-height:0;
+    padding:3px; gap:10px; scroll-snap-type:none }
+  .market-offer { width:100%; max-width:none; display:grid; grid-template-columns:60px minmax(0,1fr); gap:4px 12px;
+    align-items:start; padding:10px 14px; min-width:0; border:2px solid #aa774a;
+    background:radial-gradient(ellipse at 10% 30%,#e9be8b,transparent 52%),linear-gradient(110deg,#e8cfab,#ffe9c8 65%,#e9cca7);
+    box-shadow:inset 0 0 0 2px #edd3ad,inset 0 0 0 3px #a58054; border-radius:4px }
+  .market-offer .offer-mark,.market-offer > .card-face,.market-offer > .duel-tactic {
+    grid-column:1; grid-row:1/4; align-self:center; justify-self:center; width:56px }
+  .market-offer > .card-face { width:46px }
+  .market-offer small,.market-offer h3,.market-offer p { grid-column:2; text-align:left }
+  .market-offer small { color:#824723; font-size:12px; line-height:1; text-shadow:none; min-height:14px; height:auto }
+  .market-offer p { font-size:13px; max-height:none; min-height:0 }
+  .market-offer h3 { font-size:22px }
+  .market-offer select,.market-offer button,.market-offer .offer-price { grid-column:1/-1; margin-top:4px }
+  .market-offer .sold-seal { width:24%; top:5px; right:10px }
+}
+@media (max-height:550px) {
+  .battle-status { padding-block:0; font-size:11px }
+  .battle .game-nav .table-title { display:none }
+  .draft.expanded { gap:5px; padding:1.5dvh 2vw }
+  .draft.expanded h1 { display:none }
+  .draft.expanded .draft-role { font-size:13px }
+  .roster .offer { grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); grid-auto-rows:27dvh }
+  .roster .offer:is([data-count='4'],[data-count='5'],[data-count='6']) { grid-auto-rows:26dvh }
+  .roster .candidate { max-height:27dvh; max-width:22dvh }
+  .roster .candidate h2 { font-size:17px; bottom:18% }
+  .draft-details { padding:10px }
+  .draft-details .abilities { font-size:12px; line-height:1.6 }
+  .battle-market { padding:1dvh; gap:6px }
+  .market-grid { gap:7px; padding:4px }
+  .market-head h2 { font-size:22px }
+  .market-head small,.market-offer .offer-mark,.market-offer > .card-face { display:none }
+  .market-offer { padding:0 12px 10px; min-width:148px }
+  .market-offer > .duel-tactic { width:clamp(33px,9dvh,48px) }
+  .market-offer p { font-size:12px; max-height:19dvh }
+  .market-offer button,.battle-market footer button { min-height:29px; font-size:13px; padding:.2em .6em }
+}

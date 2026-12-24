@@ -7,7 +7,7 @@ internal sealed partial class StandardModeSetupFeature
 {
     private int BossSeat => RelativeSeat(3);
     private int HellAuxiliarySeat => RelativeSeat(4);
-    private bool ActivityPlayerSlot(int seat) => SeatOffset(seat) is 0 or 5;
+    private bool ActivityPlayerSlot(int seat) => StandardActivitySeats.Jiange.Contains(SeatOffset(seat));
     private bool ActivitySpiritSlot(int seat) => SeatOffset(seat) is 2 or 3;
     private bool ShenwuPlayerSlot(int seat) => _mode.ShenwuActivity!.PlayerSeatOffsets.Contains(SeatOffset(seat));
     private IReadOnlyList<string> ActivitySeatPool(int seat, string team) =>
@@ -42,8 +42,8 @@ internal sealed partial class StandardModeSetupFeature
                 .Concat(activity.PlayerTier >= 5 ? ["wenhe:niepan"] : Array.Empty<string>())
                 .Concat(activity.EnableAspirations ? ["wenhe:champion-mark"] : Array.Empty<string>())
                 .Select(id => new ModeSetupSkillGrant($"mode:wenhe:{seat}:{id}", id, $"mode:wenhe:{seat}:{id}", "mode:wenhe", true)).ToArray();
-            var player = new ModeSeatSetup(seat, seat == _options.HumanSeat ? "你" : $"人机对手 {seat + 1}",
-                seat == _options.HumanSeat, Role.Contestant, null, 4, 4) { RoleRevealed = true, SkillGrants = grants };
+            var player = new ModeSeatSetup(seat, IsHuman(seat) ? SeatName(seat) : $"人机对手 {seat + 1}",
+                IsHuman(seat), Role.Contestant, null, 4, 4) { RoleRevealed = true, SkillGrants = grants };
             return Interactive ? player : SelectInitial(player, generals[seat]);
         }).ToArray();
         return new(players, Interactive ? generals.Select(g => g.Id) : [], Interactive
@@ -58,9 +58,9 @@ internal sealed partial class StandardModeSetupFeature
         var players = Enumerable.Range(0, PlayerCount).Select(seat =>
         {
             var team = SeatOffset(seat) is 0 or 4 or 5 or 6 ? playerTeam : enemyTeam;
-            return new ModeSeatSetup(seat, seat == _options.HumanSeat ? "你" :
+            return new ModeSeatSetup(seat, IsHuman(seat) ? SeatName(seat) :
                 $"{(ActivityPlayerSlot(seat) ? "人机搭档" : ActivitySpiritSlot(seat) ? "英灵" : "器械")} {seat + 1} · {ActivityTier(seat)}阶",
-                seat == _options.HumanSeat, TeamRole(team), null, 4, 4)
+                IsHuman(seat), TeamRole(team), null, 4, 4)
             { TeamId = team, TeamRevealed = true, RoleRevealed = true };
         }).ToArray();
         var generals = GeneralPool.ToList();
@@ -85,11 +85,11 @@ internal sealed partial class StandardModeSetupFeature
             var auxiliary = hell is not null && seat == HellAuxiliarySeat;
             var npc = seat == BossSeat || auxiliary;
             var team = npc ? activity.EnemyTeamId : activity.PlayerTeamId;
-            var name = seat == _options.HumanSeat ? "你" : hell is not null
+            var name = IsHuman(seat) ? SeatName(seat) : hell is not null
                 ? auxiliary ? "孟婆" : npc ? "十殿阎罗" : $"人机搭档 {seat + 1} · 5阶"
                 : seat == BossSeat ? _mode.HulaoActivity is not null ? "神吕布" : _mode.NianActivity is not null ? "年兽" : "鬼怪首领"
                 : $"人机搭档 {seat + 1} · {activity.PlayerTier}阶";
-            var player = new ModeSeatSetup(seat, name, seat == _options.HumanSeat, TeamRole(team), null, 4, auxiliary ? 0 : 4)
+            var player = new ModeSeatSetup(seat, name, IsHuman(seat), TeamRole(team), null, 4, auxiliary ? 0 : 4)
             { TeamId = team, TeamRevealed = true, RoleRevealed = true, IsAlive = !auxiliary };
             if (!auxiliary) return player;
             var selected = SelectInitial(player, _registry.Generals[hell!.AuxiliaryGeneralId]);
@@ -120,9 +120,9 @@ internal sealed partial class StandardModeSetupFeature
         {
             var allied = ShenwuPlayerSlot(seat);
             var team = allied ? activity.PlayerTeamId : activity.EnemyTeamId;
-            return new ModeSeatSetup(seat, seat == _options.HumanSeat ? "你" : allied ? $"人机搭档 {seat + 1} · {activity.PlayerTier}阶"
+            return new ModeSeatSetup(seat, IsHuman(seat) ? SeatName(seat) : allied ? $"人机搭档 {seat + 1} · {activity.PlayerTier}阶"
                 : seat == RelativeSeat(activity.LeaderSeatOffset) ? "凶兽首领" : $"烛阴 {seat + 1}",
-                seat == _options.HumanSeat, TeamRole(team), null, 4, 4)
+                IsHuman(seat), TeamRole(team), null, 4, 4)
             { TeamId = team, TeamRevealed = true, RoleRevealed = true };
         }).ToArray();
         var available = GeneralPool.ToList();

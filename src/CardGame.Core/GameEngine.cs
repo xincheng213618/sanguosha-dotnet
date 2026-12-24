@@ -1,8 +1,8 @@
 namespace CardGame.Core;
 /// <summary>
 /// A synchronous, explicit state machine. Advance runs AI turns until it reaches
-/// a human decision. WPF stays responsive by calling these short methods itself;
-/// no UI type, dispatcher, timer, or blocking wait exists in the rules assembly.
+/// a human decision. The host supplies the next command and owns all UI,
+/// scheduling and transport concerns.
 /// </summary>
 public sealed partial class GameEngine
 {

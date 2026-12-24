@@ -1,3 +1,5 @@
+@import './battle-modes.css';
+
 .connection { display: grid; gap: 20px; place-items: center; margin: auto }
 .battle {
   --seat: clamp(86px, min(12vw, 16.6dvh), 224px);
@@ -121,6 +123,16 @@
 .available-materials button { height:clamp(78px,14dvh,142px); position:relative; aspect-ratio:.714; border:1px solid var(--line) }
 .available-materials button>span:last-child { background:#101820df; font-size:13px; position:absolute; bottom:0; inset-inline:0 }
 .actions button,.skip { min-height:clamp(36px,5dvh,56px); padding:0 clamp(18px,2.35vw,40px); font-size: clamp(15px,1.96dvh,22px) }
+.playback { display:flex; gap:4px; align-items:stretch; justify-content:center; pointer-events:auto }
+.playback .secondary { min-height:clamp(32px,4.8dvh,44px); min-width:clamp(32px,4.8dvh,44px); padding:0 7px; background-color:#101d20e8 }
+.playback .secondary svg { width:16px; height:16px }
+.playback .secondary[aria-pressed=true] { color:#ffe7ad; border-color:#e8bd72; background-color:#674723 }
+.playback .skip { padding:0 clamp(8px,1.1vw,17px); font-size:clamp(13px,1.7dvh,17px); white-space:nowrap }
+@media (max-width:550px), (max-height:500px) {
+  .playback { gap:2px }
+  .playback .secondary { min-width:30px; padding:0 4px }
+  .playback .skip svg { display:none }
+}
 .dock {
   position:relative; display:flex; align-items:center; justify-content:center; height:var(--dock); gap:1.2vw;
   border-top:1px solid #b6905685; box-shadow:0 -8px 25px #04101033,inset 0 3px #17140fa8;
@@ -140,9 +152,6 @@
 .hand-card:last-child { flex:none; width:var(--card) }
 .card-face { position:relative; display:block; width:100%; aspect-ratio:.714; filter:drop-shadow(-2px 2px 4px #08060073) }
 .hand-card .card-face { width:var(--card); pointer-events:none }
-.card-picture { width:100%; height:100%; border-radius:4px }
-.rank { position:absolute; left:4.8%; top:5%; width:15%; display:grid; gap:1px }
-.rank img { width:100%; aspect-ratio:1; object-fit:contain }
 .hand-card.playable { filter: brightness(1); touch-action: pan-x pinch-zoom }
 .aim-guide {
   position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:20;
@@ -186,6 +195,18 @@
 .draft h1 { margin-top:auto; color:var(--gold); font:clamp(34px,6.5dvh,90px)/1.1 var(--brush); text-shadow:0 2px 10px #15110c; letter-spacing:.16em }
 .draft-role { font:clamp(15px,2.1dvh,24px) var(--serif); text-shadow:0 1px 5px #000 }
 .draft-role b { margin-right:1em; color:#ffdb95 }
+.role-change { color:#f7dc9d; border:1px solid #d8b47687; background:#1c2725ed; border-radius:3px; font-size:.82em;
+  padding:.18em .64em; margin-right:.65em; align-items:center; display:inline-flex; gap:.6em }
+.role-change strong { font-size:1.15em; color:#ffdb95 }
+.role-change:hover { border-color:#ffdc8a; background:#523422 }
+.draft-identities { display:grid; gap:8px; margin-top:14px }
+.draft-identities button { display:flex; align-items:center; gap:16px; text-align:left; padding:10px 14px;
+  border:1px solid #caab706b; background:#17231f; border-radius:4px; color:#eedfbf }
+.draft-identities button:enabled:hover { border-color:#ffdc8a; background:#523422 }
+.draft-identities button b { flex:none; color:#ffdf99; font-size:1.18em }
+.draft-identities button:last-child { justify-content:center }
+.draft-lord { display:inline-flex; align-items:center; gap:.3em; vertical-align:middle }
+.draft-lord img { width:1.8em; height:1.8em; object-fit:cover; object-position:center 18%; border:1px solid #d4b679; border-radius:4px }
 .offer { width:min(92vw,118dvh,1650px); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,2.5vw,40px); margin:1.3dvh 0; min-height:260px; flex:0 1 62dvh }
 .candidate { display:flex; flex-direction:column; position:relative; border:1px solid #c4985a; border-radius:4px; background:linear-gradient(130deg,#253435,#101b1e 75%); min-height:0; box-shadow:0 12px 35px #02060595 }
 .candidate::before { position:absolute; inset:4px; z-index:1; content:''; border:1px solid #ddbc826e; pointer-events:none }

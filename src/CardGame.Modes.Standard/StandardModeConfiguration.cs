@@ -27,6 +27,25 @@ public sealed partial class StandardModeSetupFactory
         options.PlayerCount == 4 ? "team:standard-2v2" : $"identity:standard-{options.PlayerCount}";
 }
 
+/// <summary>Externally controllable positions in the built-in cooperative layouts.
+/// The shared table always uses the unrotated layout. Local games may rotate it.</summary>
+public static class StandardActivitySeats
+{
+    public static IReadOnlyList<int> Jiange { get; } = Array.AsReadOnly<int>([0, 5]);
+    public static IReadOnlyList<int> Allies { get; } = Array.AsReadOnly<int>([0, 1, 2]);
+    public static IReadOnlyList<int> DragonBoat { get; } = Array.AsReadOnly<int>([0, 4]);
+
+    public static IReadOnlyList<int>? For(ContentModeDefinition mode) => mode switch
+    {
+        { TeamActivity: not null, MinPlayers: 8, MaxPlayers: 8 } => Jiange,
+        { DragonBoatActivity: not null, MinPlayers: 8, MaxPlayers: 8 } => DragonBoat,
+        { ShenwuActivity: { } shenwu, MinPlayers: 6, MaxPlayers: 6 } when shenwu.PlayerSeatOffsets.SequenceEqual(Allies) => Allies,
+        { BossActivity: not null, HellActivity: not null, MinPlayers: 5, MaxPlayers: 5 } => Allies,
+        { BossActivity: not null, MinPlayers: 4, MaxPlayers: 4 } => Allies,
+        _ => null
+    };
+}
+
 /// <summary>Selected-mode qualification, executed before any setup plan is applied.</summary>
 public static class StandardModeConfigurationRules
 {
@@ -43,8 +62,27 @@ public static class StandardModeConfigurationRules
         GameOptions options,
         ContentModeDefinition mode)
     {
-        if (options.HumanSeats is not null && (mode.ModeKind != ContentModeKind.Identity || options.ShanheBattle is not null))
-            throw new ArgumentException("Multiplayer currently supports identity tables only.", nameof(options));
+        if (options.HumanSeats is { } humans)
+        {
+            var cooperative = StandardActivitySeats.For(mode);
+            var sharedTable = mode.ModeKind switch
+            {
+                ContentModeKind.Identity => true,
+                ContentModeKind.Team => mode.Id is "team:standard-2v2" or WushuangMode.ModeId ||
+                    cooperative is not null || mode.GuanduActivity is not null,
+                ContentModeKind.Survival => mode.WenheActivity is not null,
+                ContentModeKind.NationalWarLite => mode.Id is "national:lite-4" or "national:zhang-jiao-4" or "national:ambitious-6",
+                _ => false
+            };
+            if (!sharedTable || options.ShanheBattle is not null)
+                throw new ArgumentException("This mode does not support multiple human seats.", nameof(options));
+            if (cooperative is not null && humans.Any(seat => !cooperative.Contains(seat)))
+                throw new ArgumentException("A cooperative activity reserves that position for a mode-controlled participant.", nameof(options.HumanSeats));
+            if (cooperative is null && options.HumanTeamId is not null)
+                throw new ArgumentException("Teams are assigned when a multiplayer table starts.", nameof(options.HumanTeamId));
+            if (options.HumanGuanduRole is not null || options.WenheAspirationRank is not null)
+                throw new ArgumentException("Multiplayer tables cannot assign a preferred role or aspiration to a single player.", nameof(options));
+        }
         if (options.HumanGuanduRole is not null && mode.GuanduActivity is null)
             throw new ArgumentException("Guandu role is only valid in Guandu.", nameof(options.HumanGuanduRole));
         if (options.WenheAspirationRank is { } goal &&

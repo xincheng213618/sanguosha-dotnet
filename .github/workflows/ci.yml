@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   routine:
-    name: Routine checks and headless examples
+    name: Match replay, Web client and headless examples
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -34,10 +34,24 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: '3.13'
-      - name: Run the existing routine scope
+      - name: Run the fixed-seed match and replay
         run: |
           $artifacts = Join-Path $env:RUNNER_TEMP 'sanguosha-dotnet-ci'
-          & .\tools\Test-Changed.ps1 -ArtifactsPath $artifacts
+          & .\tools\Test-Changed.ps1 -ArtifactsPath $artifacts -CoreFilter 'Fixed-seed all-AI identity match and command replay'
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+      - name: Build the Web client and check decisions and visible state
+        working-directory: src/CardGame.Web
+        run: |
+          $site = Join-Path $env:RUNNER_TEMP 'sanguosha-dotnet-ci/site'
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd run build -- --outDir $site
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --import tsx --test tests/decision.test.ts tests/battle.test.ts tests/visible.test.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and run headless examples
         run: |
           $artifacts = Join-Path $env:RUNNER_TEMP 'sanguosha-dotnet-ci'

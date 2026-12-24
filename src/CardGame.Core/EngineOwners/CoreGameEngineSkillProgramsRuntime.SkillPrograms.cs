@@ -170,6 +170,7 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
                     SelectableCardIds = Array.AsReadOnly(candidates.Cards),
                     SelectableTargetSeats = Array.AsReadOnly(candidates.Targets),
                     SelectableCardTargets = candidates.CardTargets,
+                    SelectableCardGroupTargets = candidates.CardGroupTargets,
                     SelectableTargetSequences = candidates.TargetSequences
                 };
             }
@@ -297,6 +298,8 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
             return new CommandError(CommandErrorCode.InvalidCard, "The selected cards do not satisfy the activation filters.");
         if (validationContext is { } filteredContext && _coreProgramSelectionValidationOperations.ProgramSelectionValidators.Validate(ProgramSelectionValidationStage.AfterCardFilters, filteredContext, action, cards, targets)is { } filteredSelectionError)
             return filteredSelectionError;
+        if (!action.MatchesPublishedCardGroupTarget(cards, targets))
+            return new CommandError(CommandErrorCode.InvalidTarget, "The selected materials cannot be used against this target.");
         if (activation is { CategoryTargetLedgerId: { } ledgerId } && !_coreProgramCategoryTargetLedgerOperations.CanActivateCategoryTargetLedger(_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat, program!.Id, ledgerId, cards, targets))
             return new CommandError(CommandErrorCode.IllegalAction, "This card category or target was already used in this phase.");
         if (activation is not null && _coreAppliedDamageBenefitsOperations.DistinctTurnTargetUsage(activation)is { } actualTurnLedger && (targets.Count != 1 || !_coreAppliedDamageBenefitsOperations.CanActivateDistinctTurnTarget(_coreActualTurnProgressCurrentSeatPhaseTurnNumberTurnProgressionAccess._currentSeat, program!.Id, actualTurnLedger, targets[0])))
@@ -694,6 +697,7 @@ internal sealed partial class CoreGameEngineSkillProgramsRuntime
     {
         if (_resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame frame || frame.Id != dying.ParentFrameId)
             throw new InvalidOperationException("Program dying resolution lost its continuation.");
+        _coreDyingCursorRuntimeOperations.Value.ReturnProgramDyingToRescue(frame.Id);
         _coreRuntimeOperations.AdvanceRuntimeProgram(frame.Id);
     }
 

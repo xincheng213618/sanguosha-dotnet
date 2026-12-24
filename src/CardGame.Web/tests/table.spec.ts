@@ -102,11 +102,20 @@ test('五人军争快速局通过牌桌点击完成选将、出牌、响应和�
       expect(reply.view.game!.revision).toBeGreaterThan(game.revision)
     }
     expect(reply.view.room.phase).toBe('Completed')
+    expect(reply.view.summary?.summary.players.filter(p=>p.isHuman)).toHaveLength(1)
+    expect(reply.view.summary?.summary.players.find(p=>p.isHuman)?.seat).toEqual(reply.view.viewerSeat)
     await expect(page.locator('.outcome')).toHaveText(/获胜|平局/)
-    await expect(page.locator('.result')).toHaveCount(5)
+    await expect(page.locator('.result, .match-stats tbody tr')).toHaveCount(5)
     console.log({ winner: reply.view.game?.winner, steps, clicks, prompts: [...prompts] })
+    // Reconnecting to a finished room must produce the same per-seat result, even after reloading.
+    await page.reload()
+    await expect(page.locator('.match-stats tbody tr')).toHaveCount(5)
     await button(page, '返回大厅').click()
     await expect(button(page, '快速开局')).toBeVisible()
+    await button(page, '对局战绩').click()
+    await expect(page.locator('.history-list button')).toHaveCount(1)
+    await expect(page.locator('.match-stats tbody tr')).toHaveCount(5)
+    await expect(page.locator('.match-stats tr.mine')).toHaveCount(1)
     expect(await page.evaluate(() => sessionStorage.getItem('card.seat'))).toBeNull()
     expect(errors).toEqual([])
   } finally {

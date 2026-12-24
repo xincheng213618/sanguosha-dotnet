@@ -45,8 +45,8 @@ internal sealed class HellEncounterFeature : IHellEncounterFeature, IMatchModeRu
         return source.IsInitialGameStarting || source.AppearanceId is { } id && IsPendingAppearance(id, source.CandidateOwnerSeats) ? 1 : 0;
     }
     private int StageIndex => Host.History<BossActivityStageStartedEvent>().Select(e => e.StageIndex).DefaultIfEmpty(0).Last();
-    private static int BossSeat(ModeEncounterFacts facts) => (Math.Max(0, facts.HumanSeat) + 3) % facts.PlayerCount;
-    private static int AuxiliarySeat(ModeEncounterFacts facts) => (Math.Max(0, facts.HumanSeat) + 4) % facts.PlayerCount;
+    private static int BossSeat(ModeEncounterFacts facts) => (facts.ActivityOriginSeat + 3) % facts.PlayerCount;
+    private static int AuxiliarySeat(ModeEncounterFacts facts) => (facts.ActivityOriginSeat + 4) % facts.PlayerCount;
     private int NpcBonus => _mode.HellActivity!.BossTier >= 5 ? 2 : _mode.HellActivity.BossTier >= 3 ? 1 : 0;
     private int HealthBonus(ModeEncounterPlayerFacts player) => player.TeamId == _mode.BossActivity!.EnemyTeamId ? NpcBonus : 2;
 

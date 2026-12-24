@@ -4,7 +4,8 @@ internal sealed class ModeEncounterHost(EngineStates.CoreGameLogState gameLogSta
 {
     public int? LastLogSequence => gameLogState.ReferenceToLogSequence;
 
-    public ModeEncounterFacts CaptureFacts() => new(matchSetupState.ReferenceToSetupComplete, matchOutcomeState.ReferenceToWinner != Winner.None, matchDefinitionState.ReferenceToPlayerCount, matchDefinitionState.ReferenceToOptions.HumanSeat, actualTurnProgressState.ReferenceToCurrentSeat, actualTurnProgressState.ReferenceToTurnNumber, actualTurnProgressState.ReferenceToPhase, getFrameStore().Count, getCorePendingDecisionPolicyPipelineRuntime()._pendingDecision?.Kind, Array.AsReadOnly(matchParticipantsState.ReferenceToPlayers.Select(player => new ModeEncounterPlayerFacts(player.Seat, player.Name, player.General.Id, player.IsAlive, player.Hp, player.MaxHp, player.TeamId)).ToArray()));
+    public ModeEncounterFacts CaptureFacts() => new(matchSetupState.ReferenceToSetupComplete, matchOutcomeState.ReferenceToWinner != Winner.None, matchDefinitionState.ReferenceToPlayerCount, matchDefinitionState.ReferenceToOptions.HumanSeat, actualTurnProgressState.ReferenceToCurrentSeat, actualTurnProgressState.ReferenceToTurnNumber, actualTurnProgressState.ReferenceToPhase, getFrameStore().Count, getCorePendingDecisionPolicyPipelineRuntime()._pendingDecision?.Kind, Array.AsReadOnly(matchParticipantsState.ReferenceToPlayers.Select(player => new ModeEncounterPlayerFacts(player.Seat, player.Name, player.General.Id, player.IsAlive, player.Hp, player.MaxHp, player.TeamId)).ToArray()))
+        { ActivityOriginSeat = matchDefinitionState.ReferenceToOptions.ActivityOriginSeat };
     public IReadOnlyList<TEvent> History<TEvent>()
         where TEvent : IGameEvent => Array.AsReadOnly(getCoreGameEngineAlternatingBenefitsRuntime().CompleteProgramEventHistory().OfType<TEvent>().ToArray());
     public ModeEncounterGeneralFacts General(string generalId)

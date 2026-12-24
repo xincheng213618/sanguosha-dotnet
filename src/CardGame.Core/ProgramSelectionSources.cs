@@ -45,6 +45,28 @@ internal sealed class UnequalHandPairSelection : IProgramSelectionCandidateFilte
             .Select(player => player.HandCount).Distinct().Skip(1).Any();
 }
 
+[ProgramSelectionModule(ProgramSelectionStage.Sources, 7, SkillProgramEffectOp.UseSelectedCardsAs)]
+internal sealed class WholeHandSuitSelectionSource : IProgramSelectionSourceProvider
+{
+    public bool TryBuild(ProgramSelectionContext context, ProgramSelectionCandidates candidates, IProgramSelectionQueries queries)
+    {
+        if (context.Features.Single(SkillProgramEffectOp.UseSelectedCardsAs) is not { SourceBind: { } binding, OutputKind: CardKind.Slash } ||
+            !context.Program.ViewAs.Any(rule => rule.Id == binding && rule.AllHandCardsOfSelectedSuit)) return false;
+        var facts = queries.Get<IWholeHandSuitSelectionQuery>();
+        var source = new CardConversionSource(context.SkillId, binding, context.OwnerSeat, facts.SkillInstance(context.OwnerSeat, context.SkillId));
+        candidates.SetVariableGroups(facts.Groups(context.OwnerSeat, source));
+        return true;
+    }
+
+    public void BuildTargets(ProgramSelectionContext context, ProgramSelectionCandidates candidates, IProgramSelectionQueries queries)
+    {
+        var facts = queries.Get<IWholeHandSuitSelectionQuery>();
+        var binding = context.Features.Single(SkillProgramEffectOp.UseSelectedCardsAs)!.SourceBind;
+        var rule = context.Program.ViewAs.Single(item => item.Id == binding);
+        candidates.BuildGroupTargets(group => facts.Targets(context.OwnerSeat, group, rule.DistanceUnlimited));
+    }
+}
+
 [ProgramSelectionModule(ProgramSelectionStage.Sources, 10, SkillProgramEffectOp.UseSelectedCardsAs)]
 internal sealed class ConvertedCardSelectionSource : IProgramSelectionSourceProvider
 {

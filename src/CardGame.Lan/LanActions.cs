@@ -3,7 +3,7 @@ using CardGame.Core;
 namespace CardGame.Lan;
 
 /// <summary>Publish actor-scoped input handles; clients cannot submit host commands or choose an actor.</summary>
-public static class LanActions
+public static partial class LanActions
 {
     public static LanGeneral DescribeGeneral(ContentRegistry content, string id)
     {
@@ -13,34 +13,66 @@ public static class LanActions
             var skill = content.GetSkill(skillId);
             return new LanSkill(skillId, skill.Name, skill.Description);
         }).ToArray();
-        return new(id, general.Name, general.FactionId, general.BaseHp, skills);
+        return new(id, general.Name, general.FactionId, general.BaseHp, skills)
+        {
+            PortraitKey = general.PortraitKey, CharacterId = general.CharacterId,
+            Variant = Content.Standard.GodGeneralRulesCatalog.VariantLabel(id) is { Length: > 0 } edition ? edition : null
+        };
     }
 
-    public static IReadOnlyList<LanAction> Describe(GameEngine game, int seat)
+    public static IReadOnlyList<LanAction> Describe(GameEngine game, int seat, bool allowRoster = false)
     {
         var view = game.CreateSnapshot(seat);
         var prompt = view.PendingDecision;
         if (prompt is null) return [];
+        if (view.Wushuang is { CanShop: true } shop) return DescribeShop(shop);
         if (prompt.Kind == DecisionKind.SelectGeneral)
-            return prompt.ValidContentIds.Select(id =>
+        {
+            var generals = prompt.ValidContentIds.Select(id =>
             {
                 var general = DescribeGeneral(game.ContentRegistry, id);
                 var label = general.Name + " · " + string.Join("；", general.Skills.Select(skill => skill.Name + "：" + skill.Description));
                 return new LanAction("general:" + id, label) { Kind = nameof(DecisionKind.SelectGeneral), General = general };
-            }).ToArray();
+            }).ToList();
+            if (allowRoster && view.DragonBoatStandings is null && view.DragonBoatDraft is null && view.GuanduActivity is null)
+            {
+                var expand = !prompt.Choices.Any(c => c.Parameters.ContainsKey("full-roster"));
+                generals.Add(new("roster", expand ? "自选武将" : "返回候选")
+                    { Kind = "RequestGeneralRoster", FullRoster = expand });
+            }
+            return generals;
+        }
         if (prompt.Kind == DecisionKind.DiscardCards)
+        {
+            var owner = view.Players.Single(p => p.Seat == seat);
+            var recommended = owner.Hand.Where(card => prompt.ValidCardIds.Contains(card.Id))
+                .OrderBy(card => CardCatalog.Get(card.Kind).HandKeepValue +
+                    (card.Kind == CardKind.Peach && owner.Hp < owner.MaxHp ? 50 : 0))
+                .ThenBy(card => card.Id).Take(prompt.RequiredCardCount).Select(card => card.Id).ToArray();
             return [new("discard", $"确认弃置 {prompt.RequiredCardCount} 张牌", prompt.RequiredCardCount,
-                prompt.RequiredCardCount, CardIds: prompt.ValidCardIds) { Kind = nameof(DecisionKind.DiscardCards) }];
+                prompt.RequiredCardCount, CardIds: prompt.ValidCardIds)
+            {
+                Kind = nameof(DecisionKind.DiscardCards),
+                RecommendedCardIds = recommended.Length == prompt.RequiredCardCount ? recommended : null
+            }];
+        }
         if (prompt.Kind == DecisionKind.PlayCard)
-            return game.GetLegalActions(seat).Select((action, index) => DescribePlay(view, action, index)).ToArray();
-        return prompt.Choices.Select(choice => new LanAction("choice:" + choice.Id.Value, choice.Description)
+            return DescribePlay(view, game.GetLegalActions(seat));
+        var choices = prompt.Choices.Select(choice => new LanAction("choice:" + choice.Id.Value, choice.Description)
         {
             FixedCardIds = choice.Cards,
             FixedTargetSeats = choice.Targets,
             PlayedCardKind = ResponseKind(choice),
             SkillId = choice.Parameters.GetValueOrDefault("conversion-skill-id") ?? choice.Parameters.GetValueOrDefault("skill-id"),
             IsDecline = IsDecline(choice)
-        }).ToArray();
+        }).ToList();
+        // National-war reveals can be issued inside a response window as well as on the player's turn.
+        // They are native commands and are not included in the ordinary answer choices.
+        if (view.ModeKind == ContentModeKind.NationalWarLite)
+            choices.AddRange(game.GetLegalActions(seat).Select((action, index) => (action, index))
+                .Where(item => item.action.Kind == LegalActionKind.RevealGeneral)
+                .Select(item => DescribePlay(view, item.action, item.index)));
+        return choices;
     }
 
     internal static bool IsDecline(PromptChoice choice) =>
@@ -62,6 +94,9 @@ public static class LanActions
                 _ => null
             };
 
+    internal static IReadOnlyList<LanAction> DescribePlay(GameSnapshot view, IReadOnlyList<LegalAction> actions) =>
+        actions.Select((action, index) => DescribePlay(view, action, index)).ToArray();
+
     private static LanAction DescribePlay(GameSnapshot view, LegalAction action, int index)
     {
         var id = "play:" + index;
@@ -71,13 +106,14 @@ public static class LanActions
                 Kind = action.Kind.ToString(), PlayedCardKind = action.PlayedCardKind,
                 FixedCardIds = action.CardId is > 0 ? [action.CardId.Value] : [],
                 FixedTargetSeats = action.TargetSeats, TargetCardId = action.TargetCardId,
-                SkillId = action.ConversionSource?.SkillId
+                SkillId = action.ConversionSource?.SkillId, GeneralSlot = action.GeneralSlot
             };
 
         return new(id, action.Description, action.MinCardCount, action.MaxCardCount, action.MinTargetCount,
             action.MaxTargetCount, action.SelectableCardIds, action.SelectableTargetSeats)
         {
             Kind = action.Kind.ToString(), SkillId = action.ProgramSkillId, EquipmentKind = action.EquipmentKind,
+            PlayedCardKind = action.PlayedCardKind,
             SelectedCardCountMatchesTargets = action.SelectedCardCountMatchesTargets,
             SelectedCardsSameSuit = action.SelectedCardsSameSuit,
             SelectedCardsDistinctSuits = action.SelectedCardsDistinctSuits,
@@ -95,14 +131,19 @@ public static class LanActions
         };
     }
 
-    public static GameCommand CreateCommand(GameEngine game, int seat, RoomInput input)
+    public static GameCommand CreateCommand(GameEngine game, int seat, RoomInput input, bool allowRoster = false)
     {
         var view = game.CreateSnapshot(seat);
         var prompt = view.PendingDecision ?? throw new RoomException("现在没有轮到你操作。", 409);
         if (input.ExpectedRevision != view.Revision || input.PromptId != prompt.PromptId.Value)
             throw new RoomException("牌局已经更新，请根据最新提示重新选择。", 409);
-        var action = Describe(game, seat).SingleOrDefault(a => a.Id == input.ActionId)
+        var action = Describe(game, seat, allowRoster).SingleOrDefault(a => a.Id == input.ActionId)
             ?? throw new RoomException("这项操作已不可用。", 409);
+        if (input.TargetHandSlot is { } slot && (prompt.Kind != DecisionKind.PlayCard ||
+            action.Kind is not (nameof(LegalActionKind.Snatch) or nameof(LegalActionKind.Dismantlement)) ||
+            action.TargetCardId is not null || action.FixedTargetSeats is not [var owner] ||
+            slot < 0 || slot >= view.Players.Single(p => p.Seat == owner).HandCount))
+            throw new RoomException("请选择当前目标的有效暗手牌位。");
         var cards = input.CardIds ?? [];
         var targets = input.TargetSeats ?? [];
         if (action.SelectedCardCountMatchesTargets && cards.Length != targets.Length)
@@ -111,6 +152,9 @@ public static class LanActions
             targets.Length < action.MinTargets || targets.Length > action.MaxTargets || targets.Distinct().Count() != targets.Length ||
             cards.Any(id => action.CardIds?.Contains(id) != true) || targets.Any(id => action.TargetSeats?.Contains(id) != true))
             throw new RoomException("选择的牌或目标不符合当前操作要求。");
+        if (view.Wushuang is { CanShop: true }) return CreateShopCommand(action, seat, view.Revision);
+        if (action.FullRoster is { } full)
+            return new RequestGeneralRosterCommand(seat, full, view.Revision, prompt.PromptId);
         if (input.ActionId.StartsWith("general:", StringComparison.Ordinal))
             return new SelectGeneralCommand(seat, input.ActionId[8..], view.Revision, prompt.PromptId);
         if (input.ActionId == "discard")
@@ -118,7 +162,9 @@ public static class LanActions
         if (input.ActionId.StartsWith("choice:", StringComparison.Ordinal))
             return new AnswerPromptCommand(seat, prompt.PromptId, new ChoiceId(input.ActionId[7..]), view.Revision);
         var legal = game.GetLegalActions(seat)[int.Parse(input.ActionId[5..], System.Globalization.CultureInfo.InvariantCulture)];
-        return CreatePlayCommand(view, legal, cards, targets);
+        var command = CreatePlayCommand(view, legal, cards, targets);
+        return command is PlayCardCommand play && input.TargetHandSlot.HasValue
+            ? play with { TargetHandSlot = input.TargetHandSlot } : command;
     }
 
     internal static GameCommand CreatePlayCommand(GameSnapshot view, LegalAction legal,
@@ -129,6 +175,8 @@ public static class LanActions
         return legal.Kind switch
         {
             LegalActionKind.EndPlay => new EndPlayPhaseCommand(seat, view.Revision, prompt.PromptId),
+            LegalActionKind.RevealGeneral when legal.GeneralSlot is { } slot =>
+                new RevealGeneralCommand(seat, slot, view.Revision, prompt.PromptId),
             LegalActionKind.UseEquipmentEffect => new UseEquipmentEffectCommand(seat, legal.EquipmentKind!.Value,
                 cards, targets, view.Revision, prompt.PromptId),
             LegalActionKind.UseProgramSkill => new UseProgramSkillCommand(seat, legal.ProgramSkillId!, legal.ProgramActivationId!,

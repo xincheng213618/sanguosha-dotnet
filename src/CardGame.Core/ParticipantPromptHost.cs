@@ -83,6 +83,31 @@ public sealed class ParticipantPromptHost : IDisposable, IAsyncDisposable
         return new(game, inbox.Post, command => game.Submit(command), () => true, inbox);
     }
 
+    /// <summary>
+    /// For a synchronous owner with no outstanding external input. Resolve the current
+    /// NPC invitation on that same owner, stopping for any child decision. Only the
+    /// detached participant evaluations run concurrently. Replay uses their commands.
+    /// </summary>
+    public static bool TryResolvePendingNpcs(GameEngine game, Func<GameCommand, CommandResult> submit)
+    {
+        if (!game.ProgramParticipantPromptsEntries.HasParticipantInputBoundary) return false;
+        var invitation = game.ProgramParticipantPromptsEntries.CaptureParticipantHostState()
+            ?? throw new InvalidOperationException("The participant input boundary has no host-state provider.");
+        if (!invitation.CanAcceptInput || invitation.PendingNpcSeats.Count == 0) return false;
+        var revision = game.Revision;
+        using var inbox = new BlockingCollection<Action>();
+        using var host = Attach(game, inbox.Add, submit);
+        do
+        {
+            inbox.Take().Invoke();
+            if (host.Failure is { } error)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+        }
+        while (host._state is { CanAcceptInput: true, PendingNpcSeats.Count: > 0 } pending &&
+            pending.Key == invitation.Key);
+        return game.Revision != revision;
+    }
+
     public event Action? Updated;
     public event Action<Exception>? Failed;
     public Exception? Failure { get; private set; }

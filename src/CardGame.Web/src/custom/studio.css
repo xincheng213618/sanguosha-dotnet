@@ -1,0 +1,69 @@
+.studio{min-height:100dvh;height:100dvh;display:flex;flex-direction:column;overflow:auto;background:linear-gradient(120deg,#0a1319f5,#0b1718d6),url('/art/lobby-river-city.png') center/cover fixed}
+.studio>header{padding:14px clamp(14px,3vw,72px);background:#0b1215ab;border-bottom:1px solid var(--line)}
+.studio h1,.studio h2,.studio h3{font:34px/1.3 var(--brush);color:var(--gold)}
+.studio h2{overflow-wrap:anywhere;color:var(--paper);font-size:36px}
+.studio h3{font-size:24px}
+.studio>header .tools{gap:18px}
+.studio-status,.studio small,.draft-tip{color:#bbaF99;font-size:13px}
+.studio-layout{display:grid;grid-template-columns:minmax(200px,21%) minmax(0,1fr);width:min(100%,1400px);margin:0 auto;min-height:0;flex:1}
+.studio aside{border-right:1px solid var(--line);padding:22px 16px;background:#0c181a94;overflow:auto}
+.draft-list{margin-top:20px}
+.draft-list button{display:flex;gap:14px;padding:10px 12px;text-align:left;width:100%;align-items:center;border-top:1px solid #dcc08b26;overflow-wrap:anywhere}
+.draft-list button[aria-pressed=true]{background:linear-gradient(90deg,#c6934d36,transparent);color:#fcd48d;box-shadow:inset 2px 0 #cd9950}
+.draft-list img{width:46px;height:58px;object-fit:cover;object-position:50% 16%;border:1px solid #edc78173}
+.draft-list small{display:block;margin-top:4px;font-size:12px}
+.studio-main{margin:0;padding:clamp(16px,2.8vw,48px);border:none;min-width:0;overflow:auto;scrollbar-width:thin}
+.studio button.text-button{color:#eac280;font-size:14px}
+.draft-top{display:flex;gap:clamp(16px,2.7vw,44px);align-items:center}
+.draft-art{position:relative;display:block;flex:none;width:min(26%,210px);aspect-ratio:3/4;border:1px solid #d8aa64;outline:1px solid #ac905a70;outline-offset:4px}
+.draft-art img{width:100%;height:100%;object-fit:cover;object-position:center 14%}
+.draft-art span{position:absolute;bottom:0;left:0;right:0;padding:32px 0 6px;background:linear-gradient(transparent,#0f1316e6);font:18px var(--brush)}
+.draft-info{flex:1;min-width:0}
+.studio-fields,.draft-actions,.draft-actions .tools,.studio>header .tools,.draft-info>.bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.studio-fields{margin-top:20px}
+.studio-main label{display:flex;flex-direction:column;font-size:13px;color:var(--quiet);gap:6px;max-width:100%}
+.studio-main input,.studio-main select{background:#0e1719d9;color:#f9edcf;padding:7px 11px;font-size:15px}
+.studio-main input[type=number]{width:76px}
+.studio-main input:not([type=number]){width:min(220px,100%)}
+.studio-main .option-tick{font-size:14px}
+.studio-fields .option-tick{align-self:flex-end}
+.draft-actions{margin-top:24px;padding:16px 0;border-top:1px solid var(--line)}
+.draft-actions .secondary{font-size:15px;min-height:35px;padding-inline:15px}
+.studio-empty{align-self:center;justify-self:center;text-align:center;padding:8%;color:#cfc2a9}
+.studio-empty p{margin-top:14px}
+.studio-note{padding:8px 4vw;background:#6052349c;font-size:14px;text-align:center;color:#ffdf99}
+.studio-note.issue{color:#ffb99c;background:#5a271d}
+.assigned,.draft-skill{padding:18px 20px;margin:0 0 16px;background:#101d20c9;border-left:2px solid #c59050;line-height:1.8;font-size:14px}
+.assigned b,.draft-skill p,.skill-picker strong{color:#f4ce83}
+.effect-line{gap:12px;padding:9px 0;border-bottom:1px solid #d7bb8e2b;margin-top:10px}
+.effect-line>span{font:italic 22px Georgia,serif;color:#c6994e}
+.effect-line label{flex-direction:row;align-items:center}
+.effect-line .tools{margin-left:auto;gap:0}
+.skill-picker,.art-picker{max-height:53dvh;overflow:auto;margin-block:16px;scrollbar-width:thin}
+.skill-picker>button{display:grid;grid-template-columns:1fr auto;gap:7px;padding:13px 15px;text-align:left;width:100%;border-bottom:1px solid #dbc39330;color:#ebdeca}
+.skill-picker p{grid-column:1/-1;font-size:14px;line-height:1.8}
+.skill-picker small{margin-left:8px;color:#a7a99e;overflow-wrap:anywhere}
+.skill-picker>button:hover,.art-picker button:hover,.skill-picker>button[aria-pressed=true]{background:#e2c17c17}
+.art-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px}
+.art-picker button{font-size:13px}
+.art-picker img{aspect-ratio:3/4;width:100%;object-fit:cover;object-position:50% 15%;border:1px solid #b79762;margin-bottom:6px}
+@media(max-width:820px){
+.studio>header,.studio>header .tools{flex-wrap:wrap;gap:7px 14px}
+.studio h1,.studio h2{font-size:26px}
+.studio-layout{display:flex;flex-direction:column}
+.studio aside{display:flex;align-items:center;padding:6px 12px;border:0;border-bottom:1px solid var(--line);gap:10px;overflow:visible}
+.studio aside .secondary{width:auto;padding:0 12px;min-height:34px;font-size:14px}
+.draft-list{display:flex;overflow:auto;min-width:0;margin:0}
+.draft-list button{width:auto;max-width:200px;padding:7px;gap:8px;border:0;font-size:14px}
+.draft-list button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft-list img{height:36px;width:28px}
+.draft-list small{font-size:11px}
+.studio-main{flex:1;padding:20px}
+.draft-top{align-items:flex-start}
+.draft-info>.bar{gap:6px}
+.studio-fields{gap:9px;margin-top:10px}
+.studio>header .primary{min-height:36px;padding:0 12px;font-size:15px}
+.draft-actions{gap:8px}
+.studio .icon{width:32px;height:32px}
+}
+@media(max-width:520px){.draft-top{display:block}.draft-art{float:left;margin:4px 18px 12px 0}.draft-info .studio-fields{clear:both}.draft-actions .tools{gap:8px}.draft-actions .secondary{padding-inline:9px;font-size:13px}.draft-skill{padding:12px}.studio-status{display:none}.studio>header{padding:8px 13px}.studio>header .tools{justify-content:space-between;width:100%}}

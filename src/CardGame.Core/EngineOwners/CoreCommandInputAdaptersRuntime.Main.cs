@@ -136,7 +136,7 @@ internal sealed partial class CoreCommandInputAdaptersRuntime
 
         if (command.EquipmentKind == CardKind.ZhangbaSerpentSpear && _coreNextActualUseTargetAdjustmentsOperations.ValidateNextActualUseZhangba(actor, cardIds, targets)is { } adjustedError)
             return _kernelCoreMainOperations.Reject(adjustedError.Code, adjustedError.Message);
-        if (!CoreGameEngineZhangbaSelectionsRuntime.MatchesPublishedCardGroupTarget(action, cardIds, targets))
+        if (!action.MatchesPublishedCardGroupTarget(cardIds, targets))
             return _kernelCoreMainOperations.Reject(CommandErrorCode.InvalidTarget, "The selected materials cannot be used against this target.");
         if (command.EquipmentKind == CardKind.ZhangbaSerpentSpear && _coreProgramParticipantPhaseOperationsOperations.IsTurnPhysicalUseForbidden(actor.Seat, cardIds))
             return _kernelCoreMainOperations.Reject(CommandErrorCode.IllegalAction, "The effective suit of this card use is forbidden this turn.");

@@ -57,7 +57,7 @@ internal sealed partial class CoreNativeActionDispatchRuntime
                 throw new InvalidOperationException("The equipment-effect selection is invalid.");
             }
 
-            if (!CoreGameEngineZhangbaSelectionsRuntime.MatchesPublishedCardGroupTarget(action, cardIds, targets))
+            if (!action.MatchesPublishedCardGroupTarget(cardIds, targets))
                 throw new InvalidOperationException("The equipment-effect materials have no published compatible target.");
             AcceptRequestedAction();
             if (action.EquipmentKind == CardKind.WoodenOx)

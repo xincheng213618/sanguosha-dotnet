@@ -26,10 +26,10 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
                     ShiPxActiveSwap(candidate.OwnerSeat) is not { } swap ||
                     !_coreNationalSkillsOperations.HasRuntimeSkill(owner, ShiPangXiComposition.KuangxiangSkill))
                     continue;
-                if (ShiPxRiderSide(swap, batch.Movements)is null)
+                if (ShiPxRiderMovement(swap, batch.Movements) is not { } lossIndex)
                     continue;
                 collectedMobile = true;
-                yield return candidate;
+                yield return candidate with { OccurrenceIndex = lossIndex };
             }
         }
     }

@@ -1,13 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 
-type Skin = { id: string, name: string, localPath: string }
-type Portrait = { key: string, skins: Skin[] }
-const catalog = JSON.parse(readFileSync(new URL('../../docs/content/general-art-catalog.json', import.meta.url), 'utf8'))
-const skins = Object.fromEntries(catalog.entries.map(({ key, skins }: Portrait) => [
-  key, skins.map(({ id, name, localPath }) => ({ id, name, url: localPath.replace('src/CardGame.Wpf/Assets/', '/art/') })),
-]))
+const cardFiles = readdirSync(new URL('../CardGame.Wpf/Assets/Cards/', import.meta.url))
+  .filter(path => path.endsWith('.png')).map(path => path.slice(0, -4))
 
 const target = process.env.CARD_SERVER || 'http://127.0.0.1:5088'
 export default defineConfig({
@@ -23,7 +19,7 @@ export default defineConfig({
       },
     },
   },
-  define: { __PORTRAITS__: JSON.stringify(skins) },
+  define: { __CARD_IMAGES__: JSON.stringify(cardFiles) },
   server: {
     proxy: {
       '/api': { target, ws: true, changeOrigin: false },

@@ -9,9 +9,9 @@ internal sealed partial class StandardModeSetupFeature
     {
         var activity = _mode.DragonBoatActivity!;
         var offset = _options.HumanSeat >= 0 && _options.HumanTeamId is { } requested
-            ? (Array.IndexOf(DragonTeams, requested) - _options.HumanSeat % 4 + 4) % 4 : 0;
+            ? (Array.IndexOf(DragonTeams, requested) - _options.ActivityOriginSeat % 4 + 4) % 4 : 0;
         var players = Enumerable.Range(0, 8).Select(seat => new ModeSeatSetup(seat,
-            seat == _options.HumanSeat ? "你" : $"人机 {seat + 1}", seat == _options.HumanSeat, Role.Contestant, null, 4, 4)
+            IsHuman(seat) ? SeatName(seat) : $"人机 {seat + 1}", IsHuman(seat), Role.Contestant, null, 4, 4)
         {
             TeamId = DragonTeams[(seat + offset) % 4], TeamRevealed = true, RoleRevealed = true,
             SkillGrants = new[] { "dragonboat:aiye" }.Concat(activity.PlayerTier >= 5 ? ["dragonboat:niepan"] : Array.Empty<string>())
@@ -65,13 +65,13 @@ internal sealed partial class StandardModeSetupFeature
         var yuanCommander = Enumerable.Range(1, 7).First(i => layout[i] == "team:yuan");
         bool CanonicalCommander(int seat) => seat == 0 || seat == yuanCommander;
         var requestedRole = _options.HumanGuanduRole;
-        if (activity.RuleSet != GuanduRuleSet.Activity2026)
+        if (_options.HumanSeats is null && activity.RuleSet != GuanduRuleSet.Activity2026)
             requestedRole ??= GuanduSeatRole.General;
         var candidates = Enumerable.Range(0, 8).Where(seat => layout[seat] == playerTeam &&
             (requestedRole is null || CanonicalCommander(seat) == (requestedRole == GuanduSeatRole.Commander))).ToArray();
         var canonicalHuman = candidates[_random.Next(candidates.Length)];
         var humanRole = CanonicalCommander(canonicalHuman) ? GuanduSeatRole.Commander : GuanduSeatRole.General;
-        var rotation = _options.HumanSeat >= 0 ? (_options.HumanSeat - canonicalHuman + 8) % 8 : 0;
+        var rotation = _options.HumanSeat >= 0 ? (_options.ActivityOriginSeat - canonicalHuman + 8) % 8 : 0;
         var configured = new GuanduBattleConfiguredEvent(activity.Events[_random.Next(activity.Events.Count)], layoutIndex,
             rotation, (yuanCommander + rotation) % 8, playerTeam, humanRole);
         bool Commander(int seat) => seat == configured.CaoCommanderSeat || seat == configured.YuanCommanderSeat;
@@ -90,7 +90,7 @@ internal sealed partial class StandardModeSetupFeature
                 offer.AddRange(pool.Take(activity.CandidateCount));
                 if (offer.Count != activity.CandidateCount) throw new InvalidOperationException("Guandu has too few eligible candidates.");
             }
-            players[seat] = new(seat, seat == _options.HumanSeat ? "你" : $"人机 {seat + 1}", seat == _options.HumanSeat,
+            players[seat] = new(seat, IsHuman(seat) ? SeatName(seat) : $"人机 {seat + 1}", IsHuman(seat),
                 TeamRole(team), null, 4, 4)
             {
                 TeamId = team, TeamRevealed = true, RoleRevealed = true, GeneralDraftCandidateIds = offer.Select(g => g.Id).ToArray(),

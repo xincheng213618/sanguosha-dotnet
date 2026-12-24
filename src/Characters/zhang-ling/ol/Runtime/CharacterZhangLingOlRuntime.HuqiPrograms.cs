@@ -43,6 +43,10 @@ internal sealed partial class CharacterZhangLingOlRuntime
             _coreCardAttackStateOperations.UpdateCardAttackState(attackId, state => state!with { Active = false });
         if (duel is { } duelId)
             _coreCardAttackStateOperations.UpdateCardContinuations(duelId, state => state with { Duel = state.Duel!with { Active = false } });
+        // A damage-triggered Slash must own its own response window even
+        // while an outer group trick is still resolving its current target.
+        if (_coreNativeCardContinuationCursorsOperations.ActiveGroupCard is { Effect: GroupCardEffect.ResponseAttack } group)
+            _nativeCursorSuspensions.Suspend(group.OwnerFrameId, frame.Id, NativeCursorScope.AttackAndContinuations);
         return _coreTriggeredCardProgramsOperations.Value.UseTriggeredProgramVirtualSlash(frame, source);
     }
 
@@ -57,6 +61,7 @@ internal sealed partial class CharacterZhangLingOlRuntime
             _coreCardAttackStateOperations.UpdateCardAttackState(attackId, state => state!with { Active = true });
         if (receipt.SuspendedDuelId is { } duelId)
             _coreCardAttackStateOperations.UpdateCardContinuations(duelId, state => state with { Duel = state.Duel!with { Active = true } });
+        _nativeCursorSuspensions.Release(parent.Id, NativeCursorScope.AttackAndContinuations);
         _coreRuntimeOperations.ReplaceRuntimeTop(parent with { HuqiSlash = null });
         _coreRuntimeOperations.AdvanceRuntimeProgram(parent.Id);
         return true;

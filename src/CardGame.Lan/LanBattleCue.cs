@@ -24,19 +24,64 @@ public sealed record LanBattleCue(long Sequence, long Revision, BattleCueKind Ki
     public int DrawCount { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? OriginSeat { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? TargetNames { get; init; }
 }
 
 /// <summary>
-/// The desktop can render local prompts, unlike the shared room stream. Whitelist only public
-/// facts and give them contiguous room-local sequence numbers independent of private events.
+/// Whitelist only public facts and give them contiguous room-local sequence numbers
+/// independent of private events. Historical names are kept for multi-stage bosses.
 /// </summary>
-internal sealed class PublicBattleFeed
+internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
 {
     private const int Capacity = 64;
+    private const int HistoryCapacity = 4096;
     private readonly BattleCueProjectionState _projection = new();
     private readonly Queue<LanBattleCue> _tail = new();
+    private readonly Queue<LanBattleCue> _history = new();
     private long _sequence;
     public IReadOnlyList<LanBattleCue> Snapshot { get; private set; } = [];
+
+    private static string PublicName(GameSnapshot view, int seat)
+    {
+        if (seat < 0) return "无来源";
+        var player = view.Players.FirstOrDefault(p => p.Seat == seat);
+        if (player is { IsGeneralPublic: true, IdentityConcealed: false }) return player.GeneralName;
+        if (player is { IsSecondaryGeneralPublic: true, SecondaryGeneralName: { Length: > 0 } secondary }) return secondary;
+        if (view.TableOrder is { } order)
+            for (var i = 0; i < order.Count; i++)
+                if (order[i] == seat) return $"{i + 1} 号位";
+        return $"{seat + 1} 号位";
+    }
+
+    private void Push(LanBattleCue cue)
+    {
+        _tail.Enqueue(cue);
+        if (_tail.Count <= Capacity) return;
+        _history.Enqueue(_tail.Dequeue());
+        if (_history.Count > HistoryCapacity - Capacity) _history.Dequeue();
+    }
+
+    // Live snapshots stay small. A single long AI turn or a coalesced stream
+    // update may need more than one tail to play through from the last cue.
+    internal IReadOnlyList<LanBattleCue> ReadRange(long after, long through)
+    {
+        if (after < 0 || through < after || through > _sequence)
+            throw new RoomException("演出序号超出本局范围。", 400);
+        if (after < _sequence - _history.Count - _tail.Count)
+            throw new RoomException("这段演出已过期，请查看当前牌桌。", 410);
+        return _history.Concat(_tail).Where(cue => cue.Sequence > after && cue.Sequence <= through).ToArray();
+    }
+
+    internal void AppendStage(long revision, ShanheBossStageStartedEvent stage, string before, string after)
+    {
+        Push(new(++_sequence, revision, BattleCueKind.Stage, stage.BossSeat, [stage.BossSeat],
+            $"转为 {after} · 体力 {stage.Hp}/{stage.MaxHp}", before, DamageNature.Normal)
+        {
+            RemainingHp = stage.Hp, MaximumHp = stage.MaxHp, TargetNames = [after]
+        });
+        Snapshot = Array.AsReadOnly(_tail.ToArray());
+    }
 
     public void Append(IEnumerable<EventEnvelope> events, GameSnapshot view)
     {
@@ -46,15 +91,16 @@ internal sealed class PublicBattleFeed
         {
             if (cue.IsInquiry) continue;
             var actor = view.Players.FirstOrDefault(player => player.Seat == cue.SourceSeat);
-            var name = actor is { IsGeneralPublic: true } ? actor.GeneralName :
-                cue.SourceSeat >= 0 ? $"{cue.SourceSeat + 1} 号位" : "无来源";
+            var name = PublicName(view, cue.SourceSeat);
             // Never forward free-form choice text, a viewer-relative turn label, the hidden
             // material ID of a virtual use or an unrevealed owner's skill.
             var label = cue.Kind switch
             {
                 BattleCueKind.Card or BattleCueKind.Response when cue.CardKind.HasValue => cue.Label,
                 BattleCueKind.Judgment when cue.HasJudgmentCard => cue.Label,
-                BattleCueKind.Skill when actor is { IsGeneralPublic: true } && cue.SkillId is not null => cue.Label,
+                BattleCueKind.Skill when actor is not null && cue.SkillId is { } skill &&
+                    (actor.IsGeneralPublic && actor.Skills?.Any(s => s.ContentId == skill) == true ||
+                     actor.IsSecondaryGeneralPublic && actor.SecondarySkills?.Any(s => s.ContentId == skill) == true) => cue.Label,
                 BattleCueKind.Weapon when cue.IsWeaponActivated && cue.WeaponKind is { } weapon =>
                     CardCatalog.Get(weapon).DisplayName,
                 BattleCueKind.Turn => $"{name}的回合",
@@ -64,14 +110,15 @@ internal sealed class PublicBattleFeed
             };
             if (label is null) continue;
             var face = cue.Kind == BattleCueKind.Judgment ? cue.JudgmentCard : cue.PublicCard;
-            _tail.Enqueue(new(++_sequence, cue.Revision, cue.Kind, cue.SourceSeat, cue.TargetSeats, label, name, cue.Nature)
+            Push(new(++_sequence, cue.Revision, cue.Kind, cue.SourceSeat, cue.TargetSeats, label, name, cue.Nature)
             {
                 CardKind = cue.CardKind ?? cue.WeaponKind ?? face?.Kind, SkillId = cue.SkillId, HpDelta = cue.HpDelta,
                 RemainingHp = cue.RemainingHp, MaximumHp = cue.MaximumHp, DrawCount = cue.DrawCount,
                 OriginSeat = cue.OriginSeat,
+                TargetNames = preserveTargetNames && cue.TargetSeats.Count > 0
+                    ? Array.AsReadOnly(cue.TargetSeats.Select(seat => PublicName(view, seat)).ToArray()) : null,
                 PublicCard = face is null ? null : new(face.Id, face.Kind, face.Suit, face.Rank, face.DisplayName, face.RankText)
             });
-            if (_tail.Count > Capacity) _tail.Dequeue();
         }
         if (_sequence != previous) Snapshot = Array.AsReadOnly(_tail.ToArray());
     }

@@ -594,11 +594,16 @@ public sealed record GameOptions
     public int HumanSeat { get; init; } = 0;
 
     /// <summary>
-    /// Explicit externally controlled seats for a multiplayer identity match.
+    /// Explicit externally controlled seats for a multiplayer match.
     /// Null preserves the legacy single-player HumanSeat contract.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<int>? HumanSeats { get; init; }
+
+    /// <summary>Cooperative tables keep their original positions when a different player becomes host.
+    /// Existing local encounters retain their primary player's position as the origin.</summary>
+    [JsonIgnore]
+    public int ActivityOriginSeat => HumanSeats is null ? Math.Max(0, HumanSeat) : 0;
 
     /// <summary>
     /// The demo defaults to a human Lord so the first interaction is immediate.
@@ -1041,7 +1046,7 @@ public sealed partial record PendingDecision
 
     /// <summary>
     /// Complete choices for K2 callers. The old card/target collections remain
-    /// as compatibility projections for the current WPF adapter.
+    /// as compatibility projections for existing snapshot consumers.
     /// </summary>
     public IReadOnlyList<PromptChoice> Choices { get; init; } = [];
 
@@ -1216,6 +1221,15 @@ public sealed record LegalAction
     /// <summary>Complete material groups and their compatible targets; null retains independent selection.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ActiveSkillCardGroupTarget>? SelectableCardGroupTargets { get; init; }
+
+    internal bool MatchesPublishedCardGroupTarget(IReadOnlyList<int> cardIds, IReadOnlyList<int> targets)
+    {
+        if (SelectableCardGroupTargets is not { } groups) return true;
+        if (targets.Count < MinTargetCount || targets.Count > MaxTargetCount) return false;
+        var selected = cardIds.Order().ToArray();
+        return targets.All(target => groups.Any(group => group.TargetSeat == target &&
+            group.CardIds.Count == selected.Length && group.CardIds.Order().SequenceEqual(selected)));
+    }
 
     /// <summary>
     /// Complete ordered target selections for correlated active-skill inputs.

@@ -21,7 +21,7 @@ internal class BossEncounterFeature : IBossEncounterFlowFeature, IMatchModeRunti
     protected int StageIndex => Host.History<BossActivityStageStartedEvent>()
         .Select(fact => fact.StageIndex).DefaultIfEmpty(0).Last();
 
-    protected static int BossSeat(ModeEncounterFacts facts) => (Math.Max(0, facts.HumanSeat) + 3) % facts.PlayerCount;
+    protected static int BossSeat(ModeEncounterFacts facts) => (facts.ActivityOriginSeat + 3) % facts.PlayerCount;
 
     private bool TryAdvanceStage()
     {

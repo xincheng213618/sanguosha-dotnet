@@ -39,6 +39,12 @@ internal static class RoomStream
                 await Send(socket, new LanError(error.Message), ct);
                 await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation, null, ct);
             }
+            catch (GameFaultException incident)
+            {
+                if (socket.State != WebSocketState.Open) return;
+                await Send(socket, new LanError(incident.Message), ct);
+                await socket.CloseOutputAsync(WebSocketCloseStatus.InternalServerError, null, ct);
+            }
         }
         catch (OperationCanceledException) { /* Disconnected, authentication/send timeout, or server shutdown. */ }
         catch (WebSocketException) { /* Reconnect with the existing seat token. */ }

@@ -97,7 +97,7 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     last = now
     // Catch up on long AI turns without ever discarding an impact or changing
     // the order of visible updates. Ease back to normal for the newest move.
-    const catchup = previewing ? 1 : Math.max(1, Math.min(10, (end - cursor) / 2.8))
+    const catchup = previewing || speed >= 4 ? 1 : Math.max(1, Math.min(2, (end - cursor) / 2.8))
     advance(cursor + dt * speed * catchup)
   }
 
@@ -146,6 +146,13 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       for (const skill of skills) stage.prepare(() => titleInk(stage,skill,actor))
     },
     clear,
+    step() {
+      if (destroyed || previewing || !entries.length) return
+      pause()
+      speed = 0
+      const upcoming = entries.find(entry => !entry.applied)
+      advance(upcoming ? upcoming.beat.impact : end)
+    },
     enqueue(cues) {
       if (destroyed || cues.length === 0) return
       if (previewing) clear()

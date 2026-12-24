@@ -8,6 +8,7 @@ public static class WushuangMode
     public const string AiTeamId = "team:red";
     public const int TimeLimitMilliseconds = 15 * 60 * 1000;
     public const int MaximumExtraSkills = 2;
+    public const int MaximumAiShopActions = 12;
     public const int StartingTokens = 0;
     /// <summary>Normalized AI evaluation utility: victory 1, survival draw 0.2, defeat 0.</summary>
     public const double DrawEvaluationScore = .2d;
@@ -45,6 +46,10 @@ public sealed record WushuangSnapshot(int Seat, int Level, int Experience, int E
     public IReadOnlyList<string> ReplaceableOriginalSkillIds { get; init; } = Array.AsReadOnly(Array.Empty<string>());
     public WushuangShopPhase Phase { get; init; }
     public long WindowId { get; init; }
+    /// <summary>The current page is the owner's next shop, outside either buyer's intermission.</summary>
+    public bool CanPreview { get; init; }
+    /// <summary>Another player has a live shop decision. Its offers and currency stay private.</summary>
+    public bool WaitingForShop { get; init; }
     /// <summary>Configured native action turns remaining; no hidden opponent state.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? RemainingTurns { get; init; }

@@ -88,6 +88,25 @@ internal static class SpringAutumnShiPangXiKuangxiangChecks
             "The exchange with an empty hand still arms its owner's next genuine hand-to-empty transition.");
     }
 
+    internal static void MobilePartnerLosesTheExchangedCardsCold()
+    {
+        var scene = Start(MobileHero);
+        var target = Swap(scene, MobileKuangxiang);
+        DiscardFromPartner(scene.Game, target);
+        SettleWithoutRider(scene.Game, MobileKuangxiang);
+        var game = Cold(scene.Game, scene.Content);
+        DiscardFromPartner(game, target);
+        Reach(game, prompt => IsRider(prompt, MobileKuangxiang));
+        Require(game.CreateSnapshot(Owner).Players[target].HandCount == 0 && Hand(game).Count == 1 &&
+            game.ResolutionStack.OfType<ProgramSkillFrame>().Last().WindowContext?.SourceSeat == target,
+            "Mobile Kuangxiang must use the partner's actual loss of exchanged cards.");
+        game = Cold(game, scene.Content);
+        Answer(game, choice => IsBranch(choice, "pass"));
+        Settle(game);
+        Use(game, Driver, "discard-one", [Hand(game).Single().Id]);
+        SettleWithoutRider(game, MobileKuangxiang);
+    }
+
     internal static void PartnerLossWorksUntilTheNextActualOwnerPlayCold()
     {
         var scene = Start(SpringHero);

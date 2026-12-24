@@ -330,6 +330,10 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
     case 'ChainPropagation':
       for (const seat of targets) blade(layout, owner, layout.seat(seat), age, tone, cue.sequence, true)
       break
+    case 'Stage':
+      shock(stage, 'fire', owner.x, owner.y, size, p, cue.sequence)
+      if (p > 0.17) skill(layout, { ...cue, label: cue.targetNames?.[0] ?? '转阵', actorName: '第二阶段' }, (p - 0.17) / 0.83)
+      break
     case 'Skill':
     case 'Weapon': skill(layout, cue, p); break
     case 'Death':

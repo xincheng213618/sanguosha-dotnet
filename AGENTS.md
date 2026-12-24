@@ -1,8 +1,7 @@
 # Card development guidance
 
-Card is a .NET rules engine with a WPF desktop client. Use the SDK selected by
-[global.json](global.json); setup and project entry points are in
-[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+Card uses a .NET rules engine and room host with a browser client. Use the SDK selected by
+[global.json](global.json). See [Getting started](docs/GETTING_STARTED.md) for the Web client and engine entry points.
 
 ## Working boundaries
 
@@ -38,7 +37,7 @@ Start with the relevant code or configuration and the matching section below. Us
 | Understand an existing capability | [Capability map](docs/content/skill-composition/CAPABILITY_MAP.md) and the affected contract |
 | Change a rule mechanism or any consumer of it | [Contract index](docs/content/skill-composition/contracts/README.md): select the affected topics and follow their owning-frame and lifetime contracts |
 | Change formats or manage temporary outputs | [Development gates](docs/DEVELOPMENT_GATES.md) |
-| Change desktop saves or recovery | [Save and resume](docs/SAVE_AND_RESUME.md) |
+| Change campaign saves or recovery | [Save and resume](docs/SAVE_AND_RESUME.md) |
 | Verify a rule edition or asset source | [Content and source locations](docs/content/CONTENT_MANIFEST.md#来源与素材) |
 | Find UI, mode, content or architecture guidance | [Documentation index](docs/README.md) |
 

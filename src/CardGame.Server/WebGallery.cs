@@ -1,0 +1,66 @@
+using CardGame.Core;
+using CardGame.Content.Standard;
+using CardGame.Lan;
+
+namespace CardGame.Server;
+
+internal static class WebGallery
+{
+    private static readonly Lazy<object> Artwork = new(GeneralArt.CreateIndex);
+    private static readonly Lazy<object> Gallery = new(() =>
+    {
+        var registry = Showcase;
+        return new
+        {
+            GeneralGalleryCatalog.Series, GeneralGalleryCatalog.Groups,
+            Entries = registry.Generals.Values.Where(g => GeneralGalleryCatalog.IsVisible(g.Id))
+                .Select(g => Detail(registry, g.Id)).ToArray()
+        };
+    });
+
+    public static ContentRegistry Showcase => LanContent.ForMode(LanContent.GetMode("identity:classic-8"));
+
+    public static object Detail(ContentRegistry registry, string id)
+    {
+        var general = registry.Generals[id];
+        var group = GeneralGalleryCatalog.Classify(id);
+        var info = LanActions.DescribeGeneral(registry, id);
+        return new
+        {
+            info.Id, Name = GodGeneralRulesCatalog.DisplayName(id, info.Name),
+            Variant = GodGeneralRulesCatalog.VariantLabel(id), Difference = GodGeneralRulesCatalog.Difference(id),
+            FactionId = info.FactionId ?? (group.SeriesId == "god" ? "god" : ""),
+            info.BaseHp, general.InitialHp, info.Skills, info.PortraitKey,
+            GroupId = group.Id, group.SeriesId, Playable = registry.IsGeneralPlayable(id)
+        };
+    }
+
+    public static void MapWebGallery(this WebApplication app, string artRoot)
+    {
+        app.MapGet("/api/gallery", () => Gallery.Value);
+        app.MapGet("/api/artwork", () => Artwork.Value);
+        app.MapGet("/api/card-index", () => CardCatalog.ImplementedCards.Select(card =>
+        {
+            var equipment = EquipmentCatalog.IsEquipment(card.Kind) ? EquipmentCatalog.Get(card.Kind) : null;
+            return new
+            {
+                card.Kind, card.DisplayName, card.CategoryName, card.Description,
+                Slot = equipment is null ? null : EquipmentCatalog.GetSlotName(equipment.Slot),
+                Range = equipment?.WeaponAttackRange
+            };
+        }).ToArray());
+
+        // A request can only select an existing, locally verified voice binding by opaque asset id.
+        var voices = GameAudioCatalog.Voices;
+        var voiceFiles = voices.Select(v => v.Asset).DistinctBy(a => a.Id)
+            .Where(a => a.LocalPath.StartsWith("src/CardGame.Wpf/Assets/Audio/Official/", StringComparison.Ordinal)
+                && !a.LocalPath.Contains("..") && a.LocalPath.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(a => a.Id, a => Path.Combine(artRoot, a.LocalPath["src/CardGame.Wpf/Assets/".Length..]));
+        app.MapGet("/api/voices", () => voices.Where(v => voiceFiles.ContainsKey(v.Asset.Id))
+            .Select(v => new { v.Asset.Id, v.Binding.GeneralKey, v.Binding.SkinId, v.SkinName, v.SkillName,
+                v.Binding.SkillId, v.Binding.Role, v.Binding.LineText }).ToArray());
+        app.MapGet("/api/voices/{id}", (string id) =>
+            voiceFiles.TryGetValue(id, out var path) && File.Exists(path)
+                ? Results.File(path, "audio/mpeg", enableRangeProcessing: true) : Results.NotFound());
+    }
+}

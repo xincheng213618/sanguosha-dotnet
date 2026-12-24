@@ -218,11 +218,13 @@ internal sealed partial class CoreNativeNullificationRuntime
         _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceSelectedResponseConversionAccess._hasSelectedResponseConversionChoice = false;
         if (selectedConversionSource is not null && _corePlayCardHistoryOperations.ViewAsRule(selectedConversionSource)is { } usageRule && (usageRule.TieredRoundConversion is not null || usageRule.UnusedOutputNameThisGame || usageRule.ConversionStateId is not null && usageRule.UsesPerPhase is not null))
             _corePlayCardHistoryOperations.ConsumeProgramViewAsUsage([selectedConversionSource]);
+        // A public-pile counterspell needs its exact permission on this window
+        // before any pre-payment observation resolves the original material zone.
+        _coreNativePublicPileOriginalCardsOperations.PrepareNativePublicPileResponsePayment(responder, card, CardKind.Nullification, selectedConversionSource);
         _characterZhangFeiWumiaoOperations.PrepareWuZhangFeiResponseRanks(responder, CardKind.Nullification, [card], selectedConversionSource);
         _characterCaoZhiLeOperations.PrepareLeCaoZhiWenlanResponse(responder, CardKind.Nullification, [card]);
         _characterMiHengLeOperations.PrepareSiruiResponsePayment(responder, card, CardKind.Nullification, selectedConversionSource);
         var unrespondableSource = _characterGuoJiaMouOperations.MouGjLunshiSource(responder, [card.Id], selectedConversionSource) ?? _coreUnrespondableCounterspellsOperations.FreezeUnrespondableCounterspellSource(responder, [card.Id]);
-        _coreNativePublicPileOriginalCardsOperations.PrepareNativePublicPileResponsePayment(responder, card, CardKind.Nullification, selectedConversionSource);
         var responseFrom = _coreNativeOwnedCardQueriesOperations.FindOwnedCardLocation(responder, card);
         var responseCostIsRed = _coreActionDiscardColorsOperations.CapturePhysicalCardColor(responder.Seat, card);
         var responseCost = new CardActionCost(card.Id, card.Kind, responseFrom, responseCostIsRed);

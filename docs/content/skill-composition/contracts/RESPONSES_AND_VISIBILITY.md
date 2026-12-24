@@ -5,6 +5,10 @@ Required when changing these mechanisms or their consumers. See the
 
 ## Cursor suspension
 
+- If a committed rescue Peach triggers program HP loss that sends another character into Dying, the active observer suspends only the original Dying cursor. Match the rescue response, responder, paid use, committed action and active trigger candidate before issuing the suspension. The original Peach remains in processing and its responder index stays fixed. A further loss to that same victim changes HP within the existing rescue. Return from the child Dying to its program after rescue or death, then release that issuer's suspension and finish the original Peach once.
+
+- When Zhang Ling's Huqi issues a Slash during damage from a group trick, the issuing program suspends the original group attack and continuation. The Slash owns its response prompt for a human or AI target. Release that suspension only after the matching child Slash retires, then continue the original target cursor.
+
 - Issued native cursor suspensions use `INativeCursorSuspensions` and immutable declarations on the actual original frame. Keep the live issuer and attack/continuation, dying and Nullification scopes distinct; capture their real paid/issued intervals once and release only that issuer's scope. Visibility reads do not requalify skills or scan character proof histories, and suspension does not change the original attack state or authorize new effects. Public Hand reveal retains its own window protocol within the shared visibility answer; continuation qualification reads only issued declarations and its actual issuer window, never aggregate visibility.
 
 ## Response requirements and applied relations
@@ -66,6 +70,7 @@ Required when changing these mechanisms or their consumers. See the
 - A live counterspell response prohibition reads the current native node's actor and the queried responder. Shishi uses this query to restrict a recorded damage source while the current incoming counterspell belongs to Lü Yi. Physical and zero-material producers consult the same prohibition.
 - Gangshu expires the counterspell actor's original increases from the native completion when the accepted node actually offsets the incoming card. An autonomous response using Haoshi material retains that material's provider separately.
 - A Haoshi hand-loan refill reads the exact grant that authorized the accepted physical borrowed card. The original movement must empty the provider's hand. The first two such movements per grant use that grant's skill definition to set the refill target, and the refill and its children return to the original movement.
+- For an original counterspell from a public persistent pile, the native response window records the selected card's exact access permission before rank or appearance observers read its location. This permission covers only that provider and material in that window. It does not convert the card or grant the observer's skill.
 - A single physical counterspell names its user on the original Processing-to-discard movement after the native response binds. The movement keeps its original batch and sequence. Xunxian checks that entry when it offers the entity to a qualified recipient.
 
 - When a counterspell replies to another counterspell, its native window retains only the immediately answered payment receipt alongside its own. An exchange giving that earlier play verifies its action, chain position and current physical entries before delivery.
@@ -109,3 +114,5 @@ An owner returning the remainder of a private reveal to either pile end receives
 - Qingyan's suspension tracks the entries during which its cards were shown. Leaving one of those entries retires that card from the suspension. A later hand entry can qualify only through a new Qingyan show, even when the physical card is the same.
 
 - Public show history uses `IPublicCardRevealHistoryQueries` over shared native samples. Capture only source facts missing from the original reveal event; rules retain their actual residency, phase, turn and material-disclosure semantics instead of rebuilding character event ledgers.
+
+- A faction-supplied Slash uses the provider's published physical card and conversion choice, even when the requester started with an unconverted skill action. Validate the selected source against the provider's current legal conversions. For a Slash supplied as a response, restore the response window's actual parent through `SetResponseParentStep`. A Duel caused by Lijian resumes its program skill frame, while a physical Duel resumes its card-use frame.

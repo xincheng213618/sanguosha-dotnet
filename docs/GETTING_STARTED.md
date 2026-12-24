@@ -23,7 +23,7 @@ dotnet run --project samples/CardGame.Headless -- --custom-general
 
 ## 中文
 
-无界面示例通过 `Submit` 开局和选将，检查对手手牌的隐藏，并比较 checkpoint 恢复及命令重放后的各座位视图。完整流程和预期输出见 [示例说明](../samples/CardGame.Headless/README.md)。运行 WPF 客户端需要 Windows。
+无界面示例通过 `Submit` 开局和选将，检查对手手牌的隐藏，并比较 checkpoint 恢复及命令重放后的各座位视图。完整流程和预期输出见 [示例说明](../samples/CardGame.Headless/README.md)。
 
 `--custom-general` 提供宿主自带内容的例子。`IGameContentPackage.Register` 注册武将，派生模式通过 `GeneralPoolIds` 让其可选。宿主用 `ContentRegistry.Build` 组装标准包和练习包。见 [练习内容包](../samples/CardGame.Headless/TrainingGeneralPackage.cs) 和 [宿主入口](../samples/CardGame.Headless/Program.cs)。
 
@@ -33,7 +33,7 @@ dotnet run --project samples/CardGame.Headless -- --custom-general
 
 ## English
 
-The headless sample submits a start command and a general selection. It checks hidden hands and compares every seat's view after checkpoint restoration and command replay. See the [sample README](../samples/CardGame.Headless/README.md) for expected output. The WPF client requires Windows.
+The headless sample submits a start command and a general selection. It checks hidden hands and compares every seat's view after checkpoint restoration and command replay. See the [sample README](../samples/CardGame.Headless/README.md) for expected output.
 
 `--custom-general` shows a host-supplied `IGameContentPackage`. It registers a general and adds it to a separate mode's `GeneralPoolIds`. The host combines the standard and training packages with `ContentRegistry.Build`. See the [training package](../samples/CardGame.Headless/TrainingGeneralPackage.cs) and [host source](../samples/CardGame.Headless/Program.cs).
 

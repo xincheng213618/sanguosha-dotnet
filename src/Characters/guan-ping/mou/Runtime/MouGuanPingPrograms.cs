@@ -61,12 +61,14 @@ internal sealed class MouGuanPingSelection : IProgramSelectionSourceProvider
     public bool TryBuild(ProgramSelectionContext c, ProgramSelectionCandidates result, IProgramSelectionQueries queries)
     {
         if (c.SkillId != MouGuanPingComposition.Skill) return false;
-        var q = queries.Get<IMouGuanPingFacts>(); var groups = q.Groups(c.OwnerSeat);
-        result.VariableInput = true; result.MultiCardUses = groups;
-        result.Cards = groups.SelectMany(g => g.Cards).Select(x => x.Id).Distinct().Order().ToArray(); return true;
+        result.SetVariableGroups(queries.Get<IMouGuanPingFacts>().Groups(c.OwnerSeat));
+        return true;
     }
-    public void BuildTargets(ProgramSelectionContext c, ProgramSelectionCandidates result, IProgramSelectionQueries queries) =>
-        result.Targets = result.MultiCardUses.SelectMany(g => queries.Get<IMouGuanPingFacts>().Targets(c.OwnerSeat, g.Cards)).Distinct().Order().ToArray();
+    public void BuildTargets(ProgramSelectionContext c, ProgramSelectionCandidates result, IProgramSelectionQueries queries)
+    {
+        var facts = queries.Get<IMouGuanPingFacts>();
+        result.BuildGroupTargets(group => facts.Targets(c.OwnerSeat, group.Cards));
+    }
 }
 [ProgramSelectionModule(ProgramSelectionStage.PhaseLimit, 35000, SkillProgramEffectOp.UseSelectedCardsAs)]
 internal sealed class MouGuanPingPhaseLimit : IProgramSelectionPhaseLimitProvider

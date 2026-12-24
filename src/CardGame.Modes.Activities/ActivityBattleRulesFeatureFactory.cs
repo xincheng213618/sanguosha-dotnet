@@ -16,7 +16,8 @@ public sealed class ActivityBattleRulesFeatureFactory : IGameModeFeatureFactory
         if (mode.ModeKind == ContentModeKind.Survival)
             features.Add(new WenheBattleRulesFeature(mode, options, context.GetHost<IModeBattleRulesHost>(), context.GetHost<IWenheRuleFlowHost>()));
         if (mode.GuanduActivity is not null)
-            features.Add(new GuanduBattleRulesFeature(mode, context.GetHost<IModeBattleRulesHost>(), context.GetHost<IGuanduEventFlowHost>()));
+            features.Add(new GuanduBattleRulesFeature(mode, options.HumanSeats is not null,
+                context.GetHost<IModeBattleRulesHost>(), context.GetHost<IGuanduEventFlowHost>()));
         if (mode.DragonBoatActivity is not null)
             features.Add(new DragonBoatBattleRulesFeature(mode, context.GetHost<IModeBattleRulesHost>()));
         return new ModeFeatureBundle(features);

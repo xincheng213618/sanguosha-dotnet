@@ -66,19 +66,15 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
             return context.SourceSeat;
         if (ShiPxActiveSwap(frame.OwnerSeat) is not { } swap)
             return null;
-        return ShiPxRiderSide(swap, batch.Movements) switch
-        {
-            "self" => frame.OwnerSeat,
-            "target" => swap.TargetSeat,
-            _ => null
-        };
+        return ShiPxRiderMovement(swap, batch.Movements) is { } index && context.MovementIndex == index
+            ? context.SourceSeat : null;
     }
 
     [ProgramPipelineHook(ProgramPipelinePhase.CreateMovementContext, 68500)]
-    internal ProgramSkillWindowContext? CreateSpringAutumnHandLossContext(CardsMovedTriggerWindowFrame frame,
+    internal ProgramSkillWindowContext? CreateKuangxiangHandLossContext(CardsMovedTriggerWindowFrame frame,
         ProgramTriggerCandidate candidate)
     {
-        if (candidate.SkillId != ShiPangXiComposition.SpringAutumnKuangxiangSkill ||
+        if (!ShiPangXiComposition.IsKuangxiang(candidate.SkillId) ||
             candidate.BindingId != ShiPangXiComposition.KuangxiangRiderTrigger)
             return null;
         return new(SkillProgramTriggerWindow.CardsMoved, frame.Id, candidate.OwnerSeat,
@@ -88,10 +84,10 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
     }
 
     [ProgramTriggerProof(ProgramTriggerProofPhase.MovementOwner, 68500, ProgramTriggerProofMatch.Decision)]
-    internal bool? ProveSpringAutumnHandLoss(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
+    internal bool? ProveKuangxiangHandLoss(SkillProgramTrigger trigger, ProgramTriggerCandidate candidate,
         ProgramSkillWindowContext context)
     {
-        if (candidate.SkillId != ShiPangXiComposition.SpringAutumnKuangxiangSkill || !IsShiPxRiderTrigger(trigger))
+        if (!ShiPangXiComposition.IsKuangxiang(candidate.SkillId) || !IsShiPxRiderTrigger(trigger))
             return null;
         return context.MovementBatch is { } batch &&
             _resolutionStackOperations._resolutionStack.LastOrDefault() is CardsMovedTriggerWindowFrame window &&
@@ -102,6 +98,7 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
             context.OccurrenceIndex == candidate.OccurrenceIndex && context.TargetSeat == candidate.OwnerSeat &&
             batch.Movements[candidate.OccurrenceIndex] is { From: { Zone: CardZoneKind.Hand } from } movement &&
             movement.To != from && context.SourceSeat == from.OwnerSeat &&
-            batch.SourceCounts.Any(count => count.Location == from && count.CountBefore > 0 && count.CountAfter == 0);
+            batch.SourceCounts.Any(count => count.Location == from && count.CountBefore > 0 &&
+                (candidate.SkillId == ShiPangXiComposition.KuangxiangSkill || count.CountAfter == 0));
     }
 }

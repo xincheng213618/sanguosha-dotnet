@@ -69,7 +69,9 @@ internal sealed partial class CoreGameEngineDeckEquipmentProgramsRuntime
             !_coreCardUseModulesOperations.IsCardUseForbidden(targetSeat, c.Kind, CardActionType.Use) &&
             !_coreHandComparisonOperations.IsSelfTargetForbiddenAction(target, c.Kind, [targetSeat]) &&
             !_coreResponseEntityExchangeOperations.IsResponseEntityRestricted(targetSeat, c.Id) &&
-            !_coreProgramPhaseColorRestrictionsOperations.IsPlayPhasePhysicalCardRestricted(target, c))
+            !_coreProgramPhaseColorRestrictionsOperations.IsPlayPhasePhysicalCardRestricted(target, c) &&
+            _coreCardUseModulesOperations.FilterTurnCardUseRestrictions(target,
+                [new LegalAction(LegalActionKind.Equip, c.Id, null, c.DisplayName)], c).Count != 0)
             .OrderBy(c => c.Id).ToArray() : [];
         if (outcome is not null)
         {

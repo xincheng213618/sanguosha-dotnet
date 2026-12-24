@@ -731,7 +731,7 @@ internal sealed partial class CoreGameEngineProgramLifecycleRuntime
         }).OrderByDescending(candidate => candidate.Estimate.Score).ThenBy(candidate => candidate.TargetSeat).First();
     }
 
-    [ProgramAiChoice(SkillProgramEffectOp.SelectTarget)]
+    [ProgramAiChoice(SkillProgramEffectOp.SelectTarget, SkillProgramEffectOp.SelectRedJudgmentFireTarget)]
     internal PromptChoice SelectAiCompositionTarget(PendingDecision decision, ProgramSkillFrame frame)
     {
         var owner = _coreMatchParticipantsPlayersAccess._players[decision.PlayerSeat];

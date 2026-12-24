@@ -8,6 +8,7 @@ public sealed record ModeEncounterFacts(bool SetupComplete, bool HasWinner, int 
     int HumanSeat, int CurrentSeat, int TurnNumber, TurnPhase Phase, int ResolutionCount,
     DecisionKind? PendingDecisionKind, IReadOnlyList<ModeEncounterPlayerFacts> Players)
 {
+    public int ActivityOriginSeat { get; init; } = Math.Max(0, HumanSeat);
     public IReadOnlyList<ModeEncounterPlayerFacts> Players { get; } =
         Array.AsReadOnly((Players ?? throw new ArgumentNullException(nameof(Players))).ToArray());
 }

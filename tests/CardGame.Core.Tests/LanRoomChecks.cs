@@ -78,6 +78,14 @@ internal static class LanRoomChecks
                     Require(v.Game is not null && v.Game.HumanSeat == v.ViewerSeat && v.Game.Seed is null, "Primary-view or seed leak.");
                     Require(v.Game!.Players.All(player => player.Seat == v.ViewerSeat || player.Hand.Count == 0), "Foreign hand leaked.");
                     Require(v.Game.PendingDecision is not null || v.Actions.Count == 0, "Another seat's actions leaked.");
+                    if (v.Game.PendingDecision is { Kind: DecisionKind.PlayCard } play)
+                    {
+                        var hand = v.Game.Players.Single(p => p.Seat == v.ViewerSeat).Hand;
+                        Require(play.PlayerSeat == v.ViewerSeat && v.HandGuidance is { } hints &&
+                            hints.Select(h => h.CardId).Order().SequenceEqual(hand.Select(c => c.Id).Order()),
+                            "Guidance was not restricted to all and only the player's own hand.");
+                    }
+                    else Require(v.HandGuidance is null, "A player received another seat's hand hints.");
                     var json = JsonSerializer.Serialize(v, LanProtocol.Json);
                     Require(!json.Contains(h.Token) && !json.Contains(g.Token) && !json.Contains("acceptedCommands", StringComparison.OrdinalIgnoreCase), "Host data leaked.");
                 }
@@ -87,6 +95,15 @@ internal static class LanRoomChecks
                 var prompt = current.Game!.PendingDecision!;
                 Require(current.Actions.Select(a => a.Id).Distinct().Count() == current.Actions.Count,
                     "Two actions shared a command handle.");
+                if (prompt.Kind == DecisionKind.DiscardCards)
+                {
+                    var owner = current.Game.Players.Single(player => player.Seat == current.ViewerSeat);
+                    var suggested = current.Actions.Single().RecommendedCardIds;
+                    Require(suggested?.Count == prompt.RequiredCardCount && suggested.Distinct().Count() == suggested.Count &&
+                        suggested.All(id => prompt.ValidCardIds.Contains(id) && owner.Hand.Any(card => card.Id == id)),
+                        "Discard suggestions included a hidden or ineligible card.");
+                }
+                else Require(current.Actions.All(a => a.RecommendedCardIds is null), "Discard advice escaped its prompt.");
                 if (prompt.Kind == DecisionKind.SelectGeneral)
                     Require(current.Actions.All(a => a.Kind == "SelectGeneral" && a.General is { BaseHp: > 0 } g &&
                         prompt.ValidContentIds.Contains(g.Id) && a.Id == "general:" + g.Id), "Invalid general metadata.");

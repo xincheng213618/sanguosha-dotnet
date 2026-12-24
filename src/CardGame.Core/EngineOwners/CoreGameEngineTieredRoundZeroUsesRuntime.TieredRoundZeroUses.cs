@@ -371,7 +371,10 @@ internal sealed partial class CoreGameEngineTieredRoundZeroUsesRuntime
     internal bool FinishTieredRoundZeroAttack(NativeOwners.CardAttackHandle attack, out bool paused)
     {
         paused = false;
-        if (attack.Card is not null || !IsTieredRoundZeroUse(attack.ResolutionId) || attack.EffectiveCardKind is not { } kind || !CoreNativeCardClassificationsRuntime.IsSlashCard(kind) && kind != CardKind.Duel && kind != CardKind.AgainstCurrent && !(kind == CardKind.FireAttack && _coreTieredRoundZeroReturnsOperations.MatchesTieredRoundZeroFireAttackAttack(attack)))
+        if (attack.Card is not null || !IsTieredRoundZeroUse(attack.ResolutionId) || attack.EffectiveCardKind is not { } kind ||
+            !CoreNativeCardClassificationsRuntime.IsSlashCard(kind) &&
+            kind is not (CardKind.Duel or CardKind.AgainstCurrent or CardKind.QizhengXiangsheng) &&
+            !(kind == CardKind.FireAttack && _coreTieredRoundZeroReturnsOperations.MatchesTieredRoundZeroFireAttackAttack(attack)))
             return false;
         var use = _coreCardUseLifecycleOperations.LifecycleCardUse(attack.ResolutionId)!;
         _coreNativeCardUseFramesOperations.SetCardUseStep(use.Id, ResolutionFrameStep.Completed);

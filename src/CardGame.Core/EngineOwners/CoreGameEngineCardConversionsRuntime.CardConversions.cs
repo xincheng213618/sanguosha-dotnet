@@ -566,6 +566,15 @@ internal sealed partial class CoreGameEngineCardConversionsRuntime
     {
         if (choice.Cards.Count != 1 || !choice.Parameters.ContainsKey("response-card-kind"))
             return;
+        if (choice.Parameters.GetValueOrDefault("response") == "faction-slash-slash" &&
+            _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest is { AwaitingProviders: true } request &&
+            IsFactionSlashUse(request))
+        {
+            // The provider's published card choice owns this use, including a native Slash.
+            // The requester's action (e.g. Jijiang) may still carry its empty conversion choice.
+            _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._selectedUseConversion = null;
+            _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._hasSelectedUseConversionChoice = false;
+        }
         if (TryReadConversionSource(choice.Parameters, out var source))
         {
             _coreGameEngineCardConversionsHasSelectedResponseConversionChoiceHasSelectedUseConversionChoiceSelectedResponseConversionSelectedUseConversionAccess._selectedResponseConversion = source;

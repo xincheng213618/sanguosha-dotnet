@@ -92,7 +92,7 @@ internal sealed partial class CoreGameEnginePrepPoisonOutcomesRuntime
         _coreHpChangeProgramsOperations.RecordHpChange(frameId, null, targetSeat, before, target.Hp, HpChangeKind.Loss);
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new ProgramSkillHpLostEvent(frameId, skillId, targetSeat, lost, target.Hp) { CompletedCardUseResolutionId = completedCardUseResolutionId });
         afterPayment?.Invoke(before, target.Hp, lost);
-        if (target.Hp > 0)
+        if (target.Hp > 0 || !_coreDyingCursorRuntimeOperations.Value.PrepareProgramHpLossDying(frameId, targetSeat))
             return SkillProgramStepOutcome.Continue;
         _coreSkillProgramsOperations.BeginProgramSkillDying(frameId, target);
         return SkillProgramStepOutcome.AwaitChild;

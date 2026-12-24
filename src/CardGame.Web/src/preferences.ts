@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { artKey, skins } from './art'
 
 export interface Preferences {
   name: string
@@ -7,32 +8,77 @@ export interface Preferences {
   speed: number
   effects: boolean
   sounds: boolean
+  volume: number
+  voices: boolean
+  music: boolean
   military: boolean
   count: 5 | 8
 }
 
 const key = 'card.profile'
+const volume = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
 function read(): Preferences {
   let prefs: Partial<Preferences> = {}
-  try { prefs = JSON.parse(localStorage.getItem(key) || '{}') || {} } catch { /* use defaults */ }
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(key) || '{}')
+    if (object(stored)) prefs = stored
+  } catch { /* the current game remains playable without browser storage */ }
   return {
     name: (typeof prefs.name === 'string' && prefs.name.trim()) || '行云' + Math.floor(Math.random() * 900 + 100),
-    avatar: prefs.avatar || 'classic:zhao-yun',
-    skins: prefs.skins ?? {},
+    avatar: typeof prefs.avatar === 'string' && prefs.avatar || 'classic:zhao-yun',
+    skins: object(prefs.skins) ? Object.fromEntries(Object.entries(prefs.skins).filter(([,id]) => typeof id === 'string')) : {},
     speed: [0.7, 1, 2].includes(Number(prefs.speed)) ? Number(prefs.speed) : 1,
-    effects: prefs.effects ?? !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    effects: typeof prefs.effects === 'boolean' ? prefs.effects : !matchMedia('(prefers-reduced-motion: reduce)').matches,
     sounds: prefs.sounds === true,
-    military: prefs.military ?? true,
+    volume: volume(prefs.volume) ? prefs.volume : .4,
+    voices: prefs.voices !== false,
+    music: prefs.music !== false,
+    military: prefs.military !== false,
     count: prefs.count === 5 ? 5 : 8,
   }
 }
+
+// Desktop files contain presentation settings only. Validate everything before changing
+// the profile, and never accept media paths or a replacement browser/room identity.
+export async function desktopSettings(file: File) {
+  if (file.size > 65536) throw new Error('设置文件不能超过 64 KB。')
+  let data: unknown
+  try { data = JSON.parse(await file.text()) } catch { throw new Error('无法读取设置，请选择 preferences.json。') }
+  if (!object(data) || data.FormatVersion !== 1 || !volume(data.SoundVolume) ||
+      typeof data.SoundEnabled !== 'boolean' || typeof data.MotionEnabled !== 'boolean' ||
+      ('MusicEnabled' in data && typeof data.MusicEnabled !== 'boolean') ||
+      ('VoiceEnabled' in data && typeof data.VoiceEnabled !== 'boolean'))
+    throw new Error('设置格式或版本不匹配，原设置已保留。')
+  const original = data.GeneralSkins ?? {}
+  if (!object(original) || Object.keys(original).length > 512)
+    throw new Error('皮肤设置格式不正确。')
+  const active = new Map<string, string>()
+  let ignored = 0
+  for (const [id, skin] of Object.entries(original)) {
+    if (!id || id.length > 100 || typeof skin !== 'string' || !skin.trim() || skin.length > 100)
+      throw new Error('皮肤设置格式不正确。')
+    if (skins(id).some(option => option.id === skin)) active.set(artKey(id), skin)
+    else ignored++
+  }
+  const changes = {
+    effects: data.MotionEnabled, sounds: data.SoundEnabled, volume: data.SoundVolume,
+    music: data.MusicEnabled !== false, voices: data.VoiceEnabled !== false, skins: Object.fromEntries(active),
+  }
+  return { changes, ignored }
+}
+
 export function usePreferences() {
   const [prefs, set] = useState(read)
-  function update(changes: Partial<Preferences>) {
-    const next = { ...prefs, ...changes }
+  const latest = useRef(prefs)
+  const [unsaved, flag] = useState(false)
+  const update = useCallback((changes: Partial<Preferences>) => {
+    const next = { ...latest.current, ...changes }
+    latest.current = next
     set(next)
-    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* only this session */ }
-  }
-  return { prefs, update }
+    try { localStorage.setItem(key, JSON.stringify(next)); flag(false) } catch { flag(true) }
+  }, [])
+  return { prefs, update, unsaved }
 }
 export type Profile = ReturnType<typeof usePreferences>

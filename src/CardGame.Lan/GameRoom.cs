@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using CardGame.Content.Standard;
 using CardGame.Core;
+using CardGame.Presentation;
 
 namespace CardGame.Lan;
 
@@ -19,6 +21,7 @@ public sealed partial class GameRoom
         public Queue<Guid> RequestOrder { get; } = new();
     }
     private readonly object _gate = new();
+    internal IGameExceptionReportStore? Reports { get; init; }
     private readonly Member?[] _members;
     private readonly bool[] _ai;
     private readonly Dictionary<int, LanSeatBot> _replacements = [];
@@ -39,11 +42,14 @@ public sealed partial class GameRoom
     public string Name { get; }
     public LanMode Mode { get; }
     internal bool IsQuickMatch { get; init; }
+    internal ContentRegistry? OverrideContent { get; init; }
+    internal CreateRoomRequest? Setup { get; init; }
 
     public GameRoom(string id, string name, LanMode mode, Func<int>? seedSource = null, TimeProvider? clock = null)
     {
         Id = id; Name = ValidateName(name, "房间名称"); Mode = mode;
         _members = new Member?[mode.PlayerCount]; _ai = new bool[mode.PlayerCount];
+        for (var seat = 0; seat < _ai.Length; seat++) _ai[seat] = FixedAi(seat);
         _seedSource = seedSource ?? (() => RandomNumberGenerator.GetInt32(int.MaxValue));
         _clock = clock ?? TimeProvider.System;
         _lastActivity = _clock.GetTimestamp();
@@ -57,9 +63,10 @@ public sealed partial class GameRoom
             if (_retired) throw new RoomException("房间已经关闭。", 404);
             if (_phase != RoomPhase.Waiting) throw new RoomException("本局已开始，不能加入新玩家。", 409);
             var seat = requestedSeat ?? Enumerable.Range(0, _members.Length).FirstOrDefault(i => _members[i] is null && !_ai[i], -1);
-            if (seat < 0 || seat >= _members.Length || _members[seat] is not null || _ai[seat])
+            if (seat < 0 || seat >= _members.Length || FixedAi(seat) || _members[seat] is not null || _ai[seat])
                 throw new RoomException("这个房间没有可用的空位。", 409);
             var firstHuman = _members.All(m => m is null);
+            if (!firstHuman && (!Mode.Multiplayer || IsQuickMatch)) throw new RoomException("这个模式仅支持单人对局。", 409);
             if (firstHuman) _hostSeat = seat;
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var member = new Member(ValidateName(name, "玩家昵称"), token, _clock.GetTimestamp()) { Ready = firstHuman };
@@ -73,8 +80,40 @@ public sealed partial class GameRoom
     // Lobby reads cannot wait on an unrelated room's AI or game initialization.
     public RoomSummary Summary() => _summary;
     private RoomSummary SummaryCore() => new(Id, Name, Mode.Id, Mode.Name, _members.Length,
-        _members.Count(m => m is not null), _ai.Count(ai => ai), _phase);
+        _members.Count(m => m is not null), _ai.Count(ai => ai), _phase)
+        { TeamNames = Mode.TeamNames, DeckId = Setup?.DeckId ?? Mode.DeckId, HumanTeamId = HumanTeamId };
     public RoomView Read(string token) { lock (_gate) return View(Authenticate(token)); }
+    public IReadOnlyList<LanBattleCue> ReadCues(string token, long after, long through)
+    {
+        lock (_gate)
+        {
+            Authenticate(token);
+            return _feed.ReadRange(after, through);
+        }
+    }
+
+    private (int Seat, PlayAdvice Advice)? _advice;
+    public PlayAdvice Advice(string token)
+    {
+        lock (_gate)
+        {
+            var seat = Authenticate(token);
+            var view = View(seat).Game;
+            if (_phase != RoomPhase.Playing || _game is null || view is not
+                { Status: EngineStatus.AwaitingHumanPlay, PendingDecision.Kind: DecisionKind.PlayCard } ||
+                view.PendingDecision.PlayerSeat != seat || view.HumanSeat != seat)
+                throw new RoomException("请在自己的出牌阶段查看建议。", 409);
+            if (_advice is { } cached && cached.Seat == seat && cached.Advice.Revision == view.Revision)
+                return cached.Advice;
+            var recast = _game.Events.Reverse().TakeWhile(item => item.Payload is not TurnStartedEvent)
+                .Select(item => item.Payload).OfType<CardRecastEvent>()
+                .Where(item => item.ActorSeat == seat).Select(item => item.CardId);
+            var advice = PlayAdvisor.Recommend(view, _game.GetLegalActions(seat), recast)
+                ?? throw new RoomException("当前没有可用的出牌建议。", 409);
+            _advice = (seat, advice);
+            return advice;
+        }
+    }
 
     /// <summary>Wait for a newer room view without queuing private payloads on a slow connection.</summary>
     public Task WaitForChangeAsync(string token, long version, CancellationToken cancellationToken)
@@ -97,6 +136,7 @@ public sealed partial class GameRoom
             if (_members.Any(member => member is not null) &&
                 (_activeStreams > 0 || _clock.GetElapsedTime(_lastActivity) < TimeSpan.FromHours(2))) return false;
             _retired = true;
+            ScheduleDeadline();
             return true;
         }
         finally { Monitor.Exit(_gate); }
@@ -132,6 +172,7 @@ public sealed partial class GameRoom
                     case "ai:remove":
                         if (edit.Seat is not { } seat || seat < 0 || seat >= _members.Length || _members[seat] is not null)
                             throw new RoomException("请选择空位或 AI 座位。");
+                        if (FixedAi(seat)) throw new RoomException("活动固定角色不能换座。", 409);
                         _ai[seat] = edit.Operation == "ai:add";
                         Changed($"{seat + 1} 号位{(_ai[seat] ? "已添加 AI" : "已设为空位")}。");
                         break;
@@ -177,14 +218,14 @@ public sealed partial class GameRoom
             AdvanceMatch(_game.Events.Count);
             Changed($"{message}，{seat + 1} 号位由 AI 接管。");
         }
-        catch { FaultMatch(); throw; }
+        catch (Exception error) { throw FaultMatch(error, "leave"); }
     }
 
     public RoomReply Submit(string token, RoomInput input)
     {
         lock (_gate)
         {
-            var seat = Authenticate(token);
+            var seat = Authenticate(token, out var elapsed);
             var member = _members[seat]!;
             if (input.RequestId == Guid.Empty) throw new RoomException("操作缺少请求编号。");
             var fingerprint = JsonSerializer.Serialize(input, LanProtocol.Json);
@@ -198,23 +239,21 @@ public sealed partial class GameRoom
             {
                 try
                 {
-                    var command = LanActions.CreateCommand(_game, seat, input);
+                    var command = LanActions.CreateCommand(_game, seat, input, IsQuickMatch);
                     var eventIndex = _game.Events.Count;
-                    var result = _game.Submit(command);
+                    var clockChanged = CommitElapsed(elapsed);
+                    if (clockChanged) command = command with { ExpectedRevision = _game.Revision };
+                    var result = GameDiagnostics.Submit(_game, command, Reports);
                     accepted = result.Accepted;
                     error = result.Error?.Message;
-                    if (accepted)
+                    if (accepted || clockChanged)
                     {
                         AdvanceMatch(eventIndex);
                         Changed(null);
                     }
                 }
                 catch (RoomException exception) when (!accepted) { error = exception.Message; }
-                catch
-                {
-                    FaultMatch();
-                    throw; // Server logs the failure; no private diagnostic data is sent to a player.
-                }
+                catch (Exception failure) { throw FaultMatch(failure, "input"); }
             }
             member.Requests[input.RequestId] = (fingerprint, accepted, error);
             member.RequestOrder.Enqueue(input.RequestId);
@@ -227,28 +266,40 @@ public sealed partial class GameRoom
     {
         try
         {
-            _game = GameEngine.CreateStandard(new GameOptions
+            var seed = _seedSource();
+            var options = Mode.Id == WushuangMode.ModeId ? StandardWushuangContentRegistry.CreateOptions(seed) : new GameOptions
             {
-                Seed = _seedSource(), PlayerCount = Mode.PlayerCount,
-                ModeId = Mode.ContentModeId, HumanSeat = _hostSeat, HumanRole = null,
-                HumanSeats = Enumerable.Range(0, _members.Length).Where(i => _members[i] is not null).ToArray(),
-                UseInteractiveSetup = true, ConfirmOpeningHand = false,
+                Seed = seed, PlayerCount = Mode.PlayerCount, ModeId = Mode.ContentModeId, DeckId = Setup?.DeckId,
+                HumanRole = Setup?.HumanRole,
+                HumanGuanduRole = Setup?.HumanGuanduRole, WenheAspirationRank = Setup?.WenheAspirationRank,
+                UseInteractiveSetup = true,
                 AiPolicyVersion = AiDecisionPolicy.CurrentVersion
-            }, LanContent.Content);
-            var start = _game.Submit(new StartGameCommand());
+            };
+            _game = GameEngine.CreateStandard(options with
+            {
+                HumanSeat = _hostSeat,
+                HumanSeats = IsQuickMatch || !Mode.Multiplayer ? null :
+                    Enumerable.Range(0, _members.Length).Where(i => _members[i] is not null).ToArray(),
+                HumanTeamId = IsQuickMatch ? HumanTeamId ?? options.HumanTeamId : HumanTeamId,
+                ConfirmOpeningHand = Setup?.ConfirmOpeningHand ?? false,
+                UseInteractiveDiscard = Setup?.ManualDiscard ?? true
+            }, OverrideContent ?? LanContent.ForMode(Mode));
+            var start = GameDiagnostics.Submit(_game, new StartGameCommand(), Reports);
             if (!start.Accepted) throw new InvalidOperationException(start.Error?.Message);
             Pump();
             AddPublicEvents(0);
-            _phase = RoomPhase.Playing;
-            Changed("对局开始，请按各自的提示选将，AI 自动选将。");
+            _phase = _game.State.Status == EngineStatus.Completed ? RoomPhase.Completed : RoomPhase.Playing;
+            Changed(_phase == RoomPhase.Completed ? "本局已结束。" : "对局开始，请按各自的提示操作。");
         }
-        catch { _phase = RoomPhase.Faulted; Changed("开局失败，请查看服务端日志。"); throw; }
+        catch (Exception error) { throw FaultMatch(error, "start"); }
     }
 
-    private void FaultMatch()
+    private Exception FaultMatch(Exception error, string operation)
     {
+        var incident = Reports is null ? error : GameDiagnostics.Capture(error, operation, Reports, _game);
         _phase = RoomPhase.Faulted;
-        Changed("对局遇到异常，房间已暂停。请查看服务端日志。");
+        Changed(incident is GameFaultException report ? report.Message : "对局遇到异常，房间已暂停。请查看服务端日志。");
+        return incident;
     }
 
     private void AdvanceMatch(int eventIndex)
@@ -275,39 +326,91 @@ public sealed partial class GameRoom
                 if (_members[seat] is null && !_replacements.ContainsKey(seat)) continue;
                 var view = game.CreateSnapshot(seat);
                 if (view.PendingDecision is null) continue;
-                if (_members[seat] is not null) return;
-                command = _replacements[seat].Decide(view, game.GetLegalActions(seat));
+                if (_members[seat] is not null)
+                {
+                    command = ForcedAnswer(game, view.PendingDecision);
+                    if (command is null) return;
+                    break;
+                }
+                var bot = _replacements[seat];
+                command = view.Wushuang is { CanShop: true } shop
+                    ? bot.DecideShop(view, shop, game.ContentRegistry)
+                    : bot.Decide(view, game.GetLegalActions(seat));
                 break;
             }
             // Some native continuations intentionally return Running before the next decision.
             if (command is null)
             {
+                // A simultaneous invitation can be waiting exclusively for independent
+                // NPC choices. Ordinary Advance commands never answer that boundary.
+                if (GameDiagnostics.TryAnswerParticipants(game, Reports))
+                {
+                    advances = 0;
+                    continue;
+                }
                 if (++advances > 4) throw new InvalidOperationException("The match did not reach a player boundary.");
                 command = new AdvanceCommand(game.Revision);
             }
             else advances = 0;
-            var result = game.Submit(command);
+            var result = GameDiagnostics.Submit(game, command, Reports);
             if (!result.Accepted) throw new InvalidOperationException(result.Error?.Message);
         }
     }
 
+    private static AnswerPromptCommand? ForcedAnswer(GameEngine game, PendingDecision prompt)
+    {
+        // These two private windows sometimes have no choice at all. Do not auto-answer
+        // another kind of prompt, a rescue skill, or a window with an optional reveal.
+        if (prompt.Choices is not [var choice] || prompt.ValidCardIds.Count != 0 || choice.Cards.Count != 0)
+            return null;
+        var forced = prompt.Kind switch
+        {
+            DecisionKind.RescueDying => choice.Parameters.GetValueOrDefault("response") == "let-die",
+            DecisionKind.SelectTargetCard when prompt.IncomingCard is CardKind.Snatch or CardKind.Dismantlement =>
+                prompt.IsPrivate && choice.Parameters.GetValueOrDefault("action") == "target-card-slot" &&
+                choice.Parameters.GetValueOrDefault("slot-index") == "0",
+            _ => false
+        };
+        return forced && game.GetLegalActions(prompt.PlayerSeat).Count == 0
+            ? new AnswerPromptCommand(prompt.PlayerSeat, prompt.PromptId, choice.Id, game.Revision)
+            : null;
+    }
+
     private RoomView View(int seat)
     {
-        if (_views.TryGetValue(seat, out var cached)) return cached;
+        if (_views.TryGetValue(seat, out var cached)) return WithClock(cached);
         var seats = Enumerable.Range(0, _members.Length).Select(i => new RoomSeat(i,
             _members[i] is not null ? RoomSeatKind.Human : _ai[i] ? RoomSeatKind.Ai : RoomSeatKind.Empty,
-            _members[i]?.Name ?? (_ai[i] ? $"AI {i + 1}" : "空位"), _members[i]?.Ready ?? _ai[i], i == _hostSeat)
-            { CanRelease = _phase is RoomPhase.Waiting or RoomPhase.Playing && _members[i]?.CanRelease == true }).ToArray();
+            _members[i]?.Name ?? (_ai[i] ? AiSeatName(i) : "空位"), _members[i]?.Ready ?? _ai[i], i == _hostSeat)
+            {
+                FixedAi = FixedAi(i),
+                CanRelease = _phase is RoomPhase.Waiting or RoomPhase.Playing && _members[i]?.CanRelease == true
+            }).ToArray();
         // Never use GameEngine.State/CommandResult.State here: they belong to the legacy primary viewer.
         var game = _game is not null && !_game.IsFaulted ? _game.CreateSnapshot(seat) : null;
         if (game is not null && _replacements.Count > 0)
             game = game with { Players = game.Players.Select(player => _replacements.ContainsKey(player.Seat)
                 ? player with { IsHuman = false } : player).ToArray() };
-        var view = new RoomView(_summary, _version, seat, seat == _hostSeat, seats, game,
-            _phase == RoomPhase.Playing ? LanActions.Describe(_game!, seat) : [], _messages.ToArray())
-            { Cues = _feed.Snapshot };
+        var play = _phase == RoomPhase.Playing && game is { PendingDecision.Kind: DecisionKind.PlayCard } &&
+            game.HumanSeat == seat && game.PendingDecision.PlayerSeat == seat && game.Wushuang is not { CanShop: true }
+            ? _game!.GetPlayActionView(seat) : null;
+        var actions = play is not null ? LanActions.DescribePlay(game!, play.LegalActions)
+            : _phase == RoomPhase.Playing ? LanActions.Describe(_game!, seat, IsQuickMatch) : [];
+        var view = new RoomView(_summary, _version, seat, seat == _hostSeat, seats, game, actions, _messages.ToArray())
+        {
+            HandGuidance = play?.HandGuidance,
+            QuickIdentity = IsQuickMatch && Mode.Category == "identity" && seat == _hostSeat &&
+                game?.PendingDecision?.Kind == DecisionKind.SelectGeneral &&
+                string.IsNullOrEmpty(game.Players[seat].GeneralId) ? Setup : null,
+            Cues = _feed.Snapshot,
+            Summary = FinalSummary(seat),
+            WushuangTactics = LanActions.DescribeTactics(game),
+            StageText = ActivityStage(game),
+            Nian = NianStatus(game),
+            SkillProgress = SkillProgressProjector.ForViewer(game, seat, _game?.ContentRegistry)
+        };
         _views[seat] = view;
-        return view;
+        return WithClock(view);
     }
 
     private void AddPublicEvents(int start)
@@ -316,6 +419,7 @@ public sealed partial class GameRoom
         _feed.Append(committed, _game.CreateSnapshot(_hostSeat));
         foreach (var envelope in committed)
         {
+            if (Mode.Category == "activity") ObserveActivity(envelope.Payload);
             var message = envelope.Payload switch
             {
                 CardUsedEvent card => $"{card.SourceSeat + 1} 号位对 {card.TargetSeat + 1} 号位使用【{CardCatalog.Get(card.CardKind).DisplayName}】。",
@@ -326,18 +430,27 @@ public sealed partial class GameRoom
             if (message is not null) _messages.Add(message);
         }
     }
-    private int Authenticate(string token)
+    private int Authenticate(string token) => Authenticate(token, out _);
+
+    private int Authenticate(string token, out int elapsed)
     {
         if (_retired) throw new RoomException("房间已经关闭。", 404);
         var seat = Array.FindIndex(_members, member => member is not null && member.Token == token);
         if (seat < 0) throw new RoomException("房间连接凭证无效，请重新加入。", 401);
         _members[seat]!.LastContact = _lastActivity = _clock.GetTimestamp();
         RefreshPresence();
+        elapsed = ElapsedMilliseconds;
+        if (_clockStarted is not null)
+        {
+            try { ResolveDeadline(elapsed); }
+            catch (Exception error) { throw FaultMatch(error, "deadline"); }
+        }
         return seat;
     }
     private void Changed(string? message)
     {
         _summary = SummaryCore();
+        ScheduleDeadline();
         _lastActivity = _clock.GetTimestamp();
         if (message is not null) _messages.Add(message);
         if (_messages.Count > 60) _messages.RemoveRange(0, _messages.Count - 60);

@@ -1,0 +1,41 @@
+dialog.audio-settings { width:min(95vw,540px); max-height:95dvh }
+.audio-settings .modal-body { padding:10px clamp(15px,3vw,28px) 20px }
+.audio-settings .setting { padding:10px 0 }
+.audio-settings .setting small, .track-picker small { display:block; margin-top:3px; font-size:12px }
+.audio-settings hr { border:0; border-top:1px solid var(--line) }
+.audio-settings .switch { flex-shrink:0 }
+.audio-settings .volume-picker { display:grid; grid-template-columns:88px 1fr 50px }
+.volume-picker input { padding:0; margin:0; border:0; accent-color:var(--gold); cursor:pointer }
+.volume-picker b { color:var(--gold); font-variant-numeric:tabular-nums; text-align:right }
+.audio-switches, .audio-tracks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 26px }
+.audio-tracks { padding-block:9px 15px; border-bottom:1px solid var(--line) }
+.track-picker { display:flex; align-items:center; gap:3px; padding:9px 6px 9px 12px; flex-wrap:wrap; background:#0712138a; border:1px solid var(--line); border-radius:4px }
+.track-picker > div { min-width:0; flex:1; font-size:14px }
+.track-picker b, .settings-import label { color:var(--gold) }
+.track-picker small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.track-picker .icon { width:32px; height:34px; overflow:hidden }
+.track-picker .icon svg { width:18px; height:18px }
+.track-picker [role=alert] { flex-basis:100%; white-space:normal }
+.audio-tracks > small { grid-column:1/-1; font-size:12px }
+.audio-settings [role=alert] { font-size:13px; color:#ffb893; padding-top:5px }
+.audio-settings [role=status] { color:#a9dbb8; margin-top:6px }
+.track-picker label, .settings-import label { position:relative; cursor:pointer; overflow:hidden }
+.track-picker label:focus-within, .settings-import label:focus-within { outline:2px solid var(--gold); outline-offset:2px }
+.audio-settings input[type=file] { position:absolute; inset:0; height:100%; width:100%; opacity:0; cursor:pointer }
+.audio-settings input[type=file]::file-selector-button { cursor:pointer }
+.settings-import { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:16px }
+.settings-import label { display:flex; align-items:center; gap:5px; font-size:14px }
+.settings-import small { font-size:12px }
+.settings-summary { margin-top:15px; line-height:1.9; color:var(--gold) }
+@media(max-width:500px) {
+  .audio-settings .setting { font-size:14px; padding:8px 0; gap:5px }
+  .audio-settings .audio-tracks { grid-template-columns:minmax(0,1fr); gap:7px }
+  .audio-switches { gap:14px }
+  .track-picker { padding:5px 8px }
+  .track-picker > div { display:flex; align-items:center; gap:12px }
+  .track-picker b { flex-shrink:0 }
+  .track-picker small { margin-top:0 }
+  .audio-settings .setting small { font-size:11px }
+  .audio-settings .setting .segments button { font-size:13px; padding-inline:8px }
+  .audio-settings .volume-picker { grid-template-columns:58px 1fr 46px }
+}

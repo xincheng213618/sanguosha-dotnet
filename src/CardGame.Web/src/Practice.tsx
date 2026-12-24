@@ -90,7 +90,7 @@ export function Practice({ profile, close }: { profile: Profile; close: () => vo
     if (percent.current) percent.current.textContent = value + '%'
   }
   const [speed, setSpeed] = useState(profile.prefs.speed)
-  const sounds = useBattleSounds(profile.prefs.sounds)
+  const sounds = useBattleSounds(profile.prefs)
   const {director,host,failed} = useDirector(0, paused ? 0 : speed,
     (cue, scrubbing) => {
       if (!scrubbing) sounds.current?.play(cue)

@@ -12,11 +12,24 @@ internal sealed partial class CoreGameEngineFriendTrioRuntime
     }
 
     internal bool HasFriendTrioAlly(CharacterState owner, string id) => _coreModeAllegianceOperations.ModeAllegiancePolicy.AllowsPublicTeamSkillSynergy && _coreMatchParticipantsPlayersAccess._players.Any(p => p.IsAlive && p.Seat != owner.Seat && _coreTeamActivitiesOperations.SamePublicTeam(owner, p) && (p.General.Id == "friend:" + id || p.SecondaryGeneral?.Id == "friend:" + id));
+    private bool FriendXuanjianUsesSingleCard(CharacterState owner, CardConversionSource source) =>
+        source.SkillId == "equipment:xuanjian" && _coreNationalSkillsOperations.HasRuntimeSkill(owner, "friend:gongli-xu-shu") &&
+        HasFriendTrioAlly(owner, "zhuge-liang");
+
+    internal IEnumerable<int[]> WholeHandSuitPayments(CharacterState owner, CardConversionSource source)
+    {
+        var hand = _corePhysicalOwnedCardQueriesOperations.GetHand(owner);
+        return FriendXuanjianUsesSingleCard(owner, source)
+            ? hand.Select(card => new[] { card.Id })
+            : hand.GroupBy(card => _coreNativeCardAppearanceOperations.EffectiveSuit(owner, card))
+                .Select(group => group.Select(card => card.Id).Order().ToArray());
+    }
+
     internal bool ValidWholeHandSuitConversion(CharacterState owner, IReadOnlyList<Card> cards, CardConversionSource source)
     {
         if (cards.Count == 0 || cards.Any(c => _cardZonesOperations._cardZones.GetLocation(c.Id) != CardLocation.Hand(owner.Seat)))
             return false;
-        if (source.SkillId == "equipment:xuanjian" && _coreNationalSkillsOperations.HasRuntimeSkill(owner, "friend:gongli-xu-shu") && HasFriendTrioAlly(owner, "zhuge-liang"))
+        if (FriendXuanjianUsesSingleCard(owner, source))
             return cards.Count == 1;
         var suit = _coreNativeCardAppearanceOperations.EffectiveSuit(owner, cards[0]);
         return cards.All(c => _coreNativeCardAppearanceOperations.EffectiveSuit(owner, c) == suit) && cards.Select(c => c.Id).Order().SequenceEqual(_corePhysicalOwnedCardQueriesOperations.GetHand(owner).Where(c => _coreNativeCardAppearanceOperations.EffectiveSuit(owner, c) == suit).Select(c => c.Id).Order());

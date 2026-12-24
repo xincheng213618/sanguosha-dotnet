@@ -50,7 +50,7 @@ Core 在普通实体杀的合法动作上附带不可变的 `PublicSlashTraits`�
 
 主动技能可通过 `SelectableCardTargets` 发布费用牌与目标的对应关系，通过 `SelectableTargetSequences` 发布完整有序目标组合。当前策略在选费用、选目标和计算收益时使用同一组约束，防止从各自合法的单项拼出不合法组合。
 
-WPF 新局显式使用 `AiDecisionPolicy.CurrentVersion`，常量与支持范围定义在 `src/CardGame.Core/Replay.cs`。`GameOptions.AiPolicyVersion` 与每局参数一起保存，受支持范围由 `AiDecisionPolicy.IsSupported` 决定，恢复时保留记录的策略版本。
+房间服务新局显式使用 `AiDecisionPolicy.CurrentVersion`，常量与支持范围定义在 `src/CardGame.Core/Replay.cs`。`GameOptions.AiPolicyVersion` 与每局参数一起保存，受支持范围由 `AiDecisionPolicy.IsSupported` 决定，恢复时保留记录的策略版本。
 
 AI 策略版本是回放行为的一部分，评分与随机调用顺序不能随意改变已发布策略。它独立于内容指纹，恢复按当前实现校验存档结构、内容与命令。
 

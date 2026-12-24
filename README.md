@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml)
 
-**群雄逐鹿使用 C# / .NET 8 处理规则和房间，默认在浏览器里玩。** Web 客户端支持快速对战、局域网多人身份局与演武场。Windows 桌面客户端保留其他模式和本地进度。
+**群雄逐鹿在浏览器中运行。** C# / .NET 8 负责规则、存档和房间，React 与 PixiJS 负责操作和演出。一个服务可以同时承载多个房间，参与者在各自的浏览器中操作。
 
 本项目为社区独立实现，与三国杀官方无隶属或背书关系。玩法以各模式和武将明确记录的版本为准。实现范围见[模式与规则](docs/MODES_AND_RULESETS.md)、[活动场清单](docs/ACTIVITY_MODES.md)和[国战说明](docs/NATIONAL_WAR_EXPERIENCE.md)。
 
@@ -12,15 +12,15 @@
 
 | 你想做的事 | 已有基础与入口 |
 | --- | --- |
-| 在浏览器里玩 | [网页身份场](docs/WEB_CLIENT.md)提供五人、八人标准和军争身份局，支持快速开局、换肤和特效预览 |
+| 在浏览器里玩 | [网页客户端](docs/WEB_CLIENT.md)提供快速身份对战、完整将池、双将、2v2、国战、活动场、单骑无双、山河图和新手教学 |
 | 局域网开房 | [联机房间](docs/LAN_PROTOTYPE.md)支持真人与 AI 混合入座、准备、重连与离场接管 |
-| 使用原桌面模式 | WPF 牌桌、2v2、国战、剧情与活动场见[桌面指南](docs/PLAYER_GUIDE.md) |
-| 接入自己的界面 | Core 不依赖 WPF；用命令提交操作，用当前座位的快照展示信息；见[可运行示例](samples/CardGame.Headless/README.md) |
+| 查阅或创建武将 | [武将图鉴](docs/GENERAL_GALLERY.md)支持检索、换肤和台词试听，[自定义工坊](docs/CUSTOM_GENERALS.md)可编排和校验技能 |
+| 接入自己的界面 | 提交命令后展示当前座位的快照，见[可运行示例](samples/CardGame.Headless/README.md) |
 | 扩展武将和技能 | 按人物、版本组织的内容声明、技能 JSON 和运行模块。[人物注册](docs/CHARACTER_MODULES.md#内容声明) |
 | 研究结算和回放 | 命令校验、嵌套结算、原子牌区移动、玩家隐私投影、checkpoint 与命令回放；见[架构说明](docs/ARCHITECTURE.md) |
 | 尝试 AI 策略 | 可读的规则查询与现有决策实现；见[AI 说明](docs/TACTICAL_AI.md)和 [SimpleAi.cs](src/CardGame.Core/SimpleAi.cs) |
 
-当前以源码方式使用，扩展内容随项目编译；尚未承诺稳定的外部 SDK、二进制插件协议或公网联机服务。局域网房间处于原型阶段。桌面界面需要 Windows；Core、联机服务端和无界面示例以 `net8.0` 为目标，CI 在 Windows 上验证。
+当前以源码方式运行，内容扩展随项目编译。引擎、房间服务和无界面示例以 `net8.0` 为目标。联机入口用于可信局域网，尚未提供公网账号服务。
 
 ## 快速运行
 
@@ -35,36 +35,24 @@ Set-Location sanguosha-dotnet
 
 # 无界面：提交真实命令、读取玩家快照、序列化 checkpoint 并恢复回放
 dotnet run --project .\samples\CardGame.Headless\CardGame.Headless.csproj
-
-# Windows：启动 WPF 游戏
-dotnet run --project .\src\CardGame.Wpf\CardGame.Wpf.csproj
 ```
 
-Windows 用户在源码目录双击 [Play.cmd](Play.cmd) 即可打开网页。默认仅本机可访问。局域网开房用 `./tools/Start-Web.ps1 -Lan`，再在房间内邀请好友。详细操作见[网页指南](docs/WEB_CLIENT.md)。没有源码的桌面分发目录仍启动已有游戏包。
+Windows 用户可双击 [Play.cmd](Play.cmd)。默认仅本机可访问。局域网开房时运行 `./tools/Start-Web.ps1 -Lan`，再在房间内邀请好友。详细操作见[网页指南](docs/WEB_CLIENT.md)。
 
 接入自己的界面时请使用 `CreateSnapshot(viewerSeat)` 生成玩家视图。结算栈与 checkpoint 属于可信宿主数据，可能包含私有信息，不应直接发送给其他玩家。
 
-## 桌面版玩法与操作
+## 玩法与操作
 
-大厅另有[山河图剧情征程](docs/SHANHE_CAMPAIGN.md)：首批“诸侯伐董·本地起步版”提供三章分路、战法与额外技能组合、奇遇商店、真实战斗和独立征程存档。
-
-开局面板提供经典八人身份、经典五人身份、2v2、国战及活动场入口，可选择身份或队伍、选将方式和弃牌设置。剑阁决战默认五阶武将与人机搭档，提供普通、进阶、困难三档；驱鬼逐邪提供四关挑战；虎牢关采用OL 2022双阶段神吕布；神武再世采用OL 2017六席单关，提供共享神将、专属装备与四类凶兽首领；挑战年兽采用OL 2016四席版，包含四态轮换、共享三次复活和30分钟时限；十殿阎罗采用OL 2020四关版，包含孟婆失技、回魂与隐藏地藏王；文和乱武采用十周年2019八人生存版，包含七种轮次规则、四张活动锦囊、毒与个人排名，其余七人由AI控制；龙舟争渡采用OL 2018四队两轮版，包含共享至宝、同船选将、五张活动牌及四名专将。合作活动默认五阶玩家和人机搭档，各活动采用自己明确记录的等阶规则。实际模式范围见 [模式与规则](docs/MODES_AND_RULESETS.md)，其他官方活动的版本与实现进度见 [活动场清单](docs/ACTIVITY_MODES.md)。
-
-1. 开始对局后选择武将；私有候选只向当前选择者显示。
-2. 出牌时点选可用手牌，再点选合法目标；操作区展示实际牌名、转化效果和所需目标。
-3. 点击主按钮或按 Enter 确认；Esc 取消当前选择，1–9 选择手牌，Ctrl+Enter 结束出牌。
-4. 响应时选择亮起的手牌并确认；多牌组合、装备效果、技能与放弃选项按中央公布的精确候选执行。
-5. 自动推进在需要玩家操作时暂停；可以调节速度、暂停或单步观察。山河图可用 F5 保存征程进度，战败或退出后从当前关卡开头重试，保留此前通关与领奖进度，不恢复手牌和回合；其他模式每次独立开局，仅保留游戏记录。
-
-牌桌显示公开身份与武将信息、装备、判定区、连环和翻面状态。隐藏手牌、身份及私有选择按玩家视角投影；开发者视图属于可信本机诊断。
-
-当前规则覆盖基础牌、普通与延时锦囊、装备、伤害与回复、濒死救援、死亡及模式胜负。技能通过人物内容、技能 JSON 与独立运行模块注册；具体人物规则以所属版本的说明和实现为准。
+- 初次游玩可进「新手教学」学习出牌、响应、回复和弃牌。「演武场」可以逐帧查看战斗特效。
+- 「快速开局」提供五人或八人身份局。「玩法大厅」提供完整身份、国战、协作、活动和单骑无双。35 项配置都能单人开局或与朋友同房，首领活动可三人联手，剑阁与龙舟可两人同队。
+- 先选武将并确认出征。点选或拖动手牌，按提示选择合法目标。按 Enter 确认，Esc 撤销，Ctrl+Enter 结束出牌。按 F1 查看当前操作与牌面规则。
+- 刷新原标签页可恢复仍保留的座位。普通局结束后在浏览器保存战绩。[山河图](docs/SHANHE_CAMPAIGN.md)单独保存征程进度，可导入旧存档。
 
 | 功能 | 说明 |
 | --- | --- |
 | 选牌、目标与响应 | [目标选择](docs/CARD_TARGET_SELECTION.md)、[手牌响应](docs/HAND_RESPONSES.md)、[技能交互](docs/SKILL_INTERACTION.md) |
 | 铁索与重铸 | [铁索连环](docs/IRON_CHAIN_RECAST.md) |
-| 教学与指南 | [新手演练](docs/NEW_PLAYER_TUTORIAL.md)、[玩家指南](docs/PLAYER_GUIDE.md) |
+| 教学与指南 | [新手教学](docs/NEW_PLAYER_TUTORIAL.md)、[玩家指南](docs/PLAYER_GUIDE.md) |
 | 保存与继续 | [征程保存与对局记录](docs/SAVE_AND_RESUME.md) |
 | 设置与反馈 | [本机偏好](docs/PLAYER_PREFERENCES.md)、[战斗反馈](docs/BATTLE_FEEDBACK.md)、[音频](docs/BATTLE_AUDIO.md) |
 | 战绩与观战 | [战绩](docs/MATCH_HISTORY.md)、[对局速度与观战](docs/PLAYBACK_AND_SPECTATING.md) |
@@ -87,7 +75,7 @@ Windows 用户在源码目录双击 [Play.cmd](Play.cmd) 即可打开网页。�
 | Checkpoint 与回放 | [Replay.cs](src/CardGame.Core/Replay.cs) |
 | 网页牌桌与特效 | [CardGame.Web](src/CardGame.Web)、[公共表现事件](src/CardGame.Presentation/BattleCue.cs) |
 | 对局与联机 | [GameRoom.cs](src/CardGame.Lan/GameRoom.cs)、[LanServer.cs](src/CardGame.Server/LanServer.cs) |
-| WPF 视图模型与牌桌 | [MainViewModel.cs](src/CardGame.Wpf/ViewModels/MainViewModel.cs)、[MainWindow.xaml](src/CardGame.Wpf/MainWindow.xaml) |
+| 玩家数据与素材 | [PlayerStorage](src/CardGame.Server/PlayerStorage.cs)、[WebGallery](src/CardGame.Server/WebGallery.cs)、[牌面与原创插画](docs/WEB_ART.md) |
 
 [架构说明](docs/ARCHITECTURE.md) 介绍当前调用链；[机制契约](docs/content/skill-composition/contracts/README.md) 说明提交、结算和隐私边界。内容职责与开发检查见 [开发门禁](docs/DEVELOPMENT_GATES.md)；规则来源及内容资料见 [参考数据](docs/content/BWIKI_REFERENCE_DATA.md)。
 

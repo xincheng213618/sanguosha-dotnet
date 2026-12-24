@@ -60,17 +60,25 @@ internal static class GuanduCardChecks
 
     internal static (GameEngine, ContentRegistry) Start(CardKind kind, bool counter = false, bool repeat = false, bool conversions = false,
         GuanduBattleEvent? battleEvent = null, bool reachPlay = true, int deckSize = 240, bool deathWatch = false,
-        GuanduRuleSet ruleSet = GuanduRuleSet.Legacy)
+        GuanduRuleSet ruleSet = GuanduRuleSet.Legacy, bool multiplayer = false)
     {
         var r = ContentRegistry.Build(new StandardContentPackage(), new StandardActiveSkillExpansionPackage(true),
             new StandardRescueSkillExpansionPackage(), new StandardClassicGeneralPackage(),
             new Fixture(kind, counter, repeat, conversions, battleEvent, deckSize, deathWatch, ruleSet));
         var g = GameEngine.CreateStandard(new GameOptions { Seed = 7, PlayerCount = 8, HumanSeat = 0, HumanRole = null,
-            HumanTeamId = "team:cao", HumanGuanduRole = GuanduSeatRole.Commander, ModeId = Mode, UseInteractiveSetup = true,
+            HumanSeats = multiplayer ? Enumerable.Range(0, 8).ToArray() : null,
+            HumanTeamId = multiplayer ? null : "team:cao", HumanGuanduRole = multiplayer ? null : GuanduSeatRole.Commander,
+            ModeId = Mode, UseInteractiveSetup = true,
             UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false, MaxTurns = 64 }, r);
-        Accept(g, new StartGameCommand()); Until(g, () => P(g)?.Kind == DecisionKind.SelectGeneral);
-        var general = P(g)!.Choices.First().ContentIds.Single();
-        Accept(g, new SelectGeneralCommand(0, general, g.Revision, P(g)!.PromptId)); if (reachPlay) Play(g); return (g, r);
+        Accept(g, new StartGameCommand());
+        for (var i = 0; i < (multiplayer ? 8 : 1); i++)
+        {
+            Until(g, () => P(g)?.Kind == DecisionKind.SelectGeneral);
+            var p = P(g)!;
+            Accept(g, new SelectGeneralCommand(p.PlayerSeat, p.Choices.First().ContentIds.Single(), g.Revision, p.PromptId));
+        }
+        if (reachPlay) Until(g, () => P(g)?.Kind == DecisionKind.PlayCard);
+        return (g, r);
     }
     internal static PlayerSnapshot V(GameEngine g, int seat) => g.CreateSnapshot(seat).Players[seat];
     internal static PendingDecision? P(GameEngine g) => Enumerable.Range(0, 8).Select(seat => g.CreateSnapshot(seat).PendingDecision).FirstOrDefault(p => p is not null);
@@ -94,7 +102,7 @@ internal static class GuanduCardChecks
         for (var i = 0; i < 240; i++)
         {
             if (done()) return;
-            if (P(g) is { PlayerSeat: 0 } p && p.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "skip" || c.Parameters.GetValueOrDefault("response") is "pass" or "decline" or "take-damage"))
+            if (P(g) is { } p && p.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "skip" || c.Parameters.GetValueOrDefault("response") is "pass" or "decline" or "take-damage"))
                 Answer(g, c => c.Parameters.GetValueOrDefault("program-action") == "skip" || c.Parameters.GetValueOrDefault("response") is "pass" or "decline" or "take-damage");
             else Accept(g, new AdvanceOneStepCommand(g.Revision));
         }

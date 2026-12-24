@@ -228,12 +228,33 @@ internal sealed partial class CoreHellKingProgramsRuntime
         return SkillProgramStepOutcome.AwaitChild;
     }
     internal static bool IsHellZhiwangTrigger(SkillProgramTrigger trigger) => trigger.Window == SkillProgramTriggerWindow.CardsGained && trigger.Effects.Any(e => e.Op == SkillProgramEffectOp.DiscardHellOutsideDrawGain);
-    internal bool IsHellZhiwangMovement(CardMovementBatchContext batch, CardMovementRecord move, int gainer)
+    private bool ReturnedDuringOwnDiscard(int owner, int gainer, CardMovementRecord gain)
+    {
+        if (gain.From != CardLocation.DiscardPile) return false;
+        // A mandatory refund can put the very same entity back before the forced
+        // discard has even returned. Only the open payment window owns this guard.
+        var stack = _resolutionStackOperations._resolutionStack;
+        foreach (var window in stack.OfType<CardsMovedTriggerWindowFrame>())
+        {
+            if (window.Batch.ParentFrameId is not { } id ||
+                !window.Batch.Movements.Any(m => m.CardId == gain.CardId && m.From == gain.To &&
+                    m.To == gain.From && m.Sequence < gain.Sequence))
+                continue;
+            if (stack.LastOrDefault(f => f.Id == id) is ProgramSkillFrame
+                { WindowContext: { Window: SkillProgramTriggerWindow.CardsGained } context } issuing &&
+                issuing.OwnerSeat == owner && context.TargetSeat == gainer &&
+                IsHellZhiwangTrigger(_coreProgramLifecycleOperations.GetProgramTrigger(issuing)))
+                return true;
+        }
+        return false;
+    }
+
+    private bool IsHellZhiwangMovement(CardMovementBatchContext batch, CardMovementRecord move, int owner, int gainer)
     {
         if (move.To != CardLocation.Hand(gainer) || move.From == move.To || !_coreCardMovementJournalCardMovementsAccess._cardMovements.Contains(move))
             return false;
         if (move.From != CardLocation.DrawPile)
-            return true;
+            return !ReturnedDuringOwnDiscard(owner, gainer, move);
         var invocations = _coreProgramEventHistoryOperations.Value.ProgramEventHistory<NativeDrawInvocationRecordedEvent>().Where(e => e.OwnerSeat == gainer && e.ParentFrameId == batch.ParentFrameId && e.TurnNumber == batch.TurnNumber && e.Reason == move.Reason && move.Sequence > e.SequenceBefore && move.Sequence <= e.SequenceAfter).ToArray();
         // Taking a particular deck card is a gain, but is not necessarily DrawCards.
         if (invocations.Length == 0)
@@ -243,8 +264,16 @@ internal sealed partial class CoreHellKingProgramsRuntime
         return actual.LastBatchId == batch.Id && batch.NativeDrawInvocation is { } proof && proof.InvocationId == actual.InvocationId && proof.OwnerSeat == gainer && proof.LastBatchId == batch.Id && proof.ParentFrameId == batch.ParentFrameId && _coreOutsidePhaseDrawDiscardOperations.ValidNativeDrawInvocation(proof) && proof.Materials.Any(m => m.CardId == move.CardId && m.PrintedKind == move.CardKind && m.MovementSequence == move.Sequence);
     }
 
-    internal bool IsHellZhiwangGain(CardMovementBatchContext? batch, int owner, int gainer) => batch?.MovementTiming is { Phase: not TurnPhase.Draw } && owner != gainer && _coreTableSeatQueriesOperations.IsValidPlayerSeat(gainer) && batch.Movements.Any(m => IsHellZhiwangMovement(batch, m, gainer));
-    internal IEnumerable<ProgramTriggerCandidate> CollectHellZhiwangCandidates(CardMovementBatchContext batch) => batch.MovementTiming is not { Phase: not TurnPhase.Draw } ? [] : _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive).SelectMany(p => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(p, SkillProgramTriggerWindow.CardsGained)).Where(c => IsHellZhiwangTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(c))).SelectMany(c => batch.Movements.Where(m => m.To.Zone == CardZoneKind.Hand && m.To.OwnerSeat is { } s && s != c.OwnerSeat && IsHellZhiwangMovement(batch, m, s)).Select(m => m.To.OwnerSeat!.Value).Distinct().Where(s => _coreMatchParticipantsPlayersAccess._players[s].IsAlive).Select(s => c with { OccurrenceIndex = s }));
+    internal bool IsHellZhiwangGain(CardMovementBatchContext? batch, int owner, int gainer) => batch?.MovementTiming is { Phase: not TurnPhase.Draw } && owner != gainer && _coreTableSeatQueriesOperations.IsValidPlayerSeat(gainer) && batch.Movements.Any(m => IsHellZhiwangMovement(batch, m, owner, gainer));
+    internal IEnumerable<ProgramTriggerCandidate> CollectHellZhiwangCandidates(CardMovementBatchContext batch) =>
+        batch.MovementTiming is not { Phase: not TurnPhase.Draw } ? [] :
+        _coreMatchParticipantsPlayersAccess._players.Where(p => p.IsAlive)
+            .SelectMany(p => _coreProgramLifecycleOperations.CollectProgramTriggerCandidates(p, SkillProgramTriggerWindow.CardsGained))
+            .Where(c => IsHellZhiwangTrigger(_coreProgramLifecycleOperations.GetProgramTrigger2(c)))
+            .SelectMany(c => batch.Movements.Where(m => m.To.Zone == CardZoneKind.Hand &&
+                    m.To.OwnerSeat is { } s && s != c.OwnerSeat && IsHellZhiwangMovement(batch, m, c.OwnerSeat, s))
+                .Select(m => m.To.OwnerSeat!.Value).Distinct().Where(s => _coreMatchParticipantsPlayersAccess._players[s].IsAlive)
+                .Select(s => c with { OccurrenceIndex = s }));
     internal ProgramSkillWindowContext CreateHellZhiwangContext(CardsMovedTriggerWindowFrame parent, ProgramTriggerCandidate candidate) => new(SkillProgramTriggerWindow.CardsGained, parent.Id, candidate.OwnerSeat, SourceSeat: candidate.OwnerSeat, TargetSeat: candidate.OccurrenceIndex, OccurrenceIndex: candidate.OccurrenceIndex, Facts: _coreProgramLifecycleOperations.CaptureProgramTriggerFacts(_coreMatchParticipantsPlayersAccess._players[candidate.OwnerSeat])with { MovedCardCount = parent.Batch.Movements.Count(m => m.To == CardLocation.Hand(candidate.OccurrenceIndex) && m.From != m.To) }, MovementBatch: parent.Batch);
     internal bool CanRunHellZhiwangCandidate(ProgramTriggerCandidate candidate, ProgramSkillWindowContext context) => context.Window == SkillProgramTriggerWindow.CardsGained && context.OwnerSeat == candidate.OwnerSeat && context.SourceSeat == candidate.OwnerSeat && context.TargetSeat == candidate.OccurrenceIndex && IsHellZhiwangGain(context.MovementBatch, candidate.OwnerSeat, candidate.OccurrenceIndex) && _resolutionStackOperations._resolutionStack.OfType<CardsMovedTriggerWindowFrame>().LastOrDefault()is { } parent && parent.Id == context.ParentFrameId && parent.Batch == context.MovementBatch && parent.Candidates.ElementAtOrDefault(parent.CandidateIndex) == candidate;
     internal bool HasExactHellKingDeathPrefix(ProgramSkillFrame root, out DyingFrame? originalDying, out long? originalAttack)

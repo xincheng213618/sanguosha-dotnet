@@ -104,7 +104,7 @@ internal interface IProgramChildResolutionFrame
 
 /// <summary>
 /// Serializable data describing one in-flight rules operation. Frames contain
-/// no delegates, WPF objects, or mutable content instances, so a trusted host
+/// no delegates, UI objects, or mutable content instances, so a trusted host
 /// can inspect and later persist the stack without coupling it to the UI.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]

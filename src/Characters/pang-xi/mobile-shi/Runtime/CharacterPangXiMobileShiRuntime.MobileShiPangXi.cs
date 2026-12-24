@@ -36,14 +36,22 @@ internal sealed partial class CharacterPangXiMobileShiRuntime
         return swap;
     }
 
-    internal string? ShiPxRiderSide(ShiPxKuangxiangSwappedEvent swap, IReadOnlyList<CardMovementRecord> movements)
+    private int? ShiPxRiderMovement(ShiPxKuangxiangSwappedEvent swap, IReadOnlyList<CardMovementRecord> movements)
     {
-        bool Emptied(IReadOnlyList<int> took, int holder) => took.Count > 0 && movements.Any(movement => took.Contains(movement.CardId) && movement.From.Zone == CardZoneKind.Hand && movement.From.OwnerSeat == holder) && took.All(id => _cardZonesOperations._cardZones.GetLocation(id)is not { Zone: CardZoneKind.Hand, OwnerSeat: var owner } || owner != holder);
-        if (Emptied(swap.OwnerTookIds, swap.OwnerSeat))
-            return "self";
-        if (Emptied(swap.TargetTookIds, swap.TargetSeat))
-            return "target";
-        return null;
+        int? LossOfReceivedCards(IReadOnlyList<int> received, int holder)
+        {
+            var hand = CardLocation.Hand(holder);
+            for (var index = 0; index < movements.Count; index++)
+            {
+                var movement = movements[index];
+                if (movement.From == hand && movement.To != hand && received.Contains(movement.CardId))
+                    return received.All(id => _cardZonesOperations._cardZones.GetLocation(id) != hand) ? index : null;
+            }
+            return null;
+        }
+
+        return LossOfReceivedCards(swap.OwnerTookIds, swap.OwnerSeat) ??
+            LossOfReceivedCards(swap.TargetTookIds, swap.TargetSeat);
     }
 
     internal SkillProgramStepOutcome BeginShiPxXuye(ProgramSkillFrame input)

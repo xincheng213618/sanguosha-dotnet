@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CardGame.Core\CardGame.Core.csproj" />
+    <Compile Include="..\Characters\**\Presentation\**\*.cs" Link="Characters\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

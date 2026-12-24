@@ -8,13 +8,13 @@ Repository-wide requirements are in [AGENTS.md](../AGENTS.md). For SDK setup and
 | --- | --- | --- |
 | Checkpoint | [GameCheckpoint.CurrentSchemaVersion](../src/CardGame.Core/Replay.cs) | The persisted structure changes in a way that needs versioned handling |
 | Skill rules JSON | [SkillProgramCatalog.RulesSchemaVersion](../src/CardGame.Core/SkillPrograms.cs) | The rules JSON format changes incompatibly |
-| Desktop save | [GameSaveFile.CurrentFormatVersion](../src/CardGame.Wpf/Persistence/GameSaveStore.cs) | The outer save format changes |
+| Campaign save | [ShanheCampaignSaveFile.CurrentFormatVersion](../src/CardGame.Lan/Shanhe/ShanheCampaignSaveStore.cs) | The outer campaign format changes |
 | Content package | The package's `CurrentVersion` | An intentional content release batch |
 | AI decisions | [AiDecisionPolicy](../src/CardGame.Core/Replay.cs) | Replay needs to preserve decision-policy semantics |
 
 - Content fingerprints distinguish ordinary character changes. Additive optional JSON nodes can keep the current schema. Batch incompatible retirements and derive versions from the owning code or shared fixtures. Use literals only when testing an intentionally incompatible format.
 - Legacy skill JSON minimum-rules metadata is fingerprint-only. See the [skill format](content/skill-composition/RUNTIME.md) for embedded, external and presentation loading.
-- For checkpoint validation, replay and desktop failure handling, see [save and resume](SAVE_AND_RESUME.md#checkpoint-与回放).
+- For checkpoint validation, replay and host failure handling, see [save and resume](SAVE_AND_RESUME.md#checkpoint-与回放).
 
 ## Content development
 
@@ -31,15 +31,17 @@ For parallel content batches, assign independent generals and serialize shared i
 pwsh -File .\tools\Test-Changed.ps1 -CoreFilter 'Fixed-seed all-AI identity match and command replay'
 # Targeted diagnosis
 pwsh -File .\tools\Test-Changed.ps1 -CoreFilter 'program interaction '
-pwsh -File .\tools\Test-Changed.ps1 -WpfFilter 'selection, target toggle'
+# Target a browser regression against an isolated running server
+Push-Location -LiteralPath .\src\CardGame.Web
+try { npx playwright test tests/migration.spec.ts } finally { Pop-Location }
 # Documentation-only changes
 git diff --check
 ```
 
 - Full verification is manual by [AGENTS.md](../AGENTS.md#verification). For documentation-only changes, review content, links and the intended diff. Skip game builds and tests.
-- Find available filters in the [Core](../tests/CardGame.Core.Tests/Program.cs) and [WPF](../tests/CardGame.Wpf.Tests/Program.cs) test entry points. A scope unions the given filters and runs each match once. Explicit empty filters and zero matches fail. Preserve the real failure count, exit code and build result in reports. Fix failures or establish whether they also occur on the base commit.
+- Find available filters in the [Core entry point](../tests/CardGame.Core.Tests/Program.cs) and [Web suites](../src/CardGame.Web/tests). A scope unions the given filters and runs each match once. Explicit empty filters and zero matches fail. Preserve the real failure count, exit code and build result in reports. Fix failures or establish whether they also occur on the base commit.
 - The runner's no-filter default is the [CI smoke scope](../tools/VerificationScopes.psd1). Keep its test-process time near one second and measure build and runner overhead separately.
-- [Inspect-SkillProgram.ps1](../tools/Inspect-SkillProgram.ps1) diagnoses content loading. WPF offscreen renders and programmatic input checks establish the covered visuals and input paths. Interactive desktop behavior, DPI, audio and displayed frame rate need separate evidence.
+- [Inspect-SkillProgram.ps1](../tools/Inspect-SkillProgram.ps1) diagnoses content loading. Use targeted Playwright tests against an isolated local service to check layout, input and seat-specific behavior. The [Web guide](WEB_CLIENT.md) explains how to choose the server and output directory.
 - Before committing, run `git diff --check` and inspect the staged scope.
 
 ## Test maintenance

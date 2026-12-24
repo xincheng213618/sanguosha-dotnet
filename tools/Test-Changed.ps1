@@ -5,14 +5,10 @@ Builds an isolated test scope once, then registers bulky outputs for manual clea
 
 .EXAMPLE
 ./tools/Test-Changed.ps1
-# Routine smoke checks; see VerificationScopes.psd1. Build time is reported separately.
+# Optional focused smoke checks. The gameplay gate uses the fixed-seed command replay filter.
 
 .EXAMPLE
 ./tools/Test-Changed.ps1 -CoreFilter @('draw-phase', 'lifecycle programs')
-
-.EXAMPLE
-./tools/Test-Changed.ps1 -WpfFilter 'public reveal'
-# Binaries and renders remain available until the user runs tools/cleanup_temp.py.
 
 .EXAMPLE
 ./tools/Test-Changed.ps1 -Full
@@ -20,7 +16,6 @@ Builds an isolated test scope once, then registers bulky outputs for manual clea
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [string[]] $CoreFilter,
-    [string[]] $WpfFilter,
     [switch] $Full,
     [string] $ArtifactsPath,
     [switch] $KeepArtifacts,
@@ -30,7 +25,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $coreProject = Join-Path $repoRoot 'tests/CardGame.Core.Tests/CardGame.Core.Tests.csproj'
-$wpfProject = Join-Path $repoRoot 'tests/CardGame.Wpf.Tests/CardGame.Wpf.Tests.csproj'
 $solution = Join-Path $repoRoot 'CardGame.sln'
 
 if ([string]::IsNullOrWhiteSpace($ArtifactsPath)) {
@@ -192,9 +186,7 @@ function Find-TestAssembly {
 
 function Invoke-TestAssembly {
     param([string] $Assembly, [string] $Scope, [string[]] $Filters, [switch] $RunFull)
-    [string[]] $testArguments = if ($Scope -eq 'WPF') {
-        @(Join-Path $ArtifactsPath 'renders')
-    } else { @() }
+    [string[]] $testArguments = @()
     if ($VerbosePreference -eq 'Continue') { $testArguments += '--verbose' }
     if ($RunFull) {
         return Invoke-LoggedStep "$Scope full checks" "$($Scope.ToLowerInvariant())-full.log" { & dotnet $Assembly @testArguments }
@@ -203,124 +195,6 @@ function Invoke-TestAssembly {
     return Invoke-LoggedStep "$Scope selected checks ($($Filters.Count) filters, union)" "$($Scope.ToLowerInvariant())-selected.log" {
         & dotnet $Assembly @testArguments @filterArguments
     }
-}
-
-function Invoke-ParallelTestAssemblies {
-    param([string] $CoreAssembly, [string] $WpfAssembly)
-    $command = Get-Command dotnet -ErrorAction Stop
-    while ($command -is [Management.Automation.AliasInfo]) { $command = $command.ResolvedCommand }
-    $prefixArguments = @()
-    if ($command -is [Management.Automation.ApplicationInfo]) { $executable = $command.Source }
-    elseif ($command -is [Management.Automation.ExternalScriptInfo]) {
-        $executable = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
-        $prefixArguments = @('-NoLogo', '-NoProfile', '-File', $command.Source)
-    }
-    else { throw 'Parallel verification requires dotnet to resolve to an executable or script.' }
-
-    $children = [Collections.Generic.List[object]]::new()
-    $failed = 0
-    try {
-        foreach ($scope in @('Core', 'WPF')) {
-            $filters = if ($scope -eq 'Core') { $CoreFilter } else { $WpfFilter }
-            $assembly = if ($scope -eq 'Core') { $CoreAssembly } else { $WpfAssembly }
-            $name = if ($Full) { "$scope full checks" } else { "$scope selected checks ($($filters.Count) filters, union)" }
-            $logName = "$($scope.ToLowerInvariant())-$(if ($Full) { 'full' } else { 'selected' }).log"
-            $logPath = Join-Path $logRoot $logName
-            $arguments = @($assembly)
-            if ($scope -eq 'WPF') { $arguments += Join-Path $ArtifactsPath 'renders' }
-            if ($VerbosePreference -eq 'Continue') { $arguments += '--verbose' }
-            if (-not $Full) { $arguments += @($filters | ForEach-Object { "--filter=$_" }) }
-            $info = [Diagnostics.ProcessStartInfo]::new()
-            $info.FileName = $executable
-            $info.UseShellExecute = $false
-            $info.CreateNoWindow = $true
-            $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
-            $info.WorkingDirectory = $repoRoot
-            $info.RedirectStandardOutput = $true
-            $info.RedirectStandardError = $true
-            $info.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
-            $info.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
-            foreach ($argument in @($prefixArguments) + @($arguments)) { $info.ArgumentList.Add($argument) }
-            $process = [Diagnostics.Process]::new()
-            $process.StartInfo = $info
-            $child = [pscustomobject]@{
-                Name = $name; LogPath = $logPath; Process = $process; StartedAt = [DateTimeOffset]::Now
-                Writer = [IO.StreamWriter]::new($logPath, $false, [Text.UTF8Encoding]::new($false))
-                Started = $false; LaunchFailed = $false; Completed = $false; StdOut = $null; StdErr = $null; Result = $null
-            }
-            $child.Writer.AutoFlush = $true
-            $children.Add($child)
-            Write-Host "==> $name (parallel)"
-            try {
-                [void]$process.Start()
-                $child.Started = $true
-                $child.StdOut = $process.StandardOutput.ReadLineAsync()
-                $child.StdErr = $process.StandardError.ReadLineAsync()
-            }
-            catch {
-                $child.LaunchFailed = $true
-                $child.Writer.WriteLine($_.Exception.ToString())
-                Write-Host $_.Exception.Message
-            }
-        }
-        while (@($children | Where-Object { -not $_.Completed }).Count -gt 0) {
-            foreach ($child in $children) {
-                if ($child.Completed) { continue }
-                foreach ($stream in @('StdOut', 'StdErr')) {
-                    while ($null -ne $child.$stream -and $child.$stream.IsCompleted) {
-                        $line = $child.$stream.GetAwaiter().GetResult()
-                        if ($null -eq $line) { $child.$stream = $null; break }
-                        $child.Writer.WriteLine($line)
-                        Write-Host $line
-                        $child.$stream = if ($stream -eq 'StdOut') { $child.Process.StandardOutput.ReadLineAsync() }
-                            else { $child.Process.StandardError.ReadLineAsync() }
-                    }
-                }
-                if ($child.LaunchFailed -or ($null -eq $child.StdOut -and $null -eq $child.StdErr -and $child.Process.HasExited)) {
-                    $ended = [DateTimeOffset]::Now
-                    $code = if ($child.LaunchFailed) { 1 } else { $child.Process.ExitCode }
-                    if ($code -ne 0) { $failed = 1 }
-                    $child.Result = [ordered]@{
-                        name = $child.Name; status = $(if ($code -eq 0) { 'passed' } else { 'failed' })
-                        exitCode = $code; durationMs = [int64]($ended - $child.StartedAt).TotalMilliseconds
-                        log = $child.LogPath; startedAt = $child.StartedAt.ToString('O'); endedAt = $ended.ToString('O')
-                        processId = $(if ($child.Started) { $child.Process.Id } else { $null })
-                    }
-                    $child.Completed = $true
-                }
-            }
-            if (@($children | Where-Object { -not $_.Completed }).Count -gt 0) { Start-Sleep -Milliseconds 20 }
-        }
-        foreach ($child in $children) { $steps.Add($child.Result) }
-    }
-    finally {
-        # No reader or child may outlive the artifact lease, including an interrupted parent.
-        $cleanupErrors = [Collections.Generic.List[Exception]]::new()
-        foreach ($child in $children) {
-            try {
-                if ($child.Started) {
-                    try {
-                        if (-not $child.Process.HasExited) { $child.Process.Kill($true) }
-                    }
-                    catch { $cleanupErrors.Add($_.Exception) }
-                    # If termination races with exit or fails, keep the lease until
-                    # this child has actually ended before considering the next one.
-                    $child.Process.WaitForExit()
-                }
-            }
-            catch { $cleanupErrors.Add($_.Exception) }
-            finally {
-                try { $child.Writer.Dispose() }
-                catch { $cleanupErrors.Add($_.Exception) }
-                finally {
-                    try { $child.Process.Dispose() }
-                    catch { $cleanupErrors.Add($_.Exception) }
-                }
-            }
-        }
-        if ($cleanupErrors.Count -gt 0) { throw [AggregateException]::new('Parallel runner cleanup failed.', $cleanupErrors) }
-    }
-    return $failed
 }
 
 try {
@@ -343,34 +217,25 @@ try {
     [IO.Directory]::CreateDirectory($logRoot) | Out-Null
 
     $CoreFilter = @($CoreFilter | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $WpfFilter = @($WpfFilter | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if ($Full -and ($CoreFilter.Count -gt 0 -or $WpfFilter.Count -gt 0)) {
-        throw '-Full cannot be combined with -CoreFilter or -WpfFilter.'
+    if ($Full -and $PSBoundParameters.ContainsKey('CoreFilter')) {
+        throw '-Full cannot be combined with -CoreFilter.'
     }
-    if (-not $Full -and $CoreFilter.Count -eq 0 -and $WpfFilter.Count -eq 0) {
-        if ($PSBoundParameters.ContainsKey('CoreFilter') -or $PSBoundParameters.ContainsKey('WpfFilter')) {
-            throw 'Explicit filters cannot all be empty; omit filter parameters for the routine scope.'
+    if (-not $Full -and $CoreFilter.Count -eq 0) {
+        if ($PSBoundParameters.ContainsKey('CoreFilter')) {
+            throw 'Explicit filters cannot all be empty.'
         }
         $routine = $true
         $routineScope = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'VerificationScopes.psd1')
         $CoreFilter = @($routineScope.Core)
-        $WpfFilter = @($routineScope.Wpf)
-        Write-Host 'Routine smoke scope: about one second of checks after build; use name filters for engine and WPF regressions.'
+        Write-Host 'Running the configured smoke checks from VerificationScopes.psd1.'
     }
     $CoreFilter = @($CoreFilter | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $WpfFilter = @($WpfFilter | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if (-not $Full -and $CoreFilter.Count -eq 0 -and $WpfFilter.Count -eq 0) {
-        throw 'The selected verification scope is empty; no build or checks were started.'
+    if (-not $Full -and $CoreFilter.Count -eq 0) {
+        throw 'The selected verification scope is empty.'
     }
 
     $status = 'run-failed'
-    $buildTarget = if ($Full -or ($CoreFilter.Count -gt 0 -and $WpfFilter.Count -gt 0)) {
-        $solution
-    } elseif ($WpfFilter.Count -gt 0) {
-        $wpfProject
-    } else {
-        $coreProject
-    }
+    $buildTarget = if ($Full) { $solution } else { $coreProject }
     $buildStarted = $true
     $buildCode = Invoke-LoggedStep 'Build selected scope' 'build.log' {
         & dotnet build $buildTarget -c Release --artifacts-path $ArtifactsPath
@@ -380,21 +245,9 @@ try {
         $message = 'The selected scope did not build; checks were not started.'
     }
     else {
-        $testFailed = 0
-        if (($Full -or $CoreFilter.Count -gt 0) -and ($Full -or $WpfFilter.Count -gt 0)) {
-            $coreAssembly = Find-TestAssembly 'CardGame.Core.Tests.dll'
-            $wpfAssembly = Find-TestAssembly 'CardGame.Wpf.Tests.dll'
-            $testFailed = Invoke-ParallelTestAssemblies $coreAssembly $wpfAssembly
-        }
-        elseif ($CoreFilter.Count -gt 0) {
-            $coreAssembly = Find-TestAssembly 'CardGame.Core.Tests.dll'
-            if ((Invoke-TestAssembly $coreAssembly 'Core' $CoreFilter) -ne 0) { $testFailed = 1 }
-        }
-        elseif ($WpfFilter.Count -gt 0) {
-            $wpfAssembly = Find-TestAssembly 'CardGame.Wpf.Tests.dll'
-            if ((Invoke-TestAssembly $wpfAssembly 'WPF' $WpfFilter) -ne 0) { $testFailed = 1 }
-        }
-        if ($testFailed -eq 0) { $status = 'passed'; $exitCode = 0 }
+        $coreAssembly = Find-TestAssembly 'CardGame.Core.Tests.dll'
+        $testCode = Invoke-TestAssembly $coreAssembly 'Core' $CoreFilter -RunFull:$Full
+        if ($testCode -eq 0) { $status = 'passed'; $exitCode = 0 }
         else { $status = 'test-failed'; $message = 'One or more selected checks failed.' }
     }
 }
@@ -423,7 +276,6 @@ finally {
         repository = $repoRoot
         artifactsPath = $ArtifactsPath
         coreFilters = @($CoreFilter)
-        wpfFilters = @($WpfFilter)
         startedAt = $started.ToString('O')
         durationMs = [int64]($ended - $started).TotalMilliseconds
         message = $message

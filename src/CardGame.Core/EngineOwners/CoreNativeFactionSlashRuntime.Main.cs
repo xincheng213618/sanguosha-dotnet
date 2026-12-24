@@ -287,7 +287,7 @@ internal sealed partial class CoreNativeFactionSlashRuntime
         var duel = pending.Purpose == FactionCardRequestPurpose.DuelResponse ? _coreNativeCardContinuationCursorsOperations.ActiveDuel ?? throw new InvalidOperationException("A Duel FactionSlash response has no Duel continuation.") : null;
         var responseOpponentSeat = duel?.OpponentSeat ?? attack.SourceSeat;
         _coreNativeResponseWindowsOperations.PopResponseWindow(attack.ResolutionId);
-        _coreNativeCardUseFramesOperations.SetCardUseStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
+        _coreNativeResponseWindowsOperations.SetResponseParentStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
         _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest = null;
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         var responseCosts = _coreResponseCompletionZhangbaOperations.Value.CaptureZhangbaResponseCompletionCosts(provider, pair);
@@ -363,7 +363,7 @@ internal sealed partial class CoreNativeFactionSlashRuntime
         var duel = pending.Purpose == FactionCardRequestPurpose.DuelResponse ? _coreNativeCardContinuationCursorsOperations.ActiveDuel ?? throw new InvalidOperationException("A Duel FactionSlash response has no Duel continuation.") : null;
         var responseOpponentSeat = duel?.OpponentSeat ?? attack.SourceSeat;
         _coreNativeResponseWindowsOperations.PopResponseWindow(attack.ResolutionId);
-        _coreNativeCardUseFramesOperations.SetCardUseStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
+        _coreNativeResponseWindowsOperations.SetResponseParentStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
         _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest = null;
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         var responseAction = _coreCardConversionsOperations.MoveProgramMultiCardResponse(provider, selection, pending.ResolutionId, responseOpponentSeat, owner.Seat);
@@ -497,7 +497,7 @@ internal sealed partial class CoreNativeFactionSlashRuntime
         var duel = pending.Purpose == FactionCardRequestPurpose.DuelResponse ? _coreNativeCardContinuationCursorsOperations.ActiveDuel ?? throw new InvalidOperationException("A Duel FactionSlash response has no Duel continuation.") : null;
         var responseOpponentSeat = duel?.OpponentSeat ?? attack.SourceSeat;
         _coreNativeResponseWindowsOperations.PopResponseWindow(attack.ResolutionId);
-        _coreNativeCardUseFramesOperations.SetCardUseStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
+        _coreNativeResponseWindowsOperations.SetResponseParentStep(attack.ResolutionId, ResolutionFrameStep.ResolvingEffect);
         _coreNativeCardContinuationCursorsOperations.ActiveFactionCardRequest = null;
         _coreNativePromptBoundaryOperations.ClearPendingDecision();
         _characterCaoZhiLeOperations.PrepareLeCaoZhiWenlanResponse(provider, effectiveKind, [selectedSlash]);
@@ -659,6 +659,12 @@ internal sealed partial class CoreNativeFactionSlashRuntime
             ? _corePlayCardHistoryOperations.ApplyProgramUseAppearance(actor, materials[0], source) : null;
         var conversions = (source is null ? Array.Empty<CardConversionSource>() : [source])
             .Concat(additionalConversions ?? []).ToArray();
+        // A provider can pay for another actor's Slash, but an own-use policy
+        // requires the converter, physical owner and user to be the same seat.
+        // Filter each conversion, retaining any other legal use of the same card.
+        if (conversions.Any(conversion => (conversion.OwnerSeat != actor.Seat || provider.Seat != actor.Seat) &&
+                _corePlayCardHistoryOperations.ViewAsRule(conversion)?.NonBasicUnrespondableSlash == true))
+            return [];
         IReadOnlyList<CardKind> kinds = materials.Count > 0 && CanConvertFactionSlashToFire(request, provider, materials, baseKind)
             ? [baseKind, CardKind.FireSlash] : [baseKind];
         return Array.AsReadOnly(kinds.Where(kind =>

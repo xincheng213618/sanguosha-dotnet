@@ -128,6 +128,8 @@ internal interface IProvenanceSelectionQuery : IProgramSelectionQuery
 internal interface IWholeHandSuitSelectionQuery : IProgramSelectionQuery
 {
     string SkillInstance(int ownerSeat, string skillId);
+    IReadOnlyList<ProgramMultiCardViewAsSelection> Groups(int ownerSeat, CardConversionSource source);
+    IReadOnlyList<int> Targets(int ownerSeat, ProgramMultiCardViewAsSelection selection, bool ignoreDistance);
     bool IsValid(int ownerSeat, IReadOnlyList<int> cards, CardConversionSource source);
 }
 internal interface IDistinctFactionSelectionQuery : IProgramSelectionQuery { bool CanPay(int ownerSeat, string skillId); }

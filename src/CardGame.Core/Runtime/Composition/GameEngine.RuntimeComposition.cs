@@ -43,6 +43,10 @@ public sealed partial class GameEngine
     public HumanActionView GetHumanActionView()
 =>GetRuntimeModule<EngineOwners.CoreGameEngineHandGuidanceRuntime>().GetHumanActionView();
 
+    /// <summary>Private hand explanations and matching actions for the seat currently choosing a play.</summary>
+    public HumanActionView GetPlayActionView(int actorSeat) =>
+        GetRuntimeModule<EngineOwners.CoreGameEngineHandGuidanceRuntime>().GetPlayActionView(actorSeat, GetLegalActions(actorSeat));
+
     /// <summary>
     /// Explains the current human hand. Legal actions remain authoritative;
     /// this query does not advance a frame, consume randomness or publish events.

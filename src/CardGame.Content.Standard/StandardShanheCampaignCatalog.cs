@@ -927,7 +927,7 @@ public static partial class StandardShanheCampaignCatalog
             if (s5Chengxiong) packages.Add(new StandardShanheS5ChengxiongPackage());
             if (setup.RebirthAvailable) packages.Add(new StandardShanheRankPrivilegePackage());
             packages.Add(new ShanheEncounterPackage(setup, requirements));
-            if (codexEquipment) packages.Add(new ShanheCodexEquipmentPackage());
+            if (codexEquipment) packages.Add(new ShanheCodexEquipmentPackage(hulaoAlreadyRegistered: sourceLiuSandao));
             if (wealthTactics) packages.Add(new StandardShanheWealthPackage());
             if (reactionTactics)
             {

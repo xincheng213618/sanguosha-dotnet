@@ -71,7 +71,7 @@ internal sealed class HulaoEncounterFeature : BossEncounterFeature,
         // restarts with the vanguard; a first-shuffle transformation starts with the boss.
         var refreshed = Host.CaptureFacts();
         var firstAlly = Enumerable.Range(0, refreshed.PlayerCount)
-            .Select(offset => (Math.Max(0, refreshed.HumanSeat) + offset) % refreshed.PlayerCount)
+            .Select(offset => (refreshed.ActivityOriginSeat + offset) % refreshed.PlayerCount)
             .First(seat => seat != boss.Seat && refreshed.Players[seat].IsAlive);
         Host.BeginNaturalTurnAt(transformation.Cause == HulaoTransformationCause.FirstShuffle ? boss.Seat : firstAlly);
         Host.Log("HulaoTransformed", $"神吕布化为【{general.Name}】，当前回合中断，第二阶段开始。", boss.Seat);

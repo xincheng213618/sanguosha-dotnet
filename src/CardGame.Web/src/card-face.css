@@ -1,0 +1,38 @@
+.card-face.printed-card,.card-face.sealed-card{
+  container-type:inline-size;position:relative;display:block;isolation:isolate;overflow:hidden;aspect-ratio:5/7;
+  font-family:var(--serif);border-radius:5%;text-align:center;letter-spacing:0;
+  background:radial-gradient(ellipse at 50% 39%,#fff8e8 0%,#f5e5cc 61%,#d8bc93 96%);
+  box-shadow:inset 0 0 0 1px #332318,inset 0 0 9px #6b392f96;color:#24150e;text-shadow:none
+}
+.card-face.printed-card::after,.card-face.sealed-card::after{
+  content:'';position:absolute;inset:2.3%;border-radius:3%;box-shadow:0 0 0 1px #613613aa,inset 0 0 4px #87511755;
+  background:linear-gradient(142deg,#fffdf427,transparent 30%,transparent 77%,#7b28030d);pointer-events:none
+}
+.face-name{position:absolute;inset:3% 6% auto;display:flex;gap:4%;justify-content:center;align-items:center;
+  height:24%;line-height:1;font-family:var(--brush);font-weight:400;white-space:nowrap;text-shadow:0 1px #fff9}
+.face-name.indexed{left:21%}
+.face-name i{align-self:flex-end;margin-bottom:5%;font-size:14cqw;font-style:normal;padding:1.4%;border:1px solid;color:inherit;line-height:1}
+[data-kind=FireSlash] .face-name{color:#9c2413}
+[data-kind=ThunderSlash] .face-name{color:#352353}
+[data-kind=ColdSlash] .face-name{color:#114f71}
+.card-face .rank{position:absolute;left:4.5%;top:4.4%;width:17%;display:grid;place-items:center;color:#1d140d;line-height:1;font:600 14cqw Georgia,serif}
+.card-face .rank img{width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.card-face .rank.red{color:#ad2c18}
+.card-face .face-art{position:absolute;overflow:hidden;inset:25% 5% 14%;mask-image:linear-gradient(transparent,black 7%,black 93%,transparent);
+  mask-composite:intersect;mix-blend-mode:multiply}
+.face-art .card-picture{position:absolute;max-width:none;left:-9%;width:118%;height:207%;top:-48%;object-fit:fill;
+  mask-image:linear-gradient(90deg,transparent 6%,black 14%,black 86%,transparent 94%)}
+.face-art.basic .card-picture{top:-61%;height:169%}
+.face-art.wide .card-picture{top:-21%;height:141%}
+[data-kind=WoodenOx] .face-art .card-picture{top:-48%;height:218%}
+[data-kind=ShanheSanshou] .face-art .card-picture{top:-62%;height:213%}
+.card-face .face-art.sheet{inset:25% 9% auto;aspect-ratio:1;
+  mask-image:linear-gradient(transparent,black 4%,black 96%,transparent),linear-gradient(90deg,transparent,black 4%,black 96%,transparent)}
+.face-art.sheet .card-picture{width:300%;height:300%;mask-image:none;filter:brightness(1.09) contrast(1.12) saturate(.92)}
+.face-stamp{position:absolute;left:7.6%;bottom:5.5%;font:400 10.7cqw/1 var(--brush);color:#8d3423;outline:1px solid #99422aa3;
+  padding:.8% 2%;border-radius:5%;white-space:nowrap}
+.face-range{position:absolute;bottom:5%;right:7%;font:600 9.5cqw/1 var(--serif);color:#42301f;white-space:nowrap}
+.face-range b{font:700 14cqw/1 Georgia,serif;color:#602614}
+.card-face.sealed-card{background:radial-gradient(ellipse,#384949,#16242d);color:var(--gold)}
+.card-face .concealed-card{position:absolute;inset:5%;display:grid;place-items:center;border:1px solid #cab17e84;font:22cqw var(--brush)}
+.card-face .card-mark{position:absolute;z-index:1;bottom:3%;right:3%;max-width:94%;background:#6b2016;color:#ffe2ac;padding:1% 4%;font-size:11cqw;line-height:1.45}

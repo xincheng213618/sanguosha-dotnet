@@ -9,11 +9,26 @@ internal sealed partial class CoreGameEngineHandGuidanceRuntime
         return new HumanActionView(_coreCommandSessionQueriesOperations.Revision, actions, BuildHumanHandGuidance(actions), _coreWushuangJinzhiOperations.HumanWushuangJinzhiMaterials(), _coreMatchDefinitionOptionsAccess._options.HumanSeat >= 0 && _coreNativeTargetLegalityOperations.HasZhuqueFan(_coreMatchParticipantsPlayersAccess._players[_coreMatchDefinitionOptionsAccess._options.HumanSeat]));
     }
 
-    internal IReadOnlyList<HandCardGuidance> BuildHumanHandGuidance(IReadOnlyList<LegalAction> legalActions)
+    internal HumanActionView GetPlayActionView(int actorSeat, IReadOnlyList<LegalAction> actions)
     {
-        if (_coreMatchDefinitionOptionsAccess._options.HumanSeat < 0)
+        var actor = _coreMatchParticipantsPlayersAccess._players[actorSeat];
+        var revision = _coreCommandSessionQueriesOperations.Revision;
+        if (!actor.IsHuman || _corePendingDecisionPolicyPipelineOperations._pendingDecision is not
+            { Kind: DecisionKind.PlayCard } prompt || prompt.PlayerSeat != actorSeat)
+            return new HumanActionView(revision, [], []);
+        return new HumanActionView(revision, actions, BuildHandGuidance(actorSeat, actions),
+            _coreWushuangJinzhiOperations.HumanWushuangJinzhiMaterials(actorSeat),
+            _coreNativeTargetLegalityOperations.HasZhuqueFan(actor));
+    }
+
+    internal IReadOnlyList<HandCardGuidance> BuildHumanHandGuidance(IReadOnlyList<LegalAction> legalActions) =>
+        BuildHandGuidance(_coreMatchDefinitionOptionsAccess._options.HumanSeat, legalActions);
+
+    private IReadOnlyList<HandCardGuidance> BuildHandGuidance(int actorSeat, IReadOnlyList<LegalAction> legalActions)
+    {
+        if (actorSeat < 0)
             return[];
-        var actor = _coreMatchParticipantsPlayersAccess._players[_coreMatchDefinitionOptionsAccess._options.HumanSeat];
+        var actor = _coreMatchParticipantsPlayersAccess._players[actorSeat];
         var actions = legalActions.Where(action => action.CardId is not null).ToLookup(action => action.CardId!.Value);
         var ownPrompt = _corePendingDecisionPolicyPipelineOperations._pendingDecision?.PlayerSeat == actor.Seat ? _corePendingDecisionPolicyPipelineOperations._pendingDecision : null;
         var skillNames = _coreNationalSkillsOperations.EnabledSkillNames(actor);

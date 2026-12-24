@@ -39,7 +39,8 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
     {
         if (!IsValidSeat(viewerSeat)) return null;
         var p = _players.GetValueOrDefault(viewerSeat);
-        var f = _host.Frames.OfType<WushuangIntermissionFrame>().LastOrDefault(frame => frame.SeatCursor == viewerSeat);
+        var intermission = _host.Frames.OfType<WushuangIntermissionFrame>().LastOrDefault();
+        var f = intermission?.SeatCursor == viewerSeat ? intermission : null;
         var extra = _host.Player(viewerSeat).SkillGrants.Where(g => g.SourceId == WushuangGrantSource).Select(g => g.SkillId).ToArray();
         return new(viewerSeat, 1, 0, 0, p?.Tokens ?? 0, Array.AsReadOnly(extra),
             p?.Offers ?? Array.AsReadOnly(Array.Empty<WushuangShopOffer>()), CanUseWushuangShop(viewerSeat), p?.FreeRerolls > 0 ? 0 : 1, 0, WushuangRemainingMilliseconds!.Value, _host.Revision)
@@ -48,6 +49,8 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
             ExtraSkillCapacity = WushuangExtraSkillCapacity(viewerSeat), FreeRerolls = p?.FreeRerolls ?? 0,
             ReplaceableOriginalSkillIds = Array.AsReadOnly(WushuangReplaceableOriginalSkills(viewerSeat).ToArray()),
             Phase = f is null ? WushuangShopPhase.Closed : f.Opening ? WushuangShopPhase.OpeningTactic : WushuangShopPhase.Shopping,
+            CanPreview = _wushuangOpeningCompleted && intermission is null && IsWushuangClockRunning,
+            WaitingForShop = f is null && intermission is not null && CanUseWushuangShop(intermission.SeatCursor),
             WindowId = f?.Id ?? 0, IsLocked = p?.IsLocked == true,
             PurchasedOffers = p?.Purchased ?? Array.AsReadOnly(Array.Empty<WushuangShopOffer>()),
             TacticIds = Array.AsReadOnly(p?.Tactics.ToArray() ?? [])

@@ -11,19 +11,19 @@
 | Lan / Server | [GameRoom](../src/CardGame.Lan/GameRoom.cs) 持有独立引擎与座位授权。[LanServer](../src/CardGame.Server/LanServer.cs) 接受命令，按座位推送快照并提供网页和共享美术资源。 |
 | Presentation | [BattleCueProjector](../src/CardGame.Presentation/BattleCue.cs) 从已提交的事件中投影演出数据。[PublicBattleFeed](../src/CardGame.Lan/LanBattleCue.cs) 仅允许公开字段进入房间表现流。 |
 | Web | [React 入口](../src/CardGame.Web/src/main.tsx) 装配大厅、联机房间和牌桌。[决策模型](../src/CardGame.Web/src/game/decision.ts) 消费座位候选，[PixiJS 演出](../src/CardGame.Web/src/effects/index.ts) 和规则推进各自计时。 |
-| WPF | [MainViewModel](../src/CardGame.Wpf/ViewModels/MainViewModel.cs) 提交操作、调度自动推进、展示玩家视图并处理本机数据和反馈。 |
+| 玩家数据 | [PlayerStorage](../src/CardGame.Server/PlayerStorage.cs) 用受保护的浏览器凭证隔离征程和武将库。偏好、战绩与自选音轨由浏览器按来源保存。 |
 
-人物运行模块编译到 Core，人物与技能 JSON 嵌入 Content.Standard，可选 WPF 模块编译到界面程序集。Core 独立于 WPF。注册结构见 [人物模块约定](CHARACTER_MODULES.md)，图片及音频交付见 [资源交付边界](RESOURCE_CATALOG_DESIGN.md#代码目录与素材的交付)。
+人物运行模块编译到 Core，人物与技能 JSON 嵌入 Content.Standard，角色进度投影由 Presentation 汇总。注册结构见 [人物模块约定](CHARACTER_MODULES.md)，图片及音频交付见 [资源交付边界](RESOURCE_CATALOG_DESIGN.md#代码目录与素材的交付)。
 
 ## 命令与提交
 
-联机服务、WPF 和无界面宿主共用 [GameEngine.Submit](../src/CardGame.Core/GameEngine.cs)。Core 校验行动者、Revision、PromptId 和已公布的候选。[CommandSession](../src/CardGame.Core/Session/CommandSession.cs) 执行并准备结果，提交命令及事件历史后派发通知。集合冻结、提交后通知和事件规则入口见 [提交与投影契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)，故障恢复见 [异常材料](EXCEPTION_REPORTS.md)。
+房间服务和无界面宿主共用 [GameEngine.Submit](../src/CardGame.Core/GameEngine.cs)。Core 校验行动者、Revision、PromptId 和已公布的候选。[CommandSession](../src/CardGame.Core/Session/CommandSession.cs) 执行并准备结果，提交命令及事件历史后派发通知。集合冻结、提交后通知和事件规则入口见 [提交与投影契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)，故障恢复见 [异常材料](EXCEPTION_REPORTS.md)。
 
 浏览器只提交房间为本座位发布的选项标识与允许补充的牌、目标。服务端把选项映射为引擎命令。相同请求号可安全重试原操作。网络断开、主动离场、AI 接管的区别见[联机协议](LAN_PROTOTYPE.md)。
 
 ## 推进与暂停
 
-`AdvanceCommand` 推进到输入或终局边界，`AdvanceOneStepCommand` 推进一步。WPF 使用计时器提交单步推进命令，由界面控制节奏。遇到玩家输入时，Core 通过 `PendingDecision` 公布候选，接受相应命令后在原帧续接。候选、付款和子结果的归属见 [帧与续接契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
+`AdvanceCommand` 推进到输入或终局边界，`AdvanceOneStepCommand` 推进一步。房间在服务端推进规则与限时操作，浏览器按事件序号播放演出。跳过演出只影响当前画面。遇到玩家输入时，Core 通过 `PendingDecision` 公布候选，接受相应命令后在原帧续接。候选、付款和子结果的归属见 [帧与续接契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
 
 ## 规则执行
 
@@ -35,4 +35,4 @@
 
 ## 持久化
 
-[GameReplay.Restore](../src/CardGame.Core/Replay.cs) 校验 checkpoint 的格式和内容身份，经公开命令重放已接受前缀，重建终局或暂停状态。桌面恢复失败时的处理见 [存档恢复](SAVE_AND_RESUME.md)。实现核对入口见 [开发门禁](DEVELOPMENT_GATES.md#verification-workflow)。
+[GameReplay.Restore](../src/CardGame.Core/Replay.cs) 校验 checkpoint 的格式和内容身份，经公开命令重放已接受前缀，重建终局或暂停状态。山河图恢复失败时的处理见 [存档恢复](SAVE_AND_RESUME.md)。实现核对入口见 [开发门禁](DEVELOPMENT_GATES.md#verification-workflow)。

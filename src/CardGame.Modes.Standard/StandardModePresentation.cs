@@ -13,7 +13,7 @@ internal sealed partial class StandardModeSetupFeature
 
     public string RulesText(ModePresentationContext context) =>
         _mode.Id == WushuangMode.ModeId
-            ? "单骑无双本地版：单机1v1对战AI，先手4张后手5张初牌；开局战法三选一，每个自然回合开始双方各得1虎符，新一轮另得1虎符；回合结束进入虎符商店，刷新花1虎符，支持锁定；额外武将技能最多两个，战法不占技能槽；15分钟到时按本地计分结算"
+            ? "单骑无双 1v1，先手起手 4 张，后手 5 张。开局战法三选一，每个自然回合开始双方各得 1 虎符，新一轮另得 1 虎符。回合结束双方依次进入虎符商店，可以锁定或花 1 虎符刷新。额外武将技能初始最多两个，战法不占技能槽。15 分钟到时按剩余体力结算。"
             : _mode.ModeKind == ContentModeKind.Survival
                 ? "八名角色独立求生；按死亡顺序排名，最后存活者获胜，击杀获得体力上限与摸牌奖励"
                 : _mode.ModeKind == ContentModeKind.NationalWarLite

@@ -10,7 +10,7 @@
 
 ## C# 注册
 
-复杂规则直接用类型化 C# 表达。人物专属代码放在版本的 `Runtime/`，同一人物跨版本共用的实现可放在人物直属的 `Runtime/`。它们编译进 Core，可选 `Wpf/` 代码只编译进 WPF。共享能力放在所属机制的 Core 模块。按实际改动查 [机制契约](content/skill-composition/contracts/README.md)。
+复杂规则直接用类型化 C# 表达。人物专属代码放在版本的 `Runtime/`，同一人物跨版本共用的实现可放在人物直属的 `Runtime/`。它们编译进 Core，可选 `Presentation/` 代码编译进 `CardGame.Presentation`，只投影当前座位可见的技能进度。共享能力放在所属机制的 Core 模块。按实际改动查 [机制契约](content/skill-composition/contracts/README.md)。
 
 在独立的 `static` 或密封非泛型类型上声明 `[ProgramRuntimeModule]`。实例类型使用单个构造函数注入专用查询、操作或显式共享入口。向效果宿主提供能力的实例类型同时声明 `[ProgramCapability]`，实现专用接口供 `host.GetCapability<T>()` 查找。见[运行模块发现](../src/CardGame.Core/ProgramRuntimeModules.cs)及[能力注册](../src/CardGame.Core/ProgramCapabilities.cs)。
 

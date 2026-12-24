@@ -1,30 +1,46 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LoaderCircle } from 'lucide-react'
 import { Lobby, WaitingRoom, LinkBadge } from './Lobby'
 import { usePreferences } from './preferences'
+import { useBackgroundAudio } from './localAudio'
 import { useRoom } from './useRoom'
 import { Battle } from './Battle'
 import { Practice } from './Practice'
+import { rememberMatch } from './history'
+import { loadArtwork } from './art'
+import { useArtworkUpdates } from './portraitSheets'
 import './style.css'
 import './battle.css'
 
+const Tutorial = lazy(() => import('./Tutorial').then(module => ({default:module.Tutorial})))
+const Shanhe = lazy(() => import('./shanhe/Shanhe').then(module => ({default:module.Shanhe})))
+const Studio = lazy(() => import('./custom/Studio').then(module => ({default:module.Studio})))
+
 function App() {
+  useArtworkUpdates()
   const profile = usePreferences()
+  useBackgroundAudio(profile)
   const session = useRoom()
-  const [practice, setPractice] = useState(location.hash === '#practice')
+  const [route, setRoute] = useState(location.hash)
   useEffect(() => {
-    const sync = () => setPractice(location.hash === '#practice')
+    const sync = () => setRoute(location.hash)
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   const { connection, view } = session
-  if (!connection) return practice
-    ? <Practice profile={profile} close={() => {
-      history.replaceState(null,'',location.pathname + location.search)
-      setPractice(false)
-    }}/>
-    : <Lobby session={session} profile={profile} practice={() => { location.hash = 'practice' }}/>
+  useEffect(() => { if (view?.summary) void rememberMatch(view.summary) }, [view?.summary])
+  function close() {
+    history.replaceState(null,'',location.pathname + location.search)
+    setRoute('')
+  }
+  if (!connection) return <Suspense fallback={<main className="boot"><LoaderCircle className="spin"/></main>}>
+    {route === '#tutorial' ? <Tutorial {...{profile,close}}/>
+      : route === '#shanhe' ? <Shanhe {...{profile,close}}/>
+      : route === '#custom' ? <Studio {...{profile,close}}/>
+      : route === '#practice' ? <Practice {...{profile,close}}/>
+      : <Lobby session={session} profile={profile} practice={() => { location.hash = 'practice' }}/>}
+  </Suspense>
   if (!view) return <main className="waiting"><section className="connection">
     <LoaderCircle className="spin"/><h2>正在恢复房间 {connection.roomId}</h2>
     <LinkBadge status={session.status}/>
@@ -44,4 +60,5 @@ function App() {
   return <Battle key={connection.roomId} {...{session,profile,view}} game={view.game}/>
 }
 
+void loadArtwork()
 createRoot(document.getElementById('root')!).render(<App/>)

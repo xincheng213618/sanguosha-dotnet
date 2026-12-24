@@ -28,7 +28,7 @@ internal sealed class NianChallengeFeature : INianChallengeFeature, IMatchModeCo
     public IReadOnlyList<Type> CommandTypes { get; }
     public IReadOnlyList<ModeRuntimeHookRegistration> RuntimeHooks { get; }
     public IReadOnlyList<ModeRuleObserverRegistration> RuleObservers { get; }
-    private static int BossSeat(ModeEncounterFacts facts) => (Math.Max(0, facts.HumanSeat) + 3) % facts.PlayerCount;
+    private static int BossSeat(ModeEncounterFacts facts) => (facts.ActivityOriginSeat + 3) % facts.PlayerCount;
     public bool ClockRunning => _native.Started && Host.CaptureFacts() is { SetupComplete: true, HasWinner: false };
     public int RemainingMilliseconds => Math.Max(0, TimeLimitMilliseconds - Host.History<NianClockAdvancedEvent>()
         .Select(entry => entry.TotalMilliseconds).DefaultIfEmpty(0).Last());

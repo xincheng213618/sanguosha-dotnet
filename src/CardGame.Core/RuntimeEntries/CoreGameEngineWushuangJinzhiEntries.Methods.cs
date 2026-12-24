@@ -5,7 +5,7 @@ internal sealed partial class CoreGameEngineWushuangJinzhiEntries
     internal CardActionContext CaptureWushuangJinzhiAppearance(CardActionContext action) => _resolve().CaptureWushuangJinzhiAppearance(action);
     internal void ContinueWushuangJinzhi(ProgramSkillFrame f) => _resolve().ContinueWushuangJinzhi(f);
     internal bool HasWushuangJinzhiPaymentAction(CardActionContext action, long paymentFrameId) => _resolve().HasWushuangJinzhiPaymentAction(action, paymentFrameId);
-    internal WushuangJinzhiMaterialSelection? HumanWushuangJinzhiMaterials() => _resolve().HumanWushuangJinzhiMaterials();
+    internal WushuangJinzhiMaterialSelection? HumanWushuangJinzhiMaterials(int? actorSeat = null) => _resolve().HumanWushuangJinzhiMaterials(actorSeat);
     internal bool IsWushuangJinzhiPaidMaterial(CardActionContext? action, int card) => _resolve().IsWushuangJinzhiPaidMaterial(action, card);
     internal bool IsWushuangJinzhiSelection(ProgramMultiCardViewAsSelection selection) => _resolve().IsWushuangJinzhiSelection(selection);
     internal bool IsWushuangJinzhiSource(CardConversionSource source) => _resolve().IsWushuangJinzhiSource(source);

@@ -13,14 +13,14 @@ internal static class WebClient
         app.MapGet("/api/generals", () =>
         {
             var content = LanContent.Content;
-            return LanContent.Modes.SelectMany(mode => content.Modes[mode.ContentModeId].GeneralPoolIds ?? [])
+            return LanContent.QuickModes.SelectMany(mode => content.Modes[mode.ContentModeId].GeneralPoolIds ?? [])
                 .Distinct(StringComparer.Ordinal)
                 .Select(id => LanActions.DescribeGeneral(content, id)).ToArray();
         });
         app.MapGet("/api/cards", () =>
         {
             var content = LanContent.Content;
-            return LanContent.Modes.Select(mode => mode.DeckId).Distinct()
+            return LanContent.QuickModes.Select(mode => mode.DeckId).Distinct()
                 .SelectMany(id => content.Decks[id].PhysicalCards ?? [])
                 .Select(card => content.Cards[card.CardDefinitionId].LegacyKind).OfType<CardKind>().Distinct()
                 .Select(CardCatalog.Get).Select(card => new
@@ -32,6 +32,8 @@ internal static class WebClient
         // Do not expose source manifests, sound libraries or the repository as static content.
         var artRoot = Path.GetFullPath(app.Configuration["CardArtRoot"] ?? "../CardGame.Wpf/Assets",
             app.Environment.ContentRootPath);
+        app.MapWebGallery(artRoot);
+        app.MapShanhe(artRoot);
         if (Directory.Exists(artRoot))
         {
             var art = new PhysicalFileProvider(artRoot);
@@ -68,7 +70,7 @@ internal static class WebClient
                 headers["X-Content-Type-Options"] = "nosniff";
                 headers["Content-Security-Policy"] = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; " +
                     "base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-                    "worker-src 'self' blob:; connect-src 'self' data: blob:";
+                    "media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' data: blob:";
                 headers.CacheControl = response.Context.Request.Path.StartsWithSegments("/assets")
                     ? "public, max-age=31536000, immutable" : "no-cache";
             }

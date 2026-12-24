@@ -47,7 +47,29 @@ internal sealed class ProgramSelectionCandidates
     internal int MaxTargetCount { get; set; }
     internal bool SelectedCardsSameNameOrAllEquipment { get; set; }
     internal IReadOnlyList<ActiveSkillCardTarget>? CardTargets { get; set; }
+    internal IReadOnlyList<ActiveSkillCardGroupTarget>? CardGroupTargets { get; set; }
     internal IReadOnlyList<IReadOnlyList<int>>? TargetSequences { get; set; }
+
+    internal void SetVariableGroups(IReadOnlyList<ProgramMultiCardViewAsSelection> groups)
+    {
+        VariableInput = true;
+        MultiCardUses = groups;
+        Cards = groups.SelectMany(group => group.Cards).Select(card => card.Id).Distinct().Order().ToArray();
+    }
+
+    internal void BuildGroupTargets(Func<ProgramMultiCardViewAsSelection, IReadOnlyList<int>> getTargets)
+    {
+        var choices = new List<ActiveSkillCardGroupTarget>();
+        foreach (var group in MultiCardUses)
+        {
+            var ids = Array.AsReadOnly(group.Cards.Select(card => card.Id).ToArray());
+            foreach (var target in getTargets(group))
+                choices.Add(new(ids, target));
+        }
+        CardGroupTargets = choices.AsReadOnly();
+        Cards = choices.SelectMany(choice => choice.CardIds).Distinct().Order().ToArray();
+        Targets = choices.Select(choice => choice.TargetSeat).Distinct().Order().ToArray();
+    }
 }
 
 internal enum ProgramSelectionStage
