@@ -118,6 +118,8 @@ Fixed hand-card Slash conversions may opt into `eachInputSuitOncePerPhase`. The 
 
 ## Response materials and action-query snapshots
 
+- A variable number of selected cards grants no distance exemption. The ungrouped Slash menu reads `distanceUnlimited` from the activation's bound view-as rule. Tousui and Kenshang use normal range, while Changbiao explicitly waives distance. Both humans and bots choose from these targets. Submission still checks the published seats and execution rechecks the actual materials and target before payment.
+
 - A conversion that requires a complete hand group publishes each payable set with its own legal targets through `ProgramSelectionCandidates.BuildGroupTargets`. The acting seat's menu and AI consume `LegalAction.SelectableCardGroupTargets`. Command admission and execution rebuild the current choices and require the same unordered payment to support every selected target. Wuwei groups the current hand by effective color. Xuanjian groups it by effective suit, with the existing allied Zhuge Liang single-card and allied Pang Tong distance permissions. Keep the native material, source, skill and target checks at payment.
 
 - `CoreNativePromptBoundaryRuntime.CreateResponseChoices` publishes the original required card kind after checking each eligible response material. Retain the chosen identity or view-as source and its private parameters on the choice. Command admission and payment recheck the current material and its exact selected source.

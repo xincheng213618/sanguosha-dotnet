@@ -108,9 +108,17 @@ internal sealed class ConvertedCardSelectionSource : IProgramSelectionSourceProv
                 selected.CanUseSlash(context.OwnerSeat, target.Seat, pair))).Select(target => target.Seat).Order().ToArray();
             return;
         }
-        candidates.Targets = candidates.VariableInput ? query.Participants()
-            .Where(target => query.CanUseSlash(context.OwnerSeat, target.Seat, null, true)).Select(target => target.Seat).Order().ToArray() :
-            (effect.OutputKind is CardKind.ArrowBarrage or CardKind.Peach) ? Array.Empty<int>() : query.Participants()
+        if (candidates.VariableInput)
+        {
+            // The price can vary independently of the bound conversion's distance permission.
+            // Publish the same range to a human and to the AI before either chooses a cost.
+            var rule = context.Program.ViewAs.Single(rule => rule.Id == effect.SourceBind);
+            candidates.Targets = query.Participants()
+                .Where(target => query.CanUseSlash(context.OwnerSeat, target.Seat, null, rule.DistanceUnlimited))
+                .Select(target => target.Seat).Order().ToArray();
+            return;
+        }
+        candidates.Targets = (effect.OutputKind is CardKind.ArrowBarrage or CardKind.Peach) ? Array.Empty<int>() : query.Participants()
                 .Where(target => candidates.MultiCardUses.Any(selection => query.CanUseSlash(context.OwnerSeat, target.Seat, selection.Cards, false)))
                 .Select(target => target.Seat).Order().ToArray();
     }

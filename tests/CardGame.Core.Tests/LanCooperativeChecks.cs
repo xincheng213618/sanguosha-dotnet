@@ -95,6 +95,40 @@ internal static class LanCooperativeChecks
             "A player never received a general.");
     }
 
+    public static void DragonBoatSlashRange()
+    {
+        const string mode = "activity:dragon-boat-2018";
+        var content = LanContent.ForMode(LanContent.GetMode(mode));
+        var game = GameEngine.CreateStandard(new GameOptions
+        {
+            Seed = 654743030, PlayerCount = 8, HumanSeat = 0, HumanSeats = [0, 4], HumanRole = null,
+            ModeId = mode, DeckId = "classic:standard-deck", HumanTeamId = "team:wu",
+            UseInteractiveSetup = true, UseInteractiveDiscard = true, AdvanceAfterHumanCommands = true,
+            AiPolicyVersion = 14
+        }, content);
+        Require(game.Submit(new StartGameCommand()).Accepted, "Failed to start the Dragon Boat draft.");
+        foreach (var (seat, id) in new[] { (0, "ol:teng-fang-lan"), (4, "le:zhou-fei") })
+        {
+            var prompt = game.CreateSnapshot(seat).PendingDecision!;
+            Require(prompt.Kind == DecisionKind.SelectGeneral &&
+                game.Submit(new SelectGeneralCommand(seat, id, game.Revision, prompt.PromptId)).Accepted,
+                "The active teammate could not confirm their private general.");
+            var cold = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), content);
+            Require(game.CardMovements.SequenceEqual(cold.CardMovements) && Enumerable.Range(0, 8).All(i =>
+                SnapshotJson.Serialize(game.CreateSnapshot(i)) == SnapshotJson.Serialize(cold.CreateSnapshot(i))),
+                "The draft or the opening actions changed on cold replay.");
+            game = cold;
+        }
+
+        // Tier five permits a second Slash. A variable number of costs does not grant extra range.
+        var events = game.Events.Select(e => e.Payload).ToArray();
+        var use = events.OfType<TousuiUseIssuedEvent>().First(e => e.ActorSeat == 6);
+        Require(events.OfType<TargetsConfirmedEvent>().Any(e => e.ResolutionId == use.UseId &&
+            e.TargetSeats is [5 or 7]), "An unarmed Tousui must attack an adjacent seat.");
+        Require(events.OfType<TousuiBottomPaidEvent>().Single(e => e.UseId == use.UseId &&
+            e.ActionId == use.ActionId).Count == use.MaterialCount, "The legal Slash must pay each material once.");
+    }
+
     public static void TransferredHost()
     {
         foreach (var id in new[] { "activity:jiange-normal", "activity:hell-2020-tier-3", "activity:nian-2016",

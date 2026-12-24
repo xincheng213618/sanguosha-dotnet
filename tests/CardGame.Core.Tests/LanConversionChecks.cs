@@ -6,6 +6,35 @@ using static BoundaryLiDianChecks;
 
 internal static class LanConversionChecks
 {
+    public static void VariableSlashRange()
+    {
+        foreach (var (skill, unlimited) in new[] { ("ol:tousui", false), ("ol:kenshang", false), ("boundary:changbiao-current", true) })
+        {
+            var setup = new ShanheBattleSetup(1, 1, "variable-slash", "classic:huang-gai", 3, 0, 0, 0, 0,
+                [skill], [new(CardKind.Dodge, Suit.Heart, 3), new(CardKind.Dodge, Suit.Heart, 4)],
+                [], [new("classic:cao-cao"), new("classic:liu-bei"), new("classic:sun-quan")], [], new string('a', 64));
+            var game = StandardShanheCampaignCatalog.CreateBattle(setup);
+            Accept(game, new StartGameCommand());
+            Reach(game, p => p.Kind == DecisionKind.PlayCard);
+            var action = game.GetLegalActions(0).Single(a => a.ProgramSkillId == skill);
+            var targets = action.SelectableTargetSeats;
+            Require(targets.Contains(1) && targets.Contains(3) && targets.Contains(2) == unlimited,
+                $"Incorrect range for {skill}: {string.Join(',', targets)}.");
+            var remote = new UseProgramSkillCommand(0, skill, action.ProgramActivationId!,
+                action.SelectableCardIds.Take(2).ToArray(), [2], game.Revision, P(game)!.PromptId);
+            if (unlimited)
+            {
+                Accept(game, remote);
+                continue;
+            }
+            var before = game.CreateCheckpoint();
+            var result = game.Submit(remote);
+            Require(!result.Accepted && result.Error?.Code == CommandErrorCode.InvalidTarget &&
+                game.Revision == before.Revision && !game.IsFaulted, $"{skill} must reject an out-of-range target before payment.");
+            Accept(game, remote with { TargetSeats = [1] });
+        }
+    }
+
     public static void Longhun()
     {
         const string skill = StandardShanheLonghunPackage.SkillId;
