@@ -19,6 +19,8 @@ public sealed class LanClient : IDisposable
         Send<RoomSummary[]>(HttpMethod.Get, "api/rooms?modeId=" + Uri.EscapeDataString(modeId), null, null, ct);
     public Task<JoinRoomResult> Create(CreateRoomRequest request, CancellationToken ct = default) =>
         Send<JoinRoomResult>(HttpMethod.Post, "api/rooms", request, null, ct);
+    public Task<JoinRoomResult> Quick(CreateRoomRequest request, CancellationToken ct = default) =>
+        Send<JoinRoomResult>(HttpMethod.Post, "api/rooms/quick", request, null, ct);
     public Task<JoinRoomResult> Join(string roomId, JoinRoomRequest request, CancellationToken ct = default) =>
         Send<JoinRoomResult>(HttpMethod.Post, "api/rooms/" + Uri.EscapeDataString(roomId) + "/join", request, null, ct);
     public Task<RoomView> Read(RoomConnection connection, CancellationToken ct = default) =>

@@ -390,36 +390,29 @@ public sealed class StandardContentPackage : IGameContentPackage
                 new ContentDeckCardCount("standard:renwang_shield", 1)
          ]));
 
-        builder.AddMode(new ContentModeDefinition(
-            Id: "identity:standard-8",
-            Name: "八人身份局（演示）",
-            MinPlayers: 8,
-            MaxPlayers: 8,
+        builder.AddMode(CreateIdentityMode(8));
+        builder.AddMode(CreateIdentityMode(5));
+    }
+
+    /// <summary>Base identity setup shared with hosts that replace the deck or general roster.</summary>
+    public static ContentModeDefinition CreateIdentityMode(int playerCount)
+    {
+        if (playerCount is not (5 or 8)) throw new ArgumentOutOfRangeException(nameof(playerCount));
+        return new ContentModeDefinition(
+            Id: playerCount == 5 ? "identity:standard-5" : "identity:standard-8",
+            Name: playerCount == 5 ? "五人身份局（演示）" : "八人身份局（演示）",
+            MinPlayers: playerCount,
+            MaxPlayers: playerCount,
             RoleCounts: new Dictionary<string, int>
             {
                 [nameof(Role.Lord)] = 1,
-                [nameof(Role.Loyalist)] = 2,
-                [nameof(Role.Rebel)] = 4,
+                [nameof(Role.Loyalist)] = playerCount == 5 ? 1 : 2,
+                [nameof(Role.Rebel)] = playerCount == 5 ? 2 : 4,
                 [nameof(Role.Renegade)] = 1
             },
             DeckId: "standard:basic-demo",
             GeneralCandidateCount: 3,
-            GeneralPoolIds: StandardGeneralIds));
-        builder.AddMode(new ContentModeDefinition(
-            Id: "identity:standard-5",
-            Name: "五人身份局（演示）",
-            MinPlayers: 5,
-            MaxPlayers: 5,
-            RoleCounts: new Dictionary<string, int>
-            {
-                [nameof(Role.Lord)] = 1,
-                [nameof(Role.Loyalist)] = 1,
-                [nameof(Role.Rebel)] = 2,
-                [nameof(Role.Renegade)] = 1
-            },
-            DeckId: "standard:basic-demo",
-            GeneralCandidateCount: 3,
-            GeneralPoolIds: StandardGeneralIds));
+            GeneralPoolIds: StandardGeneralIds);
     }
 
     internal static IReadOnlyList<string> StandardGeneralIds { get; } =

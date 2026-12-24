@@ -27,7 +27,26 @@ internal sealed class CharacterContentCatalog
     {
         ArgumentNullException.ThrowIfNull(builder);
         // Resolve the whole package before the first write. A bad bundle cannot leave a partial registration.
-        foreach (var definition in Package(packageId).Definitions.Value)
+        RegisterDefinitions(builder, Package(packageId).Definitions.Value);
+    }
+
+    // A small fixed roster should not compile every expansion's program bundle on first use.
+    // Keep the same catalogue order and resolve every selected program before registration.
+    internal void RegisterRoster(IContentRegistryBuilder builder, string packageId, IReadOnlyList<string> generalIds)
+    {
+        var entries = Package(packageId).Declarations;
+        var ids = generalIds.ToHashSet(StringComparer.Ordinal);
+        var generals = entries.Select(entry => entry.Definition).OfType<ContentGeneralDefinition>()
+            .Where(general => ids.Contains(general.Id)).ToArray();
+        if (generals.Length != ids.Count)
+            throw new InvalidOperationException($"The selected roster is incomplete in '{packageId}'.");
+        ids.UnionWith(generals.SelectMany(general => general.SkillIds));
+        RegisterDefinitions(builder, entries.Where(entry => ids.Contains(entry.Id)).Select(Bind).ToArray());
+    }
+
+    private static void RegisterDefinitions(IContentRegistryBuilder builder, IReadOnlyList<object> definitions)
+    {
+        foreach (var definition in definitions)
         {
             if (definition is ContentSkillDefinition skill) builder.AddSkill(skill);
             else builder.AddGeneral((ContentGeneralDefinition)definition);
@@ -153,7 +172,7 @@ internal sealed class CharacterContentCatalog
                     throw new InvalidOperationException($"Package '{packageId}' has duplicate ordinals in pool '{pool.Key}'.");
                 pools.Add(pool.Key, System.Array.AsReadOnly(pool.OrderBy(entry => entry.Order).Select(entry => entry.Id).ToArray()));
             }
-            result.Add(packageId, new PackageEntries(new Lazy<IReadOnlyList<object>>(
+            result.Add(packageId, new PackageEntries(ordered, new Lazy<IReadOnlyList<object>>(
                 () => System.Array.AsReadOnly(ordered.Select(Bind).ToArray()), LazyThreadSafetyMode.ExecutionAndPublication),
                 new ReadOnlyDictionary<string, IReadOnlyList<string>>(pools)));
         }
@@ -309,6 +328,6 @@ internal sealed class CharacterContentCatalog
     {
         internal string Id => Definition is ContentSkillDefinition skill ? skill.Id : ((ContentGeneralDefinition)Definition).Id;
     }
-    private sealed record PackageEntries(Lazy<IReadOnlyList<object>> Definitions,
+    private sealed record PackageEntries(IReadOnlyList<Declaration> Declarations, Lazy<IReadOnlyList<object>> Definitions,
         IReadOnlyDictionary<string, IReadOnlyList<string>> Pools);
 }

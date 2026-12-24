@@ -2,6 +2,16 @@
 
 [中文](#中文) · [English](#english) · [Host API](#host-api) · [人物注册 / Character registration](CHARACTER_MODULES.md#内容声明)
 
+## 网页客户端 / Web game
+
+源码目录的默认入口需要 PowerShell 7、Node.js 22.12+、npm 以及 [global.json](../global.json) 指定的 SDK。详见[网页指南](WEB_CLIENT.md)和[联机协议](LAN_PROTOTYPE.md)。
+
+Use PowerShell 7, Node.js 22.12+ with npm and the SDK pinned in the repository. The launcher builds the browser client and starts a local server. Add `-Lan` for a trusted network or `-NoOpen` to skip opening the browser.
+
+```powershell
+./tools/Start-Web.ps1
+```
+
 ## 运行示例 / Run the sample
 
 在仓库根目录运行。Run from the repository root with the SDK selected in [global.json](../global.json).

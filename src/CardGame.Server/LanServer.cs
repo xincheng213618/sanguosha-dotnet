@@ -13,6 +13,7 @@ public static class LanServer
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddSingleton(directory ?? new RoomDirectory());
         var app = builder.Build();
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.Use(async (context, next) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -34,18 +35,21 @@ public static class LanServer
         app.MapGet("/api/modes", () => LanContent.Modes);
         app.MapGet("/api/rooms", (string? modeId, RoomDirectory rooms) => rooms.List(modeId));
         app.MapPost("/api/rooms", (CreateRoomRequest request, RoomDirectory rooms) => rooms.Create(request));
+        app.MapPost("/api/rooms/quick", (CreateRoomRequest request, RoomDirectory rooms) => rooms.Create(request, quick: true));
         app.MapPost("/api/rooms/{id}/join", (string id, JoinRoomRequest request, RoomDirectory rooms) =>
         {
             RoomDirectory.CheckProtocol(request.ProtocolVersion);
             return rooms.Get(id).Join(request.PlayerName, request.Seat);
         });
         app.MapGet("/api/rooms/{id}", (string id, HttpContext context, RoomDirectory rooms) => rooms.Get(id).Read(Token(context)));
+        app.MapMethods("/api/rooms/{id}/stream", [HttpMethods.Get, HttpMethods.Connect], RoomStream.Connect);
         app.MapPost("/api/rooms/{id}/edit", (string id, RoomEditRequest request, HttpContext context, RoomDirectory rooms) =>
             rooms.Get(id).Edit(Token(context), request));
         app.MapPost("/api/rooms/{id}/input", (string id, RoomInput request, HttpContext context, RoomDirectory rooms) =>
             rooms.Get(id).Submit(Token(context), request));
         app.MapDelete("/api/rooms/{id}/member", (string id, HttpContext context, RoomDirectory rooms) =>
         { rooms.Get(id).Leave(Token(context)); return Results.NoContent(); });
+        app.MapWebClient();
         return app;
     }
     private static string Token(HttpContext context)

@@ -1,6 +1,6 @@
 using CardGame.Core;
 
-namespace CardGame.Wpf.Presentation;
+namespace CardGame.Presentation;
 
 public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal }
 public enum JudgmentCueStage { Requested, Replaced, Resolved }
@@ -92,7 +92,7 @@ internal readonly record struct ProgramFeedbackActivation(long FrameId, int Owne
 public static class BattleCueProjector
 {
     public static IReadOnlyList<BattleCue> Project(IEnumerable<EventEnvelope> source, GameSnapshot playerView,
-        BattleCueProjectionState? projectionState = null)
+        BattleCueProjectionState? projectionState = null, bool includeWholeBatch = false)
     {
         var events = source.ToArray();
         projectionState ??= new();
@@ -125,7 +125,9 @@ public static class BattleCueProjector
             .Select(envelope => (envelope.Sequence, envelope.Revision,
                 OwnerSeat: ((CardsDrawnEvent)envelope.Payload).PlayerSeat,
                 Count: ((CardsDrawnEvent)envelope.Payload).Count));
-        var draws = drawn.GroupBy(item => (item.Revision, item.OwnerSeat)).ToDictionary(
+        // An entire AI burst may share a revision. Keep each committed draw in its original
+        // position for an ordered feed instead of moving all draws to the last occurrence.
+        var draws = drawn.GroupBy(item => (item.Revision, item.OwnerSeat, Group: includeWholeBatch ? item.Sequence : 0)).ToDictionary(
             group => group.Max(item => item.Sequence),
             group => new BattleCue(group.Max(item => item.Sequence), BattleCueKind.Draw, group.Key.OwnerSeat,
                 Array.AsReadOnly(new[] { group.Key.OwnerSeat }), $"摸牌 +{group.Sum(item => item.Count)}", Name(group.Key.OwnerSeat))
@@ -389,7 +391,9 @@ public static class BattleCueProjector
         }
 
         var retainedPrograms = new HashSet<ProgramFeedbackActivation>();
-        var result = BoundFeedback(events, cues).Where(cue => cue.Kind != BattleCueKind.Skill ||
+        // A host advancing several AI turns must retain earlier actions and apply its own
+        // network limit after selecting publicly visible cues. The desktop draws a short tail.
+        var result = (includeWholeBatch ? cues : BoundFeedback(events, cues)).Where(cue => cue.Kind != BattleCueKind.Skill ||
             !programIdentities.TryGetValue(cue.Sequence, out var activation) || retainedPrograms.Add(activation)).ToArray();
         foreach (var cue in result)
             if (cue.Kind == BattleCueKind.Skill && programUsages.TryGetValue(cue.Sequence, out var activation) &&

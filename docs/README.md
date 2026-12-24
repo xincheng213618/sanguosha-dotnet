@@ -15,6 +15,7 @@
 
 | 主题 | 文档 |
 | --- | --- |
+| 网页开局 | [浏览器客户端、操作与特效预览](WEB_CLIENT.md) |
 | 开局与模式 | [本地对局](LOCAL_PLAY.md)、[模式与规则](MODES_AND_RULESETS.md)、[团队对局](TEAM_EXPERIENCE.md)、[国战体验](NATIONAL_WAR_EXPERIENCE.md) |
 | 局域网房间 | [服务端启动、真人与 AI 入座、准备与开局](LAN_PROTOTYPE.md) |
 | 剧情征程 | [山河图版本、战法组合与诸侯伐董](SHANHE_CAMPAIGN.md) |

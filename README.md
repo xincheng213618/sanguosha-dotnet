@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml)
 
-**使用 C# / .NET 8 实现的三国杀（Sanguosha）规则引擎与 Windows WPF 单机客户端。** 希望为卡牌规则研究、自定义武将、AI 实验和其他界面实现提供可以运行、阅读和扩展的基础。
+**群雄逐鹿使用 C# / .NET 8 处理规则和房间，默认在浏览器里玩。** Web 客户端支持快速对战、局域网多人身份局与演武场。Windows 桌面客户端保留其他模式和本地进度。
 
 本项目为社区独立实现，与三国杀官方无隶属或背书关系。玩法以各模式和武将明确记录的版本为准。实现范围见[模式与规则](docs/MODES_AND_RULESETS.md)、[活动场清单](docs/ACTIVITY_MODES.md)和[国战说明](docs/NATIONAL_WAR_EXPERIENCE.md)。
 
@@ -12,8 +12,9 @@
 
 | 你想做的事 | 已有基础与入口 |
 | --- | --- |
-| 运行本地游戏 | WPF 牌桌、AI 对手、身份场、2v2、国战及活动场；见[玩家指南](docs/PLAYER_GUIDE.md) |
-| 局域网开房 | 五人/八人标准身份局，真人与 AI 混合入座、准备、开始；见[联机原型](docs/LAN_PROTOTYPE.md) |
+| 在浏览器里玩 | [网页身份场](docs/WEB_CLIENT.md)提供五人、八人标准和军争身份局，支持快速开局、换肤和特效预览 |
+| 局域网开房 | [联机房间](docs/LAN_PROTOTYPE.md)支持真人与 AI 混合入座、准备、重连与离场接管 |
+| 使用原桌面模式 | WPF 牌桌、2v2、国战、剧情与活动场见[桌面指南](docs/PLAYER_GUIDE.md) |
 | 接入自己的界面 | Core 不依赖 WPF；用命令提交操作，用当前座位的快照展示信息；见[可运行示例](samples/CardGame.Headless/README.md) |
 | 扩展武将和技能 | 按人物、版本组织的内容声明、技能 JSON 和运行模块。[人物注册](docs/CHARACTER_MODULES.md#内容声明) |
 | 研究结算和回放 | 命令校验、嵌套结算、原子牌区移动、玩家隐私投影、checkpoint 与命令回放；见[架构说明](docs/ARCHITECTURE.md) |
@@ -23,11 +24,14 @@
 
 ## 快速运行
 
-安装 Git、[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。SDK 选择以 [global.json](global.json) 为准。以下命令使用 PowerShell：
+安装 Git 和 [global.json](global.json) 指定的 [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。从源码启动网页还需要 PowerShell 7、Node.js 22.12+ 和 npm。
 
 ```powershell
 git clone https://github.com/xincheng213618/sanguosha-dotnet.git
 Set-Location sanguosha-dotnet
+
+# 启动网页，按 Ctrl+C 停止服务
+./tools/Start-Web.ps1
 
 # 无界面：提交真实命令、读取玩家快照、序列化 checkpoint 并恢复回放
 dotnet run --project .\samples\CardGame.Headless\CardGame.Headless.csproj
@@ -36,11 +40,11 @@ dotnet run --project .\samples\CardGame.Headless\CardGame.Headless.csproj
 dotnet run --project .\src\CardGame.Wpf\CardGame.Wpf.csproj
 ```
 
-Windows 用户也可以双击 [Play.cmd](Play.cmd)：源码目录会构建并启动当前开发版本；只有分发目录才默认启动已有游戏包。源码目录要打开旧包，可运行 `tools\Start-Game.ps1 -UsePackage`。无界面示例不读取桌面存档，不需要图片、音频或 WPF。
+Windows 用户在源码目录双击 [Play.cmd](Play.cmd) 即可打开网页。默认仅本机可访问。局域网开房用 `./tools/Start-Web.ps1 -Lan`，再在房间内邀请好友。详细操作见[网页指南](docs/WEB_CLIENT.md)。没有源码的桌面分发目录仍启动已有游戏包。
 
 接入自己的界面时请使用 `CreateSnapshot(viewerSeat)` 生成玩家视图。结算栈与 checkpoint 属于可信宿主数据，可能包含私有信息，不应直接发送给其他玩家。
 
-## 玩法与操作
+## 桌面版玩法与操作
 
 大厅另有[山河图剧情征程](docs/SHANHE_CAMPAIGN.md)：首批“诸侯伐董·本地起步版”提供三章分路、战法与额外技能组合、奇遇商店、真实战斗和独立征程存档。
 
@@ -81,6 +85,8 @@ Windows 用户也可以双击 [Play.cmd](Play.cmd)：源码目录会构建并启
 | 技能配置与执行 | [SkillPrograms.cs](src/CardGame.Core/SkillPrograms.cs)、[配置说明](docs/content/skill-composition/RUNTIME.md) |
 | AI 策略 | [SimpleAi.cs](src/CardGame.Core/SimpleAi.cs)、[AI 说明](docs/TACTICAL_AI.md) |
 | Checkpoint 与回放 | [Replay.cs](src/CardGame.Core/Replay.cs) |
+| 网页牌桌与特效 | [CardGame.Web](src/CardGame.Web)、[公共表现事件](src/CardGame.Presentation/BattleCue.cs) |
+| 对局与联机 | [GameRoom.cs](src/CardGame.Lan/GameRoom.cs)、[LanServer.cs](src/CardGame.Server/LanServer.cs) |
 | WPF 视图模型与牌桌 | [MainViewModel.cs](src/CardGame.Wpf/ViewModels/MainViewModel.cs)、[MainWindow.xaml](src/CardGame.Wpf/MainWindow.xaml) |
 
 [架构说明](docs/ARCHITECTURE.md) 介绍当前调用链；[机制契约](docs/content/skill-composition/contracts/README.md) 说明提交、结算和隐私边界。内容职责与开发检查见 [开发门禁](docs/DEVELOPMENT_GATES.md)；规则来源及内容资料见 [参考数据](docs/content/BWIKI_REFERENCE_DATA.md)。

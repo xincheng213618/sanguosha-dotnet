@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/xincheng213618/sanguosha-dotnet/actions/workflows/ci.yml)
 
-**A Sanguosha (三国杀) rules engine and Windows WPF single-player client written in C# / .NET 8.** The project aims to provide runnable source for studying card-game rules, adding custom characters, experimenting with AI, and building other interfaces.
+**A C# / .NET 8 card-game engine and multiplayer host with a browser client.** The web table supports five- and eight-seat identity matches against AI or other players. The Windows desktop client also includes campaign and activity modes.
 
 This is an independent community implementation, without affiliation with or endorsement by the official game. Rules follow the editions documented for each mode and character. See [modes and rulesets](docs/MODES_AND_RULESETS.md), [activity coverage](docs/ACTIVITY_MODES.md), and [National War variants](docs/NATIONAL_WAR_EXPERIENCE.md). Much of the detailed game documentation is currently in Chinese.
 
@@ -22,11 +22,14 @@ Use the project from source. Content extensions are compiled into the applicatio
 
 ## Quick start
 
-Install Git and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). SDK selection is defined by [global.json](global.json). Run these commands in PowerShell:
+Install Git and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) selected by [global.json](global.json). The web launcher uses PowerShell 7, Node.js 22.12+ and npm.
 
 ```powershell
 git clone https://github.com/xincheng213618/sanguosha-dotnet.git
 Set-Location sanguosha-dotnet
+
+# Run the web game locally. Press Ctrl+C to stop the server.
+./tools/Start-Web.ps1
 
 # Submit real commands, read player views, serialize and restore a checkpoint.
 dotnet run --project .\samples\CardGame.Headless\CardGame.Headless.csproj
@@ -35,13 +38,16 @@ dotnet run --project .\samples\CardGame.Headless\CardGame.Headless.csproj
 dotnet run --project .\src\CardGame.Wpf\CardGame.Wpf.csproj
 ```
 
-On Windows, [Play.cmd](Play.cmd) builds and starts the current development client in a source checkout. Distribution-only folders start the existing package; use `tools\Start-Game.ps1 -UsePackage` to explicitly open a package from a checkout. The headless example does not read desktop saves or require artwork, audio or WPF.
+On Windows, [Play.cmd](Play.cmd) opens the web game from a source checkout. The default server listens on loopback. Use `./tools/Start-Web.ps1 -Lan` for a trusted local network. See the [web guide](docs/WEB_CLIENT.md) and [room protocol](docs/LAN_PROTOTYPE.md). Desktop distribution folders still launch the existing package.
 
 ## Source map
 
 | Component | Responsibility |
 | --- | --- |
 | [CardGame.Core](src/CardGame.Core) | Commands, legal choices, resolution, card zones, player snapshots, AI and replay |
+| [CardGame.Web](src/CardGame.Web) | React controls, seat-specific decisions and PixiJS combat effects |
+| [CardGame.Lan](src/CardGame.Lan) and [CardGame.Server](src/CardGame.Server) | Room authority, HTTP actions, per-seat WebSocket updates and static content |
+| [CardGame.Presentation](src/CardGame.Presentation) | Presentation events shared by the desktop and room host |
 | [CardGame.Content.Standard](src/CardGame.Content.Standard) | Built-in content loading and registration |
 | [Characters](src/Characters/README.md) | Character manifests, skill definitions and character-specific runtime modules |
 | [CardGame.Wpf](src/CardGame.Wpf) | Desktop interaction, presentation, local persistence and audiovisual feedback |

@@ -2,9 +2,7 @@
 
 这是支持 Windows x64 的离线单机卡牌游戏，已包含 .NET 8 运行时。解压整个 ZIP，双击 `CardGame/CardGame.Wpf.exe` 即可进入游戏，无须安装开发工具。保留程序旁的文件和 Assets 文件夹。
 
-在源码目录内，双击根目录的 `Play.cmd` 可构建并打开当前代码的游戏界面。
-
-在源码目录中，`Play.cmd` 使用项目要求的 .NET SDK 构建并启动当前 Debug 开发版；即使存在旧游戏包，也不会遮住新代码。需要打开已有游戏包时运行 `tools\Start-Game.ps1 -UsePackage`。没有源码的分发目录仍启动游戏包。`tools\Start-Game.ps1 -VerifyOnly` 只检查当前启动路径，不执行构建；加 `-UsePackage` 可检查游戏包路径。
+在源码目录双击根目录的 `Play.cmd` 会打开[网页身份场](WEB_CLIENT.md)。以下说明适用于 Windows 桌面客户端。从源码启动桌面版可运行 `./tools/Start-Game.ps1`，加 `-UsePackage` 打开已有桌面包，加 `-VerifyOnly` 只检查路径。没有源码的分发目录仍启动桌面包。
 
 ## 第一局
 

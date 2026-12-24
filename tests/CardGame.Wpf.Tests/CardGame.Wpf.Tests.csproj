@@ -15,5 +15,6 @@
     <Compile Include="..\Shared\BorrowedSwordScenario.cs" Link="BorrowedSwordScenario.cs" />
     <EmbeddedResource Include="Fixtures\national-v7.json" />
     <ProjectReference Include="..\..\src\CardGame.Wpf\CardGame.Wpf.csproj" />
+    <Using Include="CardGame.Presentation" />
   </ItemGroup>
 </Project>

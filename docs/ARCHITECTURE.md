@@ -8,13 +8,18 @@
 | Content.Standard | [StandardContentRegistry](../src/CardGame.Content.Standard/StandardContentPackage.cs) 组合标准内容包，由 [ContentRegistry](../src/CardGame.Core/ContentRegistry.cs) 校验并冻结本局内容、计算指纹。 |
 | Characters | [人物目录](../src/Characters/README.md) 按人与版本保存人物定义、规则、展示及可选的运行和界面模块。 |
 | Modes | [MatchModeRuntime](../src/CardGame.Core/Modes/MatchModeRuntime.cs) 根据当前模式装配功能。开局与胜负由模式处理，跨关进度与资源归各自的征程会话。规格见 [模式与规则](MODES_AND_RULESETS.md)。 |
+| Lan / Server | [GameRoom](../src/CardGame.Lan/GameRoom.cs) 持有独立引擎与座位授权。[LanServer](../src/CardGame.Server/LanServer.cs) 接受命令，按座位推送快照并提供网页和共享美术资源。 |
+| Presentation | [BattleCueProjector](../src/CardGame.Presentation/BattleCue.cs) 从已提交的事件中投影演出数据。[PublicBattleFeed](../src/CardGame.Lan/LanBattleCue.cs) 仅允许公开字段进入房间表现流。 |
+| Web | [React 入口](../src/CardGame.Web/src/main.tsx) 装配大厅、联机房间和牌桌。[决策模型](../src/CardGame.Web/src/game/decision.ts) 消费座位候选，[PixiJS 演出](../src/CardGame.Web/src/effects/index.ts) 和规则推进各自计时。 |
 | WPF | [MainViewModel](../src/CardGame.Wpf/ViewModels/MainViewModel.cs) 提交操作、调度自动推进、展示玩家视图并处理本机数据和反馈。 |
 
 人物运行模块编译到 Core，人物与技能 JSON 嵌入 Content.Standard，可选 WPF 模块编译到界面程序集。Core 独立于 WPF。注册结构见 [人物模块约定](CHARACTER_MODULES.md)，图片及音频交付见 [资源交付边界](RESOURCE_CATALOG_DESIGN.md#代码目录与素材的交付)。
 
 ## 命令与提交
 
-WPF 和无界面宿主共用 [GameEngine.Submit](../src/CardGame.Core/GameEngine.cs)。Core 校验行动者、Revision、PromptId 和已公布的候选。[CommandSession](../src/CardGame.Core/Session/CommandSession.cs) 执行并准备结果，提交命令及事件历史后派发通知。集合冻结、提交后通知和事件规则入口见 [提交与投影契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)，故障恢复见 [异常材料](EXCEPTION_REPORTS.md)。
+联机服务、WPF 和无界面宿主共用 [GameEngine.Submit](../src/CardGame.Core/GameEngine.cs)。Core 校验行动者、Revision、PromptId 和已公布的候选。[CommandSession](../src/CardGame.Core/Session/CommandSession.cs) 执行并准备结果，提交命令及事件历史后派发通知。集合冻结、提交后通知和事件规则入口见 [提交与投影契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#command-commits-and-public-projections)，故障恢复见 [异常材料](EXCEPTION_REPORTS.md)。
+
+浏览器只提交房间为本座位发布的选项标识与允许补充的牌、目标。服务端把选项映射为引擎命令。相同请求号可安全重试原操作。网络断开、主动离场、AI 接管的区别见[联机协议](LAN_PROTOTYPE.md)。
 
 ## 推进与暂停
 

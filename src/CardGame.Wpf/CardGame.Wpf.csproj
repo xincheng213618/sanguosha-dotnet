@@ -24,6 +24,8 @@
     <EmbeddedResource Include="..\..\docs\content\general-art-catalog.json" LogicalName="CardGame.GeneralArtCatalog.json" />
     <EmbeddedResource Include="..\..\docs\content\game-audio-catalog.json" LogicalName="CardGame.GameAudioCatalog.json" />
     <ProjectReference Include="..\CardGame.Core\CardGame.Core.csproj" />
+    <ProjectReference Include="..\CardGame.Presentation\CardGame.Presentation.csproj" />
+    <Using Include="CardGame.Presentation" />
     <ProjectReference Include="..\CardGame.Lan\CardGame.Lan.csproj" />
     <ProjectReference Include="..\CardGame.Content.Standard\CardGame.Content.Standard.csproj" />
   </ItemGroup>

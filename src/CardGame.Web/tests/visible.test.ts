@@ -1,0 +1,63 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { describe, impact, opening, type VisibleTable } from '../src/game/visible.ts'
+import type { BattleCue, PlayerSnapshot } from '../src/game/protocol.ts'
+import { card, player } from './fixtures.ts'
+
+function cue(kind: string, extra: Partial<BattleCue> = {}): BattleCue {
+  return { sequence: 1, revision: 15, kind, label: '杀', actorName: '关羽',
+    sourceSeat: 0, targetSeats: [1], nature: 'Normal', ...extra }
+}
+
+test('选将后连续的 AI 回合在各自命中点更新体力、死亡和身份', () => {
+  const final: PlayerSnapshot[] = [player(0), {...player(1), role:'Rebel', isRoleRevealed:true, hp:0, isAlive:false}]
+  const burst = [cue('Damage',{hpDelta:-2,remainingHp:1}), cue('Damage',{hpDelta:-1,remainingHp:0}), cue('Death')]
+  const table: VisibleTable = { players:opening(final,burst,0), current:0, log:[] }
+  assert.equal(table.players[0].role,'Lord')
+  assert.equal(table.players[1].role,null)
+  assert.equal(table.players[1].hp,3)
+  const hit = impact(table,burst[0],final)
+  assert.equal(hit.players[1].hp,1)
+  const dying = impact(hit,burst[1],final)
+  assert.equal(dying.players[1].isAlive,true)
+  assert.equal(dying.players[1].role,null)
+  const dead = impact(dying,burst[2],final)
+  assert.equal(dead.players[1].role,'Rebel')
+  assert.equal(dead.players[1].isAlive,false)
+  assert.deepEqual(dead.log,burst)
+  assert.equal(table.players[1].hp,3)
+  assert.equal(final[1].hp,0)
+})
+
+test('装备随公开使用牌抵达，不提前展示本批后续装备或其他玩家的手牌', () => {
+  const final = [player(0),player(1)]
+  final[1].equipment.push(card(12,'StoneAxe'))
+  const start: VisibleTable = {players:opening(final,[],0),current:0,log:[]}
+  assert.equal(start.players[1].equipment.length,0)
+  const equip = cue('Card',{sourceSeat:1,targetSeats:[],cardKind:'Dilu',publicCard:card(7,'Dilu')})
+  const result = impact(start,equip,final)
+  assert.deepEqual(result.players[1].equipment.map(c => c.id),[7])
+  assert.deepEqual(result.players[1].hand,[])
+  assert.equal(result.players[1].handCount,4)
+  assert.deepEqual(final[1].equipment.map(c => c.id),[7,12])
+})
+
+test('判定牌和无公开实体的转化牌不消耗自己的手牌，战报只保留最近的公开动作', () => {
+  const start: VisibleTable = {players:[player(0),player(1)],log:[],current:0}
+  const judge = cue('Judgment',{cardKind:'Slash',publicCard:card(1,'Slash')})
+  const seen = impact(start,judge)
+  assert.equal(seen.lastCard,judge)
+  assert.equal(seen.players[0].hand.length,4)
+  const virtual = impact(seen,cue('Card',{cardKind:'Slash'}))
+  assert.equal(virtual.players[0].handCount,4)
+  const response = cue('Response',{cardKind:'Dodge',publicCard:card(2,'Dodge')})
+  let table = impact(virtual,response)
+  assert.equal(table.players[0].handCount,3)
+  assert.deepEqual(table.players[0].hand.map(c => c.id),[1,3,4])
+  for (let sequence = 4; sequence <= 78; sequence++) table = impact(table,cue('Turn',{sourceSeat:1,sequence}))
+  assert.equal(table.lastCard,response)
+  assert.equal(table.current,1)
+  assert.equal(table.log.length,64)
+  assert.equal(table.log[0].sequence,15)
+  assert.match(describe(cue('Card',{targetSeats:[0,1]}),table.players,true),/2 名角色/)
+})

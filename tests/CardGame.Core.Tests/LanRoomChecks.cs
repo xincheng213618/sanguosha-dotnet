@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CardGame.Core;
 using CardGame.Lan;
+using CardGame.Presentation;
 using CardGame.Server;
 
 internal static class LanRoomChecks
@@ -44,16 +45,39 @@ internal static class LanRoomChecks
             var acted = new HashSet<int>();
             var testedRetry = false;
             var completed = false;
+            var publicKinds = new HashSet<BattleCueKind>();
+            var sawFace = false;
+            var sawExactPlay = false;
+            long lastCue = 0;
             var clients = new[] { (Client: host, Connection: h), (Client: guest, Connection: g) };
             for (var step = 0; step < 600; step++)
             {
                 var views = await Task.WhenAll(clients.Select(client => client.Client.Read(client.Connection)));
+                var cues = views[0].Cues;
+                Require(cues.Count <= 64 && JsonSerializer.Serialize(cues, LanProtocol.Json) ==
+                    JsonSerializer.Serialize(views[1].Cues, LanProtocol.Json), "Private or unbounded cues in public feed.");
+                foreach (var cue in cues.Where(cue => cue.Sequence > lastCue))
+                {
+                    Require(cue.Sequence == ++lastCue && cue.Revision <= views[0].Game!.Revision &&
+                        cue.Kind != BattleCueKind.ResponseWindow && cue.TargetSeats.All(s => s is >= 0 and < 5),
+                        "Presentation feed was reordered, private or ahead of the committed state.");
+                    if (cue.PublicCard is { } card)
+                    {
+                        Require(cue.Kind is BattleCueKind.Card or BattleCueKind.Response or BattleCueKind.Judgment && card.Id > 0 &&
+                            card.Rank is >= 1 and <= 13 && card.PublicHandOwnerSeat is null, "Private face in public feed.");
+                        sawFace = true;
+                    }
+                    if (cue.Kind == BattleCueKind.Draw)
+                        Require(cue.DrawCount > 0 && cue.CardKind is null && cue.PublicCard is null, "Draw disclosed a hand.");
+                    publicKinds.Add(cue.Kind);
+                }
                 if (views[0].Room.Phase == RoomPhase.Completed) { completed = true; break; }
                 Require(views.All(v => v.Room.Phase == RoomPhase.Playing), "Room faulted during match.");
                 foreach (var v in views)
                 {
                     Require(v.Game is not null && v.Game.HumanSeat == v.ViewerSeat && v.Game.Seed is null, "Primary-view or seed leak.");
                     Require(v.Game!.Players.All(player => player.Seat == v.ViewerSeat || player.Hand.Count == 0), "Foreign hand leaked.");
+                    Require(v.Game.PendingDecision is not null || v.Actions.Count == 0, "Another seat's actions leaked.");
                     var json = JsonSerializer.Serialize(v, LanProtocol.Json);
                     Require(!json.Contains(h.Token) && !json.Contains(g.Token) && !json.Contains("acceptedCommands", StringComparison.OrdinalIgnoreCase), "Host data leaked.");
                 }
@@ -61,6 +85,18 @@ internal static class LanRoomChecks
                 Require(index >= 0 && views.Count(v => v.Game!.PendingDecision is not null) == 1, "No unique human input boundary.");
                 var current = views[index];
                 var prompt = current.Game!.PendingDecision!;
+                Require(current.Actions.Select(a => a.Id).Distinct().Count() == current.Actions.Count,
+                    "Two actions shared a command handle.");
+                if (prompt.Kind == DecisionKind.SelectGeneral)
+                    Require(current.Actions.All(a => a.Kind == "SelectGeneral" && a.General is { BaseHp: > 0 } g &&
+                        prompt.ValidContentIds.Contains(g.Id) && a.Id == "general:" + g.Id), "Invalid general metadata.");
+                if (prompt.Kind == DecisionKind.PlayCard)
+                    sawExactPlay |= current.Actions.Any(a => a.FixedCardIds.Count == 1 && a.FixedTargetSeats.Count > 0 &&
+                        a.MinCards == 0 && a.MinTargets == 0 && a.Kind != "Choice");
+                if (prompt.Kind is not (DecisionKind.SelectGeneral or DecisionKind.DiscardCards or DecisionKind.PlayCard))
+                    Require(current.Actions.All(a => prompt.Choices.Any(c => a.Id == "choice:" + c.Id.Value &&
+                        a.FixedCardIds.SequenceEqual(c.Cards) && a.FixedTargetSeats.SequenceEqual(c.Targets))),
+                        "Response inputs became detached from the private prompt.");
                 if (prompt.Kind == DecisionKind.SelectGeneral) selected.Add(current.ViewerSeat);
                 if (prompt.Kind == DecisionKind.PlayCard) acted.Add(current.ViewerSeat);
                 var action = Choose(current);
@@ -95,6 +131,9 @@ internal static class LanRoomChecks
             }
             Require(selected.Count == 2 && acted.Count == 2 && (completed || !requireCompletion),
                 $"Expected both humans to select/play{(requireCompletion ? " and finish a match" : "")}: {selected.Count}/{acted.Count}/{completed}.");
+            Require(sawFace && sawExactPlay && publicKinds.IsSupersetOf([BattleCueKind.Card, BattleCueKind.Draw,
+                BattleCueKind.Turn, BattleCueKind.Damage, BattleCueKind.Death]),
+                $"Missing card or feedback metadata ({sawFace}, {sawExactPlay}, {string.Join(',', publicKinds)}).");
 
             var eight = await host.Create(new("八人身份", "八人房主", "identity:lan-8"));
             var eighthSeat = await guest.Join(eight.Connection.RoomId, new("末位真人", Seat: 7));
@@ -106,6 +145,54 @@ internal static class LanRoomChecks
             Require((await guest.Read(eighthSeat.Connection)).Game!.HumanSeat == 7, "Last seat did not get its own view.");
         }
         finally { await app.StopAsync(); }
+    }
+
+    public static void ReplacementAi()
+    {
+        CheckReplacement(5, 2);
+        CheckReplacement(8, 8);
+    }
+
+    private static void CheckReplacement(int capacity, int humans)
+    {
+        var directory = new RoomDirectory(() => 337);
+        var host = directory.Create(new("接管对局", "房主", "identity:lan-military-" + capacity));
+        var room = directory.Get(host.Connection.RoomId);
+        var h = host.Connection.Token;
+        var members = new List<RoomConnection> { host.Connection };
+        for (var i = 1; i < humans; i++)
+        {
+            var guest = room.Join("朋友 " + i, humans == 2 ? 2 : i);
+            members.Add(guest.Connection);
+            room.Edit(guest.Connection.Token, new(guest.View.Version, "ready", Ready: true));
+        }
+        var filled = room.Edit(h, new(room.Read(h).Version, "ai:fill"));
+        var started = room.Edit(h, new(filled.View.Version, "start"));
+        Require(started.Accepted, "Could not create the replacement fixture.");
+        var exiting = members.Single(member => room.Read(member.Token).Actions.Count > 0).Token;
+        var remaining = members.First(member => member.Token != exiting).Token;
+        var replacements = members.Where(member => member.Token != remaining).ToArray();
+        foreach (var member in replacements) room.Leave(member.Token);
+        try { room.Read(exiting); throw new Exception("A surrendered token still worked."); }
+        catch (RoomException error) when (error.StatusCode == 401) { }
+        var view = room.Read(remaining);
+        Require(view.Room.Humans == 1 && view.Room.Ai == capacity - 1 && view.IsHost &&
+            view.Game!.PendingDecision?.Kind == DecisionKind.SelectGeneral, "The departed seat blocked the draft.");
+        var played = false;
+        for (var step = 0; step < 600 && view.Room.Phase == RoomPhase.Playing; step++)
+        {
+            var prompt = view.Game!.PendingDecision!;
+            var action = Choose(view);
+            var reply = room.Submit(remaining, new(Guid.NewGuid(), view.Game.Revision, prompt.PromptId.Value, action.Id,
+                action.CardIds?.Take(action.MinCards).ToArray(), action.TargetSeats?.Take(action.MinTargets).ToArray()));
+            Require(reply.Accepted, reply.Error ?? "The remaining player could not act.");
+            view = reply.View;
+            played |= view.Cues.Any(c => replacements.Any(member => member.Seat == c.SourceSeat) &&
+                c.Kind is BattleCueKind.Card or BattleCueKind.Response);
+        }
+        Require(view.Room.Phase == RoomPhase.Completed && played, "Replacement AI failed to participate through completion.");
+        room.Leave(remaining);
+        Require(directory.List().Count == 0, "Final player leaving did not close the completed game.");
     }
 
     private static LanAction Choose(RoomView view)

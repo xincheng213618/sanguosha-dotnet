@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CardGame.Modes.Standard", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CardGame.Modes.Activities", "src\CardGame.Modes.Activities\CardGame.Modes.Activities.csproj", "{02D43470-010E-46B7-A197-AB00C8A2BE37}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CardGame.Presentation", "src\CardGame.Presentation\CardGame.Presentation.csproj", "{4F93895D-8E51-42E1-AF69-73A103286EE3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,10 @@ Global
 		{02D43470-010E-46B7-A197-AB00C8A2BE37}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{02D43470-010E-46B7-A197-AB00C8A2BE37}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{02D43470-010E-46B7-A197-AB00C8A2BE37}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F93895D-8E51-42E1-AF69-73A103286EE3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F93895D-8E51-42E1-AF69-73A103286EE3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F93895D-8E51-42E1-AF69-73A103286EE3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F93895D-8E51-42E1-AF69-73A103286EE3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -85,6 +91,7 @@ Global
 		{7953FA76-7C61-4630-9A47-13550E060310} = {93B0EC94-1ABC-4A22-B3FE-10AC7A20B237}
 		{037AC69C-D4BC-4D70-BE12-778B17908C62} = {93B0EC94-1ABC-4A22-B3FE-10AC7A20B237}
 		{02D43470-010E-46B7-A197-AB00C8A2BE37} = {93B0EC94-1ABC-4A22-B3FE-10AC7A20B237}
+		{4F93895D-8E51-42E1-AF69-73A103286EE3} = {93B0EC94-1ABC-4A22-B3FE-10AC7A20B237}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {59896EB3-6128-4887-AA3E-726D7A90486F}

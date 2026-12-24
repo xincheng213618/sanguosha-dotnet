@@ -21,9 +21,12 @@ public sealed class StandardClassicGeneralPackage : IGameContentPackage
     public void Register(IContentRegistryBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var variantBuilder = new GeneralVariantContentBuilder(builder);
-        builder = variantBuilder;
+        RegisterCardsAndDecks(builder);
+        RegisterGenerals(new GeneralVariantContentBuilder(builder));
+    }
 
+    internal static void RegisterCardsAndDecks(IContentRegistryBuilder builder)
+    {
         foreach (var weapon in new[]
         {
             ("special:ghost-dragon-crescent-blade", CardKind.GhostDragonCrescentBlade),
@@ -325,11 +328,14 @@ public sealed class StandardClassicGeneralPackage : IGameContentPackage
                 PhysicalCards = physicalCards
             });
         }
+    }
 
+    private void RegisterGenerals(GeneralVariantContentBuilder builder)
+    {
         CharacterContentCatalog.Default.Register(builder, Manifest.Id);
         var generalPoolIds = CurrentGeneralIds.Concat(FanGeneralIds).ToArray();
-        var generalVariantGroups = variantBuilder.CreateGroups(generalPoolIds);
-        var aiGeneralSwapExclusions = variantBuilder.CreateAiSwapExclusions(generalPoolIds);
+        var generalVariantGroups = builder.CreateGroups(generalPoolIds);
+        var aiGeneralSwapExclusions = builder.CreateAiSwapExclusions(generalPoolIds);
         var eightPlayerSelectionPool = IdentityGeneralDraftPools.EightPlayer(generalPoolIds);
         var roleGeneralCandidateCounts = new Dictionary<string, int>
         {

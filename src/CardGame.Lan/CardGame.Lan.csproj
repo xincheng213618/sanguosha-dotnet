@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CardGame.Core\CardGame.Core.csproj" />
+    <ProjectReference Include="..\CardGame.Presentation\CardGame.Presentation.csproj" />
     <ProjectReference Include="..\CardGame.Content.Standard\CardGame.Content.Standard.csproj" />
   </ItemGroup>
 </Project>
