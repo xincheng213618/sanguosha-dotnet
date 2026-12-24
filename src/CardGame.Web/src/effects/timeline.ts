@@ -19,7 +19,7 @@ export interface BattleDirectorOptions extends BattleAnchors {
 
 export interface BattleDirector {
   preparePortrait(seat: number, actor: string, skills: string[]): void
-  enqueue(cues: BattleCue[], localDecision: boolean): void
+  enqueue(cues: BattleCue[], localDecision: boolean, leadSeconds?: number): void
   clear(): void
   destroy(): void
   setSpeed(multiplier: number): void
@@ -85,7 +85,7 @@ export function schedule(cue: BattleCue, start: number): Beat {
 // Client-side presentation only. Preserve the viewer's launch, the latest
 // exchange and every public draft pick. Older actions share one React commit
 // with the next contact, in order, without queuing their textures or sounds.
-export function liveSequence(cues: BattleCue[], viewer: number, localDecision: boolean) {
+export function liveSequence(cues: BattleCue[], viewer: number, localDecision: boolean, leadSeconds = 0) {
   const beats: Beat[] = []
   let next = 0, first = 0, picks = 0
   for (const [i, cue] of cues.entries()) {
@@ -104,7 +104,7 @@ export function liveSequence(cues: BattleCue[], viewer: number, localDecision: b
   // it uniformly. A decision can be answered while the last sparks fade.
   const rate = Math.max(1.55, (beats.at(-1)?.impact ?? 0) / (localDecision ? 0.36 : 0.78))
   const stagger = Math.min(0.42, 0.72 / Math.max(1, picks - 1))
-  let delay = 0, contact = 0
+  let delay = rate * leadSeconds, contact = 0
   for (const beat of beats) {
     const harvest = beat.cue.harvest
     if (harvest) {

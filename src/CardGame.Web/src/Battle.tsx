@@ -3,7 +3,7 @@ import { ArrowLeft, CircleHelp, Flag, Layers, ScrollText } from 'lucide-react'
 import { phases } from './art'
 import { ErrorNote, Fullscreen, Modal, Settings } from './Controls'
 import { BattleRules, BattleStatus } from './BattleStatus'
-import { BattleMarket } from './BattleMarket'
+import { BattleMarket, Countdown } from './BattleMarket'
 import { BattleAdvice } from './BattleAdvice'
 import { Draft, Prompt } from './BattleChoices'
 import { Rules } from './Library'
@@ -18,7 +18,9 @@ import { Journal } from './BattleTools'
 import type { GameSnapshot, RoomInput, RoomView } from './game/protocol'
 import type { Profile } from './preferences'
 import { Table } from './Table'
-import { useDuelOpening } from './DuelSkills'
+import { openingLead, useDuelOpening } from './DuelSkills'
+import { DuelResult } from './wushuang/DuelResult'
+import './wushuang/Duel.css'
 
 function Result({game, view, close, leave, error, campaign}: {
   game: GameSnapshot; view: RoomView; close: () => void; leave: () => void; error: string; campaign: boolean
@@ -72,18 +74,23 @@ export function CampaignBattle({onBack, controls, ...props}: CampaignProps) {
 function BattleSurface({session, profile, view, game, submit, busy, error, dismiss, onFinish, onExit,
   tools, banner, hideExit}: BattleControls) {
   const { prefs } = profile
-  const { host, table, playing, failed } = useLiveTable(view, game, prefs, session?.connection)
+  const opening = useDuelOpening(game, prefs.effects && session?.status !== 'offline')
+  const { host, table, playing, failed } = useLiveTable(view, game, prefs, session?.connection, opening ? openingLead : 0)
   const d = useDecision(view, submit, busy || playing || !!session?.uncertain || session?.status === 'offline')
   const me = game.players.find(p => p.seat === view.viewerSeat)!
   const localKey = view.room.id + '/' + view.viewerSeat
   const hand = useHandOrder(localKey,table.players.find(p => p.seat === view.viewerSeat)?.hand ?? me.hand)
   const log = usePublicLog(localKey,table.log)
   const draft = d.prompt?.kind === 'SelectGeneral'
+  const duel = view.room.modeId === 'wushuang:solo'
+  const openingHand = duel && d.prompt?.kind === 'OpeningHand'
   const [panel, setPanel] = useState<'journal' | 'exit' | 'rules' | 'status' | 'preview' | null>(null)
   const canPreview = !!game.wushuang?.canPreview && !playing && view.room.phase === 'Playing'
   const preview = canPreview && panel === 'preview'
   const shop = d.shopActions.length || preview ? game.wushuang : undefined
-  const opening = useDuelOpening(game, prefs.effects && session?.status !== 'offline')
+  const [foldedWindow, fold] = useState<number>()
+  const foldable = !preview && shop?.phase === 'Shopping'
+  const folded = foldable && foldedWindow === shop.windowId
   const [summary, setSummary] = useState(true)
   const finished = !playing && view.room.phase === 'Completed'
   const choosing = !playing && game.status === 'AwaitingHumanGeneralSelection'
@@ -137,6 +144,11 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
         }
         return
       }
+      if (shop && event.key === 'Escape') {
+        if (panel) close()
+        else if (foldable) fold(folded ? undefined : shop.windowId)
+        return
+      }
       if (d.aiming) {
         if (event.key === 'Escape') d.finishAim()
         if (event.key === 'Enter' || event.key === ' ') event.preventDefault()
@@ -163,7 +175,7 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
     return () => window.removeEventListener('keydown', key)
   })
 
-  const controls = playing || (table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard')) ? null
+  const controls = playing || shop || (table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard')) ? null
     : finished ? <button className="primary" onClick={() => setSummary(true)}>查看战果</button>
     : choosing ? <p className="waiting-action">等待其他玩家选将</p>
     : game.wushuang?.waitingForShop && !d.prompt ? <p className="waiting-action">等待对手完成选择</p>
@@ -172,7 +184,22 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
         advice={d.prompt?.kind === 'PlayCard' && session?.connection &&
           <BattleAdvice seat={session.connection} revision={game.revision} disabled={d.disabled}/>}/>
 
-  return <main className={'battle' + (draft ? ' drafting' : '') + (shop ? ' shopping' : '')}>
+  const picker = draft && <Draft key={d.prompt?.promptId.value + '-' + d.options.length} d={d} me={me} prefs={prefs} game={game}
+    view={view} changeRole={session?.changeRole} busy={busy}/>
+  const layer = shop ? <BattleMarket key={shop.windowId} d={d} game={game} view={view} shop={shop}
+      closePreview={preview ? close : undefined} hide={() => fold(shop.windowId)}/>
+    : openingHand ? controls : duel && picker
+  const overlay = layer && <>
+    <div className="ws-overlay" hidden={folded}>{layer}</div>
+    {foldable && <button className="ws-restore" hidden={!folded} onClick={() => fold(undefined)}>
+      返回商店
+      {view.shopRemainingMilliseconds != null &&
+        <Countdown key={shop.windowId} milliseconds={view.shopRemainingMilliseconds} running label="购买剩余时间"/>}
+    </button>}
+  </>
+  return <main data-opening-action={!!opening && playing || undefined}
+    className={'battle' + (duel ? ' ws-duel' : '') + (draft ? duel ? ' ws-drafting' : ' drafting' : '') +
+    (shop && !folded ? ' ws-shopping' : '')}>
     <header className="bar game-nav">
       <div className="tools">
         {!hideExit && <button className="text-button" aria-label={session ? '离开' : '返回地图'}
@@ -192,10 +219,8 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
       </div>}
       <div className="tools">
         {tools}
-        {canPreview && <button className="icon duel-store" title="商店预览" aria-label="商店预览"
-          aria-pressed={preview} onClick={() => setPanel(preview ? null : 'preview')}>
-          <img src="/art/Wushuang/roguelike1v1_shop_btn_new.png" alt=""/></button>}
-        {!draft && <><span className="pile" title="牌堆 / 弃牌堆"><Layers size={16}/>{table.piles?.draw ?? '—'} / {table.piles?.discard ?? '—'}</span>
+        {duel && !choosing && <BattleStatus game={game} view={view} show={() => setPanel('status')}/>}
+        {!draft && <>{!duel && <span className="pile" title="牌堆 / 弃牌堆"><Layers size={16}/>{table.piles?.draw ?? '—'} / {table.piles?.discard ?? '—'}</span>}
           <button className="icon journal-button" title="战报 · L" aria-label="战报" aria-keyshortcuts="L"
             aria-expanded={panel === 'journal'} onClick={() => setPanel(panel === 'journal' ? null : 'journal')}><ScrollText/></button></>}
         <button className="icon help" title="规则 · F1" aria-label="规则" aria-keyshortcuts="F1" onClick={() => setPanel('rules')}><CircleHelp/></button>
@@ -203,13 +228,24 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
       </div>
     </header>
     {banner}
-    {draft ? <Draft key={d.prompt?.promptId.value + '-' + d.options.length} d={d} me={me} prefs={prefs} game={game}
-      view={view} changeRole={session?.changeRole} busy={busy}/> :
-      shop ? <BattleMarket key={shop.windowId} d={d} game={game} view={view} shop={shop}
-        closePreview={preview ? close : undefined}/> : <>
-        {!choosing && <BattleStatus game={game} view={view} show={() => setPanel('status')}/>}
+    {draft && !duel ? picker : <>
+        {!duel && !choosing && <BattleStatus game={game} view={view} show={() => setPanel('status')}/>}
         <Table table={table} record={log} prefs={prefs} viewer={view.viewerSeat} seats={view.seats} order={game.tableOrder}
-          game={game} view={view} handOrder={hand} opening={opening} campaign={!session} decision={d} controls={controls}/>
+          game={game} view={view} handOrder={hand} opening={<>
+            {duel && game.wushuang && !choosing && <>
+              <div className="ws-pile">
+                <b>{game.wushuang.roundNumber ? '第 ' + game.wushuang.roundNumber + ' 轮' :
+                  game.turnNumber ? '第 ' + game.turnNumber + ' 回合' : '开局'}</b>
+                <span>剩余牌 {table.piles?.draw ?? '—'}</span>
+              </div>
+              <button className="duel-store" title={'商店预览 · ' + game.wushuang.tokens + ' 虎符'} aria-label="商店预览" disabled={!canPreview || !!overlay}
+                onClick={() => setPanel('preview')}>
+                <img src="/art/Wushuang/roguelike1v1_hufu_icon.png" alt=""/>
+                <b>{game.wushuang.tokens}</b>
+              </button>
+            </>}
+            {opening}
+          </>} campaign={!session} decision={d} controls={overlay ? null : controls} overlay={overlay} overlayHidden={folded}/>
       </>}
     <div className="fx-host" aria-hidden="true" ref={host}/>
     {panel === 'journal' && <Journal entries={log} game={game} viewer={view.viewerSeat} close={close}/>}
@@ -222,7 +258,10 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
       <div className="row leave"><button className="secondary" onClick={close}>继续对局</button>
         <button className="primary grow" onClick={session.leave} disabled={session.busy}><Flag size={16}/>确认离开</button></div>
     </Modal>}
-    {finished && summary && <Result game={game} view={view} close={() => setSummary(false)} leave={onFinish} error={error} campaign={!session}/>}
+    {finished && summary && (duel
+      ? <DuelResult game={game} view={view} skins={prefs.skins} close={() => setSummary(false)}
+          report={() => { setSummary(false); setPanel('journal') }} leave={onFinish} error={error}/>
+      : <Result game={game} view={view} close={() => setSummary(false)} leave={onFinish} error={error} campaign={!session}/>)}
     {session?.uncertain ? <div className="notice" role="alert">未收到操作回执
       <button className="secondary" disabled={session.busy} onClick={() => session.submit(session.uncertain!)}>重试原操作</button></div>
       : <ErrorNote text={error} dismiss={dismiss ?? close}/>}

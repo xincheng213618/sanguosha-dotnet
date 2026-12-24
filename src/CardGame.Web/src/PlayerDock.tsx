@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { ArrowDownAZ } from 'lucide-react'
 import { cardIndex } from './art'
-import { TacticIcon } from './BattleMarket'
+import { DuelTactics, duelTactics, TacticName } from './DuelSkills'
 import { TacticMark } from './BattlePlayer'
 import { cardLabel, EquipmentIcon } from './BattleCards'
 import { generals } from './game/board'
@@ -30,7 +30,7 @@ export function SortHand({order,d,catalog}: {order:HandOrder; d?:Decision; catal
   </button>
 }
 
-export function Gear({self,d,inspect,hideEmptyMounts}: DockProps & {hideEmptyMounts?:boolean}) {
+export function Gear({self,d,inspect,hideEmptyMounts,duel}: DockProps & {hideEmptyMounts?:boolean; duel?:boolean}) {
   // Expanded and abolished slots are seat state. Leave a usable equipment
   // card at its own slot during payment, even on a phone.
   const remaining = new Set(self.equipment)
@@ -39,6 +39,7 @@ export function Gear({self,d,inspect,hideEmptyMounts}: DockProps & {hideEmptyMou
       (!card.occupiedEquipmentSlot && cardIndex.get(card.kind)?.slot === name))
     cards.forEach(card => remaining.delete(card))
     const capacity = self.isEquipmentAreaAbolished ? 0 : self.equipmentSlotCapacities?.[slot] ?? 1
+    if (duel && slot === 'Treasure' && capacity === 1 && !cards.length) return []
     const mount = slot === 'DefensiveHorse' || slot === 'OffensiveHorse'
     const length = hideEmptyMounts && mount && capacity > 0 ? cards.length : Math.max(1,capacity,cards.length)
     return Array.from({length}, (_,i) =>
@@ -95,12 +96,7 @@ export function RolePiles({self,inspect}: DockProps) {
 // Each acquisition has its own mark. A pair of identical rewards can stack,
 // and a passive or economic bonus need not have a corresponding skill.
 function ownedTactics(self: PlayerSnapshot, view?: RoomView) {
-  if (view?.game?.wushuang) return (self.wushuangTacticIds ?? []).map(id => {
-    const rule = view.wushuangTactics?.find(t => t.id === id)
-    const quality = rule?.quality ?? 1
-    return {id, name:rule?.name ?? '战法 ' + id, skillId:'wushuang:tactic-' + id, quality,
-      icon:<TacticIcon id={id} quality={quality}/>}
-  })
+  if (view?.game?.wushuang) return duelTactics(self,view.wushuangTactics)
   return (self.shanheTactics ?? []).map(t => ({
     id:t.id, name:t.name, skillId:t.skillId, quality:t.rarity ?? 1, icon:<TacticMark tactic={t}/>,
     description:rewardText(t.description),
@@ -179,17 +175,17 @@ export function SkillRail({self,d,inspect,view}: DockProps & {view?:RoomView}) {
     const usable = !!skillId && !!d?.railSkills.has(skillId) && !d.disabled
     const selected = !!skillId && selectedId === skillId
     if (selected || (usable && follow < 0)) follow = i
-    const rule = 'description' in t ? t.description : ''
-    return <button key={id + ':' + i} type="button" ref={duel && selected ? activeButton : undefined}
+    const rule = t.description
+    return <button key={id + ':' + i} type="button"
       data-quality={quality} data-tactic={id} aria-label={(usable ? '发动战法 ' : '查看战法 ') + name}
       aria-pressed={usable || selected ? selected : undefined} title={rule ? name + '　' + rule : name}
       aria-description={rule || undefined}
       onClick={() => { if (usable) d!.selectSkill(skillId); else inspect() }}>
-      {icon}<span className="tactic-name" data-length={Math.min(7, name.replace(/\s*[IVX]+$/, 'Ⅰ').length)}>{name}</span>
+      {icon}<TacticName name={name}/>
     </button>
   })
   return <>
-    {!!tactics.length && (duel ? <div className="my-tactics" role="group" aria-label="我的战法">{badges}</div>
+    {!!tactics.length && (duel ? <DuelTactics mine badges={badges} follow={follow} prompt={d?.prompt?.promptId?.value}/>
       : <ShanheTactics badges={badges} follow={follow} prompt={d?.prompt?.promptId?.value}/>)}
     {!!skills.length && <div className={'skill-rail' + (skills.length > 3 ? ' paired' : '')} aria-label="我的技能">
       {skills.map((s,i) => {

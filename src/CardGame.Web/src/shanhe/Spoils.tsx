@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { ArrowLeft } from 'lucide-react'
 import { cardIndex, portrait } from '../art'
 import { CardFace } from '../CardFace'
-import { startingCard } from './startingCard'
+import { printedCard } from '../game/printedCard'
 import { Inspect } from './Inspect'
 import { SkillReplacement } from './SkillReplacement'
 import { clean, useJourney } from './api'
@@ -29,7 +29,7 @@ const headings: Record<string, string> = { 技能: 'skill', 战法: 'zhanfa', �
 function PrizeArt({ reward }: { reward: Reward }) {
   if (reward.skillId) return <span className="spoils-skill">{tacticName(reward.name)}</span>
   const card = reward.startingCards?.[0] ?? reward.startingEquipment?.[0]
-  if (card) return <span className="sh-icon sh-card"><CardFace card={startingCard(card, 0)}/></span>
+  if (card) return <span className="sh-icon sh-card"><CardFace card={printedCard(card, 0)}/></span>
   return <Emblem item={reward}/>
 }
 

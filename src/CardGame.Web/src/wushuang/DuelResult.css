@@ -1,0 +1,102 @@
+.modal.ws-result {
+  width:min(96vw,1050px); max-height:96dvh; background:#150e0b; color:#f9eacc;
+  font:clamp(14px,min(1.25vw,1.95dvh),18px)/1.4 var(--serif); text-shadow:0 1px 2px #160901;
+}
+.ws-result > .panel {
+  display:grid; grid-template-rows:auto minmax(0,1fr); max-height:calc(96dvh - 12px);
+  background:radial-gradient(ellipse at top,#83522966,transparent 62%),#231b16 url('/art/Shanhe/Hud/genearlBaseBg.png') center/cover;
+  box-shadow:inset 0 0 0 2px #110a07,inset 0 0 0 3px #95714788;
+}
+.ws-result > .panel > header { padding:.2em .75em .2em 1em; background:#150a0666 }
+.ws-result > .panel > header h2 { font-size:1.35em; color:#eacc98 }
+.ws-result > .panel > .modal-body {
+  min-height:0; min-width:0; display:flex; flex-direction:column; padding:0;
+}
+.ws-result-scroll {
+  padding:.65em 1.5em .95em; overflow:auto; scrollbar-width:thin; scrollbar-color:#ad8450 #110906;
+  overscroll-behavior:contain; min-height:0;
+}
+.ws-result .outcome {
+  display:flex; align-items:center; justify-content:center; gap:.48em; margin:0;
+  font:2.65em/1.16 var(--brush); color:#ffdf82; text-shadow:0 2px 3px #591903,0 0 16px #dd792860;
+}
+.ws-result .outcome::before,.ws-result .outcome::after {
+  content:''; width:min(20%,5em); height:2px; background:linear-gradient(to right,transparent,#f0c372);
+}
+.ws-result .outcome::after { rotate:180deg }
+.ws-result-caption { text-align:center; color:#d9b887; margin:.25em 0 .65em; font-size:.94em }
+.ws-result-seat {
+  display:grid; grid-template-columns:7.4em minmax(0,1fr); gap:.55em 1em; align-items:center;
+  padding:.72em; background:linear-gradient(105deg,#281912bf,#170e08b3); border:1px solid #98794d7a;
+  text-align:left; font-variant-numeric:tabular-nums;
+}
+.ws-result-seat[data-self=true] { border-color:#d4a959; background:linear-gradient(105deg,#683c1dae,#25170ecc) }
+.ws-result-seat + .ws-result-seat { margin-top:.65em }
+.ws-result-portrait {
+  width:100%; aspect-ratio:4/5; align-self:start; grid-row:1 / span 3; object-fit:cover; object-position:center 15%;
+  border:1px solid #d7af6c; box-shadow:0 0 0 2px #160b07,0 3px 8px #120907bf;
+}
+.ws-result-seat > :not(img) { grid-column:2; min-width:0 }
+.ws-result-seat:not(:has(img.ws-result-portrait)) > :not(img) { grid-column:1/-1 }
+.ws-result-seat header,.ws-result-skills { display:flex; align-items:center; flex-wrap:wrap; gap:.4em .7em }
+.ws-result-seat header h3 { font:1.46em/1.12 var(--brush); color:#ffe49d; margin:0; overflow-wrap:anywhere }
+.ws-result-seat header small,.ws-result-seat header span { color:#dfc59c; font-size:.87em }
+.ws-result-skills { margin-left:auto; justify-content:flex-end; gap:.32em; min-width:0 }
+.ws-result-skills button {
+  font-size:.9em; min-width:4.35em; max-width:100%; padding:.26em .66em; color:#efc680; overflow-wrap:anywhere;
+  background:url('/art/Wushuang/rogue1v1_skill_bg.png') center/100% 100% no-repeat;
+}
+.ws-result-seat dl {
+  margin:0; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center;
+  padding:.36em 0; border-block:1px solid #d1a56733; background:#0b040535;
+}
+.ws-result-seat dl div + div { border-left:1px solid #c0a27c30 }
+.ws-result-seat dt { font-size:.83em; color:#d9bc8f }
+.ws-result-seat dd { margin:0; color:#ffefcd; font-weight:bold; overflow-wrap:anywhere }
+.ws-result-rack { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.3em 0 }
+.ws-result-rack button {
+  display:flex; flex-direction:column; align-items:center; gap:.28em; padding:.15em; color:#f9eacc;
+  font-size:.84em; text-align:center; text-shadow:0 1px 3px #0c0400;
+}
+.ws-result-rack span { max-width:100%; overflow-wrap:anywhere }
+.ws-result-rack .duel-tactic { width:2.8em; height:2.8em; filter:drop-shadow(0 2px 2px #110400) }
+.ws-result-rack [data-quality="2"] { color:#d6b1fb }
+.ws-result-rack [data-quality="3"] { color:#ffca68 }
+.ws-result-rack [data-quality="4"] { color:#ff9067 }
+.ws-result-expand {
+  display:flex; align-items:center; justify-content:center; gap:.35em; margin:.22em auto 0;
+  font-size:.86em; padding:.28em 1em; color:#eecd88;
+}
+.ws-result-expand svg { width:1.15em; height:1.15em }
+.ws-result-seat button:is(:hover,:focus-visible,[aria-expanded=true]) { color:#fff6cf; outline:1px solid #ebb964; outline-offset:-1px }
+.ws-result-seat p { padding:.55em .8em; overflow-wrap:anywhere; line-height:1.55; background:#10080780 }
+.ws-result-seat p b { margin-right:.8em; color:#f7cc71 }
+.ws-result > .panel > .modal-body > .problem { max-height:17dvh; overflow:auto; padding:.3em 1.5em }
+.ws-result-actions {
+  display:flex; justify-content:center; gap:2em; padding:.8em; flex:none;
+  border-top:1px solid #a588534f; background:#11090688;
+}
+.ws-result-actions button {
+  min-height:2.35em; min-width:7.6em; color:#ffedc4; font-weight:bold;
+  background:url('/art/Wushuang/rg1v1_skill_bg_1.png') center / 100% 100% no-repeat;
+}
+.ws-result-actions button:last-child { background-image:url('/art/Shanhe/Encounter/red_small_btn_normal.png') }
+.ws-result-actions button:hover { filter:brightness(1.23) }
+@media (max-width:800px) {
+  .ws-result-scroll { padding:.55em .65em }
+  .ws-result-seat { grid-template-columns:4.5em minmax(0,1fr); padding:.56em; gap:.42em .7em }
+  .ws-result-portrait { grid-row:1; align-self:center }
+  .ws-result-seat header h3 { font-size:1.22em }
+  .ws-result-seat > :not(img,header) { grid-column:1/-1 }
+  .ws-result-skills { width:100%; justify-content:flex-start }
+  .ws-result-rack { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .ws-result-rack button { font-size:.9em }
+  .ws-result .outcome { font-size:2em }
+  .ws-result-actions { gap:.35em; padding:.55em .35em }
+  .ws-result-actions button { min-width:0; flex:1; max-width:8.5em; padding:0 .5em }
+}
+@media (max-height:520px) {
+  .ws-result-actions { padding:.25em }
+  .ws-result > .panel > header { padding-block:0 }
+  .ws-result .outcome { font-size:1.8em }
+}

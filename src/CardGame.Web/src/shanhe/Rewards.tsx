@@ -6,7 +6,7 @@ import { cardIndex } from '../art'
 import { CardFace } from '../CardFace'
 import { Modal } from '../Controls'
 import { SkillReplacement } from './SkillReplacement'
-import { startingCard } from './startingCard'
+import { printedCard } from '../game/printedCard'
 import { clean, useJourney } from './api'
 import type { ShanheTactic } from '../game/protocol'
 import type { Available, Command, Expedition, Purchase, Reward, Setup, StartingCard } from './protocol'
@@ -126,7 +126,7 @@ export function CardRow({ title, cards }: { title: string; cards: StartingCard[]
   if (!cards.length) return null
   return <>{title && <h3>{title}</h3>}
     <div className="sh-card-row">{cards.map((card, index) => <div key={index} title={cardIndex.get(card.kind)?.description}>
-      <CardFace card={startingCard(card, index)}/>
+      <CardFace card={printedCard(card, index)}/>
     </div>)}</div>
   </>
 }

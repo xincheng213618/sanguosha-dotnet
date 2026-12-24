@@ -37,6 +37,20 @@ dialog.mode-panel{width:min(1130px,96vw);border-color:#b39a67}
 .mode-launch .primary{min-width:192px;min-height:51px}
 .mode-launch .secondary{min-height:51px}
 .mode-detail{min-height:inherit}
+.modal.ws-mode{background:#1c130e}
+.ws-mode > .panel{background:radial-gradient(ellipse 95% 270px at 12% 0,#403125,#201813)}
+.ws-mode .mode-tabs{background:#180f0b69}
+.ws-mode .mode-detail{background:#251914}
+.ws-mode .mode-detail::before{background:linear-gradient(90deg,#1d100bbc,#24191551),url('/art/Table/Board.jpg') center/cover;opacity:.68}
+.ws-mode .mode-art{width:60%;object-position:center 19%}
+.ws-mode .mode-options h2{font-family:var(--brush);font-size:clamp(35px,4.5vw,76px);text-shadow:0 2px 5px #2a0e09}
+.ws-mode .mode-options p{max-width:min(400px,67%);color:#ffeac0}
+.ws-mode .mode-options small{color:#e1c699}
+.ws-mode .mode-controls:empty{display:none}
+.ws-mode-facts{display:flex;flex-wrap:wrap;gap:1.1em;padding:.6em 0;color:#d7be94;font:clamp(13px,1.2vw,18px) var(--serif)}
+.ws-mode-facts span{display:flex;align-items:center;gap:.42em}
+.ws-mode-facts img{width:1.65em}
+.ws-mode-facts b{color:#ffe7a9}
 .home .home-actions{display:flex;width:min(100%,clamp(312px,26vw,430px));gap:10px}
 .home-actions .hero-action{width:auto;flex:1;min-width:0;letter-spacing:.04em;font-size:clamp(19px,1.55vw,27px);padding:0 8px;gap:.36em}
 .home-actions .hero-action svg:last-child{display:none}

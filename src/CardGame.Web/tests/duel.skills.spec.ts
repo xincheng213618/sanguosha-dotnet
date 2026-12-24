@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { action, room } from './fixtures'
+import { action, card, room } from './fixtures'
 import type { RoomView } from '../src/game/protocol'
 
 function duel() {
@@ -60,6 +60,9 @@ test('单骑对手区分武将技、已购技能和己方战法，可触摸查�
   }
   await panel.getByRole('button', {name:'查看战法 血战Ⅱ'}).tap()
   await expect(page.getByRole('dialog')).toContainText('对手战法说明')
+  await expect(page.locator('.player-tactics img')).toHaveAttribute('src','/art/Shanhe/2148.png')
+  await expect(page.getByRole('dialog')).not.toContainText('我方战法说明')
+  await expect(page.locator('.skill-group')).not.toContainText('战法效果')
   await page.keyboard.press('Escape')
   await panel.getByRole('button', {name:'查看技能 飞扬'}).tap()
   await expect(page.getByRole('dialog')).toContainText('额外技能说明')
@@ -78,9 +81,123 @@ test('自己的战法使用独立图标，不占用普通技能栏',async ({page
   await expect(mark.locator('img')).toHaveAttribute('src','/art/Shanhe/2121.png')
   await mark.tap()
   await expect(page.getByRole('dialog')).toContainText('我方战法说明')
+  await expect(page.locator('.skill-group')).toHaveText(/武圣/)
+  await expect(page.locator('.skill-group')).not.toContainText('应急方案')
 })
 
-test('开战只在首次选取完战法后出现，不阻挡出牌或在刷新时重播',async ({page})=>{
+function manyTactics() {
+  const view = duel()
+  const ids = [2008,2132,2227,2167,2122,2164,2133,2103,2076,2150,2307,2196]
+  view.wushuangTactics = ids.map((id,i) => ({id, name:'战法' + (i + 1), description:'效果' + (i + 1), quality:i % 4 + 1}))
+  view.game!.wushuang!.tacticIds = ids
+  view.game!.players[0].wushuangTacticIds = ids
+  view.game!.players[1].wushuangTacticIds = ids.slice(0,10)
+  return view
+}
+
+test('单骑双方战法在桌面完整排开，窄屏逐组查看，不占用手牌', async ({page}) => {
+  const view = manyTactics()
+  await page.setViewportSize({width:1958,height:1247})
+  await connect(page,view)
+  const mine = page.getByRole('group',{name:'我的战法'})
+  const enemy = page.getByRole('group',{name:'对手战法'})
+  await expect(mine.locator('[data-tactic]')).toHaveCount(12)
+  await expect(enemy.locator('[data-tactic]')).toHaveCount(10)
+  await expect(page.locator('.duel-pages')).toHaveCount(0)
+  for (const [width,height] of [[1958,1247],[812,375],[480,320],[390,844],[320,568]]) {
+    await page.setViewportSize({width,height})
+    for (const group of [mine,enemy]) {
+      await expect.poll(() => group.evaluate(box => {
+        const area = box.getBoundingClientRect()
+        return [...box.querySelectorAll('button')].every(el => {
+          const r = el.getBoundingClientRect()
+          return r.left >= area.left - 1 && r.right <= area.right + 1 && r.top >= area.top - 1 &&
+            r.bottom <= area.bottom + 1 && el.contains(document.elementFromPoint(r.x + r.width/2,r.y + r.height/2))
+        })
+      })).toBe(true)
+    }
+  }
+  for (const group of [mine,enemy]) {
+    const next = group.getByRole('button',{name:'下一组战法'})
+    const seen = []
+    for (let i = 0; i < 12; ++i) {
+      seen.push(...await group.locator('[data-tactic]').evaluateAll(items => items.map(item => Number(item.getAttribute('data-tactic')))))
+      if (await next.isDisabled()) break
+      await next.tap()
+    }
+    expect(seen).toEqual(view.game!.players[group === mine ? 0 : 1].wushuangTacticIds)
+    await group.getByRole('button',{name:'上一组战法'}).tap()
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('收起牌局记录后，多排战法和翻页按钮仍然避开出牌区',async ({page}) => {
+  const view = manyTactics()
+  view.game!.players[0].wushuangTacticIds!.push(2121)
+  view.wushuangTactics!.push({id:2121,name:'应急预案',description:'效果',quality:1})
+  await connect(page,view)
+  for (const [width,height] of [[1440,900],[1031,652],[1958,1247]]) {
+    await page.setViewportSize({width,height})
+    for (const toggle of ['收起牌局记录','展开牌局记录']) {
+      await expect(page.locator('.my-tactics .duel-pages')).toBeVisible()
+      await expect.poll(() => page.locator('.decision .actions').evaluate(box => {
+        const actions = [...box.querySelectorAll('button')].map(b => b.getBoundingClientRect())
+        return actions.length > 0 && [...document.querySelectorAll('.my-tactics button')].every(b => {
+          const r = b.getBoundingClientRect()
+          return actions.every(a => r.left >= a.right || r.right <= a.left || r.top >= a.bottom || r.bottom <= a.top)
+        })
+      })).toBe(true)
+      await page.getByRole('button',{name:toggle}).click()
+    }
+  }
+})
+
+test('单骑窄屏自动显示可用战法，点击前不代替玩家发动',async ({page}) => {
+  const view = manyTactics()
+  const skillId = 'wushuang:tactic-2196'
+  view.game!.players[0].skills = [{id:skillId, name:'战法12', description:'效果12'}]
+  view.actions.unshift(action('activate','UseProgramSkill',[],[],{skillId}))
+  const sent:string[] = []
+  await page.route('**/api/rooms/891243/input', r => {
+    sent.push(r.request().postDataJSON().actionId)
+    return r.fulfill({json:{accepted:true,view}})
+  })
+  await page.setViewportSize({width:390,height:844})
+  await connect(page,view)
+  const button = page.getByRole('button',{name:'发动战法 战法12'})
+  await expect(button).toBeVisible()
+  expect(sent).toHaveLength(0)
+  await button.tap()
+  await expect.poll(() => sent).toEqual(['activate'])
+})
+
+test('单骑默认四格装备，装备宝物后显示，密集手牌选中后完整浮出',async ({page}) => {
+  const view = duel()
+  const me = view.game!.players[0]
+  me.equipment = []
+  me.hand = Array.from({length:28},(_,i)=>card(i + 1,'Slash'))
+  me.handCount = me.hand.length
+  view.actions.unshift(action('play','Slash',[16],[1]))
+  await connect(page,view)
+  await expect(page.locator('.gear-slot')).toHaveCount(4)
+  const picked = page.locator('.hand-card[data-card-id="16"]')
+  await picked.tap()
+  await expect(picked).toHaveAttribute('aria-pressed','true')
+  for (const [width,height] of [[1440,900],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await expect.poll(() => picked.evaluate(el => {
+      const area = el.closest('.hand-window')!.getBoundingClientRect()
+      const face = el.querySelector('.card-face')!.getBoundingClientRect()
+      return face.left >= area.left - 1 && face.right <= area.right + 1 && face.width <= el.getBoundingClientRect().width + 1
+    })).toBe(true)
+  }
+  me.equipment.push({...card(87,'WoodenOx'),displayName:'木牛流马',occupiedEquipmentSlot:'Treasure'})
+  await page.reload()
+  await expect(page.locator('.gear-slot')).toHaveCount(5)
+  await expect(page.locator('[data-equipment-id="87"]')).toBeVisible()
+})
+
+async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,instantShop=false) {
   const view = duel()
   view.game!.turnNumber = 0
   const window = view.game!.wushuang!
@@ -94,22 +211,56 @@ test('开战只在首次选取完战法后出现，不阻挡出牌或在刷新�
     const next = duel()
     next.version++
     next.game!.turnNumber = 1
+    if (instantShop) {
+      Object.assign(next.game!.wushuang!,{phase:'Shopping',canShop:true,windowId:2,offers:window.offers})
+      next.game!.pendingDecision!.kind = 'ProgramTrigger'
+      next.actions = [action('buy','BuyWushuangOffer',[],[],{offerId:'first'}),action('finish','FinishWushuangShop')]
+      next.shopRemainingMilliseconds = 20000
+    }
     next.game!.pendingDecision!.revision = ++next.game!.revision
     next.game!.pendingDecision!.promptId.value++
     Object.assign(view,next)
     await r.fulfill({json:{accepted:true,view}})
   })
-  await page.addInitScript(()=>localStorage.setItem('card.profile',JSON.stringify({effects:true,sounds:false})))
-  await connect(page,view,true)
+  await page.addInitScript(enabled=>localStorage.setItem('card.profile',JSON.stringify({effects:enabled,sounds:false})),effects)
+  await connect(page,view,motion)
   await page.getByRole('button',{name:'选取战法'}).click()
+}
+
+test('开战只在首次选取完战法后出现，不阻挡出牌或在刷新时重播',async ({page})=>{
+  await pickFirstTactic(page,true,true)
   const opening = page.locator('.duel-opening')
   await expect(opening).toHaveCSS('pointer-events','none')
+  await expect.poll(() => opening.locator('.duel-gold,.duel-emblem').evaluateAll(images =>
+    new Set((images as HTMLImageElement[]).filter(im => im.complete && im.naturalWidth > 0).map(im => im.currentSrc)).size
+  )).toBe(2)
   await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
   await expect(opening).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
   await expect(opening).toHaveCount(0)
 })
+
+test('AI 首回合没有请求响应时，开战标记仍出现且不遮住限时商店',async ({page}) => {
+  await pickFirstTactic(page,true,true,true)
+  const badge = page.locator('.duel-opening[data-market]')
+  await expect(badge).toBeVisible()
+  expect(await badge.evaluate(b => b.getBoundingClientRect().bottom <
+    document.querySelector('.market-offer')!.getBoundingClientRect().top)).toBeTruthy()
+  await expect(page.getByRole('button',{name:'继续战斗'})).toBeEnabled()
+  await expect(badge).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button',{name:'继续战斗'})).toBeVisible()
+  await expect(badge).toHaveCount(0)
+})
+
+for (const effects of [true,false]) {
+  test((effects ? '系统减少动态效果' : '关闭战斗特效') + '时选完战法直接操作',async ({page})=>{
+    await pickFirstTactic(page,effects,!effects)
+    await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+    await expect(page.locator('.duel-opening')).toHaveCount(0)
+  })
+}
 
 test('旧快照无公开槽位时不推测空位或套用本人的选购结果', async ({page}) => {
   const view = duel()

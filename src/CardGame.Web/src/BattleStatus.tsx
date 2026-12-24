@@ -1,7 +1,7 @@
-import { Coins, Flag, Trophy } from 'lucide-react'
+import { Flag, Trophy } from 'lucide-react'
 import { Modal } from './Controls'
 import { Rules } from './Library'
-import { Countdown } from './BattleMarket'
+import { Countdown, TacticIcon } from './BattleMarket'
 import { affiliation, displaySeat, factionName, orderedPlayers, seatTitle, teamName } from './game/board'
 import type { GameSnapshot, RoomView } from './game/protocol'
 
@@ -49,15 +49,14 @@ export function BattleStatus({game, view, show}: Props & {show: () => void}) {
   const situation = game.guanduActivity ?? game.wenheRule
   const teams = [...new Set(game.players.flatMap(p => p.teamId ?? []))]
   const alive = game.players.filter(p => p.isAlive)
-  if (!situation && !shop && !standing && !national && !teams.length && !view.nian && !view.stageText && game.modeKind !== 'Survival') return null
+  if (shop) return <button className="battle-status duel-match-clock" onClick={show} aria-label="查看战场情报"
+    title="比赛剩余时间 · 查看战场情报">
+    <Countdown running={!!view.clockRunning} label="比赛剩余时间" milliseconds={shop.remainingMilliseconds}/>
+  </button>
+  if (!situation && !standing && !national && !teams.length && !view.nian && !view.stageText && game.modeKind !== 'Survival') return null
   return <button className="battle-status" onClick={show} aria-label="查看战场情报">
     {view.stageText && <span>{view.stageText}</span>}
-    {shop ? <>
-      <span><Coins size={14}/>{shop.tokens} 虎符</span>
-      <span>额外技能 {shop.extraSkillIds.length}/{shop.extraSkillCapacity}</span>
-      {shop.remainingTurns != null && <span>余 {shop.remainingTurns} 回合</span>}
-      <Countdown running={!!view.clockRunning} label="比赛剩余时间" milliseconds={shop.remainingMilliseconds}/>
-    </> : standing ? [...standing].sort((a,b) => a.rank - b.rank).map(t =>
+    {standing ? [...standing].sort((a,b) => a.rank - b.rank).map(t =>
       <span key={t.teamId} className={t.teamId === self.teamId ? 'own' : ''}>
         {t.teamId === self.teamId && <Trophy size={14}/>}{teamName(t.teamId, game, view.room)} {t.treasures}/12
       </span>) : <>
@@ -81,9 +80,10 @@ export function BattleRules({game, view, close}: Props & {close: () => void}) {
   const me = game.players.find(p => p.seat === view.viewerSeat)!
   const commander = game.guanduActivity
   const aspiration = game.wenheAspiration
-  if ((!game.modeKind || game.modeKind === 'Identity') && !view.nian && !view.stageText)
+  const shop = game.wushuang
+  if (!shop && (!game.modeKind || game.modeKind === 'Identity') && !view.nian && !view.stageText)
     return <Rules close={close} modeId={view.room.modeId} view={view}/>
-  return <Modal title={view.room.modeName} close={close}>
+  return <Modal title={view.room.modeName} close={close} size={shop ? 'ws-intel' : ''}>
     <div className="battle-guide">
       {view.stageText && <h3>{view.stageText}</h3>}
       {activity && <section><h3>{activity[0]}</h3><p>{activity[1]}</p></section>}
@@ -95,12 +95,17 @@ export function BattleRules({game, view, close}: Props & {close: () => void}) {
       {game.modeKind === 'NationalWarLite' && <p>你的势力为{factionName(me.factionId) || '未定'}。
         主副将分别暗置。可亮将时，选择对应的亮将操作公开武将和势力。</p>}
       {game.dragonBoatStandings && <p>与同船队友争夺宝物，按队伍累计宝物排名。</p>}
-      {game.wushuang && <section><h3>所持战法</h3>
-        {game.wushuang.tacticIds.map(id => {
+      {shop && <section><h3>对局</h3>
+        <p>先手 {displaySeat(shop.firstNormalSeat, game.tableOrder)} 号位　剩余牌 {game.drawPileCount}　弃牌堆 {game.discardPileCount}
+          {shop.remainingTurns != null && <>　剩余 {shop.remainingTurns} 个行动回合</>}</p>
+        <p>虎符 {shop.tokens}　免费刷新 {shop.freeRerolls} 次　额外技能 {shop.extraSkillIds.length}/{shop.extraSkillCapacity}</p>
+        <h3>所持战法</h3>
+        {!shop.tacticIds.length && <p>尚未选择战法</p>}
+        {shop.tacticIds.map(id => {
           const t = view.wushuangTactics?.find(t => t.id === id)
-          return <p key={id}><b>{t?.name ?? '战法 ' + id}</b>　{t?.description}</p>
+          return <p key={id}>{t && <TacticIcon id={id} quality={t.quality}/>}<b>{t?.name ?? '战法 ' + id}</b>　{t?.description}</p>
         })}
-        <p>商店开放时可花费虎符。购买技能时如需腾出空位，请先指定要替换的技能。</p>
+        <p>点击左下角虎符可预览商店。每个自然回合结束后双方依次购买，每人 20 秒。收起商店时继续计时。</p>
       </section>}
       <h3>战场席位</h3>
       {orderedPlayers(game).map(p => <div className="battle-row" key={p.seat}>

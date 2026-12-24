@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-24",
+  "generationTool": "OpenAI ImageGen",
+  "description": "Original opening artwork for the Web duel. The quick-game hand adviser and the flying golden dragon are used over the project's existing board and sword emblem.",
+  "artwork": [
+    {
+      "localPath": "src/CardGame.Web/src/wushuang/adviser.webp",
+      "width": 1254,
+      "height": 1254,
+      "sha256": "8165DAEA297E0AE9AA6FA7413B2785FFA88AF1E941444BB1E0DEC4DEF1C9B308",
+      "prompt": "An original full-body transparent small UI companion sprite for a Chinese ink-and-gold tactics card game. One single fictional adult female court strategist in a playful chibi style. Completely original design. Painted 2D traditional Chinese fantasy RPG illustration with crisp dark auburn outlines, refined cel shading, touches of restrained gold brushwork, vibrant localized highlights, sense of life at 96px scale. She has a warm mischievous smile and large amber eyes, a short rounded dark brown bob with a top knot tied with a single scarlet tassel and a bold ornamental gold ginkgo hairpin. The huge cute head is about half her height. She wears a fully covering elegant teal and gold historical hanfu, wide bell sleeves, vermilion scarf swirling out to her left and small matching shoes. Delicate jade earrings. She leans in toward the viewer’s RIGHT as if peeking around an invisible vertical edge. Body in three quarter view facing RIGHT, head tilted, eyes looking at the viewer. Her near hand holds one spread ivory-white feather fan edged in peacock blue beside her cheek, at the viewer's left. Far sleeve bends with the palm gesturing invitingly to the right. Clear silhouette, expressive, face biggest element, robes and feet fully visible, ivory tips of the fan crisp on dark backgrounds. Compact square composition, sprite fills canvas, generous 4 percent safety margin all around. No shadow on ground. Absolutely transparent alpha around the silhouette and between shapes. Only one character. No props other than her fan. No background, frame, UI, panels, text, glyphs, emblem, logo, coins, or watermark."
+    },
+    {
+      "localPath": "src/CardGame.Web/src/wushuang/dragon.webp",
+      "width": 2172,
+      "height": 724,
+      "sha256": "29A2AB12D515B460FF2E0A566C40BE7F82FBF9BE0ECEB00DBD456D26D5D2D6AD",
+      "prompt": "A single ORIGINAL isolated game VFX sprite of a small luminous celestial Chinese golden dragon sweeping horizontally from left to right. Wide 3:1 aspect composition, transparent cutout PNG, no background. Dynamically soaring toward the RIGHT edge in elegant side view. Golden dragon head at far right with its long snout looking to the RIGHT, bright ivory glowing eye, deer-like branching horns sweeping back, long flying golden whiskers, bristling mane of delicate golden flame, fierce dignified expression, readable iconic silhouette. One pair of small expressive clawed forelegs beneath the neck. The lithe serpentine neck and body stretch toward the LEFT and dissolve into a beautiful, slender tapering tail of fine layered translucent brushstrokes and warm gold sparks. The dragon is racing nearly straight, along a very subtle S curve like a guided comet, small head, very long streamlined shape, flowing motion and detailed scale texture. Radiant white-gold highlights with honey amber shadow planes, like sculpted translucent light with crisp painterly detail and elegantly cut edges, restrained aura tightly hugging the form. Luxurious hand painted fantasy Chinese RPG VFX art. This is a clean, horizontal cutout suitable to fly over a game board. Entire dragon and tail must fit inside frame with a little transparent margin. No letters, no words, no symbols, no frame, no scenery, no dark outline or black backdrop, no platform, NO other objects."
+    }
+  ]
+}

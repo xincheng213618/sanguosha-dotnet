@@ -1,0 +1,92 @@
+.ws-overlay {
+  position:absolute; inset:0; z-index:65; container:ws-overlay / size;
+  display:grid; place-items:center; grid-template:100% / 100%; background:#0a06044a;
+}
+.ws-overlay[hidden],.ws-restore[hidden] { display:none }
+.ws-duel:is(.ws-shopping,.ws-drafting) .dock { z-index:0 }
+.ws-shopping :is(.ws-pile,.duel-store) { visibility:hidden }
+.ws-shopping :is(.live-record,.dock) { filter:brightness(.51) }
+.ws-shopping .ws-overlay { background:#11090573 }
+@media (max-height:420px), (orientation:portrait) and (max-height:620px) {
+  .ws-shopping .ws-overlay { position:fixed; background:#241811ee }
+}
+.ws-restore {
+  position:absolute; z-index:45; bottom:3%; left:50%; transform:translateX(-50%); display:flex;
+  align-items:center; gap:1em; color:#ffeda5; border:1px solid #b4945f; border-radius:4px;
+  padding:.55em 1.4em; background:linear-gradient(#7c351a,#3b1c15); box-shadow:0 1px 5px #0008;
+}
+.ws-restore:hover { filter:brightness(1.2) }
+.ws-pile {
+  position:absolute; top:1%; right:1%; z-index:3; display:grid; text-align:right; line-height:1.35;
+  color:#f0dcc0; background:#25170970; padding:.18em .65em; border-radius:5px;
+  font-size:clamp(11px,1.2cqw,20px); text-shadow:0 1px 2px #0a0400; pointer-events:none
+}
+.ws-pile b { color:#ffe67d; font-size:1.24em; letter-spacing:.1em }
+.ws-duel .duel-store {
+  position:absolute; left:.8%; bottom:7.5%; z-index:6; width:clamp(44px,5.6cqw,90px); aspect-ratio:1;
+  background:radial-gradient(circle,#402910,#20160f 66%,#795838 68%,#21160c 73%); border:2px ridge #97734b;
+  border-radius:50%; padding:0; color:#ffde97; font-size:clamp(12px,1.28cqw,21px);
+  display:flex; align-items:center; justify-content:center; gap:.05em; box-shadow:0 2px 5px #1b0908aa;
+}
+.duel-store img { width:49%; object-fit:contain }
+.duel-store b { text-shadow:0 1px 3px black }
+.duel-store:enabled:hover { filter:brightness(1.3) }
+.ws-duel .game-nav .battle-status {
+  position:static; margin:0; height:100%; transform:none; padding:0 .4em; background:none; border:0;
+}
+.ws-duel .battle-status:hover { color:#fff; filter:brightness(1.25) }
+.ws-duel .modal:where(:not(.ws-result,.ws-replace,.ws-general-info)) { background:#1c130e; color:#f8ebcb; border-color:#987346 }
+.ws-duel .modal:where(:not(.ws-result,.ws-replace,.ws-general-info)) > .panel,
+.ws-duel .journal { background:radial-gradient(ellipse 100% 265px at 12% 0,#403125,#201813) }
+.ws-duel .journal { z-index:70 }
+.ws-duel .log-filter :is(input,select) { background-color:#160e09 }
+.ws-intel .duel-tactic { vertical-align:middle; margin-right:.5em }
+.ws-duel .live-record nav button { flex:none; min-width:1.85em; padding:.05em .3em }
+.ws-duel .record-lines strong { color:#f6da63 }
+.ws-duel .record-lines .DuelNotice { color:#f1d8b5 }
+.ws-duel .record-lines .DuelNotice strong { color:#f6da63 }
+.ws-duel .record-lines .Card { color:#fff0bc }
+.ws-duel .record-lines { scrollbar-color:#997c56 #1e1813; scrollbar-gutter:stable }
+.ws-duel .live-record header { gap:.2em; justify-content:start; padding:.6em 0 0 }
+.ws-duel .live-record header button {
+  color:#c6a978; font:600 1.1em var(--serif); letter-spacing:.14em; padding:.3em .7em;
+  border:1px solid transparent; border-bottom:none; border-radius:4px 4px 0 0;
+}
+.ws-duel .live-record header button[aria-pressed=true] {
+  color:#ffeab8; border-color:#8c724c; background:linear-gradient(#433425,#211914);
+}
+.ws-fold-record {
+  position:absolute; top:50%; right:100%; z-index:5; height:3.4em; width:1.42em;
+  color:#f1deb8; display:grid; place-items:center; border:1px solid #887251; border-right:none;
+  background:#2a1c14b8; border-radius:1em 0 0 1em; translate:0 -50%;
+}
+.ws-fold-record svg { width:1.15em }
+.ws-duel:has(.live-record[data-collapsed]) { --record-w:0px }
+.ws-duel .live-record[data-collapsed] { padding:0; border:0 }
+.live-record[data-collapsed] > :not(.ws-fold-record) { display:none }
+.ws-fold-record:hover { background:#61391e; color:#fff }
+.ws-log-title { display:block; font-weight:normal; color:var(--warm); margin:.35em auto }
+.ws-room { min-height:0; overflow-y:auto; overflow-wrap:anywhere; padding-right:.25em; scrollbar-width:thin }
+.ws-room h3 { font:1.26em var(--brush); color:#ffdc9b; margin:.8em 0 .3em }
+.ws-room section { margin-top:.85em; line-height:1.65; padding-bottom:.55em; border-bottom:1px solid #8f673947 }
+.ws-room section b { color:#f5d778 }
+.ws-room > p { margin:.45em 0; color:#ceb489; line-height:1.5 }
+/* Reserve the tiger seal's hit area when controls share the lower row. */
+.ws-duel .arena .instructions { left:max(7.2cqw,54px) }
+@media (width > 1030px) and (height > 555px) {
+  /* The dock and the battlefield share the live record edge. Leave room for
+     four tactic columns plus their pager even when the log is open. */
+  .ws-duel:has(.my-tactics) .arena .instructions {
+    --rack:calc(4.5 * var(--tactic-cell) + 1.6vw);
+    right:var(--rack); left:min(19cqw,var(--rack));
+  }
+}
+@media (orientation:portrait) and (max-width:1030px) {
+  .ws-duel .duel-store { bottom:4px }
+  .ws-duel .arena .instructions { left:1vw; bottom:calc(max(44px,var(--tactic-cell)) + 6px) }
+  .ws-duel:has(.my-tactics) .ws-restore { bottom:calc(var(--tactic-cell) + 8px) }
+}
+@media (orientation:landscape) and (max-width:560px) {
+  .ws-duel .arena .instructions { left:1vw }
+  .ws-duel .duel-store { top:42%; bottom:auto }
+}

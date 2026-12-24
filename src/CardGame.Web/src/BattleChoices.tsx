@@ -4,6 +4,7 @@ import { cardIndex, portrait, roles, rolesInfo } from './art'
 import { Modal } from './Controls'
 import { CardFace, cardLabel } from './BattleCards'
 import { BattleArrangement } from './BattleArrangement'
+import { WushuangDraft, WushuangOpening } from './WushuangDraft'
 import { affiliation, displaySeat, factionName, generals, seatTitle } from './game/board'
 import { cardPip } from './game/materials'
 import { cardNameChoice, handSlotCount, hiddenSlot, jinzhiSkill } from './game/selection'
@@ -12,6 +13,7 @@ import type { GameSnapshot, GeneralChoice, LanAction, PlayerSnapshot, RoomView }
 import type { Decision } from './game/useDecision'
 import type { Preferences } from './preferences'
 import { api } from './transport'
+import './wushuang/ZonePicker.css'
 
 function TeammateDraft({mode, draft, prefs}: {
   mode: string; draft: NonNullable<GameSnapshot['dragonBoatDraft']>; prefs: Preferences
@@ -40,11 +42,20 @@ function Abilities({general}: {general: GeneralChoice}) {
 }
 
 const pageLimit = 30
-export function Draft({ d, me, prefs, game, view, changeRole, busy }: {
+interface DraftProps {
   busy: boolean
   d: Decision; me: PlayerSnapshot; prefs: Preferences; game: GameSnapshot; view: RoomView
   changeRole?: (role?: 'Lord' | 'Loyalist' | 'Rebel' | 'Renegade') => void
-}) {
+}
+
+export function Draft(props: DraftProps) {
+  const { game, d, me, prefs, view } = props
+  if (game.wushuang) return <WushuangDraft d={d} prefs={prefs} first={game.wushuang.firstNormalSeat === me.seat}
+    mode={view.room.modeId}/>
+  return <RegularDraft {...props}/>
+}
+
+function RegularDraft({ d, me, prefs, game, view, changeRole, busy }: DraftProps) {
   const [rolePicker, selectRole] = useState(false)
   const [query, search] = useState('')
   const [filter, pickFaction] = useState('')
@@ -192,11 +203,26 @@ function Option({action, d, game}: {action: LanAction; d: Decision; game: GameSn
       const label = action.label + ' · 暗手牌位 ' + (i + 1)
       return <button key={i} data-hand-slot={i} disabled={d.disabled} title={label} aria-label={label}
         onClick={() => d.chooseHandSlot(action.id,i)}>
-        <CardFace label={'暗 ' + (i + 1)}/>{distinguish ? action.label : '手牌 ' + (i + 1)}
+        <CardFace label={d.zonePicker ? '暗牌' : '暗 ' + (i + 1)}/>
+        {d.zonePicker ? <span className="ws-zone-caption">手牌 {i + 1}</span> :
+          distinguish ? action.label : '手牌 ' + (i + 1)}
       </button>
     })}</>
   }
   const material = action.targetCardId != null && d.materials.get(action.targetCardId)
+  if (d.zonePicker) {
+    // A numbered back above is never a position in the viewer's hand list.
+    // An explicit card ID may show only a face projected for this target.
+    const source = material && material.seat === action.fixedTargetSeats[0] && material.zone !== 'Private' ? material : null
+    const face = source?.card
+    const area = !face ? '暗牌' : source.zone === 'Equipment' ? '装备' : source.zone === 'Judgment' ? '判定' :
+      source.zone === 'Public' ? '明牌' : '手牌'
+    return <button disabled={d.disabled} title={source?.label ?? action.label}
+      aria-label={face ? face.displayName + ' ' + action.label : action.label}
+      onClick={() => d.submitAction(action.id)}>
+      <CardFace card={face ?? undefined}/><span className="ws-zone-caption">{area}</span>
+    </button>
+  }
   const slot = action.kind === 'RevealGeneral' ? ' reveal-general' : ''
   const choice = action.kind === 'Choice' ? d.prompt?.choices.find(c => 'choice:' + c.id.value === action.id) : undefined
   const passRescue = d.prompt?.kind === 'RescueDying' && choice?.parameters.response === 'let-die'
@@ -218,7 +244,7 @@ function Option({action, d, game}: {action: LanAction; d: Decision; game: GameSn
   </button>
 }
 
-function OpeningHand({d,me}: {d:Decision; me:PlayerSnapshot}) {
+function OpeningHand({d,me,duel}: {d:Decision; me:PlayerSnapshot; duel:boolean}) {
   const [filter, search] = useState('')
   const choices = new Map(d.prompt?.choices.map(c => ['choice:' + c.id.value,c]))
   const first = me.hand.find(c => d.availableCards.includes(c.id))
@@ -232,7 +258,9 @@ function OpeningHand({d,me}: {d:Decision; me:PlayerSnapshot}) {
   const word = filter.trim().toLocaleLowerCase()
   const results = entries.filter(e => e.type === 'replace' && selected && e.action.fixedCardIds.includes(selected.id) &&
     (!word || [e.name,e.info?.categoryName,e.kind].some(x => x?.toLocaleLowerCase().includes(word))))
-  return <div className="decision opening-hand" aria-label="当前操作" data-prompt="OpeningHand">
+  if (duel && !selected) return <WushuangOpening d={d} count={me.hand.length} first={first?.id}
+    reroll={entries.find(e => e.type === 'reroll')?.action} confirm={entries.find(e => e.type === 'confirm')?.action}/>
+  return <div className={'decision opening-hand' + (duel ? ' ws-swap' : '')} aria-label="当前操作" data-prompt="OpeningHand">
     <div className="hint" role="status">
       {selected ? <>替换【{cardLabel(selected)}】 · 点击其他手牌可改选</> :
         <>起手牌仅你可见{first ? ' · 选择手牌可按牌名替换' : ''}</>}
@@ -273,12 +301,12 @@ function OpeningHand({d,me}: {d:Decision; me:PlayerSnapshot}) {
 
 function Options({d,game,options}: {d: Decision; game: GameSnapshot; options: LanAction[]}) {
   const [filter, search] = useState('')
-  const long = options.length > 12
+  const long = !d.zonePicker && options.length > 12
   const visible = long && filter ? options.filter(a => a.isDecline || a.label.includes(filter.trim())) : options
   return <>
     {long && <label className="choice-filter"><Search size={14}/><input type="search" aria-label="搜索操作" value={filter}
       onChange={e => search(e.target.value)} placeholder={'筛选 ' + options.length + ' 个选项'}/></label>}
-    <div className="action-options">
+    <div className={'action-options' + (d.zonePicker ? ' ws-zone-options' : '')}>
       {visible.map(a => <Option key={a.id} action={a} d={d} game={game}/>)}
       {!visible.length && <button onClick={() => search('')}>清除筛选</button>}
     </div>
@@ -300,7 +328,13 @@ function ReferenceCards({game,d,shownId}: {d: Decision; game: GameSnapshot; show
   </section>)}</div>
 }
 
-function weaponPrompt(d: Decision) {
+function equipmentPrompt(d: Decision, game: GameSnapshot) {
+  if (d.bagua) {
+    const recipient = game.players.find(p => p.seat === d.bagua?.forSeat)
+    const who = recipient && seatTitle(recipient,game.humanSeat,game.tableOrder)
+    const prompt = who ? '是否发动【八卦阵】替' + who + '打出【闪】？' : '是否发动【八卦阵】？'
+    return {prompt, ...d.bagua}
+  }
   if (d.choosingFan) return {prompt:'是否发动【朱雀羽扇】，将本次【杀】改为【火杀】？',
     activate:d.choosingFan.fire, pass:d.choosingFan.normal}
   const prompt = d.prompt
@@ -317,17 +351,17 @@ function weaponPrompt(d: Decision) {
 
 export function Prompt({d, me, game, advice, shownId}: {shownId?: number; d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode}) {
   if (d.arrangement.active) return <BattleArrangement d={d}/>
-  if (d.prompt?.kind === 'OpeningHand') return <OpeningHand d={d} me={me}/>
+  if (d.prompt?.kind === 'OpeningHand') return <OpeningHand d={d} me={me} duel={!!game.wushuang}/>
   if (!d.prompt) return <>
     <ReferenceCards d={d} game={game} shownId={shownId}/>
     <p className="waiting-action">{me.isResting ? '休整中' : me.isAlive ? '等待其他玩家行动' : '已阵亡 · 正在观战'}</p>
   </>
-  const weapon = weaponPrompt(d)
-  if (weapon) return <div className="decision" aria-label="当前操作" data-prompt={d.choosingFan ? 'ZhuqueFan' : d.prompt.kind}>
-    <div className="hint" role="status">{weapon.prompt}</div>
+  const equipment = equipmentPrompt(d,game)
+  if (equipment) return <div className="decision" aria-label="当前操作" data-prompt={d.choosingFan ? 'ZhuqueFan' : d.prompt.kind}>
+    <div className="hint" role="status">{equipment.prompt}</div>
     <div className="actions">
-      <button className="primary" disabled={d.disabled} title={weapon.activate.label} onClick={() => d.submitAction(weapon.activate.id)}>发动</button>
-      <button className="secondary" disabled={d.disabled} title={weapon.pass.label} onClick={() => d.submitAction(weapon.pass.id)}>不发动</button>
+      <button className="primary" disabled={d.disabled} title={equipment.activate.label} onClick={() => d.submitAction(equipment.activate.id)}>发动</button>
+      <button className="secondary" disabled={d.disabled} title={equipment.pass.label} onClick={() => d.submitAction(equipment.pass.id)}>不发动</button>
     </div>
   </div>
   const play = d.prompt.kind === 'PlayCard'

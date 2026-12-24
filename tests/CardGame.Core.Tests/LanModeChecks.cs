@@ -512,6 +512,13 @@ internal static class LanModeChecks
         Require(preview is { CanPreview: true, CanShop: false, WaitingForShop: false, TacticIds.Count: 1 } &&
             second.WushuangTactics is { Count: > 0 } tactics && tactics.All(t => t.Quality == WushuangTactics.ById[t.Id].Quality),
             "The guest never received the opening tactic or the read-only preview.");
+        var choices = second.Cues.Where(c => c.Kind == BattleCueKind.DuelNotice && c.Label.StartsWith("选择初始战法")).ToArray();
+        Require(preview.RoundNumber == 1 && choices.Length == 2 &&
+            choices.Select(c => c.SourceSeat).SequenceEqual([0, 1]) &&
+            choices.All(c => c.PublicCard is null && c.CardKind is null && c.SkillId is null &&
+                c.Label == $"选择初始战法【{WushuangTactics.ById[second.Game.Players.Single(p => p.Seat == c.SourceSeat).WushuangTacticIds!.First()].Name}】") &&
+            choices.SequenceEqual(room.Read(host).Cues.Where(c => c.Kind == BattleCueKind.DuelNotice && c.Label.StartsWith("选择初始战法"))),
+            "Duel notices must identify only the two acquired public tactics in commit order, without private offer data.");
         first = FirstDuelShop(room, host, guest);
         var guestPage = room.Read(guest).Game!.Wushuang!;
         Require(first.ShopRemainingMilliseconds == 20_000 && first.Game!.Wushuang!.Phase == WushuangShopPhase.Shopping &&
@@ -521,6 +528,8 @@ internal static class LanModeChecks
         first = Play(room, host, first, first.Actions.Single(a => a.Id == "shop:lock"));
         Require(first.Game!.Wushuang!.IsLocked && first.ShopRemainingMilliseconds == 15_000,
             "Locking changed the established first deadline.");
+        Require(first.Cues.Count(c => c.Kind == BattleCueKind.DuelNotice) == second.Cues.Count(c => c.Kind == BattleCueKind.DuelNotice),
+            "A private shop lock must not generate a public notice.");
         Play(room, host, first, first.Actions.Single(a => a.Id == "shop:finish"));
         second = room.Read(guest);
         var shop = second.Game!.Wushuang!;

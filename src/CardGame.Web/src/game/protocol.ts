@@ -374,6 +374,8 @@ export interface WushuangShopOffer {
   tacticId: number | null
   cardKind: string | null
   cardOfferId?: number
+  cardSuit?: Suit | null
+  cardRank?: number | null
 }
 
 export interface WushuangSnapshot {
@@ -392,6 +394,7 @@ export interface WushuangSnapshot {
   remainingMilliseconds: number
   revision: number
   firstNormalSeat: number
+  roundNumber?: number
   extraSkillCapacity: number
   freeRerolls: number
   replaceableOriginalSkillIds: string[]

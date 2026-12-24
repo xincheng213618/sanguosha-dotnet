@@ -1,0 +1,214 @@
+/* The private draft and opening hand live inside the table, clear of both the hand and journal. */
+.draft.ws-draft,.decision.ws-opening {
+  display:grid; place-items:center; width:100%; height:100%; padding:0; overflow:visible;
+  color:#fff0cf; font:clamp(14px,min(2.1cqw,3.1cqh),28px)/1.25 var(--serif); text-shadow:0 1px 3px #100500;
+}
+.ws-panel,.ws-pool,.decision.ws-swap,.ws-general-info .panel {
+  background:#211b18 url('/art/Shanhe/Hud/genearlBaseBg.png') center / cover;
+  border:2px solid #150e0b; box-shadow:inset 0 0 0 1px #877152, inset 0 0 0 4px #120b088a, 0 0 0 1px #ac9468, 0 3px 15px #1509018f;
+  border-radius:3px; pointer-events:auto;
+}
+.ws-panel { position:relative; padding:1em; text-align:center }
+.ws-panel::before,.ws-panel::after {
+  content:''; position:absolute; inset:3px; pointer-events:none; background:
+    linear-gradient(135deg,#362415 16%,#c6ad7a 18% 22%,transparent 24%) left top / 1em 1em no-repeat,
+    linear-gradient(-135deg,#362415 16%,#c6ad7a 18% 22%,transparent 24%) right top / 1em 1em no-repeat;
+}
+.ws-panel::after { rotate:180deg }
+.ws-options { display:flex; align-items:center; justify-content:center; gap:1.6em }
+.ws-draft .ws-wood,.ws-draft .deploy,.ws-opening .ws-red {
+  display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; letter-spacing:.03em;
+  width:auto; min-height:2.05em; margin:0; padding:.3em 1em; border:0; font:bold 1em/1.25 var(--serif);
+  color:#ffedc4; text-shadow:0 1px 3px #1a0500,0 0 4px #150900;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center / 100% 100% no-repeat;
+}
+.ws-draft .ws-wood { background-image:url('/art/Wushuang/rg1v1_skill_bg_1.png'); font-size:.89em; padding-inline:1.35em }
+.ws-draft .ws-wood:hover,.ws-draft .ws-wood:focus-visible { color:#fff896 }
+.ws-draft .ws-offers {
+  margin-top:14cqh; padding:clamp(9px,4cqh,54px) 1.5cqw clamp(9px,2.7cqh,38px);
+  width:min(90cqw,max(68cqw,119cqh)); max-height:98cqh; overflow-y:auto;
+}
+.ws-picks {
+  --gap:1cqw; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:var(--gap);
+}
+.ws-picks article {
+  width:min(calc((100% + var(--gap)) / var(--count) - var(--gap)),24cqh); aspect-ratio:5/7;
+  position:relative; container-type:inline-size; isolation:isolate;
+}
+.ws-draft [data-faction] { --ink:#f8ebc4; --seal:#6a5946 }
+.ws-draft [data-faction=wei] { --ink:#8dcaff; --seal:#314b7a }
+.ws-draft [data-faction=shu] { --ink:#ff9c83; --seal:#8f3224 }
+.ws-draft [data-faction=wu] { --ink:#abff77; --seal:#376239 }
+.ws-draft [data-faction=qun] { --ink:#eee6fc; --seal:#66555e }
+.ws-draft [data-faction=god] { --ink:#ffdf4b; --seal:#a16a18 }
+.ws-draft [data-faction=jin] { --ink:#ecafff; --seal:#623573 }
+.ws-draft .candidate {
+  display:block; width:100%; height:100%; min-height:0; pointer-events:auto; background:#1b120b;
+  border:1px solid #bd8964; box-shadow:0 3px 6px #080300ce; overflow:hidden; transform:none;
+  color:#fff5dc; text-shadow:0 2px 3px black,1px 0 2px black,-1px 0 2px black;
+}
+.ws-draft .candidate img { width:100%; height:100%; object-fit:cover; object-position:50% 16%; transition:none }
+.ws-draft .candidate:hover img { scale:1 }
+.ws-draft .candidate::before { inset:0; border:none; z-index:0; background:linear-gradient(0deg,#120600b0, transparent 35%,transparent 70%,#0b08069e) }
+.ws-draft .candidate::after {
+  content:''; position:absolute; inset:-9.5% -3% -3.5% -6%;
+  border-image:url('/art/Shanhe/Hud/other_general_border4.png') 49 27 27 35 / 13.7% 9% 7.5% 11.6%;
+  pointer-events:none;
+}
+.ws-draft .candidate[aria-pressed=true] {
+  outline:2px solid #ffda60; outline-offset:1px; box-shadow:0 0 14px #ffb439ef; transform:none;
+}
+.ws-draft .candidate[aria-pressed=true]::after { border-image-source:url('/art/Shanhe/Hud/other_general_border5.png') }
+.ws-picks .candidate strong {
+  position:absolute; left:2%; top:2%; font:26cqw/1 var(--brush); color:var(--ink);
+}
+.ws-picks .candidate .ws-hp {
+  color:#b7f48a; position:absolute; top:5%; right:5%; font:bold 12.3cqw/1 Georgia,serif; gap:.025em;
+}
+.ws-picks [data-faction=qun] .lit { background-image:url('/art/gallery-hp-qun.png') }
+.ws-picks [data-faction=wei] .lit { background-image:url('/art/gallery-hp-wei.png') }
+.ws-picks [data-faction=shu] .lit { background-image:url('/art/gallery-hp-shu.png') }
+.ws-picks [data-faction=jin] .lit { background-image:url('/art/gallery-hp-jin.png') }
+.ws-picks [data-faction=god] .lit { filter:hue-rotate(-65deg) }
+.ws-picks .candidate b {
+  position:absolute; left:6%; top:28%; writing-mode:vertical-rl; text-orientation:upright; color:#fff5e0;
+  font:bold 13cqw/1.12 var(--serif); white-space:nowrap; max-height:65%; overflow:hidden; text-overflow:ellipsis;
+}
+.ws-picks .candidate small,.ws-grid .candidate small {
+  position:absolute; right:6%; bottom:6%; background:var(--seal); padding:.1em .35em; max-width:87%;
+  font:bold max(10px,8cqw)/1.2 var(--serif); border-radius:2px;
+}
+.ws-picks .deploy {
+  position:absolute; top:59%; left:4%; width:92%; font-size:max(11px,14cqw);
+  padding:0; min-height:1.95em; color:#ffed9b; z-index:1;
+}
+.ws-picks .candidate[aria-pressed=true] b { top:22%; font-size:11cqw; max-height:37% }
+.ws-picks .edition-chooser { position:absolute; bottom:4%; right:6%; margin:0 }
+.ws-picks .edition-chooser .ws-wood { font-size:max(10px,10cqw); padding:.2em 1em }
+.ws-picks article:has(.edition-chooser) .candidate small { bottom:auto; top:18% }
+.ws-offers p { margin:clamp(6px,2.8cqh,28px) auto clamp(5px,1.55cqh,16px); color:#fff3e3 }
+.ws-offers p b { color:#ffdc59 }
+.modal.ws-general-info { width:min(92vw,620px); text-align:left; color:#f9eacc; font:17px/1.75 var(--serif) }
+.ws-general-info .panel { border:0; box-shadow:none }
+.ws-general-info .bar { background:#0003 }
+.ws-general-info p + p { margin-top:.8em }
+.ws-general-info b { margin-right:.75em; color:#ffdb76 }
+
+/* The public preview and the private self-pick list share filters, never action handles. */
+.ws-pool {
+  width:96%; height:96%; padding:.55em .85em; display:grid; gap:.55em;
+  grid-template-columns:min-content minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto;
+  text-align:center; font-size:clamp(13px,min(1.65cqw,2.6cqh),23px); min-height:0;
+}
+.ws-pool > header,.ws-pool > footer { display:flex; align-items:center; gap:.65em; justify-content:space-between; min-width:0; grid-column:1/-1 }
+.ws-pool > header { position:relative }
+.ws-pool > header h2 {
+  position:absolute; left:50%; translate:-50%; color:#ffd966; white-space:nowrap; font:1.36em var(--brush);
+}
+.ws-pool .draft-filter {
+  background:#0007; border:1px solid #83704c; color:#ecce97; border-radius:2px;
+  display:flex; flex-wrap:nowrap; gap:.5em; align-items:center; width:30%; min-width:0; padding:0 .5em;
+}
+.ws-pool .draft-filter input { font-size:.95em; min-width:0; border:none; padding:0; width:100%; height:2em; background:none }
+.ws-pool .draft-filter input::placeholder { color:#d0bb99 }
+.ws-pool svg { width:1.15em; height:1.15em; flex:none }
+.ws-pool nav { display:flex; gap:.2em; scrollbar-width:thin; overscroll-behavior:contain }
+.ws-sides { flex-direction:column; grid-row:2/4; min-height:0; overflow-y:auto }
+.ws-series { overflow-x:auto }
+.ws-pool nav button {
+  flex:none; padding:.35em .75em; font-size:.9em; color:#e9d6b0; white-space:nowrap;
+  border-radius:3px; border:1px solid #82725d; background:linear-gradient(#483b2e,#211b19);
+}
+.ws-pool .ws-sides button {
+  min-width:4.3em; min-height:2.38em; border:none; padding:.2em;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center / 100% 100% no-repeat;
+}
+.ws-pool nav button[aria-pressed=true] { color:#fffbb1; background-color:#6c3416; border-color:#fcefad; box-shadow:inset 0 0 7px #efae36; filter:brightness(1.3) }
+.ws-grid {
+  display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-auto-rows:max-content; gap:.75em; align-content:start;
+  min-height:0; padding:.7em; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  background:#0e090681; border:1px solid #6f583e;
+}
+.ws-grid .candidate { height:auto; aspect-ratio:1; border-color:#744e28; container-type:inline-size; align-self:start }
+.ws-grid .candidate b {
+  position:absolute; bottom:3%; right:2%; padding:.07em .2em; max-width:96%; font:bold max(10px,15cqw)/1.25 var(--serif);
+  background:var(--seal); color:white;
+}
+.ws-grid .candidate small { top:6%; right:3%; bottom:auto; font-size:max(10px,12cqw) }
+.ws-grid .ws-empty { grid-column:1/-1; padding:2em .25em; color:#ffd780 }
+.ws-pool footer { min-height:2.32em }
+.ws-pages,.ws-inspect { display:flex; align-items:center; justify-content:center; gap:.32em }
+.ws-pages,.ws-pool footer .deploy { flex:none; font-variant-numeric:tabular-nums }
+.ws-pages button { display:grid; place-items:center; width:2em; height:2em }
+.ws-inspect { min-width:0; color:#f2dcb9 }
+.ws-inspect b { color:#ffdf81; margin-right:.3em; flex:none }
+.ws-inspect span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+/* Keep the player hand visible and clickable while previewing or swapping a card. */
+.ws-opening .ws-panel {
+  margin-top:16cqh; width:min(87cqw,max(47cqw,21em)); display:grid; grid-template-columns:1fr 27%;
+  row-gap:.9em; padding:.4em .75em .65em 2.25em; font-size:clamp(14px,min(1.85cqw,3.05cqh),28px);
+}
+.ws-opening .ws-panel img { position:absolute; width:33%; height:auto; left:-17%; top:-9%; pointer-events:none; filter:drop-shadow(0 3px 5px #170d08a6) }
+.ws-opening .ws-panel h2 { color:#ffd449; grid-column:1/-1; font:1.1em var(--brush) }
+.ws-opening .ws-panel p { white-space:nowrap }
+.ws-opening .ws-by-name { justify-self:center; font-size:.93em; color:#fbd952 }
+.ws-opening .ws-by-name:hover { text-decoration:underline }
+.ws-opening .ws-panel aside { grid-column:2; grid-row:2/4; align-self:center; font-size:.78em; color:#ecd683 }
+.ws-opening aside strong { display:block; font:bold 3.75em/1 Georgia,serif; color:#ffed98 }
+.ws-opening .ws-options { grid-column:1/-1; font-size:.89em }
+.ws-opening .ws-red { min-height:2.22em; padding-inline:1.4em }
+.decision.ws-swap {
+  position:relative; width:90%; max-height:90%; overflow:auto; padding:clamp(7px,1.2cqw,24px); gap:8px;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr);
+}
+.decision.ws-swap .hint { max-width:100%; padding:.1em .5em; text-align:center }
+.decision.ws-swap .opening-search,.decision.ws-swap .action-options { max-width:100%; min-width:0 }
+.decision.ws-swap .action-options {
+  display:grid; width:100%; grid-template-columns:repeat(auto-fill,minmax(clamp(123px,11cqw,193px),1fr));
+  max-height:58cqh; padding:.3em; background:#0c080670; overscroll-behavior:contain;
+}
+.decision.ws-swap .action-options button {
+  height:100%; color:#fff1ce; background:linear-gradient(#473726,#221916); border-color:#906f48;
+  padding:.3em .4em; line-height:1.35; text-align:left; white-space:normal;
+}
+.decision.ws-swap .action-options button:only-child:not(:has(.card-face)) { grid-column:1/-1; padding:1em; text-align:center }
+.ws-swap .opening-search label { background:#120d0b; border-color:#8b6b44 }
+@container ws-overlay (width < 835px) {
+  .ws-draft .ws-offers { width:95cqw }
+  .ws-grid { grid-template-columns:repeat(7,minmax(0,1fr)); gap:.6em }
+  .ws-opening .ws-panel { width:min(72cqw,24em); margin-left:6cqw }
+}
+@container ws-overlay (width < 560px) {
+  .ws-grid { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .ws-pool { padding:.4em; gap:.35em }
+  .ws-pool > header h2,.ws-inspect span { display:none }
+  .ws-pool .draft-filter { width:54% }
+  .ws-pool nav { scrollbar-width:none }
+  .ws-pool .ws-sides button { min-width:3.3em }
+  .ws-pool footer { gap:.2em }
+  .ws-pool footer .deploy { padding:.4em .55em }
+  .ws-pages { gap:.12em }
+  .ws-opening .ws-panel { width:85cqw; margin-left:9cqw; padding:.65em .25em .65em 1.3em; row-gap:.65em }
+  .ws-opening .ws-panel img { width:27%; left:-14%; top:-8% }
+  .ws-opening .ws-options { gap:1em; font-size:1em }
+}
+@container ws-overlay (width < 520px) and (height > 365px) {
+  .ws-picks { --gap:2.1cqw }
+  .ws-picks article { width:min(28cqw,22cqh) }
+  .ws-draft .ws-offers { margin-top:5cqh; padding-block:2cqh }
+}
+@container ws-overlay (width < 430px) {
+  .ws-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .ws-inspect { font-size:.9em }
+  .ws-opening .ws-red { padding:.3em 1.05em }
+  .decision.ws-swap { width:96% }
+}
+@container ws-overlay (height < 360px) {
+  .ws-draft .ws-offers,.ws-opening .ws-panel { margin-top:0 }
+  .ws-draft .ws-offers { padding-block:5px }
+  .ws-offers p { margin-block:4px }
+  .ws-picks article { width:min(17cqw,33cqh) }
+  .decision.ws-swap { width:96%; max-height:96%; gap:3px }
+  .decision.ws-swap .action-options { max-height:49cqh }
+}

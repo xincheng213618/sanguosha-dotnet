@@ -100,22 +100,41 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
   }
 }
 
+// The tabs select seats. Body text identifies a public general and only
+// needs a number when both seats use the same name or the name is hidden.
+export function recordName(game: GameSnapshot | undefined, seat: number, name: string) {
+  if (!game?.wushuang || seat < 0) return name
+  const number = displaySeat(seat,game.tableOrder)
+  const player = game.players.find(p => p.seat === seat)
+  if (!player?.isGeneralPublic || player.identityConcealed || !name || /^\d+\s*号位$/.test(name))
+    return number + '号位'
+  const duplicate = game.players.some(p => p.seat !== seat && p.isGeneralPublic && !p.identityConcealed && p.generalName === name)
+  return name + (duplicate ? '（' + number + '）' : '') + (seat === game.wushuang.seat ? '（你）' : '')
+}
+
 export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = false, game?: GameSnapshot) {
+  const duel = !compact && !!game?.wushuang
+  function participant(seat: number, name: string) {
+    return duel ? recordName(game,seat,name) : name
+  }
   const names = cue.targetSeats.map((seat, i) => {
     // A stage transition can change a general's identity at the same seat.
     const p = players.find(p => p.seat === seat)
-    if (cue.targetNames?.[i] && p?.isGeneralPublic && !p.identityConcealed) return cue.targetNames[i]
-    return p ? seatTitle(p, game?.humanSeat ?? -1, game?.tableOrder) : displaySeat(seat, game?.tableOrder) + '号位'
+    if (cue.targetNames?.[i] && p?.isGeneralPublic && !p.identityConcealed) return participant(seat, cue.targetNames[i])
+    return p ? participant(seat, seatTitle(p, game?.humanSeat ?? -1, game?.tableOrder)) : displaySeat(seat, game?.tableOrder) + '号位'
   })
   const targets = compact && names.length > 1 ? names.length + ' 名角色' : names.join('、')
-  const actor = cue.actorName
+  const actor = participant(cue.sourceSeat, cue.actorName)
   if (cue.harvest?.stage === 'Pick') return targets + ' 从五谷丰登' + cue.label
   if (cue.harvest?.stage === 'Open') return '五谷丰登 · 亮出 ' + cue.harvest.cards?.length + ' 张牌'
   if (cue.harvest?.stage === 'Close') return '五谷丰登 · 结算完毕'
   switch (cue.kind) {
-    case 'Damage': case 'HpLoss': case 'Recovery': return targets + ' 体力 ' + cue.label
-    case 'Turn': return cue.label
-    case 'Card': return actor + ' · ' + cue.label + (targets ? ' → ' + targets : '')
+    case 'Damage': case 'HpLoss': case 'Recovery':
+      return (duel && cue.sourceSeat >= 0 && !cue.targetSeats.includes(cue.sourceSeat) ? actor + ' → ' : '') + targets + ' 体力 ' + cue.label
+    case 'Turn': return duel ? actor + '的回合' : cue.label
+    case 'Card': return duel ? actor + (targets ? ' 对 ' + targets : '') + ' 使用【' + cue.label + '】'
+      : actor + ' · ' + cue.label + (targets ? ' → ' + targets : '')
+    case 'DuelNotice': return actor + ' ' + cue.label
     case 'Response': case 'PublicReveal': case 'Stage': return actor + ' ' + cue.label
     case 'Skill': case 'Weapon': return actor + ' 发动 ' + cue.label
     case 'Judgment': return actor + ' 判定 · ' + cue.label

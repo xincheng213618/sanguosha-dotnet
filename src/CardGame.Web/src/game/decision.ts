@@ -25,6 +25,8 @@ export interface DecisionState {
   prompt: PendingDecision | null
   actions: LanAction[]
   shopActions: LanAction[]
+  bagua?: { activate: LanAction; pass: LanAction; forSeat?: number }
+  zonePicker?: 'Dismantlement' | 'Snatch'
   options: LanAction[]
   endAction: LanAction | null
   selectedAction: LanAction | null
@@ -71,6 +73,39 @@ function soleRecipient(candidates: LanAction[]) {
 }
 const shopKinds = new Set(['BuyWushuangOffer', 'RerollWushuangShop', 'UpgradeWushuangShop',
   'FinishWushuangShop', 'ToggleWushuangShopLock'])
+
+// A skip is an actual server action: the follow-up Dodge prompt owns a new
+// ID and may offer different cards. Never substitute taking damage for it.
+function baguaQuestion(prompt: PendingDecision, actions: LanAction[]) {
+  function response(kind: string, recipient?: number) {
+    const choice = prompt.choices.find(c => c.parameters.response === kind)
+    return choice && actions.find(a => a.kind === 'Choice' && a.id === 'choice:' + choice.id.value &&
+      !hasInputs(a) && !a.fixedCardIds.length && (recipient == null ? !a.fixedTargetSeats.length :
+        a.fixedTargetSeats.length === 1 && a.fixedTargetSeats[0] === recipient))
+  }
+  const pass = response('bagua-skip')
+  if (!pass) return
+  const activate = response('bagua')
+  if (activate) return {activate,pass}
+  // A request to dodge for another player already binds the recipient.
+  // Skip still belongs to that request and must not become a decline.
+  const forSeat = prompt.targetSeat
+  if (forSeat != null && forSeat !== prompt.playerSeat) {
+    const assist = response('faction-defense-bagua',forSeat)
+    if (assist) return {activate:assist,pass,forSeat}
+  }
+}
+
+// Only replace the menu when the choice is purely which card to take.
+// Different target seats, payments or conversion sources still need their labels.
+function targetCardPicker(options: LanAction[]) {
+  const first = options[0]
+  if (first?.kind !== 'Snatch' && first?.kind !== 'Dismantlement') return
+  if (options.every(a => a.kind === first.kind && a.skillId === first.skillId &&
+    a.fixedTargetSeats.length === 1 && a.fixedTargetSeats[0] === first.fixedTargetSeats[0] &&
+    a.fixedCardIds.length === 1 && a.fixedCardIds[0] === first.fixedCardIds[0]) &&
+    new Set(options.map(a => a.targetCardId)).size === options.length) return first.kind
+}
 
 function acceptsTargets(action: LanAction, selected: number[]) {
   return ordered(action)
@@ -170,7 +205,9 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   // The timed market publishes a real, seat-private ProgramTrigger prompt.
   const shopActions = prompt?.kind === 'ProgramTrigger' && game?.wushuang?.seat === viewerSeat &&
     game.wushuang.canShop ? view.actions.filter(a => shopKinds.has(a.kind)) : []
-  const actions = prompt ? view.actions.filter(a => !shopKinds.has(a.kind)) : []
+  const offered = prompt ? view.actions.filter(a => !shopKinds.has(a.kind)) : []
+  const bagua = game?.wushuang && prompt?.kind === 'RespondDodge' ? baguaQuestion(prompt,offered) : undefined
+  const actions = bagua ? [bagua.activate,bagua.pass] : offered
   const staged = stagedPayment(view, prompt, actions)
   const locked = forcedPlayCard(view, prompt)
   const blank: Draft = { key, cards: locked ? [locked.id] : [], targets: [], actionId: null }
@@ -273,13 +310,14 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     ? directOptions
     : play ? exact.length > 1 || exact.some(a => handSlotCount(game, a) > 0) ? exact : []
     : directOptions.filter(a => a.isDecline || a.kind === 'RevealGeneral' || compatible.includes(a))
+  const zonePicker = game?.wushuang && play ? targetCardPicker(options) : undefined
   const availableCards = staged ? [...staged.toggles.keys()] : lockedCard ? [lockedCard.id] :
     conversion?.active ? conversion.available : material ? material.available(cards)
     : responseSets && cards.length ? unique(matches.flatMap(a => a.fixedCardIds)) : payment
     ? (payment.cardIds ?? []).filter(id => cards.includes(id) ||
       validMaterials(payment, toggle(cards, id, payment.maxCards), current.autoTarget ? [] : targets, index, false))
     : unique(direct.flatMap(a => a.fixedCardIds))
-  const availableTargets = staged ? [] : payment
+  const availableTargets = staged || bagua ? [] : payment
     ? (payment.targetSeats ?? []).filter(seat => targets.includes(seat) ||
       validMaterials(payment, cards, toggle(targets, seat, payment.maxTargets), index, false))
     : offeredTargets(matches, targets.length === 1 && matches.every(a => a.fixedTargetSeats.length <= 1) ? [] : targets)
@@ -308,12 +346,14 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     (!payment || validMaterials(payment, cards, targets, index, true))
   const canConfirm = valid && !slots
   const state: DecisionState = {
-    prompt, actions, shopActions, options, endAction, selectedAction, railSkills, selectedSkillId: skillId ?? selectedAction?.skillId,
+    prompt, actions, shopActions, bagua, zonePicker, options, endAction, selectedAction, railSkills, selectedSkillId: skillId ?? selectedAction?.skillId,
     selectedCards: staged?.selectedCards ?? cards, selectedTargets: targets, staged, lockedCard,
     materialKind, viewAs,
     conversionStart:conversion && !conversion.active ? conversion.first.id : undefined,
     availableCards, availableTargets, extraCards, materials: index, deckOrder, hasSelection, canConfirm, disabled,
     hint: staged ? prompt!.prompt + ' 可多选手牌和体力，确认后一起支付。'
+      : zonePicker === 'Dismantlement' ? '【过河拆桥】请选择要弃置的一张牌'
+      : zonePicker === 'Snatch' ? '【顺手牵羊】请选择要获得的一张牌'
       : slots ? selectedAction!.label + ' · 选择一张暗手牌使用此牌'
       : deckOrder ? orderHint(deckOrder, selectedAction)
       : conversion?.active && !pinned ? (cards.length === conversion.count ? '锦织 · 选择要使用的基本牌' :

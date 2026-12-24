@@ -1,11 +1,11 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { Modal } from './Controls'
 import { displaySeat, orderedPlayers, seatTitle } from './game/board'
-import { describe } from './game/visible'
+import { describe, recordName } from './game/visible'
 import { cardPip } from './game/materials'
 import { reportCategories } from './game/tableTools'
-import type { BattleCue, GameSnapshot } from './game/protocol'
+import type { BattleCue, GameSnapshot, RoomView } from './game/protocol'
 
 const roles = {Loyalist:'忠臣', Rebel:'反贼', Renegade:'内奸'}
 
@@ -34,32 +34,64 @@ export function IdentityGuess({number}: {number:number}) {
   </>
 }
 
-function RecordLine({cue,game}: {cue:BattleCue; game:GameSnapshot}) {
+function recordText(cue:BattleCue, game:GameSnapshot) {
   const text = describe(cue,game.players,false,game)
-  const actor = cue.actorName && text.startsWith(cue.actorName) ? cue.actorName : ''
   const card = cue.publicCard
-  const pip = card && card.suit !== 'None' && cardPip(card)
+  const pip = card && card.suit !== 'None' ? cardPip(card) : ''
+  return {text, pip:pip && !text.includes(pip) ? ' ' + pip : ''}
+}
+
+function RecordLine({cue,game}: {cue:BattleCue; game:GameSnapshot}) {
+  const {text,pip} = recordText(cue,game)
+  const name = recordName(game,cue.sourceSeat,cue.actorName)
+  const actor = name && text.startsWith(name) ? name : ''
+  const card = cue.publicCard
   return <p className={cue.kind}>
     {actor && <strong>{actor}</strong>}{text.slice(actor.length)}
-    {card && pip && !text.includes(pip) &&
-      <span className={card.suit === 'Heart' || card.suit === 'Diamond' ? 'red' : 'black'}> {pip}</span>}
+    {card && pip && <span className={card.suit === 'Heart' || card.suit === 'Diamond' ? 'red' : 'black'}>{pip}</span>}
   </p>
 }
 
 // The in-table view is intentionally bounded. Full history, search and
 // event filters remain available through the journal and its keyboard shortcut.
-export const LiveRecord = memo(function LiveRecord({entries,game,viewer}: {
-  entries:BattleCue[]; game:GameSnapshot; viewer:number
+export const LiveRecord = memo(function LiveRecord({entries,game,viewer,room}: {
+  entries:BattleCue[]; game:GameSnapshot; viewer:number; room?:RoomView
 }) {
   const [seat, follow] = useState<number>()
+  const [showRoom, openRoom] = useState(false)
+  const [collapsed, collapse] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const bottom = useRef(true)
+  const offset = useRef(0)
   const rows = entries.filter(c => seat == null || c.sourceSeat === seat || c.targetSeats.includes(seat)).slice(-48)
   useLayoutEffect(() => {
-    if (box.current && bottom.current) box.current.scrollTop = box.current.scrollHeight
-  },[seat,entries])
-  return <aside className="live-record" aria-label="牌局记录">
-    <header><b>牌局记录</b><small>第 {game.turnNumber} 回合</small></header>
+    if (box.current && !collapsed) box.current.scrollTop = bottom.current ? box.current.scrollHeight : offset.current
+  },[seat,entries,showRoom,collapsed])
+  return <aside className="live-record" aria-label="牌局记录" data-collapsed={room && collapsed || undefined}>
+    {room ? <>
+      <button className="ws-fold-record" aria-label={collapsed ? '展开牌局记录' : '收起牌局记录'}
+        aria-expanded={!collapsed} onClick={() => collapse(!collapsed)}>
+        {collapsed ? <ChevronLeft/> : <ChevronRight/>}
+      </button>
+      <header>
+        <button aria-pressed={!showRoom} onClick={() => openRoom(false)}>牌局</button>
+        <button aria-pressed={showRoom} onClick={() => openRoom(true)}>房间</button>
+      </header>
+    </> : <header><b>牌局记录</b><small>第 {game.turnNumber} 回合</small></header>}
+    {room && showRoom ? <div className="ws-room" tabIndex={0}>
+      <h3>{room.room.name}</h3><small>房间号 {room.room.id}</small>
+      {orderedPlayers(game).map(p => {
+        const member = room.seats.find(s => s.seat === p.seat)
+        const name = member?.name || p.name
+        return <section key={p.seat}>
+          <b>{displaySeat(p.seat,game.tableOrder)} 号位　{name}{p.seat === viewer && '（你）'}</b>
+          <p>{member?.kind === 'Ai' || !p.isHuman ? 'AI' : member?.isHost ? '房主' : '玩家'} · {seatTitle(p,viewer,game.tableOrder)}</p>
+        </section>
+      })}
+      {!!room.messages.length && <><h3>房间动态</h3>
+        {room.messages.slice(-12).reverse().map((m,i) => <p key={i}>{m}</p>)}
+      </>}
+    </div> : <>
     <nav aria-label="按座次查看">
       <button aria-pressed={seat == null} onClick={() => { bottom.current = true; follow(undefined) }}>全</button>
       {orderedPlayers(game).map(p => {
@@ -68,16 +100,20 @@ export const LiveRecord = memo(function LiveRecord({entries,game,viewer}: {
           aria-label={'仅看 ' + number + ' 号位'} onClick={() => {
             bottom.current = true
             follow(p.seat === seat ? undefined : p.seat)
-          }}>{p.seat === viewer ? '我' : number}</button>
+          }}>{game.wushuang ? ['一','二'][number-1] ?? number : p.seat === viewer ? '我' : number}</button>
       })}
     </nav>
     <div className="record-lines" ref={box} tabIndex={0} onScroll={e => {
       const el = e.currentTarget
+      if (!el.clientHeight) return
+      offset.current = el.scrollTop
       bottom.current = el.scrollHeight - el.clientHeight - el.scrollTop < 12
     }}>
+      {room && seat != null && <b className="ws-log-title">{displaySeat(seat,game.tableOrder)} 号位的牌局记录</b>}
       {rows.map(c => <RecordLine key={c.sequence} cue={c} game={game}/>)}
       {!rows.length && <small>{seat == null ? '等待开战' : '暂无该席行动'}</small>}
     </div>
+    </>}
   </aside>
 })
 
@@ -89,8 +125,12 @@ export function Journal({entries, game, viewer, close}: {
   const [keyword, search] = useState('')
   const word = keyword.trim().toLocaleLowerCase()
   const rows = entries.filter(c => (!category || reportCategories[category].includes(c.kind)) &&
-    (!seat || c.sourceSeat === Number(seat) || c.targetSeats.includes(Number(seat))))
-    .map(c => ({cue:c, text:describe(c,game.players,false,game)}))
+    (!seat || (seat === 'system' ? c.sourceSeat < 0 && !c.targetSeats.length :
+      c.sourceSeat === Number(seat) || c.targetSeats.includes(Number(seat)))))
+    .map(cue => {
+      const {text,pip} = recordText(cue,game)
+      return {cue,text:text + pip}
+    })
     .filter(row => !word || row.text.toLocaleLowerCase().includes(word)).reverse()
   return <aside className="journal" aria-label="战报">
     <header className="bar"><h2>战报</h2><small role="status">{rows.length} / {entries.length}</small>
@@ -102,6 +142,7 @@ export function Journal({entries, game, viewer, close}: {
         {orderedPlayers(game).map(p => <option key={p.seat} value={p.seat}>
           {displaySeat(p.seat,game.tableOrder)} · {seatTitle(p,viewer,game.tableOrder)}{p.seat === viewer && '（我）'}
         </option>)}
+        {game.wushuang && <option value="system">系统事件</option>}
       </select>
       <select value={category} onChange={e => select(e.target.value)} aria-label="战报类别">
         <option value="">全部类别</option>

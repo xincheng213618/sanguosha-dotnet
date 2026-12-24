@@ -27,19 +27,21 @@ function restoreMode(modes: LanMode[]) {
   return modes.find(mode => mode.id === id) ?? modes.find(mode => mode.id === 'identity:classic-8') ?? modes[0]
 }
 
-export function Modes({ modes, session, profile, close, shanhe, customize }: LobbyProps & {
-  modes: LanMode[]; close: () => void; shanhe: () => void; customize: () => void
+export function Modes({ modes, session, profile, close, shanhe, customize, initialMode }: LobbyProps & {
+  modes: LanMode[]; close: () => void; shanhe: () => void; customize: () => void; initialMode?: string
 }) {
-  const [mode, select] = useState(() => restoreMode(modes))
+  const [selection, select] = useState(() => initialMode ?? restoreMode(modes)?.id)
+  const mode = modes.find(m => m.id === selection) ?? restoreMode(modes)
   if (!mode) return <Modal title="玩法大厅" close={close}><p>暂时无法读取玩法列表，请检查游戏服务。</p></Modal>
   const choices = modes.filter(m => m.category === mode.category)
   const groups = choices.filter((m,i) => choices.findIndex(item => item.groupId === m.groupId) === i)
   function pick(next: LanMode) {
     session.dismiss()
-    select(next)
+    select(next.id)
     try { localStorage.setItem('card.mode',next.id) } catch { /* optional preference */ }
   }
-  return <Modal title="玩法大厅" close={close} size="mode-panel">
+  const duel = mode.category === 'wushuang'
+  return <Modal title="玩法大厅" close={close} size={duel ? 'mode-panel ws-mode' : 'mode-panel'}>
     <nav className="mode-tabs" aria-label="玩法类型">{categories.map(([id,label,Icon]) =>
       <button key={id} aria-pressed={id === mode.category} onClick={() => {
         if (id === 'shanhe') shanhe()
@@ -58,10 +60,13 @@ export function Modes({ modes, session, profile, close, shanhe, customize }: Lob
             ? '最多 ' + mode.humanSeatSlots.length + ' 人联手' : mode.multiplayer ? '可开联机房间' : '单人挑战'}</div>
           <h2>{mode.groupName}</h2>
           <p>{mode.description}</p>
-          <div className="mode-variants">
+          {duel ? <div className="ws-mode-facts">
+            <span>初始战法 <b>三选一</b></span>
+            <span><img alt="" src="/art/Wushuang/roguelike1v1_hufu_icon.png"/>购买 <b>20 秒</b></span>
+          </div> : <div className="mode-variants">
             {choices.filter(m => m.groupId === mode.groupId).map(option =>
               <button key={option.id} aria-pressed={mode.id === option.id} onClick={() => pick(option)}>{option.name}</button>)}
-          </div>
+          </div>}
           <Setup key={mode.id} {...{mode,profile,session,customize}}/>
         </div>
       </section>
@@ -91,7 +96,7 @@ export function tablePolicy(mode:LanMode) {
     return '最多 ' + mode.humanSeatSlots.length + ' 位玩家同队。固定角色由系统控制，空位可补 AI。'
   if (mode.groupId==='guandu') return '联机随机分配阵营和职责。牌堆耗尽时，双方主帅都存活则平局。'
   if (mode.groupId==='wenhe') return '联机全员以夺魁为志向。指定志向只在单人对局生效。'
-  if (mode.category==='wushuang') return '两人对决，各自选择战法并管理限时商店。空位可补 AI。'
+  if (mode.category==='wushuang') return '单人挑战 AI 可自选武将。联机房按席位选将，可补 AI。'
   return '联机由系统分配' + (mode.category==='identity' ? '身份' : '阵营') + '，使用公共将池和默认起手规则。'
 }
 
@@ -101,7 +106,7 @@ function Setup({mode,profile,session,customize}: LobbyProps & {mode:LanMode; cus
   const [team,setTeam] = useState(mode.humanSeatSlots ? mode.teamChoices?.[0]?.id ?? '' : '')
   const [post,setPost] = useState('')
   const [aspiration,setAspiration] = useState('')
-  const [confirm,setConfirm] = useState(false)
+  const [confirm,setConfirm] = useState(mode.category === 'wushuang')
   const [discard,setDiscard] = useState(true)
   const [custom,setCustom] = useState(false)
   const { name } = profile.prefs
@@ -143,7 +148,7 @@ function Setup({mode,profile,session,customize}: LobbyProps & {mode:LanMode; cus
     </div>
     <div className="mode-switches">
       <Tick label="手动弃牌" value={discard} change={setDiscard}/>
-      <Tick label="确认起手牌" value={confirm} change={setConfirm}/>
+      <Tick label={mode.category === 'wushuang' ? '手气卡（单人）' : '确认起手牌'} value={confirm} change={setConfirm}/>
       {canCustomize && <>
         <Tick label="加入自定义武将" value={custom} change={setCustom}/>
         <button className="text-button" onClick={customize}><Layers size={15}/>编辑武将</button>

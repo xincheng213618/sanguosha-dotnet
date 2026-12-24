@@ -50,7 +50,7 @@ export const reportCategories: Record<string, string[]> = {
   '伤害 / 回复':['Damage','Recovery','HpLoss','Dying','Rescued','Death','ChainPropagation'],
   '技能 / 装备':['Skill','Weapon'],
   '回合 / 摸弃':['Turn','Draw','Discard'],
-  '规则 / 终局':['Stage','Victory','GameOver'],
+  '规则 / 终局':['Stage','Victory','GameOver','DuelNotice'],
 }
 
 // A background history read can fill a gap after a newer contact. Never

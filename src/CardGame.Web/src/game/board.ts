@@ -48,7 +48,11 @@ export function factionName(id?: string | null) {
 }
 
 export function teamName(id: string, game?: GameSnapshot, room?: RoomSummary) {
-  if (game?.wushuang) return id === 'team:blue' ? '挑战者' : '对手'
+  if (game?.wushuang) {
+    const { seat } = game.wushuang
+    const own = game.players.find(p => p.seat === seat)?.teamId
+    if (own && game.players.some(p => p.teamId === id)) return id === own ? '己方' : '对手'
+  }
   if (game?.dragonBoatStandings && id.startsWith('team:')) return factionName(id.slice(5)) + '船'
   return room?.teamNames?.[id] ?? teams[id] ?? id
 }
@@ -56,6 +60,7 @@ export function teamName(id: string, game?: GameSnapshot, room?: RoomSummary) {
 export function affiliation(p: PlayerSnapshot, viewer: number, game?: GameSnapshot, room?: RoomSummary) {
   const self = viewer === p.seat
   if (p.identityConcealed && !self) return ''
+  if (game?.wushuang) return self ? '己方' : '对手'
   if (game?.modeKind === 'NationalWarLite')
     return self || p.isFactionRevealed ? factionName(p.factionId) : ''
   if (p.teamId && (self || p.isTeamRevealed || game?.modeKind === 'Team')) return teamName(p.teamId, game, room)
@@ -65,6 +70,14 @@ export function affiliation(p: PlayerSnapshot, viewer: number, game?: GameSnapsh
 
 export function victory(game: GameSnapshot, room: RoomSummary) {
   if (game.winner === 'Draw') return winners.Draw
+  if (game.wushuang) {
+    const { seat } = game.wushuang
+    const self = game.players.find(p => p.seat === seat)
+    const won = self && (game.winnerTeamId && self.teamId ? game.winnerTeamId === self.teamId
+      : game.winnerSeat != null ? game.winnerSeat === self.seat
+      : (game.winner === 'TeamA' || game.winner === 'TeamB') && self.role ? self.role === game.winner : undefined)
+    if (won != null) return won ? '己方获胜' : '对手获胜'
+  }
   if (game.winnerSeat != null && game.winner === 'SoleSurvivor') {
     const p = game.players.find(player => player.seat === game.winnerSeat)
     return (p?.generalName || displaySeat(game.winnerSeat, game.tableOrder) + '号位') + '获胜'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cardIndex, portrait, rolesInfo } from './art'
 import { Modal } from './Controls'
 import { CardFace, Health, cardLabel } from './BattleCards'
+import { duelTactics } from './DuelSkills'
 import { affiliation, displaySeat, equipmentChanges, factionName, generals, seatTitle, type KnownGeneral } from './game/board'
 import { playerPiles, type CardPile } from './game/materials'
 import { handNotes, markerText, playerNotes } from './game/playerNotes'
@@ -46,9 +47,12 @@ function SkillDetails({skillId, description, p, progress}: SkillView & { skillId
 }
 
 function Skills({general, p, slot, progress, tactics}: SkillView & {
-  general: KnownGeneral; slot: string; tactics?: ShanheTactic[]
+  general: KnownGeneral; slot: string; tactics?: {skillId?:string}[]
 }) {
-  const skills = general.skills.filter(s => !s.id || !tactics?.some(t => t.skillId === s.id))
+  const skills = general.skills.filter(s => {
+    const id = s.id ?? s.contentId
+    return !id || !tactics?.some(t => t.skillId === id)
+  })
   if (!skills.length && general.skills.length) return null
   return <section className="skill-group">
     <h3>{slot} {general.name}{!general.revealed && ' · 暗置'}</h3>
@@ -116,7 +120,9 @@ function GeneralLibraries({player, prefs, viewer, view}: Pick<Props,'player' | '
 export function PlayerInfo({player: p, viewer, name, prefs, catalog, game, view, close}: Props) {
   const {primary, secondary} = generals(p, viewer)
   const mine = p.seat === viewer
-  const tactics = mine ? p.shanheTactics : undefined
+  const tactics = game?.wushuang
+    ? mine || (p.isGeneralPublic && !p.identityConcealed) ? duelTactics(p,view?.wushuangTactics) : undefined
+    : mine ? p.shanheTactics : undefined
   const revealed = affiliation(p, viewer, game, view?.room)
   const piles = playerPiles(p, viewer)
   const publicHand = p.viewerCanUseHand ? p.hand : p.hand.filter(c => c.publicHandOwnerSeat === p.seat)
@@ -141,7 +147,8 @@ export function PlayerInfo({player: p, viewer, name, prefs, catalog, game, view,
     p.incomingDamageCap != null && '单次承伤上限 ' + p.incomingDamageCap,
     ...(p.markers ?? []).filter(m => m.count > 0).map(m => markerText(m).label),
   ].filter(Boolean)
-  return <Modal title={displaySeat(p.seat, game?.tableOrder) + ' 号位 · ' + name} close={close}>
+  return <Modal title={displaySeat(p.seat, game?.tableOrder) + ' 号位 · ' + name} close={close}
+    size={game?.wushuang ? 'ws-general-info' : ''}>
     <div className="info-head">
       {[primary, secondary].map((g, i) => g && <img key={i} src={portrait(g.id, prefs.skins, g.portraitKey)} alt={g.name}/>)}
       <section><h2>{seatTitle(p, viewer, game?.tableOrder)}</h2><Health p={p}/>
@@ -155,9 +162,9 @@ export function PlayerInfo({player: p, viewer, name, prefs, catalog, game, view,
       {notes.map((n,i) => <p key={i}><b>{n.title}</b>{n.detail}</p>)}
       {!!tactics?.length && <section className="player-tactics">
         <h3>当前战法 · {tactics.length}</h3>
-        {tactics.map((tactic, i) => <div key={tactic.id + i}>
-          <TacticMark tactic={tactic}/><p><b>{tactic.name}</b>
-            <SkillDetails skillId={tactic.skillId} description={tactic.description} p={p} progress={view?.skillProgress}/></p>
+        {tactics.map((tactic, i) => <div key={tactic.id + ':' + i}>
+          {'quality' in tactic ? tactic.icon : <TacticMark tactic={tactic}/>}<p><b>{tactic.name}</b>
+            <SkillDetails skillId={tactic.skillId} description={tactic.description} p={p} progress={mine ? view?.skillProgress : undefined}/></p>
         </div>)}
       </section>}
       {primary && <Skills general={primary} slot={secondary ? '主将' : ''} p={p} tactics={tactics} progress={mine ? view?.skillProgress : undefined}/>}
@@ -167,10 +174,6 @@ export function PlayerInfo({player: p, viewer, name, prefs, catalog, game, view,
         return <p key={i}><b>{s.skillName}</b>{s.description}
           {s.remainingUses != null && <small> · 剩余 {s.remainingUses} 次</small>}
           {expiry && <small> · {expiry}</small>}</p>
-      })}
-      {p.wushuangTacticIds?.map(id => {
-        const tactic = view?.wushuangTactics?.find(t => t.id === id)
-        return <p key={id}><b>{tactic?.name ?? '战法 ' + id}</b>{tactic?.description}</p>
       })}
       {p.originalHandEntities?.map(s => <p key={s.stateId}>{s.name} · 剩余 {s.remainingCount} 张</p>)}
       {!!p.privateGeneralLibraries?.length && <GeneralLibraries player={p} prefs={prefs} viewer={viewer} view={view}/>}

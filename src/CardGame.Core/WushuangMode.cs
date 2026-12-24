@@ -38,6 +38,11 @@ public sealed record WushuangShopOffer(string Id, string Name, string Descriptio
     public CardKind? CardKind { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? CardOfferId { get; init; }
+    /// <summary>Printed face of this private offer, independent of the deck and the purchasing seat's conversions.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Suit? CardSuit { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? CardRank { get; init; }
 }
 
 /// <summary>Only the requested seat's shop is exposed; collections are immutable projections.</summary>
@@ -47,6 +52,8 @@ public sealed record WushuangSnapshot(int Seat, int Level, int Experience, int E
 {
     /// <summary>The randomly chosen normal first actor, independent of any opening extra phase.</summary>
     public int FirstNormalSeat { get; init; }
+    /// <summary>Native round, independent of skipped and extra turns. Zero before play.</summary>
+    public int RoundNumber { get; init; }
     public int ExtraSkillCapacity { get; init; } = WushuangMode.MaximumExtraSkills;
     public int FreeRerolls { get; init; }
     public IReadOnlyList<string> ReplaceableOriginalSkillIds { get; init; } = Array.AsReadOnly(Array.Empty<string>());
@@ -77,7 +84,11 @@ public sealed record WushuangTokensChangedEvent(int Seat, int Delta, int Tokens,
 public sealed record WushuangLevelChangedEvent(int Seat, int Level, int Experience) : IGameEvent;
 public sealed record WushuangShopRefreshedEvent(int Seat, int RefreshNumber) : IGameEvent;
 public sealed record WushuangOfferBoughtEvent(int Seat, string OfferId, string? SkillId,
-    string? ReplacedSkillId, int Cost) : IGameEvent;
+    string? ReplacedSkillId, int Cost) : IGameEvent
+{
+    /// <summary>Allows a public card-purchase notice without forwarding the private page or printed face.</summary>
+    public WushuangOfferKind? OfferKind { get; init; }
+}
 public sealed record WushuangClockAdvancedEvent(int ElapsedMilliseconds, int TotalMilliseconds) : IGameEvent;
 public sealed record WushuangClockExpiredEvent(int TotalMilliseconds, int? WinnerSeat, string ScoringRule) : IGameEvent;
 public sealed record WushuangResolutionCancelledEvent(long FrameId, ResolutionFrameKind Kind) : IGameEvent;

@@ -179,6 +179,13 @@ test('本席命中点先于粒子消散，连续技能只合并中间画面，�
   expect(contact).toBeLessThan(beats[1].end)
   expect(contact/rate).toBeLessThanOrEqual(0.361)
 
+  // A mixed opening leads the first action by the requested wall-clock
+  // duration without changing the contact gap or playback speed.
+  const opening = liveSequence(strike,0,true,0.38)
+  expect(opening.rate).toBe(rate)
+  expect(opening.beats[0].start / rate).toBeCloseTo(0.38)
+  expect((opening.contact - contact) / rate).toBeCloseTo(0.38)
+
   const cues = Array.from({length:64},(_,i)=>event(i+1,'Skill'))
   cues[0] = {...event(1,'Card'),sourceSeat:0,cardKind:'Duel'}
   const long = liveSequence(cues,0,true)

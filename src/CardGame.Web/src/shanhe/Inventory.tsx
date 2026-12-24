@@ -8,7 +8,7 @@ import { clean, ranks, rankRules, rarity, useJourney } from './api'
 import type { Expedition, StartingCard } from './protocol'
 import { Mark, tacticName, tacticsFor } from './Rewards'
 import { rewardText } from './rewardText'
-import { startingCard } from './startingCard'
+import { printedCard } from '../game/printedCard'
 import './Inventory.css'
 
 export function useLoadout(run: Expedition) {
@@ -111,7 +111,7 @@ function GearList({ title, cards }: { title: string; cards: StartingCard[] }) {
   return cards.length > 0 && <section>
     <h3>{title} · {cards.length}</h3>
     <div className="sh-pack-cards">{cards.map((row, i) => {
-      const card = startingCard(row, i)
+      const card = printedCard(row, i)
       return <article key={i}>
         <CardFace card={card}/>
         <div><b>{card.displayName}　{cardPip(card)}</b><p>{cardIndex.get(card.kind)?.description}</p></div>

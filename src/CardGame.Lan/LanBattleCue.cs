@@ -117,9 +117,44 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
             ? new("Pick", pool.Key, Slot: slot) : null;
     }
 
+    // Use only committed acquisitions and public player data. The host's
+    // shopping page, payment, replacement choices and card faces stay private.
+    private static IEnumerable<BattleCue> DuelNotices(IEnumerable<EventEnvelope> events, GameSnapshot view)
+    {
+        foreach (var fact in events)
+        {
+            BattleCue Notice(int seat, string label) => new(fact.Sequence, BattleCueKind.DuelNotice, seat,
+                [], label, PublicName(view, seat)) { Revision = fact.Revision };
+            switch (fact.Payload)
+            {
+                case GameStartedEvent:
+                    foreach (var player in view.Players)
+                        if (player is { IsGeneralPublic: true, IdentityConcealed: false })
+                            yield return Notice(player.Seat, "出战");
+                    break;
+                case WushuangTacticAcquiredEvent t when
+                    view.Players.Any(p => p.Seat == t.Seat && p.WushuangTacticIds?.Contains(t.TacticId) == true) &&
+                    WushuangTactics.ById.TryGetValue(t.TacticId, out var tactic):
+                    yield return Notice(t.Seat, (t.IsOpening ? "选择初始战法" : "购买战法") + $"【{tactic.Name}】");
+                    break;
+                case WushuangOfferBoughtEvent { OfferKind: WushuangOfferKind.Card } card:
+                    yield return Notice(card.Seat, "购买了一张卡牌");
+                    break;
+                case WushuangOfferBoughtEvent { SkillId: { } id } purchase:
+                    var owner = view.Players.FirstOrDefault(p => p.Seat == purchase.Seat);
+                    if (owner is { IsGeneralPublic: true, IdentityConcealed: false } &&
+                        owner.Skills?.FirstOrDefault(s => s.Id == id) is { } skill)
+                        yield return Notice(purchase.Seat, $"购买技能【{skill.Name}】");
+                    break;
+            }
+        }
+    }
+
     public void Append(IEnumerable<EventEnvelope> events, GameSnapshot view)
     {
-        var batch = BattleCueProjector.Project(events, view, _projection, includeWholeBatch: true);
+        IEnumerable<BattleCue> batch = BattleCueProjector.Project(events, view, _projection, includeWholeBatch: true);
+        if (view.Wushuang is not null)
+            batch = batch.Concat(DuelNotices(events, view)).OrderBy(cue => cue.Sequence);
         var previous = _sequence;
         foreach (var cue in batch)
         {
@@ -139,6 +174,7 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                 BattleCueKind.Weapon when cue.IsWeaponActivated && cue.WeaponKind is { } weapon =>
                     CardCatalog.Get(weapon).DisplayName,
                 BattleCueKind.Turn => $"{name}的回合",
+                BattleCueKind.DuelNotice => cue.Label,
                 BattleCueKind.PublicReveal when harvest is not null || cue.PublicCard is not null => cue.Label,
                 BattleCueKind.CardTransfer when harvest is { Stage: "Pick" } =>
                     cue.PublicCard is { } picked ? $"获得【{CardCatalog.Get(picked.Kind).DisplayName}】" : "获得一张牌",

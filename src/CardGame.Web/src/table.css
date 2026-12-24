@@ -11,13 +11,13 @@
   --gap:clamp(4px,.65vw,15px);
   --warm:#f7deab;
 }
-.battle:not(.drafting,.shopping)::before { background:#241c15 }
-.battle:not(.drafting,.shopping) .game-nav {
+.battle:not(.drafting)::before { background:#241c15 }
+.battle:not(.drafting) .game-nav {
   min-height:0; padding:1px 1vw; background:#1a1615; border-bottom:1px solid #99805c;
 }
 .game-nav .tools,.battle .bar { min-width:0 }
 @media (hover:hover) and (min-width:1031px) {
-  .battle:not(.drafting,.shopping,.practice) .game-nav :is(.icon,.text-button) { min-height:32px; height:32px }
+  .battle:not(.drafting,.practice) .game-nav :is(.icon,.text-button) { min-height:32px; height:32px }
 }
 .battlefield { position:relative; display:flex; min-height:0; flex:1; min-width:0 }
 .arena {
@@ -293,33 +293,33 @@
   max-width:calc(4 * var(--tactic-cell)); max-height:calc(3 * var(--tactic-cell));
   overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
 }
-.my-tactics button {
+:is(.my-tactics,.duel-skill-tactics) button {
   flex:none; width:var(--tactic-cell); height:var(--tactic-cell); display:flex;
   flex-direction:column; align-items:center; justify-content:center; gap:.18em;
   color:#fff3da; font:700 max(11px,calc(var(--tactic-cell) * .227))/1.13 var(--serif);
 }
-.my-tactics [data-quality="2"] { color:#d6b1fb }
-.my-tactics [data-quality="3"] { color:#ffca68 }
-.my-tactics [data-quality="4"] { color:#ff9067 }
-.my-tactics .tactic-name {
+:is(.my-tactics,.duel-skill-tactics) [data-quality="2"] { color:#d6b1fb }
+:is(.my-tactics,.duel-skill-tactics) [data-quality="3"] { color:#ffca68 }
+:is(.my-tactics,.duel-skill-tactics) [data-quality="4"] { color:#ff9067 }
+:is(.my-tactics,.duel-skill-tactics) .tactic-name {
   max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   text-shadow:0 1px 3px #180c06; -webkit-text-stroke:.15em #180c06; paint-order:stroke fill;
 }
 /* Keep the rank at the end of names such as 招募后勤Ⅲ legible. */
-.my-tactics .tactic-name:is([data-length="5"],[data-length="6"],[data-length="7"]) {
+:is(.my-tactics,.duel-skill-tactics) .tactic-name:is([data-length="5"],[data-length="6"],[data-length="7"]) {
   font-size:max(10px,calc(var(--tactic-cell) * .20)); max-width:118%; transform:scaleX(.81);
 }
-.my-tactics .tactic-name:is([data-length="6"],[data-length="7"]) {
+:is(.my-tactics,.duel-skill-tactics) .tactic-name:is([data-length="6"],[data-length="7"]) {
   font-size:max(10px,calc(var(--tactic-cell) * .175)); max-width:135%; transform:scaleX(.71);
 }
-.my-tactics .tactic-name[data-length="7"] { max-width:156%; transform:scaleX(.62) }
-.my-tactics :is(.battle-tactic,.duel-tactic) {
+:is(.my-tactics,.duel-skill-tactics) .tactic-name[data-length="7"] { max-width:156%; transform:scaleX(.62) }
+:is(.my-tactics,.duel-skill-tactics) :is(.battle-tactic,.duel-tactic) {
   width:59%; height:59%; flex:none; border-radius:50%; filter:drop-shadow(0 2px 2px #1c0a06bd);
 }
-.my-tactics .battle-tactic { border-color:currentColor; color:inherit; font-size:1.4em; overflow:hidden }
-.my-tactics button[aria-pressed] :is(.battle-tactic,.duel-tactic) { outline:2px solid #aaff81; box-shadow:0 0 7px #76ea30 }
-.my-tactics button[aria-pressed=true] :is(.battle-tactic,.duel-tactic) { outline-color:#ffe297; box-shadow:0 0 9px #ffbf39 }
-.my-tactics button:focus-visible { outline:1px solid #ffee9a; outline-offset:-1px }
+:is(.my-tactics,.duel-skill-tactics) .battle-tactic { border-color:currentColor; color:inherit; font-size:1.4em; overflow:hidden }
+:is(.my-tactics,.duel-skill-tactics) button[aria-pressed] :is(.battle-tactic,.duel-tactic) { outline:2px solid #aaff81; box-shadow:0 0 7px #76ea30 }
+:is(.my-tactics,.duel-skill-tactics) button[aria-pressed=true] :is(.battle-tactic,.duel-tactic) { outline-color:#ffe297; box-shadow:0 0 9px #ffbf39 }
+:is(.my-tactics,.duel-skill-tactics) button:focus-visible { outline:1px solid #ffee9a; outline-offset:-1px }
 :where(.battle:has(.station.rail)) .my-tactics { bottom:calc(100% + 3px); flex-wrap:nowrap }
 @media (min-width:1031px) and (min-height:640px) and (aspect-ratio > 1/1) {
   .battle:has(.my-tactics) .arena { --rail-top:8% }
@@ -461,21 +461,21 @@
   .battle:has(.station.rail) .shanhe-tactic-space { inset-inline:16vw }
 }
 
-/* Long campaign hands overlap instead of dropping the last cards off a wide
+/* Long campaign and duel hands overlap instead of dropping the last cards off a wide
    table. Make room for the entire selected face, including during conversion. */
-.dock[data-shanhe] .hand { padding-top:min(1dvh,calc(var(--card) * .09)) }
-.dock[data-shanhe] .hand-card:is([aria-pressed=true],:focus-visible) { flex-shrink:0; scroll-margin-inline:3px }
+.dock:is([data-shanhe],[data-duel]) .hand { padding-top:min(1dvh,calc(var(--card) * .09)) }
+.dock:is([data-shanhe],[data-duel]) .hand-card:is([aria-pressed=true],:focus-visible) { flex-shrink:0; scroll-margin-inline:3px }
 @media (hover:hover) {
-  .dock[data-shanhe] .hand-card:hover { flex-shrink:0 }
+  .dock:is([data-shanhe],[data-duel]) .hand-card:hover { flex-shrink:0 }
 }
 @media (max-aspect-ratio:1/1) {
-  .dock[data-shanhe] .hand-card[aria-pressed=true] { transform:translateY(-5%) }
+  .dock:is([data-shanhe],[data-duel]) .hand-card[aria-pressed=true] { transform:translateY(-5%) }
 }
 @media (min-width:900px) and (aspect-ratio > 1/1) {
-  .dock[data-shanhe] .hand { min-width:0 }
-  .dock[data-shanhe] .hand-card { min-width:clamp(3px,.32vw,8px) }
+  .dock:is([data-shanhe],[data-duel]) .hand { min-width:0 }
+  .dock:is([data-shanhe],[data-duel]) .hand-card { min-width:clamp(3px,.32vw,8px) }
 }
 @container held (aspect-ratio < .15) {
-  .dock[data-shanhe] .hand-card:not(:last-child) .hand-tab { display:none }
-  .dock[data-shanhe] .hand-card:not(:last-child) .rank { left:1.8%; font-size:inherit; width:min(17%,1em) }
+  .dock:is([data-shanhe],[data-duel]) .hand-card:not(:last-child) .hand-tab { display:none }
+  .dock:is([data-shanhe],[data-duel]) .hand-card:not(:last-child) .rank { left:1.8%; font-size:inherit; width:min(17%,1em) }
 }

@@ -6,7 +6,7 @@ import { rarity, useJourney } from './api'
 import { BonusLine, CompanionRules, TacticSeal, useLoadout } from './Inventory'
 import type { Expedition, StartingCard } from './protocol'
 import { rewardText } from './rewardText'
-import { startingCard } from './startingCard'
+import { printedCard } from '../game/printedCard'
 import './ExpeditionHud.css'
 
 const art = '/art/Shanhe/Hud/'
@@ -73,7 +73,7 @@ function Rule({ label, note, className, children, slot }: {
 }
 
 function Carry({ card, index, equipment }: { card: StartingCard; index: number; equipment?: boolean }) {
-  const printed = startingCard(card, index)
+  const printed = printedCard(card, index)
   const name = printed.displayName
   const strip = equipment && equipmentArt(card.kind)
   const info = cardIndex.get(card.kind)

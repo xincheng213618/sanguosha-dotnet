@@ -84,8 +84,15 @@ internal static partial class WushuangModeChecks
             game.CreateSnapshot(0).Players[0].Skills!.Any(s => s.ContentId == skill.SkillId),
             "A purchase grants a real skill and retains its sold slot for display.");
         var card = Shop(game).Offers.First(o => o.CardKind is { } kind && !EquipmentCatalog.IsEquipment(kind) && o.Cost == 0);
+        var printed = WushuangCatalogue.Cards.Single(c => c.Id == card.CardOfferId);
+        Require(card.CardSuit == printed.Suit && card.CardRank == printed.Rank &&
+            Shop(game).Offers.Where(o => o.Kind != WushuangOfferKind.Card).All(o => o.CardSuit is null && o.CardRank is null),
+            "Only card offers carry a printed suit and rank, taken from the exact catalogue copy.");
         var hand = game.CreateSnapshot(0).Players[0].HandCount;
         Buy(game, card.Id);
+        var sold = Shop(game).PurchasedOffers.Single(item => item.Id == card.Id);
+        Require(sold.CardSuit == printed.Suit && sold.CardRank == printed.Rank,
+            "The sold slot retains the same visible face.");
         Require(game.CreateSnapshot(0).Players[0].HandCount == hand + 1, "A card offer places an actual owned physical card.");
         Accept(game, new ToggleWushuangShopLockCommand(0, game.Revision));
         var lockedIds = Shop(game).Offers.Select(o => o.Id).ToArray();

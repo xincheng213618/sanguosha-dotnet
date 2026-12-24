@@ -20,11 +20,11 @@ function creation(profile: Profile, name: string) {
   return { name, playerName: prefs.name, modeId: 'identity:lan-' + (prefs.military ? 'military-' : '') + prefs.count }
 }
 
-export function Lobby({ session, profile, practice }: LobbyProps & { practice: () => void }) {
+export function Lobby({ session, profile, practice, duelLink }: LobbyProps & { practice: () => void; duelLink?: () => void }) {
   const { prefs } = profile
   const [modes, setModes] = useState<LanMode[]>([])
   const [panel, setPanel] = useState<'rules' | 'profile' | 'library' | 'rooms' | 'history' | 'modes' | null>(
-    new URLSearchParams(location.search).has('room') ? 'rooms' : null)
+    new URLSearchParams(location.search).has('room') ? 'rooms' : duelLink ? 'modes' : null)
   const [online, setOnline] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -40,6 +40,7 @@ export function Lobby({ session, profile, practice }: LobbyProps & { practice: (
 
   function close() {
     if (panel === 'rooms') setRoomLink()
+    if (panel === 'modes') duelLink?.()
     session.dismiss()
     setPanel(null)
   }
@@ -85,8 +86,9 @@ export function Lobby({ session, profile, practice }: LobbyProps & { practice: (
       <button onClick={() => setPanel('rules')}><ScrollText/>对局规则</button>
     </footer>
     {panel === 'profile' && <ProfilePanel profile={profile} close={close}/>}
-    {panel === 'modes' && <Modes {...{profile,session,modes,close}} shanhe={() => { location.hash='shanhe' }}
-      customize={() => { location.hash='custom' }}/>}
+    {panel === 'modes' && (online === null ? <Modal title="玩法大厅" close={close}><p>读取玩法中…</p></Modal>
+      : <Modes {...{profile,session,modes,close}} initialMode={duelLink && 'wushuang:solo'} shanhe={() => { location.hash='shanhe' }}
+      customize={() => { location.hash='custom' }}/>)}
     {panel === 'rooms' && <Rooms session={session} profile={profile} modes={modes} close={close}/>}
     {panel === 'library' && <Library profile={profile} close={close}/>}
     {panel === 'rules' && <Rules close={close}/>}

@@ -1,0 +1,216 @@
+/* Both intermissions sit inside the live battlefield. Size each shelf against
+   that space, including when the journal is folded or the hand is taller. */
+.ws-shop {
+  position:relative; width:100%; height:100%; min-height:0; container:ws-shop / size;
+  color:#ffe3aa; text-shadow:0 1px 3px #120700; font-family:var(--serif);
+}
+.ws-hall {
+  position:absolute; inset:5% 0 1%; container:ws-hall / size; isolation:isolate;
+  --tool:clamp(35px,min(5.3cqw,10.3cqh),106px);
+}
+.ws-hall::before {
+  position:absolute; inset:0; content:''; z-index:-1; opacity:.91;
+  background:url('/art/Wushuang/roguelike1v1_bg_l.png') left top / 50% 100% no-repeat,
+    url('/art/Wushuang/roguelike1v1_bg_r.png') right top / 50% 100% no-repeat;
+}
+.ws-hall .ws-title { position:absolute; top:1.4%; left:43.8%; width:9.6%; height:3.6% }
+.ws-shop[data-opening] .ws-title { left:45.2% }
+.ws-token { width:1.25em; height:auto }
+.ws-purse {
+  position:absolute; top:0; right:5%; height:5%; min-width:2.85em; display:flex;
+  align-items:center; justify-content:space-between; gap:.6em; padding:0 .48em 0 0;
+  background:#110a0485; border-radius:.8em; font:bold max(15px,min(1.85cqw,3.5cqh))/1 Georgia,serif;
+}
+.ws-fold {
+  position:absolute; left:54.4cqw; top:-.5cqh; width:max(31px,4.6cqw); height:max(28px,7.4cqh);
+  background:url('/art/Wushuang/roguelike1v1_hide.png') center / auto 94% no-repeat;
+}
+.ws-fold:is(:hover,:focus-visible) { background-image:url('/art/Wushuang/roguelike1v1_hide_light.png') }
+.ws-stock {
+  --item-width:min(20.2cqw,38cqh);
+  display:flex; gap:min(2cqw,4cqh); justify-content:safe center; align-items:center;
+  position:absolute; inset:11% 0 13%; padding:0 2cqw; overflow:auto; overscroll-behavior:contain;
+  scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:#cda059 #3a27153d;
+}
+.ws-stock[data-count="5"] { --item-width:min(17.5cqw,38cqh) }
+.ws-stock .market-offer {
+  position:relative; flex:none; width:max(120px,var(--item-width)); min-width:0;
+  container:ws-item / inline-size; color:#4f2b12; text-shadow:none; scroll-snap-align:center;
+}
+.ws-face { position:relative; width:100%; aspect-ratio:500/768; background:var(--ws-frame) center/100% 100% no-repeat }
+.ws-face summary { display:block; position:absolute; inset:0; list-style:none; cursor:pointer }
+.ws-face summary::-webkit-details-marker { display:none }
+.ws-face:hover { filter:brightness(1.04) }
+.ws-shop button:enabled:hover { filter:brightness(1.2) }
+.ws-shop :is(button,summary):focus-visible { outline:2px solid #ffdf91; outline-offset:1px }
+.ws-kind, .ws-ribbon, .ws-skill-name {
+  display:flex; align-items:center; justify-content:center; position:absolute; line-height:1;
+  font-weight:700; text-align:center; color:#fff1d3; text-shadow:0 .06em .1em #5e3419;
+}
+.ws-kind { left:15%; width:70%; height:7%; font-size:max(12px,8.3cqw); letter-spacing:.13em; gap:.42em }
+.ws-kind img { height:94%; width:auto }
+.ws-face .duel-tactic {
+  position:absolute; top:18%; left:28.5%; width:43%; height:auto; aspect-ratio:1;
+  padding:2.5%; filter:drop-shadow(0 .12em .2em #57301688);
+}
+.ws-ribbon {
+  inset:57.3% 3% auto; height:7%; font-size:max(11px,6.7cqw);
+  background:var(--ws-ribbon) center / 100% 100% no-repeat;
+}
+.ws-skill-name {
+  top:26.2%; left:26%; width:48%; height:9.5%; font-size:max(12px,9cqw); isolation:isolate;
+}
+.ws-skill-name::before {
+  content:''; position:absolute; inset:0; z-index:-1; opacity:.62;
+  background:url('/art/Wushuang/rogue_select_skill_bg.png') center / 100% 100% no-repeat;
+}
+.ws-face .card-face { position:absolute; width:45%; left:27.5%; top:25%; border:1px solid #4a2c16; border-radius:2% }
+.ws-face .card-face .face-stamp { display:none }
+.ws-face .card-face .face-art.basic { bottom:4% }
+.ws-receive {
+  position:absolute; top:72%; left:5%; width:90%; text-align:center; text-wrap:nowrap;
+  font-size:clamp(10px,7.4cqw,32px); font-weight:600; line-height:1.4;
+}
+.ws-receive:not(:has(br)) { top:75% }
+.ws-effect {
+  position:absolute; inset:68% 11% auto; font-size:max(12px,7.1cqw); font-weight:600;
+  line-height:1.32; white-space:pre-line; text-align:left; overflow:hidden; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4;
+}
+.ws-skill-effect { inset:52% 11% auto; -webkit-line-clamp:6 }
+.ws-full { position:absolute; bottom:-2%; left:27%; width:46%; z-index:1 }
+.ws-reading {
+  position:absolute; inset:8% 5% 4%; background:#fff2dbea; padding:5%; overflow:auto;
+  font-size:max(14px,7.3cqw); line-height:1.5; text-align:left; white-space:pre-line;
+  scrollbar-width:thin; scrollbar-color:#92694c transparent; overscroll-behavior:contain;
+}
+.ws-reading b { display:block; color:#783309; text-align:center; margin-bottom:.32em }
+.ws-reading p + p { margin-top:.5em }
+.ws-face[open] summary > :not(.ws-kind) { visibility:hidden }
+.ws-face[open] .ws-kind::after { content:'×'; line-height:1 }
+.ws-cost {
+  margin:5% auto 0; width:85%; height:max(29px,22cqw);
+  font:bold max(15px,10cqw)/1 Georgia,var(--serif); color:#ffe0a1;
+}
+.ws-cost > :is(span,button) {
+  display:flex; justify-content:center; align-items:center; gap:.67em; width:100%; height:100%;
+  text-shadow:0 1px 2px #511e08; position:relative; isolation:isolate;
+}
+.ws-cost > :is(span,button)::before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:url('/art/Wushuang/rg1v1_btn_red0.png') center / 100% 100% no-repeat;
+}
+.ws-cost[data-free] > :is(span,button)::before { background-image:url('/art/Wushuang/rg1v1_btn_green0.png') }
+.ws-cost > span::before, .ws-cost:not([data-short]) button:disabled::before { filter:grayscale(1) }
+.ws-cost > span, .ws-cost button:disabled { opacity:1; color:#fff0d0 }
+.ws-cost[data-short] button:disabled { color:#ff6363; text-shadow:0 1px 2px #320900,0 0 .18em #530400 }
+.ws-sold { width:52%; margin:auto; height:100%; object-fit:contain }
+.ws-stock [data-sold] .ws-face:not([open]) { filter:brightness(.65) saturate(.74) }
+.ws-optional {
+  position:absolute; left:35%; bottom:15.3%; width:30%; padding:.12em .2em;
+  background:#513019; color:#f6dfaf; border:1px solid #dfb979; font-size:max(12px,6cqw);
+}
+@container ws-item (width < 167px) {
+  .ws-effect { -webkit-line-clamp:3 }
+  .ws-skill-effect { -webkit-line-clamp:4 }
+}
+@container ws-item (width < 116px) {
+  .ws-effect { -webkit-line-clamp:2 }
+  .ws-skill-effect { -webkit-line-clamp:3 }
+  .ws-skill-name { left:20%; width:60% }
+  .ws-optional { left:30%; width:40% }
+}
+.ws-hall .combat-clock, .ws-preview-note {
+  display:flex; justify-content:center; align-items:center; position:absolute; left:50%; translate:-50%;
+  bottom:5%; height:5%; width:58.5%; font:bold clamp(13px,min(1.45cqw,3cqh),32px)/1.1 var(--serif);
+  color:#fff7e8; white-space:nowrap; text-shadow:0 1px 2px #000,1px 0 3px #000;
+}
+.ws-time-track {
+  position:absolute; width:100%; height:max(6px,.9cqw); overflow:hidden; border-radius:1em;
+  background:#170f10; box-shadow:0 0 0 1px #d4a4719c; z-index:-1;
+}
+.ws-time-track i {
+  display:block; height:100%; border-radius:1em; transform-origin:left;
+  background:linear-gradient(#ff5b55,#eb160f 46%,#900000 87%); transition:transform .25s linear;
+}
+.ws-hall .combat-clock span:last-child { position:absolute; right:.4em; font-family:Georgia,serif; font-variant-numeric:tabular-nums }
+.ws-hall .combat-clock.urgent span:last-child { color:#ffb18f }
+.ws-exit, .ws-roll, .ws-lock {
+  position:absolute; width:var(--tool); height:var(--tool); bottom:3.7%;
+  font:bold max(13px,min(1.65cqw,3cqh))/1 var(--serif); color:#ffe6b5; text-shadow:1px 1px 3px #170901;
+}
+.ws-exit, .ws-roll {
+  display:flex; align-items:end; justify-content:center; background:center 0 / 90% 90% no-repeat;
+}
+.ws-exit { left:1%; background-image:url('/art/Wushuang/rg1v1_exit0.png') }
+.ws-exit:is(:hover,:focus-visible) { background-image:url('/art/Wushuang/rg1v1_exit1.png') }
+.ws-exit .ws-fold { left:53.4cqw; top:calc(var(--tool) - 96.8cqh) }
+.ws-exit:focus-visible .ws-fold { outline:2px solid #ffdd91 }
+.ws-lock { right:calc(1% + var(--tool) * 1.09); display:flex; align-items:center }
+.ws-lock img { width:90%; margin:auto }
+.ws-roll { right:1%; background-image:url('/art/Wushuang/roguelike1v1_shop_refresh.png') }
+.ws-roll span { display:flex; align-items:center; gap:.15em }
+.ws-roll img { margin-bottom:-.3em }
+.ws-roll:disabled { color:#ff9e81; opacity:.8 }
+.ws-lock:disabled { opacity:.6 }
+@container ws-shop (aspect-ratio < 6/5) {
+  .ws-hall { inset:2% 0 1% }
+  .ws-hall::before { background-size:80% 100%,80% 100%; background-position:-30cqw top,50cqw top }
+  .ws-hall .ws-title { left:40%; width:16% }
+  .ws-shop[data-opening] .ws-title { left:42% }
+  .ws-fold { left:56.4cqw }
+  .ws-exit .ws-fold { left:55.4cqw }
+  .ws-stock {
+    display:grid; grid-template-columns:repeat(2,max-content); justify-items:center; align-content:safe center;
+    gap:1.8cqh 2cqw; inset:8% 0 12%; scroll-snap-type:y proximity;
+  }
+  .ws-stock .market-offer { width:min(44cqw,max(114px,20.5cqh)) }
+  .ws-stock .market-offer:nth-child(odd):last-child { grid-column:1/-1 }
+  .ws-hall .combat-clock { bottom:4%; width:52%; left:45%; justify-content:start; padding-left:.36em }
+  .ws-exit, .ws-roll, .ws-lock { bottom:3% }
+  .ws-exit .ws-fold { top:calc(var(--tool) - 97.5cqh) }
+  .ws-purse { top:.5% }
+}
+@container ws-shop (width < 405px) {
+  .ws-hall .combat-clock { font-size:12px; width:54%; left:44% }
+  .ws-hall .ws-title { width:19%; left:37.8%; height:3.2% }
+  .ws-shop[data-opening] .ws-title { left:40.5% }
+  .ws-fold { left:58cqw }
+  .ws-exit .ws-fold { left:57cqw }
+}
+@container ws-shop (height < 400px) and (orientation:landscape) {
+  .ws-hall { inset:1% 0 }
+  .ws-stock { inset:9% 0 16%; align-items:safe center }
+  .ws-stock .market-offer { width:max(99px,min(20.5cqw,38.8cqh)) }
+  .ws-stock[data-count="5"] .market-offer { width:max(99px,min(17.7cqw,38.8cqh)) }
+  .ws-hall .combat-clock { bottom:6% }
+  .ws-title { min-height:12px }
+  .ws-exit, .ws-roll, .ws-lock { bottom:1.6% }
+  .ws-exit .ws-fold { top:calc(var(--tool) - 98.9cqh) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ws-time-track i { transition:none }
+}
+dialog.ws-replace {
+  width:min(92vw, max(475px,38vw),745px); color:#efd5a2; border:2px ridge #b39669; background:#261c13;
+  font:clamp(15px,1.05vw,21px)/1.5 var(--serif); text-align:center;
+}
+dialog.ws-replace::backdrop { background:#0806039e; backdrop-filter:none }
+.ws-replace > .panel { background:#211913 url('/art/Table/Board.jpg') center / cover; background-blend-mode:soft-light }
+.ws-replace .panel > header { padding:2px 6px 2px 40px; background:#100b0866; border-color:#775438 }
+.ws-replace .panel h2 { margin-inline:auto; font:bold 1.24em var(--serif) }
+.ws-replace .panel h3 { margin:0; font-size:1.14em }
+.ws-replace .modal-body { display:grid; gap:.65em; padding:.8em 1.25em 1.2em }
+.ws-replace p { white-space:pre-line }
+.ws-existing { display:flex; justify-content:center; flex-wrap:wrap; gap:.62em }
+.ws-existing button {
+  min-width:5em; padding:.35em .75em; border:1px solid #916d4b; background:#160e09a6; color:#f4d597;
+}
+.ws-existing [aria-pressed=true] { color:#fff7b9; border-color:#f9cd85; background:#7c3517 }
+.ws-old-skill { min-height:2.3em; padding:.38em; color:#ddc8ab; background:#140f0b94; max-height:16dvh; overflow:auto }
+.ws-replace footer { display:flex; justify-content:center; gap:1.5em }
+.ws-replace footer button {
+  padding:.45em 1.25em; background:url('/art/Wushuang/rg1v1_btn_red0.png') center / 100% 100% no-repeat;
+  color:#ffe2ae; font-weight:700; text-shadow:1px 1px 3px #130702;
+}
+.ws-replace footer button:disabled { filter:grayscale(1); opacity:.8 }

@@ -59,7 +59,7 @@ function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
     piles: {draw:game.drawPileCount, discard:game.discardPileCount} }
 }
 
-export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null) {
+export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null, openingLead = 0) {
   const [table, show] = useState(() => snapshot(game, view.cues))
   const [playing, setPlaying] = useState(false)
   const previous = useRef(view)
@@ -114,13 +114,17 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       }, () => { /* The newest public tail remains authoritative. */ })
     }
 
+    // Public shop entries live in the journal. They never take time from a
+    // player's turn, trigger a cut-in or obstruct the other seat's shop.
+    const animated = game.wushuang ? fresh.filter(c => c.kind !== 'DuelNotice') : fresh
     const notice = !reset && old !== view && sounds.current ? soundNotice(old, view) : undefined
-    if (!document.hidden && fresh.length) sounds.current?.prepare(fresh, game, prefs)
+    if (!document.hidden && animated.length) sounds.current?.prepare(animated, game, prefs)
     const local = game.pendingDecision?.playerSeat === view.viewerSeat
     // At the first deal the duel emblem takes the place of overlapping
     // passive tactic cut-ins. Real plays, damage and other effects still run.
-    const firstDeal = game.wushuang && old.game?.turnNumber === 0 && game.turnNumber === 1 &&
-      fresh.every(c => c.kind === 'Turn' || c.kind === 'Draw' ||
+    const entering = !!game.wushuang && old.game?.turnNumber === 0 && game.turnNumber === 1
+    const firstDeal = entering &&
+      animated.every(c => c.kind === 'Turn' || c.kind === 'Draw' ||
         c.kind === 'Skill' && c.skillId?.startsWith('wushuang:tactic-'))
     const immediate = reset || !prefs.effects || !director || document.hidden || firstDeal ||
       game.wushuang?.canShop || game.pendingDecision?.kind === 'SelectGeneral'
@@ -128,7 +132,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       director?.clear()
       deferred.current = undefined
       if (reset || document.hidden) sounds.current?.stop()
-      else if (fresh.length || notice) sounds.current?.batch(fresh, notice)
+      else if (animated.length || notice) sounds.current?.batch(animated, notice)
       show(snapshot(game, view.cues))
       setPlaying(false)
       return
@@ -136,7 +140,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     if (old === view) return
     if (notice) deferred.current = notice
     else if (old.game?.pendingDecision && !game.pendingDecision) deferred.current = undefined
-    if (!fresh.length) {
+    if (!animated.length) {
       if (!playing || (local && old.game?.pendingDecision?.promptId.value !== game.pendingDecision?.promptId.value)) {
         if (playing) director.clear()
         settle()
@@ -151,7 +155,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined }))
     }
     setPlaying(true)
-    director.enqueue(fresh, local)
-  }, [view, game, prefs.effects, director, seat])
+    director.enqueue(animated, local, entering ? openingLead : 0)
+  }, [view, game, prefs.effects, director, seat, openingLead])
   return { host, table, playing, failed }
 }

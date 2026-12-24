@@ -1,0 +1,39 @@
+/* One row of real actions, with the choice buttons and the actor kept clear. */
+.ws-duel .decision .ws-zone-options {
+  --zone-width:clamp(44px,min(15cqw,19cqh),158px);
+  display:flex; flex-wrap:nowrap; align-items:center; justify-content:safe center;
+  width:fit-content; min-width:0; max-width:100%; max-height:none;
+  padding:5px; gap:clamp(4px,1cqw,17px);
+  overflow-x:auto; overflow-y:hidden; overscroll-behavior:contain;
+  scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:#e4bd76 #27160d80;
+}
+.ws-duel .decision .action-options.ws-zone-options button {
+  position:relative; padding:0; width:var(--zone-width); flex:none; scroll-snap-align:start;
+  display:block; background:none; border:0; box-shadow:none; border-radius:5%;
+}
+.ws-duel .ws-zone-options button .card-face { width:100% }
+.ws-duel .ws-zone-options button .sealed-card {
+  color:#f9dd9e;
+  background:linear-gradient(#39251996,#1e100bc9),url('/art/Table/Board.jpg') center / cover;
+  box-shadow:0 0 0 1px #5c3921,inset 0 0 0 1px #edc98e,inset 0 0 1em #100704;
+}
+.ws-duel .ws-zone-options .concealed-card {
+  inset:5% 6% 19%; color:#ffe8b7; font-size:23cqw;
+  background:radial-gradient(circle closest-side,#20100699 70%,#d4ae7480 73%,transparent 77%);
+}
+.ws-zone-caption {
+  position:absolute; inset:auto 1.5% 1.5%; padding:.16em 0; color:#ffebba; text-align:center;
+  background:#25150dea; font:bold clamp(11px,1.6dvh,21px)/1.1 var(--serif); white-space:nowrap;
+  text-shadow:0 1px 2px #241005; pointer-events:none;
+}
+.ws-duel .ws-zone-options button:is(:hover,:focus-visible) {
+  outline:2px solid #ffcf75; outline-offset:1px; filter:brightness(1.1)
+}
+@container arena (height < 310px) {
+  .ws-duel .decision .ws-zone-options { --zone-width:clamp(40px,18.5cqh,54px); padding:3px 4px }
+  .ws-duel .decision:has(.ws-zone-options) > .hint { font-size:12px; line-height:1.2; padding-block:1px }
+  .ws-duel .decision:has(.ws-zone-options) { gap:2px }
+}
+@media (orientation:landscape) and (max-width:560px) {
+  .ws-duel .decision .ws-zone-options { margin-left:48px; max-width:calc(100% - 48px) }
+}

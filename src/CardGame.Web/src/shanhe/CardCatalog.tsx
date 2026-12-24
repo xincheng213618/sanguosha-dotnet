@@ -6,7 +6,7 @@ import { CardBook } from '../Rules'
 import { clean, useJourney } from './api'
 import { Inspect } from './Inspect'
 import type { Available } from './protocol'
-import { startingCard } from './startingCard'
+import { printedCard } from '../game/printedCard'
 import './CardCatalog.css'
 
 type Face = NonNullable<Available['cards']>[number]
@@ -16,7 +16,7 @@ const suits = { Heart: '红桃', Spade: '黑桃', Diamond: '方块', Club: '梅�
 const FaceButton = memo(function FaceButton({ face, info, study }: {
   face: Face; info?: PrintedCard; study?: string
 }) {
-  const card = startingCard(face, 0)
+  const card = printedCard(face, 0)
   const origins = [
     face.deckCount > 0 && '出征牌堆 ×' + face.deckCount,
     face.reward && '征程奖励', face.shop && '集市',
@@ -55,7 +55,7 @@ export function CardCatalog() {
     const info = cardIndex.get(face.kind)
     if (category && category !== info?.categoryName) return false
     if (!term) return true
-    const card = startingCard(face, 0)
+    const card = printedCard(face, 0)
     const words = [card.displayName, info?.description, info?.slot, suits[face.suit] + card.rankText, cardPip(card), face.kind]
       .join(' ').toLowerCase()
     return term.split(/\s+/).every(part => words.includes(part))

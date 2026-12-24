@@ -183,10 +183,10 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       for (const skill of skills) stage.prepare(() => titleInk(stage,skill,actor))
     },
     clear,
-    enqueue(cues, localDecision) {
+    enqueue(cues, localDecision, leadSeconds) {
       if (destroyed || cues.length === 0) return
       clear()
-      const live = liveSequence(cues, options.getViewerSeat?.() ?? -1, localDecision)
+      const live = liveSequence(cues, options.getViewerSeat?.() ?? -1, localDecision, leadSeconds)
       rate = live.rate
       contact = live.contact
       append(live.beats)

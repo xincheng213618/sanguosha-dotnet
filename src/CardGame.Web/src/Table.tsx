@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react'
-import { Check, Link2 } from 'lucide-react'
+import { Check, Link2, Sword } from 'lucide-react'
 import { cardIndex, portrait } from './art'
 import { Gear, RolePiles, SkillRail, SortHand } from './PlayerDock'
 import { affiliation, displaySeat, equipmentChanges, factionName, generals, seatPosition, seatTitle } from './game/board'
@@ -34,14 +34,41 @@ function FighterName({name, deputy}: {name: string; deputy?: boolean}) {
     style={short.length > 3 ? {fontSize: 4 / short.length + 'em'} : undefined}>{short}</span>
 }
 
+// Opening hands stay private. Draw the common back once for the visible
+// stack, using only the public count, even if the room reveals a card later.
+function OpponentOpeningHand({count}: {count:number}) {
+  const stack = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let current = true
+    import('./effects/ornaments').then(({cardBack}) => {
+      const canvas = stack.current
+      if (!current || !canvas) return
+      const back = cardBack()
+      const gap = Math.floor(back.width / Math.max(4,count - 1))
+      canvas.width = back.width + gap * (count - 1)
+      canvas.height = back.height
+      const ctx = canvas.getContext('2d')
+      for (let i = 0; i < count; i++) ctx?.drawImage(back,i * gap,0)
+    })
+    return () => { current = false }
+  }, [count])
+  return <canvas ref={stack} className="duel-opening-backs" role="img" aria-label={'对手起手牌 ' + count + ' 张'}/>
+}
+
 function Fighter({player: p, name, prefs, active, decision, inspect, self, viewer, game, view}: FighterProps) {
   const order = decision?.selectedTargets.indexOf(p.seat) ?? -1
   const target = !!decision?.availableTargets.includes(p.seat) && !decision.disabled
   const {primary, secondary} = generals(p, viewer)
   const national = game?.modeKind === 'NationalWarLite'
-  const side = affiliation(p, viewer, game, view?.room)
+  const side = game?.wushuang && (self || !p.identityConcealed)
+    ? (self ? '己方' : '敌方') : affiliation(p, viewer, game, view?.room)
   const seen = !!(primary || secondary)
   const number = displaySeat(p.seat, game?.tableOrder)
+  if (game?.wushuang && game.status === 'AwaitingHumanGeneralSelection' && !p.generalId) {
+    return <article className={'fighter' + (self ? ' self' : '')} data-fx-seat={p.seat} aria-label={number + ' 号位 选将中'}>
+      <div className="face duel-unassigned"><span><Sword aria-hidden="true"/></span>选将中</div>
+    </article>
+  }
   const label = number + ' 号位 ' + (seen ? seatTitle(p, viewer, game?.tableOrder) : name)
   const changes = equipmentChanges(p)
   const markable = canMarkIdentity(p,viewer,game) && view?.room.phase === 'Playing'
@@ -81,7 +108,7 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
         <span>{primary?.revealed ? '主' : '主暗'}</span><span>{secondary?.revealed ? '副' : '副暗'}</span>
       </span>}
       {!markable && <span className={'identity-seal ' + (side ? p.role || 'faction' : 'hidden-role')} title={side || '尚未亮明身份'}>
-        {leader ? '帅' : p.survivalRank ?? (side ? self ? side.slice(0,2) : side[0] : number)}
+        {leader ? '帅' : p.survivalRank ?? (side ? self || game?.wushuang ? side.slice(0,2) : side[0] : number)}
       </span>}
       <span className="fighter-nameplate">
         {faction && <b>{factionName(faction)}</b>}
@@ -270,7 +297,7 @@ function Hand({ cards, d, catalog, handOrder, notes, guidance, reveal }: {
 
 function Center({ table, game }: {table: VisibleTable; game?: GameSnapshot}) {
   const cards = centerCards(table)
-  const last = table.log.at(-1)
+  const last = game?.wushuang && !cards.length ? undefined : table.log.at(-1)
   return <div className="table-center">
     <div className="center-plays">
       {cards.length ? cards.map((play,i) =>
@@ -284,9 +311,10 @@ function Center({ table, game }: {table: VisibleTable; game?: GameSnapshot}) {
   </div>
 }
 
-export function Table({ table, record, viewer, prefs, seats, order, decision, controls, practice, game, view, campaign, handOrder, opening }: {
+export function Table({ table, record, viewer, prefs, seats, order, decision, controls, practice, game, view, campaign, handOrder, opening, overlay, overlayHidden }: {
   table: VisibleTable; record?: BattleCue[]; viewer: number; prefs: Preferences; seats?: RoomSeat[]; order?: number[]
-  decision?: Decision; controls: ReactNode; opening?: ReactNode; practice?: boolean; game?: GameSnapshot; view?: RoomView; campaign?: boolean; handOrder?: HandOrder
+  decision?: Decision; controls: ReactNode; opening?: ReactNode; overlay?: ReactNode; overlayHidden?: boolean
+  practice?: boolean; game?: GameSnapshot; view?: RoomView; campaign?: boolean; handOrder?: HandOrder
 }) {
   const { players, current } = table
   const [info, inspect] = useState<number | null>(null)
@@ -299,16 +327,19 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
     request.then(cards => { if (active) setCatalog(cards) }).catch(() => {})
     return () => { active = false }
   }, [mode,deckId])
+  const covered = !!overlay && !overlayHidden
+  useEffect(() => { if (covered) inspect(null) }, [covered])
   const participant = players.find(p => p.seat === info)
   const circle = order?.length === players.length ? order : players.map(p => p.seat)
   const start = circle.indexOf(viewer)
   const self = players.find(p => p.seat === viewer)!
   const shanhe = view?.room.modeId === 'campaign:shanhe-battle'
+  const duel = !!game?.wushuang
   function name(p: PlayerSnapshot) {
     return seats?.find(s => s.seat === p.seat)?.name || p.name
   }
   function cancelSelection(e:MouseEvent) {
-    if (!decision || decision.disabled || (!decision.hasSelection && !decision.aiming && !decision.arrangement.active) ||
+    if (overlay || !decision || decision.disabled || (!decision.hasSelection && !decision.aiming && !decision.arrangement.active) ||
         (e.target instanceof Element && e.target.closest('dialog,input,select,textarea,.identity-seal'))) return
     e.preventDefault()
     e.stopPropagation()
@@ -325,25 +356,28 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
       {players.filter(p => p !== self).map(p => {
         const spot = (circle.indexOf(p.seat) - start + players.length) % players.length
         const place = seatPosition(players.length, spot)
-        return <div className={'station ' + place.className} key={p.seat}
+        return <div className={'station ' + place.className} key={p.seat} inert={covered}
           style={{'--position': place.index, '--slots': place.count} as CSSProperties}>
           {fighter(p)}
           {game?.wushuang && <DuelSkills player={p} tactics={view?.wushuangTactics} inspect={() => inspect(p.seat)}/>}
+          {duel && decision?.prompt?.kind === 'OpeningHand' && p.handCount > 0 && <OpponentOpeningHand count={p.handCount}/>}
         </div>
       })}
-      <div className="play-space">
+      <div className="play-space" inert={covered}>
         {table.harvest ? <Harvest harvest={table.harvest} effects={prefs.effects} game={game} viewer={viewer} players={players} decision={decision}/> :
           <Center table={table} game={game}/>}
       </div>
       {opening}
-      <div className="instructions">{controls}</div>
+      <div className="instructions" inert={covered}>{controls}</div>
+      {overlay}
     </section>
-    {game && record && <LiveRecord entries={record} game={game} viewer={viewer}/>}
+    {game && record && <LiveRecord entries={record} game={game} viewer={viewer} room={duel ? view : undefined}/>}
     </div>
-    <section className="dock" data-shanhe={shanhe || undefined} aria-label="我的牌区" onContextMenuCapture={cancelSelection}>
-      {!practice && <Gear self={self} d={decision} inspect={() => inspect(viewer)} hideEmptyMounts={shanhe}/>}
+    <section className="dock" data-shanhe={shanhe || undefined} data-duel={duel || undefined}
+      inert={covered && decision?.prompt?.kind !== 'OpeningHand'} aria-label="我的牌区" onContextMenuCapture={cancelSelection}>
+      {!practice && <Gear self={self} d={decision} inspect={() => inspect(viewer)} hideEmptyMounts={shanhe} duel={duel}/>}
       {self.isAlive || self.hand.length ? <Hand cards={handOrder?.cards ?? self.hand} d={decision} catalog={catalog}
-        reveal={shanhe ? decision?.selectedCards.at(-1) : undefined}
+        reveal={shanhe || duel ? decision?.selectedCards.at(-1) : undefined}
         handOrder={handOrder} notes={handNotes(game,self)} guidance={view?.handGuidance}/> :
         <div className="spectating" data-fx-hand>{self.isResting ? '正在休整' : '观战中'} · 仍有 {players.filter(p => p.isAlive).length} 人存活</div>}
       {!practice && handOrder && self.hand.length > 1 && <SortHand order={handOrder} d={decision} catalog={catalog}/>}

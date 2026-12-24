@@ -2,7 +2,7 @@ using CardGame.Core;
 
 namespace CardGame.Presentation;
 
-public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage }
+public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage, DuelNotice }
 public enum JudgmentCueStage { Requested, Replaced, Resolved }
 
 /// <summary>Presentation data containing only actions and values that are already public.</summary>

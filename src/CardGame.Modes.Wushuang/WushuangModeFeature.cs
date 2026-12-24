@@ -49,6 +49,7 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
             p?.Offers ?? Array.AsReadOnly(Array.Empty<WushuangShopOffer>()), CanUseWushuangShop(viewerSeat), p?.FreeRerolls > 0 ? 0 : 1, 0, WushuangRemainingMilliseconds!.Value, _host.Revision)
         {
             FirstNormalSeat = _host.FirstNormalSeat,
+            RoundNumber = _host.RoundNumber,
             ExtraSkillCapacity = WushuangExtraSkillCapacity(viewerSeat), FreeRerolls = p?.FreeRerolls ?? 0,
             ReplaceableOriginalSkillIds = Array.AsReadOnly(WushuangReplaceableOriginalSkills(viewerSeat).ToArray()),
             Phase = f is null ? WushuangShopPhase.Closed : f.Opening ? WushuangShopPhase.OpeningTactic : WushuangShopPhase.Shopping,
@@ -181,7 +182,10 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
                     .Select(card => new WushuangShopOffer("", card.Name,
                         card.IsEquipment ? card.Description + "\n购买后立即装备，离开装备区销毁。" : "获得这张手牌。",
                         card.Cost, null, WushuangOfferKind.Card, 1)
-                        { CardKind = card.Kind, CardOfferId = card.Id, Quality = card.Quality })).ToList();
+                        {
+                            CardKind = card.Kind, CardOfferId = card.Id, CardSuit = card.Suit,
+                            CardRank = card.Rank, Quality = card.Quality
+                        })).ToList();
             // The server's weights are not public. Local sampling gives every
             // eligible catalogue entry equal weight, without fixed type slots.
             random.Shuffle(candidates);
@@ -253,7 +257,8 @@ internal sealed partial class WushuangModeFeature(int seed, ContentRegistry defi
         }
         else if (offer.CardOfferId is { } cardOfferId) _host.PlaceShopCard(seat, offer.Id, WushuangCatalogue.Cards.Single(c => c.Id == cardOfferId));
         else if (offer.CardKind is { } kind) _host.PlaceFallbackCard(seat, kind);
-        _host.PublishFact(new WushuangOfferBoughtEvent(seat, offer.Id, offer.SkillId, replacement, offer.Cost));
+        _host.PublishFact(new WushuangOfferBoughtEvent(seat, offer.Id, offer.SkillId, replacement, offer.Cost)
+            { OfferKind = offer.Kind });
         var itemName = offer.CardKind is { } bought && !_host.IsEquipment(bought) ? "一张手牌" : $"【{offer.Name}】";
         _host.LogPurchase( $"{player.Name}{(opening ? "选择初始战法" : $"花费{offer.Cost}虎符购买")}{itemName}。", seat);
         void Grant(string id, string source)

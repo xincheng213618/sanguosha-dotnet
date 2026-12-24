@@ -34,12 +34,19 @@ function App() {
     history.replaceState(null,'',location.pathname + location.search)
     setRoute('')
   }
+  // A direct mode link opens setup only. A restored seat or an invitation
+  // always wins, and leaving a match returns to the regular lobby.
+  const duelLink = route === '#wushuang'
+  useEffect(() => {
+    if (duelLink && (connection || new URLSearchParams(location.search).has('room'))) close()
+  }, [connection,duelLink])
   if (!connection) return <Suspense fallback={<main className="boot"><LoaderCircle className="spin"/></main>}>
     {route === '#tutorial' ? <Tutorial {...{profile,close}}/>
       : route === '#shanhe' ? <Shanhe {...{profile,close}}/>
       : route === '#custom' ? <Studio {...{profile,close}}/>
       : route === '#practice' ? <Practice {...{profile,close}}/>
-      : <Lobby session={session} profile={profile} practice={() => { location.hash = 'practice' }}/>}
+      : <Lobby key={duelLink ? 'duel' : 'lobby'} session={session} profile={profile} duelLink={duelLink ? close : undefined}
+          practice={() => { location.hash = 'practice' }}/>}
   </Suspense>
   if (!view) return <main className="waiting"><section className="connection">
     <LoaderCircle className="spin"/><h2>正在恢复房间 {connection.roomId}</h2>
