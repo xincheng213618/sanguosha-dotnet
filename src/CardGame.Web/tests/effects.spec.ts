@@ -187,6 +187,21 @@ test('设备丢失后保留当前帧，重新进入演武场只保留一张画�
   expect(errors).toEqual([])
 })
 
+test('大屏特效图层限制像素数，画面仍覆盖整桌', async ({ page }) => {
+  await page.setViewportSize({ width:3840, height:2160 })
+  const { canvas, sample, errors } = await training(page)
+  await sample(31)
+  const surface = await canvas.evaluate((el: HTMLCanvasElement) => ({
+    width:el.clientWidth, height:el.clientHeight, pixels:el.width * el.height,
+    renderer:el.dataset.fxRenderer,
+  }))
+  expect(surface.width).toBeGreaterThan(3000)
+  expect(surface.height).toBeGreaterThan(1800)
+  expect(surface.pixels).toBeGreaterThan(1_000_000)
+  expect(surface.pixels).toBeLessThan(surface.renderer === 'webgl' ? 2_310_000 : 1_610_000)
+  expect(errors).toEqual([])
+})
+
 test('多目标锦囊有各自的表现，宣告和翻判定牌不自行结算体力', async ({ page }) => {
   await withoutWebGL(page)
   const { errors, arena, canvas, action, sample } = await training(page)

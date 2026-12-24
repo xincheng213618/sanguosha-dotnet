@@ -1,10 +1,9 @@
 import { gsap } from 'gsap'
-import type { BattleCue } from '../game/protocol'
 import { cutIn, faceAssets, titleInk } from './inscriptions'
 import { handOrigin, Layout, type Spot } from './layout'
 import { paint } from './paint'
 import { Stage } from './stage'
-import { clamp, schedule, type BattleDirector, type BattleDirectorOptions, type Beat } from './timeline'
+import { clamp, liveSequence, schedule, type BattleDirector, type BattleDirectorOptions, type Beat } from './timeline'
 
 export type { BattleDirector, BattleDirectorOptions } from './timeline'
 
@@ -20,8 +19,11 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
   const portraits = new Map<number, string>()
   let poses = new Map<HTMLElement, string>()
   let cursor = 0
-  let next = 0
   let end = 0
+  let contact = 0
+  let deadline: number | undefined
+  let rate = 1
+  let painted = false
   let speed = 1
   let last = 0
   let ticking = false
@@ -39,6 +41,12 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
   }
 
   function render() {
+    // Public draft pickups are DOM animations. Don't clear a full-size GPU
+    // surface on every frame of a sequence that has no canvas artwork.
+    if (!entries.some(({ beat }) => beat.start <= cursor && cursor < beat.end)) {
+      erase()
+      return
+    }
     stage.begin()
     const layout = new Layout(host, stage, options)
     for (const { beat, origin } of entries) {
@@ -46,6 +54,15 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     }
     positionPortraits(layout.shifts)
     stage.end()
+    painted = true
+  }
+
+  function erase() {
+    if (!painted) return
+    positionPortraits(new Map())
+    stage.begin()
+    stage.end()
+    painted = false
   }
 
   function pause() {
@@ -57,13 +74,14 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     if (destroyed) return
     generation++
     pause()
+    window.clearTimeout(deadline)
+    deadline = undefined
     entries.length = 0
-    cursor = next = end = 0
+    cursor = end = contact = 0
+    rate = 1
     held = false
     previewing = false
-    positionPortraits(new Map())
-    stage.begin()
-    stage.end()
+    erase()
   }
 
   function advance(time: number) {
@@ -73,7 +91,7 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       if (entry.beat.impact > time) break
       if (!entry.applied) {
         entry.applied = true
-        options.onImpact(entry.beat.cue, held)
+        options.onImpact(entry.beat.cue, held, entry.beat.group)
         if (generation !== stamp) return
       }
     }
@@ -81,9 +99,17 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       options.onProgress(clamp(time / end))
       if (generation !== stamp) return
     }
-    if (!held && time >= end) {
-      clear()
+    if (!previewing && time >= contact) {
+      window.clearTimeout(deadline)
+      deadline = undefined
+      contact = Infinity
       options.onIdle()
+      if (generation !== stamp) return
+    }
+    if (!held && time >= end) {
+      const practice = previewing
+      clear()
+      if (practice) options.onIdle()
     } else {
       while (entries.length && entries[0].beat.end <= time) entries.shift()
       render()
@@ -93,12 +119,11 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
   function tick() {
     if (!ticking || destroyed) return
     const now = performance.now()
-    const dt = Math.min((now - last) / 1000, 0.12)
+    const dt = (now - last) / 1000
     last = now
-    // Catch up on long AI turns without ever discarding an impact or changing
-    // the order of visible updates. Ease back to normal for the newest move.
-    const catchup = previewing || speed >= 4 ? 1 : Math.max(1, Math.min(2, (end - cursor) / 2.8))
-    advance(cursor + dt * speed * catchup)
+    // The live clock includes dropped frames. Only a practice replay may
+    // stretch after a slow frame to keep the demonstration easy to follow.
+    advance(cursor + (previewing ? Math.min(dt, 0.12) * speed : dt * rate))
   }
 
   function play() {
@@ -108,14 +133,13 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     gsap.ticker.add(tick)
   }
 
-  function append(cues: BattleCue[]) {
+  function append(beats: Beat[]) {
     const rect = host.getBoundingClientRect()
-    for (const cue of cues) {
-      const beat = schedule(cue, Math.max(next, cursor))
+    for (const beat of beats) {
+      const {cue} = beat
       if (cue.kind === 'Card' || cue.kind === 'Response' || cue.kind === 'Judgment') faceAssets(stage, cue, options.cardArt)
       if (cue.kind === 'Skill' || cue.kind === 'Weapon' || cue.cardKind === 'Dodge') stage.image(options.portrait(cue.sourceSeat))
       entries.push({ beat, origin: handOrigin(cue, options, rect), applied: false })
-      next = beat.next
       end = Math.max(end, beat.end)
     }
   }
@@ -146,25 +170,32 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       for (const skill of skills) stage.prepare(() => titleInk(stage,skill,actor))
     },
     clear,
-    step() {
-      if (destroyed || previewing || !entries.length) return
-      pause()
-      speed = 0
-      const upcoming = entries.find(entry => !entry.applied)
-      advance(upcoming ? upcoming.beat.impact : end)
-    },
-    enqueue(cues) {
+    enqueue(cues, localDecision) {
       if (destroyed || cues.length === 0) return
-      if (previewing) clear()
-      append(cues)
+      clear()
+      const live = liveSequence(cues, options.getViewerSeat?.() ?? -1, localDecision)
+      rate = live.rate
+      contact = live.contact
+      append(live.beats)
+      end = Math.max(end, contact)
       if (document.hidden) advance(end)
-      else play()
+      else {
+        // A visible but occluded tab can stop receiving animation frames.
+        // No decision may depend on the browser drawing a final frame.
+        if (localDecision) deadline = window.setTimeout(() => advance(end), 1000 * contact / rate + 80)
+        play()
+      }
     },
     preview(cues, progress) {
       if (destroyed) return
       clear()
       if (!cues.length) return
-      append(cues)
+      let next = 0
+      append(cues.map(cue => {
+        const beat = schedule(cue, next)
+        next = beat.next
+        return beat
+      }))
       previewing = true
       held = progress !== undefined
       advance(progress !== undefined && Number.isFinite(progress) ? clamp(progress) * end : 0)

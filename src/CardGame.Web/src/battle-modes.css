@@ -1,20 +1,5 @@
-/* Seats outside the original five/eight-player arrangements. */
-.station.crown {
-  left:calc((var(--position) + .5) * 100% / var(--slots));
-  top:5%; transform:translateX(-50%);
-}
-.station.rail {
-  top:calc(18% + (var(--position) + .5) * 80% / var(--slots)); transform:translateY(-50%);
-}
-.rail.left { left:var(--edge) }
-.rail.right { right:var(--edge) }
-.rail.right .equipped { left:auto; right:100% }
-.ring-2 .station.crown { --seat:min(25vw,22dvh); --seat-h:calc(var(--seat) * 1.33) }
-.ring-2 .table-center { top:62% }
 .fighter.dual .face:has(img + img) > img { width:57%; right:auto; object-position:50% 14% }
 .fighter.dual .face:has(img + img) > .deputy { left:46%; clip-path:polygon(15% 0,100% 0,100% 100%,0 100%) }
-.fighter.dual .deputy-name { left:auto; right:5% }
-.fighter.dual .vertical-name { font-size:1.42em }
 .fighter .face:has(.unknown) {
   background:radial-gradient(ellipse,#47392256,#0e2026db),url('/art/lobby-river-city.png') 36% 50% / cover;
 }
@@ -46,19 +31,8 @@
 .hand-card.drop-at { z-index:4; transform:translateY(-13%); filter:drop-shadow(0 0 7px #a5ffec) }
 .hand-card.drop-at .card-face { outline:2px solid #a5ffec; border-radius:5px }
 .card-detail .current-use { color:#ffe0a0; line-height:1.5; margin-bottom:.45em }
-.dock .my-stats .sort-hand { display:flex; align-items:center; justify-content:center; gap:.25em; min-height:2em;
-  font-size:.88em; letter-spacing:0; color:#d0dece; background:#0e2729a1; border-color:#97bda074 }
-.sort-hand svg { flex-shrink:0 }
 .health .armor { display:inline-flex; align-items:center; color:#a7ceee; font-size:.95em }
 .fighter .health:has(.armor) { font-size:.9em }
-.equipped .equip-text { width:1.8em; padding:.2em; white-space:nowrap; overflow:hidden; border:1px solid var(--line); background:#211c16 }
-.dock .my-stats { max-width:15%; max-height:92% }
-.dock .my-stats button { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.dock .my-stats small { display:block; overflow:hidden; text-overflow:ellipsis; font-size:.75em; letter-spacing:0 }
-.dock button.usable { color:#ffe5a2; border-color:#d3a05d; background:linear-gradient(#765329b5,#43301885) }
-.dock .gear button.usable { outline:1px solid #d3a05d }
-.dock .my-stats button[aria-pressed=true] { background:#8a3718; box-shadow:inset 0 0 0 1px var(--gold) }
-.dock .my-stats .my-tactics { background:linear-gradient(#16424383,#0e252673); letter-spacing:.04em }
 .battle-tactic { display:inline-grid; place-items:center; width:1.38em; height:1.38em; vertical-align:middle; flex:none;
   color:var(--grade,var(--gold)); border:1px solid currentColor; border-radius:50%; background:#162a29; font-family:var(--brush) }
 .battle-tactic img { width:100%; height:100%; object-fit:contain }
@@ -88,7 +62,6 @@
   .battle:not(.practice) .game-nav .turn-info { position:static; transform:none; flex:1; min-width:0; justify-content:center; white-space:nowrap; gap:.4em }
   .battle:not(.practice) .game-nav .turn-info b { min-width:0; overflow:hidden; text-overflow:ellipsis }
   .battle:not(.practice) .game-nav:has(.sh-live-tools) .turn-info span:first-child { display:none }
-  .dock .my-stats .sort-hand { font-size:11px }
   .sort-hand svg { display:none }
   .opening-hand .actions { gap:5px; flex-wrap:wrap; justify-content:center }
   .opening-hand .actions button { padding-inline:.7em }
@@ -109,7 +82,6 @@
 .combat-clock { font:600 1.15em/1.25 Georgia,serif; font-variant-numeric:tabular-nums }
 .combat-clock.urgent { color:#ff9773 }
 .arena:has(.action-options,.available-materials,.reference-cards) .latest { visibility:hidden }
-.arena:has(.action-options,.available-materials,.reference-cards) .table-center { top:48% }
 .battle-guide p { margin-bottom:.9em; line-height:1.72 }
 .battle-row { display:grid; align-items:center; grid-template-columns:3em 1fr minmax(3em,26%) 3em; gap:8px;
   padding:.55em 0; border-block-start:1px solid var(--line); font-size:14px }
@@ -286,26 +258,15 @@ dialog.battle-result { width:min(94vw,900px) }
   .battle-market footer button,.market-offer button { font-size:13px; min-height:34px; padding:.2em .6em }
 }
 @media (max-width:620px) and (orientation:portrait) {
-  .battle .dock:has(.my-stats) { height:calc(var(--dock) + 32px); padding-top:32px }
-  .battle .dock .my-stats { display:flex; position:absolute; top:3px; inset-inline:2vw; align-items:center;
-    height:31px; max-width:none; gap:5px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none }
-  .battle .my-stats .my-role { white-space:nowrap; margin:0 3px 0 0 }
-  .battle .dock .my-stats button { display:flex; align-items:center; gap:4px; height:29px; padding-inline:7px; flex:none; font-size:12px }
-  .battle .dock .my-stats button small { display:inline; font-size:11px; max-width:9em }
   .battle .ring-8 .instructions .decision.opening-hand { max-width:100% }
   .opening-hand .hint { max-width:56vw; text-align:center }
   .opening-hand .opening-search { width:min(85vw,330px) }
   .opening-hand .action-options { flex-wrap:nowrap; max-width:95vw; justify-content:start; overflow-x:auto; scroll-snap-type:x proximity }
   .opening-hand .action-options button { flex:none; scroll-snap-align:start }
-  .station.rail { top:calc(22% + (var(--position) + .5) * 58% / var(--slots)) }
   .battle-status { gap:9px; padding-inline:7px }
   .battle .turn-info b { max-width:30vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .battle .turn-info { white-space:nowrap }
   .ring-8 .hint { max-height:7dvh; padding-inline:.4em; font-size:12px }
-  .ring-8 .hint:has(small) { width:52%; background:#0d191cbb }
-  .ring-8 .instructions:has(.available-materials) .decision,
-  .ring-8 .instructions:has(.choice-filter) .decision { max-width:52% }
-  .ring-8 .instructions .arranging:has(.card-stacks) { max-width:52% }
   .stack-row button { width:clamp(34px,10vw,60px) }
   .stack-row b { margin:0 }
   .card-stacks .stack-row { min-height:52px }

@@ -30,12 +30,23 @@ export async function request<T>(path: string, { body, token, method, revision }
   return response.status === 204 ? undefined as T : response.json()
 }
 
+// Share a single short-lived public deck catalogue between setup, the table
+// and rules. Never cache seats, commands or mode-specific private information.
+let lastDeck: { path:string; cards:Promise<CardText[]>; expires:number } | undefined
+function modeCards(modeId:string, deckId?:string | null) {
+  const path = 'modes/' + encodeURIComponent(modeId) + '/cards' + (deckId ? '?deckId=' + encodeURIComponent(deckId) : '')
+  if (lastDeck?.path === path && lastDeck.expires > performance.now()) return lastDeck.cards
+  const cards = request<CardText[]>(path)
+  lastDeck = { path, cards, expires:performance.now() + 30000 }
+  void cards.catch(() => { if (lastDeck?.cards === cards) lastDeck = undefined })
+  return cards
+}
+
 export const api = {
   modes: () => request<LanMode[]>('modes'),
   generals: () => request<GeneralChoice[]>('generals'),
   modeGenerals: (modeId: string) => request<GeneralChoice[]>('modes/' + encodeURIComponent(modeId) + '/generals'),
-  modeCards: (modeId: string, deckId?: string | null) => request<CardText[]>('modes/' + encodeURIComponent(modeId)
-    + '/cards' + (deckId ? '?deckId=' + encodeURIComponent(deckId) : '')),
+  modeCards,
   cards: () => request<CardText[]>('cards'),
   rooms: () => request<RoomSummary[]>('rooms'),
   create: (body: CreateRoomRequest, quick: boolean) => request<JoinRoomResult>(quick ? 'rooms/quick' : 'rooms', { body }),

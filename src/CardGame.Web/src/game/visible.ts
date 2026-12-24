@@ -1,16 +1,31 @@
 import { displaySeat, seatTitle } from './board.ts'
+import { harvestImpact, type HarvestState } from './harvest.ts'
 import type { BattleCue, GameSnapshot, PlayerSnapshot } from './protocol.ts'
 
 export interface VisibleTable {
   players: PlayerSnapshot[]
+  viewer?: number
   current: number
   log: BattleCue[]
   lastCard?: BattleCue
+  harvest?: HarvestState
   piles?: { draw: number; discard: number }
 }
 
 export function latestCard(log: BattleCue[]) {
-  return log.findLast(c => c.cardKind && (c.kind === 'Card' || c.kind === 'Response' || c.kind === 'Judgment'))
+  return log.findLast(c => c.cardKind && (c.kind === 'Card' || c.kind === 'Response' || c.kind === 'Judgment' || c.kind === 'PublicReveal'))
+}
+
+// A reply belongs next to the initiating play while it is on the table.
+// Never recover a face from a player's hand, or bridge a turn or a missing tail.
+export function centerCards({ log, lastCard }: VisibleTable) {
+  if (!lastCard) return []
+  const boundary = log.findLast(c => c.kind === 'Card' || c.kind === 'Turn' || c.kind === 'Stage' || c.harvest?.stage === 'Close')
+  if (boundary && boundary.sequence > lastCard.sequence) return []
+  if (boundary?.kind === 'Card' && boundary.cardKind && boundary.sequence < lastCard.sequence &&
+      lastCard.kind !== 'Card' && (lastCard.kind !== 'PublicReveal' || boundary.cardKind === 'FireAttack'))
+    return [boundary, lastCard]
+  return [lastCard]
 }
 
 // A selection reply can also include several AI turns. Reveal the roster now,
@@ -49,7 +64,7 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
     } : p)
   }
   const card = latestCard([cue])
-  if (card && cue.publicCard && cue.kind !== 'Judgment') {
+  if (card && cue.publicCard && (cue.kind === 'Card' || cue.kind === 'Response')) {
     const id = cue.publicCard.id
     players = players.map(p => p.seat === cue.sourceSeat && p.hand.some(c => c.id === id)
       ? { ...p, handCount: Math.max(0, p.handCount - 1), hand: p.hand.filter(c => c.id !== id) } : p)
@@ -67,8 +82,18 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
       })
     }
   }
+  const harvest = harvestImpact(table.harvest, cue)
+  const pickup = harvest?.pickup
+  if (harvest !== table.harvest && pickup?.sequence === cue.sequence) {
+    players = players.map(p => {
+      if (p.seat !== pickup.seat) return p
+      const own = table.viewer === pickup.seat && harvest?.slots.find(s => s.card.id === pickup.id)?.card
+      const hand = own && !p.hand.some(c => c.id === own.id) ? [...p.hand, own] : p.hand
+      return { ...p, handCount:p.handCount + 1, hand }
+    })
+  }
   return {
-    players, piles: table.piles,
+    players, viewer:table.viewer, piles: table.piles, harvest,
     current: cue.kind === 'Turn' ? cue.sourceSeat : table.current,
     log: [...table.log.slice(-63), cue],
     lastCard: card ?? table.lastCard,
@@ -84,11 +109,14 @@ export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = fa
   })
   const targets = compact && names.length > 1 ? names.length + ' 名角色' : names.join('、')
   const actor = cue.actorName
+  if (cue.harvest?.stage === 'Pick') return targets + ' 从五谷丰登' + cue.label
+  if (cue.harvest?.stage === 'Open') return '五谷丰登 · 亮出 ' + cue.harvest.cards?.length + ' 张牌'
+  if (cue.harvest?.stage === 'Close') return '五谷丰登 · 结算完毕'
   switch (cue.kind) {
     case 'Damage': case 'HpLoss': case 'Recovery': return targets + ' 体力 ' + cue.label
     case 'Turn': return cue.label
     case 'Card': return actor + ' · ' + cue.label + (targets ? ' → ' + targets : '')
-    case 'Response': case 'Stage': return actor + ' ' + cue.label
+    case 'Response': case 'PublicReveal': case 'Stage': return actor + ' ' + cue.label
     case 'Skill': case 'Weapon': return actor + ' 发动 ' + cue.label
     case 'Judgment': return actor + ' 判定 · ' + cue.label
     case 'Draw': return actor + ' 摸牌 × ' + cue.drawCount

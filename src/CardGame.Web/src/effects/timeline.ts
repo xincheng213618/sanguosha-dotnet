@@ -11,7 +11,7 @@ export interface BattleAnchors {
 
 export interface BattleDirectorOptions extends BattleAnchors {
   /** Commit a visible card, HP pip, or log line. Never used to submit a rule input. */
-  onImpact: (cue: BattleCue, scrubbing: boolean) => void
+  onImpact: (cue: BattleCue, scrubbing: boolean, group?: BattleCue[]) => void
   onIdle: () => void
   /** Playback or scrubbing of the practice sequence only. */
   onProgress?: (value: number) => void
@@ -19,8 +19,7 @@ export interface BattleDirectorOptions extends BattleAnchors {
 
 export interface BattleDirector {
   preparePortrait(seat: number, actor: string, skills: string[]): void
-  enqueue(cues: BattleCue[]): void
-  step(): void
+  enqueue(cues: BattleCue[], localDecision: boolean): void
   clear(): void
   destroy(): void
   setSpeed(multiplier: number): void
@@ -30,6 +29,7 @@ export interface BattleDirector {
 
 export interface Beat {
   cue: BattleCue
+  group?: BattleCue[]
   start: number
   impact: number
   next: number
@@ -80,4 +80,48 @@ function timing(cue: BattleCue): [impact: number, next: number, end: number] {
 export function schedule(cue: BattleCue, start: number): Beat {
   const [impact, next, end] = timing(cue)
   return { cue, start, impact: start + impact, next: start + next, end: start + end }
+}
+
+// Client-side presentation only. Preserve the viewer's launch, the latest
+// exchange and every public draft pick. Older actions share one React commit
+// with the next contact, in order, without queuing their textures or sounds.
+export function liveSequence(cues: BattleCue[], viewer: number, localDecision: boolean) {
+  const beats: Beat[] = []
+  let next = 0, first = 0, picks = 0
+  for (const [i, cue] of cues.entries()) {
+    const launch = i === 0 && cue.sourceSeat === viewer &&
+      (cue.kind === 'Card' || cue.kind === 'Response' || cue.kind === 'Skill' || cue.kind === 'Weapon')
+    if (!launch && !cue.harvest && i < cues.length - 3) continue
+    const beat = schedule(cue, next)
+    if (first !== i) beat.group = cues.slice(first, i + 1)
+    first = i + 1
+    if (cue.harvest?.stage === 'Pick') picks++
+    if (!cue.harvest) next = beat.next
+    beats.push(beat)
+  }
+
+  // Keep the original painting clock (blade flight, contact, recoil), scaling
+  // it uniformly. A decision can be answered while the last sparks fade.
+  const rate = Math.max(1.55, (beats.at(-1)?.impact ?? 0) / (localDecision ? 0.36 : 0.78))
+  const stagger = Math.min(0.42, 0.72 / Math.max(1, picks - 1))
+  let delay = 0, contact = 0
+  for (const beat of beats) {
+    const harvest = beat.cue.harvest
+    if (harvest) {
+      // The table animates the actual public card, including the last pickup
+      // before Close. Stagger simultaneous picks instead of hiding the draft.
+      beat.start = beat.impact = beat.start + delay
+      const hold = harvest.stage === 'Pick' ? (--picks ? stagger : 0.42) : harvest.stage === 'Open' ? 0.09 : 0
+      delay += rate * hold
+      contact = beat.impact + rate * hold
+      beat.end = beat.next = beat.start
+    } else {
+      beat.start += delay
+      beat.impact += delay
+      beat.next += delay
+      beat.end += delay
+      contact = beat.impact
+    }
+  }
+  return { beats, rate, contact }
 }

@@ -26,7 +26,7 @@
 | 国战显示 | [双将体力](NATIONAL_DUAL_HEALTH.md)、[座位信息](NATIONAL_SEAT_PRESENTATION.md) |
 | 界面与反馈 | [战斗反馈](BATTLE_FEEDBACK.md)、[音频](BATTLE_AUDIO.md)、[武将图鉴](GENERAL_GALLERY.md) |
 | 本地数据 | [存档恢复](SAVE_AND_RESUME.md)、[声音与动画设置](PLAYER_PREFERENCES.md)、[历史战绩](MATCH_HISTORY.md)、[结算统计](MATCH_SUMMARY.md) |
-| 推进与观战 | [对局速度与观战](PLAYBACK_AND_SPECTATING.md)、[AI 决策](TACTICAL_AI.md) |
+| 推进与观战 | [对局动画与观战](PLAYBACK_AND_SPECTATING.md)、[AI 决策](TACTICAL_AI.md) |
 
 ## 内容与素材资料
 

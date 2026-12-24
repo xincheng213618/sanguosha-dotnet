@@ -6,9 +6,16 @@ type Clicks = { hand: number; materials: number; targets: number; responses: num
 
 // Read the receipt of a real UI click. The test never constructs a play, posts
 // a command, or chooses an action by an ID or by another seat's private state.
-async function clickAndRead<T>(page: Page, control: Locator, path: string): Promise<T> {
+async function clickAndRead<T>(page: Page, control: Locator, path: string, ordering?:number): Promise<T> {
   const [receipt] = await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === path, { timeout: 45000 }),
+    page.waitForResponse(async r => {
+      if (r.request().method() !== 'POST' || new URL(r.url()).pathname !== path) return false
+      // A single click on 观星 submits several placements. Do not try to
+      // interact with an intermediate receipt while the next one is in flight.
+      if (ordering == null || !r.ok()) return true
+      const step:RoomReply = await r.json()
+      return !step.accepted || step.view.game?.pendingDecision?.deckReorder?.frameId !== ordering
+    }, { timeout:45000 }),
     control.click({ timeout: 7000 }),
   ])
   expect(receipt.ok(), 'Room response ' + receipt.status()).toBeTruthy()
@@ -16,13 +23,20 @@ async function clickAndRead<T>(page: Page, control: Locator, path: string): Prom
 }
 
 async function choose(page: Page, kind: string, clicks: Clicks): Promise<Locator> {
+  if (kind === 'SelectHarvestCard') {
+    const face = page.locator('.harvest-slot:enabled').first()
+    await expect(face).toBeVisible()
+    clicks.materials++
+    return face
+  }
   const prompt = page.locator('.decision')
   await expect(prompt).toHaveAttribute('data-prompt', kind)
   await expect(page.locator('.decision button:enabled, .hand-card.playable, .fighter.available').first()).toBeVisible()
   const hand = page.locator('.hand-card.playable[aria-pressed=false]')
   const materials = prompt.locator('.available-materials button:enabled[aria-pressed=false]')
+  const gear = page.locator('.gear button.usable[aria-pressed=false]')
   const confirm = prompt.locator('.actions .primary:enabled')
-  const options = prompt.locator('.action-options button:enabled')
+  const options = prompt.locator(':is(.action-options,.actions) button:enabled:not(.primary,.secondary,.advice)')
   const other = page.locator('.fighter.available:not(.self) .face[aria-pressed=false]')
   const self = page.locator('.fighter.available.self .face[aria-pressed=false]')
 
@@ -42,6 +56,11 @@ async function choose(page: Page, kind: string, clicks: Clicks): Promise<Locator
     await materials.first().click({ timeout: 5000 })
     clicks.materials++
   } else if (kind === 'PlayCard') return button(page, '结束出牌')
+  else if (await gear.count()) {
+    // With an empty hand, 流离 can still pay directly from an equipped card.
+    await gear.first().click()
+    clicks.materials++
+  }
 
   // A single target usually resolves a card. Borrowed Sword needs a second
   // portrait. An exact menu option can resolve a conversion or a response.
@@ -52,8 +71,23 @@ async function choose(page: Page, kind: string, clicks: Clicks): Promise<Locator
     clicks.targets++
     if (await options.count()) break
   }
-  if (await confirm.count()) return confirm
-  const accept = prompt.locator('.action-options button:enabled:not(.decline)')
+  if (await confirm.count()) {
+    if (kind === 'PlayCard' && await prompt.getByText('已选【杀】，请确认目标',{exact:true}).count()) {
+      // Selecting the normal/fire branch remains a local decision until the
+      // player explicitly accepts or declines the equipped fan.
+      await confirm.click()
+      await expect(prompt).toHaveAttribute('data-prompt','ZhuqueFan')
+      return prompt.getByRole('button',{name:'不发动',exact:true})
+    }
+    return confirm
+  }
+  const activate = page.locator('.skill-rail .skill-button.usable')
+  if (!await options.count() && await activate.count()) {
+    await activate.first().click()
+    if (await hand.count()) await selectHand()
+    if (await confirm.count()) return confirm
+  }
+  const accept = prompt.locator(':is(.action-options,.actions) button:enabled:not(.primary,.secondary,.advice):not(.decline)')
   if (await accept.count()) return accept.first()
   await expect(options.first(), 'No visible choice for ' + kind).toBeVisible()
   return options.first()
@@ -97,7 +131,7 @@ test('五人军争快速局通过牌桌点击完成选将、出牌、响应和�
       prompts.add(kind)
       if (kind !== 'PlayCard' && kind !== 'DiscardCards') clicks.responses++
       const submit = await choose(page, kind, clicks)
-      reply = await clickAndRead<RoomReply>(page, submit, input)
+      reply = await clickAndRead<RoomReply>(page, submit, input, game.pendingDecision?.deckReorder?.frameId)
       expect(reply.accepted, reply.error ?? 'Rejected ' + kind).toBeTruthy()
       expect(reply.view.game!.revision).toBeGreaterThan(game.revision)
     }
@@ -118,6 +152,9 @@ test('五人军争快速局通过牌桌点击完成选将、出牌、响应和�
     await expect(page.locator('.match-stats tr.mine')).toHaveCount(1)
     expect(await page.evaluate(() => sessionStorage.getItem('card.seat'))).toBeNull()
     expect(errors).toEqual([])
+  } catch (error) {
+    await test.info().attach('牌局中断时的界面',{body:await page.screenshot(),contentType:'image/png'})
+    throw error
   } finally {
     // Only this isolated Playwright context can own the quick room.
     if (await button(page, '离开').isVisible()) {

@@ -7,6 +7,9 @@ import type { Preferences } from '../src/preferences'
 import { allVoices, voiceFor, type Voice } from '../src/voices'
 
 test('桌面版偏好预览确认、格式拒绝、快捷静音与重载', async ({ page }) => {
+  let ready!: () => void
+  const catalog = new Promise<void>(resolve => { ready = resolve })
+  await page.route('**/api/artwork', async route => { await catalog; await route.continue() })
   await page.setViewportSize({width: 390, height: 720})
   await page.goto('/')
   const open = page.getByRole('button', {name:'设置', exact:true})
@@ -27,6 +30,8 @@ test('桌面版偏好预览确认、格式拒绝、快捷静音与重载', async
     name:'侵入者', avatar:'unknown', music:'https://invalid.invalid/remote' }
   await upload(desktop)
   const confirmation = page.getByRole('dialog',{name:'导入桌面版设置'})
+  await expect(confirmation).not.toBeVisible()
+  ready()
   await expect(confirmation).toContainText('匹配皮肤 1 项 · 跳过未收录的 1 项')
   expect(await profile()).toEqual(initial)
   await confirmation.getByRole('button',{name:'确认导入'}).click()

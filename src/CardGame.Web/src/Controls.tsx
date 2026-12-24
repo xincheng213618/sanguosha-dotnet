@@ -93,11 +93,7 @@ function SettingsPanel({ profile, close }: { profile: Profile; close: () => void
     catch (e) { fail(e instanceof Error ? e.message : '导入设置失败。') }
   }
   return <Modal title="游戏设置" close={close} size="audio-settings">
-    <Toggle name="战斗特效" value={prefs.effects} onChange={effects => update({ effects })}/>
-    <div className="setting"><span>演出速度</span><div className="segments">
-      {([['从容', .7], ['标准', 1], ['快速', 2]] as const).map(([label, speed]) =>
-        <button key={speed} aria-pressed={prefs.speed === speed} onClick={() => update({ speed })}>{label}</button>)}
-    </div></div>
+    <Toggle name="战斗特效" hint="开关对局动画，设置保存在本机" value={prefs.effects} onChange={effects => update({ effects })}/>
     <hr/>
     <Toggle name="战斗音效" hint="控制全部游戏声音　Ctrl + M" value={prefs.sounds} onChange={sounds => update({ sounds })}/>
     <label className="setting volume-picker"><span>总音量</span>

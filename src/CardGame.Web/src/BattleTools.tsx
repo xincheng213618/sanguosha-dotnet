@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { Modal } from './Controls'
 import { displaySeat, orderedPlayers, seatTitle } from './game/board'
 import { describe } from './game/visible'
+import { cardPip } from './game/materials'
 import { reportCategories } from './game/tableTools'
 import type { BattleCue, GameSnapshot } from './game/protocol'
 
@@ -32,6 +33,53 @@ export function IdentityGuess({number}: {number:number}) {
     </Modal>}
   </>
 }
+
+function RecordLine({cue,game}: {cue:BattleCue; game:GameSnapshot}) {
+  const text = describe(cue,game.players,false,game)
+  const actor = cue.actorName && text.startsWith(cue.actorName) ? cue.actorName : ''
+  const card = cue.publicCard
+  const pip = card && card.suit !== 'None' && cardPip(card)
+  return <p className={cue.kind}>
+    {actor && <strong>{actor}</strong>}{text.slice(actor.length)}
+    {card && pip && !text.includes(pip) &&
+      <span className={card.suit === 'Heart' || card.suit === 'Diamond' ? 'red' : 'black'}> {pip}</span>}
+  </p>
+}
+
+// The in-table view is intentionally bounded. Full history, search and
+// event filters remain available through the journal and its keyboard shortcut.
+export const LiveRecord = memo(function LiveRecord({entries,game,viewer}: {
+  entries:BattleCue[]; game:GameSnapshot; viewer:number
+}) {
+  const [seat, follow] = useState<number>()
+  const box = useRef<HTMLDivElement>(null)
+  const bottom = useRef(true)
+  const rows = entries.filter(c => seat == null || c.sourceSeat === seat || c.targetSeats.includes(seat)).slice(-48)
+  useLayoutEffect(() => {
+    if (box.current && bottom.current) box.current.scrollTop = box.current.scrollHeight
+  },[seat,entries])
+  return <aside className="live-record" aria-label="牌局记录">
+    <header><b>牌局记录</b><small>第 {game.turnNumber} 回合</small></header>
+    <nav aria-label="按座次查看">
+      <button aria-pressed={seat == null} onClick={() => { bottom.current = true; follow(undefined) }}>全</button>
+      {orderedPlayers(game).map(p => {
+        const number = displaySeat(p.seat,game.tableOrder)
+        return <button key={p.seat} aria-pressed={p.seat === seat} title={seatTitle(p,viewer,game.tableOrder)}
+          aria-label={'仅看 ' + number + ' 号位'} onClick={() => {
+            bottom.current = true
+            follow(p.seat === seat ? undefined : p.seat)
+          }}>{p.seat === viewer ? '我' : number}</button>
+      })}
+    </nav>
+    <div className="record-lines" ref={box} tabIndex={0} onScroll={e => {
+      const el = e.currentTarget
+      bottom.current = el.scrollHeight - el.clientHeight - el.scrollTop < 12
+    }}>
+      {rows.map(c => <RecordLine key={c.sequence} cue={c} game={game}/>)}
+      {!rows.length && <small>{seat == null ? '等待开战' : '暂无该席行动'}</small>}
+    </div>
+  </aside>
+})
 
 export function Journal({entries, game, viewer, close}: {
   entries:BattleCue[]; game:GameSnapshot; viewer:number; close:()=>void

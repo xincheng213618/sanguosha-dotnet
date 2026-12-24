@@ -1,6 +1,6 @@
 // Pixi's CSP compatibility module replaces runtime code generation.
 import 'pixi.js/unsafe-eval'
-import { CanvasRenderer, CanvasSource, Container, isWebGLSupported, PerspectiveMesh, Sprite, Texture, WebGLRenderer } from 'pixi.js'
+import { CanvasRenderer, CanvasSource, Container, PerspectiveMesh, Sprite, Texture, WebGLRenderer } from 'pixi.js'
 import { clamp } from './timeline'
 import { pigment, type Pigment, type Tone } from './textures'
 import { arrow, banner, cardBack, dust, judgeSeal, link, petal } from './ornaments'
@@ -23,15 +23,19 @@ export class Stage {
   private readonly pending: (() => Texture)[] = []
 
   static async create(host: HTMLElement) {
-    if (isWebGLSupported()) {
-      try {
+    // Use the real surface for detection. Creating and immediately losing a
+    // second WebGL context can stall the first live turn on a cold driver.
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const attributes: WebGLContextAttributes = { stencil: true, antialias: false }
+      const context = canvas.getContext('webgl2', attributes) ?? canvas.getContext('webgl', attributes)
+      if (context?.getContextAttributes()?.stencil) {
         const renderer = new WebGLRenderer()
-        await renderer.init(init)
+        await renderer.init({ ...init, canvas })
         return new Stage(host, renderer)
-      } catch {
-        // A driver may reject WebGL even after a successful capability check.
       }
-    }
+    } catch { /* Canvas rendering remains available without a working driver. */ }
     const renderer = new CanvasRenderer()
     await renderer.init(init)
     return new Stage(host, renderer)
@@ -139,7 +143,10 @@ export class Stage {
     if (this.card) this.card.visible = false
     const w = Math.max(1, this.host.clientWidth)
     const h = Math.max(1, this.host.clientHeight)
-    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5_000_000 / (w * h)))
+    // The full-screen transparent layer is cleared and composited on each
+    // painted frame. Leave the DOM cards and text at native resolution.
+    const pixels = this.renderer instanceof WebGLRenderer ? 2_304_000 : 1_600_000
+    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(pixels / (w * h)))
     if (w === this.width && h === this.height && density === this.density) return
     this.width = w
     this.height = h

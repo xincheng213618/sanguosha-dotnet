@@ -153,13 +153,12 @@ test('自建武将保存后可在正式身份选将和发动技能，旧窗口�
     await click(page,'清川')
     await click(page,'确认出征')
     await expect(page.locator('.fighter.self')).toContainText('清川',{timeout:20000})
-    const skip=page.getByRole('button',{name:'跳过演出'})
-    if(await skip.isVisible()) await skip.click()
-    await page.getByRole('button',{name:/乘流/}).first().click({timeout:15000})
+    await expect(page.getByRole('button',{name:'跳过演出'})).toHaveCount(0)
+    await page.locator('.skill-rail .usable').filter({hasText:'乘流'}).click({timeout:15000})
     await page.locator('.fighter.available:not(.self) .face').first().click()
     const [response]=await Promise.all([
       page.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/input')),
-      click(page,'发动'),
+      click(page,'发动乘流'),
     ])
     const result:RoomReply=await response.json()
     expect(result.accepted,result.error ?? '无法发动').toBeTruthy()

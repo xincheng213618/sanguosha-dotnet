@@ -99,10 +99,8 @@ export function seatTitle(p: PlayerSnapshot, viewer: number, order?: readonly nu
   return [primary?.name, secondary?.name].filter(Boolean).join(' / ') || displaySeat(p.seat, order) + '号位'
 }
 
-// The original five- and eight-seat rings have art-directed positions. Other
-// sizes use two side rails and one top row in the server's clockwise order.
+// Rotate clockwise from the viewer's lower right. The crown runs right to left.
 export function seatPosition(total: number, offset: number) {
-  if (total === 5 || total === 8) return { className: 'at-' + offset }
   const rail = total <= 4 ? 0 : total <= 6 ? 1 : total <= 10 ? 2 : 3
   const top = total - 1 - 2 * rail
   if (offset <= rail || offset >= total - rail) {

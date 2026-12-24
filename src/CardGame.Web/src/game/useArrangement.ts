@@ -16,6 +16,7 @@ export function useArrangement(view: RoomView, state: DecisionState, send: (id: 
   const live = useMemo(() => initialArrangement(view,prompt),[view,prompt])
   const next = draft && draft.key === live?.key ? draft : live
   const active = next?.kind === 'delivery' && !next.cards.every(id => materials.has(id)) ? null : next
+  const focus = active?.kind === 'focus' ? active : null
   const delivery = active?.kind === 'delivery' ? active : null
   const payment = active?.kind === 'payment' ? active : null
   const exchange = active?.kind === 'exchange' ? active : null
@@ -53,10 +54,12 @@ export function useArrangement(view: RoomView, state: DecisionState, send: (id: 
     cards,
     selected:reserve ? [...reserve.selectedHand,...reserve.selectedStars] :
       exchange?.selected ?? delivery?.selected ?? (payment ? [...payment.previous,...payment.selected] : []),
-    seats:eligible.flatMap(d => d.seat != null && eligible.filter(e => e.seat === d.seat).length === 1 ? [d.seat] : []),
-    selectedSeats:target?.seat != null ? [target.seat] : [],
+    seats:focus?.seats ?? eligible.flatMap(d => d.seat != null && eligible.filter(e => e.seat === d.seat).length === 1 ? [d.seat] : []),
+    selectedSeats:focus?.target != null ? [focus.target] : target?.seat != null ? [target.seat] : [],
     chooseDestination,
     chooseSeat: (seat: number) => {
+      if (focus && !disabled && focus.seats.includes(seat))
+        return edit({...focus,target:focus.target === seat ? undefined : seat})
       const possible = eligible.filter(d => d.seat === seat)
       if (possible.length === 1) chooseDestination(possible[0].value)
     },

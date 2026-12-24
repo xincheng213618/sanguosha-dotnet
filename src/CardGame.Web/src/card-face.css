@@ -36,3 +36,11 @@
 .card-face.sealed-card{background:radial-gradient(ellipse,#384949,#16242d);color:var(--gold)}
 .card-face .concealed-card{position:absolute;inset:5%;display:grid;place-items:center;border:1px solid #cab17e84;font:22cqw var(--brush)}
 .card-face .card-mark{position:absolute;z-index:1;bottom:3%;right:3%;max-width:94%;background:#6b2016;color:#ffe2ac;padding:1% 4%;font-size:11cqw;line-height:1.45}
+.card-face .as-card {
+  position:absolute;inset:41% 1.5% auto;display:flex;align-items:center;justify-content:flex-end;z-index:1;
+  min-height:22%;padding:0 9% 0 4%;font:700 min(23cqw,calc(80cqw / var(--as-chars)))/1.06 var(--brush);white-space:nowrap;color:#8d2114;
+  border-block:1px solid #35220f;box-shadow:inset 0 0 5px #73441d,0 1px 2px #120d08a8;
+  background:linear-gradient(105deg,#f3dfba8f,#ffefcbfa 80%);text-shadow:0 1px #fff0c6;
+}
+.card-face .as-card[data-view-as=ThunderSlash] {color:#352353}
+.card-face .as-card[data-view-as=ColdSlash] {color:#114f71}

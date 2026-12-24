@@ -1,18 +1,19 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { action, room } from './fixtures'
+import { liveSequence } from '../src/effects/timeline'
 import type { BattleCue, RoomView } from '../src/game/protocol'
 
-test('AI 长段能补回开头、暂停、单步与跳过，演出控制不提交命令', async ({page}) => {
+function event(sequence: number, kind = 'Turn'): BattleCue {
+  return { sequence, revision:16, kind, sourceSeat:sequence % 2, targetSeats:[],
+    label:'回合 ' + sequence, actorName:'席' + sequence % 2, nature:'Normal' }
+}
+
+async function liveRoom(page: Page) {
   const id = '903253'
   const first = room([action('end','EndPlay')])
   first.room.id = id
   const token = '4'.repeat(64)
   const sends: string[] = []
-  const reads: number[] = []
-  const cues: BattleCue[] = Array.from({length:90}, (_,i) => ({
-    sequence: i + 1, revision:16, kind:'Turn', sourceSeat:i % 2, targetSeats:[],
-    label:'回合 ' + (i+1), actorName:'席' + i % 2, nature:'Normal',
-  }))
   let current = first
   let push!: (view: RoomView) => void
   await page.emulateMedia({reducedMotion:'no-preference'})
@@ -23,38 +24,147 @@ test('AI 长段能补回开头、暂停、单步与跳过，演出控制不提�
     push = v => { current = v; ws.send(JSON.stringify(v)) }
     push(first)
   }))
+  await page.goto('/')
+  await expect(page.locator('.fx-host canvas')).toHaveCount(1)
+  await expect(page.locator('.decision')).toBeVisible()
+  await expect.poll(() => !!push).toBe(true)
+  function update(cues: BattleCue[], hp = 3) {
+    const next = structuredClone(current)
+    next.version++
+    next.game!.revision++
+    next.game!.players[0].hp = hp
+    next.game!.pendingDecision!.revision = next.game!.revision
+    next.game!.pendingDecision!.promptId.value++
+    next.cues = cues.slice(-64)
+    push(next)
+  }
+  return { token, sends, update }
+}
+
+test('长段 AI 不等补读即可出牌，较晚的战报只补缺口', async ({page}) => {
+  const {token, sends, update} = await liveRoom(page)
+  const cues = Array.from({length:90}, (_,i) => event(i + 1))
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  const reads: number[] = []
   await page.route('**/cues?*', async route => {
     const query = new URL(route.request().url()).searchParams
     expect(route.request().headers()['authorization']).toBe('Bearer ' + token)
     const through = Number(query.get('through'))
     reads.push(through)
+    await waiting
     await route.fulfill({json:cues.slice(Number(query.get('after')),through)})
   })
-  await page.goto('/')
-  await expect(page.locator('.fx-host canvas')).toHaveCount(1)
-  await expect(page.locator('.decision')).toBeVisible()
-  const next = structuredClone(first)
-  next.version++
-  next.game!.revision++
-  next.game!.pendingDecision!.revision = next.game!.revision
-  next.game!.pendingDecision!.promptId.value++
-  next.cues = cues.slice(-64)
-  push(next)
-  const button = (name: string) => page.getByRole('button',{name,exact:true})
-  await button('暂停演出').click()
-  await expect(button('继续演出')).toBeVisible()
-  await expect.poll(() => reads).toEqual([26])
-  const number = async () => Number((await page.locator('.latest').textContent())!.split(' ')[1])
-  await button('单步演出').click()
-  const n = await number()
-  expect(n).toBeGreaterThan(0)
-  expect(n).toBeLessThan(27)
-  await button('单步演出').click()
-  await expect(page.locator('.latest')).toHaveText('回合 ' + (n+1))
-  await button('四倍速演出').click()
-  await expect.poll(number).toBeGreaterThan(n+1)
-  await button('跳过演出').click()
-  await expect(page.locator('.latest')).toHaveText('回合 90')
-  await expect(page.locator('.decision')).toBeVisible()
+  update(cues)
+  try {
+    await expect.poll(() => reads).toEqual([26])
+    await expect(page.locator('.latest')).toHaveText('回合 90', {timeout:2000})
+    await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+    update([...cues,event(91)])
+    await expect(page.locator('.latest')).toHaveText('回合 91')
+  } finally { release() }
+
+  await page.getByRole('button',{name:'战报',exact:true}).click()
+  const rows = page.locator('.journal .log p')
+  await expect(rows).toHaveCount(91)
+  await expect(rows.first()).toContainText('回合 91')
+  await expect(rows.last()).toContainText('回合 1')
+  await expect(page.locator('.latest')).toHaveText('回合 91')
   expect(sends).toEqual([])
+})
+
+test('新批次替换未完成的演出，读档后旧战报回包不会混入当前桌', async ({page}) => {
+  const {sends, update} = await liveRoom(page)
+  const cues = Array.from({length:90}, (_,i) => event(i + 1, 'Skill'))
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/cues?*', async route => {
+    await waiting
+    await route.fulfill({json:cues.slice(0,26)})
+  })
+  const request = page.waitForRequest('**/cues?*')
+  const response = page.waitForResponse('**/cues?*')
+  update(cues, 2)
+  await request
+  try {
+    update([...cues, event(91)], 1)
+    await expect(page.locator('.latest')).toHaveText('回合 91')
+    await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','1')
+    update([{...event(1),label:'新对局'}])
+    await expect(page.locator('.latest')).toHaveText('新对局')
+  } finally { release() }
+  await (await response).finished()
+  await page.getByRole('button', {name:'战报',exact:true}).click()
+  await expect(page.locator('.journal .log p')).toHaveCount(1)
+  await expect(page.locator('.journal .log p')).toContainText('新对局')
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','3')
+  expect(sends).toEqual([])
+})
+
+test('浏览器暂停绘制时仍能回到本席操作', async ({page}) => {
+  await page.addInitScript(() => {
+    const frame = requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = run =>
+      document.documentElement?.hasAttribute('data-stop-drawing') ? 0 : frame(run)
+  })
+  const {sends, update} = await liveRoom(page)
+  await page.evaluate(() => document.documentElement.setAttribute('data-stop-drawing',''))
+  update([event(1,'Skill'),event(2,'Skill'),event(3,'Skill'),event(4)], 2)
+  await page.waitForFunction(() => document.querySelector('.fighter.self')?.getAttribute('data-hp') === '2' &&
+    document.querySelector('.latest')?.textContent === '回合 4' && !!document.querySelector('.decision'),
+    undefined, { polling:50, timeout:2000 })
+  expect(sends).toEqual([])
+})
+
+test('实战只有动画开关，关闭立即同步，重新启用不会重播旧命中', async ({page}) => {
+  const {sends, update} = await liveRoom(page)
+  await page.getByRole('button',{name:'设置',exact:true}).click()
+  const toggle = page.getByRole('switch',{name:'战斗特效'})
+  await expect(toggle).toBeChecked()
+  await expect(page.getByText('演出速度',{exact:true})).toHaveCount(0)
+  const cues = Array.from({length:14},(_,i)=>event(i+1,'Skill'))
+  cues.push({...event(15,'Damage'),targetSeats:[0],hpDelta:-1,remainingHp:2,label:'-1'})
+  update(cues, 2)
+  await expect(page.locator('.decision')).toHaveCount(0)
+  await expect(page.locator('.playback, [aria-label="本机演出控制"], [aria-label="演出进度"]')).toHaveCount(0)
+  await toggle.click()
+  await expect(page.locator('.fx-host canvas')).toHaveCount(0)
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','2')
+  await expect(page.locator('.decision')).toHaveCount(1)
+  update([...cues,event(16)], 2)
+  await expect(page.locator('.latest')).toHaveText('回合 16')
+  await toggle.click()
+  await expect(page.locator('.fx-host canvas')).toHaveCount(1)
+  await page.getByRole('button',{name:'完成',exact:true}).click()
+  await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+  await expect(page.locator('.latest')).toHaveText('回合 16')
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','2')
+  expect(sends).toEqual([])
+})
+
+test('本席命中点先于粒子消散，连续技能只合并中间画面，五谷领取次序保留', () => {
+  const strike = [{...event(1,'Card'),cardKind:'ThunderSlash'},event(2,'Damage')]
+  const {beats,rate,contact} = liveSequence(strike, 0, true)
+  expect(beats[0].impact).toBeLessThan(beats[1].impact)
+  expect(contact).toEqual(beats[1].impact)
+  expect(contact).toBeLessThan(beats[1].end)
+  expect(contact/rate).toBeLessThanOrEqual(0.361)
+
+  const cues = Array.from({length:64},(_,i)=>event(i+1,'Skill'))
+  cues[0] = {...event(1,'Card'),sourceSeat:0,cardKind:'Duel'}
+  const long = liveSequence(cues,0,true)
+  expect(long.beats.length).toBeLessThanOrEqual(4)
+  expect(long.beats[0].cue).toBe(cues[0])
+  expect(long.beats.flatMap(beat=>beat.group ?? [beat.cue])).toEqual(cues)
+  expect(long.contact/long.rate).toBeLessThanOrEqual(0.361)
+
+  const draft: BattleCue[] = [
+    {...event(1,'PublicReveal'),harvest:{stage:'Open',key:1}},
+    {...event(2,'CardTransfer'),harvest:{stage:'Pick',key:1}},
+    {...event(3,'CardTransfer'),harvest:{stage:'Pick',key:1}},
+    {...event(4,'PublicReveal'),harvest:{stage:'Close',key:1}},
+  ]
+  const picks = liveSequence(draft,0,false)
+  expect(picks.beats.map(b=>b.cue)).toEqual(draft)
+  expect((picks.beats[3].impact - picks.beats[2].impact) / picks.rate).toBeGreaterThanOrEqual(.4)
 })

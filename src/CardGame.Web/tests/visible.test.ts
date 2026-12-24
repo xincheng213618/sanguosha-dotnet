@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { describe, impact, opening, type VisibleTable } from '../src/game/visible.ts'
+import { centerCards, describe, impact, opening, type VisibleTable } from '../src/game/visible.ts'
 import type { BattleCue, PlayerSnapshot } from '../src/game/protocol.ts'
 import { card, player } from './fixtures.ts'
 
@@ -27,6 +27,23 @@ test('选将后连续的 AI 回合在各自命中点更新体力、死亡和身�
   assert.deepEqual(dead.log,burst)
   assert.equal(table.players[1].hp,3)
   assert.equal(final[1].hp,0)
+})
+
+test('火攻展示不支付手牌，响应与原牌并排，新回合清桌', () => {
+  const start: VisibleTable = {players:[player(0),player(1)], log:[], current:1}
+  const fire = cue('Card',{sequence:1,sourceSeat:1,cardKind:'FireAttack'})
+  const shown = cue('PublicReveal',{sequence:2,cardKind:'Slash',publicCard:card(1,'Slash')})
+  const reveal = impact(impact(start,fire),shown)
+  assert.deepEqual(centerCards(reveal), [fire,shown])
+  assert.equal(reveal.players[0].hand.length,4)
+  assert.equal(reveal.players[0].handCount,4)
+  const slash = cue('Card',{sequence:3,cardKind:'Slash'})
+  const dodge = cue('Response',{sequence:4,cardKind:'Dodge'})
+  const next = impact(reveal, slash)
+  assert.deepEqual(centerCards(next), [slash])
+  const pair = impact(next,dodge)
+  assert.deepEqual(centerCards(pair),[slash,dodge])
+  assert.deepEqual(centerCards(impact(pair,cue('Turn',{sequence:5}))),[])
 })
 
 test('装备随公开使用牌抵达，不提前展示本批后续装备或其他玩家的手牌', () => {

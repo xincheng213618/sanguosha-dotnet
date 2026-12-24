@@ -37,9 +37,36 @@ export function hiddenSlot(choice?: PromptChoice) {
   return null
 }
 
+const cardNameKeys = ['recorded-kind', 'card-name', 'played-kind', 'card-kind', 'kind']
+
+// Some choices name the owner of a card, not a recipient. A portrait must
+// never silently answer a slot, declaration or content chooser for the user.
+export function needsChoiceButton(choice: PromptChoice) {
+  if (choice.parameters.action === 'ice-sword-discard') return true
+  if (hiddenSlot(choice) != null || choice.contentIds?.length) return true
+  return !choice.cards.length && (cardNameKeys.some(key => !!choice.parameters[key]) ||
+    choice.parameters['card-owner-seat'] != null || choice.parameters['source-zone'] != null)
+}
+
+// Ordinary plays publish two complete commands for the same physical Slash.
+// Only delay a choice if both variants share the exact ordered targets. Never
+// manufacture a conversion or infer the weapon from the localized caption.
+export function fanVariants(view: RoomView, options: LanAction[]) {
+  if (view.game?.pendingDecision?.kind !== 'PlayCard' || options.length !== 2) return
+  const me = view.game.players.find(p => p.seat === view.viewerSeat)
+  if (!me?.equipment.some(c => c.kind === 'ZhuqueFan')) return
+  const fire = options.find(a => a.playedCardKind === 'FireSlash')
+  const normal = options.find(a => !a.playedCardKind || a.playedCardKind === 'Slash')
+  if (!fire || !normal || !options.every(a => a.kind === 'Slash' && !a.skillId &&
+      a.fixedCardIds.length === 1 && a.fixedCardIds[0] === normal.fixedCardIds[0] &&
+      a.fixedTargetSeats.length > 0 && a.fixedTargetSeats.length === normal.fixedTargetSeats.length &&
+      a.fixedTargetSeats.every((seat,i) => seat === normal.fixedTargetSeats[i]))) return
+  if (me.hand.some(c => c.id === normal.fixedCardIds[0] && c.kind === 'Slash')) return {fire,normal}
+}
+
 export function cardNameChoice(choice: PromptChoice | undefined, names: ReadonlyMap<string, unknown>) {
   if (!choice || choice.cards.length || choice.contentIds?.length || hiddenSlot(choice) != null) return null
-  for (const key of ['recorded-kind', 'card-name', 'played-kind', 'card-kind', 'kind']) {
+  for (const key of cardNameKeys) {
     const value = choice.parameters[key]
     if (names.has(value)) return value
   }

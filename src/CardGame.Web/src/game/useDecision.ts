@@ -3,13 +3,17 @@ import { projectDecision, type Draft } from './decision.ts'
 import type { RoomInput, RoomView } from './protocol.ts'
 import { useArrangement } from './useArrangement.ts'
 import { canQuickConfirm } from './tableTools.ts'
+import { fanVariants } from './selection.ts'
 
 export type Decision = ReturnType<typeof useDecision>
 
 export function useDecision(view: RoomView, submit: (input: RoomInput) => void, disabled = false) {
   const [draft, setDraft] = useState<Draft>()
   const [aim, preview] = useState<Draft>()
+  const [fanDraft, askFan] = useState<Draft>()
   const model = useMemo(() => projectDecision(view, aim ?? draft, disabled), [view, aim, draft, disabled])
+  const fan = draft?.key === model.blank.key && !aim && fanVariants(view, model.state.options)
+  const choosingFan = fan && draft === fanDraft ? fan : undefined
   const aiming = !!aim && !disabled && model.state.selectedCards.length > 0
   const clearing = useRef<{frame: string; revision: number; count: number} | null>(null)
   const stage = model.state.staged
@@ -35,6 +39,7 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
 
   function confirm() {
     if (arrangement.active) return arrangement.confirm()
+    if (fan && !disabled) return askFan(draft)
     const input = model.input()
     if (input) submit(input)
   }
@@ -44,7 +49,9 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
     if (shop) return submit(shop)
     const action = model.state.actions.find(a => a.id === id)
     if (disabled || !action) return
-    if (action.id === model.state.selectedAction?.id) return confirm()
+    // A chain has already confirmed its own exact step. Its only target may
+    // also be preselected on the board. Do not re-enter the editor in that case.
+    if (!arrangement.active && action.id === model.state.selectedAction?.id) return confirm()
     const next = model.selectAction(id)
     // Additional costs (even optional ones) must always be offered to the user.
     if (action.maxCards || action.maxTargets) return setDraft(next)
@@ -54,6 +61,13 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
 
   return {
     ...model.state,
+    choosingFan,
+    ...(fan && {
+      options:[],
+      hint:'已选【杀】，请确认目标',
+      confirmLabel:'确定',
+      canConfirm:!disabled && !choosingFan,
+    }),
     ...(arrangement.active && {
       canConfirm:arrangement.ready,
       selectedCards:arrangement.selected,
@@ -85,7 +99,14 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
     },
     selectTarget: (seat: number) => arrangement.active ? arrangement.chooseSeat(seat) : setDraft(model.selectTarget(seat)),
     selectAction: (id: string) => setDraft(model.selectAction(id)),
-    selectSkill: (id: string) => setDraft(model.selectSkill(id)),
+    selectSkill: (id: string) => {
+      const next = model.selectSkill(id)
+      const only = model.state.actions.find(a => a.id === next.actionId)
+      if (!disabled && only?.kind === 'UseProgramSkill' && only.skillId === id &&
+          !only.maxCards && !only.maxTargets && !only.fixedCardIds.length && !only.fixedTargetSeats.length)
+        return submitAction(only.id)
+      setDraft(next)
+    },
     addAllHand: model.allHand ? () => { if (!disabled && model.allHand) setDraft(model.allHand) } : undefined,
     recommendDiscard: model.suggestedDiscard ? () => {
       if (!disabled && model.suggestedDiscard) setDraft(model.suggestedDiscard)

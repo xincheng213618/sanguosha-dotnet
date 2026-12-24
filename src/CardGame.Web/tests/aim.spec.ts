@@ -56,7 +56,7 @@ test('拖牌只预选服务器列出的座位，拖出或按 Esc 保留原选择
   await page.mouse.up()
   await expect(face(1)).toHaveAttribute('aria-pressed','true')
   expect(sent).toHaveLength(0)
-  await page.getByRole('button', {name:'出牌',exact:true}).click()
+  await page.getByRole('button', {name:'确定',exact:true}).click()
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0].actionId).toBe('slash-1')
 })

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Castle, Check, ChevronRight, Flag, Layers, LoaderCircle, Map as MapIcon, Shield, Swords, Users } from 'lucide-react'
 import { Modal } from './Controls'
+import { api } from './transport'
 import { portrait, roles } from './art'
 import type { LobbyProps } from './Lobby'
 import type { CreateRoomRequest, LanMode, ModeChoice } from './game/protocol'
@@ -106,6 +107,14 @@ function Setup({mode,profile,session,customize}: LobbyProps & {mode:LanMode; cus
   const { name } = profile.prefs
   const isIdentity = mode.category === 'identity'
   const canCustomize = mode.groupId === 'classic' || mode.groupId === 'boundary'
+  useEffect(() => {
+    // Start loading only the chosen ruleset while the player configures it.
+    // Merely opening the app or paging through modes should stay lightweight.
+    const id = window.setTimeout(() => {
+      if (!document.hidden) void api.modeCards(mode.id,deck).catch(() => {})
+    }, 400)
+    return () => window.clearTimeout(id)
+  },[mode.id,deck])
   function start(multiplayer: boolean) {
     profile.update({})
     const body: CreateRoomRequest = {playerName:name, name:name + '的' + mode.groupName, modeId:mode.id,

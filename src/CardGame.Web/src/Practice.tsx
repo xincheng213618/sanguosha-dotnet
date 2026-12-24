@@ -89,7 +89,7 @@ export function Practice({ profile, close }: { profile: Profile; close: () => vo
     if (slider.current) slider.current.value = String(value)
     if (percent.current) percent.current.textContent = value + '%'
   }
-  const [speed, setSpeed] = useState(profile.prefs.speed)
+  const [speed, setSpeed] = useState(1)
   const sounds = useBattleSounds(profile.prefs)
   const {director,host,failed} = useDirector(0, paused ? 0 : speed,
     (cue, scrubbing) => {

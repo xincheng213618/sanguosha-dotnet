@@ -24,7 +24,7 @@ export function Health({ p }: {p: PlayerSnapshot}) {
   return <span className={'health' + (p.hp <= 1 ? ' critical' : p.hp === 2 ? ' wounded' : '')}
     role="img" aria-label={label} title={label}>
     {dual ? <><Heart fill="currentColor"/>{dual.daQiaoHp}·{dual.xiaoQiaoHp}</> :
-      p.hpUndefined ? '—' : p.maxHp > 5 || p.hp < 1 || !!p.armor ? <><Heart fill="currentColor"/>{p.hp}/{p.maxHp}</> :
+      p.hpUndefined ? '—' : p.maxHp > 5 || p.hp < 1 || !!p.armor ? <><i className="lit"/><span className="hp-value">{p.hp}/{p.maxHp}</span></> :
         Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? 'lit' : ''}/>)}
     {!!p.armor && <span className="armor" aria-label={'护甲 ' + p.armor}><Shield size={13}/>{p.armor}</span>}
   </span>

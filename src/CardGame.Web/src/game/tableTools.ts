@@ -53,10 +53,17 @@ export const reportCategories: Record<string, string[]> = {
   '规则 / 终局':['Stage','Victory','GameOver'],
 }
 
-// Merge overlapping public tails on reconnect without reordering or fabricating
-// skipped events. Room and seat boundaries are handled by the caller.
+// A background history read can fill a gap after a newer contact. Never
+// replay the prefix visually, or splice a restored game into an older log.
 export function appendPublicLog(previous:BattleCue[], fresh:BattleCue[]) {
-  const last = previous.at(-1)?.sequence ?? 0
-  const incoming = fresh.filter(c => c.sequence > last)
-  return incoming.length ? [...previous,...incoming].slice(-400) : previous
+  const last = previous.at(-1), latest = fresh.at(-1)
+  if (!last || !latest || latest.sequence < last.sequence || latest.revision < last.revision)
+    return fresh.slice(-400)
+  if (previous.length === last.sequence - previous[0].sequence + 1 && fresh[0].sequence >= previous[0].sequence) {
+    const incoming = fresh.filter(c => c.sequence > last.sequence)
+    return incoming.length ? [...previous,...incoming].slice(-400) : previous
+  }
+  const known = new Set(previous.map(c => c.sequence))
+  const incoming = fresh.filter(c => c.sequence > latest.sequence - 400 && !known.has(c.sequence))
+  return incoming.length ? [...previous, ...incoming].sort((a,b) => a.sequence - b.sequence).slice(-400) : previous
 }

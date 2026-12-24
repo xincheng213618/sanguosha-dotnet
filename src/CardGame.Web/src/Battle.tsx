@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronsRight, CircleHelp, Flag, Layers, Pause, Play, ScrollText, StepForward } from 'lucide-react'
+import { ArrowLeft, CircleHelp, Flag, Layers, ScrollText } from 'lucide-react'
 import { phases } from './art'
 import { ErrorNote, Fullscreen, Modal, Settings } from './Controls'
 import { BattleRules, BattleStatus } from './BattleStatus'
@@ -9,6 +9,7 @@ import { Draft, Prompt } from './BattleChoices'
 import { Rules } from './Library'
 import { HistoryPanel, MatchStats } from './MatchStats'
 import { DisconnectedSeats, LinkBadge, type LobbyProps } from './Lobby'
+import { centerCards } from './game/visible'
 import { useLiveTable } from './useEffects'
 import { useDecision } from './game/useDecision'
 import { affiliation, displaySeat, orderedPlayers, seatTitle, victory } from './game/board'
@@ -17,6 +18,7 @@ import { Journal } from './BattleTools'
 import type { GameSnapshot, RoomInput, RoomView } from './game/protocol'
 import type { Profile } from './preferences'
 import { Table } from './Table'
+import { useDuelOpening } from './DuelSkills'
 
 function Result({game, view, close, leave, error, campaign}: {
   game: GameSnapshot; view: RoomView; close: () => void; leave: () => void; error: string; campaign: boolean
@@ -70,7 +72,7 @@ export function CampaignBattle({onBack, controls, ...props}: CampaignProps) {
 function BattleSurface({session, profile, view, game, submit, busy, error, dismiss, onFinish, onExit,
   tools, banner, hideExit}: BattleControls) {
   const { prefs } = profile
-  const { host, table, playing, skip, failed, pace, setPace, step } = useLiveTable(view, game, prefs, session?.connection)
+  const { host, table, playing, failed } = useLiveTable(view, game, prefs, session?.connection)
   const d = useDecision(view, submit, busy || playing || !!session?.uncertain || session?.status === 'offline')
   const me = game.players.find(p => p.seat === view.viewerSeat)!
   const localKey = view.room.id + '/' + view.viewerSeat
@@ -81,6 +83,7 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   const canPreview = !!game.wushuang?.canPreview && !playing && view.room.phase === 'Playing'
   const preview = canPreview && panel === 'preview'
   const shop = d.shopActions.length || preview ? game.wushuang : undefined
+  const opening = useDuelOpening(game, prefs.effects && session?.status !== 'offline')
   const [summary, setSummary] = useState(true)
   const finished = !playing && view.room.phase === 'Completed'
   const choosing = !playing && game.status === 'AwaitingHumanGeneralSelection'
@@ -88,9 +91,6 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   function close() { setPanel(null) }
   useEffect(() => { if (panel === 'preview' && !canPreview) close() }, [canPreview, panel])
   useEffect(() => { setPanel(p => p === 'preview' ? null : p) }, [game.revision])
-  // A shop has an authoritative deadline. Never spend its time waiting for
-  // the local animation queue to finish.
-  useEffect(() => { if (shop && playing) skip() }, [shop, playing, skip])
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.isComposing || event.defaultPrevented) return
@@ -143,7 +143,6 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
         return
       }
       if (event.key === 'Escape') { if (panel) close(); else d.clear(); return }
-      if (event.key === ' ' && playing) { event.preventDefault(); skip(); return }
       if (d.disabled || !d.prompt || shop || panel) return
       const chosen = focus?.matches('.candidate[aria-pressed=true],.edition-chooser [aria-pressed=true],.hand-card[aria-pressed=true],.face[aria-pressed=true]')
       if (event.key === 'Enter' && (event.ctrlKey || !(focus instanceof HTMLButtonElement) || chosen)) {
@@ -164,19 +163,12 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
     return () => window.removeEventListener('keydown', key)
   })
 
-  const controls = playing ? <div className="playback" role="group" aria-label="本机演出控制">
-    <button className="secondary" aria-label={pace === 'paused' ? '继续演出' : '暂停演出'}
-      title="仅控制本机演出，服务器计时继续" onClick={() => setPace(pace === 'paused' ? 'normal' : 'paused')}>
-      {pace === 'paused' ? <Play/> : <Pause/>}</button>
-    <button className="secondary" aria-label="单步演出" title="下一步" onClick={step}><StepForward/></button>
-    <button className="secondary" aria-label="四倍速演出" aria-pressed={pace === 'fast'}
-      onClick={() => setPace(pace === 'fast' ? 'normal' : 'fast')}>4×</button>
-    <button className="secondary skip" onClick={skip}>跳过演出<ChevronsRight size={17}/></button>
-  </div>
+  const controls = playing || (table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard')) ? null
     : finished ? <button className="primary" onClick={() => setSummary(true)}>查看战果</button>
     : choosing ? <p className="waiting-action">等待其他玩家选将</p>
     : game.wushuang?.waitingForShop && !d.prompt ? <p className="waiting-action">等待对手完成选择</p>
     : <Prompt key={d.prompt?.promptId.value} d={d} me={{...me,hand:hand.cards}} game={game}
+        shownId={centerCards(table).find(c => c.kind === 'PublicReveal')?.publicCard?.id}
         advice={d.prompt?.kind === 'PlayCard' && session?.connection &&
           <BattleAdvice seat={session.connection} revision={game.revision} disabled={d.disabled}/>}/>
 
@@ -194,8 +186,7 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
         </>}
       </div>
       {!draft && !choosing && !shop && <div className="turn-info">
-        <span>{playing ? pace === 'paused' ? '演出暂停' : pace === 'fast' ? '快速演出' : '演出中'
-          : finished ? '终局' : game.turnNumber > 0 ? '第 ' + game.turnNumber + ' 回合' : '开局'}</span>
+        <span>{finished ? '终局' : game.turnNumber > 0 ? '第 ' + game.turnNumber + ' 回合' : '开局'}</span>
         {current && <b>{seatTitle(current, view.viewerSeat, game.tableOrder)}</b>}
         {!playing && !finished && <span>{d.prompt?.kind === 'OpeningHand' ? '起手牌' : phases[game.phase]}</span>}
       </div>}
@@ -217,8 +208,8 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
       shop ? <BattleMarket key={shop.windowId} d={d} game={game} view={view} shop={shop}
         closePreview={preview ? close : undefined}/> : <>
         {!choosing && <BattleStatus game={game} view={view} show={() => setPanel('status')}/>}
-        <Table table={table} prefs={prefs} viewer={view.viewerSeat} seats={view.seats} order={game.tableOrder}
-          game={game} view={view} handOrder={hand} campaign={!session} decision={d} controls={controls}/>
+        <Table table={table} record={log} prefs={prefs} viewer={view.viewerSeat} seats={view.seats} order={game.tableOrder}
+          game={game} view={view} handOrder={hand} opening={opening} campaign={!session} decision={d} controls={controls}/>
       </>}
     <div className="fx-host" aria-hidden="true" ref={host}/>
     {panel === 'journal' && <Journal entries={log} game={game} viewer={view.viewerSeat} close={close}/>}

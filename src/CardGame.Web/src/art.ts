@@ -8,6 +8,7 @@ declare const __CARD_IMAGES__: string[]
 const existing = new Set(typeof __CARD_IMAGES__ === 'undefined' ? [] : __CARD_IMAGES__)
 let index: Artwork = { portraits:{}, aliases:{} }
 let hasPortraitIndex = false
+let portraitLoad: Promise<void> | undefined
 export const cardIndex = new Map<string, PrintedCard>()
 
 // These read-only catalogs can arrive independently, including after reconnect.
@@ -24,10 +25,18 @@ async function loadCatalog<T>(path:string, apply:(data:T)=>void, delay=1000):Pro
 }
 
 export async function loadArtwork() {
+  portraitLoad = loadCatalog<Artwork>('artwork',value => { index = value; hasPortraitIndex = true })
   await Promise.all([
-    loadCatalog<Artwork>('artwork',value => { index = value; hasPortraitIndex = true }),
+    portraitLoad,
     loadCatalog<PrintedCard[]>('card-index',list => list.forEach(card => cardIndex.set(card.kind,card))),
   ])
+}
+
+// Importing a skin list is the one operation that must wait for the catalog.
+// Treat a failed load as unavailable, never as an empty replacement list.
+export async function requirePortraitIndex() {
+  await portraitLoad
+  if (!hasPortraitIndex) throw new Error('武将皮肤列表尚未加载，请稍后重试。原设置已保留。')
 }
 
 export function artKey(id: string) {

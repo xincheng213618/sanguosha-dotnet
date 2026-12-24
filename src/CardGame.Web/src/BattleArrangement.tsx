@@ -136,7 +136,7 @@ function Materials({d,plan}: {d: Decision; plan: DeliveryEditor | PaymentEditor}
   const ids = plan.kind === 'delivery' ? plan.cards : [...new Set([...plan.picks.keys(),...plan.previous])]
   const pileCards = ids.flatMap(id => {
     const m = d.materials.get(id)
-    return m && m.zone !== 'Hand' ? [m] : []
+    return m && m.zone !== 'Hand' && !(m.zone === 'Equipment' && m.seat === d.prompt?.playerSeat) ? [m] : []
   })
   return <>
     <div className="hint" role="status">
@@ -170,6 +170,14 @@ function Materials({d,plan}: {d: Decision; plan: DeliveryEditor | PaymentEditor}
 export function BattleArrangement({d}: {d: Decision}) {
   const plan = d.arrangement.active
   if (!plan) return null
+  if (plan.kind === 'focus') return <div className="decision" aria-label="当前操作" data-prompt={d.prompt?.kind}>
+    <div className="hint" role="status">请选择本阶段的【武圣】目标</div>
+    <div className="actions">
+      <button className="primary" disabled={!d.canConfirm} onClick={d.confirm}>确定</button>
+      {plan.offer && <button className="secondary" disabled={d.disabled}
+        onClick={() => d.submitAction(plan.offer!.skip)}>取消</button>}
+    </div>
+  </div>
   const label = plan.kind === 'stack' ? '确认顺序' : plan.kind === 'delivery' ? '确认分配' :
     plan.kind === 'enhance' ? '确认效果' : plan.kind === 'reserve' ? '确认交换' :
     plan.kind === 'exchange' ? plan.top.length ? '确认交换' : '确认弃置' : '确认选牌'

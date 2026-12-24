@@ -1,6 +1,8 @@
+import { generals } from './board.ts'
 import { cardPip, containsAll, materialIndex, startsWith, unique, validMaterials } from './materials.ts'
 import type { Material } from './materials.ts'
-import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, stagedPayment, type StagedPayment } from './selection.ts'
+import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, needsChoiceButton, stagedPayment, type StagedPayment } from './selection.ts'
+import { materialConversion } from './materialConversion.ts'
 import type { CardSnapshot, LanAction, PendingDecision, RoomInput, RoomView } from './protocol.ts'
 
 export interface Draft {
@@ -26,7 +28,10 @@ export interface DecisionState {
   options: LanAction[]
   endAction: LanAction | null
   selectedAction: LanAction | null
+  railSkills: ReadonlySet<string>
   selectedSkillId?: string
+  materialKind?: string
+  viewAs: ReadonlyMap<number,string | undefined>
   conversionStart?: string
   selectedCards: number[]
   selectedTargets: number[]
@@ -147,7 +152,7 @@ function confirmLabel(action: LanAction | null) {
   if (action?.kind === 'Choice') return action.isDecline ? '放弃响应' : '确认'
   if (action?.kind === 'Recast') return '重铸'
   if (action && isActivation(action)) return '发动'
-  return action ? '出牌' : '确认'
+  return '确定'
 }
 
 /**
@@ -170,9 +175,11 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const locked = forcedPlayCard(view, prompt)
   const blank: Draft = { key, cards: locked ? [locked.id] : [], targets: [], actionId: null }
   const tutorial = view.room.modeId === 'tutorial'
+  const buttonChoices = new Set(prompt?.choices.filter(needsChoiceButton).map(c => 'choice:' + c.id.value))
   const skillChoices = !tutorial && !staged && prompt?.kind === 'ProgramTrigger' && prompt.skillPrompt
     ? actions.filter(a => !a.isDecline) : []
-  const initial = skillChoices.length === 1 && skillChoices[0].kind === 'Choice' && !skillChoices[0].fixedCardIds.length
+  const initial = skillChoices.length === 1 && skillChoices[0].kind === 'Choice' &&
+    !buttonChoices.has(skillChoices[0].id) && !skillChoices[0].fixedCardIds.length
     ? { ...blank, targets: soleRecipient(skillChoices) } : blank
   const current = draft?.key === key && prompt ? draft : initial
   const { cards, targets, actionId, skillId } = current
@@ -180,8 +187,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const hasSelection = !!(staged?.count || cards.length || targets.length || actionId || skillId)
   const pinned = actions.find(a => a.id === actionId)
   const discard = actions.find(a => a.kind === 'DiscardCards')
-  const payment = discard ?? (pinned && hasInputs(pinned) ? pinned : null)
-  const endAction = actions.find(a => a.kind === 'EndPlay') ?? null
+  const endAction = skillId || pinned?.skillId ? null : actions.find(a => a.kind === 'EndPlay') ?? null
   const deckOrder = acceptedOrder(prompt, actions)
   const index = materialIndex(prompt ? game : null, viewerSeat)
   const suggested = discard?.recommendedCardIds
@@ -190,8 +196,31 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     containsAll(prompt.validCardIds,suggested) && validMaterials(discard,suggested,[],index,true)
     ? {...blank,cards:[...suggested]} : null
   const play = prompt?.kind === 'PlayCard'
-  const scoped = skillId ? actions.filter(a => a.skillId === skillId) : actions
-  const conversion = play ? jinzhiChoices(scoped,skillId,cards) : null
+  const me = game?.players.find(player => player.seat === viewerSeat)
+  // Only remove an entry from the action list when this seat actually has
+  // its physical button. Event choices, borrowed permissions and concealed
+  // handles without such a button must remain reachable.
+  const visible = me && generals(me, viewerSeat)
+  const owned = new Map([...(visible?.primary?.skills ?? []), ...(visible?.secondary?.skills ?? [])]
+    .flatMap(skill => skill.name !== '无' && skill.id ? [[skill.id, skill.name] as const] : []))
+  const responseConversions = new Set(prompt?.choices.filter(c => c.parameters['conversion-skill-id'])
+    .map(c => 'choice:' + c.id.value))
+  const onRail = (a: LanAction) => !!a.skillId && owned.has(a.skillId) && !buttonChoices.has(a.id) &&
+    (play ? a.kind === 'UseProgramSkill' || !!a.fixedCardIds.length && !locked : responseConversions.has(a.id))
+  const railSkills = new Set(actions.flatMap(a => onRail(a) ? [a.skillId!] : []))
+  const inGear = (a: LanAction) => a.kind === 'UseEquipmentEffect' && a.equipmentKind &&
+    me?.equipment.some(c => c.kind === a.equipmentKind) &&
+    actions.filter(other => other.kind === a.kind && other.equipmentKind === a.equipmentKind).length === 1
+  const scoped = skillId ? actions.filter(a => a.skillId === skillId || !play && a.isDecline)
+    : actions.filter(a => !onRail(a) || a === pinned)
+
+  const conversion = play ? jinzhiChoices(skillId ? scoped : actions,skillId,cards) : null
+  const material = play && me && skillId && !locked && !actionId && !tutorial && skillId !== jinzhiSkill &&
+    scoped.every(onRail) ? materialConversion(scoped, me, index) : null
+  const payment = discard ?? (pinned && hasInputs(pinned) ? pinned : material?.payment(cards) ?? null)
+  const materialKind = material?.kind(cards) ?? (play && payment?.kind === 'UseProgramSkill' &&
+    payment.skillId !== jinzhiSkill && payment.minCards && cards.length >= payment.minCards
+    ? payment.playedCardKind : undefined)
   const handFees = payment?.skillId && ['classic:zhiheng','boundary:zhiheng'].includes(payment.skillId)
     ? unique([...cards,...(payment.cardIds ?? []).filter(id => index.get(id)?.zone === 'Hand')]) : []
   const allHand:Draft | null = handFees.length > cards.length && payment &&
@@ -202,7 +231,11 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   // Keep actions with an opaque source in the menu. Card selection should
   // never rely on a face that the current seat was not given.
   const hasVisibleSources = (a: LanAction) => a.fixedCardIds.every(id => index.has(id))
-  const direct = scoped.filter(a => a !== endAction && !hasInputs(a) && !isActivation(a) && hasVisibleSources(a))
+  const direct = scoped.filter(a => a !== endAction && !buttonChoices.has(a.id) &&
+    !hasInputs(a) && !isActivation(a) && hasVisibleSources(a))
+  const responseSets = !play && skillId && railSkills.has(skillId) &&
+    direct.some(a => a.fixedCardIds.length > 1) && scoped.every(a => a.isDecline ||
+      (onRail(a) && a.fixedCardIds.length && hasVisibleSources(a)))
   const matches = direct.filter(a => containsAll(a.fixedCardIds, cards) &&
     (cards.length > 0 || (!play && !a.fixedCardIds.length)))
   const compatible = matches.filter(a => acceptsTargets(a, targets))
@@ -210,33 +243,39 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     a.fixedTargetSeats.length === targets.length)
   const resolved = (cards.length || targets.length) && !actionId && exact.length === 1 ? exact[0] : null
   const selectedAction = payment ?? pinned ?? staged?.pay ?? resolved
-  // Reorder/harvest choices already have a face-up row. A second row of
-  // identically named buttons would lose the suit and rank distinction.
-  const faceRow = deckOrder || prompt?.kind === 'SelectHarvestCard'
-  const duplicateButton = (a: LanAction) => faceRow && exact.length <= 1 &&
-    a.fixedCardIds.length === 1 && !a.fixedTargetSeats.length && hasVisibleSources(a)
+  // A visible card or portrait is the control for its own choice. Only show
+  // a disambiguation menu for distinct outcomes of the same complete pick.
+  const candidates = new Set(direct)
+  const onTable = (a: LanAction) => a.kind === 'Choice' && prompt?.kind !== 'OpeningHand' &&
+    !a.isDecline && candidates.has(a) &&
+    (a.fixedCardIds.length > 0 || a.fixedTargetSeats.length > 0 &&
+      a.fixedTargetSeats.every(seat => game?.players.some(p => p.seat === seat))) &&
+    !(exact.length > 1 && exact.includes(a))
   const directOptions = play
-    ? scoped.filter(a => a !== endAction && (!conversion || a.skillId !== jinzhiSkill || a === conversion.first) &&
+    ? scoped.filter(a => a.kind !== 'EndPlay' && !inGear(a) && !(onRail(a) && (!skillId || a === pinned)) && (!conversion || a.skillId !== jinzhiSkill || a === conversion.first) &&
       (isActivation(a) || !a.fixedCardIds.length || !hasVisibleSources(a) ||
         // A forced hand selection still permits server-offered recasts and non-hand uses.
         (lockedCard && !a.fixedCardIds.includes(lockedCard.id) &&
           (a.kind === 'Recast' || a.fixedCardIds.every(id => index.get(id)?.zone !== 'Hand')))))
-    : scoped.filter(a => a !== discard && !duplicateButton(a))
+    : scoped.filter(a => a !== discard && !onTable(a))
 
   // An activation remains explicitly selected while its cost is edited.
   // Ordinary cards are handled on the table; the menu resolves ambiguity
   // (conversion, target zone, or different sources for the same play).
   const options = staged ? staged.options
     : conversion?.active ? conversion.options
+    : material ? []
     : lockedCard && !targets.length ? [...directOptions, ...(exact.length > 1 ? exact : [])]
     : prompt?.kind === 'OpeningHand' && !cards.length
     ? directOptions.filter(a => !a.fixedCardIds.length)
-    : payment || (!cards.length && !targets.length)
+    : payment ? []
+    : (!cards.length && !targets.length)
     ? directOptions
     : play ? exact.length > 1 || exact.some(a => handSlotCount(game, a) > 0) ? exact : []
     : directOptions.filter(a => a.isDecline || a.kind === 'RevealGeneral' || compatible.includes(a))
   const availableCards = staged ? [...staged.toggles.keys()] : lockedCard ? [lockedCard.id] :
-    conversion?.active ? conversion.available : payment
+    conversion?.active ? conversion.available : material ? material.available(cards)
+    : responseSets && cards.length ? unique(matches.flatMap(a => a.fixedCardIds)) : payment
     ? (payment.cardIds ?? []).filter(id => cards.includes(id) ||
       validMaterials(payment, toggle(cards, id, payment.maxCards), current.autoTarget ? [] : targets, index, false))
     : unique(direct.flatMap(a => a.fixedCardIds))
@@ -244,6 +283,18 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     ? (payment.targetSeats ?? []).filter(seat => targets.includes(seat) ||
       validMaterials(payment, cards, toggle(targets, seat, payment.maxTargets), index, false))
     : offeredTargets(matches, targets.length === 1 && matches.every(a => a.fixedTargetSeats.length <= 1) ? [] : targets)
+  // Only a published single-card conversion can replace the visible name.
+  // Multiple outputs from one card stay unmarked until the player picks one.
+  const viewAs = new Map<number,string | undefined>()
+  if (skillId && !material && railSkills.has(skillId)) {
+    for (const a of direct) {
+      if (a.skillId !== skillId || a.fixedCardIds.length !== 1) continue
+      const id = a.fixedCardIds[0]
+      const kind = a.playedCardKind || (a.kind === 'Slash' ? 'Slash' : undefined)
+      if (!viewAs.has(id)) viewAs.set(id,kind)
+      else if (viewAs.get(id) !== kind) viewAs.set(id,undefined)
+    }
+  }
   const extraCards = availableCards.flatMap<Material>((id, i) => {
     const material = index.get(id)
     if (material?.zone === 'Hand') return []
@@ -257,8 +308,9 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     (!payment || validMaterials(payment, cards, targets, index, true))
   const canConfirm = valid && !slots
   const state: DecisionState = {
-    prompt, actions, shopActions, options, endAction, selectedAction, selectedSkillId: skillId ?? selectedAction?.skillId,
+    prompt, actions, shopActions, options, endAction, selectedAction, railSkills, selectedSkillId: skillId ?? selectedAction?.skillId,
     selectedCards: staged?.selectedCards ?? cards, selectedTargets: targets, staged, lockedCard,
+    materialKind, viewAs,
     conversionStart:conversion && !conversion.active ? conversion.first.id : undefined,
     availableCards, availableTargets, extraCards, materials: index, deckOrder, hasSelection, canConfirm, disabled,
     hint: staged ? prompt!.prompt + ' 可多选手牌和体力，确认后一起支付。'
@@ -266,10 +318,18 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
       : deckOrder ? orderHint(deckOrder, selectedAction)
       : conversion?.active && !pinned ? (cards.length === conversion.count ? '锦织 · 选择要使用的基本牌' :
         '锦织 · 选择同色的牌　' + cards.length + ' / ' + conversion.count + ' 张')
+      : material ? (!materialKind ? material.prompt(cards.length)
+        : '已选 ' + cards.length + ' 张' + (!canConfirm ? '，请选择目标' :
+          availableCards.length > cards.length ? '，可确认或继续选牌' : '，请确认'))
       : skillId && !cards.length && !targets.length ? (availableCards.length ? '请选择发动技能的牌' : '请选择技能的用法')
       : prompt?.kind === 'OpeningHand' && cards.length ? '选择要换入的牌，或取消本次选择'
       : actionHint(prompt, selectedAction, cards, targets, options, compatible, availableTargets),
-    confirmLabel: staged ? '确认支付' : confirmLabel(selectedAction),
+    confirmLabel: staged ? '确认支付' : prompt?.kind === 'FireAttackReveal' ? '展示'
+      : prompt?.kind === 'FireAttackDiscard' ? '弃置'
+      : material || skillId && !payment ? '确定'
+      : selectedAction?.kind === 'UseProgramSkill' && selectedAction.skillId && railSkills.has(selectedAction.skillId)
+      ? '发动' + owned.get(selectedAction.skillId)
+      : confirmLabel(selectedAction),
   }
 
   // Re-evaluate an automatic target only on a new cost/skill choice. Clicking
@@ -294,7 +354,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
 
   function selectSkill(id: string): Draft {
     const entries = actions.filter(a => a.skillId === id)
-    if (disabled || !play || !entries.length) return current
+    if (disabled || (!play && !railSkills.has(id)) || !entries.length) return current
     if (skillId === id || pinned?.skillId === id) return blank
     if (entries.length === 1 && isActivation(entries[0]) && !(id === jinzhiSkill && conversion))
       return selectAction(entries[0].id)
@@ -305,6 +365,15 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     if (disabled || lockedCard || !availableCards.includes(id)) return current
     if (staged) return selectAction(staged.toggles.get(id)!.id)
     if (conversion?.active) return {...blank,skillId,cards:toggle(cards,id,conversion.count)}
+    if (material) {
+      const next = { ...blank, skillId, cards: toggle(cards, id, Infinity) }
+      const cost = material.payment(next.cards)
+      const fixed = material.fixed(next.cards)
+      if (targets.length && material.kind(next.cards) === material.kind(cards) &&
+          (cost ? validMaterials(cost, next.cards, targets, index, false) : fixed.some(a => acceptsTargets(a, targets))))
+        return {...next, targets}
+      return cost ? withRecipient(cost, next) : { ...next, targets: soleRecipient(fixed) }
+    }
     if (payment) return withRecipient(payment, { ...current, cards: toggle(cards, id, payment.maxCards) })
     const ids = toggle(cards, id, Infinity)
     if (!ids.length) return { ...blank, cards: [], skillId }
@@ -314,8 +383,9 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     const candidates = together.length ? together : direct.filter(a => a.fixedCardIds.includes(id))
     const next = together.length ? ids : [id]
     const sole = soleRecipient(candidates)
-    const exactChoice = !play && candidates.length === 1 && candidates[0].fixedCardIds.length === next.length
-    return { ...blank, skillId, cards: next, targets: exactChoice ? candidates[0].fixedTargetSeats
+    const complete = responseSets ? candidates.filter(a => a.fixedCardIds.length === next.length) : candidates
+    const exactChoice = !play && complete.length === 1 && complete[0].fixedCardIds.length === next.length
+    return { ...blank, skillId, cards: next, targets: exactChoice ? complete[0].fixedTargetSeats
       : (play && !tutorial || sole[0] === viewerSeat) ? sole : [] }
   }
 

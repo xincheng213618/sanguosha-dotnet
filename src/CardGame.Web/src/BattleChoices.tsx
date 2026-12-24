@@ -271,13 +271,13 @@ function OpeningHand({d,me}: {d:Decision; me:PlayerSnapshot}) {
   </div>
 }
 
-function Options({d,game}: {d: Decision; game: GameSnapshot}) {
+function Options({d,game,options}: {d: Decision; game: GameSnapshot; options: LanAction[]}) {
   const [filter, search] = useState('')
-  const long = d.options.length > 12
-  const visible = long && filter ? d.options.filter(a => a.isDecline || a.label.includes(filter.trim())) : d.options
+  const long = options.length > 12
+  const visible = long && filter ? options.filter(a => a.isDecline || a.label.includes(filter.trim())) : options
   return <>
     {long && <label className="choice-filter"><Search size={14}/><input type="search" aria-label="搜索操作" value={filter}
-      onChange={e => search(e.target.value)} placeholder={'筛选 ' + d.options.length + ' 个选项'}/></label>}
+      onChange={e => search(e.target.value)} placeholder={'筛选 ' + options.length + ' 个选项'}/></label>}
     <div className="action-options">
       {visible.map(a => <Option key={a.id} action={a} d={d} game={game}/>)}
       {!visible.length && <button onClick={() => search('')}>清除筛选</button>}
@@ -285,13 +285,13 @@ function Options({d,game}: {d: Decision; game: GameSnapshot}) {
   </>
 }
 
-function ReferenceCards({game,d}: {d: Decision; game: GameSnapshot}) {
+function ReferenceCards({game,d,shownId}: {d: Decision; game: GameSnapshot; shownId?: number}) {
   const selectable = new Set(d.extraCards.map(c => c.id))
   const rows = d.deckOrder ? [
     {name:'牌堆顶', cards:d.deckOrder.top}, {name:'牌堆底', cards:d.deckOrder.bottom},
   ] : [
     {name:'仅你可见', cards:d.prompt ? game.privateRevealedCards ?? [] : []},
-    {name:'已亮出', cards:game.publicRevealedCards ?? []},
+    {name:'已亮出', cards:game.harvestPickerSeat != null ? [] : (game.publicRevealedCards ?? []).filter(c => c.id !== shownId)},
   ]
   const visible = rows.map(row => ({...row, cards:row.cards.filter(c => !selectable.has(c.id))})).filter(row => row.cards.length)
   if (!visible.length) return null
@@ -300,13 +300,36 @@ function ReferenceCards({game,d}: {d: Decision; game: GameSnapshot}) {
   </section>)}</div>
 }
 
-export function Prompt({d, me, game, advice}: {d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode}) {
+function weaponPrompt(d: Decision) {
+  if (d.choosingFan) return {prompt:'是否发动【朱雀羽扇】，将本次【杀】改为【火杀】？',
+    activate:d.choosingFan.fire, pass:d.choosingFan.normal}
+  const prompt = d.prompt
+  if (!prompt || prompt.choices.length !== 2 || d.options.length !== 2) return
+  const keys = prompt.kind === 'IceSword' ? ['ice-sword-activate','ice-sword-damage'] :
+    prompt.kind === 'ZhuqueFan' ? ['zhuque-fan-fire','zhuque-fan-normal'] : null
+  if (!keys) return
+  const [activate,pass] = keys.map(key => {
+    const choice = prompt.choices.find(c => c.parameters.action === key)
+    return choice && d.options.find(a => a.id === 'choice:' + choice.id.value)
+  })
+  if (activate && pass) return {prompt:prompt.prompt, activate, pass}
+}
+
+export function Prompt({d, me, game, advice, shownId}: {shownId?: number; d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode}) {
   if (d.arrangement.active) return <BattleArrangement d={d}/>
   if (d.prompt?.kind === 'OpeningHand') return <OpeningHand d={d} me={me}/>
   if (!d.prompt) return <>
-    <ReferenceCards d={d} game={game}/>
+    <ReferenceCards d={d} game={game} shownId={shownId}/>
     <p className="waiting-action">{me.isResting ? '休整中' : me.isAlive ? '等待其他玩家行动' : '已阵亡 · 正在观战'}</p>
   </>
+  const weapon = weaponPrompt(d)
+  if (weapon) return <div className="decision" aria-label="当前操作" data-prompt={d.choosingFan ? 'ZhuqueFan' : d.prompt.kind}>
+    <div className="hint" role="status">{weapon.prompt}</div>
+    <div className="actions">
+      <button className="primary" disabled={d.disabled} title={weapon.activate.label} onClick={() => d.submitAction(weapon.activate.id)}>发动</button>
+      <button className="secondary" disabled={d.disabled} title={weapon.pass.label} onClick={() => d.submitAction(weapon.pass.id)}>不发动</button>
+    </div>
+  </div>
   const play = d.prompt.kind === 'PlayCard'
   const rescue = d.prompt.kind === 'RescueDying' ? game.players.find(p =>
     p.seat === (d.prompt?.targetSeat ?? d.prompt?.sourceSeat)) : undefined
@@ -314,36 +337,58 @@ export function Prompt({d, me, game, advice}: {d: Decision; me: PlayerSnapshot; 
     (rescue.isGeneralPublic || rescue.isSecondaryGeneralPublic ? displaySeat(rescue.seat,game.tableOrder) + ' 号位 · ' : '') +
     seatTitle(rescue,me.seat,game.tableOrder))
   const skill = d.prompt.skillPrompt
-  const instruction = d.staged ? '' : skill?.instructions || (d.hasSelection && !play ? d.prompt.prompt : '')
+  const reveal = d.prompt.kind === 'FireAttackReveal'
+  const instruction = !d.staged && !reveal && d.hasSelection && !play ? d.prompt.prompt : ''
   const active = d.selectedAction
-  const cost = active && (active.kind === 'UseEquipmentEffect' || active.kind === 'UseProgramSkill')
+  const materials = d.extraCards.filter(m => m.zone !== 'Equipment' || m.seat !== me.seat)
+  const declines = d.options.filter(a => a.isDecline)
+  const skip = declines.length === 1 && !d.staged ? declines[0] : null
+  const other = d.options.filter(a => a !== skip)
+  // Keep short textual skill branches beside confirm/pass. Card backs,
+  // private reveals and large catalogs need a separate, scrollable row.
+  const inline = !play && !d.staged && d.prompt.kind !== 'SelectFaction' && other.length <= 6 && other.every(a => {
+    if (a.kind !== 'Choice' || a.fixedCardIds.length || a.fixedTargetSeats.length) return false
+    const choice = d.prompt!.choices.find(c => 'choice:' + c.id.value === a.id)
+    return !choice?.contentIds?.length && hiddenSlot(choice) == null && !cardNameChoice(choice,cardIndex)
+  })
+  const pick = play || d.staged || d.hasSelection || d.canConfirm || d.availableCards.length ||
+    d.availableTargets.length || d.railSkills.size || (!d.options.length && !d.endAction)
+  const skillMode = !!d.selectedSkillId && (play || d.railSkills.has(d.selectedSkillId))
+  const output = !d.selectedCards.length && d.viewAs.size && d.viewAs.size === d.availableCards.length
+    ? d.viewAs.get(d.availableCards[0]) : undefined
+  const asName = output && d.availableCards.every(id => d.viewAs.get(id) === output) && cardIndex.get(output)?.displayName
+  const cost = active && (active.kind === 'UseEquipmentEffect' || active.kind === 'UseProgramSkill' && !skillMode)
   return <div className="decision" aria-label="当前操作" data-prompt={d.prompt.kind}>
-    <ReferenceCards d={d} game={game}/>
+    <ReferenceCards d={d} game={game} shownId={shownId}/>
     <div className="hint" role="status">
       {rescue && <b className="rescue">{victim} 濒死{!rescue.hpUndefined && rescue.hp <= 0 &&
         ' · 还需回复 ' + (1 - rescue.hp) + ' 点体力'}</b>}
       {d.lockedCard && <small>幻惑锁定 · {d.lockedCard.displayName}　仍需确认使用</small>}
-      {cost && active.label !== d.hint && <small>{active.label}</small>}
+      {d.materialKind ? <small>当【{cardIndex.get(d.materialKind)?.displayName ?? d.materialKind}】使用</small>
+        : cost && active.label !== d.hint && <small>{active.label}</small>}
       {!rescue && instruction && instruction !== d.hint && <small>{instruction}</small>}
-      {skill?.name && skill.name !== d.hint && !d.staged && <b>{skill.name}　</b>}
-      {(!rescue || d.hasSelection) && <span>{d.hint}</span>}
+      {skill?.name && !d.hint.includes(skill.name) && !instruction.includes(skill.name) && !d.staged && <b>{skill.name}　</b>}
+      {(!rescue || d.hasSelection) && <span>{reveal ? d.prompt.prompt :
+        asName ? '请选择一张牌当【' + asName + '】' + (play ? '使用' : '打出') : d.hint}</span>}
     </div>
-    {d.extraCards.length > 0 && <div className="available-materials">
-      {d.extraCards.map(m => <button aria-pressed={d.selectedCards.includes(m.id)} disabled={d.disabled} key={m.id}
+    {materials.length > 0 && <div className="available-materials">
+      {materials.map(m => <button aria-pressed={d.selectedCards.includes(m.id)} disabled={d.disabled} key={m.id}
         aria-label={m.label} title={m.label} onClick={() => d.selectCard(m.id)}>
         {m.card && <CardFace card={m.card}/>}<span>{m.label.split(' · ')[0]}</span>
       </button>)}
     </div>}
-    {!!d.options.length && <Options d={d} game={game}/>}
-    {(play || d.staged || d.hasSelection || d.canConfirm || !d.options.length) && <div className="actions">
-      <button className="primary" disabled={!d.canConfirm} onClick={d.confirm}>{d.confirmLabel}</button>
-      <button className="secondary" disabled={!d.hasSelection || d.disabled} onClick={d.clear}>{d.staged ? '清空' : '取消'}</button>
+    {!inline && other.length > 0 && <Options d={d} game={game} options={other}/>}
+    {(!!pick || skip || inline && other.length > 0) && <div className="actions">
+      {!!pick && <button className="primary" disabled={!d.canConfirm} onClick={d.confirm}>{d.confirmLabel}</button>}
+      {inline && other.map(a => <Option key={a.id} action={a} d={d} game={game}/>)}
+      {skip && !skillMode ? <Option action={skip} d={d} game={game}/> : !!pick &&
+        <button className="secondary" disabled={!d.hasSelection || d.disabled} onClick={d.clear}>{d.staged ? '清空' : '取消'}</button>}
       {d.recommendDiscard && <button className="secondary" disabled={d.disabled}
         title="仅预选，可手动调整后再确认" onClick={d.recommendDiscard}>推荐弃牌</button>}
       {d.addAllHand && <button className="secondary" disabled={d.disabled}
         title="保留已选的装备，只补选可弃置的手牌" onClick={d.addAllHand}>全选手牌</button>}
-      {d.endAction && <button className="secondary" disabled={d.disabled} onClick={d.endPlay}>结束出牌</button>}
-      {advice}
+      {d.endAction && <button className="secondary" disabled={d.disabled} aria-label="结束出牌" onClick={d.endPlay}>结束</button>}
+      {!skillMode && advice}
     </div>}
   </div>
 }

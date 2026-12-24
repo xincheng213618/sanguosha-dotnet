@@ -73,6 +73,338 @@ test('sole opponent is only preselected and a private hand back binds to a singl
   await expect.poll(() => sent.map(s=>[s.actionId,s.targetHandSlot,s.cardIds,s.targetSeats])).toEqual([['take',2,[],[]]])
 })
 
+function revealHand() {
+  const cards = [
+    {...card(1,'Peach','Heart'),displayName:'桃',rank:4,rankText:'4'},
+    {...card(2,'Peach','Heart'),displayName:'桃',rank:7,rankText:'7'},
+    {...card(3,'Dodge','Diamond'),displayName:'闪',rank:7,rankText:'7'},
+    {...card(4,'Slash','Club'),displayName:'杀',rank:10,rankText:'10'},
+    {...card(5,'FiveGrains','Heart'),displayName:'五谷丰登',rank:4,rankText:'4'},
+    {...card(6,'Dodge','Diamond'),displayName:'闪',rank:11,rankText:'J'},
+    {...card(7,'Slash','Club'),displayName:'杀',rank:5,rankText:'5'},
+  ]
+  const view = room(cards.map(c => action('choice:reveal-' + c.id,'Choice',[c.id],[],
+    {label:'展示【' + c.displayName + '】（' + c.rankText + '）'})), 'FireAttackReveal')
+  const game = view.game!
+  Object.assign(view.room,{modeName:'山前战场',modeId:'identity:classic-8',capacity:2})
+  Object.assign(game,{currentSeat:1,turnNumber:2})
+  Object.assign(game.players[0],{generalId:'classic:liu-bei',generalName:'刘备',portraitKey:'liu-bei',hand:cards,
+    equipment:[], handCount:7, handLimit:4, teamId:'team:shanhe-player',isTeamRevealed:true, factionId:'shu',
+    skills:['仁德','激将','煮酒'].map((name,i)=>({name,id:'skill-' + i,description:'技能说明'}))})
+  Object.assign(game.players[1],{generalId:'classic:zuo-ci',generalName:'左慈',portraitKey:'zuo-ci',hp:3,maxHp:3,
+    equipment:[], handCount:5, handLimit:3, teamId:'team:shanhe-enemy',isTeamRevealed:true, factionId:'qun'})
+  Object.assign(game.pendingDecision!,{sourceSeat:1,targetSeat:0,validCardIds:cards.map(c=>c.id),
+    prompt:'敌军 · 左慈 对你使用了【火攻】，请选择一张手牌展示。'})
+  view.cues = [{sequence:1,revision:15,kind:'Card',sourceSeat:1,targetSeats:[0],actorName:'左慈',label:'火攻',
+    nature:'Fire',cardKind:'FireAttack',publicCard:{...card(80,'FireAttack','Heart'),displayName:'火攻'}}]
+  return view
+}
+
+test('火攻直接选手牌，七张牌只有一组展示和取消，选中后可换牌',async ({page})=>{
+  const sent = await show(page,revealHand(),normal)
+  const confirm = page.getByRole('button',{name:'展示',exact:true})
+  const control = page.locator('.decision')
+  await expect(control.locator('.action-options,.available-materials')).toHaveCount(0)
+  await expect(control.locator('button')).toHaveCount(2)
+  await expect(confirm).toBeDisabled()
+  await expect(page.locator('.hand-card.playable')).toHaveCount(7)
+  for (const [width,height] of [[1332,993],[1320,790],[812,375],[390,844]]) {
+    await page.setViewportSize({width,height})
+    const enemy = (await page.locator('.station .face').boundingBox())!
+    const play = (await page.locator('.played .card-face').boundingBox())!
+    const buttons = (await control.boundingBox())!
+    expect(play.y).toBeGreaterThanOrEqual(enemy.y+enemy.height)
+    expect(play.y+play.height).toBeLessThanOrEqual(buttons.y+1)
+    await expect(confirm).toBeInViewport()
+    await expect(page.locator('.self .face')).toBeInViewport({ratio:.98})
+  }
+  const pick = async (id:number)=>page.locator('[data-card-id="' + id + '"]').click({position:{x:10,y:26}})
+  await pick(1)
+  await expect(confirm).toBeEnabled()
+  await page.getByRole('button',{name:'取消',exact:true}).click()
+  await expect(confirm).toBeDisabled()
+  await pick(1)
+  await pick(2)
+  await expect(page.locator('.hand-card[aria-pressed=true]')).toHaveCount(1)
+  await expect(page.locator('[data-card-id="2"]')).toHaveAttribute('aria-pressed','true')
+  expect(sent).toEqual([])
+  await confirm.click()
+  await expect.poll(()=>sent.map(a=>[a.actionId,a.cardIds])).toEqual([['choice:reveal-2',[]]])
+})
+
+test('火攻展示后看原牌和一张公开牌，自己的弃牌仍从手里选',async ({page})=>{
+  const view = revealHand()
+  const shown = {...card(98,'Slash','Club'),displayName:'杀',rank:10,rankText:'10'}
+  view.actions = [action('choice:pay','Choice',[7],[],{label:'弃置【杀】'}),
+    action('choice:pass','Choice',[],[],{isDecline:true,label:'不弃置'})]
+  const game = view.game!
+  Object.assign(game,{currentSeat:0,publicRevealedCards:[shown]})
+  Object.assign(game.pendingDecision!,{kind:'FireAttackDiscard',prompt:'弃置一张梅花手牌',sourceSeat:0,targetSeat:1,validCardIds:[7]})
+  Object.assign(view.cues[0],{sourceSeat:0,actorName:'刘备',targetSeats:[1]})
+  view.cues.push({sequence:2,revision:15,kind:'PublicReveal',sourceSeat:1,targetSeats:[],
+    actorName:'左慈',label:'展示【杀】',nature:'Normal',cardKind:'Slash',publicCard:shown})
+  const sent = await show(page,view,normal)
+  await expect(page.locator('.reference-cards,.available-materials,.action-options')).toHaveCount(0)
+  await expect(page.locator('.played-by')).toHaveText(['刘备 · 使用','左慈 · 展示'])
+  await expect(page.locator('.center-plays [data-fx-center] .card-face')).toHaveAttribute('data-kind','Slash')
+  for (const [width,height] of [[1320,790],[812,375],[390,844]]) {
+    await page.setViewportSize({width,height})
+    const row = (await page.locator('.center-plays').boundingBox())!
+    expect(row.x).toBeGreaterThanOrEqual(0)
+    expect(row.x+row.width).toBeLessThanOrEqual(width)
+    expect(row.y+row.height).toBeLessThanOrEqual((await page.locator('.decision').boundingBox())!.y+1)
+  }
+  await page.locator('.hand-card.playable').click()
+  await page.getByRole('button',{name:'弃置',exact:true}).click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:pay'])
+})
+
+test('同一张杀对左慈只确认普通杀，先选壮魄才转决斗',async ({page})=>{
+  const duel = () => {
+    const skillId = 'anniversary:zhuangpo'
+    const view = room([action('play:7','Duel',[1],[1],{skillId,playedCardKind:'Duel',label:'【壮魄】当【决斗】对 敌军 · 左慈 使用'}),
+      action('play:0','Slash',[1],[1],{label:'对 敌军 · 左慈 使用【杀】'}),action('end','EndPlay')])
+    const [me,enemy] = view.game!.players
+    me.generalName = '神许褚'
+    me.skills = [{name:'壮魄',id:skillId,description:'技能说明'}]
+    me.hand[0] = {...card(1,'Slash'),rank:8,rankText:'8',displayName:'杀'}
+    me.hand.push(card(12,'Slash','Club'),card(13,'Dodge','Diamond'))
+    me.handCount = me.hand.length
+    enemy.generalName = '左慈'
+    return view
+  }
+  const sent = await show(page,duel(),duel)
+  const slash = page.locator('[data-card-id="1"]')
+  const target = page.locator('[data-fx-seat="1"] > .face')
+  const skill = page.getByRole('button',{name:'壮魄',exact:true})
+  const choose = page.getByRole('button',{name:'确定',exact:true})
+  const cancel = page.getByRole('button',{name:'取消',exact:true})
+  const end = page.getByRole('button',{name:'结束出牌'})
+  const decision = page.locator('.decision')
+  await slash.click()
+  await expect(choose).toBeEnabled()
+  await expect(skill).toHaveAttribute('aria-pressed','false')
+  await expect(decision).toContainText('对 敌军 · 左慈 使用【杀】')
+  await expect(decision).not.toContainText(/具体操作|壮魄|决斗/)
+  await expect(decision.locator('.action-options')).toHaveCount(0)
+  await target.click()
+  await expect(choose).toBeDisabled()
+  await target.click()
+  await expect(choose).toBeEnabled()
+  await skill.click()
+  await expect(slash).toHaveAttribute('aria-pressed','false')
+  await expect(skill).toHaveAttribute('aria-pressed','true')
+  await expect(end).toHaveCount(0)
+  await expect(choose).toBeDisabled()
+  await slash.click()
+  await expect(decision).toContainText('决斗')
+  await expect(choose).toBeEnabled()
+  const ribbon = slash.locator('.as-card')
+  await expect(ribbon).toHaveText('决斗')
+  for (const [width,height] of [[320,568],[390,844],[1440,865]]) {
+    await page.setViewportSize({width,height})
+    const inset = await ribbon.evaluate(node => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      return node.closest('button')!.getBoundingClientRect().right - range.getBoundingClientRect().right
+    })
+    expect(inset).toBeGreaterThanOrEqual(-.5)
+  }
+  await cancel.click()
+  await expect(end).toBeEnabled()
+  await expect(skill).toHaveAttribute('aria-pressed','false')
+  expect(sent).toEqual([])
+  await slash.click()
+  await choose.click()
+  await expect(choose).toBeDisabled()
+  await skill.click()
+  await slash.click()
+  await choose.click()
+  await expect.poll(()=>sent.map(s=>[s.actionId,s.cardIds,s.targetSeats])).toEqual([['play:0',[],[]],['play:7',[],[]]])
+})
+
+test('谋武圣标记选人仅在确定时提交，跳过仍能从技能栏转杀',async ({page})=>{
+  const skillId = 'mou-mobile:wusheng'
+  const mark = (select=false) => {
+    const pair = (id:string) => choice(id,[],{'binding-id':'focus','skill-instance-id':'template:primary:'+skillId,
+      'program-action':id,'skill-id':skillId})
+    const view = prompt(select ? [choice('mark',[],{'program-action':'select-target','frame-id':'42',
+      'target-kind':'OtherLivingNonLord'},[1])] : [pair('activate'),pair('skip')])
+    const pending = view.game!.pendingDecision!
+    pending.skillPrompt = {name:'武圣',skillId,title:'武圣',instructions:'长篇技能介绍'}
+    pending.prompt = '是否发动【武圣】？'
+    view.game!.players[0].skills = [{id:skillId,name:'武圣',description:'长篇技能介绍'}]
+    return view
+  }
+  const play = () => {
+    const view = normal()
+    view.actions.push(action('play:9','Slash',[2],[1],{playedCardKind:'Slash',skillId,label:'武圣当杀'}))
+    view.game!.players[0].skills = mark().game!.players[0].skills
+    return view
+  }
+  const sent = await show(page,mark(),i=>i.actionId === 'choice:activate' ? mark(true) :
+    i.actionId === 'choice:mark' ? mark() : play())
+  const use = page.getByRole('button',{name:'武圣',exact:true})
+  const pick = page.getByRole('button',{name:'确定',exact:true})
+  const cancel = page.getByRole('button',{name:'取消',exact:true})
+  const promptArea = page.locator('.decision')
+  await expect(promptArea).not.toContainText(/长篇技能介绍|是否发动/)
+  await expect(use).toHaveAttribute('aria-pressed','true')
+  await expect(pick).toBeDisabled()
+  await page.locator('[data-fx-seat="1"] > .face').click()
+  await expect(pick).toBeEnabled()
+  expect(sent).toEqual([])
+  await pick.click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:activate','choice:mark'])
+  await expect(pick).toBeDisabled()
+  await cancel.click()
+  await expect(use).toHaveAttribute('aria-pressed','false')
+  await use.click()
+  await expect(promptArea).not.toContainText(/是否发动|结束/)
+  const second = page.locator('.hand-card[data-card-id="2"]')
+  await expect(second).toHaveClass(/playable/)
+  await second.click()
+  await pick.click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:activate','choice:mark','choice:skip','play:9'])
+})
+
+test('响应时取消武圣只撤回选牌，仍可打出手里的杀',async ({page})=>{
+  const skillId = 'classic:wusheng'
+  const view = room([action('choice:normal','Choice',[1]),action('choice:as','Choice',[2],[],{skillId,playedCardKind:'Slash'}),
+    action('choice:pass','Choice',[],[],{isDecline:true,label:'放弃打出杀'})],'RespondSlash')
+  view.game!.pendingDecision!.choices = [choice('normal',[1],{}),choice('as',[2],{'conversion-skill-id':skillId}),choice('pass',[],{})]
+  view.game!.players[0].skills = [{id:skillId,name:'武圣',description:'长篇说明'}]
+  const sent = await show(page,view,normal)
+  await page.getByRole('button',{name:'武圣',exact:true}).click()
+  await page.locator('.hand-card[data-card-id="2"]').click()
+  await expect(page.getByRole('button',{name:'放弃打出杀'})).toHaveCount(0)
+  await page.getByRole('button',{name:'取消',exact:true}).click()
+  await expect(page.getByRole('button',{name:'放弃打出杀'})).toBeEnabled()
+  expect(sent).toEqual([])
+  await page.locator('.hand-card[data-card-id="1"]').click()
+  await page.locator('.decision button.primary').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:normal'])
+})
+
+test('朱雀羽扇先确认杀和目标，再选择是否发动，撤销不提前提交',async ({page})=>{
+  const pair = () => {
+    const view = room([action('normal','Slash',[1],[1],{label:'普通杀'}),
+      action('fan','Slash',[1],[1],{playedCardKind:'FireSlash',label:'朱雀羽扇火杀'}),action('end','EndPlay')])
+    view.game!.players[0].equipment = [card(55,'ZhuqueFan')]
+    return view
+  }
+  const sent = await show(page,pair(),pair)
+  const attack = page.locator('.hand-card').first()
+  const decision = page.locator('.decision')
+  await attack.click()
+  await expect(decision.locator('.action-options')).toHaveCount(0)
+  await decision.getByRole('button',{name:'确定',exact:true}).click()
+  await expect(decision).toHaveAttribute('data-prompt','ZhuqueFan')
+  await expect(decision.locator('button')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(attack).toHaveAttribute('aria-pressed','false')
+  expect(sent).toEqual([])
+  for (const [button,id] of [['发动','fan'],['不发动','normal']]) {
+    await page.keyboard.press('1')
+    await page.keyboard.press('Enter')
+    await expect(decision).toContainText('是否发动【朱雀羽扇】')
+    await decision.getByRole('button',{name:button,exact:true}).click()
+    await expect.poll(()=>sent.at(-1)?.actionId).toBe(id)
+    await expect(attack).toHaveAttribute('aria-pressed','false')
+  }
+  expect(sent.map(s=>s.actionId)).toEqual(['fan','normal'])
+})
+
+test('寒冰剑先询问是否发动，之后同一区域选暗牌和装备',async ({page})=>{
+  const start = prompt([choice('yes',[],{action:'ice-sword-activate'}),choice('no',[],{action:'ice-sword-damage'})])
+  Object.assign(start.game!.pendingDecision!,{kind:'IceSword',skillPrompt:undefined,prompt:'是否发动【寒冰剑】？'})
+  const take = prompt([choice('slot',[],{action:'ice-sword-discard','slot-index':'0','target-zone':'hand'},[1]),
+    choice('gear',[7],{action:'ice-sword-discard','target-zone':'equipment'},[1])])
+  Object.assign(take.game!.pendingDecision!,{kind:'IceSword',skillPrompt:undefined,prompt:'请选择弃置的第一张牌。'})
+  const sent = await show(page,start,i=>i.actionId === 'choice:yes' ? take : normal())
+  const central = page.locator('.decision')
+  await expect(central.locator('.action-options,.available-materials')).toHaveCount(0)
+  await expect(central.locator('.actions button')).toHaveText(['发动','不发动'])
+  await central.getByRole('button',{name:'发动',exact:true}).click()
+  await expect(central.locator('.action-options .concealed-card')).toHaveCount(1)
+  await expect(central.locator('.action-options .card-face[data-kind=Dilu]')).toBeVisible()
+  await expect(central.locator('.available-materials')).toHaveCount(0)
+  await central.locator('.action-options .card-face[data-kind=Dilu]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:yes','choice:gear'])
+})
+
+test('技能栏按一、二、三、六项靠底排列，无费用技能从原位直接发动',async ({page})=>{
+  const data = (count:number) => {
+    const next = normal()
+    const me = next.game!.players[0]
+    me.generalName = '挑战者'
+    me.skills = Array.from({length:count},(_,i)=>({
+      name:i === count-1 ? '煮酒' : '技' + (i+1),id:'rail-' + i,description:'技能说明',tags:i === count-1 ? 'None' : 'Locked',
+    }))
+    next.actions.push(action('brew-' + count,'UseProgramSkill',[],[],{skillId:me.skills[count-1].id!,label:'发动【煮酒】'}))
+    return next
+  }
+  const counts = [1,2,3,6]
+  let step = 0
+  const sent = await show(page,data(counts[step]),()=>++step === counts.length ? normal() : data(counts[step]))
+  for (const count of counts) {
+    const buttons = page.locator('.skill-rail button')
+    await expect(buttons).toHaveCount(count)
+    await expect(page.locator('.action-options')).toHaveCount(0)
+    const positions = await buttons.evaluateAll(els=>els.map(el=>{
+      const {x,y,bottom,right} = el.getBoundingClientRect()
+      return {x,y,bottom,right}
+    }))
+    expect(new Set(positions.map(p=>p.x)).size).toBe(count <= 2 ? 1 : 2)
+    expect(new Set(positions.map(p=>p.y)).size).toBe(count <= 2 ? count : Math.ceil(count/2))
+    if (count === 3) expect(positions[2].x).toBe(positions[1].x)
+    const portrait = (await page.locator('.self').boundingBox())!
+    const hand = (await page.locator('.hand-card').first().boundingBox())!
+    const gear = (await page.locator('.gear').boundingBox())!
+    expect(gear.x + gear.width).toBeLessThanOrEqual(hand.x)
+    expect(hand.x-gear.x-gear.width).toBeLessThan(20)
+    expect(positions.at(-1)!.right).toBeLessThanOrEqual(portrait.x)
+    expect(Math.abs(positions.at(-1)!.bottom - portrait.y - portrait.height)).toBeLessThan(14)
+    await page.getByRole('button',{name:'煮酒',exact:true}).click()
+    await expect.poll(()=>sent.length).toBe(counts.indexOf(count)+1)
+  }
+  expect(sent.map(i=>i.actionId)).toEqual(['brew-1','brew-2','brew-3','brew-6'])
+})
+
+test('主动技能先点技能栏再选手牌和装备，贯石斧从下方选足两张',async ({page})=>{
+  const skill = {id:'boundary:zhiheng',name:'制衡',description:'弃置任意张牌'}
+  const view = room([action('skill','UseProgramSkill',[],[],{
+    skillId:skill.id, label:'发动【制衡】', minCards:1,maxCards:3,cardIds:[1,3,5],
+  }),action('end','EndPlay')])
+  view.game!.players[0].skills=[skill]
+  const axe = room([action('choice:a','Choice',[1,5],[],{label:'弃置两张牌'}),
+    action('choice:b','Choice',[2,3],[],{label:'弃置两张牌'}),
+    action('choice:skip','Choice',[],[],{isDecline:true,label:'不发动'})],'StoneAxe')
+  const sent = await show(page,view,i=>i.actionId === 'skill' ? axe : normal())
+  await expect(page.locator('.decision .action-options')).toHaveCount(0)
+  await expect(page.locator('.hand-card.playable')).toHaveCount(0)
+  await page.getByRole('button',{name:'制衡',exact:true}).click()
+  const button = page.getByRole('button',{name:'发动制衡'})
+  await expect(button).toBeDisabled()
+  await expect(page.locator('.available-materials')).toHaveCount(0)
+  await page.locator('.gear button').click()
+  await expect(page.locator('.gear button')).toHaveAttribute('aria-pressed','true')
+  await page.locator('[data-card-id="1"]').click()
+  await expect(button).toBeEnabled()
+  expect(sent).toHaveLength(0)
+  await button.click()
+  await expect(page.locator('.decision')).toHaveAttribute('data-prompt','StoneAxe')
+  expect(sent[0].cardIds).toEqual([5,1])
+  await expect(page.locator('.action-options,.available-materials')).toHaveCount(0)
+  await page.locator('[data-card-id="1"]').click()
+  await expect(page.locator('.decision .primary')).toBeDisabled()
+  await page.locator('.gear button').click()
+  await expect(page.locator('.decision .primary')).toBeEnabled()
+  expect(sent).toHaveLength(1)
+  await page.locator('.decision .primary').click()
+  await expect.poll(()=>sent.map(i=>i.actionId)).toEqual(['skill','choice:a'])
+})
+
 test('a forced hand permits a separate published Hulao weapon recast', async ({page}) => {
   const view = normal()
   view.room.modeId = 'activity:hulao-2022'

@@ -21,7 +21,24 @@ function prepare(view: RoomView, action: LanAction): RoomInput | null {
   let model = projectDecision(view)
   if (model.state.shopActions.includes(action)) return model.shopInput(action.id)
   const pick = (draft: Draft) => { model = projectDecision(view, draft) }
-  if (action.kind === 'DiscardCards') {
+  if (action.skillId && model.state.railSkills.has(action.skillId) && !model.state.options.includes(action))
+    pick(model.selectSkill(action.skillId))
+  if (action.kind === 'UseProgramSkill' && !model.state.selectedAction &&
+      !model.state.options.includes(action) && action.minCards) {
+    // Material-driven conversions choose the output only after the hand or
+    // equipment payment. Use the advertised set just as the card buttons do.
+    while (model.state.selectedCards.length < action.minCards) {
+      const id = action.cardIds?.find(id => !model.state.selectedCards.includes(id) &&
+        model.state.availableCards.includes(id))
+      if (id == null) return null
+      pick(model.selectCard(id))
+    }
+  }
+  if (action.kind === 'UseEquipmentEffect' && !model.state.options.includes(action)) {
+    const me = view.game!.players.find(p => p.seat === view.viewerSeat)!
+    assert(me.equipment.some(card => card.kind === action.equipmentKind), 'Missing equipment activation')
+    pick(model.selectAction(action.id))
+  } else if (action.kind === 'DiscardCards') {
     assert.equal(model.state.selectedAction, action)
   } else if (action === model.state.endAction || model.state.options.includes(action) &&
       (!action.fixedCardIds.length || !action.fixedCardIds.every(id => model.state.availableCards.includes(id)))) {
@@ -63,6 +80,11 @@ function checkSeat(view: RoomView, connection: RoomConnection) {
   const { game, actions } = view
   assert(game)
   assert.equal(game.seed, null, 'The setup seed is private')
+  if (game.modeKind === 'NationalWarLite') assert.equal(view.printedFactions, undefined)
+  for (const id of Object.keys(view.printedFactions ?? {})) {
+    assert(game.players.some(p => !p.identityConcealed && p.isGeneralPublic && p.generalId === id),
+      'A nameplate must not identify a concealed general')
+  }
   for (const p of game.players) {
     if (p.seat === connection.seat) continue
     if (!p.isRoleRevealed) assert.equal(p.role, null, 'Unexpected identity disclosure')

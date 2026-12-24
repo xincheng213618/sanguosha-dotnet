@@ -44,7 +44,13 @@ export interface EnhancementEditor extends Editor {
   maximum:number
   finish?:string
 }
-export type Arrangement = StackEditor | DeliveryEditor | PaymentEditor | ExchangeEditor | ReserveEditor | EnhancementEditor
+interface FocusEditor extends Editor {
+  kind:'focus'
+  seats:number[]
+  target?:number
+  offer?:{activate:string; skip:string}
+}
+export type Arrangement = FocusEditor | StackEditor | DeliveryEditor | PaymentEditor | ExchangeEditor | ReserveEditor | EnhancementEditor
 
 // Same values as CurrentCardEnhancement. The outgoing action is always the
 // exact combination handle offered by the server, never a client-built mask.
@@ -62,6 +68,31 @@ export function initialArrangement(view: RoomView, prompt: PendingDecision | nul
   const bound = (occurrence: string) => {
     const scope = JSON.stringify([view.room.id, view.viewerSeat, prompt.kind, prompt.skillPrompt?.skillId, occurrence])
     return {scope, key: JSON.stringify([scope, prompt.promptId.value, prompt.revision])}
+  }
+  // The mobile edition's start-of-phase designation is independent of its
+  // hand conversion. Defer accepting this optional trigger until a player
+  // explicitly confirms a portrait. Never infer a hidden lord from a seat.
+  if (prompt.kind === 'ProgramTrigger' && prompt.skillPrompt?.skillId === 'mou-mobile:wusheng' &&
+      view.game?.currentSeat === view.viewerSeat && prompt.choices.length && prompt.choices.length === view.actions.length &&
+      prompt.choices.every(c => !c.cards.length && !c.contentIds.length &&
+        view.actions.some(a => a.kind === 'Choice' && a.id === choiceId(c)))) {
+    const offered = prompt.choices.length === 2 && prompt.choices.every(c =>
+      !c.targets.length && c.parameters['binding-id'] === 'focus' &&
+      c.parameters['skill-id'] === prompt.skillPrompt!.skillId && !!c.parameters['skill-instance-id'] &&
+      c.parameters['skill-instance-id'] === prompt.choices[0].parameters['skill-instance-id'])
+    const accept = prompt.choices.find(c => c.parameters['program-action'] === 'activate')
+    const skip = prompt.choices.find(c => c.parameters['program-action'] === 'skip')
+    const scope = (offset:number) => bound('focus/' + (prompt.revision + offset) + '/' + (prompt.promptId.value + offset))
+    if (offered && accept && skip) {
+      const seats = view.game.players.filter(p => p.isAlive && p.seat !== view.viewerSeat && p.role !== 'Lord').map(p => p.seat)
+      if (seats.length) return {...scope(1),kind:'focus',seats,offer:{activate:choiceId(accept),skip:choiceId(skip)}}
+    }
+    if (prompt.choices.every(c => c.targets.length === 1 && c.parameters['program-action'] === 'select-target' &&
+        c.parameters['target-kind'] === 'OtherLivingNonLord' && c.parameters['frame-id'] &&
+        c.parameters['frame-id'] === prompt.choices[0].parameters['frame-id'])) {
+      const seats = prompt.choices.map(c => c.targets[0])
+      if (new Set(seats).size === seats.length) return {...scope(0),kind:'focus',seats}
+    }
   }
   const enhance = prompt.choices.find(c => c.parameters['program-action'] === 'current-card-enhancement' &&
     c.parameters['enhancement-option'] === 'confirm')
@@ -186,7 +217,14 @@ export function arrangementStep(plan: Arrangement, active: Arrangement | null, p
   if (plan.kind === 'reserve' && active.kind === 'reserve') return reserveStep(plan,active,prompt)
   let choice: PromptChoice | undefined
   let remaining: Arrangement | null = null
-  if (plan.kind === 'enhance' && active.kind === 'enhance' && plan.key === active.key) {
+  if (plan.kind === 'focus' && active.kind === 'focus') {
+    if (plan.target == null || !active.seats.includes(plan.target)) return null
+    if (active.offer) {
+      if (plan.key !== active.key || !plan.offer) return null
+      return {actionId:active.offer.activate, remaining:plan}
+    }
+    choice = prompt.choices.find(c => c.targets[0] === plan.target)
+  } else if (plan.kind === 'enhance' && active.kind === 'enhance' && plan.key === active.key) {
     if (!plan.selected.length || plan.selected.length > active.maximum) return null
     const flags = plan.selected.reduce((mask,bit) => mask | bit,0)
     choice = prompt.choices.find(c => c.parameters['enhancement-option'] === 'confirm' &&

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cardArt, cardIndex, cardTile } from './art'
 import type { CardSnapshot } from './game/protocol'
 import './card-face.css'
@@ -15,7 +16,7 @@ const printedReach: Record<string,number> = {
 }
 const variant: Record<string,string> = { FireSlash:'火', ThunderSlash:'雷', ColdSlash:'冰' }
 
-export function CardFace({ card, kind, label }: {card?: CardSnapshot; kind?: string; label?: string}) {
+export function CardFace({ card, kind, label, viewAs }: {card?: CardSnapshot; kind?: string; label?: string; viewAs?:string}) {
   const image = kind || card?.kind
   const known = typeof image === 'string' && image.length > 0
   const info = known ? cardIndex.get(image) : undefined
@@ -23,6 +24,9 @@ export function CardFace({ card, kind, label }: {card?: CardSnapshot; kind?: str
   const tile = known ? cardTile(image) : undefined
   const red = card?.suit === 'Diamond' || card?.suit === 'Heart'
   const rank = card && /^(?:[2-9AJQK]|10)$/.test(card.rankText)
+  const effective = viewAs || card?.identityKind
+  const converted = effective && (viewAs || effective !== image) && cardIndex.get(effective)?.displayName
+  const lines = converted && converted.length > 2 ? 2 : 1
   const element = known ? variant[image] : ''
   const title = element && name.endsWith('杀') ? '杀' : name
   const stamp = info?.slot ?? info?.categoryName.replace(/牌$/,'')
@@ -46,6 +50,11 @@ export function CardFace({ card, kind, label }: {card?: CardSnapshot; kind?: str
       {rank ? <img src={'/art/Cards/rank-' + (red ? 'red_' : 'black_') + card.rankText + '.png'} alt=""/> :
         <small>{card.rankText}</small>}
       <img src={'/art/Cards/suit-' + card.suit.toLowerCase() + '.png'} alt=""/>
+    </span>}
+    {converted && <span className="as-card" data-view-as={effective} aria-label={'当' + converted}
+      style={{'--as-chars':converted.length, '--as-lines':lines,
+        '--as-columns':Math.ceil(converted.length / lines)} as CSSProperties}>
+      {converted}
     </span>}
     {card?.skillMarkLabel && <span className="card-mark">{card.skillMarkLabel}</span>}
   </span>

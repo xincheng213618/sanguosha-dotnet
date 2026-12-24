@@ -23,7 +23,7 @@
 
 ## 推进与暂停
 
-`AdvanceCommand` 推进到输入或终局边界，`AdvanceOneStepCommand` 推进一步。房间在服务端推进规则与限时操作，浏览器按事件序号播放演出。跳过演出只影响当前画面。遇到玩家输入时，Core 通过 `PendingDecision` 公布候选，接受相应命令后在原帧续接。候选、付款和子结果的归属见 [帧与续接契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
+`AdvanceCommand` 推进到输入或终局边界，`AdvanceOneStepCommand` 推进一步。房间在服务端推进规则与限时操作，浏览器按事件序号播放演出。关闭战斗特效只影响当前浏览器的画面。遇到玩家输入时，Core 通过 `PendingDecision` 公布候选，接受相应命令后在原帧续接。候选、付款和子结果的归属见 [帧与续接契约](content/skill-composition/contracts/RUNTIME_BOUNDARIES.md#owning-frames-delivery-and-invocation)。
 
 ## 规则执行
 

@@ -75,6 +75,7 @@ export interface RoomView {
   actions: LanAction[]
   messages: string[]
   cues: BattleCue[]
+  printedFactions?: Record<string, string>
   quickIdentity?: CreateRoomRequest
   summary?: import('../history').HistoryEntry | null
   clockRunning?: boolean
@@ -196,6 +197,8 @@ export interface PlayerSnapshot {
   survivalRank?: number
   wenheChampionMarkUsed?: boolean
   wushuangTacticIds?: number[]
+  wushuangExtraSkillIds?: string[]
+  wushuangFreeSkillSlots?: number
   shanheTactics?: ShanheTactic[]
   hp: number
   maxHp: number
@@ -341,7 +344,7 @@ export interface GameSnapshot {
     declarationId: number; ownerSeat: number; actorSeat: number; declaredKind: string
     targetSeats: number[]; isRevealed: boolean; revealedCard?: CardSnapshot; ownerCost?: CardSnapshot
   }[]
-  harvestPickerSeat?: number
+  harvestPickerSeat?: number | null
   privateRevealedCards?: CardSnapshot[]
   friendPredictions?: { ownerSeat: number; predictionId: number; values: string[]; index: number; correct: number; revealed: boolean }[]
   turnProhibitedPhysicalCards?: { recipientSeat: number; turnNumber: number; turnSeat: number; cardIds: number[] }[]
@@ -448,6 +451,7 @@ export interface BattleCue {
   nature: string
   cardKind?: string
   publicCard?: CardSnapshot
+  harvest?: { stage: 'Open' | 'Pick' | 'Close'; key: number; cards?: CardSnapshot[]; slot?: number }
   skillId?: string
   hpDelta?: number
   remainingHp?: number

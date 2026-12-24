@@ -3,12 +3,13 @@ import type { BattleDirector } from './effects'
 import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
 import { api } from './transport'
 import { impact, latestCard, opening, type VisibleTable } from './game/visible'
+import { harvestSnapshot } from './game/harvest'
 import { cardArt } from './art'
 import type { Preferences } from './preferences'
 import { soundNotice } from './battleFeedback'
 import { useBattleSounds } from './useBattleSounds'
 
-export function useDirector(seat: number, speed: number, onImpact: (cue: BattleCue, scrubbing: boolean) => void, onIdle: () => void,
+export function useDirector(seat: number, speed: number, onImpact: (cue: BattleCue, scrubbing: boolean, group?: BattleCue[]) => void, onIdle: () => void,
   onProgress?: (progress: number) => void, enabled = true) {
   const host = useRef<HTMLDivElement>(null)
   const [director, setDirector] = useState<BattleDirector>()
@@ -35,7 +36,7 @@ export function useDirector(seat: number, speed: number, onImpact: (cue: BattleC
         getViewerSeat: () => seat,
         cardArt: kind => kind ? cardArt(kind) : undefined,
         portrait: s => getSeat(s)?.querySelector<HTMLImageElement>('[data-fx-portrait]')?.src,
-        onImpact: (cue, scrubbing) => callbacks.current.onImpact(cue, scrubbing),
+        onImpact: (cue, scrubbing, group) => callbacks.current.onImpact(cue, scrubbing, group),
         onProgress: (progress: number) => callbacks.current.onProgress?.(progress),
         onIdle: () => callbacks.current.onIdle(),
       })
@@ -53,32 +54,31 @@ export function useDirector(seat: number, speed: number, onImpact: (cue: BattleC
 }
 
 function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
-  return { players: game.players, current: game.currentSeat, log: cues, lastCard: latestCard(cues),
+  return { players: game.players, viewer: game.humanSeat, current: game.currentSeat, log: cues, lastCard: latestCard(cues),
+    harvest: harvestSnapshot(game, cues),
     piles: {draw:game.drawPileCount, discard:game.discardPileCount} }
 }
 
 export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null) {
   const [table, show] = useState(() => snapshot(game, view.cues))
   const [playing, setPlaying] = useState(false)
-  const [pace, setPace] = useState<'normal' | 'paused' | 'fast'>('normal')
-  const recovering = useRef<RoomView | null>(null)
   const previous = useRef(view)
-  const sequence = useRef(view.cues.at(-1)?.sequence ?? 0)
+  const session = useRef(0)
   const sounds = useBattleSounds(prefs, game)
   const deferred = useRef<ReturnType<typeof soundNotice>>(undefined)
 
   function settle() {
-    if (recovering.current) return
     sounds.current?.notify(deferred.current)
     deferred.current = undefined
     show(snapshot(game, view.cues))
     setPlaying(false)
-    setPace('normal')
   }
-  const speed = pace === 'paused' ? 0 : pace === 'fast' ? 4 : prefs.speed
-  const { host, director, failed } = useDirector(view.viewerSeat, speed, cue => {
+
+  const { host, director, failed } = useDirector(view.viewerSeat, 1, (cue, _, group) => {
     sounds.current?.play(cue)
-    show(current => impact(current, cue, game.players))
+    show(current => group
+      ? group.reduce((state, fact) => impact(state, fact, game.players), current)
+      : impact(current, cue, game.players))
   }, settle, undefined, prefs.effects)
 
   useEffect(() => {
@@ -88,78 +88,70 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     }
   }, [director,table.players])
 
-  function skip() {
-    recovering.current = null
-    sequence.current = view.cues.at(-1)?.sequence ?? sequence.current
-    previous.current = view
-    deferred.current = undefined
-    sounds.current?.stop()
-    director?.clear()
-    settle()
-  }
-
-  function step() {
-    setPace('paused')
-    director?.step()
-  }
-
+  useLayoutEffect(() => () => { session.current++ }, [])
   useLayoutEffect(() => {
     const old = previous.current
-    const cursor = sequence.current
-    const fresh = view.cues.filter(cue => cue.sequence > cursor)
-    const gap = fresh.length > 0 && fresh[0].sequence !== cursor + 1
-    if (gap && seat && prefs.effects && director && !game.wushuang?.canShop && !document.hidden) {
-      // Keep the pre-impact table on screen while fetching only the missing
-      // public facts. A later version, Skip, or unmount cancels this delivery.
-      recovering.current = view
-      setPlaying(true)
-      const through = fresh[0].sequence - 1
-      let active = true
-      const complete = (prefix: BattleCue[]) => {
-        if (!active || recovering.current !== view) return
-        recovering.current = null
-        const ok = prefix.length === through - cursor && prefix.every((c,i) => c.sequence === cursor + i + 1)
-        deliver(ok ? [...prefix, ...fresh] : fresh, !ok)
-      }
-      void api.cues(seat, cursor, through).then(complete, () => complete([]))
-      return () => {
-        active = false
-        if (recovering.current === view) recovering.current = null
-      }
+    previous.current = view
+    const cursor = old.cues.at(-1)?.sequence ?? 0
+    const through = view.cues.at(-1)?.sequence ?? 0
+    const reset = old.room.id !== view.room.id || old.viewerSeat !== view.viewerSeat ||
+      game.revision < (old.game?.revision ?? 0) || through < cursor
+    if (reset) session.current++
+    const fresh = reset || old === view ? [] : view.cues.filter(c => c.sequence > cursor)
+    if (seat?.roomId === view.room.id && seat.seat === view.viewerSeat && fresh.length && fresh[0].sequence > cursor + 1) {
+      // Refill the public journal in the background. A late reply must never
+      // replay a turn, overwrite a newer decision or cross a room/restore.
+      const generation = session.current
+      const after = Math.max(cursor, through - 400)
+      const until = fresh[0].sequence - 1
+      void api.cues(seat, after, until).then(prefix => {
+        if (generation !== session.current || prefix.length !== until - after ||
+            !prefix.every((c,i) => c.sequence === after + i + 1)) return
+        show(current => ({ ...current, log: [
+          ...current.log.filter(c => c.sequence <= after), ...prefix,
+          ...current.log.filter(c => c.sequence > until),
+        ].slice(-400) }))
+      }, () => { /* The newest public tail remains authoritative. */ })
     }
-    deliver(fresh, gap)
 
-    function deliver(batch: BattleCue[], missing: boolean) {
-      previous.current = view
-      sequence.current = view.cues.at(-1)?.sequence ?? cursor
-      const notice = old !== view && sounds.current ? soundNotice(old, view) : undefined
-      if (!missing && !document.hidden && batch.length) sounds.current?.prepare(batch, game, prefs)
-      if (!prefs.effects || !director || missing || document.hidden) {
-        director?.clear()
-        deferred.current = undefined
-        if (missing || document.hidden) sounds.current?.stop()
-        else if (batch.length || notice) sounds.current?.batch(batch, notice)
-        show(snapshot(game, view.cues))
-        setPlaying(false)
-        setPace('normal')
-        return
-      }
-      if (old === view) return
-      if (notice) {
-        if (playing || batch.length) deferred.current = notice
-        else sounds.current?.notify(notice)
-      } else if (old.game?.pendingDecision && !game.pendingDecision) deferred.current = undefined
-      if (!batch.length) {
-        if (!playing) show(snapshot(game, view.cues))
-        return
-      }
-      // Reveal the chosen portraits for the first draw, with pre-impact HP.
-      if (old.game?.players.some(p => !p.isGeneralPublic) && game.players.every(p => p.isGeneralPublic)) {
-        show(current => ({ ...current, players: opening(game.players,batch,view.viewerSeat), piles:undefined }))
-      }
-      setPlaying(true)
-      director.enqueue(batch)
+    const notice = !reset && old !== view && sounds.current ? soundNotice(old, view) : undefined
+    if (!document.hidden && fresh.length) sounds.current?.prepare(fresh, game, prefs)
+    const local = game.pendingDecision?.playerSeat === view.viewerSeat
+    // At the first deal the duel emblem takes the place of overlapping
+    // passive tactic cut-ins. Real plays, damage and other effects still run.
+    const firstDeal = game.wushuang && old.game?.turnNumber === 0 && game.turnNumber === 1 &&
+      fresh.every(c => c.kind === 'Turn' || c.kind === 'Draw' ||
+        c.kind === 'Skill' && c.skillId?.startsWith('wushuang:tactic-'))
+    const immediate = reset || !prefs.effects || !director || document.hidden || firstDeal ||
+      game.wushuang?.canShop || game.pendingDecision?.kind === 'SelectGeneral'
+    if (immediate) {
+      director?.clear()
+      deferred.current = undefined
+      if (reset || document.hidden) sounds.current?.stop()
+      else if (fresh.length || notice) sounds.current?.batch(fresh, notice)
+      show(snapshot(game, view.cues))
+      setPlaying(false)
+      return
     }
+    if (old === view) return
+    if (notice) deferred.current = notice
+    else if (old.game?.pendingDecision && !game.pendingDecision) deferred.current = undefined
+    if (!fresh.length) {
+      if (!playing || (local && old.game?.pendingDecision?.promptId.value !== game.pendingDecision?.promptId.value)) {
+        if (playing) director.clear()
+        settle()
+      }
+      return
+    }
+
+    // A newer authoritative batch supersedes any unfinished animation. Commit
+    // its predecessor once before starting the new one, never queue behind it.
+    if (playing && old.game) show(snapshot(old.game, old.cues))
+    if (old.game?.players.some(p => !p.isGeneralPublic) && game.players.every(p => p.isGeneralPublic)) {
+      show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined }))
+    }
+    setPlaying(true)
+    director.enqueue(fresh, local)
   }, [view, game, prefs.effects, director, seat])
-  return { host, table, playing, skip, failed, pace, setPace, step }
+  return { host, table, playing, failed }
 }

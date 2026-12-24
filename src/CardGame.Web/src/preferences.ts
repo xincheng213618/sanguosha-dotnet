@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
-import { artKey, skins } from './art'
+import { artKey, requirePortraitIndex, skins } from './art'
 
 export interface Preferences {
   name: string
   avatar: string
   skins: Record<string, string>
-  speed: number
   effects: boolean
   sounds: boolean
   volume: number
@@ -29,7 +28,6 @@ function read(): Preferences {
     name: (typeof prefs.name === 'string' && prefs.name.trim()) || '行云' + Math.floor(Math.random() * 900 + 100),
     avatar: typeof prefs.avatar === 'string' && prefs.avatar || 'classic:zhao-yun',
     skins: object(prefs.skins) ? Object.fromEntries(Object.entries(prefs.skins).filter(([,id]) => typeof id === 'string')) : {},
-    speed: [0.7, 1, 2].includes(Number(prefs.speed)) ? Number(prefs.speed) : 1,
     effects: typeof prefs.effects === 'boolean' ? prefs.effects : !matchMedia('(prefers-reduced-motion: reduce)').matches,
     sounds: prefs.sounds === true,
     volume: volume(prefs.volume) ? prefs.volume : .4,
@@ -54,6 +52,7 @@ export async function desktopSettings(file: File) {
   const original = data.GeneralSkins ?? {}
   if (!object(original) || Object.keys(original).length > 512)
     throw new Error('皮肤设置格式不正确。')
+  if (Object.keys(original).length) await requirePortraitIndex()
   const active = new Map<string, string>()
   let ignored = 0
   for (const [id, skin] of Object.entries(original)) {

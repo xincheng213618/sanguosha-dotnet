@@ -164,9 +164,9 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
     const task = window.setTimeout(() => {
       if (document.hidden) { pilot(false); return }
       void act({ operation: 'bot' })
-    }, auto ? Math.max(150, 660 / profile.prefs.speed) : 80)
+    }, auto && profile.prefs.effects ? 360 : 40)
     return () => window.clearTimeout(task)
-  }, [auto, combat, complete, busy, panel, error, game, profile.prefs.speed])
+  }, [auto, combat, complete, busy, panel, error, game, profile.prefs.effects])
 
   if (!setup || !view || !selection.edition) return <main className="sh-loading">
     <h1>山河图</h1>
