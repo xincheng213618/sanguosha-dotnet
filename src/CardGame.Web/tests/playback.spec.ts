@@ -116,6 +116,35 @@ test('浏览器暂停绘制时仍能回到本席操作', async ({page}) => {
   expect(sends).toEqual([])
 })
 
+test('首帧晚于本席还手时保留火杀命中，恢复绘制不会再结算一次', async ({page}) => {
+  await page.addInitScript(() => {
+    const frame = requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = run => frame(function resume(time) {
+      if (document.documentElement?.hasAttribute('data-stop-drawing')) frame(resume)
+      else run(time)
+    })
+  })
+  const {sends, update} = await liveRoom(page)
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => {
+    document.documentElement.setAttribute('data-stop-drawing','')
+    resolve()
+  })))
+  update([
+    {...event(1,'Card'), cardKind:'FireSlash', targetSeats:[0], nature:'Fire'},
+    {...event(2,'Damage'), sourceSeat:1, targetSeats:[0], nature:'Fire', hpDelta:-1, remainingHp:2},
+  ], 2)
+  await page.waitForFunction(() => document.querySelector('.fighter.self')?.getAttribute('data-hp') === '2' &&
+    !!document.querySelector('.decision'), undefined, {polling:20, timeout:1800})
+  await page.evaluate(() => document.documentElement.removeAttribute('data-stop-drawing'))
+  await page.waitForFunction(() => !!document.querySelector<HTMLElement>('.fighter.self [data-fx-portrait]')?.style.translate,
+    undefined, {polling:15, timeout:1500})
+  await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+  await page.getByRole('button',{name:'战报',exact:true}).click()
+  await expect(page.locator('.journal .log p')).toHaveCount(2)
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','2')
+  expect(sends).toEqual([])
+})
+
 test('实战只有动画开关，关闭立即同步，重新启用不会重播旧命中', async ({page}) => {
   const {sends, update} = await liveRoom(page)
   await page.getByRole('button',{name:'设置',exact:true}).click()

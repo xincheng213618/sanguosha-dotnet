@@ -84,7 +84,7 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     erase()
   }
 
-  function advance(time: number) {
+  function advance(time: number, draw = true) {
     cursor = time
     const stamp = generation
     for (const entry of entries) {
@@ -112,14 +112,27 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       if (practice) options.onIdle()
     } else {
       while (entries.length && entries[0].beat.end <= time) entries.shift()
-      render()
+      if (draw) render()
     }
+  }
+
+  function releaseDecision() {
+    // Chromium can run timers before the first composite resumes. Commit the
+    // facts on time, but let the first real frame show contact once. A newer
+    // batch, a hidden tab or a long suspension must discard the leftover art.
+    const tail = (end - contact) / rate
+    if (document.hidden || painted || tail <= 0) return advance(end)
+    const stamp = generation
+    advance(contact, false)
+    if (stamp !== generation) return
+    last = 0
+    deadline = window.setTimeout(clear, tail * 1000)
   }
 
   function tick() {
     if (!ticking || destroyed) return
     const now = performance.now()
-    const dt = (now - last) / 1000
+    const dt = last ? (now - last) / 1000 : 0
     last = now
     // The live clock includes dropped frames. Only a practice replay may
     // stretch after a slow frame to keep the demonstration easy to follow.
@@ -182,7 +195,7 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       else {
         // A visible but occluded tab can stop receiving animation frames.
         // No decision may depend on the browser drawing a final frame.
-        if (localDecision) deadline = window.setTimeout(() => advance(end), 1000 * contact / rate + 80)
+        if (localDecision) deadline = window.setTimeout(releaseDecision, 1000 * contact / rate + 80)
         play()
       }
     },
