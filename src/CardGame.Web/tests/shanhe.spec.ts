@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { JourneyView } from '../src/shanhe/protocol'
+import type { Command, JourneyView } from '../src/shanhe/protocol'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const click = (page: Page, name: string) => button(page, name).click()
@@ -134,6 +134,23 @@ test('山河册 · 桌面版进度、研习、方案复制、出征草拟和结�
   expect((await state(page)).run?.extraSkills).toHaveLength(1)
 })
 
+async function checkMarket(page: Page, stock: NonNullable<JourneyView['run']>['shopItems']) {
+  const market = page.getByRole('dialog', { name: /集市$/ })
+  const tabs = market.getByRole('navigation', { name: '商品分类' }).getByRole('button')
+  await expect(tabs.first()).toHaveText('战法')
+  await expect(tabs.first()).toHaveAttribute('aria-pressed','true')
+  const names: string[] = []
+  for (const tab of await tabs.all()) {
+    await tab.click()
+    const items = market.locator('.stall-item')
+    await expect(items.first()).toBeVisible()
+    names.push(...await items.evaluateAll(goods => goods.map(g => g.getAttribute('aria-label')!)))
+    await expect(market.locator('.stall-row')).not.toContainText(/限获得一份|不占额外技能槽|占用一个额外技能槽/)
+  }
+  expect(names.sort()).toEqual(stock.map(i => i.name.replace(/^(战法|传习)\s*·\s*/, '')).sort())
+  await tabs.first().click()
+}
+
 test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page }) => {
   await prepare(page)
   await click(page, '2026专属形态')
@@ -148,16 +165,17 @@ test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page })
   expect(await page.locator('.sh-hud').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await page.setViewportSize(screen)
   await click(page, '集市')
-  await expect(page.locator('.sh-product')).toHaveCount(start.run!.shopItems.length)
+  await checkMarket(page, start.run!.shopItems)
   const info = page.locator('.sh-product-rule summary').first()
   await info.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('.sh-product-rule[open]')).toHaveCount(1)
   await click(page, '装备')
   const gear = page.locator('.sh-product').first()
+  await expect(gear.locator('summary .card-face .rank')).toBeVisible()
   await gear.locator('summary').click()
   await expect(gear.locator('.sh-slot-info')).toContainText('初始')
-  const face = gear.locator('.sh-card-row .card-face').first()
+  const face = gear.locator('.stall-detail .card-face').first()
   await expect(face).toBeVisible()
   await expect(face.locator('.rank')).toBeVisible()
   await expect.poll(() => face.locator('.card-picture').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
@@ -169,7 +187,7 @@ test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page })
   await command(page, button(page, '确定起手牌'), 'input')
   await click(page, '战中集市')
   await expect(page.getByRole('dialog', { name: '战中集市' })).toBeVisible()
-  await expect(page.locator('.sh-product')).toHaveCount(start.run!.shopItems.length)
+  await checkMarket(page, start.run!.shopItems)
   await click(page, '关闭')
   await click(page, '返回地图')
   await click(page, '结束征程')
@@ -177,6 +195,75 @@ test('山河图 · 本地篇章、常驻集市和战中集市', async ({ page })
   expect(result.battle).toBeNull()
   expect(result.run?.phase).toBe('Lost')
   expect(result.run?.gold).toEqual(start.run?.gold)
+})
+
+test('行军集市 · 只读查阅、横向翻页、购买与替换各自提交正确的商品', async ({ page }) => {
+  await prepare(page)
+  await click(page, '2026专属形态')
+  const market = await command(page, button(page, '确认出征'), 'start')
+  const run = market.run!
+  // Fix only the offers and purse. A normal start is random and too poor to buy a tactic.
+  const items = run.shopItems
+  const first = items[0]
+  const gear = items.find(i => i.reward?.startingEquipment?.length)!
+  const skill = items.find(i => i.reward?.skillId)!
+  const description = '初始手牌-2，摸牌数+3不占额外技能槽，本次征程限获得一份。'
+  const name = '战法·招募后勤Ⅲ'
+  Object.assign(first, { name, description, goldCost: 500, choiceId: '$shop:0:tactic-build-2161',
+    reward: { ...first.reward, id: 'tactic-build-2161', name, description, rarity: 3 } })
+  run.gold = 1150
+  run.startingEquipment = gear.reward!.startingEquipment!
+  run.extraSkillSlots = 1
+  run.extraSkills = [{ id: 'old', name: '旧技能', description: '测试替换' }]
+  Object.assign(skill, { requiresSkillReplacement: true, replaceableSkillIds: ['old'] })
+  for (const item of [first, gear, skill]) Object.assign(item, { canPurchase: true, state: 'Available' })
+  const calls: Command[] = []
+  await page.route('**/api/shanhe', r => r.fulfill({ json: market }))
+  await page.route('**/api/shanhe/command', r => {
+    const input: Command = r.request().postDataJSON()
+    calls.push(input)
+    if (input.id === first.choiceId) Object.assign(first, { canPurchase: false, state: 'Purchased' })
+    return r.fulfill({ json: market })
+  })
+  await page.reload()
+  await click(page, '集市')
+  const product = page.getByRole('article', { name: '招募后勤Ⅲ' })
+  await expect(product.locator('.stall-effect')).toHaveText('初始手牌-2，摸牌数+3。')
+  const cover = product.locator('summary')
+  await expect(cover).toHaveAttribute('title', '初始手牌-2，摸牌数+3。')
+  await cover.press('Space')
+  await expect(product.locator('.stall-detail')).toContainText('支付 500 铜币后余 650')
+  await cover.press('Enter')
+  await expect(product.locator('.stall-detail')).toBeHidden()
+  await click(page, '下一批商品')
+  await expect(button(page, '上一批商品')).toBeEnabled()
+  await click(page, '上一批商品')
+  await expect(button(page, '上一批商品')).toBeHidden()
+  await expect(product).toBeInViewport({ ratio: 0.98 })
+  expect(calls).toEqual([])
+  await command(page, product.locator('.sh-purchase'), 'buy')
+  await expect(product.getByAltText('已购得')).toBeVisible()
+  await expect(product.locator('.sh-purchase')).toBeDisabled()
+  await click(page, '搜索商品')
+  await page.getByRole('searchbox').fill(gear.name)
+  const purchase = page.locator('.stall-item .sh-purchase').first()
+  await purchase.click()
+  const confirm = page.getByRole('dialog', { name: '替换装备' })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: '重新选择' }).click()
+  expect(calls).toHaveLength(1)
+  await purchase.click()
+  await command(page, button(page, '确认购买'), 'buy')
+  await click(page, '技能')
+  await purchase.click()
+  const replace = page.getByRole('dialog', { name: '选择替换技能' })
+  await expect(replace).toBeVisible()
+  await command(page, replace.getByRole('button', { name: /旧技能/ }), 'buy')
+  await command(page, page.locator('.stall-refresh'), 'refresh')
+  expect(calls.map(({operation, id, replace}) => [operation, id, replace])).toEqual([
+    ['buy', first.choiceId, undefined], ['buy', gear.choiceId, undefined],
+    ['buy', skill.choiceId, 'old'], ['refresh', undefined, undefined],
+  ])
 })
 
 test('山河图 · 2024 篇章的出征准备和旧版本写入保护', async ({ page }) => {
@@ -208,7 +295,10 @@ test('山河图 · 2024 篇章的出征准备和旧版本写入保护', async ({
   await click(page, '查看敌情')
   const attempt = await command(page, button(page, '进入战斗'), 'begin')
   const beforeInspect = attempt.version
-  await click(page, '查看战法 1 项')
+  const mark = button(page, '查看战法 近身术')
+  await expect(mark.locator('img')).toHaveAttribute('src','/art/Shanhe/2302.png')
+  await expect(page.locator('.skill-rail')).not.toContainText('近身术')
+  await mark.click()
   const details = page.getByRole('dialog').last()
   await expect(details).toContainText('近身术')
   await expect(details).toContainText('当前战法')

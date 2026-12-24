@@ -3,7 +3,6 @@ import { Lock, Sword } from 'lucide-react'
 import { TacticIcon } from './BattleMarket'
 import sword from './effects/duel-opening.webp'
 import type { GameSnapshot, GeneralSkill, PlayerSnapshot, RoomView } from './game/protocol'
-import type { Decision } from './game/useDecision'
 import './duel-skills.css'
 
 // Keep this state across the shop → table transition. Reconnecting directly
@@ -64,26 +63,15 @@ export function DuelSkills({player, tactics, inspect}: {
         {acquired.map(skillButton)}
       </div>}
     </div>
-    <DuelTactics ids={owned} tactics={tactics} inspect={inspect}/>
+    {!!owned.length && <div className="duel-skill-tactics">
+      {owned.map(id => {
+        const tactic = tactics?.find(t => t.id === id)
+        const name = tactic?.name ?? '战法 ' + id
+        return <button type="button" key={id} onClick={inspect}
+          data-quality={tactic?.quality} aria-label={'查看战法 ' + name}>
+          <TacticIcon id={id} quality={tactic?.quality ?? 1}/><span>{name}</span>
+        </button>
+      })}
+    </div>}
   </section>
-}
-
-export function DuelTactics({ids,tactics,inspect,d}: {
-  ids:number[]; tactics:RoomView['wushuangTactics']; inspect:()=>void; d?:Decision
-}) {
-  if (!ids.length) return null
-  const selected = d?.selectedSkillId ?? d?.prompt?.skillPrompt?.skillId
-  return <div className="duel-skill-tactics">
-    {ids.map(id => {
-      const tactic = tactics?.find(t => t.id === id)
-      const skill = 'wushuang:tactic-' + id
-      const usable = !!d?.railSkills.has(skill) && !d.disabled
-      const name = tactic?.name ?? '战法 ' + id
-      return <button type="button" key={id} onClick={usable ? () => d!.selectSkill(skill) : inspect}
-        data-quality={tactic?.quality} aria-label={(usable ? '发动战法 ' : '查看战法 ') + name}
-        aria-pressed={selected === skill || usable ? selected === skill : undefined}>
-        <TacticIcon id={id} quality={tactic?.quality ?? 1}/><span>{name}</span>
-      </button>
-    })}
-  </div>
 }

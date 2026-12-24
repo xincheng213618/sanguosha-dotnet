@@ -72,20 +72,6 @@
   max-width:100%; font-size:max(12px,.87em); color:#fff3da; text-shadow:0 1px 3px black,0 0 4px #28120b;
 }
 .duel-skill-tactics span { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.duel-skill-tactics button[aria-pressed] { color:#c3ff7d }
-.duel-skill-tactics button[aria-pressed=true] { outline:2px solid #ffdb83; outline-offset:-2px }
-.my-stats .duel-skill-tactics {
-  position:absolute; right:0; bottom:max(calc(100% + 3px),calc(var(--dock) + 3px));
-  --seat:calc(var(--skill-w) * 2.3); --skill-gap:5px;
-  padding:1px; gap:4px; flex-wrap:nowrap; max-width:min(19vw,240px); overflow:auto; scrollbar-width:none;
-  justify-content:unsafe flex-start; font-size:clamp(12px,1.7dvh,25px);
-}
-.my-stats .duel-skill-tactics button { flex:none; max-width:6.2em; padding:2px }
-@media (max-width:1030px), (max-height:555px), (max-aspect-ratio:1/1) {
-  .my-stats .duel-skill-tactics { bottom:calc(100% + 3px); max-width:calc(var(--skill-w) * 1.5) }
-  .my-stats .duel-skill-tactics span { display:none }
-  .my-stats .duel-skill-tactics .duel-tactic { width:clamp(22px,4dvh,34px) }
-}
 .duel-skill-tactics [data-quality="2"] { color:#ecc7ff }
 .duel-skill-tactics [data-quality="3"] { color:#ffdc83 }
 .duel-skill-tactics [data-quality="4"] { color:#ffaba4 }

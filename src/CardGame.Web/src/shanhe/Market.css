@@ -1,0 +1,256 @@
+/* The shelf is sized from its own width. The same scene serves a shop node,
+   the route overlay and the market reached from a battle. */
+dialog.sh-bazaar-dialog, .sh-local-market {
+  width:min(89vw,158dvh,1740px); max-width:98vw; max-height:98dvh; padding:0;
+  color:#f9e5b6; background:transparent; border:none; box-shadow:none; overflow:hidden;
+}
+dialog.sh-bazaar-dialog::backdrop { background:#080503c9; backdrop-filter:none }
+.sh-bazaar-dialog > .panel { background:none; border:none; margin:0; position:relative }
+.sh-bazaar-dialog > .panel > .modal-body { padding:0 }
+.sh-bazaar-dialog > .panel > header { display:contents }
+.sh-bazaar-dialog > .panel > header h2, .stall-sr {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.sh-bazaar-dialog > .panel > header .icon {
+  position:absolute; right:0; top:5%; width:clamp(28px,2.55%,46px); height:auto; aspect-ratio:1; z-index:2;
+  background:url('/art/Shanhe/Encounter/window_close_btn2_normal.png') center / 83% auto no-repeat;
+}
+.sh-bazaar-dialog > .panel > header svg { visibility:hidden }
+.sh-local-market { margin:auto; background:#110b06b8; align-self:center }
+.sh-bazaar {
+  aspect-ratio:1.84; width:100%; display:grid; grid-template-columns:14.5% minmax(0,1fr); container-type:inline-size;
+  color:#f1d9a9; font-family:var(--serif); text-shadow:0 1px 2px #100903; text-align:center;
+}
+.sh-bazaar aside {
+  display:flex; flex-direction:column; align-items:center; min-width:0; min-height:0;
+  padding:1.4cqw 1.2cqw 2.75cqw 0; gap:1cqw;
+}
+.stall-title {
+  align-self:stretch; display:flex; flex-direction:column; font:7.9cqw/.85 var(--brush);
+  transform:rotate(-7deg); color:#ffe69f; filter:drop-shadow(0 0 .4cqw #d48e3f77);
+}
+.stall-title span {
+  transform:translateX(-9%); background:linear-gradient(#fffcdf 18%,#ffdc8b 57%,#e5ac54);
+  background-clip:text; color:transparent; text-shadow:none; -webkit-text-stroke:.045cqw #ffeeb3;
+}
+.stall-title span + span { font-size:.73em; transform:translateX(18%); margin-top:.45cqw }
+.sh-bazaar nav { width:86%; display:grid; gap:1cqw; margin-top:1cqw }
+.sh-bazaar nav button, .stall-leave {
+  width:100%; min-height:3.6cqw; color:#e4cfa9; font:600 max(14px,1.85cqw)/1.2 var(--serif); letter-spacing:.12em;
+  border:1px solid #96724a70; border-radius:.45cqw; box-shadow:inset 0 0 0 2px #150e094f;
+  text-shadow:1px 2px 2px #0e0704; background:linear-gradient(115deg,#543f2c55,#21170fa6 50%,#4e3726a8);
+}
+.sh-bazaar nav button[aria-pressed=true] {
+  color:#40250d; text-shadow:0 1px 1px #ffffd196; border-color:#eec478; box-shadow:inset 0 0 0 2px #7c4b27;
+  background:linear-gradient(105deg,#b3915d,#f6d690 54%,#c5a46d);
+}
+.stall-refresh {
+  margin-top:auto; display:grid; gap:.45em; padding:.55em .3em; max-width:100%; color:#f3d598;
+  font:600 max(11px,1.07cqw)/1.4 var(--serif); white-space:nowrap; border-radius:3px;
+}
+.stall-refresh:not(:disabled):hover { background:#755b323d }
+.stall-refresh > span { display:flex; justify-content:center; align-items:center; gap:.35em }
+.stall-refresh svg { color:#ffc470 }
+.stall-refresh:disabled { opacity:.76 }
+.stall-leave { font-size:max(12px,1.3cqw) }
+.stall-main {
+  display:grid; grid-template-rows:12% minmax(0,1fr) 5.5%; min-width:0; min-height:0;
+  font-size:max(13px,1.24cqw);
+}
+.stall-controls {
+  position:relative; display:flex; align-self:end; align-items:center; gap:1.3cqw; height:3.5cqw;
+  padding:0 3.5cqw 0 1.4cqw; background:linear-gradient(90deg,transparent,#24160fba 25%,#2e2012b5 70%,transparent);
+}
+.stall-current {
+  flex:1; min-width:0; text-align:center; padding-left:14cqw;
+  color:#f2dcb3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.stall-search { width:2em; height:2em; display:grid; place-items:center; flex:none }
+.stall-search svg { width:1.3em; height:1.3em }
+.stall-controls input { flex:1; padding:.3em .7em; font-size:inherit; border-color:#ba925e; background:#100c09db }
+.stall-purse, .stall-vital { display:inline-flex; flex:none; align-items:center; gap:.45em; white-space:nowrap }
+.stall-purse {
+  color:#ffdf9b; height:1.65em; min-width:6.35em; padding-right:1.2em; justify-content:center; gap:.65em;
+  background:#0c0806e6; border:1px solid #8f7352; border-radius:.3em; font-family:Georgia,var(--serif);
+}
+.stall-vital { margin-right:.9em }
+.stall-vital svg { color:#b5db98; fill:#446739 }
+.stall-coin {
+  flex:none; display:inline-grid; place-items:center; width:1.18em; aspect-ratio:1; border-radius:50%;
+  background:linear-gradient(130deg,#f1d69c,#a04d20 45%,#f1b568 72%,#844528);
+  border:.09em solid #ffd995; box-shadow:0 1px 2px #150901,inset 0 0 0 .08em #8b4b25;
+  transform:rotate(-25deg);
+}
+.stall-coin::after {
+  content:''; width:35%; height:35%; background:#250f05;
+  box-shadow:.05em .08em .04em #ffe39a,-.04em -.04em .06em #61290d;
+}
+.stall-purse .stall-coin { margin-left:-1.1em; margin-right:auto; width:1.92em }
+.stall-shelf {
+  position:relative; display:grid; min-height:0; min-width:0; margin:0 1.2cqw;
+  background:linear-gradient(90deg,#23150763,#291a0f21,#2b190859);
+  border-inline:clamp(2px,.34cqw,6px) ridge #88674087; isolation:isolate;
+}
+.stall-shelf::before, .stall-shelf::after {
+  content:''; position:absolute; z-index:-1; left:-2%; right:-2%; pointer-events:none;
+}
+.stall-shelf::before {
+  top:0; height:1cqw; border-radius:0 0 2em 2em;
+  background:linear-gradient(#4c331c,#957751 21%,#553516 31%,#24160b 80%,#a18353);
+  box-shadow:0 .15cqw .24cqw #070402bd;
+}
+.stall-shelf::after {
+  bottom:0; height:5%; border-top:1px solid #d0a46366; border-bottom:.36cqw ridge #9e754c;
+  background:linear-gradient(#2a1a12c9,#513621cc); transform:perspective(6cqw) rotateX(5deg);
+}
+.stall-row {
+  display:flex; min-width:0; gap:2.35cqw; padding:2.05cqw 1.6cqw 0; overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x proximity; scroll-padding-inline:1.6cqw; overscroll-behavior:contain;
+  scroll-behavior:smooth; scrollbar-width:none;
+}
+.stall-turn {
+  position:absolute; width:4cqw; height:18%; top:38%; z-index:1;
+  background:center / 64% auto no-repeat; filter:drop-shadow(0 0 .42em #ffd978ac);
+}
+.stall-turn:disabled { visibility:hidden }
+.stall-turn.prev { left:-2.3cqw; background-image:url('/art/Shanhe/Encounter/rogue_arrow_left.png') }
+.stall-turn.next { right:-2.3cqw; background-image:url('/art/Shanhe/Encounter/rogue_arrow_right.png') }
+.stall-empty { margin:auto; color:#ffdf9a }
+.stall-item {
+  position:relative; display:flex; flex-direction:column; align-items:center; flex:0 0 23.3cqw;
+  min-width:0; scroll-snap-align:start; color:#4f321b; text-shadow:none;
+}
+.stall-item .sh-product-rule {
+  width:100%; background:var(--scroll) center/100% 100% no-repeat; flex:none;
+  aspect-ratio:500/768; position:relative; container-type:inline-size;
+}
+.stall-item .sh-product-rule:hover { filter:brightness(1.035) }
+.stall-item summary { position:absolute; inset:0; display:block; cursor:pointer; list-style:none }
+.stall-item summary::-webkit-details-marker { display:none }
+.stall-item summary:focus-visible { outline-offset:2px }
+.stall-kind, .stall-ribbon {
+  display:flex; position:absolute; justify-content:center; align-items:center;
+  color:#fff1c6; text-shadow:0 .05em .12em #47200c; font-weight:700;
+}
+.stall-kind { top:0; left:16%; width:68%; height:7%; font-size:max(13px,7.2cqw); letter-spacing:.12em; gap:.55em }
+.stall-kind img { width:1em }
+.stall-medal {
+  position:absolute; top:17.7%; left:29%; width:42%; aspect-ratio:1; background:var(--medal) center/100% 100%;
+  display:grid; place-items:center; filter:drop-shadow(0 .23em .26em #783c16a8);
+}
+.stall-medal .sh-icon { width:89%; height:89%; object-fit:contain; border-radius:50% }
+.stall-medal .sh-char {
+  font-size:22cqw; border:none; color:#ffedb8; background:radial-gradient(#795334,#321e16);
+}
+.stall-ribbon {
+  inset:50% 5% auto; height:7%; font-size:max(12px,6.1cqw); line-height:1;
+  background:var(--ribbon) center / 100% 100% no-repeat;
+}
+.stall-effect, .stall-card-copy {
+  position:absolute; top:62%; left:15%; width:70%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4;
+  max-height:28%; overflow:hidden; font:600 max(12px,5.9cqw)/1.55 var(--serif); text-align:left; color:#67452a;
+}
+.stall-card-copy { top:57%; text-align:center }
+.stall-item summary .sh-card-row {
+  position:absolute; left:32%; width:36%; top:13%; display:block; filter:drop-shadow(0 .2em .17em #50281478);
+}
+.stall-item summary .sh-card-row .card-face { width:100% }
+.stall-grade {
+  position:absolute; bottom:4.3%; right:9%; color:#91683f; font-size:max(10px,4.7cqw);
+  letter-spacing:.12em; font-family:var(--brush);
+}
+.stall-stamp { position:absolute; right:8%; bottom:7%; width:51%; transform:rotate(-13deg) }
+.stall-detail {
+  position:absolute; inset:8% 5% 4%; padding:6%; background:#fcecd4ef; overflow:auto; overscroll-behavior:contain;
+  color:#4e2d17; font:500 max(13px,5.8cqw)/1.6 var(--serif); text-align:left;
+  scrollbar-width:thin; scrollbar-color:#906e44 #caa56855;
+}
+.stall-detail h3 { color:#74390d; font-size:1.24em; margin:0 0 .6em }
+.stall-detail p { margin-bottom:.45em; white-space:pre-line }
+.stall-detail .sh-card-row { justify-content:center; margin:.45em auto }
+.stall-detail .sh-slot-info { color:#953b21 }
+.stall-item [open] .stall-kind::after { content:'×'; font:1em Georgia; color:#fff5cf }
+.stall-item [open] summary > :not(.stall-kind) { visibility:hidden }
+.stall-item .sh-purchase {
+  flex:none; width:53%; margin-top:1.05cqw; height:3.12cqw;
+  display:flex; align-items:center; justify-content:center; gap:.56em;
+  font:700 max(14px,1.67cqw)/1 Georgia,var(--serif); color:#fff1c2; text-shadow:0 1px 2px #481800;
+  background:url('/art/Shanhe/Encounter/red_small_btn_normal.png') center/100% 100% no-repeat; opacity:1;
+}
+.stall-item .sh-purchase:not(:disabled):hover { background-image:url('/art/Shanhe/Encounter/red_small_btn_over.png') }
+.stall-item .sh-purchase:not(:disabled):active { background-image:url('/art/Shanhe/Encounter/red_small_btn_down.png') }
+.stall-item .sh-purchase.insufficient { color:#ff6950 }
+.stall-item .sh-purchase:has(.stall-coin):has(svg) { width:78%; gap:.36em }
+.stall-item .sh-purchase:disabled:not(.insufficient) {
+  background-image:url('/art/Shanhe/Encounter/red_small_btn_disable.png'); font-size:max(12px,1.15cqw);
+}
+.sh-purchase small, .stall-short {
+  position:absolute; left:0; right:0; top:40.4cqw; text-align:center;
+  color:#f5cf96; font:500 max(10px,1.02cqw)/1.2 var(--serif); text-shadow:0 1px 2px #000;
+}
+.stall-main > footer { font-size:max(11px,1cqw); padding-top:.5cqw; color:#dab988; text-shadow:0 1px 2px #000,0 0 8px #000 }
+@media (prefers-reduced-motion:reduce) { .stall-row { scroll-behavior:auto } }
+@media (max-aspect-ratio: 13/10), (max-width:790px) {
+  dialog.sh-bazaar-dialog, .sh-local-market { width:min(96vw,163dvh) }
+  .stall-current { padding-left:3cqw }
+  .stall-refresh { font-size:clamp(9px,1.3cqw,13px); letter-spacing:-.04em }
+  .stall-controls { padding-right:max(30px,4cqw); min-height:26px }
+  .stall-item summary .stall-effect { -webkit-line-clamp:3 }
+  .sh-bazaar-dialog > .panel > header .icon { top:3.5% }
+}
+@media (max-aspect-ratio: 6/5) and (min-width:601px) {
+  .sh-bazaar { aspect-ratio:1.35; grid-template-columns:18% minmax(0,1fr) }
+  .stall-item { flex-basis:32cqw }
+  .stall-row { padding-top:2.7cqw; gap:3cqw }
+  .stall-title { font-size:11cqw }
+  .sh-bazaar nav button { min-height:5.8cqw }
+  .stall-controls { height:5.6cqw }
+  .stall-item .sh-purchase { height:4.8cqw; margin-top:1.6cqw; font-size:2.3cqw }
+  .sh-purchase small, .stall-short { top:56cqw; font-size:1.45cqw }
+  .stall-refresh { font-size:1.45cqw }
+  .stall-item summary .stall-effect { -webkit-line-clamp:4 }
+}
+@media (max-width:600px) and (orientation:portrait) {
+  dialog.sh-bazaar-dialog, .sh-local-market { width:min(96vw,67dvh) }
+  .sh-bazaar {
+    background:radial-gradient(ellipse,#201509c7,#120a0594 69%,transparent 86%);
+    aspect-ratio:.744; grid-template-columns:24% minmax(0,1fr);
+  }
+  .sh-bazaar-dialog > .panel > header .icon { top:.2%; right:0 }
+  .stall-title { font-size:16cqw; margin:5cqw 0 4cqw }
+  .sh-bazaar aside { gap:2cqw; padding:0 1cqw 7cqw 0 }
+  .sh-bazaar nav { gap:2.2cqw; width:93% }
+  .sh-bazaar nav button, .stall-leave { min-height:9.3cqw; font-size:4.2cqw }
+  .stall-refresh { font-size:3.05cqw; line-height:1.45; white-space:normal; padding:0; width:100% }
+  .stall-refresh > span { flex-wrap:wrap; gap:.2em }
+  .stall-leave { font-size:3.4cqw }
+  .stall-main { grid-template-rows:15% minmax(0,1fr) 6.5% }
+  .stall-controls {
+    flex-wrap:wrap; gap:.8cqw 1.4cqw; height:auto; line-height:1.2; font-size:3.4cqw;
+    min-height:18cqw; justify-content:center; align-self:start; padding-right:9cqw;
+  }
+  .stall-current, .stall-controls input { order:2; flex:1 0 100%; text-align:center; padding:0; height:7cqw }
+  .stall-current { font-size:3.2cqw; white-space:normal }
+  .stall-purse { min-width:5em; padding-right:.45em }
+  .stall-purse .stall-coin { margin-left:-.4em }
+  .stall-vital { margin-inline:auto; gap:.15em }
+  .stall-shelf { margin-inline:1cqw 2cqw }
+  .stall-turn { width:9cqw }
+  .stall-turn.next { right:-3.2cqw }
+  .stall-turn.prev { left:-3.2cqw }
+  .stall-row { padding:4cqw 5cqw 0; gap:6cqw; scroll-snap-type:x mandatory; scroll-padding-inline:5cqw }
+  .stall-item { flex-basis:54.3cqw }
+  .stall-item .sh-purchase { width:66%; height:10cqw; margin-top:2cqw; font-size:4.6cqw }
+  .sh-purchase small, .stall-short { top:97cqw; font-size:2.8cqw; white-space:normal }
+  .stall-main > footer { font-size:2.8cqw }
+}
+@media (max-height:475px) and (orientation:landscape) {
+  .stall-controls { font-size:11px; min-height:22px; line-height:1 }
+  .sh-bazaar nav button { font-size:max(12px,1.8cqw); min-height:4.3cqw }
+  .stall-kind, .stall-ribbon { font-size:clamp(10px,7cqw,14px) }
+  .stall-effect { font-size:clamp(10px,7cqw,13px); line-height:1.3 }
+  .stall-item .sh-purchase { font-size:12px; height:3.7cqw; margin-top:.5cqw; width:63% }
+  .stall-item .sh-purchase:disabled:not(.insufficient) { font-size:10px }
+  .sh-purchase small, .stall-short { font-size:9px }
+  .stall-main > footer { font-size:9px }
+}

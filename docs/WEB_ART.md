@@ -16,6 +16,20 @@
 
 [开战剑徽](../src/CardGame.Web/src/effects/duel-opening.webp) 由本项目用 ImageGen 新绘，构图为青铜云纹战鼓、赤绳长剑与金色「开战」题字。透明图为 1254 × 1254，WebP 编码保留透明通道，由 Web 客户端按需加载。
 
+## 山河图战法
+
+集市、行囊、战法图鉴和战斗共用[图标映射](../src/CardGame.Web/src/shanhe/tacticArt.tsx)。优先采用服务端目录及山河册中登记的图标。老篇章同名或同类的效果复用整军、摸牌、筹备、连击、精于谋略和队·牌对应的项目图标。仅共享显示资源，每个条目仍使用自身的规则、价格和可用次数。
+
+[战法补图](../src/CardGame.Web/src/shanhe/tactic-emblems.webp)由本项目用 ImageGen 新绘，原尺寸 1254 × 1254，转码为 WebP。浏览器从左到右、从上到下按四等份取样，依次为打秋风、单挑王、日行千里Ⅰ和奋进Ⅱ。圆形裁切和品质框留给界面处理。
+
+```text
+Use case: stylized-concept game sprite sheet. Create ONE perfectly square original painterly game icon atlas for my ancient Chinese fantasy strategy card game's inventory. Borderless 2 by 2 equal square grid, the four fully painted images meet at EXACTLY the horizontal and vertical midlines. No gutters, absolutely no borders or frames, no circles around the edges, no round badges, no writing, no numbers, no symbols or letters, no watermark. Each tile is a vivid full-bleed, independent miniature cover painting, with one striking large central subject. Ensure each focal motif sits inside the CENTRAL 70 percent of its square as the UI will crop the corners in a circle. Especially legible as tiny 48 pixel icons. Bold decisive chunky shapes, gorgeous luminous rim lighting, elegant silk-like brushwork, bright gleaming gold or white highlights against high contrast saturated dark jewel tones, stylish hand-painted Chinese martial-fantasy mobile game item icons. No people and no recognizable existing characters or assets.
+UPPER LEFT: a large round gleaming gold ancient Chinese cash coin with a clearly visible square cutout, tilted diagonally, flying on a breeze with a single red-orange autumn maple leaf and a few amber sparks over a swirling dark peacock-teal background. No engraving or lettering.
+UPPER RIGHT: two beautiful crossed ancient Chinese straight steel jian swords with brass guards, silver blades toward the upper two corners, handles in the lower two corners. A single golden white spark explodes precisely at the crossing point, intense crimson vermilion swirling background, dramatic duel.
+LOWER LEFT: majestic galloping white warhorse head in profile facing LEFT with a rich red bridle, long flowing silver mane and golden edge lighting, rushing through a cool blue and violet storm sky. Horse head fills tile.
+LOWER RIGHT: luminous scarlet phoenix ascending straight up with two raised symmetrical curling wings forming a high fiery V shape, brilliant yellow-gold flame tail. Powerful blazing streaks over deep dark warm red and violet. Dramatic momentum. All artwork fills each entire quadrant.
+```
+
 ## 原创图集
 
 使用内置 ImageGen 文生图，每张图集独立生成。下列链接指向仓库实际使用的原始 PNG，提示词按成品顺序保留。画面内从左到右、从上到下读取，行列以各自代码清单为准。补图时同时检查图鉴、手牌与出牌动画的取样，不要把人物姓名和牌名烘焙进新图。

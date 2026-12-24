@@ -17,8 +17,8 @@
 .sh-option { padding:14px 18px; display:flex; align-items:center; text-align:left; gap:14px; color:#f5d399; background:#0815189e; border:1px solid var(--line); border-radius:3px }
 .sh-option > div { flex:1 }
 .sh-option b { display:flex; align-items:center; gap:7px; font-size:16px; color:var(--grade,var(--gold)) }
-.sh-option p, .sh-product p, .sh-offer p, .sh-pack-body p { color:#e0d9c9; font-size:14px; line-height:1.72; margin-top:5px; white-space:pre-line }
-.sh-option:hover:not(:disabled), .sh-product:hover:not(:disabled), .sh-offer:hover:not(:disabled) {
+.sh-option p, .sh-handbook .sh-product p, .sh-offer p, .sh-pack-body p { color:#e0d9c9; font-size:14px; line-height:1.72; margin-top:5px; white-space:pre-line }
+.sh-option:hover:not(:disabled), .sh-handbook .sh-product:hover:not(:disabled), .sh-offer:hover:not(:disabled) {
   border-color:var(--grade,var(--gold)); background-color:#293a36; box-shadow:0 5px 16px #060c0f65;
 }
 .sh-cost { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; color:var(--gold) }
@@ -39,9 +39,8 @@
 .sh-offer h3 { font: 29px/1.2 var(--brush); color:var(--grade); margin:6px 0 }
 .sh-offer p { flex:1; text-align:left; margin-bottom:14px }
 .sh-offer strong { display:block; color:#f7dcab; font:600 18px/1.7 var(--serif); border-top:1px solid var(--line); width:100%; padding-top:8px }
-.sh-offer small, .sh-product small { color: var(--grade) }
-dialog.sh-market-dialog, .sh-local-market { width:min(95vw,1200px) }
-.sh-local-market { margin-top:14px; padding:24px }
+.sh-offer small, .sh-handbook .sh-product small { color: var(--grade) }
+dialog.sh-market-dialog { width:min(95vw,1200px) }
 .sh-market { text-align:left }
 .sh-market > header, .sh-market > header .row, .sh-market .tools { flex-wrap:wrap }
 .sh-market > header b, .sh-tasks strong { display:flex; align-items:center; gap:6px; color:var(--gold) }
@@ -49,29 +48,18 @@ dialog.sh-market-dialog, .sh-local-market { width:min(95vw,1200px) }
 .sh-market-controls { display:flex; justify-content:space-between; gap:8px; margin:10px 0; flex-wrap:wrap }
 .sh-market-controls .sh-find { max-width:240px }
 .sh-products { margin-top:15px; display:grid; gap:11px; grid-template-columns:repeat(auto-fill, minmax(min(224px,100%),1fr)) }
-.sh-product { background:linear-gradient(135deg, color-mix(in srgb, var(--shade) 38%, transparent),transparent 60%),#0c171a;
+.sh-handbook .sh-product { background:linear-gradient(135deg, color-mix(in srgb, var(--shade) 38%, transparent),transparent 60%),#0c171a;
   border:1px solid #e6bc6d44; border-radius:4px; display:grid; grid-template-columns:48px auto;
   grid-template-rows:auto 1fr auto; gap:6px 10px; text-align:left; padding:13px; align-items:start; min-height:165px }
-.sh-product h4 { color:var(--grade); font-size:16px; line-height:1.35 }
-.sh-product p { grid-column:1/-1; font-size:13px; line-height:1.6; margin:0 }
-.sh-product .sh-icon { width:48px; height:48px; align-self:center; font-size:28px }
-.sh-product-rule { grid-column:1/-1; font-size:14px; line-height:1.55; min-width:0 }
-.sh-product-rule summary { cursor:pointer }
-.sh-product-rule p { margin-top:8px }
-.sh-product .sh-slot-info, .sh-choice-preview .sh-slot-info { color:var(--gold) }
-.sh-product-rule small { display:block; color:var(--gold); text-decoration:underline; text-underline-offset:3px }
-.sh-product-rule[open] small { display:none }
-.sh-purchase { display:flex; align-items:center; flex-wrap:wrap; gap:4px; justify-content:space-between; grid-column:1/-1;
-  padding:9px; border:1px solid #d8b17255; border-radius:3px; color:#ffe0a4; font-size:14px; background:#722e21 }
-.sh-purchase:disabled { color:#d6bda4; background:#0b1418; opacity:.74 }
-.sh-purchase:not(:disabled):hover { background:#923824 }
-.sh-purchase small { width:100%; text-align:left }
+.sh-handbook .sh-product h4 { color:var(--grade); font-size:16px; line-height:1.35 }
+.sh-handbook .sh-product p { grid-column:1/-1; font-size:13px; line-height:1.6; margin:0 }
+.sh-handbook .sh-product .sh-icon { width:48px; height:48px; align-self:center; font-size:28px }
+.sh-choice-preview .sh-slot-info { color:var(--gold) }
 .sh-choice-preview { display:grid; gap:10px; margin:8px 0 18px; color:var(--paper); line-height:1.75 }
 .sh-prizes .sh-actions { flex-wrap:wrap; justify-content:center }
 .sh-group .row { gap:6px; flex-wrap:wrap; justify-content:center }
 .sh-offer.sh-group .sh-icon { width:47px; height:47px; font-size:24px }
 .sh-offer.sh-group:disabled { opacity:.86 }
-.sh-product > small { grid-column:1/-1 }
 .sh-pack-body .sh-tabs { margin-bottom:12px }
 .sh-pack-body h3 { font:600 17px var(--serif); border-top:1px solid var(--line); padding-top:15px; margin-bottom:9px }
 .sh-inventory-hero { display:flex; align-items:center; gap:18px; margin-top:20px }
@@ -108,8 +96,8 @@ dialog.sh-market-dialog, .sh-local-market { width:min(95vw,1200px) }
   .sh-market .sh-tabs button { padding:6px 8px; font-size:14px }
   .sh-market .sh-find { max-width:100%; width:100% }
   .sh-market > header .row { gap:8px }
-  .sh-product { min-height:0; padding:10px }
-  .sh-product .sh-icon { width:40px; height:40px }
+  .sh-handbook .sh-product { min-height:0; padding:10px }
+  .sh-handbook .sh-product .sh-icon { width:40px; height:40px }
   .sh-inventory-hero { align-items:start; gap:10px }
   .sh-inventory-hero img { width:70px; height:90px }
 }

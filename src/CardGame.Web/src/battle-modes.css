@@ -35,8 +35,7 @@
 .fighter .health:has(.armor) { font-size:.9em }
 .battle-tactic { display:inline-grid; place-items:center; width:1.38em; height:1.38em; vertical-align:middle; flex:none;
   color:var(--grade,var(--gold)); border:1px solid currentColor; border-radius:50%; background:#162a29; font-family:var(--brush) }
-.battle-tactic img { width:100%; height:100%; object-fit:contain }
-.my-tactics .battle-tactic + .battle-tactic { margin-left:-.18em }
+.battle-tactic :is(img,.sh-emblem) { width:100%; height:100%; object-fit:contain; border-radius:50% }
 .player-tactics > div { display:flex; align-items:center; gap:12px; margin-bottom:.65em }
 .player-tactics .battle-tactic { font-size:27px }
 .player-tactics p { margin:0 }

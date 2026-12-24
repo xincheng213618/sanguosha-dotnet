@@ -6,6 +6,7 @@ import { affiliation, displaySeat, equipmentChanges, factionName, generals, seat
 import { playerPiles, type CardPile } from './game/materials'
 import { handNotes, markerText, playerNotes } from './game/playerNotes'
 import type { CardSnapshot, GameSnapshot, GeneralChoice, PlayerSnapshot, RoomView, ShanheTactic } from './game/protocol'
+import { drawnTactic } from './shanhe/tacticArt'
 import type { Preferences } from './preferences'
 import { api, type CardText } from './transport'
 
@@ -13,7 +14,7 @@ const scopeNames: Record<string, string> = {Game: '本局', Round: '本轮', Tur
 
 export function TacticMark({tactic}: {tactic: ShanheTactic}) {
   return <span className={'battle-tactic grade-' + (tactic.rarity ?? 0)} title={tactic.name} aria-hidden>
-    {tactic.icon ? <img src={tactic.icon} alt=""/> : tactic.name[0]}
+    {tactic.icon ? <img src={tactic.icon} alt=""/> : drawnTactic(tactic.id) ?? tactic.name[0]}
   </span>
 }
 

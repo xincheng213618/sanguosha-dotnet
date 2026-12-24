@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { ArrowDownAZ } from 'lucide-react'
 import { cardIndex } from './art'
-import { DuelTactics } from './DuelSkills'
+import { TacticIcon } from './BattleMarket'
 import { TacticMark } from './BattlePlayer'
 import { cardLabel, EquipmentIcon } from './BattleCards'
 import { generals } from './game/board'
@@ -83,37 +83,57 @@ function skillFrame(skill: GeneralSkill) {
 
 export function RolePiles({self,inspect}: DockProps) {
   const piles = playerPiles(self,self.seat)
-  if (!self.shanheTactics?.length && !piles.length) return null
+  if (!piles.length) return null
   return <div className="role-piles">
-    {!!self.shanheTactics?.length && <button className="my-tactics" aria-label={'查看战法 ' + self.shanheTactics.length + ' 项'}
-      title={self.shanheTactics.map(t => t.name).join('、')} onClick={inspect}>
-      {self.shanheTactics.slice(0,2).map((t,i) => <TacticMark key={t.id + i} tactic={t}/>)}
-      <small>战法 {self.shanheTactics.length}</small>
-    </button>}
-    {piles.length > 0 && <button onClick={inspect}>{piles.map(p => p.name + ' ' + p.count).join(' · ')}</button>}
+    <button onClick={inspect}>{piles.map(p => p.name + ' ' + p.count).join(' · ')}</button>
   </div>
+}
+
+// Each acquisition has its own mark. A pair of identical rewards can stack,
+// and a passive or economic bonus need not have a corresponding skill.
+function ownedTactics(self: PlayerSnapshot, view?: RoomView) {
+  if (view?.game?.wushuang) return (self.wushuangTacticIds ?? []).map(id => {
+    const rule = view.wushuangTactics?.find(t => t.id === id)
+    const quality = rule?.quality ?? 1
+    return {id, name:rule?.name ?? '战法 ' + id, skillId:'wushuang:tactic-' + id, quality,
+      icon:<TacticIcon id={id} quality={quality}/>}
+  })
+  return (self.shanheTactics ?? []).map(t => ({
+    id:t.id, name:t.name, skillId:t.skillId, quality:t.rarity ?? 1, icon:<TacticMark tactic={t}/>,
+  }))
 }
 
 export function SkillRail({self,d,inspect,view}: DockProps & {view?:RoomView}) {
   const {primary,secondary} = generals(self,self.seat)
-  const tactics = view?.game?.wushuang ? self.wushuangTacticIds ?? [] : []
+  const tactics = ownedTactics(self,view)
+  const tacticSkills = new Set(tactics.flatMap(t => t.skillId ? [t.skillId] : []))
   const skills = [...(primary?.skills ?? []), ...(secondary?.skills ?? [])]
-    .filter(s => s.name !== '无' && !tactics.some(id => s.id === 'wushuang:tactic-' + id))
+    .filter(s => s.name !== '无' && !tacticSkills.has(s.id ?? s.contentId ?? ''))
   // A prompt belongs to this seat and revision. Highlighting it must never
   // select a command or carry a payment into a subsequent decision.
   const selectedId = d?.selectedSkillId ?? d?.prompt?.skillPrompt?.skillId
   const activeButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const el = activeButton.current
-    if (el && el.parentElement && el.parentElement.scrollHeight > el.parentElement.clientHeight)
+    const rail = el?.parentElement
+    if (el && rail && (rail.scrollHeight > rail.clientHeight || rail.scrollWidth > rail.clientWidth))
       el.scrollIntoView({block:'nearest',inline:'nearest'})
-  }, [selectedId,skills.length])
+  }, [selectedId,skills.length,tactics.length])
   return <>
-    <DuelTactics ids={tactics} tactics={view?.wushuangTactics} inspect={inspect} d={d}/>
-    {!!skills.length && <div className={'skill-rail' + (skills.length > 2 ? ' paired' : '')} aria-label="我的技能">
+    {!!tactics.length && <div className="my-tactics" role="group" aria-label="我的战法">
+      {tactics.map(({id,name,skillId,quality,icon},i) => {
+        const usable = !!skillId && !!d?.railSkills.has(skillId) && !d.disabled
+        const selected = !!skillId && selectedId === skillId
+        return <button key={id + ':' + i} type="button" ref={selected ? activeButton : undefined}
+          data-quality={quality} data-tactic={id} aria-label={(usable ? '发动战法 ' : '查看战法 ') + name}
+          aria-pressed={usable || selected ? selected : undefined} title={name}
+          onClick={() => { if (usable) d!.selectSkill(skillId); else inspect() }}>
+          {icon}<span className="tactic-name" data-length={Math.min(7, name.replace(/\s*[IVX]+$/, 'Ⅰ').length)}>{name}</span>
+        </button>
+      })}
+    </div>}
+    {!!skills.length && <div className={'skill-rail' + (skills.length > 3 ? ' paired' : '')} aria-label="我的技能">
       {skills.map((s,i) => {
-        const state = view?.skillProgress?.find(item => item.contentId === s.id)
-        const value = state?.progressText || state?.stateText
         const usable = !!s.id && !!d?.railSkills.has(s.id) && !d.disabled
         const selected = !!selectedId && (s.id === selectedId || s.contentId === selectedId)
         const frame = skillFrame(s)
@@ -122,7 +142,6 @@ export function SkillRail({self,d,inspect,view}: DockProps & {view?:RoomView}) {
           aria-label={s.name} aria-pressed={selected || usable ? selected : undefined}
           onClick={() => { if (usable) d!.selectSkill(s.id!); else inspect() }}>
           <span className={s.name.length > 2 ? 'long-skill' : undefined}>{s.name}</span>
-          {value && <small>{value}</small>}
         </button>
       })}
     </div>}

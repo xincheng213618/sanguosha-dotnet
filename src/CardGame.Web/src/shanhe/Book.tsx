@@ -3,6 +3,7 @@ import { BookOpen, Check, ChevronDown, ChevronUp, Copy, PencilLine, Plus, Search
 import { Modal } from '../Controls'
 import { clean, formatDate, rarity, tierLabel, useJourney } from './api'
 import { Mark } from './Rewards'
+import { rewardText } from './rewardText'
 import type { CodexNode, Command } from './protocol'
 
 const title = ['研习路线', '引导任务', '征程记录']
@@ -126,10 +127,10 @@ function Research() {
           </svg>
           {entries.map(n => <button key={n.id} data-entry={n.id} aria-label={n.name} aria-pressed={n === node}
             style={{ top: (n.layer - 1) * 94 + 7, left: (n.lane - 1) * 20 + 1 + '%' }}
-            onClick={() => select(n)} title={n.name + ' · ' + n.description}
+            onClick={() => select(n)} title={n.name + ' · ' + rewardText(n.description)}
             className={'grade-' + n.rarity + (owned(n) ? ' owned' : planned.has(n.id) ? ' planned' : '') +
               (word && !matches.includes(n) ? ' muted' : '')}>
-            <Mark name={n.name} icon={n.icon} kind={n.cardKind}/><b>{n.name}</b>
+            <Mark name={n.name} id={n.runtimeId} icon={n.icon} kind={n.cardKind}/><b>{n.name}</b>
             <small>{owned(n) ? <Check size={12}/> : n.cost}</small>
           </button>)}
         </div>
@@ -144,7 +145,7 @@ function Research() {
             aria-label={'槽位 ' + (i + 1) + ' ' + rarity[setup.slotRarities[i]]} aria-pressed={slot === i}
             title={entry ? entry.name : rarity[setup.slotRarities[i]] + '及以下战法'}
             onClick={() => { setSlot(i); if (entry) select(entry, true) }}>
-            {entry ? <Mark name={entry.name} icon={entry.icon}/> : <Plus size={19}/>}
+            {entry ? <Mark name={entry.name} id={entry.runtimeId} icon={entry.icon}/> : <Plus size={19}/>}
             <small>{entry ? entry.name : rarity[setup.slotRarities[i]]}</small>
           </button>
         })}
@@ -155,11 +156,11 @@ function Research() {
           onClick={() => act({ operation: 'remove', slot })}>卸下战法</button>
       </div>
       <div className={'sh-research-info grade-' + node.rarity}>
-        <div className="row"><Mark name={node.name} icon={node.icon} kind={node.cardKind}/>
+        <div className="row"><Mark name={node.name} id={node.runtimeId} icon={node.icon} kind={node.cardKind}/>
           <div><small>{rarity[node.rarity] || rarity[1]} · {node.rewardType}　{researched && '已研习'}</small>
             <h2>{node.name}</h2></div>
         </div>
-        <p>{node.description}</p>
+        <p>{rewardText(node.description)}</p>
         {!researched && path.length > 1 && <details>
           <summary>含前置路线，共 {path.length} 项</summary>
           <p>{path.map(n => n.name).join(' → ')}</p>

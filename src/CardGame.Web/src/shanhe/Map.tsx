@@ -5,6 +5,7 @@ import { Modal } from '../Controls'
 import { clean, read, report, tierLabel, useJourney } from './api'
 import type { Combatant, Encounter, Expedition, Formation, Landmark, MapNode } from './protocol'
 import { Decision } from './Rewards'
+import { Market } from './Market'
 
 const mapArt = '/art/Shanhe/Map/'
 const icons = { Battle: Swords, EliteBattle: Swords, BossBattle: Trophy, Camp: Tent, Event: ScrollText, Shop: Coins }
@@ -280,5 +281,7 @@ export function ExpeditionScreen({ run, leave }: { run: Expedition; leave: () =>
       <span>经过地点<b>{run.completedNodeIds.length}</b></span><span>战斗胜利<b>{run.battles}</b></span></div>
     <button className="primary" onClick={leave}>返回山河图</button>
   </section>
+  if (run.phase === 'NodeChoice' && run.currentKind === 'Shop' && !run.hasPersistentMarket)
+    return <section className="sh-local-market"><Market run={run}/></section>
   return <Decision run={run}/>
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BookMarked, Check, Coins, Heart, RefreshCw, Search, Shield, Swords } from 'lucide-react'
+import { BookMarked, Check, Coins, Heart, Search, Shield, Swords } from 'lucide-react'
+import { rewardText } from './rewardText'
+import { drawnTactic, iconId } from './tacticArt'
 import { cardIndex, portrait } from '../art'
 import { CardFace } from '../CardFace'
 import { Modal } from '../Controls'
@@ -11,21 +13,27 @@ const categories: Record<Category, string> = { Skill: '技能', Tactic: '战法'
 const categoryRules: Record<Category, string> = {
   Skill: '研习额外武将技能', Tactic: '获得本次征程的战法', Supply: '整备队伍，补充资源', Card: '获得初始手牌或装备',
 }
-const purchaseStates: Record<string, string> = {
-  Purchased: '已售出', AlreadyOwned: '已拥有', InsufficientResources: '资源不足',
-  NoSkillSlot: '没有技能栏', RewardLimitReached: '已达上限',
+export function rewardKind(item: Reward | null, available?: Available) {
+  if (item?.skillId) return '技能'
+  if (item?.startingEquipment?.length) return '装备'
+  if (item?.startingCards?.length) return '手牌'
+  // A permanent bonus can also heal immediately, as in the local 整军 reward.
+  if (item && (item.heal || item.gold || item.addSkillSlots) &&
+    !available?.tactics.some(t => t.id === item.id)) return '补给'
+  return '战法'
 }
-const rewardKind = (item: Reward | null) => item?.skillId ? '技能' : item?.startingEquipment?.length ? '装备' :
-  item?.startingCards?.length ? '手牌' : item?.heal || item?.gold || item?.addSkillSlots ? '补给' : '战法'
 
-export function Mark({ name, icon, kind, face }: { name: string; icon?: number | null; kind?: string | null; face?: string }) {
+export function Mark({ name, icon, kind, face, id }: {
+  name: string; icon?: number | null; kind?: string | null; face?: string; id?: string | null
+}) {
+  const { setup } = useJourney()
+  const art = icon ?? (id && iconId(setup, id))
   if (face) return <img className="sh-icon sh-face" src={face} alt=""/>
-  if (icon) return <img className="sh-icon" src={'/art/Shanhe/' + icon + '.png'} alt=""/>
+  if (art) return <img className="sh-icon" src={'/art/Shanhe/' + art + '.png'} alt=""/>
   if (kind) return <span className="sh-icon sh-card" aria-hidden="true"><CardFace kind={kind}/></span>
-  return <span className="sh-icon sh-char">{clean(name).replace(/^.*·/, '')[0]}</span>
+  return drawnTactic(id ?? '', 'sh-icon') ?? <span className="sh-icon sh-char">{clean(name).replace(/^.*·/, '')[0]}</span>
 }
-const tacticName = (name: string) => name.replace(/^(战法|传习)\s*·\s*/, '')
-const iconId = (setup: Setup, id: string) => setup.icons[id] ?? setup.codex.find(item => item.runtimeId === id)?.icon
+export const tacticName = (name: string) => name.replace(/^(战法|传习)\s*·\s*/, '')
 
 export function tacticsFor(run: Expedition, setup: Setup, available?: Available): ShanheTactic[] {
   const rules = new Map(available?.tactics.map(t => [t.id, t]))
@@ -33,7 +41,7 @@ export function tacticsFor(run: Expedition, setup: Setup, available?: Available)
     const rule = rules.get(t.id)
     const icon = iconId(setup, t.id)
     return {
-      id: t.id, name: tacticName(t.name), description: rule?.description || t.description,
+      id: t.id, name: tacticName(t.name), description: rewardText(rule?.description || t.description),
       skillId: t.tacticSkillId || t.campaignEconomy?.battleSkillId || undefined,
       rarity: rule?.rarity || t.rarity || 1, icon: icon ? '/art/Shanhe/' + icon + '.png' : undefined,
     }
@@ -50,7 +58,7 @@ export function TacticAtlas({ run }: { run?: Expedition }) {
   const edition = setup.editions.find(e => e.id === selection.edition)!
   const term = query.trim().toLowerCase()
   const matches = available?.tactics.filter(t => (!grade || t.rarity === grade) &&
-    (!ownedOnly || ownedIds.has(t.id)) && (!term || (t.name + t.description).toLowerCase().includes(term))) ?? []
+    (!ownedOnly || ownedIds.has(t.id)) && (!term || (t.name + rewardText(t.description)).toLowerCase().includes(term))) ?? []
   const pages = Math.max(1, Math.ceil(matches.length / 12))
   const index = Math.min(page, pages - 1)
   useEffect(() => { turn(0) }, [grade, query, ownedOnly, available])
@@ -74,17 +82,16 @@ export function TacticAtlas({ run }: { run?: Expedition }) {
     </div>
     <div className="sh-products">{matches.slice(index * 12, index * 12 + 12).map(t =>
       <article key={t.id} className={'sh-product grade-' + (t.rarity || 1)}>
-        <Mark name={t.name} icon={iconId(setup, t.id)}/>
+        <Mark name={t.name} id={t.id}/>
         <div><small>{rarity[t.rarity || 1]}{ownedIds.has(t.id) && ' · 已获得'}</small>
-          <h4>{tacticName(t.name)}</h4></div><p>{t.description}</p>
+          <h4>{tacticName(t.name)}</h4></div><p>{rewardText(t.description)}</p>
       </article>)}</div>
     {!matches.length && <p className="sh-notes">没有符合条件的战法。</p>}
   </div>
 }
 
-function Emblem({ item, face, label }: { item: Reward | null; face?: string; label?: string }) {
-  const { setup } = useJourney()
-  return <Mark name={item?.name ?? label ?? '策'} icon={item ? iconId(setup, item.id) : undefined}
+export function Emblem({ item, face, label }: { item: Reward | null; face?: string; label?: string }) {
+  return <Mark name={item?.name ?? label ?? '策'} id={item?.id}
     kind={item?.startingCards?.[0]?.kind || item?.startingEquipment?.[0]?.kind} face={face}/>
 }
 
@@ -92,15 +99,15 @@ function Cost({ gold, hp }: { gold: number; hp: number }) {
   return <span className="sh-cost">{gold > 0 && <><Coins size={15}/>{gold}</>}{hp > 0 && <><Heart size={14}/>{hp}</>}</span>
 }
 
-function equipped(run: Expedition, kind: string) {
+export function equipped(run: Expedition, kind: string) {
   const slot = cardIndex.get(kind)?.slot
   return slot ? run.startingEquipment.map(c => cardIndex.get(c.kind)).find(card => card?.slot === slot) : undefined
 }
 
-function RewardInfo({ reward, summary = reward.description }: { reward: Reward; summary?: string }) {
+export function RewardInfo({ reward, summary = rewardText(reward.description) }: { reward: Reward; summary?: string }) {
   const { available, view: { run } } = useJourney()
   const cards = [...(reward.startingCards ?? []), ...(reward.startingEquipment ?? [])]
-  const rule = available?.tactics.find(t => t.id === reward.id)?.description
+  const rule = rewardText(available?.tactics.find(t => t.id === reward.id)?.description ?? '')
   return <>
     {rule && !summary.includes(rule) && <p>{rule}</p>}
     {run && reward.skillId && <p>额外技能栏已用 {run.extraSkills.length} / {run.extraSkillSlots}。</p>}
@@ -120,7 +127,7 @@ function RewardInfo({ reward, summary = reward.description }: { reward: Reward; 
   </>
 }
 
-function Choose({ run, command, reward, item, disabled, children, className, confirm }: {
+export function Choose({ run, command, reward, item, disabled, children, className, confirm }: {
   run: Expedition; command: Command; reward: Reward | null; item?: Purchase
   disabled?: boolean; className: string; children: ReactNode; confirm?: string
 }) {
@@ -138,14 +145,14 @@ function Choose({ run, command, reward, item, disabled, children, className, con
     <button className={className + ' grade-' + (reward?.rarity || 1)}
       disabled={busy || disabled || (requires && !skills.length)} onClick={() => confirm ? select(true) : commit()}>
       {children}
-      {requires && <small>{skills.length ? '需替换技能' : '没有可替换技能'}</small>}
+      {requires && (!item || item.canPurchase) && <small>{skills.length ? '需替换技能' : '没有可替换技能'}</small>}
     </button>
     {pending && confirm && <Modal title={confirm} close={() => select(false)}>
       <div className="sh-choice-preview">
         {item && <div className="bar"><strong>{item.name}</strong><Cost gold={item.goldCost} hp={item.hpCost}/></div>}
         {reward && <>
           {!reward.startingEquipment?.length && !reward.startingCards?.length && <Emblem item={reward}/>}
-          <p>{reward.description}</p>
+          <p>{rewardText(reward.description)}</p>
           <RewardInfo reward={reward}/>
         </>}
         {run.currentKind === 'Camp' && <small>当前体力上限 {run.maxHp}　摸牌加成 +{run.bonuses.draw}</small>}
@@ -159,17 +166,18 @@ function Choose({ run, command, reward, item, disabled, children, className, con
       <p>技能栏已满，选择一项技能替换为「{reward?.name}」。</p>
       <div className="sh-options">{skills.map(s => <button key={s.id} className="sh-option" disabled={busy}
         onClick={async () => { if (await act({ ...command, replace: s.id })) open(false) }}>
-        <b>{s.name}</b><p>{s.description}</p></button>)}</div>
+        <b>{s.name}</b><p>{rewardText(s.description)}</p></button>)}</div>
     </Modal>}
   </>
 }
 
 function Offers({ run, offers, group }: { run: Expedition; offers: Reward[]; group?: string }) {
+  const { available } = useJourney()
   const action = group ? 'boss' : run.phase === 'OpeningSkillDraft' ? 'opening' : 'reward'
   return <div className="sh-offers">{offers.map(r => <Choose key={r.id} className="sh-offer"
     run={run} command={{ operation: action, id: r.id, group }} reward={r} confirm={tacticName(r.name)}>
-    <Emblem item={r}/><small>{rarity[r.rarity || 1]} · {rewardKind(r)}</small>
-    <h3>{tacticName(r.name)}</h3><p>{r.description}</p><strong>选择</strong>
+    <Emblem item={r}/><small>{rarity[r.rarity || 1]} · {rewardKind(r, available)}</small>
+    <h3>{tacticName(r.name)}</h3><p>{rewardText(r.description)}</p><strong>选择</strong>
   </Choose>)}</div>
 }
 
@@ -209,8 +217,6 @@ export function Decision({ run }: { run: Expedition }) {
   const { act, busy, profile } = useJourney()
   if (run.bossRewardSummary) return <BossRewards run={run}/>
   if (run.phase === 'NodeChoice') {
-    if (run.currentKind === 'Shop' && !run.hasPersistentMarket)
-      return <section className="sh-scroll sh-local-market"><Market run={run}/></section>
     return <section className="sh-scroll sh-incident">
       <div className="sh-kicker">{run.currentKind === 'Camp' ? '行军休整' : '行旅奇遇'}</div>
       <h2>{run.currentStoryEventName || clean(run.currentName || '途中')}</h2>
@@ -222,7 +228,7 @@ export function Decision({ run }: { run: Expedition }) {
           reward={n.reward} className="sh-option">
           {(n.reward || n.companion) && <Emblem item={n.reward} face={n.companion ? portrait(n.companion, profile.prefs.skins) : undefined}/>}
           <div><b>{n.battleNodeId && <Swords size={17}/>}{n.name}</b>
-            <p>{n.description || n.reward?.description}</p></div>
+            <p>{rewardText(n.description || n.reward?.description || '')}</p></div>
           <Cost gold={n.goldCost} hp={n.hpCost}/>
         </Choose>)}
         {!run.nodeChoices.length && <button className="primary" disabled={busy}
@@ -247,74 +253,8 @@ export function Decision({ run }: { run: Expedition }) {
   </section>
 }
 
-export function Market({ run }: { run: Expedition }) {
-  const { busy, act, view } = useJourney()
-  const me = view.battle?.game?.players.find(p => p.seat === view.battle?.viewerSeat)
-  const hp = me?.hp ?? run.hp
-  const [category, setCategory] = useState('全部')
-  const [word, setWord] = useState('')
-  const local = !run.hasPersistentMarket
-  const stock = run.shopItems
-  const tabs = ['全部', ...new Set(stock.map(i => rewardKind(i.reward)))]
-  const selected = tabs.includes(category) ? category : '全部'
-  const shown = stock.filter(i => (selected === '全部' || selected === rewardKind(i.reward)) &&
-    (!word.trim() || (i.name + i.description).includes(word.trim())))
-  const free = run.shopFreeRefreshRemaining
-  const refreshing = free > 0 || run.shopPaidRefreshRemaining > 0 || run.shopPaidRefreshUnlimited
-  return <div className="sh-market">
-    <header className="bar">
-      <div className="row"><b><Coins size={17}/>{run.gold} 铜币</b>
-        <b><Heart size={16}/>{hp} / {me?.maxHp ?? run.maxHp}</b>
-        <small>{free ? '剩余免费刷新 ' + free + ' 次' : run.shopPaidRefreshUnlimited ? '可反复刷新' :
-          '剩余刷新 ' + run.shopPaidRefreshRemaining + ' 次'}</small>
-      </div>
-      <div className="tools">
-        <button className="secondary" disabled={busy || run.buying || !refreshing || run.shopRefreshCost > run.gold}
-          onClick={() => act({ operation: 'refresh' })}>
-          <RefreshCw size={15}/>刷新{refreshing && (free ? ' · 免费' : ' · ' + run.shopRefreshCost + ' 铜币')}
-        </button>
-        {local && <button className="primary" disabled={busy}
-          onClick={() => act({ operation: 'choice', id: '$leave' })}>离开集市</button>}
-      </div>
-    </header>
-    <div className="sh-market-controls">
-      <div className="sh-tabs">{tabs.map(t => <button key={t}
-        aria-pressed={selected === t} onClick={() => setCategory(t)}>{t}</button>)}</div>
-      <label className="sh-find"><Search size={16}/><input type="search" aria-label="搜索商品" placeholder="搜索商品"
-        value={word} onChange={e => setWord(e.target.value)}/></label>
-    </div>
-    {view.battle && <small>战斗中购买即时生效。胜利后保存本场变更，撤退或战败会还原。</small>}
-    {run.shopRestockOnPurchase && <small>　购买后自动补货。</small>}
-    <div className="sh-products">{shown.map(i => {
-      const shortage = [i.goldCost > run.gold && '还差 ' + (i.goldCost - run.gold) + ' 铜币',
-        i.hpCost > 0 && i.hpCost >= hp && '支付后需保留 1 点体力'].filter(Boolean).join('，')
-      const summary = i.description || i.reward?.description || i.name
-      return <article className={'sh-product grade-' + (i.reward?.rarity || 1)} key={i.choiceId}>
-        <Emblem item={i.reward} label={i.name}/>
-        <div><small>{rarity[i.reward?.rarity || 1]} · {rewardKind(i.reward)}</small>
-          <h4>{tacticName(i.name)}</h4></div>
-        <details className="sh-product-rule">
-          <summary>{summary}<small>查看详情</small></summary>
-          {i.reward && <RewardInfo reward={i.reward} summary={summary}/>}
-          {i.hpCost > 0 && <p>支付后需保留 1 点体力。</p>}
-          {i.requiresSkillReplacement && <p>需先选择要替换的技能。</p>}
-          {i.canPurchase && i.goldCost > 0 && <p>支付 {i.goldCost} 铜币后余 {run.gold - i.goldCost}，未计返还。</p>}
-          {!i.canPurchase && rewardKind(i.reward) === '战法' && <p>当前已有 {run.tactics.length} 项战法。</p>}
-        </details>
-        {i.state === 'InsufficientResources' && shortage && <small>{shortage}</small>}
-        <Choose run={run} className="sh-purchase" command={{ operation: local ? 'choice' : 'buy', id: i.choiceId }}
-          confirm={i.reward?.startingEquipment?.some(c => equipped(run, c.kind)) ? '替换装备' : undefined}
-          item={i} reward={i.reward} disabled={!i.canPurchase || run.buying}>
-          <b>{purchaseStates[i.state] || '购买'}</b><Cost gold={i.goldCost} hp={i.hpCost}/>
-        </Choose>
-      </article>
-    })}</div>
-    {!shown.length && <p className="sh-notes">没有匹配的商品。</p>}
-  </div>
-}
-
 const ranksText = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-function CardRow({ title, cards }: { title: string; cards: StartingCard[] }) {
+export function CardRow({ title, cards }: { title: string; cards: StartingCard[] }) {
   if (!cards.length) return null
   return <>{title && <h3>{title}</h3>}
     <div className="sh-card-row">{cards.map((card, index) => <div key={index} title={cardIndex.get(card.kind)?.description}>
@@ -359,10 +299,10 @@ export function Inventory({ run }: { run: Expedition }) {
         </details>)}
       </div></>}
       <h3>武将技能　·　额外技能 {run.extraSkills.length}/{run.extraSkillSlots}</h3>
-      {[...(hero?.skills ?? []), ...run.extraSkills].map(s => <p key={s.id ?? s.name}><b>{s.name}</b>　{s.description}</p>)}
+      {[...(hero?.skills ?? []), ...run.extraSkills].map(s => <p key={s.id ?? s.name}><b>{s.name}</b>　{rewardText(s.description)}</p>)}
       <h3>战法　·　{run.tactics.length}</h3>
       {tacticsFor(run, setup, available).map((item,index) => <div key={index} className="sh-tactic">
-        <Mark name={item.name} icon={iconId(setup, item.id)}/>
+        <Mark name={item.name} id={item.id}/>
         <p><b>{item.name}</b>　{item.description}</p>
       </div>)}
       <CardRow title="初始手牌" cards={run.startingCards}/>

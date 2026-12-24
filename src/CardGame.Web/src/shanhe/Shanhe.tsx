@@ -8,7 +8,8 @@ import { Journey, JourneyError, command, download, read, report, upload } from '
 import { Book } from './Book'
 import { Gate, Prepare, candidates } from './Departure'
 import { ExpeditionScreen, HeroBar } from './Map'
-import { Inventory, Market, TacticAtlas, tacticsFor } from './Rewards'
+import { Inventory, TacticAtlas, tacticsFor } from './Rewards'
+import { Market } from './Market'
 import type { Act, Available, JourneyView, Overlay, SaveKind, Selection, Setup } from './protocol'
 import './shanhe.css'
 
@@ -261,7 +262,7 @@ export function Shanhe({ profile, close }: { profile: Profile; close: () => void
     {panel === 'book' && <Book close={dismiss}/>}
     {panel === 'atlas' && <Modal title="战法图鉴" close={dismiss} size="sh-market-dialog"><TacticAtlas/></Modal>}
     {panel === 'files' && <Archives view={view} busy={busy} close={dismiss} restore={restore}/>}
-    {panel === 'market' && run && <Modal title={combat ? '战中集市' : '行军集市'} close={dismiss} size="sh-market-dialog"><Market run={run}/></Modal>}
+    {panel === 'market' && run && <Modal title={combat ? '战中集市' : '行军集市'} close={dismiss} size="sh-bazaar-dialog"><Market run={run}/></Modal>}
     {panel === 'build' && run && <Modal title="征程行囊" close={dismiss} size="large"><Inventory run={run}/></Modal>}
     {panel === 'end' && <Modal title="结束征程" close={dismiss}>
       <p>立即结算本次征程？结算后无法继续这次征程。</p>

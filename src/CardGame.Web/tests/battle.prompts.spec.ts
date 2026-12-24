@@ -333,7 +333,7 @@ test('寒冰剑先询问是否发动，之后同一区域选暗牌和装备',asy
   await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:yes','choice:gear'])
 })
 
-test('技能栏按一、二、三、六项靠底排列，无费用技能从原位直接发动',async ({page})=>{
+test('技能栏前三项单列，四至六项双列靠底排列，无费用技能从原位直接发动',async ({page})=>{
   const data = (count:number) => {
     const next = normal()
     const me = next.game!.players[0]
@@ -344,7 +344,7 @@ test('技能栏按一、二、三、六项靠底排列，无费用技能从原�
     next.actions.push(action('brew-' + count,'UseProgramSkill',[],[],{skillId:me.skills[count-1].id!,label:'发动【煮酒】'}))
     return next
   }
-  const counts = [1,2,3,6]
+  const counts = [1,2,3,4,5,6]
   let step = 0
   const sent = await show(page,data(counts[step]),()=>++step === counts.length ? normal() : data(counts[step]))
   for (const count of counts) {
@@ -355,9 +355,11 @@ test('技能栏按一、二、三、六项靠底排列，无费用技能从原�
       const {x,y,bottom,right} = el.getBoundingClientRect()
       return {x,y,bottom,right}
     }))
-    expect(new Set(positions.map(p=>p.x)).size).toBe(count <= 2 ? 1 : 2)
-    expect(new Set(positions.map(p=>p.y)).size).toBe(count <= 2 ? count : Math.ceil(count/2))
+    expect(new Set(positions.map(p=>p.x)).size).toBe(count <= 3 ? 1 : 2)
+    expect(new Set(positions.map(p=>p.y)).size).toBe(count <= 3 ? count : Math.ceil(count/2))
     if (count === 3) expect(positions[2].x).toBe(positions[1].x)
+    if (count === 5) expect(positions[0].x).toBe(positions[4].x)
+    expect(positions.at(-1)!.right).toBe(Math.max(...positions.map(p=>p.right)))
     const portrait = (await page.locator('.self').boundingBox())!
     const hand = (await page.locator('.hand-card').first().boundingBox())!
     const gear = (await page.locator('.gear').boundingBox())!
@@ -368,7 +370,7 @@ test('技能栏按一、二、三、六项靠底排列，无费用技能从原�
     await page.getByRole('button',{name:'煮酒',exact:true}).click()
     await expect.poll(()=>sent.length).toBe(counts.indexOf(count)+1)
   }
-  expect(sent.map(i=>i.actionId)).toEqual(['brew-1','brew-2','brew-3','brew-6'])
+  expect(sent.map(i=>i.actionId)).toEqual(['brew-1','brew-2','brew-3','brew-4','brew-5','brew-6'])
 })
 
 test('主动技能先点技能栏再选手牌和装备，贯石斧从下方选足两张',async ({page})=>{
@@ -702,7 +704,9 @@ test('tactic badges open the local loadout with current slot limits and timed ef
   self.activeEffects = [{skillId:'a',skillName:'剑阵',description:'增加攻击范围',sourceSeat:1,
     remainingUses:1,sourceSeatDisplayNumber:2,expiry:'NextSourceTurnStart'}]
   const sent = await show(page,view,()=>null)
-  await page.getByRole('button',{name:'查看战法 2 项'}).click()
+  await expect(page.getByRole('group',{name:'我的战法'}).locator('button')).toHaveCount(2)
+  await expect(page.locator('.skill-rail button')).toHaveCount(0)
+  await page.getByRole('button',{name:'查看战法 勇武'}).click()
   const detail = page.getByRole('dialog')
   await expect(detail.locator('.player-tactics')).toContainText('提高体力上限')
   await expect(detail.locator('.player-tactics')).toContainText('已出杀 1 次')

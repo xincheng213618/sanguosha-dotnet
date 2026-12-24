@@ -5,7 +5,8 @@
   --card:clamp(60px,min(8vw,12.4dvh),230px);
   --self-w:min(17.7vw,29.2dvh);
   --self-h:calc(var(--self-w) * .895);
-  --skill-w:clamp(68px,min(6.2vw,10.2dvh),164px);
+  --skill-w:clamp(66px,min(5.75vw,9.5dvh),164px);
+  --tactic-cell:clamp(49px,min(4.25vw,7.2dvh),122px);
   --record-w:max(186px,var(--self-w));
   --gap:clamp(4px,.65vw,15px);
   --warm:#f7deab;
@@ -37,7 +38,7 @@
   transform:translateX(calc(-50% + (var(--position) - (var(--slots) - 1) / 2) * 118%));
 }
 .station.rail {
-  top:calc(12% + (var(--position) + .5) * 78% / var(--slots)); transform:translateY(-50%);
+  top:calc(var(--rail-top,12%) + (var(--position) + .5) * 78% / var(--slots)); transform:translateY(-50%);
 }
 .station.rail.left { left:var(--edge) }
 .station.rail.right { right:var(--edge) }
@@ -260,29 +261,69 @@
     padding:.16em .09em; background:#21140de6; border-radius:2px;
   }
 }
-.my-stats { z-index:4; position:relative; display:flex; align-items:flex-end; gap:4px; flex-direction:column; padding-bottom:.46em }
+.my-stats {
+  z-index:4; display:flex; align-items:flex-end; justify-content:flex-end; gap:4px; flex-direction:column;
+  height:100%; padding-bottom:clamp(2px,.84dvh,12px);
+}
 .skill-rail {
-  display:grid; grid-template-columns:var(--skill-w); gap:clamp(2px,.35dvh,7px); max-height:52dvh;
+  display:grid; grid-template-columns:var(--skill-w); gap:clamp(2px,.46dvh,7px); min-height:0;
   overflow:auto; scrollbar-width:thin; scrollbar-color:#b38b49 #180f0b; padding:2px;
 }
 .skill-rail.paired { grid-template-columns:repeat(2,var(--skill-w)) }
-.skill-rail.paired .skill-button:last-child:nth-child(odd) { grid-column:2 }
+.skill-rail.paired .skill-button:first-child:nth-last-child(odd) { grid-column:2 }
 .skill-button {
   position:relative; display:flex; align-items:center; justify-content:center; padding:0 2% 0 32%;
-  color:#fff9e8; font:700 calc(var(--skill-w) * .19)/1.15 var(--serif);
+  color:#d3cfc5; font:700 calc(var(--skill-w) * .211)/1.15 var(--serif);
   height:calc(var(--skill-w) * .446); background-size:100% 100%; background-repeat:no-repeat;
-  text-shadow:0 1px 2px #100900,0 0 4px #100900;
+  text-shadow:0 1px 2px #100900,0 0 4px #100900; -webkit-text-stroke:.11em #251f1a; paint-order:stroke fill;
 }
-.skill-button.usable,.skill-button[aria-pressed=true] { color:#fff; -webkit-text-stroke:.15em #17120d; paint-order:stroke fill }
+.skill-button.usable,.skill-button[aria-pressed=true] { color:#fff; -webkit-text-stroke:.15em #17120d }
 .skill-button[aria-pressed=true] {
-  outline:2px solid #ffda87; outline-offset:0; border-radius:4px; filter:brightness(1.1);
-  box-shadow:inset 0 0 4px #ff9913,0 0 5px #ffbd42;
+  outline:1px solid #ffe79e; outline-offset:0; border-radius:3px; filter:brightness(1.08);
+  box-shadow:inset 0 0 3px #ff9913,0 0 4px #ffbd42;
 }
 .skill-button .long-skill { max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; font-size:.8em }
-.skill-button small { position:absolute; bottom:0; left:1%; font:700 .7em/1.1 Georgia,serif; color:#ffe7a6; background:#281b0bde; padding:0 .18em; border-radius:2px; max-width:90%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-shadow:none }
 .role-piles { display:grid; gap:2px; max-width:min(24vw,calc(var(--skill-w) * 2)); max-height:90%; overflow:auto; margin-bottom:4px }
 .role-piles button { background:#1e1712e6; color:var(--gold); font-size:clamp(11px,1.45dvh,20px); border:1px solid #a68b60; padding:.18em .36em }
-.my-tactics { display:flex; gap:3px; align-items:center }
+/* Anchor to the dock so skill count changes never move the first acquisition
+   away from the hand and the record column. */
+.my-tactics {
+  position:absolute; right:calc(var(--record-w) + 1.1vw); bottom:calc(100% + 2.45dvh);
+  display:flex; flex-flow:row-reverse wrap-reverse; width:max-content;
+  max-width:calc(4 * var(--tactic-cell)); max-height:calc(3 * var(--tactic-cell));
+  overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
+}
+.my-tactics button {
+  flex:none; width:var(--tactic-cell); height:var(--tactic-cell); display:flex;
+  flex-direction:column; align-items:center; justify-content:center; gap:.18em;
+  color:#fff3da; font:700 max(11px,calc(var(--tactic-cell) * .227))/1.13 var(--serif);
+}
+.my-tactics [data-quality="2"] { color:#d6b1fb }
+.my-tactics [data-quality="3"] { color:#ffca68 }
+.my-tactics [data-quality="4"] { color:#ff9067 }
+.my-tactics .tactic-name {
+  max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-shadow:0 1px 3px #180c06; -webkit-text-stroke:.15em #180c06; paint-order:stroke fill;
+}
+/* Keep the rank at the end of names such as 招募后勤Ⅲ legible. */
+.my-tactics .tactic-name:is([data-length="5"],[data-length="6"],[data-length="7"]) {
+  font-size:max(10px,calc(var(--tactic-cell) * .20)); max-width:118%; transform:scaleX(.81);
+}
+.my-tactics .tactic-name:is([data-length="6"],[data-length="7"]) {
+  font-size:max(10px,calc(var(--tactic-cell) * .175)); max-width:135%; transform:scaleX(.71);
+}
+.my-tactics .tactic-name[data-length="7"] { max-width:156%; transform:scaleX(.62) }
+.my-tactics :is(.battle-tactic,.duel-tactic) {
+  width:59%; height:59%; flex:none; border-radius:50%; filter:drop-shadow(0 2px 2px #1c0a06bd);
+}
+.my-tactics .battle-tactic { border-color:currentColor; color:inherit; font-size:1.4em; overflow:hidden }
+.my-tactics button[aria-pressed] :is(.battle-tactic,.duel-tactic) { outline:2px solid #aaff81; box-shadow:0 0 7px #76ea30 }
+.my-tactics button[aria-pressed=true] :is(.battle-tactic,.duel-tactic) { outline-color:#ffe297; box-shadow:0 0 9px #ffbf39 }
+.my-tactics button:focus-visible { outline:1px solid #ffee9a; outline-offset:-1px }
+:where(.battle:has(.station.rail)) .my-tactics { bottom:calc(100% + 3px); flex-wrap:nowrap }
+@media (min-width:1031px) and (min-height:640px) and (aspect-ratio > 1/1) {
+  .battle:has(.my-tactics) .arena { --rail-top:8% }
+}
 .self {
   --seat:calc(var(--self-w) * .733); flex:0 0 var(--self-w); width:var(--self-w); height:var(--self-h);
   background:url('/art/Table/seatbottom__self_general_bg.png') center / 100% 100% no-repeat; z-index:3;
@@ -316,11 +357,20 @@
 @media (max-width:1030px), (max-height:555px) {
   .live-record { display:none }
   .battle { --self-w:min(20vw,25.5dvh) }
+  .my-tactics { right:calc(var(--self-w) + 4px); bottom:calc(100% + 4px); flex-wrap:nowrap }
   .decision .actions > button:not(.advice) { min-width:68px; min-height:32px; font-size:14px; padding:0 1em }
   .equipment-area { flex-basis:min(15vw,22dvh) }
 }
+@media (orientation:landscape) and (max-width:1030px), (orientation:landscape) and (max-height:555px) {
+  .battle:has(.my-tactics) {
+    --tactic-width:max(var(--tactic-cell),round(down,18.5vw,var(--tactic-cell)));
+    min-height:100dvh;
+  }
+  .my-tactics { max-width:var(--tactic-width) }
+  .battle:has(.my-tactics) .arena .instructions { right:calc(var(--self-w) + var(--tactic-width) + 8px) }
+}
 @media (max-height:540px) and (orientation:landscape) {
-  .battle { --dock:24.3dvh; --card:14.2dvh; --self-w:26.8dvh; --skill-w:clamp(52px,14.5dvh,67px) }
+  .battle { --dock:24.3dvh; --card:14.2dvh; --self-w:26.8dvh; --skill-w:clamp(49px,14.5dvh,67px); --tactic-cell:44px }
   .arena { --seat:min(12.8cqw,24.6cqh) }
   .fighter { font-size:max(9px,calc(var(--seat) * .112)) }
   .player-caption { font-size:9px }
@@ -336,7 +386,7 @@
 }
 @media (max-aspect-ratio:1/1) {
   .live-record { display:none }
-  .battle { --self-w:min(22vw,20.8dvh); --card:min(19.6vw,12dvh); --dock:calc(var(--card) * 1.58 + 35px); --skill-w:clamp(53px,14.8vw,80px) }
+  .battle { --self-w:min(22vw,20.8dvh); --card:min(19.6vw,12dvh); --dock:calc(var(--card) * 1.58 + 35px); --skill-w:min(80px,calc(16vw - 4px)) }
   .arena { --seat:min(21cqw,16.5cqh); --edge:2cqw; --top:2cqh }
   .arena.ring-2 { --seat:min(32cqw,23cqh) }
   .arena.ring-9 { --seat:min(19cqw,15cqh) }
@@ -362,7 +412,8 @@
   .sort-hand { position:absolute; margin:0; right:2px; top:1px; bottom:auto; height:29px; width:81px; justify-content:center; padding:0; font-size:12px }
   .my-stats { padding-bottom:2px; max-width:32vw }
   .role-piles { max-width:100% }
-  .skill-rail { max-height:31dvh }
+  .my-tactics { bottom:calc(100% + 2px); right:1vw; max-width:round(down,98vw,var(--tactic-cell)); flex-wrap:nowrap }
+  .battle:has(.my-tactics) .arena .instructions { bottom:calc(var(--tactic-cell) + 5px) }
   .skill-button { font-size:max(11px,calc(var(--skill-w) * .19)) }
   .self { align-self:flex-end; font-size:max(10px,calc(var(--seat) * .12)) }
 }
