@@ -3,6 +3,7 @@ import { cardPip, containsAll, materialIndex, startsWith, unique, validMaterials
 import type { Material } from './materials.ts'
 import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, needsChoiceButton, stagedPayment, type StagedPayment } from './selection.ts'
 import { materialConversion } from './materialConversion.ts'
+import { pendingTargetCards, playTargetCards, type TargetCardPicker } from './targetCards.ts'
 import type { CardSnapshot, LanAction, PendingDecision, RoomInput, RoomView } from './protocol.ts'
 
 export interface Draft {
@@ -26,7 +27,7 @@ export interface DecisionState {
   actions: LanAction[]
   shopActions: LanAction[]
   bagua?: { activate: LanAction; pass: LanAction; forSeat?: number }
-  zonePicker?: 'Dismantlement' | 'Snatch'
+  zonePicker?: TargetCardPicker
   options: LanAction[]
   endAction: LanAction | null
   selectedAction: LanAction | null
@@ -94,17 +95,6 @@ function baguaQuestion(prompt: PendingDecision, actions: LanAction[]) {
     const assist = response('faction-defense-bagua',forSeat)
     if (assist) return {activate:assist,pass,forSeat}
   }
-}
-
-// Only replace the menu when the choice is purely which card to take.
-// Different target seats, payments or conversion sources still need their labels.
-function targetCardPicker(options: LanAction[]) {
-  const first = options[0]
-  if (first?.kind !== 'Snatch' && first?.kind !== 'Dismantlement') return
-  if (options.every(a => a.kind === first.kind && a.skillId === first.skillId &&
-    a.fixedTargetSeats.length === 1 && a.fixedTargetSeats[0] === first.fixedTargetSeats[0] &&
-    a.fixedCardIds.length === 1 && a.fixedCardIds[0] === first.fixedCardIds[0]) &&
-    new Set(options.map(a => a.targetCardId)).size === options.length) return first.kind
 }
 
 function acceptsTargets(action: LanAction, selected: number[]) {
@@ -212,7 +202,10 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const locked = forcedPlayCard(view, prompt)
   const blank: Draft = { key, cards: locked ? [locked.id] : [], targets: [], actionId: null }
   const tutorial = view.room.modeId === 'tutorial'
-  const buttonChoices = new Set(prompt?.choices.filter(needsChoiceButton).map(c => 'choice:' + c.id.value))
+  const index = materialIndex(prompt ? game : null, viewerSeat)
+  const pendingPicker = game && prompt && prompt.kind !== 'PlayCard'
+    ? pendingTargetCards(game,prompt,actions,index) : undefined
+  const buttonChoices = new Set(prompt?.choices.filter(c => !!pendingPicker || needsChoiceButton(c)).map(c => 'choice:' + c.id.value))
   const skillChoices = !tutorial && !staged && prompt?.kind === 'ProgramTrigger' && prompt.skillPrompt
     ? actions.filter(a => !a.isDecline) : []
   const initial = skillChoices.length === 1 && skillChoices[0].kind === 'Choice' &&
@@ -226,7 +219,6 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const discard = actions.find(a => a.kind === 'DiscardCards')
   const endAction = skillId || pinned?.skillId ? null : actions.find(a => a.kind === 'EndPlay') ?? null
   const deckOrder = acceptedOrder(prompt, actions)
-  const index = materialIndex(prompt ? game : null, viewerSeat)
   const suggested = discard?.recommendedCardIds
   const suggestedDiscard: Draft | null = prompt?.kind === 'DiscardCards' && discard && suggested?.length &&
     suggested.length === prompt.requiredCardCount && suggested.every(id => index.get(id)?.zone === 'Hand') &&
@@ -310,7 +302,12 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     ? directOptions
     : play ? exact.length > 1 || exact.some(a => handSlotCount(game, a) > 0) ? exact : []
     : directOptions.filter(a => a.isDecline || a.kind === 'RevealGeneral' || compatible.includes(a))
-  const zonePicker = game?.wushuang && play ? targetCardPicker(options) : undefined
+  // Even the sole field card is a clickable confirmation. Keep the resolved
+  // action for Enter and for tutorials that provide their own controls.
+  const zoneOptions = !tutorial && !options.length && resolved?.targetCardId != null
+    && !payment && !staged && !conversion?.active && !material ? [resolved] : options
+  const zonePicker = game && play && cards.length && targets.length
+    ? playTargetCards(game,zoneOptions,index) : pendingPicker
   const availableCards = staged ? [...staged.toggles.keys()] : lockedCard ? [lockedCard.id] :
     conversion?.active ? conversion.available : material ? material.available(cards)
     : responseSets && cards.length ? unique(matches.flatMap(a => a.fixedCardIds)) : payment
@@ -352,8 +349,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     conversionStart:conversion && !conversion.active ? conversion.first.id : undefined,
     availableCards, availableTargets, extraCards, materials: index, deckOrder, hasSelection, canConfirm, disabled,
     hint: staged ? prompt!.prompt + ' 可多选手牌和体力，确认后一起支付。'
-      : zonePicker === 'Dismantlement' ? '【过河拆桥】请选择要弃置的一张牌'
-      : zonePicker === 'Snatch' ? '【顺手牵羊】请选择要获得的一张牌'
+      : zonePicker ? zonePicker.hint
       : slots ? selectedAction!.label + ' · 选择一张暗手牌使用此牌'
       : deckOrder ? orderHint(deckOrder, selectedAction)
       : conversion?.active && !pinned ? (cards.length === conversion.count ? '锦织 · 选择要使用的基本牌' :

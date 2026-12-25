@@ -16,6 +16,12 @@ public sealed record LanBattleCue(long Sequence, long Revision, BattleCueKind Ki
     public CardKind? CardKind { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSnapshot? PublicCard { get; init; }
+    // Only for the publicly identified field card of Snatch/Dismantlement.
+    // A concealed equipment slot can be known even if its face is not.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PublicCardId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardZoneKind? OriginZone { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LanHarvest? Harvest { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -162,6 +168,17 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
             var actor = view.Players.FirstOrDefault(player => player.Seat == cue.SourceSeat);
             var name = PublicName(view, cue.SourceSeat);
             var harvest = HarvestCue(cue);
+            // Only public outcomes of explicit target selections are marked.
+            // Generic transfers (e.g. gifts) and arbitrary moves stay out.
+            var targetEffect = cue.IsTargetMovement;
+            var targetCard = targetEffect && cue.CardKind is { } kind
+                ? $"【{CardCatalog.Get(kind).DisplayName}】"
+                : cue.OriginZone switch
+                {
+                    CardZoneKind.Equipment => "一张装备牌",
+                    CardZoneKind.Judgment => "一张判定牌",
+                    _ => "一张手牌"
+                };
             // Never forward free-form choice text, a viewer-relative turn label, the hidden
             // material ID of a virtual use or an unrevealed owner's skill.
             var label = cue.Kind switch
@@ -178,6 +195,9 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                 BattleCueKind.PublicReveal when harvest is not null || cue.PublicCard is not null => cue.Label,
                 BattleCueKind.CardTransfer when harvest is { Stage: "Pick" } =>
                     cue.PublicCard is { } picked ? $"获得【{CardCatalog.Get(picked.Kind).DisplayName}】" : "获得一张牌",
+                BattleCueKind.CardTransfer when targetEffect => "获得" + targetCard,
+                BattleCueKind.CardDiscard when targetEffect => "弃置" + targetCard,
+                BattleCueKind.CardRemoved when targetEffect => targetCard + "移出游戏",
                 BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Draw or
                     BattleCueKind.Dying or BattleCueKind.Death or BattleCueKind.Rescued or BattleCueKind.ChainPropagation => cue.Label,
                 _ => null
@@ -190,6 +210,8 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                 SkillId = cue.SkillId, HpDelta = cue.HpDelta,
                 RemainingHp = cue.RemainingHp, MaximumHp = cue.MaximumHp, DrawCount = cue.DrawCount,
                 OriginSeat = cue.OriginSeat,
+                OriginZone = targetEffect ? cue.OriginZone : null,
+                PublicCardId = targetEffect ? cue.PublicCardId : null,
                 TargetNames = preserveTargetNames && cue.TargetSeats.Count > 0
                     ? Array.AsReadOnly(cue.TargetSeats.Select(seat => PublicName(view, seat)).ToArray()) : null,
                 Harvest = harvest, PublicCard = face is null ? null : Printed(face)

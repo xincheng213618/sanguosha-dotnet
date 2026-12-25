@@ -44,6 +44,7 @@ public sealed record ExtraForeignCardSlot(int Slot, int? PublicCardId, CardLocat
 public sealed record ExtraForeignCardSelection(long ActionId, int HandCount, IReadOnlyList<ExtraForeignCardSlot> Slots)
 {
     public bool AllowFinish { get; init; }
+    internal bool IsFinishSlot(int slot) => AllowFinish && slot == Slots.Count - 1;
 }
 public sealed partial record TargetCardSelectionFrame
 { [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ExtraForeignCardSelection? ExtraForeignSelection { get; init; } }

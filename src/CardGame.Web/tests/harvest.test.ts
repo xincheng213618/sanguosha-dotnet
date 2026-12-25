@@ -61,12 +61,15 @@ test('本人一次点牌使用已发布的唯一操作，重连保留已取的�
   assert.deepEqual(input.cardIds, [])
   assert.equal(harvestAction(pool.slots[0], 0, 1, d.state.prompt, d.state.actions), undefined)
   assert.equal(harvestAction(pool.slots[0], 0, 0, d.state.prompt, [...d.state.actions, view.actions[0]]), undefined)
+  const stale = {...game.pendingDecision!,validCardIds:[43]}
+  assert.equal(harvestAction(pool.slots[0], 0, 0, stale, d.state.actions), undefined)
+  assert.equal(harvestAction(pool.slots[2], 0, 0, stale, d.state.actions), 'opaque-peach')
   delete game.harvestPickerSeat
   assert.deepEqual(harvestSnapshot(game, [])?.slots.map(s => s.card.id), [42,43])
 })
 
 test('非本人回合和结算无懈时只显示公开选牌，不把其他亮牌当成五谷', () => {
-  const game = room([], 'RespondNullification').game!
+  const game = room([], 'Nullification').game!
   game.harvestPickerSeat = 1
   game.publicRevealedCards = [...faces, card(202,'Alcohol')]
   const pool = harvestSnapshot(game, [open])!
@@ -84,4 +87,8 @@ test('五谷窄屏可横滑且牌面可触控，宽屏两行容纳整组牌', ()
   assert.equal(table.columns, 4)
   assert.ok(table.width * 4 + 18 <= 435 && table.width * 2.8 + 6 <= 280)
   assert.equal(harvestLayout(895,320,8).columns, 8)
+  const large = harvestLayout(1040,430,8,172)
+  assert.equal(large.columns, 4)
+  assert.ok(large.width > 126 && large.width * 2.8 + 6 <= 430)
+  assert.deepEqual(harvestLayout(400,530,2,126), {columns:2, width:126})
 })

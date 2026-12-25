@@ -1,78 +1,83 @@
-/* The arena supplies a play space between the seats, above response controls. */
+/* Keep the shared, public draft between seats, above any responses. */
 .harvest {
-  position:absolute; inset:0; margin:auto; width:min(100%,915px); height:min(100%,370px);
-  min-width:0; min-height:0; pointer-events:none; isolation:isolate; container:harvest / size;
-  display:flex; user-select:none;
+  position:absolute; inset:0; display:flex; min-width:0; min-height:0;
+  pointer-events:none; isolation:isolate; container:harvest / size; user-select:none;
 }
 .harvest-panel {
   position:relative; display:flex; flex-direction:column; margin:auto; pointer-events:auto;
-  min-width:min(100%,340px); max-width:100%; max-height:100%;
-  background:radial-gradient(ellipse at 50% 18%,#39251ae8 0%,#190f0af5 65%,#110904f7);
-  border:1px solid #b29056; outline:1px solid #22140c; border-radius:5px;
-  box-shadow:inset 0 0 0 3px #150f09,inset 0 0 0 4px #8d6b4057,0 3px 14px #0a070498;
+  min-width:min(100%,clamp(320px,28vw,470px)); max-width:100%; max-height:100%;
+  background:linear-gradient(#29241f,#211e1b 18%,#1b1714); border:1px solid #79674f;
+  box-shadow:inset 0 0 0 2px #0e0b09,inset 0 0 0 3px #43392e,0 4px 14px #0a070485;
 }
 .harvest-caption {
-  flex:none; margin:auto; width:min(100%,480px); display:flex; align-items:center;
-  justify-content:center; gap:clamp(6px,3cqw,19px); padding:3px 9px 4px;
-  background:linear-gradient(90deg,transparent,#29190fd1 15%,#442b17f5 50%,#29190fd1 85%,transparent);
-  border-bottom:1px solid; border-image:linear-gradient(90deg,transparent,#976934,#efce8a,#976934,transparent) 1;
-  font:600 clamp(13px,5cqh,17px)/1.25 var(--serif); text-shadow:0 1px 3px #080c09;
-  color:#fff4d8; white-space:nowrap;
+  flex:none; container-type:inline-size; display:flex; align-items:center; justify-content:center;
+  gap:clamp(7px,2cqw,20px); padding:7px 9px 6px; margin:0 7px;
+  border-bottom:1px dashed #79674f98; font:600 clamp(12px,1.35vw,19px)/1.25 var(--serif);
+  color:#e7d2a6; text-shadow:0 1px 2px #080604; white-space:nowrap;
 }
-.harvest-caption b { color:#f4d391; display:flex; align-items:center; gap:6px; font:400 1.25em/1.1 var(--brush) }
+.harvest-caption b { color:#f5ce51; font:400 1.26em/1.15 var(--brush) }
 .harvest-caption span { min-width:0; overflow:hidden; text-overflow:ellipsis }
-.harvest-caption small { font:600 .87em/1 Georgia,serif; color:#deca9f; font-variant-numeric:tabular-nums }
-.harvest.is-choosing .harvest-caption span { color:#fff0ab }
+.harvest-caption small { font:normal .87em/1 Georgia,serif; color:#d1b989; font-variant-numeric:tabular-nums }
+.harvest.is-choosing .harvest-caption span { color:#ffebc1 }
 .harvest-rack {
-  display:flex; min-height:0; overflow:auto; overscroll-behavior:contain; padding:9px;
+  display:flex; min-height:0; overflow:auto; overscroll-behavior:contain; padding:clamp(8px,1.6cqw,16px);
   scrollbar-width:thin; scrollbar-color:#bda36c80 transparent; touch-action:pan-x pan-y pinch-zoom;
 }
 .harvest-cards {
   flex:none; margin:auto; display:flex; flex-wrap:wrap; justify-content:center; gap:6px;
   width:calc((var(--face) + 6px) * var(--columns) - 6px);
-  border-radius:6%; background:radial-gradient(ellipse,#180e08f0 30%,transparent 85%);
 }
 .harvest .harvest-slot {
   display:block; position:relative; align-self:center; min-width:0; width:var(--face); padding:0; border:0;
-  color:inherit; background:none; border-radius:5%; box-shadow:0 2px 6px #000a;
-  opacity:1; transition:transform .14s ease,box-shadow .14s ease; touch-action:manipulation;
+  color:inherit; background:none; border-radius:4%; box-shadow:0 2px 5px #0009; touch-action:manipulation;
 }
-.harvest-slot .card-face { width:100%; transition:filter .24s ease }
+.harvest-slot .card-face { width:100% }
 .harvest .harvest-slot:disabled { opacity:1; cursor:default; filter:none }
-.harvest .harvest-slot:enabled { cursor:pointer; box-shadow:0 0 0 1.5px #f7d17a,0 1px 8px #ffcc5670,0 3px 9px #000b }
+.harvest .harvest-slot:enabled { cursor:pointer; box-shadow:0 0 0 1px #d5b56d,0 2px 5px #000c }
 .harvest .harvest-slot:enabled:is(:hover,:focus-visible) {
   z-index:1; transform:translateY(-4px);
-  box-shadow:0 0 0 2px #fff5b4,0 2px 18px #ffc659cf,0 6px 8px #000b;
+  box-shadow:0 0 0 2px #fff5b4,0 2px 13px #ffc659ae,0 6px 8px #000b;
 }
 .harvest .harvest-slot:enabled:active { transform:scale(.97) }
-.harvest .harvest-slot.is-taken .card-face { filter:sepia(.42) grayscale(.73) brightness(.56) }
+.harvest .harvest-slot.is-taken .card-face { filter:grayscale(.75) brightness(.52) }
 .harvest-stamp {
-  position:absolute; inset-inline:2%; bottom:17%; max-width:96%; width:max-content; margin:auto;
-  padding:3px 3%; transform:rotate(-5deg); background:#581912ed; color:#fff0c3;
-  border:1px solid #e9b46b; box-shadow:0 0 0 1px #57160c,0 2px 4px #14070099;
-  text-shadow:0 1px #1d0b04; font:400 clamp(12px,calc(var(--face) * .21),21px)/1.12 var(--brush);
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  position:absolute; inset-inline:2%; bottom:18%; padding:.16em 0 .2em; text-align:center;
+  background:linear-gradient(90deg,#170e06cd,#100c09f7 50%,#170e06cd);
+  border-block:1px solid #dfbb728c; color:#ffdd8e; text-shadow:0 1px 2px #100705;
+  font:400 clamp(11px,min(var(--face) * .23,var(--face) * .90 / var(--letters)),25px)/1.05 var(--brush);
+  overflow:hidden; white-space:nowrap;
 }
-.card-face.printed-card.harvest-flight { z-index:60; position:fixed; pointer-events:none; box-shadow:0 0 14px #ffdd80 }
-@container harvest (height < 135px) {
-  .harvest-caption { padding:1px 5px; font-size:12px; line-height:1 }
-  .harvest-rack { padding:5px }
+.card-face.printed-card.harvest-flight { z-index:60; position:fixed; pointer-events:none; box-shadow:0 0 12px #ffdd80b8 }
+@container harvest (height < 175px) {
+  .harvest-caption { padding:4px 5px 3px; font-size:13px }
+  .harvest-rack { padding:6px }
 }
-@container harvest (height < 88px) {
-  .harvest-caption { position:absolute; left:0; bottom:0; opacity:0; pointer-events:none }
-  .harvest-rack { padding:3px }
+@container harvest (height < 118px) {
+  .harvest-caption { padding:2px 5px; font-size:12px }
+  .harvest-rack { padding:4px }
 }
-@container harvest (width < 260px) {
-  .harvest-caption { font-size:12px; gap:5px }
-  .harvest-caption svg { display:none }
+@container harvest (height < 94px) {
+  .harvest-caption {
+    position:absolute; inset:4px auto 4px 4px; width:80px; margin:0; padding:0 3px;
+    flex-direction:column; gap:3px; border:0; border-right:1px dashed #79674f98;
+  }
+  .harvest-caption b { font-size:14px }
+  .harvest-caption span { max-width:100%; text-align:center; white-space:normal }
+  .harvest-caption small { display:none }
+  .harvest-rack { padding-left:90px }
 }
-@container harvest (width < 190px) and (height >= 135px) {
-  .harvest-caption { display:grid; grid-template-columns:auto auto; gap:2px 6px }
-  .harvest-caption span { grid-area:2 / 1 / 3 / -1; text-align:center }
+@container harvest (width < 255px) {
+  .harvest-caption { padding:6px 0; font-size:12px; gap:5px }
+  .harvest-caption small { display:none }
+}
+@container harvest (width < 215px) and (height >= 135px) {
+  .harvest-caption { flex-direction:column; gap:3px }
+  .harvest-caption span { max-width:100% }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .harvest[data-motion=true] .harvest-cards { animation:harvest-open .21s ease-out both }
-  .harvest[data-motion=true] .harvest-stamp { animation:harvest-ink .23s ease-out both }
-  @keyframes harvest-open { from { opacity:.3; transform:translateY(-6px) } }
-  @keyframes harvest-ink { from { opacity:0; transform:rotate(-12deg) scale(1.5) } }
+  .harvest[data-motion=true] .harvest-cards { animation:harvest-open .19s ease-out both }
+  .harvest[data-motion=true] .harvest-slot { transition:transform .12s ease,box-shadow .12s ease }
+  .harvest[data-motion=true] .harvest-stamp[data-new=true] { animation:harvest-taken .23s ease-out both }
+  @keyframes harvest-open { from { opacity:.4; transform:translateY(-5px) } }
+  @keyframes harvest-taken { from { opacity:0; transform:translateY(4px) } }
 }

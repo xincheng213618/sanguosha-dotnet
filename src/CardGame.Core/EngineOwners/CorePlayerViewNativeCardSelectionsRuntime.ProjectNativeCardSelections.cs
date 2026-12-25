@@ -7,8 +7,38 @@ internal sealed partial class CorePlayerViewNativeCardSelectionsRuntime
 {
     internal PendingDecision ProjectNativeCardSelections(PendingDecision decision)
     {
-        if (decision.RequiredCardCount > 0 || _resolutionStackOperations._resolutionStack.LastOrDefault()is not ProgramSkillFrame f || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(decision.PlayerSeat))
+        if (decision.RequiredCardCount > 0 || !_coreTableSeatQueriesOperations.IsValidPlayerSeat(decision.PlayerSeat))
             return decision;
+        // Decorate the original private handles at projection time, including suspended
+        // choices restored from older saves. The engine still consumes one choice at a time.
+        var current = _resolutionStackOperations._resolutionStack.LastOrDefault();
+        if (decision.Kind == DecisionKind.SelectTargetCard &&
+            current is TargetCardSelectionFrame { ExtraForeignSelection: { AllowFinish: true } extra } target &&
+            target.SourceSeat == decision.PlayerSeat && target.TargetSeat == decision.TargetSeat)
+            return decision with
+            {
+                Choices = decision.Choices.Select(choice =>
+                    choice.Parameters.GetValueOrDefault("action") == "target-card-slot" &&
+                    int.TryParse(choice.Parameters.GetValueOrDefault("slot-index"), NumberStyles.None, CultureInfo.InvariantCulture, out var slot) &&
+                    extra.IsFinishSlot(slot)
+                        ? choice with { Parameters = new Dictionary<string, string>(choice.Parameters) { ["decline"] = "true" } }
+                        : choice).ToArray()
+            };
+        if (current is not ProgramSkillFrame f)
+            return decision;
+        if (f.OtherCardSelection is { } take && decision.Kind == DecisionKind.ProgramTrigger &&
+            decision.PlayerSeat == f.OwnerSeat && decision.TargetSeat == take.SourceSeat &&
+            decision.Choices.All(c => c.Parameters.GetValueOrDefault("program-action") == "take-other-card"))
+        {
+            var total = take.RequiredCount.ToString(CultureInfo.InvariantCulture);
+            return decision with
+            {
+                Choices = decision.Choices.Select(choice => choice with
+                {
+                    Parameters = new Dictionary<string, string>(choice.Parameters) { ["selection-count"] = total }
+                }).ToArray()
+            };
+        }
         if (_characterSunChenMobileShiOperations.Value.ProjectShiScCardSelection(decision, f)is { } sunChenChoice)
             return sunChenChoice;
         if (_characterSunJunMobileShiOperations.Value.ProjectShiSjCardSelection(decision, f)is { } sunJunChoice)

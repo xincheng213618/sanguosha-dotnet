@@ -1,5 +1,6 @@
 import { displaySeat, seatTitle } from './board.ts'
 import { harvestImpact, type HarvestState } from './harvest.ts'
+import { moveTargetCard, targetMove } from './movement.ts'
 import type { BattleCue, GameSnapshot, PlayerSnapshot } from './protocol.ts'
 
 export interface VisibleTable {
@@ -82,6 +83,7 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
       })
     }
   }
+  if (targetMove(cue)) players = moveTargetCard(players, cue, table.viewer, confirmed)
   const harvest = harvestImpact(table.harvest, cue)
   const pickup = harvest?.pickup
   if (harvest !== table.harvest && pickup?.sequence === cue.sequence) {
@@ -128,6 +130,14 @@ export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = fa
   if (cue.harvest?.stage === 'Pick') return targets + ' 从五谷丰登' + cue.label
   if (cue.harvest?.stage === 'Open') return '五谷丰登 · 亮出 ' + cue.harvest.cards?.length + ' 张牌'
   if (cue.harvest?.stage === 'Close') return '五谷丰登 · 结算完毕'
+  if (targetMove(cue)) {
+    const source = players.find(p => p.seat === cue.originSeat)
+    const by = source && participant(source.seat, seatTitle(source, game?.humanSeat ?? -1, game?.tableOrder))
+    if (cue.kind === 'CardTransfer') return (targets || by || '') + ' 从 ' + actor + ' 处' + cue.label
+    if (cue.kind === 'CardRemoved') return actor + ' 的' + cue.label
+    const card = cue.label.replace(/^弃置/, '')
+    return by ? by + ' 弃置了 ' + actor + ' 的' + card : actor + ' 的' + card + '被弃置'
+  }
   switch (cue.kind) {
     case 'Damage': case 'HpLoss': case 'Recovery':
       return (duel && cue.sourceSeat >= 0 && !cue.targetSeats.includes(cue.sourceSeat) ? actor + ' → ' : '') + targets + ' 体力 ' + cue.label

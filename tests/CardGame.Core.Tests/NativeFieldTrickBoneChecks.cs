@@ -1,5 +1,6 @@
 using CardGame.Content.Standard;
 using CardGame.Core;
+using CardGame.Lan;
 using static BoundaryLiDianChecks;
 
 internal static class NativeFieldTrickBoneChecks
@@ -8,7 +9,7 @@ internal static class NativeFieldTrickBoneChecks
     private const string BoneSource = "fixture:field-trick-gujing", Holder = "fixture:field-trick-holder";
     private const string Actor = "fixture:field-trick-actor", Peer = "fixture:field-trick-peer";
     private const string Mode = "identity:classic-field-trick-bone", Deck = "fixture:field-trick-bone-deck";
-    private const int SourceSeat = 0, HolderSeat = 1, ActorSeat = 2;
+    private const int SourceSeat = 0, HolderSeat = 1, ActorSeat = 2, PeerSeat = 3;
     private static readonly string[] Generals = [BoneSource, Holder, Actor, Peer];
 
     public static void NativeFieldTricksMaskBoneTargetNamesCold()
@@ -22,11 +23,20 @@ internal static class NativeFieldTrickBoneChecks
         var actorHand = opening.CreateSnapshot(ActorSeat).Players[ActorSeat].Hand;
         var dismantlement = actorHand[0].Id;
         var snatch = actorHand[1].Id;
+        var iceSword = actorHand[2].Id;
+        var slash = actorHand[3].Id;
+        var coldSlash = actorHand[4].Id;
+        var peerHand = opening.CreateSnapshot(PeerSeat).Players[PeerSeat].Hand;
         stock[bone - 1] = new("standard:peach", Suit.Heart, 7);
         stock[sourceTrick - 1] = new("standard:dismantlement", Suit.Spade, 5);
         stock[weapon - 1] = new("standard:crossbow", Suit.Club, 1);
         stock[dismantlement - 1] = new("standard:dismantlement", Suit.Spade, 3);
         stock[snatch - 1] = new("standard:snatch", Suit.Spade, 4);
+        stock[iceSword - 1] = new("fixture:bone-ice-sword", Suit.Spade, 2);
+        stock[slash - 1] = new("standard:slash", Suit.Club, 8);
+        stock[coldSlash - 1] = new("fixture:bone-cold-slash", Suit.Spade, 7);
+        stock[peerHand[0].Id - 1] = new("standard:dismantlement", Suit.Spade, 4);
+        stock[peerHand[1].Id - 1] = new("standard:snatch", Suit.Spade, 3);
         var (game, registry) = Start(stock);
 
         Accept(game, new UseProgramSkillCommand(SourceSeat, Gujing, "bone-path", [], [HolderSeat], game.Revision, P(game)!.PromptId));
@@ -61,6 +71,70 @@ internal static class NativeFieldTrickBoneChecks
             CardMoveReasons.Dismantlement, CardMoveReasons.DismantlementFinished);
         VerifyTrick(snatch, LegalActionKind.Snatch, CardKind.Snatch, CardLocation.Hand(ActorSeat),
             CardMoveReasons.Snatch, CardMoveReasons.SnatchFinished);
+        VerifySequentialDiscard(useSword: true);
+        VerifySequentialDiscard(useSword: false);
+        VerifyRepeatedDismantlement();
+
+        void VerifyPicker(GameEngine state, int actor, string? pick)
+        {
+            var prompt = state.CreateSnapshot(actor).PendingDecision!;
+            var hidden = prompt.Choices.Single(c => c.Cards.SequenceEqual([bone]));
+            var menu = LanActions.Describe(state, actor);
+            Require(prompt.IsPrivate && hidden.Description.Contains("【骨】", StringComparison.Ordinal) &&
+                !hidden.Description.Contains("桃", StringComparison.Ordinal) &&
+                menu.Single(a => a.Id == "choice:" + hidden.Id.Value).Label == hidden.Description &&
+                prompt.Choices.All(c => c.Parameters.GetValueOrDefault("pick-index") == pick) &&
+                state.CreateSnapshot(HolderSeat).PendingDecision is null,
+                "The actual chooser and LAN labels must use the concealed equipment face and the current discard ordinal.");
+            if (pick is not null)
+                Require(prompt.Choices.Single(c => c.Cards.SequenceEqual([weapon])).Description.Contains("诸葛连弩", StringComparison.Ordinal),
+                    "An ordinary public weapon remains visible beside a bone.");
+        }
+
+        void VerifySequentialDiscard(bool useSword)
+        {
+            var state = Cold(game, registry);
+            if (useSword)
+            {
+                Accept(state, new PlayCardCommand(ActorSeat, iceSword, [], state.Revision, P(state)!.PromptId));
+                ReachPlay(state, ActorSeat);
+            }
+            Accept(state, new PlayCardCommand(ActorSeat, useSword ? slash : coldSlash, [HolderSeat], state.Revision, P(state)!.PromptId));
+            Reach(state, p => p.Kind == DecisionKind.RespondDodge);
+            Answer(state, c => c.Parameters.GetValueOrDefault("response") == "take-damage");
+            var activate = useSword ? "ice-sword-activate" : "cold-replace";
+            Reach(state, p => p.Choices.Any(c => c.Parameters.GetValueOrDefault("action") == activate));
+            Require(state.CreateSnapshot(ActorSeat).PendingDecision!.Choices.All(c => !c.Parameters.ContainsKey("pick-index")),
+                "The activation choice is not a discard slot.");
+            Answer(state, c => c.Parameters.GetValueOrDefault("action") == activate);
+            Reach(state, p => p.Choices.Any(c => c.Cards.SequenceEqual([bone])));
+            VerifyPicker(state, ActorSeat, "1");
+            Answer(state, c => c.Parameters.GetValueOrDefault("target-zone") == "hand");
+            Reach(state, p => p.Choices.Any(c => c.Cards.SequenceEqual([bone])));
+            state = Cold(state, registry);
+            VerifyPicker(state, ActorSeat, "2");
+            var prompt = state.CreateSnapshot(ActorSeat).PendingDecision!;
+            var pick = prompt.Choices.Single(c => c.Cards.SequenceEqual([bone]));
+            Accept(state, LanActions.CreateCommand(state, ActorSeat,
+                new RoomInput(Guid.NewGuid(), state.Revision, prompt.PromptId.Value, "choice:" + pick.Id.Value)));
+            Require(state.CreateSnapshot(ActorSeat).Players[HolderSeat].Equipment.All(c => c.Id != bone),
+                "Masking the prompt must preserve the exact legal equipment handle.");
+        }
+
+        void VerifyRepeatedDismantlement()
+        {
+            var state = Cold(game, registry);
+            EndPlay(state, ActorSeat);
+            ReachPlay(state, PeerSeat);
+            Accept(state, new PlayCardCommand(PeerSeat, peerHand[0].Id, [HolderSeat], state.Revision,
+                P(state)!.PromptId, TargetCardId: weapon));
+            Reach(state, p => p.SkillPrompt?.SkillId == "ol:fengzi");
+            Answer(state, c => c.Parameters.GetValueOrDefault("program-action") == "activate");
+            Reach(state, p => p.Choices.Any(c => c.Cards.SequenceEqual([peerHand[1].Id])));
+            Answer(state, c => c.Cards.SequenceEqual([peerHand[1].Id]));
+            Reach(state, p => p.Kind == DecisionKind.SelectTargetCard);
+            VerifyPicker(Cold(state, registry), PeerSeat, null);
+        }
 
         void VerifyTrick(int trick, LegalActionKind actionKind, CardKind kind, CardLocation destination, CardMoveReason departureReason, CardMoveReason arrivalReason)
         {
@@ -153,12 +227,17 @@ internal static class NativeFieldTrickBoneChecks
 
         public void Register(IContentRegistryBuilder builder)
         {
-            CharacterFixtureContent.Register(builder, WeiYan);
+            CharacterFixtureContent.Register(builder, WeiYan, "ol:wang-rong");
+            foreach (var (id, kind) in new[] { ("fixture:bone-ice-sword", CardKind.IceSword), ("fixture:bone-cold-slash", CardKind.ColdSlash) })
+            {
+                var card = CardCatalog.Get(kind);
+                builder.AddCard(new(id, card.DisplayName, card.CategoryName, card.Description, kind));
+            }
             builder.AddGeneral(new(BoneSource, "骨径场景", "", Gujing, "shu", 4));
             builder.AddGeneral(new(Holder, "装备持有者", "", "standard:none", "qun", 4));
             builder.AddGeneral(new(Actor, "锦囊使用者", "", "standard:none", "qun", 4));
-            builder.AddGeneral(new(Peer, "同桌", "", "standard:none", "qun", 4));
-            builder.AddDeck(new(Deck, "锦囊骨钉测试牌堆", 3, 0, []) { PhysicalCards = stock });
+            builder.AddGeneral(new(Peer, "同桌", "", "ol:fengzi", "qun", 4));
+            builder.AddDeck(new(Deck, "锦囊骨钉测试牌堆", 5, 0, []) { PhysicalCards = stock });
             builder.AddMode(new(Mode, "锦囊骨钉场景", 4, 4, new Dictionary<string, int>
             {
                 [nameof(Role.Lord)] = 1, [nameof(Role.Loyalist)] = 1, [nameof(Role.Rebel)] = 2

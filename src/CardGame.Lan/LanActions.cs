@@ -140,7 +140,7 @@ public static partial class LanActions
             {
                 Kind = action.Kind.ToString(), PlayedCardKind = action.PlayedCardKind,
                 FixedCardIds = action.CardId is > 0 ? [action.CardId.Value] : [],
-                FixedTargetSeats = action.TargetSeats, TargetCardId = action.TargetCardId,
+                FixedTargetSeats = action.TargetSeats, TargetCardId = action.TargetCardId, DeferTargetHand = action.DeferTargetHand,
                 SkillId = action.ConversionSource?.SkillId, GeneralSlot = action.GeneralSlot
             };
 
@@ -176,7 +176,7 @@ public static partial class LanActions
             ?? throw new RoomException("这项操作已不可用。", 409);
         if (input.TargetHandSlot is { } slot && (prompt.Kind != DecisionKind.PlayCard ||
             action.Kind is not (nameof(LegalActionKind.Snatch) or nameof(LegalActionKind.Dismantlement)) ||
-            action.TargetCardId is not null || action.FixedTargetSeats is not [var owner] ||
+            action.DeferTargetHand || action.TargetCardId is not null || action.FixedTargetSeats is not [var owner] ||
             slot < 0 || slot >= view.Players.Single(p => p.Seat == owner).HandCount))
             throw new RoomException("请选择当前目标的有效暗手牌位。");
         var cards = input.CardIds ?? [];

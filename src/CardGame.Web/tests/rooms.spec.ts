@@ -270,7 +270,9 @@ test('快速局在禁用 WebSocket 时可轮询并恢复，能完成一次真实
     expect((await response.json()).find((r:{id:string}) => r.id === before.room.id)).toBeUndefined()
     expect(before.room.modeId).toBe('identity:lan-8')
     await draft([page])
-    await expect(page.locator('.decision,.harvest.is-choosing,.outcome')).toBeVisible()
+    // Up to seven AI seats can play before our first prompt. Reduced motion
+    // preserves their per-card timing, including public choices and transfers.
+    await expect(page.locator('.decision,.harvest.is-choosing,.outcome')).toBeVisible({timeout:30000})
     const view = await state(page)
     expect(view.game!.revision).toBeGreaterThan(before.game!.revision)
     await page.reload()

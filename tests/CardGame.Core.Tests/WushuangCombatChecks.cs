@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CardGame.Content.Standard;
 using CardGame.Core;
+using CardGame.Lan;
 
 internal static partial class WushuangCombatChecks
 {
@@ -56,16 +57,105 @@ internal static partial class WushuangCombatChecks
             var g = Start(9, 2239); Use(g, "obtain-dismantlement"); Play(g);
             var hand = Player(g, 1).HandCount; var use = Card(g, CardKind.Dismantlement);
             Until(g, () => P(g)?.Kind == DecisionKind.SelectTargetCard); Cold(g);
+            Require(LanActions.Describe(g, 0).All(a => !a.IsDecline),
+                "A mandatory first target cannot decline the paid effect.");
             Answer(g, c => c.Parameters.GetValueOrDefault("slot-index") == "0");
             Until(g, () => g.ResolutionStack.OfType<TargetCardSelectionFrame>().Any(f => f.ExtraForeignSelection?.AllowFinish == true));
             Require(E<TargetCardDiscardedEvent>(g).Count(e => e.ResolutionId == use) == 1,
                 "The additional selection is owned by the original already-paid Dismantlement.");
+            var finish = P(g)!.Choices.Single(c => c.Parameters.GetValueOrDefault("decline") == "true");
+            Require(LanActions.Describe(g, 0).Single(a => a.IsDecline).Id == "choice:" + finish.Id.Value &&
+                V(g, 1).PendingDecision is null,
+                "The optional finish is a private decline action, not another target's concealed card.");
             Cold(g); Answer(g, c => c.Parameters.GetValueOrDefault("slot-index") == "0"); Play(g);
             Require(Player(g, 1).HandCount == hand - 2 && E<TargetCardDiscardedEvent>(g).Count(e => e.ResolutionId == use) == 2 &&
                 E<CardUseDeclaredEvent>(g).Count(e => e.ResolutionId == use) == 1,
                 "The optional second discard moves another real target card without paying or declaring Dismantlement again.");
             Cold(g);
         }
+    }
+
+    public static void VisibleTargetTacticsDeferOnlyTheirOwnPrivateHandPicker()
+    {
+        const string visibleId = "visible-target-hand-card-id";
+        foreach (var (seed, tactic, trick, other) in new[]
+        {
+            (71, 2005, nameof(CardKind.Dismantlement), nameof(CardKind.Snatch)),
+            (29, 2006, nameof(CardKind.Snatch), nameof(CardKind.Dismantlement))
+        })
+        {
+            var g = Start(seed, tactic);
+            Use(g, "obtain-dismantlement"); Play(g);
+            Use(g, "obtain-snatch"); Play(g);
+            var actions = LanActions.Describe(g, 0);
+            LanAction Hand(string kind) => actions.FirstOrDefault(a => a.Kind == kind &&
+                a.TargetCardId is null && a.FixedTargetSeats is [1]) ??
+                throw new InvalidOperationException($"Seed {seed} did not produce an ordinary {kind} hand action.");
+            var play = Hand(trick);
+            var ordinary = Hand(other);
+            Require(play.DeferTargetHand && actions.All(a => a.DeferTargetHand ==
+                    (a.Kind == trick && a.TargetCardId is null && a.FixedTargetSeats is [1])),
+                "Only the matching hand action may wait for a visible target picker.");
+            var input = new RoomInput(Guid.NewGuid(), g.Revision, P(g)!.PromptId.Value, play.Id);
+            Require(LanActions.CreateCommand(g, 0, input with { ActionId = ordinary.Id, TargetHandSlot = 0 })
+                    is PlayCardCommand { TargetHandSlot: 0 },
+                "The other trick retains normal opaque slot preselection.");
+            try
+            {
+                LanActions.CreateCommand(g, 0, input with { TargetHandSlot = 0 });
+                throw new InvalidOperationException("A client bypassed the private hand picker with a stale slot.");
+            }
+            catch (RoomException e) when (e.StatusCode == 400) { }
+            Accept(g, LanActions.CreateCommand(g, 0, input));
+            Until(g, () => P(g)?.Kind == DecisionKind.SelectTargetCard);
+            var view = V(g, 0);
+            var decision = view.PendingDecision!;
+            var opponent = V(g, 1);
+            var hand = opponent.Players.Single(p => p.Seat == 1).Hand;
+            Require(hand.Count > 1 && decision.IsPrivate && decision.Choices.Count == hand.Count &&
+                decision.Choices.All(c => c.Cards.Count == 0 && c.Parameters[visibleId] ==
+                    hand[int.Parse(c.Parameters["slot-index"])].Id.ToString()) &&
+                (view.PrivateRevealedCards ?? []).Select(c => c.Id).Order().SequenceEqual(hand.Select(c => c.Id).Order()) &&
+                !view.PublicRevealedCards.Any(c => hand.Any(h => h.Id == c.Id)) &&
+                opponent.PendingDecision is null && (opponent.PrivateRevealedCards ?? []).Count == 0,
+                "Viewing authority belongs only to the current chooser and maps private faces to exact opaque slots.");
+            Cold(g);
+            var choice = decision.Choices.Single(c => c.Parameters[visibleId] == hand[1].Id.ToString());
+            Accept(g, LanActions.CreateCommand(g, 0, new RoomInput(Guid.NewGuid(), g.Revision,
+                decision.PromptId.Value, "choice:" + choice.Id.Value)));
+            Play(g);
+            var after = V(g, 0);
+            Require((after.PrivateRevealedCards ?? []).Count == 0 && after.PendingDecision!.Choices.All(c =>
+                    !c.Parameters.ContainsKey(visibleId)) && !V(g, 1).Players.Single(p => p.Seat == 1).Hand.Any(c => c.Id == hand[1].Id) &&
+                Player(g, 0).Hand.Any(c => c.Id == hand[1].Id) == (trick == nameof(CardKind.Snatch)),
+                "Settling the chosen entity ends the private viewing grant.");
+            Cold(g);
+        }
+    }
+
+    public static void TakeTwoKeepsPrivateSlotCountUntilAtomicMovement()
+    {
+        var g = Start(9, 2239);
+        var hand = Player(g, 1).HandCount;
+        Use(g, "take-two", 1);
+        Until(g, () => P(g)?.Choices.Any(c => c.Parameters.GetValueOrDefault("program-action") == "take-other-card") == true);
+        for (var index = 0; index < 2; index++)
+        {
+            var p = P(g)!;
+            var slots = p.Choices.Where(c => c.Parameters.GetValueOrDefault("source-zone") == "Hand").ToArray();
+            Require(slots.Length == hand - index && slots.All(c => c.Cards.Count == 0 &&
+                    c.Parameters.GetValueOrDefault("selection-count") == "2" &&
+                    c.Parameters.GetValueOrDefault("selection-index") == index.ToString() &&
+                    int.Parse(c.Parameters["slot-index"]) >= index) &&
+                V(g, 1).PendingDecision is null && Player(g, 1).HandCount == hand,
+                "A pending batch must preserve total count, omit reserved hidden slots and move no card until the last choice.");
+            Cold(g);
+            var pick = slots.Single(c => c.Parameters["slot-index"] == index.ToString());
+            Accept(g, new AnswerPromptCommand(0, p.PromptId, pick.Id, g.Revision));
+        }
+        Play(g);
+        Require(Player(g, 1).HandCount == hand - 2, "The final answer takes both reserved target cards together.");
+        Cold(g);
     }
 
     public static void RecastAndActualDrawThresholdResumeTheirPaidInstruction()
@@ -213,6 +303,9 @@ internal static partial class WushuangCombatChecks
             foreach (var x in source.Decks.Values) b.AddDeck(x);
             foreach (var x in source.Modes.Values.Where(x => x.Id != WushuangMode.ModeId)) b.AddMode(x);
             var activations = new List<object>();
+            activations.Add(new { id = "take-two", minCards = 0, maxCards = 0, minTargets = 1, maxTargets = 1,
+                targetKind = "otherLivingWithHand", usesPerTurn = (int?)null,
+                effects = new[] { new { op = "takeSelectedTargetCards", target = "selectedTarget", amount = 2 } } });
             activations.Add(new { id = "armor-probe", minCards = 0, maxCards = 0, minTargets = 1, maxTargets = 1,
                 targetKind = "anyLiving", usesPerTurn = (int?)null, effects = new object[] {
                     new { op = "chooseOption", target = "owner", resultBind = "armor-probe", options = new[] { new { id = "continue" } } },
@@ -221,7 +314,7 @@ internal static partial class WushuangCombatChecks
                 activations.Add(new { id, minCards = 0, maxCards = 0, minTargets = 1, maxTargets = 1, targetKind = "anyLiving", usesPerTurn = (int?)null,
                     effects = new[] { new { op = "damage", target = "selectedTarget", amount } } });
             activations.Add(new { id = "draw-nine", minCards = 0, maxCards = 0, minTargets = 0, maxTargets = 0, targetKind = "anyLiving", usesPerTurn = (int?)null, effects = new[] { new { op = "draw", target = "owner", amount = 9 } } });
-            foreach (var (id, kind) in new[] { ("obtain-draw", "drawTwo"), ("obtain-dismantlement", "dismantlement"), ("obtain-slash", "slash") })
+            foreach (var (id, kind) in new[] { ("obtain-draw", "drawTwo"), ("obtain-dismantlement", "dismantlement"), ("obtain-snatch", "snatch"), ("obtain-slash", "slash") })
                 activations.Add(new { id, minCards = 0, maxCards = 0, minTargets = 0, maxTargets = 0, targetKind = "anyLiving", usesPerTurn = (int?)null,
                     effects = new[] { new { op = "obtainWushuangDeckCards", target = "owner", amount = 1, outputKind = kind } } });
             object[] armor = [new { id = "initial-armor", window = "gameStarting", subject = "owner", optional = false, effects = new[] { new { op = "grantArmor", target = "owner", amount = 4 } } }];
@@ -241,7 +334,8 @@ internal static partial class WushuangCombatChecks
             b.AddDeck(new("fixture:wushuang-combat-deck", "固定牌实体", 4, 0, []) { PhysicalCards =
                 Enumerable.Range(0, 4).SelectMany(_ => new[] { "standard:draw_two", "standard:dismantlement", "standard:slash" })
                     .Select(id => new ContentDeckPhysicalCard(id, Suit.Spade, 2))
-                    .Concat(Enumerable.Range(0, 503).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Spade, 2))).ToArray() });
+                    .Append(new ContentDeckPhysicalCard("standard:snatch", Suit.Spade, 3))
+                    .Concat(Enumerable.Range(0, 502).Select(_ => new ContentDeckPhysicalCard("standard:dodge", Suit.Spade, 2))).ToArray() });
             b.AddMode(new(WushuangMode.ModeId, "战法代表机制验证", 2, 2, new Dictionary<string, int>(), "fixture:wushuang-combat-deck", 2,
                 [Human, "fixture:wushuang-combat-peer"], ContentModeKind.Team, new Dictionary<string, int> { [WushuangMode.PlayerTeamId] = 1, [WushuangMode.AiTeamId] = 1 }));
         }

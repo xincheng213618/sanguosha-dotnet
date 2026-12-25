@@ -169,7 +169,7 @@ function Materials({d,plan}: {d: Decision; plan: DeliveryEditor | PaymentEditor}
 
 export function BattleArrangement({d, clock}: {d: Decision; clock?: ReactNode}) {
   const plan = d.arrangement.active
-  if (!plan) return null
+  if (!plan || plan.kind === 'take') return null
   if (plan.kind === 'focus') return <div className="decision" aria-label="当前操作" data-prompt={d.prompt?.kind}>
     <div className="hint" role="status">请选择本阶段的【武圣】目标</div>
     {clock}

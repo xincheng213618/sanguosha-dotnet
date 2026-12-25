@@ -2,7 +2,7 @@ using CardGame.Core;
 
 namespace CardGame.Presentation;
 
-public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage, DuelNotice }
+public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage, DuelNotice, CardRemoved }
 public enum JudgmentCueStage { Requested, Replaced, Resolved }
 
 /// <summary>Presentation data containing only actions and values that are already public.</summary>
@@ -26,6 +26,7 @@ public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat
     public int DrawCount { get; init; }
     public bool HasDrawCards => Kind == BattleCueKind.Draw && !IsInquiry && DrawCount > 0 && SourceSeat >= 0;
     public CardZoneKind? OriginZone { get; init; }
+    public bool IsTargetMovement { get; init; }
     public int TransferCount { get; init; }
     public long Revision { get; init; }
     public CardKind? CardKind { get; init; }
@@ -84,7 +85,17 @@ public sealed class BattleCueProjectionState
     }
     internal bool IsPublicDraftUse(long resolutionId) => _publicDraftUses.ContainsKey(resolutionId);
     internal void FinishPublicDraftUse(long resolutionId) => _publicDraftUses.Remove(resolutionId);
-    public void ObservePublicView(GameSnapshot view) => RememberPublicCards(view.PublicRevealedCards);
+    public void ObservePublicView(GameSnapshot view)
+    {
+        RememberPublicCards(view.PublicRevealedCards);
+        // A committed removal may no longer be in the board snapshot. Only
+        // retain public faces, never a bone visible to its owner or a hand.
+        foreach (var player in view.Players)
+        {
+            if (player.Equipment.Count > 0) RememberPublicCards(player.Equipment.Where(c => !c.IsBone));
+            if (player.Judgment.Count > 0) RememberPublicCards(player.Judgment);
+        }
+    }
     public void Clear() { _announced.Clear(); _publicFaces.Clear(); _publicDraftUses.Clear(); }
 }
 
@@ -117,6 +128,56 @@ public static class BattleCueProjector
             return skills.FirstOrDefault(skill => skill.ContentId == skillId)?.Name ?? skillId;
         }
         IReadOnlyList<int> Seats(IEnumerable<int> seats) => Array.AsReadOnly(seats.Where(seat => seat >= 0 && seat < playerView.Players.Count).Distinct().ToArray());
+
+        BattleCue? TargetChange(long sequence, long? use, int? actor, int owner, CardZoneKind zone,
+            int? publicId, CardKind? kind, BattleCueKind change)
+        {
+            var recipient = change == BattleCueKind.CardTransfer ? actor : null;
+            if (zone is not (CardZoneKind.Hand or CardZoneKind.Equipment or CardZoneKind.Judgment) ||
+                actor != null && !playerView.Players.Any(p => p.Seat == actor) ||
+                !playerView.Players.Any(p => p.Seat == owner)) return null;
+            // Both target events redact hands, even if a face was revealed
+            // earlier. A field ID alone (e.g. a face-down bone) is not a face.
+            if (zone == CardZoneKind.Hand || publicId is not > 0) publicId = null;
+            if (publicId is null || kind is not { } visible || !Enum.IsDefined(visible)) kind = null;
+            var face = publicId is { } id && kind.HasValue ? projectionState.PublicFace(id) : null;
+            var label = change switch
+            {
+                BattleCueKind.CardTransfer => "获得一张牌",
+                BattleCueKind.CardRemoved => "移出游戏",
+                _ => "弃置一张牌"
+            };
+            return new(sequence, change, owner, recipient is { } seat ? Seats([seat]) : [],
+                label, Name(owner), Detail: label)
+            {
+                IsTargetMovement = true, OriginSeat = actor, OriginZone = zone,
+                TransferCount = 1, SourceCardUseResolutionId = use,
+                PublicCardId = publicId, CardKind = kind,
+                PublicCard = face is { IsBone: false } && face.Kind == kind ? face : null
+            };
+        }
+
+        // These operations commit the actual movement without a separate
+        // target-trick event. Never project a trusted hand identity or a
+        // potentially face-down equipment kind from the movement stream.
+        BattleCue? SelectedMovement(long sequence, CardMovedEvent move)
+        {
+            if (move.From is not { OwnerSeat: { } owner, Zone: CardZoneKind.Hand or CardZoneKind.Equipment })
+                return null;
+            var reason = move.Reason.Value;
+            var discard = move.Reason == CardMoveReasons.IceSwordDiscard || reason == "damage.cold.discard";
+            var take = reason is not null && reason.StartsWith("skill-program.", StringComparison.Ordinal) &&
+                reason.EndsWith(".take-selected-target-cards", StringComparison.Ordinal);
+            if (!discard && !take) return null;
+            int? fieldId = move.From.Zone == CardZoneKind.Equipment ? move.CardId : null;
+            if (move.To == CardLocation.OutsideGame && fieldId.HasValue)
+                return TargetChange(sequence, null, null, owner, move.From.Zone, fieldId, null, BattleCueKind.CardRemoved);
+            if (discard && move.To == CardLocation.DiscardPile)
+                return TargetChange(sequence, null, null, owner, move.From.Zone, fieldId, null, BattleCueKind.CardDiscard);
+            if (take && move.To is { Zone: CardZoneKind.Hand, OwnerSeat: { } seat } && seat != owner)
+                return TargetChange(sequence, null, seat, owner, move.From.Zone, fieldId, null, BattleCueKind.CardTransfer);
+            return null;
+        }
 
         // Every producer publishes its actual public count at the draw boundary.
         // Do not inspect private movement faces or infer draws from requested
@@ -184,16 +245,13 @@ public static class BattleCueProjector
                 CardUseFinishedEvent finished when projectionState.IsPublicDraftUse(finished.ResolutionId) =>
                     new(envelope.Sequence, BattleCueKind.PublicReveal, -1, [], "五谷丰登", "结算完毕")
                     { IsUseCompletion = true, SourceCardUseResolutionId = finished.ResolutionId },
-                TargetCardTakenEvent taken => new(envelope.Sequence, BattleCueKind.CardTransfer,
-                    taken.TargetSeat, Seats([taken.SourceSeat]), "顺手牵羊 · 获得牌", Name(taken.SourceSeat),
-                    Detail: "获得一张牌")
-                    { OriginZone = taken.FromZone, TransferCount = 1, SourceCardUseResolutionId = taken.ResolutionId,
-                        PublicCardId = taken.PublicCardId, CardKind = taken.PublicCardKind },
-                TargetCardDiscardedEvent discarded => new(envelope.Sequence, BattleCueKind.CardDiscard,
-                    discarded.TargetSeat, [], "过河拆桥 · 弃置牌", Name(discarded.TargetSeat),
-                    Detail: "弃置一张牌")
-                    { OriginZone = discarded.FromZone, TransferCount = 1, SourceCardUseResolutionId = discarded.ResolutionId,
-                        PublicCardId = discarded.PublicCardId, CardKind = discarded.PublicCardKind },
+                TargetCardTakenEvent taken => TargetChange(envelope.Sequence, taken.ResolutionId, taken.SourceSeat,
+                    taken.TargetSeat, taken.FromZone, taken.PublicCardId, taken.PublicCardKind,
+                    taken.LeftGame ? BattleCueKind.CardRemoved : BattleCueKind.CardTransfer),
+                TargetCardDiscardedEvent discarded => TargetChange(envelope.Sequence, discarded.ResolutionId,
+                    discarded.SourceSeat, discarded.TargetSeat, discarded.FromZone, discarded.PublicCardId,
+                    discarded.PublicCardKind, discarded.LeftGame ? BattleCueKind.CardRemoved : BattleCueKind.CardDiscard),
+                CardMovedEvent move => SelectedMovement(envelope.Sequence, move),
                 HarvestCardSelectedEvent selected => new(envelope.Sequence, BattleCueKind.CardTransfer,
                     -1, Seats([selected.PlayerSeat]), "五谷丰登 · 获得牌", Name(selected.PlayerSeat),
                     Detail: "选取公开牌")
@@ -357,8 +415,11 @@ public static class BattleCueProjector
             if (gifts.TryGetValue(envelope.Sequence, out var gift)) cue = gift;
 
             if (cardPlays.TryGetValue(envelope.Sequence, out var cardPlay))
+            {
+                if (cardPlay.PublicCard is { IsBone: false } played) projectionState.RememberPublicCards([played]);
                 cue = cardPlay with { TargetSeats = cue?.TargetSeats ?? cardPlay.TargetSeats,
                     Detail = envelope.Payload is NullificationRespondedEvent ? cue?.Detail ?? cardPlay.Detail : cardPlay.Detail };
+            }
 
             var (skillSeat, skillId) = envelope.Payload switch
             {

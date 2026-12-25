@@ -310,6 +310,7 @@ export interface PendingDecision {
   revision: number
   participantFrameId?: number
   isPrivate?: boolean
+  targetHandChanged?: boolean
   requiredCardCount: number
   minimumCardCount?: number
   choices: PromptChoice[]
@@ -423,6 +424,7 @@ export interface LanAction {
   fixedTargetSeats: number[]
   recommendedCardIds?: number[]
   targetCardId?: number
+  deferTargetHand?: boolean
   playedCardKind?: string
   skillId?: string
   equipmentKind?: string
@@ -461,6 +463,8 @@ export interface BattleCue {
   nature: string
   cardKind?: string
   publicCard?: CardSnapshot
+  originZone?: 'Hand' | 'Equipment' | 'Judgment'
+  publicCardId?: number
   harvest?: { stage: 'Open' | 'Pick' | 'Close'; key: number; cards?: CardSnapshot[]; slot?: number }
   skillId?: string
   hpDelta?: number

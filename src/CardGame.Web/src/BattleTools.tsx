@@ -63,7 +63,7 @@ export const LiveRecord = memo(function LiveRecord({entries,game,viewer,room}: {
   const box = useRef<HTMLDivElement>(null)
   const bottom = useRef(true)
   const offset = useRef(0)
-  const rows = entries.filter(c => seat == null || c.sourceSeat === seat || c.targetSeats.includes(seat)).slice(-48)
+  const rows = entries.filter(c => seat == null || c.sourceSeat === seat || c.originSeat === seat || c.targetSeats.includes(seat)).slice(-48)
   useLayoutEffect(() => {
     if (box.current && !collapsed) box.current.scrollTop = bottom.current ? box.current.scrollHeight : offset.current
   },[seat,entries,showRoom,collapsed])
@@ -126,7 +126,7 @@ export function Journal({entries, game, viewer, close}: {
   const word = keyword.trim().toLocaleLowerCase()
   const rows = entries.filter(c => (!category || reportCategories[category].includes(c.kind)) &&
     (!seat || (seat === 'system' ? c.sourceSeat < 0 && !c.targetSeats.length :
-      c.sourceSeat === Number(seat) || c.targetSeats.includes(Number(seat)))))
+      c.sourceSeat === Number(seat) || c.originSeat === Number(seat) || c.targetSeats.includes(Number(seat)))))
     .map(cue => {
       const {text,pip} = recordText(cue,game)
       return {cue,text:text + pip}

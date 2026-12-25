@@ -1,6 +1,7 @@
 import { gsap } from 'gsap'
 import { cutIn, faceAssets, titleInk } from './inscriptions'
-import { handOrigin, Layout, type Spot } from './layout'
+import { cardOrigin, Layout, type Spot } from './layout'
+import { targetMove } from '../game/movement'
 import { paint } from './paint'
 import { Stage } from './stage'
 import { clamp, schedule, type BattleDirector, type BattleDirectorOptions, type Beat } from './timeline'
@@ -150,9 +151,10 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     const rect = host.getBoundingClientRect()
     for (const beat of beats) {
       const {cue} = beat
-      if (cue.kind === 'Card' || cue.kind === 'Response' || cue.kind === 'Judgment') faceAssets(stage, cue, options.cardArt)
+      if (cue.kind === 'Card' || cue.kind === 'Response' || cue.kind === 'Judgment' ||
+          (targetMove(cue) && cue.originZone !== 'Hand' && cue.publicCard)) faceAssets(stage, cue, options.cardArt)
       if (cue.kind === 'Skill' || cue.kind === 'Weapon' || cue.cardKind === 'Dodge') stage.image(options.portrait(cue.sourceSeat))
-      entries.push({ beat, origin: handOrigin(cue, options, rect), applied: false })
+      entries.push({ beat, origin: cardOrigin(cue, options, rect), applied: false })
       end = Math.max(end, beat.end)
     }
   }

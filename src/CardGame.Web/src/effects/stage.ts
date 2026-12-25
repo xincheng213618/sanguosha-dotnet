@@ -4,6 +4,7 @@ import { CanvasRenderer, CanvasSource, Container, PerspectiveMesh, Sprite, Textu
 import { clamp } from './timeline'
 import { pigment, type Pigment, type Tone } from './textures'
 import { arrow, banner, cardBack, dust, judgeSeal, link, petal } from './ornaments'
+import backUrl from './zhu-lu-back.webp'
 
 const init = { width: 1, height: 1, backgroundAlpha: 0, skipExtensionImports: true }
 
@@ -55,8 +56,10 @@ export class Stage {
       ['bolt','thunder',0], ['bolt','thunder',1], ['bolt','thunder',2], ['bolt','thunder',3],
     ]
     for (const brush of brushes) this.prepare(() => this.brush(...brush))
+    this.image(backUrl)
+    this.prepare(() => this.back())
     for (const [id, build] of Object.entries({
-      arrow, pennant:banner, dust, judgment:judgeSeal, cardBack, 'peach-flower':petal,
+      arrow, pennant:banner, dust, judgment:judgeSeal, 'peach-flower':petal,
       link: () => link(false), 'link-near': () => link(true),
     })) this.prepare(() => this.texture(id,build))
   }
@@ -136,6 +139,11 @@ export class Stage {
 
   brush(kind: Pigment, tone: Tone = 'gold', phase = 0) {
     return this.texture(`${kind}:${tone}:${phase}`, () => pigment(kind, tone, phase))
+  }
+
+  back() {
+    const art = this.image(backUrl)
+    return this.texture(art ? 'cardBack' : 'pendingBack', () => cardBack(art))
   }
 
   begin() {

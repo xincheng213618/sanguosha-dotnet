@@ -7,9 +7,13 @@ namespace CardGame.Core.EngineOwners;
 internal sealed partial class CoreGameEngineTargetHandVisibilityRuntime
 {
     internal bool HasProgramVisibleTargetHandDuringTrick(int source, CardKind kind) => _coreMatchDefinitionOptionsAccess._options.ShanheBattle is not null && _coreMatchDefinitionOptionsAccess._options.ModeId == ShanheBattleSetup.BattleModeId && _coreTableSeatQueriesOperations.IsValidPlayerSeat(source) && (kind is CardKind.Dismantlement or CardKind.Snatch) && _coreProgramCardPoliciesOperations.HasCardPolicy(_coreMatchParticipantsPlayersAccess._players[source], SkillProgramCardPolicyKind.VisibleTargetHandDuringTrick, kind);
+    internal bool CanInspectTargetHand(int source, int target, CardKind kind) =>
+        _coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(source, kind) ||
+        _coreProgramShanheSourceZhaoranOperations.HasShanheSourceZhaoranPublicHand(target);
+
     internal PendingDecision ProjectVisibleTargetHandDecision(PendingDecision decision, int viewerSeat)
     {
-        if (decision.Kind != DecisionKind.SelectTargetCard || decision.PlayerSeat != viewerSeat || _coreNativeCardContinuationCursorsOperations.ActiveTargetCardSelection is not { } selection || selection.SourceSeat != viewerSeat || decision.TargetSeat != selection.TargetSeat || !(_coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(viewerSeat, selection.EffectCardKind) || _coreProgramShanheSourceZhaoranOperations.HasShanheSourceZhaoranPublicHand(selection.TargetSeat)))
+        if (decision.Kind != DecisionKind.SelectTargetCard || decision.PlayerSeat != viewerSeat || _coreNativeCardContinuationCursorsOperations.ActiveTargetCardSelection is not { } selection || selection.SourceSeat != viewerSeat || decision.TargetSeat != selection.TargetSeat || !CanInspectTargetHand(viewerSeat, selection.TargetSeat, selection.EffectCardKind))
             return decision;
         return decision with
         {
@@ -38,7 +42,7 @@ internal sealed partial class CoreGameEngineTargetHandVisibilityRuntime
 
     internal bool RefreshVisibleTargetHandSelectionPrompt()
     {
-        if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.SelectTargetCard, PlayerSeat: 0 } pending || _coreNativeCardContinuationCursorsOperations.ActiveTargetCardSelection is not { SourceSeat: 0 } selection || pending.TargetSeat != selection.TargetSeat || !(_coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(selection.SourceSeat, selection.EffectCardKind) || _coreProgramShanheSourceZhaoranOperations.HasShanheSourceZhaoranPublicHand(selection.TargetSeat)))
+        if (_corePendingDecisionPolicyPipelineOperations._pendingDecision is not { Kind: DecisionKind.SelectTargetCard, PlayerSeat: 0 } pending || _coreNativeCardContinuationCursorsOperations.ActiveTargetCardSelection is not { SourceSeat: 0 } selection || pending.TargetSeat != selection.TargetSeat || !CanInspectTargetHand(selection.SourceSeat, selection.TargetSeat, selection.EffectCardKind))
             return false;
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = pending with
         {

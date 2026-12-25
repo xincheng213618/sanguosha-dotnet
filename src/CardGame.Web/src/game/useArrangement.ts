@@ -13,7 +13,7 @@ export function useArrangement(view: RoomView, state: DecisionState, send: (id: 
   const [draft, edit] = useState<Arrangement>()
   const pending = useRef<{revision: number; remaining: Arrangement} | null>(null)
   const {disabled, prompt, materials} = state
-  const live = useMemo(() => initialArrangement(view,prompt),[view,prompt])
+  const live = useMemo(() => initialArrangement(view,prompt,state.zonePicker),[view,prompt,state.zonePicker])
   const next = draft && draft.key === live?.key ? draft : live
   const active = next?.kind === 'delivery' && !next.cards.every(id => materials.has(id)) ? null : next
   const focus = active?.kind === 'focus' ? active : null

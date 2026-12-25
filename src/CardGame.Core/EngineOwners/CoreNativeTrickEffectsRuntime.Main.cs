@@ -145,7 +145,7 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
             }
             else
             {
-                BeginTargetCardSelection(pending, target, targetHand.Count);
+                BeginTargetCardSelection(pending, target, targetHand.Count, selected?.TargetSeat == target.Seat);
                 return;
             }
         }
@@ -153,7 +153,7 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
         ApplyTargetCardEffect(pending.ParentFrameId, _coreNativeNullificationFramesOperations.GetNullificationEffectCard(pending), pending.EffectCardKind, pending.SourceSeat, target.Seat, pending.ActionKind, targetCard, targetCardFromZone);
     }
 
-    internal void BeginTargetCardSelection(NullificationWindowFrame pending, CharacterState target, int candidateCount)
+    internal void BeginTargetCardSelection(NullificationWindowFrame pending, CharacterState target, int candidateCount, bool handChanged = false)
     {
         if (_coreNativeCardContinuationCursorsOperations.ActiveTargetCardSelection is not null)
         {
@@ -169,7 +169,8 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
             Choices = Array.AsReadOnly(candidateSlots.Select(slot => new PromptChoice(new ChoiceId($"target-card.slot-{(slot)}.resolution-{(pending.ParentFrameId)}"), _coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(source.Seat, pending.EffectCardKind) ? $"选择【{(_corePhysicalOwnedCardQueriesOperations.GetHand(target)[slot].DisplayName)}】（{(_corePhysicalOwnedCardQueriesOperations.GetHand(target)[slot].RankText)}）" : $"选择 {(target.Name)} 的一张暗牌（牌位 {(slot + 1)}）", [], [target.Seat], new Dictionary<string, string> { ["action"] = "target-card-slot", ["slot-index"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture) })).ToArray()),
             IsPrivate = true,
-            TargetSeat = target.Seat
+            TargetSeat = target.Seat,
+            TargetHandChanged = handChanged
         };
         _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardSelectionRequestedEvent(pending.ParentFrameId, source.Seat, target.Seat, pending.ActionKind, candidateCount));
         _coreMatchLogOperations.AddLog("TargetCardSelectionRequested", $"{(source.Name)} 对 {(target.Name)} 的手牌进行不透明牌位选择。", source.Seat, target.Seat);
@@ -227,15 +228,17 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
         };
         var logicalDiscard = actionKind == LegalActionKind.Dismantlement ? _coreNativeLogicalDiscardsOperations.CaptureNativeLogicalDiscardInvocation(sourceSeat, sourceSeat, [targetCard.Id], targetMoveReason, resolutionId) : null;
         _corePhysicalMovementFacadesOperations.MoveCard(targetCard, targetCardFromZone, CardLocation.Processing, targetMoveReason, disclosure: actionKind == LegalActionKind.Dismantlement ? CardMovementDisclosure.FaceUp : CardMovementDisclosure.FaceDown);
+        // A weapon or temporary equipment can be destroyed on leaving its slot.
+        var leftGame = publicTargetId.HasValue && _cardZonesOperations._cardZones.GetLocation(targetCard.Id) == CardLocation.OutsideGame;
         if (actionKind == LegalActionKind.Dismantlement)
         {
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardDiscardedEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardDiscardedEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind) { LeftGame = leftGame });
             _coreAdvancedWeaponsOperations.MoveProcessingCardUnlessDestroyed(targetCard, CardLocation.DiscardPile, CoreNativeOwnedCardQueriesRuntime.GetTargetCardFinishedMoveReason(actionKind, targetCardFromZone.Zone));
             _coreNativeLogicalDiscardsOperations.CompleteNativeLogicalDiscardInvocation(logicalDiscard);
         }
         else
         {
-            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardTakenEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind));
+            _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new TargetCardTakenEvent(resolutionId, source.Seat, target.Seat, targetCardFromZone.Zone, publicTargetId, publicTargetKind) { LeftGame = leftGame });
             var reason = CoreNativeOwnedCardQueriesRuntime.GetTargetCardFinishedMoveReason(actionKind, targetCardFromZone.Zone);
             var recipient = CardLocation.Hand(source.Seat);
             _ownedAcquisitions.Deliver(resolutionId, targetCard, targetCardFromZone, source.Seat, reason,
@@ -253,7 +256,8 @@ internal sealed partial class CoreNativeTrickEffectsRuntime
             (CardZoneKind.Judgment, { } judgmentKind) => $"判定区【{CardCatalog.Get(judgmentKind).DisplayName}】",
             _ => "一张手牌"
         };
-        var outcome = actionKind == LegalActionKind.Dismantlement ? $"弃置 {(target.Name)} 的{(targetDescription)}" : $"获得 {(target.Name)} 的{(targetDescription)}";
+        var outcome = leftGame ? $"{target.Name} 的{targetDescription}移出游戏" :
+            actionKind == LegalActionKind.Dismantlement ? $"弃置 {target.Name} 的{targetDescription}" : $"获得 {target.Name} 的{targetDescription}";
         _coreMatchLogOperations.AddLog("CardEffect", publicTargetId is not null ? $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}。" : $"{(source.Name)} 使用【{(displayName)}】，{(outcome)}（牌面不公开）。", source.Seat, target.Seat);
     }
 

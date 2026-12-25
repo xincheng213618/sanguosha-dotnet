@@ -54,7 +54,12 @@ internal sealed partial class CoreNativeMultiTargetActionsRuntime
             $"将【{_coreCardConversionsOperations.ConversionMaterialName(effectCard)}】当作【{effectName}】对 {target.Name} 使用";
         if (_corePhysicalOwnedCardQueriesOperations.GetHand(target).Count > 0)
         {
-            actions.Add(new LegalAction(actionKind, effectCard.Id, target.Seat, useDescription, PlayedCardKind: playedCardKind) { ConversionSource = conversionSource });
+            actions.Add(new LegalAction(actionKind, effectCard.Id, target.Seat, useDescription, PlayedCardKind: playedCardKind)
+            {
+                ConversionSource = conversionSource,
+                DeferTargetHand = _coreTargetHandVisibilityOperations.Value.CanInspectTargetHand(
+                    actorSeat, target.Seat, playedCardKind ?? effectCard.Kind)
+            });
         }
 
         foreach (var equipment in _corePhysicalOwnedCardQueriesOperations.GetEquipment(target))

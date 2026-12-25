@@ -1,4 +1,5 @@
 import type { BattleCue } from '../game/protocol'
+import { targetMove } from '../game/movement'
 import { amountInk, cutIn, flyingCard, titleInk } from './inscriptions'
 import type { Layout, Spot } from './layout'
 import { mix, out, particles, pi, pulse } from './motion'
@@ -6,7 +7,6 @@ import type { Stage } from './stage'
 import { randomStream, type Tone } from './textures'
 import { bladeTiming, clamp, isSlash, type Beat } from './timeline'
 import { judgment, trick } from './tricks'
-import { cardBack } from './ornaments'
 
 function element(cue: BattleCue): Tone {
   switch (cue.cardKind || cue.nature) {
@@ -285,7 +285,7 @@ function drawCards(layout: Layout, seat: number, cue: BattleCue, p: number) {
   const hand = seat === anchors.getViewerSeat?.() ? anchors.getHand()?.getBoundingClientRect() : null
   const target = hand?.width ? {x:hand.left + hand.width/2 - host.left, y:hand.top + hand.height/2 - host.top} : layout.seat(seat)
   // A public draw only carries a count. Even the local flight uses a back.
-  const back = stage.texture('cardBack', cardBack)
+  const back = stage.back()
   const count = Math.min(4, cue.drawCount || 1)
   const angle = Math.atan2(target.y - center.y, target.x - center.x)
   for (let i = 0; i < count; ++i) {
@@ -302,6 +302,43 @@ function drawCards(layout: Layout, seat: number, cue: BattleCue, p: number) {
   stage.draw(stage.brush('halo'), target.x, target.y, size * 1.54, size * 1.4, 0, pulse((p - 0.45) * 1.8) * 0.56, true)
 }
 
+// The card leaves its owner, not the character who cast the trick. A hidden
+// slot is represented by the common back for the whole journey.
+function moveCard(layout: Layout, beat: Beat, time: number, origin?: Spot) {
+  const { cue } = beat
+  const { stage, anchors, center, size } = layout
+  const take = cue.kind === 'CardTransfer'
+  const start = origin ? layout.absolute(origin) : layout.seat(cue.sourceSeat)
+  const dest = take ? layout.receive(cue.targetSeats[0]) : { x: center.x + size * 0.8, y: center.y }
+  const t = clamp((time - beat.start) / (beat.impact - beat.start))
+  const after = clamp((time - beat.impact) / (beat.end - beat.impact))
+  const k = t * t * (3 - 2 * t)
+  const arc = Math.sin(pi * k)
+  const dir = dest.x >= start.x ? 1 : -1
+  const x = mix(start.x, dest.x, k) + dir * size * 0.19 * arc
+  const y = mix(start.y, dest.y, k) - size * 0.35 * arc
+  const w = size * (0.27 + 0.32 * arc + (take ? 0.06 : 0.3) * k)
+  const angle = Math.atan2(dest.y - start.y, dest.x - start.x)
+  const tone = take ? 'gold' : 'fire'
+  const alpha = clamp(t * 7) * (1 - (take ? clamp((t - 0.82) / 0.18) : out(after)))
+  if (alpha > 0) {
+    const art = cue.originZone !== 'Hand' && cue.publicCard
+      ? flyingCard(stage, cue, anchors.cardArt) : stage.back()
+    stage.draw(stage.brush('halo', tone), x, y, w * 2.2, w * 2.6, 0, alpha * 0.65, true)
+    stage.draw(stage.brush('swipe', tone), x, y, w * 2.9, w * 0.44, angle, alpha * arc * 0.7, true)
+    stage.face(art, x, y, w, dir * (0.26 * arc + (take ? 0 : 0.1 * k)), dir * 0.64 * arc, alpha)
+    stage.draw(stage.brush('star', tone), x + w * 0.41, y - w * 0.6, w, w * 0.55, 0, arc * alpha, true)
+  }
+  const strike = pulse((t - 0.85 + after * 0.4) / 0.55, 0.3, 0.68)
+  if (strike <= 0) return
+  if (!take) {
+    stage.draw(stage.brush('ink'), dest.x, dest.y, size * 1.15, size * 0.4, -0.72, strike)
+    stage.draw(stage.brush('swipe', 'blood'), dest.x, dest.y, size * 1.29, size * 0.22, -0.72, strike, true)
+  }
+  stage.draw(stage.brush('halo', tone), dest.x, dest.y, size * 1.4, size * 0.86, 0, strike * 0.68, true)
+  particles(stage, tone, dest.x, dest.y, size * 0.84, after, cue.sequence, 15)
+}
+
 export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
   const { cue } = beat
   const age = time - beat.start
@@ -312,6 +349,11 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
   const owner = layout.seat(cue.originSeat ?? cue.sourceSeat)
 
   switch (cue.kind) {
+    case 'CardTransfer':
+    case 'CardRemoved':
+    case 'CardDiscard':
+      if (targetMove(cue)) moveCard(layout, beat, time, origin)
+      break
     case 'Judgment': judgment(layout, cue, p); break
     case 'Card':
     case 'Response':

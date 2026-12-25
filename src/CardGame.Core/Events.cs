@@ -116,7 +116,12 @@ public sealed record TargetCardDiscardedEvent(
     int TargetSeat,
     CardZoneKind FromZone,
     int? PublicCardId = null,
-    CardKind? PublicCardKind = null) : IGameEvent;
+    CardKind? PublicCardKind = null) : IGameEvent
+{
+    /// <summary>The public field card left the game instead of entering the discard pile.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LeftGame { get; init; }
+}
 
 /// <summary>
 /// Public effect notification for a target-card transfer. Hand selections redact
@@ -129,7 +134,12 @@ public sealed record TargetCardTakenEvent(
     int TargetSeat,
     CardZoneKind FromZone,
     int? PublicCardId = null,
-    CardKind? PublicCardKind = null) : IGameEvent;
+    CardKind? PublicCardKind = null) : IGameEvent
+{
+    /// <summary>The public field card left the game instead of reaching the recipient.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LeftGame { get; init; }
+}
 
 /// <summary>
 /// Publicly announces the card intentionally revealed by FireAttack. The

@@ -46,7 +46,7 @@ export function canQuickConfirm(state:DecisionState) {
 }
 
 export const reportCategories: Record<string, string[]> = {
-  '用牌 / 响应':['Card','Response','Judgment','CardTransfer','PublicReveal'],
+  '用牌 / 响应':['Card','Response','Judgment','CardTransfer','CardDiscard','CardRemoved','PublicReveal'],
   '伤害 / 回复':['Damage','Recovery','HpLoss','Dying','Rescued','Death','ChainPropagation'],
   '技能 / 装备':['Skill','Weapon'],
   '回合 / 摸弃':['Turn','Draw','Discard'],

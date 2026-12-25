@@ -130,6 +130,16 @@ internal static class LanModeChecks
         var (room, first, second) = StartSnatch();
         var before = room.Read(second.Token);
         var action = before.Actions.First();
+        void CheckSnatch(RoomView view, int count)
+        {
+            var cursor = before.Cues.LastOrDefault()?.Sequence ?? 0;
+            var moves = view.Cues.Where(c => c.Sequence > cursor && c.Kind == BattleCueKind.CardTransfer).ToArray();
+            Require(moves.Length == count && moves.All(c => c is { OriginZone: CardZoneKind.Hand,
+                SourceSeat: 0, OriginSeat: 1, TargetSeats: [1], PublicCard: null, PublicCardId: null,
+                Harvest: null, CardKind: null, Label: "获得一张手牌" }) &&
+                room.Read(first.Token).Cues.SequenceEqual(view.Cues),
+                "Both seats must see the same completed Snatch transfers without learning a hidden card or slot.");
+        }
         if (preselect)
         {
             var target = before.Game!.Players.Single(p => p.Seat == first.Seat);
@@ -153,6 +163,7 @@ internal static class LanModeChecks
                 picked.View.Game.Players.Single(p => p.Seat == second.Seat).Hand.Any(c => c.Id == card) &&
                 picked.View.Game.Players.Single(p => p.Seat == first.Seat).HandCount == 1,
                 "A preselected hand slot must resolve in the original use command.");
+            CheckSnatch(picked.View, 1);
             Require(!room.Submit(second.Token, input with { TargetHandSlot = 0 }).Accepted &&
                 room.Submit(second.Token, input).View.Game!.Revision == picked.View.Game!.Revision,
                 "A retry must not switch slots or take a second card.");
@@ -162,13 +173,16 @@ internal static class LanModeChecks
         Require(choice.Game!.PendingDecision is { Kind: DecisionKind.SelectTargetCard, IncomingCard: CardKind.Snatch }
             && choice.Actions.Count == 2 && room.Read(first.Token).Actions.Count == 0,
             "The chooser must privately choose one of two hand slots.");
+        CheckSnatch(choice, 0);
         var remaining = Play(room, second.Token, choice, choice.Actions.First());
+        CheckSnatch(remaining, 1);
         var snatch = remaining.Actions.First(a => a.Kind == "Snatch" && a.FixedTargetSeats is [0]);
         var result = Play(room, second.Token, remaining, snatch);
         Require(result.Game!.Revision == remaining.Game!.Revision + 2 &&
             result.Game.PendingDecision?.Kind == DecisionKind.PlayCard &&
             result.Game.Players.Single(p => p.Seat == first.Seat).HandCount == 0,
             "A sole private hand slot should resolve through one additional command.");
+        CheckSnatch(result, 2);
     }
 
     public static void PrivateOpenings()
@@ -424,8 +438,13 @@ internal static class LanModeChecks
             if (next.DecisionClock is { } window)
             {
                 var previous = view.Cues.LastOrDefault()?.Sequence ?? 0;
-                var plays = next.Cues.Where(c => c.Sequence > previous && c.Kind is BattleCueKind.Card or BattleCueKind.Response);
-                var reserve = plays.Sum(c => c.SourceSeat == first.Seat || c.SourceSeat == second.Seat ? 350 : 600);
+                var fresh = next.Cues.Where(c => c.Sequence > previous).ToArray();
+                var plays = fresh.Where(c => c.Kind is BattleCueKind.Card or BattleCueKind.Response);
+                bool Human(int seat) => seat == first.Seat || seat == second.Seat;
+                var reserve = plays.Sum(c => Human(c.SourceSeat) ? 350 : 600)
+                    + fresh.Count(c => c.OriginZone is not null) * 500
+                    + fresh.Count(c => c.Harvest?.Stage == "Open") * 420
+                    + fresh.Where(c => c.Harvest?.Stage == "Pick").Sum(c => Human(c.TargetSeats.Single()) ? 420 : 600);
                 if (reserve > 0)
                 {
                     Require(window.DelayMilliseconds == Math.Min(3_000, reserve) && window.RemainingMilliseconds == 20_000,

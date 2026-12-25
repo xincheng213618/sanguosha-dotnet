@@ -6,7 +6,7 @@ export const jinzhiSkill = 'wushuang:skill-3252'
 /** The public count defines the backs. A revealed card, granted hand or local sort
  * order must never be used to infer which card is at a particular position. */
 export function handSlotCount(game: GameSnapshot | null, action: LanAction | null) {
-  if (!game || !action || action.targetCardId != null || action.fixedTargetSeats.length !== 1 ||
+  if (!game || !action || action.deferTargetHand || action.targetCardId != null || action.fixedTargetSeats.length !== 1 ||
       (action.kind !== 'Snatch' && action.kind !== 'Dismantlement')) return 0
   return game.players.find(p => p.seat === action.fixedTargetSeats[0])?.handCount ?? 0
 }

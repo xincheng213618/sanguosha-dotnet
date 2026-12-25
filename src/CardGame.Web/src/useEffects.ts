@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BattleDirector } from './effects'
 import { healthChange, liveSequence, playedCard, type LiveSequence } from './effects/timeline'
+import { targetMove } from './game/movement'
 import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
 import { api } from './transport'
 import { impact, latestCard, opening, type VisibleTable } from './game/visible'
@@ -220,7 +221,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     cancelPending.current?.()
     cancelPending.current = undefined
     const cards = animated.some(playedCard)
-    const results = animated.some(healthChange)
+    const results = animated.some(c => healthChange(c) || c.harvest || targetMove(c))
     const immediate = reset || document.hidden || firstDeal || budget <= 0 ||
       (!cards && !results && (!motion || !director || shopping)) || game.pendingDecision?.kind === 'SelectGeneral'
     if (immediate) {

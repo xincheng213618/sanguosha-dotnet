@@ -1,4 +1,5 @@
 import type { BattleCue } from '../game/protocol'
+import { targetMove } from '../game/movement'
 import type { BattleAnchors } from './timeline'
 import type { Stage } from './stage'
 
@@ -22,8 +23,16 @@ function box(element: HTMLElement | null, host: DOMRect): Spot | undefined {
 
 // A local card may leave the DOM before earlier actions have finished. Capture
 // just its launch position. Never guess a hidden card or remember a private face.
-export function handOrigin(cue: BattleCue, anchors: BattleAnchors, host: DOMRect) {
-  if (cue.sourceSeat !== anchors.getViewerSeat?.() || !cue.publicCard?.id) return
+export function cardOrigin(cue: BattleCue, anchors: BattleAnchors, host: DOMRect) {
+  const local = cue.sourceSeat === anchors.getViewerSeat?.()
+  if (targetMove(cue)) {
+    if (cue.originZone === 'Hand') return local ? box(anchors.getHand(), host) : undefined
+    const id = cue.publicCardId ?? cue.publicCard?.id
+    if (id == null) return
+    const field = local ? anchors.getHand()?.closest('.dock') : anchors.getSeat(cue.sourceSeat)
+    return box(field?.querySelector<HTMLElement>(`[data-fx-card-id="${id}"]`) ?? null, host)
+  }
+  if (!local || !cue.publicCard?.id) return
   const card = anchors.getHand()?.querySelector<HTMLElement>(`[data-card-id="${cue.publicCard.id}"]`)
   return card ? box(card, host) : undefined
 }
@@ -44,6 +53,16 @@ export class Layout {
 
   absolute(spot: Spot) {
     return { x: spot.x * this.stage.width, y: spot.y * this.stage.height, w: spot.w * this.stage.width, h: spot.h * this.stage.height }
+  }
+
+  receive(seat: number) {
+    if (seat !== this.anchors.getViewerSeat?.()) return this.seat(seat)
+    const hand = this.anchors.getHand()
+    const area = box(hand, this.host)
+    if (!area) return this.seat(seat)
+    const end = box(hand?.querySelector<HTMLElement>('[data-card-id]:last-child') ?? null, this.host)
+    const x = end ? Math.min(end.x + end.w, area.x + area.w / 2 - end.w / 2) : area.x
+    return this.absolute({ ...area, x })
   }
 
   seat(id: number) {

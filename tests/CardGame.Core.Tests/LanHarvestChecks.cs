@@ -65,6 +65,67 @@ internal static class LanHarvestChecks
             throw new InvalidOperationException("Only the publicly shown face belongs beside Fire Attack.");
     }
 
+    public static void TargetEffects()
+    {
+        var registry = StandardShanheCampaignCatalog.PlayerRosterRegistry;
+        var weapon = new CardSnapshot(15, CardKind.Crossbow, Suit.Club, 1, "诸葛连弩", "A")
+            { SkillMarkLabel = "不可出现在战报" };
+        var delay = new CardSnapshot(28, CardKind.Indulgence, Suit.Heart, 6, "乐不思蜀", "6");
+        var hidden = new CardSnapshot(42, CardKind.Peach, Suit.Heart, 7, "桃", "7");
+        PlayerSnapshot Seat(int seat) => new(seat, $"席位 {seat}", seat == 0, null, true,
+            "classic:guan-yu", "隐藏武将", "guan-yu", 4, 4, true, 1, [hidden]) { IdentityConcealed = true };
+        var view = new GameSnapshot(null, 0, EngineStatus.Running, Winner.None, 2, 0, default, 50, 5, [Seat(0), Seat(1)], null);
+        var feed = new ShanheBattleFeed();
+        var sequence = 0L;
+        EventEnvelope E(IGameEvent payload) => new(new(++sequence), null, sequence, 6, "target-effect", payload);
+        feed.Append([], view with { Players = [Seat(0), Seat(1) with
+        {
+            Equipment = [weapon, hidden with { IsBone = true }], Judgment = [delay]
+        }], PublicRevealedCards = [hidden] }, registry);
+        feed.Append([
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Hand(1), CardLocation.Hand(0),
+                new CardMoveReason("skill-program.standard:rende.GiveSelected"))),
+            E(new TargetCardTakenEvent(410, 0, 1, CardZoneKind.Equipment, weapon.Id, weapon.Kind)),
+            E(new TargetCardDiscardedEvent(420, 0, 1, CardZoneKind.Judgment, delay.Id, delay.Kind)),
+            E(new TargetCardDiscardedEvent(420, 0, 1, CardZoneKind.Hand, hidden.Id, hidden.Kind)),
+            E(new TargetCardTakenEvent(430, 0, 1, CardZoneKind.Equipment, hidden.Id)),
+            E(new TargetCardTakenEvent(440, 0, 1, CardZoneKind.PrivateReserve, hidden.Id, hidden.Kind)),
+            E(new TargetCardTakenEvent(450, 0, 1, CardZoneKind.Equipment, weapon.Id, weapon.Kind) { LeftGame = true }),
+            E(new TargetCardDiscardedEvent(451, 0, 1, CardZoneKind.Equipment, weapon.Id, weapon.Kind) { LeftGame = true }),
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Hand(1), CardLocation.DiscardPile,
+                CardMoveReasons.IceSwordDiscard)),
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Equipment(1), CardLocation.DiscardPile,
+                new CardMoveReason("damage.cold.discard"))),
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Hand(1), CardLocation.Hand(0),
+                new CardMoveReason("skill-program.test.take-selected-target-cards"))),
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Equipment(1), CardLocation.OutsideGame,
+                new CardMoveReason("skill-program.test.take-selected-target-cards"))),
+            E(new CardMovedEvent(hidden.Id, hidden.Kind, CardLocation.Hand(1), CardLocation.Hand(0),
+                new CardMoveReason("other.take-selected-target-cards"))),
+        ], view, registry);
+        if (feed.Snapshot is not [
+            { Kind: BattleCueKind.CardTransfer, Sequence: 1, SourceSeat: 1, TargetSeats: [0], OriginSeat: 0,
+                OriginZone: CardZoneKind.Equipment, CardKind: CardKind.Crossbow, PublicCardId: 15,
+                PublicCard: { Id: 15, Suit: Suit.Club, Rank: 1, SkillMarkLabel: null }, Harvest: null },
+            { Kind: BattleCueKind.CardDiscard, SourceSeat: 1, TargetSeats: [], OriginSeat: 0,
+                OriginZone: CardZoneKind.Judgment, PublicCard: { Id: 28, Kind: CardKind.Indulgence }, Harvest: null },
+            { Kind: BattleCueKind.CardDiscard, SourceSeat: 1, TargetSeats: [], OriginSeat: 0,
+                OriginZone: CardZoneKind.Hand, PublicCard: null, PublicCardId: null, CardKind: null, Label: "弃置一张手牌" },
+            { Kind: BattleCueKind.CardTransfer, Sequence: 4, OriginZone: CardZoneKind.Equipment,
+                PublicCardId: 42, PublicCard: null, CardKind: null, Label: "获得一张装备牌" },
+            { Kind: BattleCueKind.CardRemoved, TargetSeats: [], PublicCardId: 15, Label: "【诸葛连弩】移出游戏" },
+            { Kind: BattleCueKind.CardRemoved, TargetSeats: [], PublicCardId: 15, Label: "【诸葛连弩】移出游戏" },
+            { Kind: BattleCueKind.CardDiscard, OriginSeat: null, PublicCard: null, PublicCardId: null,
+                OriginZone: CardZoneKind.Hand, CardKind: null, Label: "弃置一张手牌" },
+            { Kind: BattleCueKind.CardDiscard, OriginSeat: null, PublicCard: null, PublicCardId: 42,
+                OriginZone: CardZoneKind.Equipment, CardKind: null, Label: "弃置一张装备牌" },
+            { Kind: BattleCueKind.CardTransfer, TargetSeats: [0], OriginSeat: 0, SourceSeat: 1,
+                PublicCard: null, PublicCardId: null, CardKind: null, Label: "获得一张手牌" },
+            { Kind: BattleCueKind.CardRemoved, TargetSeats: [], PublicCard: null, PublicCardId: 42,
+                CardKind: null, Label: "一张装备牌移出游戏" }])
+            throw new InvalidOperationException("Only committed public target facts and known field faces may appear in the feed.");
+    }
+
     public static void PublicDraft()
     {
         var registry = StandardShanheCampaignCatalog.PlayerRosterRegistry;

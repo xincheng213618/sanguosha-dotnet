@@ -45,6 +45,81 @@ internal static class TargetCardChecks
         }
     }
 
+    public static void TargetHandChangeAfterDoubleNullificationIsPrivate()
+    {
+        // Seat 1 nullifies, then seat 0 counters. Only targeting seat 1 should invalidate the choice.
+        var registry = StandardContentRegistry.Create();
+        foreach (var target in new[] { 1, 2 })
+        {
+            var game = GameEngine.CreateStandard(new GameOptions
+            {
+                Seed = 175, HumanSeat = 0, HumanSeats = Enumerable.Range(0, 8).ToArray(),
+                UseInteractiveDiscard = false, AdvanceAfterHumanCommands = false
+            }, registry);
+            void Submit(GameCommand command)
+            {
+                var result = game.Submit(command);
+                True(result.Accepted, result.Error?.Message ?? "Double-nullification command rejected.");
+            }
+            PendingDecision AwaitPrompt(int seat, DecisionKind kind)
+            {
+                for (var step = 0; step < 48; step++)
+                {
+                    if (game.CreateSnapshot(seat).PendingDecision is { } prompt)
+                    {
+                        Equal(kind, prompt.Kind);
+                        return prompt;
+                    }
+                    Submit(new AdvanceOneStepCommand(game.Revision));
+                }
+                throw new InvalidOperationException($"Seat {seat} did not reach {kind}.");
+            }
+
+            Submit(new StartGameCommand());
+            var action = game.GetHumanLegalActions().Single(a => a.Kind == LegalActionKind.Dismantlement &&
+                a.TargetSeat == target && a.TargetCardId is null);
+            var before = game.CreateSnapshot(target).Players.Single(p => p.Seat == target).Hand;
+            // Slot 1 stays in range even after seat 1 pays, so an index-bounds check alone would fail.
+            var expected = before[1].Id;
+            Submit(new PlayCardCommand(0, action.CardId!.Value, action.TargetSeats, game.Revision,
+                game.PendingDecision!.PromptId) { TargetHandSlot = 1 });
+            foreach (var responder in new[] { 1, 0 })
+            {
+                var response = AwaitPrompt(responder, DecisionKind.Nullification);
+                True(!response.TargetHandChanged);
+                var card = response.Choices.Single(c => c.Parameters.GetValueOrDefault("response") == "nullification");
+                Submit(new AnswerPromptCommand(responder, response.PromptId, card.Id, game.Revision));
+            }
+            if (target == 1)
+            {
+                var prompt = AwaitPrompt(0, DecisionKind.SelectTargetCard);
+                True(prompt is { IsPrivate: true, TargetHandChanged: true, PlayerSeat: 0 } &&
+                    prompt.Choices.Count == before.Count - 1 && prompt.Choices.All(c => c.Cards.Count == 0),
+                    "Changing the target's hand must explain the new blind selection to the source.");
+                for (var seat = 1; seat < game.PlayerCount; seat++)
+                    Equal<PendingDecision?>(null, game.CreateSnapshot(seat).PendingDecision);
+                game = GameReplay.Restore(GameCheckpointJson.Deserialize(GameCheckpointJson.Serialize(game.CreateCheckpoint())), registry);
+                var restored = game.CreateSnapshot(0).PendingDecision!;
+                Equal(JsonSerializer.Serialize(prompt), JsonSerializer.Serialize(restored));
+                for (var seat = 1; seat < game.PlayerCount; seat++)
+                    Equal<PendingDecision?>(null, game.CreateSnapshot(seat).PendingDecision);
+                expected = game.CreateSnapshot(target).Players.Single(p => p.Seat == target).Hand[0].Id;
+                var replacement = restored.Choices.Single(c => c.Parameters["slot-index"] == "0");
+                Submit(new AnswerPromptCommand(0, restored.PromptId, replacement.Id, game.Revision));
+            }
+            for (var step = 0; step < 96 && game.ResolutionStack.Count > 0; step++)
+            {
+                True(game.PendingDecision?.Kind != DecisionKind.SelectTargetCard, "Unexpected extra target-card selection.");
+                Submit(new AdvanceOneStepCommand(game.Revision));
+            }
+            Equal(0, game.ResolutionStack.Count);
+            Equal(2, game.Events.Count(e => e.Payload is NullificationRespondedEvent));
+            Equal(target == 1 ? 1 : 0, game.Events.Count(e => e.Payload is TargetCardSelectionRequestedEvent));
+            Equal(1, game.CardMovements.Count(m => m.From == CardLocation.Hand(target) &&
+                m.CardId == expected && m.Reason == CardMoveReasons.Dismantlement));
+        }
+    }
+
     public static void OpaqueSlotFlow()
     {
         var (game, action) = FindHumanFixture();
@@ -67,6 +142,7 @@ internal static class TargetCardChecks
             throw new InvalidOperationException("Target-card action did not publish a prompt.");
         Equal(DecisionKind.SelectTargetCard, prompt.Kind);
         True(prompt.IsPrivate, "Target-card prompt was not marked private.");
+        True(!prompt.TargetHandChanged, "An initial blind choice must not be described as a reselection.");
         Equal(0, prompt.ValidCardIds.Count);
         True(prompt.ValidTargetSeats.SequenceEqual([targetSeat]), "Target-card prompt published the wrong target seat.");
         Equal(targetBefore.HandCount, prompt.Choices.Count);

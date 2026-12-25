@@ -315,22 +315,164 @@ test('朱雀羽扇先确认杀和目标，再选择是否发动，撤销不提�
   expect(sent.map(s=>s.actionId)).toEqual(['fan','normal'])
 })
 
-test('寒冰剑先询问是否发动，之后同一区域选暗牌和装备',async ({page})=>{
+test('寒冰剑只在发动后显示合法区域，弃置装备后按新提示再拆一张',async ({page})=>{
   const start = prompt([choice('yes',[],{action:'ice-sword-activate'}),choice('no',[],{action:'ice-sword-damage'})])
   Object.assign(start.game!.pendingDecision!,{kind:'IceSword',skillPrompt:undefined,prompt:'是否发动【寒冰剑】？'})
   const take = prompt([choice('slot',[],{action:'ice-sword-discard','slot-index':'0','target-zone':'hand'},[1]),
     choice('gear',[7],{action:'ice-sword-discard','target-zone':'equipment'},[1])])
   Object.assign(take.game!.pendingDecision!,{kind:'IceSword',skillPrompt:undefined,prompt:'请选择弃置的第一张牌。'})
-  const sent = await show(page,start,i=>i.actionId === 'choice:yes' ? take : normal())
+  take.game!.players[1].judgment = [card(8,'Indulgence')]
+  const second = prompt([choice('slot2',[],{action:'ice-sword-discard','slot-index':'1','target-zone':'hand','pick-index':'2'},[1])])
+  Object.assign(second.game!.pendingDecision!,{kind:'IceSword',skillPrompt:undefined,prompt:'请继续弃置第二张牌。'})
+  second.game!.players[1].equipment = []
+  const sent = await show(page,start,i=>i.actionId === 'choice:yes' ? take : i.actionId === 'choice:gear' ? second : normal())
   const central = page.locator('.decision')
   await expect(central.locator('.action-options,.available-materials')).toHaveCount(0)
   await expect(central.locator('.actions button')).toHaveText(['发动','不发动'])
   await central.getByRole('button',{name:'发动',exact:true}).click()
   await expect(central.locator('.action-options .concealed-card')).toHaveCount(1)
   await expect(central.locator('.action-options .card-face[data-kind=Dilu]')).toBeVisible()
+  await expect(central.locator('.target-zone > b')).toHaveText(['手牌区','装备区'])
+  await expect(central.locator('.actions,[data-kind=Indulgence]')).toHaveCount(0)
   await expect(central.locator('.available-materials')).toHaveCount(0)
   await central.locator('.action-options .card-face[data-kind=Dilu]').click()
   await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:yes','choice:gear'])
+  await expect(central.locator('.target-zone > b')).toHaveText(['手牌区'])
+  await expect(central.getByRole('status')).toContainText('第二张牌')
+  await central.locator('[data-hand-slot="1"]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:yes','choice:gear','choice:slot2'])
+  expect(sent.map(s=>s.promptId)).toEqual([11,12,13])
+  expect(sent.every(i=>i.targetHandSlot===undefined)).toBe(true)
+})
+
+test('奇袭转换拆只在选技能和牌后打开目标牌区，点装备直接弃置',async ({page})=>{
+  const skillId = 'classic:qixi'
+  const converted = {skillId,playedCardKind:'Dismantlement'}
+  const view = room([action('slash','Slash',[1],[1]),action('hidden','Dismantlement',[1],[1],converted),
+    action('horse','Dismantlement',[1],[1],{...converted,targetCardId:7}),action('end','EndPlay')])
+  view.game!.players[0].skills = [{name:'奇袭',id:skillId,description:'转换为过河拆桥'}]
+  const sent = await show(page,view,()=>normal())
+  await page.keyboard.press('1')
+  const picker = page.locator('.target-card-picker')
+  await expect(picker).toHaveCount(0)
+  await expect(page.locator('.decision .actions .primary')).toBeEnabled()
+  await page.getByRole('button',{name:'奇袭',exact:true}).click()
+  await page.keyboard.press('1')
+  await expect(picker.locator('.target-zone > b')).toHaveText(['手牌区','装备区'])
+  await picker.locator('[data-kind=Dilu]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['horse'])
+})
+
+test('额外过拆分区选判定牌，不把结束选项画成牌背',async ({page})=>{
+  function extra(judgment:boolean) {
+    const slot = (index:number) => ({action:'target-card-slot','slot-index':String(index)})
+    const view = prompt([
+      choice('back',[],slot(0),[1]),
+      ...(judgment ? [choice('delay',[8],slot(1),[1])] : []),
+      choice('end',[],{...slot(judgment ? 2 : 1),decline:'true'},[1]),
+    ])
+    view.actions.at(-1)!.isDecline = true
+    Object.assign(view.game!.pendingDecision!,{kind:'SelectTargetCard',incomingCard:'Dismantlement',targetSeat:1,skillPrompt:undefined})
+    Object.assign(view.game!.players[1],{handCount:1,judgment:judgment ? [card(8,'Indulgence')] : []})
+    return view
+  }
+  const sent = await show(page,extra(true),i=>i.actionId === 'choice:delay' ? extra(false) : normal())
+  const picker = page.locator('.target-card-picker')
+  await expect(picker.locator('.target-zone > b')).toHaveText(['手牌区','判定区'])
+  await expect(picker.locator('.sealed-card')).toHaveCount(1)
+  await picker.locator('[data-kind=Indulgence]').click()
+  await expect(picker.locator('.target-zone > b')).toHaveText(['手牌区'])
+  await picker.getByRole('button',{name:'结束额外弃置'}).click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:delay','choice:end'])
+})
+
+test('过拆等待响应期间目标手牌已变动，重选只提交新提示的牌位',async ({page})=>{
+  const view = room([action('destroy','Dismantlement',[1],[1])])
+  view.game!.players[0].hand[0] = card(1,'Dismantlement')
+  const next = prompt([0,1,2].map(slot => choice('new-' + slot,[],
+    {action:'target-card-slot','slot-index':String(slot)},[1])))
+  Object.assign(next.game!.pendingDecision!,{kind:'SelectTargetCard',incomingCard:'Dismantlement',
+    targetSeat:1,targetHandChanged:true,skillPrompt:undefined})
+  next.game!.players[1].handCount = 3
+  const sent = await show(page,view,i=>i.actionId === 'destroy' ? next : normal())
+  const picker = page.locator('.target-card-picker')
+  await page.keyboard.press('1')
+  await expect(picker.getByRole('status')).not.toContainText('手牌已变动')
+  await picker.locator('[data-hand-slot="3"]').click()
+  await expect(picker.getByRole('status')).toContainText('手牌已变动，请重选')
+  await expect(picker.locator('.sealed-card')).toHaveCount(3)
+  await picker.locator('[data-hand-slot="0"]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['destroy','choice:new-0'])
+  expect(sent[0].targetHandSlot).toBe(3)
+  expect(sent[1].targetHandSlot).toBeUndefined()
+})
+
+test('可看手牌的战法等到锦囊生效后仅按本次明确授权显示牌面',async ({page})=>{
+  const view = room([action('inspect','Snatch',[1],[1],{deferTargetHand:true}),action('gear','Snatch',[1],[1],{targetCardId:7})])
+  view.game!.players[0].hand[0] = card(1,'Snatch')
+  view.game!.privateRevealedCards = [card(91,'Slash')]
+  const next = prompt([
+    choice('hidden',[],{action:'target-card-slot','slot-index':'0'},[1]),
+    choice('revealed',[],{action:'target-card-slot','slot-index':'1','visible-target-hand-card-id':'92'},[1]),
+    choice('public',[],{action:'target-card-slot','slot-index':'2','visible-target-hand-card-id':'93'},[1]),
+  ])
+  Object.assign(next.game!.pendingDecision!,{kind:'SelectTargetCard',incomingCard:'Snatch',targetSeat:1,skillPrompt:undefined})
+  next.game!.privateRevealedCards = [card(91,'Slash'),card(92,'Dodge')]
+  next.game!.players[1].hand = [card(91,'Slash'),card(93,'Peach')]
+  const sent = await show(page,view,i=>i.actionId === 'inspect' ? next : normal())
+  await page.keyboard.press('1')
+  const picker = page.locator('.target-card-picker')
+  await expect(picker.locator('.target-zone > b')).toHaveText(['手牌区','装备区'])
+  await expect(picker.locator('.sealed-card,[data-kind=Slash]')).toHaveCount(0)
+  await picker.getByRole('button',{name:'查看手牌'}).click()
+  await expect(picker.locator('.sealed-card')).toHaveCount(1)
+  await expect(picker.locator('[data-kind=Slash]')).toHaveCount(0)
+  await expect(picker.locator('[data-kind=Peach]')).toHaveCount(1)
+  await picker.locator('[data-kind=Dodge]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['inspect','choice:revealed'])
+  expect(sent.every(i=>i.targetHandSlot===undefined)).toBe(true)
+})
+
+function takePair(index:number,frame='42') {
+  const slot = (zone:string,i:number)=>({'program-action':'take-other-card','card-owner-seat':'1','source-zone':zone,
+    'selection-count':'2','selection-index':String(index),'frame-id':frame,'slot-index':String(i)})
+  const view = prompt([
+    ...(!index ? [choice('gear',[7],slot('Equipment',0))] : []),
+    choice('first-'+index,[],slot('Hand',0)),
+    choice('second-'+index,[],slot('Hand',1)),
+  ])
+  view.game!.pendingDecision!.targetSeat = 1
+  return view
+}
+
+test('多拿可重选，确认后只按同一帧剩余的合法牌位取得第二张',async ({page})=>{
+  const sent = await show(page,takePair(0),i=>i.actionId==='choice:gear' ? takePair(1) : normal())
+  const picker = page.locator('.target-card-picker')
+  const ok = picker.getByRole('button',{name:'确定'})
+  await picker.locator('[data-hand-slot="0"]').click()
+  await expect(ok).toBeDisabled()
+  await picker.getByRole('button',{name:'重置'}).click()
+  await expect(picker.locator('button[aria-pressed=true]')).toHaveCount(0)
+  await picker.locator('[data-kind=Dilu]').click()
+  await picker.locator('[data-hand-slot="1"]').click()
+  await expect(ok).toBeEnabled()
+  await expect(picker.locator('[data-hand-slot="0"]')).toBeDisabled()
+  expect(sent).toEqual([])
+  await ok.click()
+  await expect.poll(()=>sent.map(s=>[s.actionId,s.promptId])).toEqual([['choice:gear',11],['choice:second-1',12]])
+  await expect(picker).toHaveCount(0)
+})
+
+test('多拿中断后按新提示重新选牌，不提交跨帧的旧选择',async ({page})=>{
+  const sent = await show(page,takePair(0),i=>i.actionId==='choice:gear' ? takePair(1,'43') : normal())
+  const picker = page.locator('.target-card-picker')
+  await picker.locator('[data-kind=Dilu]').click()
+  await picker.locator('[data-hand-slot="1"]').click()
+  await picker.getByRole('button',{name:'确定'}).click()
+  await expect(picker.locator('.target-zone > b')).toHaveText(['手牌区'])
+  await expect(picker.locator('.actions')).toHaveCount(0)
+  await picker.locator('[data-hand-slot="0"]').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:gear','choice:first-1'])
 })
 
 test('技能栏前三项单列，四至六项双列靠底排列，无费用技能从原位直接发动',async ({page})=>{

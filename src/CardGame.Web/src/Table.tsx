@@ -7,6 +7,7 @@ import { playerPiles } from './game/materials'
 import { handNotes, judgmentMark, markerText, playerNotes } from './game/playerNotes'
 import { CardFace, EquipmentIcon, Health, cardLabel } from './BattleCards'
 import { Harvest } from './Harvest'
+import backUrl from './effects/zhu-lu-back.webp'
 import { DuelSkills } from './DuelSkills'
 import { PlayerInfo } from './BattlePlayer'
 import { IdentityGuess, LiveRecord } from './BattleTools'
@@ -39,18 +40,19 @@ function FighterName({name, deputy}: {name: string; deputy?: boolean}) {
 function OpponentOpeningHand({count}: {count:number}) {
   const stack = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    let current = true
-    import('./effects/ornaments').then(({cardBack}) => {
+    const back = new Image()
+    back.onload = () => {
       const canvas = stack.current
-      if (!current || !canvas) return
-      const back = cardBack()
-      const gap = Math.floor(back.width / Math.max(4,count - 1))
-      canvas.width = back.width + gap * (count - 1)
-      canvas.height = back.height
+      if (!canvas) return
+      const width = 200, height = 280
+      const gap = Math.floor(width / Math.max(4,count - 1))
+      canvas.width = width + gap * (count - 1)
+      canvas.height = height
       const ctx = canvas.getContext('2d')
-      for (let i = 0; i < count; i++) ctx?.drawImage(back,i * gap,0)
-    })
-    return () => { current = false }
+      for (let i = 0; i < count; i++) ctx?.drawImage(back,i * gap,0,width,height)
+    }
+    back.src = backUrl
+    return () => { back.onload = null }
   }, [count])
   return <canvas ref={stack} className="duel-opening-backs" role="img" aria-label={'对手起手牌 ' + count + ' 张'}/>
 }
@@ -128,7 +130,7 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
         {p.isJudgmentAreaAbolished && <span title="判定区已废除">禁</span>}
         {p.judgment.map(c => {
           const mark = judgmentMark(c)
-          return <span key={c.id} title={cardLabel(c)} aria-label={mark.label}>{mark.glyph}</span>
+          return <span key={c.id} data-fx-card-id={c.id} title={cardLabel(c)} aria-label={mark.label}>{mark.glyph}</span>
         })}
         {p.markers?.filter(m => m.count > 0).map((m,i) => {
           const mark = markerText(m)

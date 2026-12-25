@@ -17,6 +17,47 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
         return snapshot with { SkillMarkLabel = snapshot.SkillMarkLabel is { Length: > 0 } prior ? $"{prior}·{label}" : label };
     }
 
+    // The issued choice can name a physical card that the chooser sees only as
+    // a face-down equipment slot. Project labels from this viewer's field,
+    // including for choices already suspended in an older save.
+    private static PendingDecision ProjectTargetChoices(PendingDecision decision,
+        IReadOnlyList<PlayerSnapshot> players, ResolutionFrame? current)
+    {
+        if (!decision.IsPrivate || decision.TargetSeat is not { } seat ||
+            decision.Kind is not (DecisionKind.SelectTargetCard or DecisionKind.IceSword or DecisionKind.ProgramTrigger))
+            return decision;
+        var coldPick = decision.Kind == DecisionKind.ProgramTrigger &&
+            current is ColdDamageReplacementFrame { Activated: true } cold &&
+            cold.SourceSeat == decision.PlayerSeat && cold.TargetSeat == seat
+                ? (cold.Discards.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        if (decision.Kind == DecisionKind.ProgramTrigger && coldPick is null) return decision;
+        var target = players.FirstOrDefault(p => p.Seat == seat);
+        if (target is null || coldPick is null && !target.Equipment.Any(c => c.IsBone)) return decision;
+        return decision with { Choices = decision.Choices.Select(ProjectChoice).ToArray() };
+
+        PromptChoice ProjectChoice(PromptChoice choice)
+        {
+            var action = choice.Parameters.GetValueOrDefault("action");
+            if (coldPick is not null && action == "cold-discard" &&
+                choice.Parameters.GetValueOrDefault("program-action") == "native-cold-damage")
+                choice = choice with
+                {
+                    Parameters = new Dictionary<string, string>(choice.Parameters) { ["pick-index"] = coldPick }
+                };
+            if (choice.Cards is not [var id] || choice.Targets is not [var owner] || owner != seat ||
+                target.Equipment.FirstOrDefault(c => c.Id == id && c.IsBone) is not { } equipment)
+                return choice;
+            return (decision.Kind, action) switch
+            {
+                (DecisionKind.SelectTargetCard, "target-card-slot") =>
+                    choice with { Description = $"选择 {target.Name} 的【{equipment.DisplayName}】" },
+                (DecisionKind.IceSword, "ice-sword-discard") or (DecisionKind.ProgramTrigger, "cold-discard") =>
+                    choice with { Description = $"弃置 {target.Name} 装备区的【{equipment.DisplayName}】。" },
+                _ => choice
+            };
+        }
+    }
+
     /// <summary>Build a viewer-safe snapshot; revealAll is an explicit diagnostic/post-game choice.</summary>
     internal GameSnapshot Project<TVisibility, TCards, TRules, TEffects, TMatch>(
         TVisibility visibility, TCards cards, TRules rules, TEffects effectFacts, TMatch match,
@@ -242,6 +283,7 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
             };
         if (visibleDecision is not null) visibleDecision = rules.ProjectCardPaymentCount(visibleDecision);
         if (visibleDecision is not null) visibleDecision = rules.ProjectNativeCardSelections(visibleDecision);
+        if (visibleDecision is not null) visibleDecision = ProjectTargetChoices(visibleDecision, playerSnapshots, match.LastFrame);
         ProgramSkillFrame? lastProgram = null;
         for (var index = match.FrameCount - 1; index >= 0; index--)
             if (match.FrameAt(index) is ProgramSkillFrame program) { lastProgram = program; break; }

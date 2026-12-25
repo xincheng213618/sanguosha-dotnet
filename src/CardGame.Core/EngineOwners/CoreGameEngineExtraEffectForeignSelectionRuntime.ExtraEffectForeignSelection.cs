@@ -44,7 +44,13 @@ internal sealed partial class CoreGameEngineExtraEffectForeignSelectionRuntime
         };
         _coreNativeCardUseFramesOperations.SetCardUseStep(use.Id, ResolutionFrameStep.AwaitingResponse);
         _coreRuntimeOperations.PushRuntimeFrame(new TargetCardSelectionFrame(++_coreResolutionIdentityBoundaryOperations._resolutionSequence, use.Id, use.SourceSeat, target.Seat, use.CardId, CharacterZhugeGuoLeRuntime.LeChengyanNativeEffectKind(use), pending.ActionKind, Array.AsReadOnly(slots.Select(slot => slot.Slot).ToArray())) { ExtraForeignSelection = receipt });
-        var choices = slots.Select(slot => new PromptChoice(new($"extra-effect.foreign.{(use.Id)}.{(slot.Slot)}"), allowFinish && slot.Slot == slots.Count - 1 ? "结束额外弃置" : slot.PublicCardId is { } cardId ? $"选择 {(target.Name)} 的【{(_coreCardAttackStateOperations.GetAttackCard(cardId).DisplayName)}】" : _coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(use.SourceSeat, pending.EffectCardKind) ? $"选择【{(hand[slot.Slot].DisplayName)}】（{(hand[slot.Slot].RankText)}）" : $"选择 {(target.Name)} 的一张暗牌（牌位 {(slot.Slot + 1)}）", slot.PublicCardId is { } visible ? [visible] : [], [target.Seat], new Dictionary<string, string> { ["action"] = "target-card-slot", ["slot-index"] = slot.Slot.ToString(CultureInfo.InvariantCulture) })).ToArray();
+        var choices = slots.Select(slot => new PromptChoice(new($"extra-effect.foreign.{use.Id}.{slot.Slot}"),
+            receipt.IsFinishSlot(slot.Slot) ? "结束额外弃置" :
+            slot.PublicCardId is { } cardId ? $"选择 {target.Name} 的【{_coreCardAttackStateOperations.GetAttackCard(cardId).DisplayName}】" :
+            _coreWushuangCombatTacticsOperations.WushuangHasVisibleTargetHand(use.SourceSeat, pending.EffectCardKind) ?
+                $"选择【{hand[slot.Slot].DisplayName}】（{hand[slot.Slot].RankText}）" : $"选择 {target.Name} 的一张暗牌（牌位 {slot.Slot + 1}）",
+            slot.PublicCardId is { } visible ? [visible] : [], [target.Seat],
+            new Dictionary<string, string> { ["action"] = "target-card-slot", ["slot-index"] = slot.Slot.ToString(CultureInfo.InvariantCulture) })).ToArray();
         _corePendingDecisionPolicyPipelineOperations._pendingDecision = new(DecisionKind.SelectTargetCard, use.SourceSeat, "选择目标区域的一张牌。", [], [target.Seat], use.SourceSeat, CharacterZhugeGuoLeRuntime.LeChengyanNativeEffectKind(use))
         {
             PromptId = _coreNativePromptBoundaryOperations.CreatePromptId(),
@@ -78,7 +84,7 @@ internal sealed partial class CoreGameEngineExtraEffectForeignSelectionRuntime
             if (pending.ActionKind == LegalActionKind.Dismantlement && _coreForeignEquipmentDiscardPoliciesOperations.IsForeignEquipmentDiscardPrevented(use.SourceSeat, chosen, from, OwnedCardMoveIntent.Discard))
                 throw new InvalidOperationException("Extra foreign selection cannot discard protected equipment.");
         }
-        else if (r.AllowFinish && slot == r.Slots.Count - 1)
+        else if (r.IsFinishSlot(slot))
         {
             _coreRuntimeOperations.PopResolutionFrame(pending.Id, ResolutionFrameKind.TargetCardSelection);
             _coreNativeCardUseFramesOperations.SetCardUseStep(use.Id, ResolutionFrameStep.ResolvingEffect);

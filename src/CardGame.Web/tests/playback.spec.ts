@@ -57,6 +57,49 @@ const plays = ['Slash','Dodge','FireAttack','Alcohol','Duel','Peach'].map((cardK
 }))
 const aiSeats = new Set([1])
 
+test('八人五谷按每位领取者留足时间，穿插无懈和下一张牌时也保持原顺序', () => {
+  const ai = new Set([1,2,3,4,5,6,7])
+  const draft: BattleCue[] = [
+    {...plays[0],cardKind:'FiveGrains'},
+    {...event(2,'PublicReveal'),sourceSeat:-1,harvest:{stage:'Open',key:2}},
+    ...Array.from({length:8},(_,seat):BattleCue => ({
+      ...event(seat+3,'CardTransfer'),sourceSeat:-1,targetSeats:[seat],harvest:{stage:'Pick',slot:seat,key:2},
+    })),
+    {...event(11,'PublicReveal'),sourceSeat:-1,harvest:{stage:'Close',key:2}},
+    {...plays[0],sequence:12},
+  ]
+  const { beats, rate, contact } = liveSequence(draft,0,true,{aiSeats:ai})
+  expect(beats.map(b=>b.cue)).toEqual(draft)
+  expect(beats[1].impact/rate).toBeCloseTo(.6)
+  expect((beats[2].impact - beats[1].impact)/rate).toBeCloseTo(.42)
+  for (let seat=0; seat<8; seat++)
+    expect((beats[seat+3].impact - beats[seat+2].impact)/rate).toBeCloseTo(seat ? .6 : .42)
+  expect(beats[11].start).toBeGreaterThanOrEqual(beats[10].impact)
+  expect(contact/rate).toBeCloseTo(.6 + .42*2 + .6*7 + .6)
+  const stopped = draft.with(5,{...plays[1],sequence:6,cardKind:'Nullification'})
+  const online = liveSequence(stopped,0,true,{aiSeats:ai,budgetSeconds:3})
+  expect(online.beats.map(b=>b.cue)).toEqual(stopped)
+  expect(online.contact/online.rate).toBeCloseTo(3)
+  expect(online.beats.every((beat,i) => !i || beat.impact >= online.beats[i-1].impact)).toBe(true)
+})
+
+test('锦囊命中与目标牌离场分开发生，连续拆牌逐个结算', () => {
+  const cues: BattleCue[] = [
+    {...plays[0],cardKind:'Dismantlement'},
+    {...event(2,'CardDiscard'),sourceSeat:0,originSeat:1,originZone:'Equipment',publicCardId:5},
+    {...event(3,'CardDiscard'),sourceSeat:0,originSeat:1,originZone:'Hand'},
+    {...plays[0],sequence:4,cardKind:'Snatch'},
+    {...event(5,'CardTransfer'),sourceSeat:0,originSeat:1,targetSeats:[1],originZone:'Hand'},
+  ]
+  const {beats,rate,contact} = liveSequence(cues,0,true,{aiSeats})
+  expect(beats.map(b=>b.cue)).toEqual(cues)
+  expect(beats[1].start/rate).toBeCloseTo(.6)
+  expect((beats[2].impact-beats[1].impact)/rate).toBeCloseTo(.5)
+  expect(beats[3].start/rate).toBeCloseTo(1.6)
+  expect(beats[4].start/rate).toBeCloseTo(2.2)
+  expect(contact/rate).toBeCloseTo(2.7)
+})
+
 test('AI 连出与响应都逐张停留，只有联机倒计时的过渡时间会限制总长', () => {
   for (const local of [true,false]) {
     const {beats,rate,contact} = liveSequence(plays,0,local,{aiSeats})

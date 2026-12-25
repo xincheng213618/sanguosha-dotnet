@@ -46,8 +46,8 @@
   position:absolute; inset:calc(var(--top) + var(--seat-h) + 2.8cqh) var(--side-width) 16%;
   container:play / size; pointer-events:none;
 }
-.play-space:has(.harvest) { bottom:2% }
-.arena:has(.harvest):has(.instructions > *) .play-space { bottom:18% }
+/* The countdown appears only between picks. Keep its space during transfers. */
+.arena .play-space:has(> .harvest) { bottom:clamp(30px,6%,55px) }
 .table-center {
   height:100%; display:flex; align-items:center; justify-content:center; flex-direction:column;
   gap:1cqh; font-size:clamp(12px,1.68dvh,24px); color:#ffeac5;
@@ -413,7 +413,6 @@
   .player-caption { top:28% }
   .info-button { min-width:19px; min-height:18px }
   .play-space { bottom:24% }
-  .arena:has(.harvest) .play-space { bottom:2% }
   .instructions { bottom:2%; inset-inline:1vw }
   .arena .decision { gap:4px }
   .arena .decision:has(:is(.action-options,.reference-cards,.available-materials,.card-stacks)) { background:#24190fea; padding:5px; border:1px solid #775f40 }

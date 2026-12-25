@@ -33,8 +33,9 @@
   padding:.8% 2%;border-radius:5%;white-space:nowrap}
 .face-range{position:absolute;bottom:5%;right:7%;font:600 9.5cqw/1 var(--serif);color:#42301f;white-space:nowrap}
 .face-range b{font:700 14cqw/1 Georgia,serif;color:#602614}
-.card-face.sealed-card{background:radial-gradient(ellipse,#384949,#16242d);color:var(--gold)}
-.card-face .concealed-card{position:absolute;inset:5%;display:grid;place-items:center;border:1px solid #cab17e84;font:22cqw var(--brush)}
+.card-face.sealed-card{background:#53321c url('./effects/zhu-lu-back.webp') center/100% 100% no-repeat;color:#ffe8ad}
+.card-face .concealed-card{position:absolute;inset:0;display:grid;align-items:end;justify-items:center;padding-bottom:9%}
+.card-face .concealed-card b{padding:1% 9%;border:1px solid #c29860a8;background:#211008cc;font:16cqw var(--serif)}
 .card-face .card-mark{position:absolute;z-index:1;bottom:3%;right:3%;max-width:94%;background:#6b2016;color:#ffe2ac;padding:1% 4%;font-size:11cqw;line-height:1.45}
 .card-face .as-card {
   position:absolute;inset:41% 1.5% auto;display:flex;align-items:center;justify-content:flex-end;z-index:1;

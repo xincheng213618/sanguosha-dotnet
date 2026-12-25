@@ -3,6 +3,7 @@ import { displaySeat } from './board.ts'
 import { paymentEditor, paymentStep, type PaymentEditor } from './payment.ts'
 import { reserveEditor, reserveStep, type ReserveEditor } from './reserve.ts'
 import type { PendingDecision, PromptChoice, RoomView } from './protocol.ts'
+import { targetPickKey, type TargetCardPicker } from './targetCards.ts'
 
 type Row = 'top' | 'bottom'
 interface Editor {
@@ -50,7 +51,13 @@ interface FocusEditor extends Editor {
   target?:number
   offer?:{activate:string; skip:string}
 }
-export type Arrangement = FocusEditor | StackEditor | DeliveryEditor | PaymentEditor | ExchangeEditor | ReserveEditor | EnhancementEditor
+interface TakeEditor extends Editor {
+  kind:'take'
+  index:number
+  choices:Map<string,string>
+  selected:string[]
+}
+export type Arrangement = FocusEditor | StackEditor | DeliveryEditor | PaymentEditor | ExchangeEditor | ReserveEditor | EnhancementEditor | TakeEditor
 
 // Same values as CurrentCardEnhancement. The outgoing action is always the
 // exact combination handle offered by the server, never a client-built mask.
@@ -61,13 +68,21 @@ const choiceId = (p: PromptChoice) => 'choice:' + p.id.value
 
 /** Use a local draft until confirmation. Server-owned prefixes are immutable.
  * Every subsequent answer must refer to the same frame, role and occurrence. */
-export function initialArrangement(view: RoomView, prompt: PendingDecision | null): Arrangement | null {
+export function initialArrangement(view: RoomView, prompt: PendingDecision | null, picker?: TargetCardPicker): Arrangement | null {
   if (!prompt || prompt.playerSeat !== view.viewerSeat) return null
   const reserve = reserveEditor(view,prompt)
   if (reserve) return reserve
   const bound = (occurrence: string) => {
     const scope = JSON.stringify([view.room.id, view.viewerSeat, prompt.kind, prompt.skillPrompt?.skillId, occurrence])
     return {scope, key: JSON.stringify([scope, prompt.promptId.value, prompt.revision])}
+  }
+  const first = prompt.choices[0]?.parameters
+  if (picker && first?.['program-action'] === 'take-other-card' && first['frame-id'] &&
+      first['selection-count'] === '2' && ['0','1'].includes(first['selection-index'])) {
+    const index = Number(first['selection-index'])
+    const choices = new Map(picker.zones.flatMap(z => z.cards.map(p => [targetPickKey(p),p.action.id] as const)))
+    if (choices.size === prompt.choices.length && choices.size >= 2 - index)
+      return {...bound('take/' + first['frame-id'] + '/' + first['card-owner-seat']),kind:'take',index,choices,selected:[]}
   }
   // The mobile edition's start-of-phase designation is independent of its
   // hand conversion. Defer accepting this optional trigger until a player
@@ -217,7 +232,18 @@ export function arrangementStep(plan: Arrangement, active: Arrangement | null, p
   if (plan.kind === 'reserve' && active.kind === 'reserve') return reserveStep(plan,active,prompt)
   let choice: PromptChoice | undefined
   let remaining: Arrangement | null = null
-  if (plan.kind === 'focus' && active.kind === 'focus') {
+  if (plan.kind === 'take' && active.kind === 'take') {
+    const [first,second] = plan.selected
+    if (plan.index !== active.index || plan.selected.length !== 2 || !first || !second || first === second) return null
+    // An interrupted chain or a changed offer cannot turn an old choice into a new one.
+    if (active.index === 0) {
+      if (plan.key !== active.key || !active.choices.has(second)) return null
+      remaining = {...plan,index:1}
+    } else if (active.choices.has(first) || active.choices.size !== plan.choices.size - 1 ||
+        [...active.choices.keys()].some(key => !plan.choices.has(key))) return null
+    const actionId = active.choices.get(plan.selected[active.index])
+    return actionId ? {actionId,remaining} : null
+  } else if (plan.kind === 'focus' && active.kind === 'focus') {
     if (plan.target == null || !active.seats.includes(plan.target)) return null
     if (active.offer) {
       if (plan.key !== active.key || !plan.offer) return null

@@ -1,4 +1,5 @@
 import type { BattleCue } from '../game/protocol'
+import { targetMove } from '../game/movement.ts'
 
 export interface BattleAnchors {
   getSeat: (seat: number) => HTMLElement | null
@@ -48,6 +49,11 @@ const cardFlight = 0.26
 // All times in seconds. "next" starts the following action during the previous one's
 // trailing particles. Contact, not the end of a fade, is the synchronization point.
 function timing(cue: BattleCue): [impact: number, next: number, end: number] {
+  // Practice uses next directly. Live play fits these DOM flights to the
+  // corresponding recipient and any server deadline in spaceActions.
+  if (cue.harvest) return [0, cue.harvest.stage === 'Open' ? seconds.draft :
+    cue.harvest.stage === 'Pick' ? seconds.aiPick : 0, 0]
+  if (targetMove(cue)) return [0.55, 0.68, 0.78]
   if (cue.kind === 'Card' || cue.kind === 'Response') {
     switch (cue.cardKind) {
       case 'ArrowBarrage': return [0.26, 0.81, 1.06]
@@ -86,7 +92,8 @@ export function schedule(cue: BattleCue, start: number): Beat {
 }
 
 // How long a play occupies the table is independent of particle/flight speed.
-const seconds = { human:0.35, ai:0.6, skill:0.45, result:0.35, draw:0.3 }
+const seconds = { human:0.35, ai:0.6, skill:0.45, result:0.35, draw:0.3,
+  move:0.5, draft:0.42, aiPick:0.6, close:0 }
 const paintingRate = 1.55
 export const playedCard = (cue: BattleCue) => cue.kind === 'Card' || cue.kind === 'Response'
 export const healthChange = (cue: BattleCue) => !!cue.hpDelta ||
@@ -108,7 +115,8 @@ function place(beat: Beat, impact: number) {
 function spaceActions(beats: Beat[], actions: Action[]) {
   let start = 0
   for (const [n, { index, type }] of actions.entries()) {
-    const arrival = start + (type === 'result' ? timing(beats[index].cue)[0] : cardFlight)
+    const cue = beats[index].cue
+    const arrival = start + (cue.harvest || type === 'result' || type === 'move' ? timing(cue)[0] : cardFlight)
     if (n === 0) {
       for (let i = 0; i < index; i++) place(beats[i], arrival * (i + 1) / (index + 1))
     }
@@ -142,7 +150,7 @@ export function liveSequence(cues: BattleCue[], viewer: number, localDecision: b
   const actions: Action[] = []
   const firstPlay = cues.find(playedCard)
   const aiOpens = firstPlay && aiSeats?.has(firstPlay.sourceSeat)
-  let next = 0, first = 0, picks = 0
+  let next = 0, first = 0
   for (const [i, cue] of cues.entries()) {
     const skill = cue.kind === 'Skill' || cue.kind === 'Weapon'
     const launch = i === 0 && cue.sourceSeat === viewer && skill
@@ -159,45 +167,34 @@ export function liveSequence(cues: BattleCue[], viewer: number, localDecision: b
     // card. It needs a separate impact before the next AI play or shop opens.
     let type: Action['type'] | undefined
     if (playedCard(cue)) type = ai ? 'ai' : 'human'
+    else if (cue.harvest) type = cue.harvest.stage === 'Close' ? 'close'
+      : cue.harvest.stage === 'Pick' && aiSeats?.has(cue.targetSeats[0]) ? 'aiPick' : 'draft'
+    else if (targetMove(cue)) type = 'move'
     else if (showSkill) type = 'skill'
     else if (health && !actions.length) type = 'result'
     else if (ai && firstPlay && cue.kind === 'Draw' && cues[i - 1]?.kind === 'Turn') type = 'draw'
     const result = health || cue.kind === 'Judgment' && actions.length > 0
     const coalesce = i < cues.length - 3 || skill && following && actions.length > 0
-    if (!type && !result && !launch && !cue.harvest && coalesce) continue
+    if (!type && !result && !launch && coalesce) continue
     const beat = schedule(cue, next)
     if (type) actions.push({index:beats.length, type})
     if (first !== i) beat.group = cues.slice(first, i + 1)
     first = i + 1
-    if (cue.harvest?.stage === 'Pick') picks++
-    if (!cue.harvest) next = beat.next
+    next = beat.next
     beats.push(beat)
   }
 
   const duration = actions.length ? spaceActions(beats, actions) : 0
   const rate = actions.length ? paintingRate
     : Math.max(paintingRate, (beats.at(-1)?.impact ?? 0) / (localDecision ? 0.36 : 0.78))
-  const stagger = Math.min(0.42, 0.72 / Math.max(1, picks - 1))
-  let delay = rate * leadSeconds, contact = 0
+  const delay = rate * leadSeconds
+  const contact = delay + Math.max(duration, beats.at(-1)?.impact ?? 0)
   for (const beat of beats) {
-    const harvest = beat.cue.harvest
-    if (harvest) {
-      // The table animates the actual public card, including the last pickup
-      // before Close. Stagger simultaneous picks instead of hiding the draft.
-      beat.start = beat.impact = beat.start + delay
-      const hold = harvest.stage === 'Pick' ? (--picks ? stagger : 0.42) : harvest.stage === 'Open' ? 0.09 : 0
-      delay += rate * hold
-      contact = beat.impact + rate * hold
-      beat.end = beat.next = beat.start
-    } else {
-      beat.start += delay
-      beat.impact += delay
-      beat.next += delay
-      beat.end += delay
-      contact = beat.impact
-    }
+    beat.start += delay
+    beat.impact += delay
+    beat.next += delay
+    beat.end += delay
   }
-  if (actions.length) contact = Math.max(contact, delay + duration)
   // A timed human prompt can reserve less than the full sequence, e.g.
   // after network latency. Never spend the player's own response time.
   return { beats, rate: Math.max(rate, contact / budgetSeconds), contact }

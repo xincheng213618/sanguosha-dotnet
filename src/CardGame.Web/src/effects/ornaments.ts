@@ -163,7 +163,15 @@ export function emblem(stage: Stage, art: HTMLImageElement, cold: boolean) {
 }
 
 export function judgeSeal() { return lacquerBack('判') }
-export function cardBack() { return lacquerBack('鹿') }
+export function cardBack(art?: HTMLImageElement) {
+  if (!art) return lacquerBack('鹿')
+  const c = paper(240, 336)
+  c.beginPath()
+  c.roundRect(0, 0, 240, 336, 11)
+  c.clip()
+  c.drawImage(art, 0, 0, 240, 336)
+  return c.canvas
+}
 
 function lacquerBack(mark: string) {
   const c = paper(186, 260)

@@ -202,6 +202,35 @@ test('大屏特效图层限制像素数，画面仍覆盖整桌', async ({ page 
   expect(errors).toEqual([])
 })
 
+test('演武场重播五谷、顺手和过拆，选牌与目标牌移动随进度复原', async ({page}) => {
+  await withoutWebGL(page)
+  const { errors, arena, canvas, action, sample } = await training(page)
+  await action('锦囊与判定')
+  await action('五谷丰登')
+  await sample(52)
+  const rack = arena.getByRole('region',{name:'五谷丰登选牌区'})
+  await expect(rack.locator('[data-harvest-card]')).toHaveCount(8)
+  await expect(rack.locator('[data-harvest-owner]')).toHaveCount(4)
+  await expect(rack.locator('button:enabled')).toHaveCount(0)
+  await sample(100)
+  await expect(rack).toHaveCount(0)
+  await sample(10)
+  await expect(rack.locator('[data-harvest-owner]')).toHaveCount(0)
+  for (const [name,id] of [['顺手牵羊',16],['过河拆桥',17]] as const) {
+    await action(name)
+    const field = arena.locator('[data-fx-seat="4"] [data-fx-card-id="' + id + '"]')
+    await sample(56)
+    await expect(field).toHaveCount(1)
+    await expect(arena.locator('[data-fx-center] .card-picture')).toHaveAttribute('alt',name)
+    expect((await pixels(canvas)).opaque,name).toBeGreaterThan(500)
+    await sample(96)
+    await expect(field).toHaveCount(0)
+    await sample(20)
+    await expect(field).toHaveCount(1)
+  }
+  expect(errors).toEqual([])
+})
+
 test('多目标锦囊有各自的表现，宣告和翻判定牌不自行结算体力', async ({ page }) => {
   await withoutWebGL(page)
   const { errors, arena, canvas, action, sample } = await training(page)

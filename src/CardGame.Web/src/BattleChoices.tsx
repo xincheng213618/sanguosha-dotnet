@@ -13,7 +13,7 @@ import type { GameSnapshot, GeneralChoice, LanAction, PlayerSnapshot, RoomView }
 import type { Decision } from './game/useDecision'
 import type { Preferences } from './preferences'
 import { api } from './transport'
-import './wushuang/ZonePicker.css'
+import { TargetCardPicker } from './TargetCardPicker'
 
 function TeammateDraft({mode, draft, prefs}: {
   mode: string; draft: NonNullable<GameSnapshot['dragonBoatDraft']>; prefs: Preferences
@@ -203,26 +203,12 @@ function Option({action, d, game}: {action: LanAction; d: Decision; game: GameSn
       const label = action.label + ' · 暗手牌位 ' + (i + 1)
       return <button key={i} data-hand-slot={i} disabled={d.disabled} title={label} aria-label={label}
         onClick={() => d.chooseHandSlot(action.id,i)}>
-        <CardFace label={d.zonePicker ? '暗牌' : '暗 ' + (i + 1)}/>
-        {d.zonePicker ? <span className="ws-zone-caption">手牌 {i + 1}</span> :
-          distinguish ? action.label : '手牌 ' + (i + 1)}
+        <CardFace label={'暗 ' + (i + 1)}/>
+        {distinguish ? action.label : '手牌 ' + (i + 1)}
       </button>
     })}</>
   }
   const material = action.targetCardId != null && d.materials.get(action.targetCardId)
-  if (d.zonePicker) {
-    // A numbered back above is never a position in the viewer's hand list.
-    // An explicit card ID may show only a face projected for this target.
-    const source = material && material.seat === action.fixedTargetSeats[0] && material.zone !== 'Private' ? material : null
-    const face = source?.card
-    const area = !face ? '暗牌' : source.zone === 'Equipment' ? '装备' : source.zone === 'Judgment' ? '判定' :
-      source.zone === 'Public' ? '明牌' : '手牌'
-    return <button disabled={d.disabled} title={source?.label ?? action.label}
-      aria-label={face ? face.displayName + ' ' + action.label : action.label}
-      onClick={() => d.submitAction(action.id)}>
-      <CardFace card={face ?? undefined}/><span className="ws-zone-caption">{area}</span>
-    </button>
-  }
   const slot = action.kind === 'RevealGeneral' ? ' reveal-general' : ''
   const choice = action.kind === 'Choice' ? d.prompt?.choices.find(c => 'choice:' + c.id.value === action.id) : undefined
   const passRescue = d.prompt?.kind === 'RescueDying' && choice?.parameters.response === 'let-die'
@@ -301,12 +287,12 @@ function OpeningHand({d,me,duel}: {d:Decision; me:PlayerSnapshot; duel:boolean})
 
 function Options({d,game,options}: {d: Decision; game: GameSnapshot; options: LanAction[]}) {
   const [filter, search] = useState('')
-  const long = !d.zonePicker && options.length > 12
+  const long = options.length > 12
   const visible = long && filter ? options.filter(a => a.isDecline || a.label.includes(filter.trim())) : options
   return <>
     {long && <label className="choice-filter"><Search size={14}/><input type="search" aria-label="搜索操作" value={filter}
       onChange={e => search(e.target.value)} placeholder={'筛选 ' + options.length + ' 个选项'}/></label>}
-    <div className={'action-options' + (d.zonePicker ? ' ws-zone-options' : '')}>
+    <div className="action-options">
       {visible.map(a => <Option key={a.id} action={a} d={d} game={game}/>)}
       {!visible.length && <button onClick={() => search('')}>清除筛选</button>}
     </div>
@@ -352,6 +338,7 @@ function equipmentPrompt(d: Decision, game: GameSnapshot) {
 export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
   shownId?: number; d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode; clock?: ReactNode; waiting?: string
 }) {
+  if (d.zonePicker && !d.aiming) return <TargetCardPicker d={d} picker={d.zonePicker} clock={clock}/>
   if (d.arrangement.active) return <BattleArrangement d={d} clock={clock}/>
   if (d.prompt?.kind === 'OpeningHand') return <OpeningHand d={d} me={me} duel={!!game.wushuang}/>
   if (!d.prompt) return <>
@@ -381,7 +368,7 @@ export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
   const materials = d.extraCards.filter(m => m.zone !== 'Equipment' || m.seat !== me.seat)
   const declines = d.options.filter(a => a.isDecline)
   const skip = declines.length === 1 && !d.staged ? declines[0] : null
-  const other = d.options.filter(a => a !== skip)
+  const other = d.aiming && d.zonePicker ? [] : d.options.filter(a => a !== skip)
   // Keep short textual skill branches beside confirm/pass. Card backs,
   // private reveals and large catalogs need a separate, scrollable row.
   const inline = !play && !d.staged && d.prompt.kind !== 'SelectFaction' && other.length <= 6 && other.every(a => {

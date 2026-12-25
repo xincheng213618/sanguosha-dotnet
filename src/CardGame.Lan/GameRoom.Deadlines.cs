@@ -38,24 +38,31 @@ public sealed partial class GameRoom
             _clock.GetTimestamp(), PresentationDelay(previousCue));
     }
 
-    // Standalone effects get one beat. Damage or a skill accompanying a card
-    // shares that card's beat, so a long sequence does not double-charge time.
+    // The public draft and each target-card movement occupy the table in
+    // their own right. Other effects (damage, passive skills) can share a play.
     private int PresentationDelay(long previousCue)
     {
+        bool IsAi(int seat) => (uint)seat < (uint)_ai.Length && _ai[seat];
         var playMilliseconds = 0;
         var effect = false;
         foreach (var cue in _feed.Snapshot)
         {
             if (cue.Sequence <= previousCue) continue;
-            if (cue.Kind is BattleCueKind.Card or BattleCueKind.Response)
-            {
-                var ai = (uint)cue.SourceSeat < (uint)_ai.Length && _ai[cue.SourceSeat];
-                playMilliseconds += ai ? 600 : 350;
-            }
+            if (cue.Harvest is { } draft)
+                playMilliseconds += draft.Stage switch
+                {
+                    "Pick" when cue.TargetSeats is [var recipient] && IsAi(recipient) => 600,
+                    "Open" or "Pick" => 420,
+                    _ => 0
+                };
+            else if (cue.Kind is BattleCueKind.Card or BattleCueKind.Response)
+                playMilliseconds += IsAi(cue.SourceSeat) ? 600 : 350;
+            else if (cue.OriginZone is not null && cue.Kind is BattleCueKind.CardTransfer or BattleCueKind.CardDiscard or BattleCueKind.CardRemoved)
+                playMilliseconds += 500;
             else if (cue.Kind is BattleCueKind.Skill or BattleCueKind.Weapon or BattleCueKind.Judgment or
                 BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Death or
                 BattleCueKind.Dying or BattleCueKind.Rescued or BattleCueKind.ChainPropagation or BattleCueKind.Stage or
-                BattleCueKind.PublicReveal || cue.Harvest is not null)
+                BattleCueKind.PublicReveal)
                 effect = true;
         }
         return Math.Min(3_000, Math.Max(playMilliseconds, effect ? 350 : 0));

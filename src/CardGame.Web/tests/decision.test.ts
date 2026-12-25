@@ -53,6 +53,18 @@ test('conversion and target equipment ambiguity requires an explicit opaque acti
   for (const slot of [-1,0.5,4]) assert.equal(hidden.input(slot), null)
 })
 
+test('多张材料转成同一张过拆时，先付齐材料再显示目标牌区', () => {
+  const view = room([
+    action('hand','Dismantlement',[1,3],[1],{skillId:'convert'}),
+    action('equipment','Dismantlement',[1,3],[1],{skillId:'convert',targetCardId:7}),
+  ])
+  const first = projectDecision(view, projectDecision(view).selectCard(1))
+  assert.equal(first.state.zonePicker,undefined)
+  const complete = projectDecision(view, first.selectCard(3))
+  assert.deepEqual(complete.state.zonePicker?.zones.map(z => z.name),['手牌区','装备区'])
+  assert.equal(projectDecision(view, complete.selectAction('hand')).input(2)?.targetHandSlot,2)
+})
+
 test('a single hidden zone prompts for a back even when no competing target action exists', () => {
   const view = room([action('take','Snatch',[1],[1])])
   const target = projectDecision(view, projectDecision(view).selectCard(1))

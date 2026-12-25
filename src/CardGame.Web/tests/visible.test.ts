@@ -9,6 +9,46 @@ function cue(kind: string, extra: Partial<BattleCue> = {}): BattleCue {
     sourceSeat: 0, targetSeats: [1], nature: 'Normal', ...extra }
 }
 
+test('顺手与过拆只移动对应区域的公开牌，暗手牌不使用旧展示或结算后的私有信息', () => {
+  const armor = card(7, 'BaguaFormation')
+  const trick = card(9, 'Indulgence')
+  const mine = {...player(0), generalName:'关羽'}
+  const other = {...player(1), generalName:'张飞', equipment:[armor], judgment:[trick]}
+  const table: VisibleTable = {players:[mine,other], current:0, viewer:0, log:[]}
+  const use = cue('Card',{cardKind:'Snatch',label:'顺手牵羊'})
+  const take = cue('CardTransfer',{sequence:2, sourceSeat:1, actorName:'张飞', targetSeats:[0],
+    originSeat:0, originZone:'Equipment', publicCard:armor, cardKind:armor.kind, label:'获得【八卦阵】'})
+  const discard = cue('CardDiscard',{sequence:3, sourceSeat:1, actorName:'张飞', targetSeats:[],
+    originSeat:0, originZone:'Judgment', publicCardId:9, label:'弃置【乐不思蜀】'})
+  const final = [{...mine,hand:[...mine.hand,armor,card(41,'Peach')]}, {...other,equipment:[],judgment:[]}]
+  const received = impact(impact(table,use),take,final)
+  assert.deepEqual(received.players[1].equipment,[])
+  assert.deepEqual(received.players[1].judgment,[trick])
+  assert.deepEqual(received.players[0].hand,[...mine.hand,armor])
+  assert.equal(received.players[0].handCount,5)
+  assert.deepEqual(centerCards(received),[use])
+  assert.equal(describe(take,table.players),'关羽 从 张飞 处获得【八卦阵】')
+  const after = impact(received,discard,final)
+  assert.deepEqual(after.players[1].judgment,[])
+  assert.equal(after.players[1].handCount,4)
+  assert.equal(describe(discard,table.players),'关羽 弃置了 张飞 的【乐不思蜀】')
+  assert.deepEqual(impact(table,take).players[0].hand,[...mine.hand,armor])
+  const removed = {...take,kind:'CardRemoved',targetSeats:[],label:'【八卦阵】移出游戏'}
+  const destroyed = impact(table,removed,final)
+  assert.deepEqual(destroyed.players[1].equipment,[])
+  assert.deepEqual(destroyed.players[0],mine)
+  assert.equal(describe(removed,table.players),'张飞 的【八卦阵】移出游戏')
+  assert.equal(describe({...discard,originSeat:undefined},table.players),'张飞 的【乐不思蜀】被弃置')
+  const hidden = {...take,sequence:4,originZone:'Hand' as const,publicCard:undefined,cardKind:undefined,label:'获得一张手牌'}
+  const stolen = impact(after,hidden,final)
+  assert.equal(stolen.players[0].handCount,6)
+  assert.equal(stolen.players[1].handCount,3)
+  assert.deepEqual(stolen.players[0].hand,[...mine.hand,armor])
+  assert.equal(describe(hidden,table.players),'关羽 从 张飞 处获得一张手牌')
+  assert.deepEqual(impact({...table,viewer:1},take,final).players[0].hand,mine.hand)
+  assert.deepEqual(table.players[1].equipment,[armor])
+})
+
 test('选将后连续的 AI 回合在各自命中点更新体力、死亡和身份', () => {
   const final: PlayerSnapshot[] = [player(0), {...player(1), role:'Rebel', isRoleRevealed:true, hp:0, isAlive:false}]
   const burst = [cue('Damage',{hpDelta:-2,remainingHp:1}), cue('Damage',{hpDelta:-1,remainingHp:0}), cue('Death')]

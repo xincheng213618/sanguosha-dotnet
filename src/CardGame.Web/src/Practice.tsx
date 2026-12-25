@@ -13,7 +13,7 @@ const roster = [
   ['cao-cao','曹操','奸雄'], ['sun-shangxiang','孙尚香','结姻'], ['lu-bu','吕布','无双'], ['zhuge-liang','诸葛亮','观星'],
 ]
 const effects = ['出牌','普通杀','火杀','雷杀','闪','桃','技能','阵亡'] as const
-const tricks = ['万箭齐发','铁索连环','火攻','无懈可击','桃园结义','南蛮入侵','判定'] as const
+const tricks = ['万箭齐发','铁索连环','火攻','无懈可击','桃园结义','南蛮入侵','五谷丰登','顺手牵羊','过河拆桥','判定'] as const
 type Effect = typeof effects[number] | typeof tricks[number]
 const cards: CardSnapshot[] = [
   { id:1, kind:'Slash', suit:'Spade', rank:7, rankText:'7', displayName:'杀' },
@@ -30,11 +30,15 @@ const trickCards: CardSnapshot[] = [
   { id:10, kind:'Nullification', suit:'Spade', rank:11, rankText:'J', displayName:'无懈可击' },
   { id:11, kind:'PeachGarden', suit:'Heart', rank:1, rankText:'A', displayName:'桃园结义' },
   { id:12, kind:'BarbarianAssault', suit:'Club', rank:7, rankText:'7', displayName:'南蛮入侵' },
+  { id:13, kind:'FiveGrains', suit:'Heart', rank:4, rankText:'4', displayName:'五谷丰登' },
+  { id:14, kind:'Snatch', suit:'Spade', rank:3, rankText:'3', displayName:'顺手牵羊' },
+  { id:15, kind:'Dismantlement', suit:'Club', rank:12, rankText:'Q', displayName:'过河拆桥' },
 ]
 
 function scene(effect: Effect, source: number, target: number) {
   const trick = trickCards.find(c => c.displayName === effect)
-  const hand = trick || effect === '判定' ? trickCards : cards
+  const showTransfers = effect === '五谷丰登' || effect === '顺手牵羊' || effect === '过河拆桥'
+  const hand = showTransfers ? trickCards.slice(-6) : trick || effect === '判定' ? trickCards.slice(0,6) : cards
   const players = roster.map(([id,name,skill],seat): PlayerSnapshot => ({
     seat, name: skill, isHuman: seat === 0, role: seat === 4 ? 'Lord' : seat === 0 ? 'Rebel' : null,
     isRoleRevealed: seat === 4, generalId: 'classic:' + id, generalName: name, portraitKey: id, isGeneralPublic: true,
@@ -42,19 +46,40 @@ function scene(effect: Effect, source: number, target: number) {
     hasAlcoholEffect: false, isChained: false, handCount: seat === 0 ? hand.length : 4, hand: seat === 0 ? hand : [],
     equipment: [], judgment: [],
   }))
-  const initial: VisibleTable = { players, log: [], current: source }
+  const initial: VisibleTable = { players, log: [], current: source, viewer:0 }
   const cues: BattleCue[] = []
   function issue(kind: string, actor: number, label: string, details: Partial<BattleCue> = {}) {
-    cues.push({kind, actorName: players[actor].generalName, label, nature:'Normal', revision:1, sequence:cues.length+1,
+    cues.push({kind, actorName: players[actor]?.generalName ?? '', label, nature:'Normal', revision:1, sequence:cues.length+1,
       sourceSeat:actor, targetSeats:[target], ...details})
   }
   const nature = effect === '火杀' ? 'Fire' : effect === '雷杀' ? 'Thunder' : 'Normal'
   if (trick) {
     const all = players.map(p => p.seat)
-    const targetSeats = effect === '桃园结义' ? all :
+    const targetSeats = effect === '桃园结义' || effect === '五谷丰登' ? all :
       effect === '万箭齐发' || effect === '南蛮入侵' ? all.filter(id => id !== source) :
       effect === '铁索连环' ? [target,(target + 1) % all.length] : [target]
     issue(effect === '无懈可击' ? 'Response' : 'Card',source,effect,{cardKind:trick.kind,publicCard:trick,targetSeats})
+    if (effect === '五谷丰登') {
+      const pool = [...cards, trickCards[0], trickCards[1]]
+      issue('PublicReveal', -1, effect, { targetSeats:[], harvest:{stage:'Open', key:1, cards:pool} })
+      for (const [i, slot] of [4,2,5,3,0,6,7,1].entries()) {
+        issue('CardTransfer', -1, '获得【' + pool[slot].displayName + '】', {
+          targetSeats:[(source + i) % all.length], harvest:{stage:'Pick', key:1, slot},
+        })
+      }
+      issue('PublicReveal', -1, effect, { targetSeats:[], harvest:{stage:'Close', key:1} })
+    } else if (effect === '顺手牵羊' || effect === '过河拆桥') {
+      const take = effect === '顺手牵羊'
+      const field: CardSnapshot = take
+        ? { id:16, kind:'BaguaFormation', suit:'Club', rank:2, rankText:'2', displayName:'八卦阵' }
+        : { id:17, kind:'Indulgence', suit:'Heart', rank:6, rankText:'6', displayName:'乐不思蜀' }
+      if (take) players[target].equipment = [field]
+      else players[target].judgment = [field]
+      issue(take ? 'CardTransfer' : 'CardDiscard', target, (take ? '获得' : '弃置') + '【' + field.displayName + '】', {
+        originSeat:source, originZone:take ? 'Equipment' : 'Judgment', targetSeats:take ? [source] : [],
+        publicCard:field, publicCardId:field.id, cardKind:field.kind,
+      })
+    }
   } else if (effect === '判定') {
     issue('Judgment',target,'闪电 · ♠7',{cardKind:cards[0].kind, publicCard:cards[0]})
   } else if (effect === '技能') issue('Skill', source, roster[source][2])
@@ -69,7 +94,7 @@ function scene(effect: Effect, source: number, target: number) {
       if (effect === '阵亡') issue('Death', target, '阵亡')
     }
   }
-  return {initial, cues}
+  return {initial, cues, showTransfers}
 }
 
 export function Practice({ profile, close }: { profile: Profile; close: () => void }) {
@@ -96,6 +121,7 @@ export function Practice({ profile, close }: { profile: Profile; close: () => vo
       if (!scrubbing) sounds.current?.play(cue)
       show(current => {
         const next = impact(current,cue)
+        if (battle.showTransfers) return next
         // Practice keeps the same six launch points for repeatable scrubbing.
         return { ...next, players: next.players.map((p,i) => ({...p, hand:battle.initial.players[i].hand,
           handCount:battle.initial.players[i].handCount})) }
@@ -154,7 +180,7 @@ export function Practice({ profile, close }: { profile: Profile; close: () => vo
         <Fullscreen/>
       </div>
     </header>
-    <Table viewer={0} prefs={profile.prefs} table={visible} practice controls={
+    <Table viewer={0} prefs={paused ? {...profile.prefs,effects:false} : profile.prefs} table={visible} practice controls={
       <div className="practice-panel">
         <div className={'presets' + (onTricks ? ' trick-presets' : '')}>{(onTricks ? tricks : effects).map(e => <button key={e} disabled={!director} aria-pressed={e === effect}
           onClick={() => play(e)}>{e}</button>)}</div>

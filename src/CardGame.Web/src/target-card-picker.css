@@ -1,0 +1,98 @@
+/* A single panel inside the arena. Portraits and the hand stay interactive
+   outside it until the play is committed. */
+.battle .arena .instructions:has(> .decision.target-card-picker) {
+  inset:0; place-items:center; pointer-events:none; padding-block-start:12cqh;
+}
+.battle .arena .decision.target-card-picker {
+  --gap:clamp(3px,.48cqw,8px);
+  --gutter:clamp(18px,2.4cqw,38px);
+  --header:clamp(28px,3.1cqw,48px);
+  --footer:0px;
+  --timer:0px;
+  --panel-pad:clamp(6px,1.35cqw,22px);
+  --card-w:clamp(36px,min(9.2cqw,158px,
+    ((78cqh - var(--header) - var(--timer) - var(--footer)) / var(--zone-count) - var(--gap)*5)/1.4),158px);
+  width:calc((var(--card-w) + var(--gap)) * var(--zone-columns) + var(--gutter) + 2 * var(--panel-pad) + 16px);
+  min-width:min(94cqw,clamp(236px,40cqw,630px)); max-width:94cqw; max-height:85cqh;
+  display:flex; flex-direction:column; align-items:center; position:relative;
+  gap:0; padding:0 var(--panel-pad) var(--gap); pointer-events:auto;
+  color:#e7d2a6; border:1px solid #79674f; border-radius:3px;
+  background:linear-gradient(#171514 0 var(--header),#211e1bfa var(--header));
+  box-shadow:inset 0 0 0 2px #0e0b09,inset 0 0 0 3px #dfba762c,0 4px 12px #130c0999;
+}
+.battle .arena .target-card-picker:has(.actions) { --footer:clamp(30px,6dvh,84px) }
+.battle .arena .target-card-picker:has(.decision-clock) { --timer:clamp(23px,3.4dvh,42px) }
+.target-card-picker header {
+  min-height:var(--header); display:flex; align-items:center; justify-content:center;
+  width:100%; gap:.75em; line-height:1.25;
+  color:#e7d2a6; font:600 clamp(12px,1.35cqw,19px) var(--serif); text-align:center;
+  text-shadow:0 1px 2px #000; border-bottom:1px solid #8c6f4d59;
+}
+.target-card-picker:has(.target-close) header { padding-inline:var(--header) }
+.target-card-picker header strong { flex:none; color:#f5ce51; font-size:clamp(15px,1.72cqw,24px) }
+.target-card-picker header small { flex:none; color:#f5ce51; font-size:.95em }
+.target-card-picker .target-close {
+  position:absolute; right:3px; top:1px; width:var(--header); height:var(--header);
+  display:grid; place-items:center; color:#deb677; padding:0;
+}
+.target-card-picker .target-close svg { width:56% }
+.target-card-picker .target-close:hover { color:white }
+.target-card-picker .action-options {
+  width:100%; min-height:0; max-height:none; display:block; padding:0; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#b19873 #171210; background:none;
+}
+.target-card-picker .target-zone {
+  display:grid; grid-template-columns:var(--gutter) minmax(0,1fr); align-items:center;
+  padding:calc(var(--gap) * 2) 4px; gap:var(--gap);
+}
+.target-zone + .target-zone { border-top:1px dashed #ae927657 }
+.target-zone > b {
+  width:1.55em; text-align:center; word-break:break-all; justify-self:center;
+  padding:.4em 0; color:#dbc198; letter-spacing:0;
+  font:500 clamp(11px,1.2cqw,18px)/1.23 var(--serif);
+  background:#181410; border:1px solid #5b4b39; border-radius:2px;
+}
+.target-cards {
+  display:flex; align-items:center; gap:var(--gap); min-width:0;
+  overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity;
+  scrollbar-width:thin; scrollbar-color:#ad8f65 #1d1410;
+  margin:-3px; padding:3px;
+}
+.target-card-picker .action-options .target-cards button:has(.card-face) {
+  width:var(--card-w); display:block; flex:none; scroll-snap-align:start; padding:0; background:none;
+  border:0; border-radius:4%; box-shadow:0 1px 4px #000b;
+}
+.target-card-picker .target-cards button .card-face { width:100% }
+.target-card-picker .target-cards button:is(:enabled:hover,:focus-visible,[aria-pressed=true]) {
+  outline:2px solid #ffda7d; outline-offset:1px; filter:brightness(1.12);
+}
+.target-card-picker .target-cards button[aria-pressed=true] { transform:translateY(-2px); outline-offset:-1px }
+.target-card-picker .actions { margin-block:var(--gap) }
+.target-card-picker .decision-clock { margin-block:var(--gap); width:min(74%,24cqw,436px) }
+.target-card-picker .target-cards .inspect-hand {
+  background:linear-gradient(#64442d,#301c11); border:1px solid #af8a50; padding:.5em 1em;
+}
+@container arena (width < 530px) and (height >= 330px) {
+  .battle .arena .decision.target-card-picker {
+    --card-w:clamp(40px,min(19cqw,
+      (92cqw - 2*var(--panel-pad) - var(--gutter) - 16px) / var(--zone-columns) - var(--gap),
+      ((78cqh - var(--header) - var(--timer) - var(--footer)) / var(--zone-count) - var(--gap)*5)/1.4),78px);
+  }
+  .target-card-picker header { gap:.45em }
+  .target-card-picker .decision-clock { width:72% }
+}
+@media (orientation:landscape) and (max-width:700px) {
+  .ws-duel:has(.target-card-picker) .dock .my-tactics {
+    right:3px; bottom:calc(100% + var(--tactic-cell)); max-width:var(--tactic-cell);
+  }
+}
+@container arena (height < 330px) {
+  .battle .arena .instructions:has(> .decision.target-card-picker) { padding-block-start:0 }
+  .battle .arena .decision.target-card-picker {
+    --gap:3px; --header:24px; max-width:78cqw; max-height:96cqh; --panel-pad:6px;
+    --card-w:clamp(33px,((94cqh - var(--header) - var(--timer) - var(--footer)) / var(--zone-count) - 9px)/1.4,64px);
+  }
+  .target-card-picker header strong { font-size:14px }
+  .target-card-picker .target-zone { padding-block:3px }
+  .target-card-picker .target-zone > b { padding-block:.15em }
+}

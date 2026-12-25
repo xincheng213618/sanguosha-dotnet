@@ -45,7 +45,7 @@ export function CardFace({ card, kind, label, viewAs }: {card?: CardSnapshot; ki
       {stamp && <span className="face-stamp">{stamp.replace('坐骑','骑')}</span>}
       {info?.range && (tile || printedReach[image ?? ''] !== info.range) &&
         <span className="face-range">范围 <b>{info.range}</b></span>}
-    </> : <span className="concealed-card">{name || '暗牌'}</span>}
+    </> : <span className="concealed-card">{name && name !== '暗牌' && <b>{name}</b>}</span>}
     {card && card.suit !== 'None' && <span className={'rank' + (red ? ' red' : '')}>
       {rank ? <img src={'/art/Cards/rank-' + (red ? 'red_' : 'black_') + card.rankText + '.png'} alt=""/> :
         <small>{card.rankText}</small>}

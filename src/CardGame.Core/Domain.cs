@@ -1019,6 +1019,11 @@ public sealed partial record PendingDecision
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkillPromptPresentation? SkillPrompt { get; init; }
 
+    /// <summary>A prior blind slot became invalid while the trick was awaiting responses.
+    /// Disclosed only on the chooser's replacement prompt, without identifying the old slot.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TargetHandChanged { get; init; }
+
     /// <summary>Stable id of this exact prompt; zero means legacy construction.</summary>
     public PromptId PromptId { get; init; }
 
@@ -1115,6 +1120,9 @@ public sealed record LegalAction
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PublicSlashTraits? SlashTraits { get; init; }
     public int? TargetCardId { get; init; }
+    /// <summary>Wait for the private resolution prompt before choosing a visible hand card.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DeferTargetHand { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TargetHandCardPreselection? TargetHandPreselection { get; init; }

@@ -13,8 +13,8 @@ export { CardFace } from './CardFace'
 
 export function EquipmentIcon({card}: {card: CardSnapshot}) {
   const image = typeof card.kind === 'string' && equipmentArt(card.kind)
-  return image ? <img alt={card.displayName} title={cardLabel(card)} src={image}/> :
-    <span className="equip-text" title={cardLabel(card)}>{card.displayName}</span>
+  return image ? <img data-fx-card-id={card.id} alt={card.displayName} title={cardLabel(card)} src={image}/> :
+    <span data-fx-card-id={card.id} className="equip-text" title={cardLabel(card)}>{card.displayName}</span>
 }
 
 export function Health({ p }: {p: PlayerSnapshot}) {

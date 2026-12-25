@@ -33,7 +33,11 @@ async function connect(page: Page, view: RoomView, motion = false) {
     roomId, token:'b'.repeat(64), seat:0,
   })), id)
   await page.route('**/api/rooms/' + id, route => route.fulfill({json:view}))
-  await page.routeWebSocket('**/stream', ws => ws.onMessage(() => ws.send(JSON.stringify(view))))
+  let publish!: () => void
+  await page.routeWebSocket('**/stream', ws => ws.onMessage(() => {
+    publish = () => ws.send(JSON.stringify(view))
+    publish()
+  }))
   await page.route('**/api/rooms/' + id + '/input', async route => {
     const request = route.request().postDataJSON() as RoomInput
     sent.push(request)
@@ -43,19 +47,22 @@ async function connect(page: Page, view: RoomView, motion = false) {
     game.pendingDecision = null
     game.harvestPickerSeat = 2
     game.publicRevealedCards = faces.slice(2)
+    game.players[0].hand.push(faces[1])
+    game.players[0].handCount++
     view.actions = []
     view.cues.push({...pick, sequence:3, targetSeats:[0], harvest:{stage:'Pick',key:1,slot:1}})
     await route.fulfill({json:{view, accepted:true}})
   })
   await page.goto('/')
   await expect(page.getByRole('region', {name:'五谷丰登选牌区'})).toBeVisible()
-  return sent
+  await expect.poll(() => !!publish).toBe(true)
+  return {sent, publish}
 }
 
 test.use({hasTouch:true})
 
 test('五谷保留取牌位置和归属，直接点中同名另一张后仍可观看别人选牌', async ({page}) => {
-  const sent = await connect(page, selecting())
+  const {sent} = await connect(page, selecting())
   const row = page.locator('.harvest-cards')
   await expect(row.locator('button')).toHaveCount(8)
   await expect(row.locator('button:enabled')).toHaveCount(7)
@@ -72,7 +79,7 @@ test('五谷保留取牌位置和归属，直接点中同名另一张后仍可�
 })
 
 test('领取时从原位飞向手牌，旧牌不重复飞行，演出结束清理飞牌', async ({page}) => {
-  const sent = await connect(page, selecting(), true)
+  const {sent} = await connect(page, selecting(), true)
   await expect(page.locator('.fx-host canvas')).toHaveCount(1)
   await expect(page.locator('.harvest-flight')).toHaveCount(0)
   await Promise.all([
@@ -80,6 +87,7 @@ test('领取时从原位飞向手牌，旧牌不重复飞行，演出结束清�
     page.locator('[data-harvest-card="102"]').tap(),
   ])
   await expect(page.locator('.harvest-slot.is-taken')).toHaveCount(2)
+  await expect(page.locator('[data-fx-hand] [data-card-id="102"]')).toHaveCount(1)
   await expect(page.locator('.harvest-flight')).toHaveCount(0)
   expect(sent).toHaveLength(1)
 })
@@ -89,8 +97,100 @@ test('旧版公开快照在浅横屏仍然可以触控选牌', async ({page}) =>
   const view = selecting()
   view.cues = []
   delete view.game!.harvestPickerSeat
-  const sent = await connect(page, view)
+  const {sent} = await connect(page, view)
   await expect(page.locator('.harvest-slot:enabled')).toHaveCount(7)
   await page.locator('[data-harvest-card="102"]').tap()
   await expect.poll(() => sent.map(item => item.actionId)).toEqual(['choice-102'])
+})
+
+test('旁观选牌到轮到本人保留同一组牌，关闭动画也按领取顺序逐张标记', async ({page}) => {
+  const view = selecting(), game = view.game!
+  const prompt = game.pendingDecision!
+  game.pendingDecision = null
+  game.harvestPickerSeat = 2
+  game.players[1].isGeneralPublic = false
+  game.players[2].generalName = '界左慈（移动版）'
+  game.players[2].isHuman = game.players[3].isHuman = false
+  game.tableOrder = [1,2,3,4,5,6,7,0]
+  view.actions = []
+  const {sent, publish} = await connect(page, view)
+  const pool = page.locator('.harvest')
+  await expect(pool.locator('button')).toHaveCount(8)
+  await expect(pool.locator('button:enabled')).toHaveCount(0)
+  await expect(pool).not.toContainText('周瑜')
+  await expect(pool).toContainText('1号位')
+  await expect(pool).toContainText('界左慈选牌中')
+  const history = await pool.evaluateHandle(panel => {
+    const frames: string[][] = []
+    const observer = new MutationObserver(() => frames.push(
+      Array.from(panel.querySelectorAll('[data-harvest-owner]'), card => card.getAttribute('data-harvest-card')!)))
+    observer.observe(panel, {subtree:true,attributes:true,attributeFilter:['data-harvest-owner']})
+    return () => { observer.disconnect(); return frames }
+  })
+  // One server update includes two AI picks. The first picks from the
+  // middle and the next picks from its left. Both keep their original slot.
+  for (const [seat,slot] of [[2,4],[3,1]]) {
+    view.cues.push({...pick, sequence:seat+1, targetSeats:[seat], label:'获得【' + faces[slot].displayName + '】',
+      harvest:{stage:'Pick',key:1,slot}})
+    game.players[seat].handCount++
+  }
+  view.version++
+  game.revision++
+  game.harvestPickerSeat = 0
+  const live = faces.filter((_,i) => ![0,1,4].includes(i))
+  game.publicRevealedCards = live
+  game.pendingDecision = {...prompt,revision:game.revision,validCardIds:live.map(c => c.id)}
+  view.actions = live.map(c => action('choice-' + c.id, 'Choice', [c.id]))
+  publish()
+  await expect(pool.locator('button:enabled')).toHaveCount(5)
+  expect(await history.evaluate(read => read())).toEqual([['101','105'],['101','102','105']])
+  await expect(pool.locator('[data-harvest-card="105"]')).toContainText('界左慈')
+  await expect(pool.locator('[data-harvest-card="102"]')).toContainText('武将3')
+  await expect(page.locator('.harvest-flight')).toHaveCount(0)
+  expect(sent).toHaveLength(0)
+})
+
+test('横屏无懈响应不遮挡公开牌，响应结束后仍在原位取牌', async ({page}) => {
+  await page.setViewportSize({width:812,height:375})
+  const view = selecting(), game = view.game!
+  game.players[0].hand[0] = {...card(1,'Nullification'), displayName:'无懈可击'}
+  game.harvestPickerSeat = 2
+  game.pendingDecision = {...game.pendingDecision!,kind:'Nullification',validCardIds:[1],
+    prompt:'请对这张五谷丰登使用无懈可击',incomingCard:'Harvest',requiredCardKind:'Nullification'}
+  view.actions = [action('use','Choice',[1],[],{playedCardKind:'Nullification'}),
+    action('pass','Choice',[],[],{isDecline:true,label:'不使用'})]
+  view.decisionClock = {seat:0,windowId:11,durationMilliseconds:20000,remainingMilliseconds:20000,delayMilliseconds:0}
+  const {sent, publish} = await connect(page, view)
+  await expect(page.locator('.harvest-slot')).toHaveCount(8)
+  await expect(page.locator('.harvest-slot:enabled')).toHaveCount(0)
+  await expect(page.locator('.harvest-caption')).toContainText('等待无懈可击')
+  await expect(page.getByRole('timer')).toBeVisible()
+  await expect.poll(() => page.locator('.harvest-panel').evaluate(panel =>
+    document.querySelector('.instructions')!.getBoundingClientRect().top - panel.getBoundingClientRect().bottom
+  )).toBeGreaterThan(0)
+  const slots = () => page.locator('.harvest-slot').evaluateAll(cards => cards.map(card => {
+    const box = card.getBoundingClientRect()
+    return [box.left,box.top,box.width,box.height]
+  }))
+  const locked = await slots()
+  // An interrupt can itself open a nested prompt, e.g. a challenge to a virtual counterspell.
+  game.pendingDecision = {...game.pendingDecision!,kind:'ProgramTrigger',revision:++game.revision,
+    promptId:{value:11},prompt:'是否质疑此牌？',requiredCardKind:null,validCardIds:[]}
+  view.version++
+  view.actions = [action('question','Choice',[],[],{label:'质疑'}),
+    action('pass','Choice',[],[],{isDecline:true,label:'不质疑'})]
+  publish()
+  await expect(page.locator('.harvest-caption')).toContainText('等待响应')
+  await expect(page.locator('.harvest-slot:enabled')).toHaveCount(0)
+  expect(await slots()).toEqual(locked)
+  const next = selecting()
+  game.pendingDecision = {...next.game!.pendingDecision!,revision:++game.revision,promptId:{value:12}}
+  game.harvestPickerSeat = 0
+  view.version++
+  view.actions = next.actions
+  delete view.decisionClock
+  publish()
+  await expect(page.locator('.harvest-slot:enabled')).toHaveCount(7)
+  expect(await slots()).toEqual(locked)
+  expect(sent).toHaveLength(0)
 })

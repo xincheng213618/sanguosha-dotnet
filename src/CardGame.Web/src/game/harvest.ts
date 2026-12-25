@@ -7,12 +7,12 @@ export interface HarvestSlot {
 
 // Fit whole faces at their printed ratio; keep a touch-sized scrollable row
 // if a shallow landscape table cannot fit them all at once.
-export function harvestLayout(width: number, height: number, count: number) {
+export function harvestLayout(width: number, height: number, count: number, limit = 126) {
   if (!count) return { columns:0, width:0 }
   let columns = count, face = 0
   for (let rows = 1; rows <= count; rows++) {
     const n = Math.ceil(count / rows)
-    const fit = Math.min((width - 6 * (n - 1)) / n, (height - 6 * (rows - 1)) / rows * 5 / 7)
+    const fit = Math.min(limit, (width - 6 * (n - 1)) / n, (height - 6 * (rows - 1)) / rows * 5 / 7)
     // Prefer a single row to a small gain in scale. When wrapping, balance
     // the rows rather than leaving one card alone below a nearly full line.
     if (fit > face * 1.1 || face < 44 && fit > face) { columns = n; face = fit }
@@ -22,7 +22,7 @@ export function harvestLayout(width: number, height: number, count: number) {
     columns = Math.ceil(count / rows)
     face = Math.max(44, Math.min(62, (height - 6 * (rows - 1)) / rows * 5 / 7))
   }
-  return { columns, width: Math.min(126, Math.floor(face)) }
+  return { columns, width: Math.floor(face) }
 }
 
 export interface HarvestState {
@@ -71,7 +71,7 @@ export function harvestSnapshot(game: GameSnapshot, cues: BattleCue[]): HarvestS
 export function harvestAction(slot: HarvestSlot, picker: number | undefined, viewer: number,
   prompt: PendingDecision | null | undefined, actions: LanAction[]) {
   if (slot.takenBy != null || picker !== viewer || prompt?.kind !== 'SelectHarvestCard' ||
-      prompt.playerSeat !== viewer) return
+      prompt.playerSeat !== viewer || prompt.validCardIds.length && !prompt.validCardIds.includes(slot.card.id)) return
   const options = actions.filter(a => a.fixedCardIds.length === 1 && a.fixedCardIds[0] === slot.card.id &&
     !a.fixedTargetSeats.length && !a.maxCards && !a.maxTargets && !a.isDecline)
   if (options.length === 1) return options[0].id
