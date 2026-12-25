@@ -1,0 +1,65 @@
+.icon.audio-quick-trigger { position:relative }
+.audio-quick-trigger[data-muted]::after {
+  content:""; position:absolute; bottom:12%; right:12%; width:29%; aspect-ratio:1;
+  border-radius:50%; border:1.5px solid #ec664a; box-shadow:0 0 0 1px #211615;
+  background:linear-gradient(45deg,#19100c 42%,#eb684b 44% 56%,#19100c 58%)
+}
+.icon.audio-quick-trigger[aria-expanded=true] { color:#fff3cb; background:#66452b; border-color:#f6db9c }
+.audio-quick:focus { outline:none }
+.audio-quick {
+  --quick-label:clamp(70px,17vw,90px);
+  position:fixed; inset:var(--audio-top) min(var(--audio-right),max(6px,100vw - 452px)) auto auto;
+  width:min(calc(100vw - 12px),446px); max-height:calc(100dvh - var(--audio-top) - 7px);
+  margin:0; padding:5px 0 0; overflow:auto; overscroll-behavior:contain;
+  border:1px solid #b4a68e; border-radius:5px; background:linear-gradient(105deg,#211b18ed,#110e0de8);
+  color:#f4dfac; font:15px/1.35 var(--serif); text-shadow:0 1px 2px #120803;
+  box-shadow:inset 0 0 0 2px #15120e94,0 3px 10px #0009
+}
+.audio-quick-row,.audio-quick-check,.audio-quick-track {
+  display:flex; gap:10px; align-items:center; padding:1px clamp(10px,3vw,22px); min-height:38px
+}
+.audio-quick-row > label { width:var(--quick-label); text-align:center; white-space:nowrap }
+.audio-quick-row button { width:32px; height:32px; display:grid; place-items:center; flex:none }
+.audio-quick-row button svg { width:23px; height:23px; fill:#f3d281; filter:drop-shadow(0 1px 2px #000) }
+.audio-quick-row [aria-checked=false] { color:#c59783 }
+.audio-quick-row [aria-checked=false] svg { fill:#856450 }
+.audio-quick input[type=range] {
+  margin:0; padding:0; border:0; flex:1; height:30px; background:none; appearance:none;
+  accent-color:#edd9af; cursor:pointer; touch-action:pan-y
+}
+.audio-quick input[type=range]::-webkit-slider-runnable-track {
+  height:10px; border-radius:6px; border:1px solid #080705; box-shadow:0 1px 1px #ae978077;
+  background:linear-gradient(#150e0c55,transparent 45%,#120a075e),linear-gradient(to right,#b7a68a var(--filled),#0f0d0c var(--filled))
+}
+.audio-quick input[type=range]::-webkit-slider-thumb {
+  appearance:none; width:16px; height:16px; border-radius:50%; margin-top:-4px; background:linear-gradient(#fbf4e4,#998c7f);
+  border:1px solid #e3d9ca; box-shadow:0 1px 2px #000
+}
+.audio-quick-check,.audio-quick-track { font-size:14px; padding-left:clamp(14px,5vw,33px) }
+.audio-quick-check { cursor:pointer }
+.audio-quick-check input { width:16px; height:16px; margin:0; accent-color:#d9b573 }
+.audio-quick-track label:first-child { flex:1; display:flex; align-items:center; gap:12px; min-width:0 }
+.audio-quick-track select {
+  color:#e9dcc9; flex:1; min-width:0; border-color:#97816178; border-radius:2px; background-color:#110f0d;
+  padding:3px 4px; cursor:pointer; text-overflow:ellipsis
+}
+.audio-quick-track select:disabled { opacity:.88; cursor:default }
+.audio-quick-file { display:grid; place-items:center; width:30px; height:30px; position:relative; overflow:hidden }
+.audio-quick-file input { position:absolute; inset:0; opacity:0; cursor:pointer; height:100% }
+.audio-quick-file:focus-within { outline:1px solid var(--gold) }
+.audio-quick > small { display:block; margin:3px 14px; font:12px/1.4 sans-serif; color:#ffb196 }
+.audio-quick-more {
+  width:100%; display:flex; align-items:center; justify-content:center; color:#fff2d2; font:bold 17px var(--serif);
+  min-height:34px; margin-top:4px; border:1px solid #19140f; border-radius:4px; text-shadow:1px 2px 2px #130b05;
+  box-shadow:inset 0 0 0 1px #c4b19a70; background:linear-gradient(#73634e88,#392e23bc)
+}
+.audio-quick-more svg { width:22px; margin-left:5px; fill:#f0d18d; filter:drop-shadow(0 1px 1px #100800) }
+@media (max-width:480px) {
+  .audio-quick { font-size:14px }
+  .audio-quick-track,.audio-quick-check { font-size:13px }
+  .audio-quick-track label:first-child { gap:6px }
+}
+@media (max-height:410px) {
+  .audio-quick-row,.audio-quick-check,.audio-quick-track { min-height:31px }
+  .audio-quick-row button { height:29px }
+}

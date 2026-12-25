@@ -1,0 +1,31 @@
+.self .change-skin {
+  position:absolute; right:15%; top:16%; width:clamp(24px,13.8%,48px); aspect-ratio:1;
+  display:grid; place-items:center; padding:0; color:#f2e0ae; border:1px solid #291509;
+  background:linear-gradient(#705944dd,#362619eb); border-radius:3px;
+  box-shadow:0 1px 3px #110803,inset 0 0 0 1px #bcaa86; z-index:3;
+}
+.change-skin svg { width:83%; height:83%; fill:currentColor; stroke:#4b351c; stroke-width:1.1 }
+.change-skin:is(:focus-visible,:hover) { color:#fff6c5; outline:1px solid #ffce71; box-shadow:0 0 9px #ffb336 }
+.self:has(.change-skin) .face-flags { top:36% }
+dialog.table-skins { width:min(90vw,97dvh,1150px); height:auto; max-height:88dvh }
+dialog.table-skins:has(.skin-grid > :only-child) { width:min(85vw,44dvh,445px) }
+.table-skins > .panel { background:linear-gradient(120deg,#221e1afc,#1d1916eb),url('/art/shanhe-desk.png') center/cover }
+.table-skins > .panel > header h2 { font:700 clamp(20px,2.25cqw,32px)/1.25 var(--serif); color:#ffdb74 }
+.table-skins > .panel > .modal-body { padding:2.3%; max-height:calc(88dvh - 63px); overflow-y:auto }
+.skin-generals { display:flex; justify-content:center; gap:.3em; margin-bottom:1em }
+.skin-generals button { padding:.32em 1em; color:#dbcca6; border-bottom:1px solid #685b47 }
+.skin-generals button[aria-pressed=true] { color:#ffdf75; border-color:currentColor; background:#51412f }
+.skin-grid { display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:clamp(10px,2cqw,28px) 3%; max-width:calc(var(--columns) * 28dvh); margin:auto }
+.skin-grid button { min-width:0; display:grid; align-content:end; gap:.25em; font:600 clamp(14px,1.85cqw,22px)/1.4 var(--serif); color:#dfca8c }
+.skin-grid button span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.skin-grid button div { position:relative; aspect-ratio:.85; border:3px ridge #746a5c; background:#19140e; box-shadow:0 2px 4px #0c0805 }
+.skin-grid button img { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 15% }
+.skin-grid button b {
+  display:flex; align-items:center; position:absolute; top:0; left:0; padding:.08em 1.2em .08em .16em; color:#fff3b3;
+  background:linear-gradient(110deg,#be2717,#741007); clip-path:polygon(0 0,100% 0,84% 100%,0 100%); text-shadow:1px 1px #170500;
+}
+.skin-grid button:is(:hover,:focus-visible,[aria-pressed=true]) div { border-color:#deb04d; box-shadow:0 0 9px #ebae5f80 }
+@media (max-width:720px) {
+  .skin-grid { grid-template-columns:repeat(min(2,var(--columns)),minmax(0,1fr)) }
+  .self .change-skin { right:12%; width:22px; top:19% }
+}

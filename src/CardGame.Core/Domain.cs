@@ -830,6 +830,12 @@ public sealed partial record PlayerSnapshot
     public bool HpUndefined { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? HandLimit { get; init; }
+    /// <summary>Unrefunded Slash debits in the current Play phase, when visible.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SlashCount { get; init; }
+    /// <summary>Ordinary Slash quota (int.MaxValue for unlimited), before target and material exceptions.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SlashLimit { get; init; }
     /// <summary>Current unconditional damage cap from enabled skills visible to this viewer.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? IncomingDamageCap { get; init; }

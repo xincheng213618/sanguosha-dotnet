@@ -1,0 +1,62 @@
+.practice .motion-option[aria-checked=true] { color:#ffe7a5 }
+.practice .motion-option[aria-checked=false] { opacity:.64 }
+.practice .motion-option[aria-checked=false]::after {
+  position:absolute; width:1.5em; height:2px; rotate:-45deg; background:currentColor; content:"";
+}
+.practice .practice-panel { width:min(100%,860px); min-width:0 }
+.practice .presets { min-width:0 }
+.practice .presets button { min-width:0; padding:.44em 0 }
+.practice .transport { min-width:0 }
+.practice .transport input { min-width:0; flex:1 }
+.practice .transport .practice-count { flex:0 0 2.5em; color:#ffd995; font-variant-numeric:tabular-nums }
+.practice .transport .icon { flex:none }
+.practice .game-nav .tools { gap:8px }
+.practice .game-nav .preview-group button { font-size:clamp(12px,1.2vw,16px); padding:.3em .54em }
+@media (max-width:920px) {
+  .practice .game-nav h1 { display:none }
+  .practice .game-nav .tools { gap:4px }
+  .practice .game-nav .preview-group button { padding:.32em .35em; font-size:12px }
+}
+@container arena (width < 1060px) {
+  .practice .presets { gap:3px }
+  .practice .presets button { font-size:clamp(11px,1.25cqw,13px) }
+}
+@container arena (width < 900px) and (height > 365px) {
+  .practice .trick-presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .practice .trick-presets:has(button:nth-child(12)) { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .practice .play-space { bottom:max(20%,112px) }
+}
+@media (max-width:620px) and (orientation:portrait) {
+  .practice .game-nav .tools:first-child .preview-group { min-width:0; max-width:none; flex:1 }
+  .practice .game-nav .tools:last-child { justify-content:center; position:relative; gap:2px; padding-right:32px }
+  .practice .game-nav .tools:last-child .icon { position:relative; inset:auto }
+  .practice .game-nav .tools:last-child :last-child:is(button) { position:absolute; right:0 }
+  .practice .game-nav .tools:last-child select { max-width:22vw }
+  .practice .transport { gap:2px }
+  .practice .transport .icon { width:30px; height:32px }
+  .practice .transport .practice-progress { display:none }
+  .practice .presets { display:grid }
+  .practice .presets button { font-size:clamp(11px,3.14vw,14px); padding:.58em 0 }
+  .practice .played-by { font-size:clamp(9px,2.45vw,12px); padding:.12em 0; letter-spacing:-.035em }
+  .practice .presets:not(.trick-presets) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .practice .trick-presets { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .practice .trick-presets:has(button:nth-child(12)) { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .practice .play-space { bottom:max(22%,108px) }
+}
+@media (max-width:350px) and (orientation:portrait) {
+  .practice .game-nav .preview-group button { padding:.35em .2em; font-size:11px }
+  .practice .station.rail { top:calc(21% + (var(--position) + .5) * 49% / var(--slots)) }
+  .practice .trick-presets:has(button:nth-child(12)) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .practice .play-space { bottom:145px }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .practice .station.rail { --rail-top:6% }
+  .practice .arena .instructions { inset-inline:8px }
+  .practice .presets { gap:2px }
+  .practice .presets button { font-size:clamp(10px,1.6vw,12px); padding:.28em 0 }
+  .practice .transport { height:27px; gap:4px }
+  .practice .transport .icon { width:28px; height:27px }
+  .practice .game-nav .tools { gap:2px }
+  .practice .game-nav .tools select { max-width:11vw; font-size:12px; padding:3px 2px }
+  .practice .table-center .latest:not(.announced) { display:block; font-size:11px; line-height:1.18 }
+}

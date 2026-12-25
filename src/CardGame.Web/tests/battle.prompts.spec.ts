@@ -155,8 +155,35 @@ test('火攻展示后看原牌和一张公开牌，自己的弃牌仍从手里�
     expect(row.y+row.height).toBeLessThanOrEqual((await page.locator('.decision').boundingBox())!.y+1)
   }
   await page.locator('.hand-card.playable').click()
-  await page.getByRole('button',{name:'弃置',exact:true}).click()
+  await expect(page.locator('.decision .hint')).toContainText('弃置【杀】')
+  await page.getByRole('button',{name:'确定',exact:true}).click()
   await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:pay'])
+})
+
+test('火攻的展示代替弃置与同色弃装备均按当次提示确认，不重复列牌',async ({page})=>{
+  function payment(reveal:boolean) {
+    const id = reveal ? 4 : 5
+    const view = room([action('choice:pay','Choice',[id],[],{label:reveal?'展示【诸葛连弩】':'弃置【八卦阵】'}),
+      action('choice:pass','Choice',[],[],{isDecline:true,label:'放弃伤害'})],'FireAttackDiscard')
+    Object.assign(view.game!.pendingDecision!,{
+      prompt:reveal?'请选择一张同花色手牌展示。':'请弃置一张同色的手牌或装备牌。',validCardIds:[id],
+      choices:[choice('pay',[id],{response:'fire-attack-discard',action:reveal?'discard-same-suit':'discard-same-color'}),
+        choice('pass',[],{response:'fire-attack-skip',action:'skip-fire-attack'})],
+    })
+    return view
+  }
+  const sent = await show(page,payment(true),()=>payment(false))
+  const decision = page.locator('.decision')
+  await page.locator('.hand-card.playable').click()
+  await expect(decision).toContainText('展示【诸葛连弩】')
+  await expect(decision).not.toContainText('弃置')
+  await decision.getByRole('button',{name:'确定',exact:true}).click()
+  await expect(decision).toContainText('同色的手牌或装备牌')
+  await expect(decision.locator('.available-materials,.action-options')).toHaveCount(0)
+  await page.locator('.gear-slot[data-equipment-id="5"]').click()
+  await expect(decision).toContainText('弃置【八卦阵】')
+  await decision.getByRole('button',{name:'确定',exact:true}).click()
+  await expect.poll(()=>sent.map(s=>[s.promptId,s.actionId])).toEqual([[11,'choice:pay'],[12,'choice:pay']])
 })
 
 test('同一张杀对左慈只确认普通杀，先选壮魄才转决斗',async ({page})=>{
@@ -284,6 +311,84 @@ test('响应时取消武圣只撤回选牌，仍可打出手里的杀',async ({p
   await page.locator('.hand-card[data-card-id="1"]').click()
   await page.locator('.decision button.primary').click()
   await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:normal'])
+})
+
+function slashResponse(incomingCard:'Duel'|'BarbarianAssault',weaponCost=false) {
+  const skillId = weaponCost ? 'classic:wusheng' : 'classic:longdan'
+  const choices = [
+    choice('normal',[1],{response:'slash'}),
+    choice('as',[weaponCost ? 5 : 2],{response:'slash','conversion-skill-id':skillId}),
+    ...[[1,3],[2,3],[3,4]].map(pair=>choice('pair-'+pair.join('-'),pair,
+      {response:'zhangba-slash',equipment:'ZhangbaSerpentSpear','response-card-kind':'Slash'})),
+    choice('pass',[],{response:'take-damage'}),
+  ]
+  const view = room(choices.map(c=>action('choice:'+c.id.value,'Choice',c.cards,c.targets,{
+    label:c.id.value==='pass'?'放弃打出杀':c.label, isDecline:c.id.value==='pass',
+    skillId:c.parameters['conversion-skill-id'],playedCardKind:c.cards.length ? 'Slash' : undefined,
+  })),'RespondSlash')
+  Object.assign(view.game!.pendingDecision!,{incomingCard,requiredCardKind:'Slash',choices,sourceSeat:1,
+    prompt:incomingCard==='Duel'?'是否打出【杀】继续应战【决斗】？':'是否打出【杀】响应【南蛮入侵】？'})
+  const me=view.game!.players[0]
+  me.hand[2]=card(3,'Peach')
+  me.equipment=[{...card(5,'ZhangbaSerpentSpear',weaponCost ? 'Heart' : 'Spade'),displayName:'丈八蛇矛'}]
+  me.skills=[{id:skillId,name:weaponCost ? '武圣' : '龙胆',description:'当杀打出'}]
+  return view
+}
+
+test('决斗、南蛮分别点杀、龙胆或丈八，武器只允许服务端给出的两张手牌组合',async ({page})=>{
+  const sent=await show(page,slashResponse('Duel'),()=>slashResponse('BarbarianAssault'))
+  const gear=page.locator('.gear-slot[data-equipment-id="5"]')
+  const confirm=page.locator('.decision button.primary')
+  const hand=page.locator('.hand-card')
+  await expect(page.locator('.hand-card.playable')).toHaveCount(1)
+  await expect(page.locator('.decision .action-options,.decision .available-materials')).toHaveCount(0)
+  await hand.first().click()
+  await confirm.click()
+  await expect(page.locator('.decision .hint')).toContainText('南蛮入侵')
+  await page.getByRole('button',{name:'龙胆',exact:true}).click()
+  await expect(page.locator('.hand-card.playable')).toHaveCount(1)
+  await hand.nth(1).click()
+  await confirm.click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:normal','choice:as'])
+  await hand.first().click()
+  await gear.click()
+  await expect(hand.first()).toHaveAttribute('aria-pressed','false')
+  await expect(gear).toHaveAttribute('aria-pressed','true')
+  await hand.first().click()
+  await page.keyboard.press('2')
+  await expect(confirm).toBeDisabled()
+  await expect(page.locator('.hand-card.playable')).toHaveCount(2)
+  await page.getByRole('button',{name:'取消',exact:true}).click()
+  await expect(gear).toHaveAttribute('aria-pressed','false')
+  await expect(page.locator('.hand-card.playable')).toHaveCount(1)
+  expect(sent).toHaveLength(2)
+  await gear.click()
+  await hand.nth(3).click()
+  await hand.nth(2).click()
+  await expect(page.locator('.decision button')).toHaveText(['确定','取消'])
+  await confirm.click()
+  await expect.poll(()=>sent.map(s=>[s.promptId,s.actionId,s.cardIds,s.targetSeats])).toEqual([
+    [11,'choice:normal',[],[]],[12,'choice:as',[],[]],[13,'choice:pair-3-4',[],[]],
+  ])
+})
+
+test('响应中选武圣后点装备优先支付装备，撤回后可改用丈八',async ({page})=>{
+  const sent=await show(page,slashResponse('Duel',true),normal)
+  const gear=page.locator('.gear-slot[data-equipment-id="5"]')
+  const skill=page.getByRole('button',{name:'武圣',exact:true})
+  await skill.click()
+  await gear.click()
+  await expect(page.locator('.decision button.primary')).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await gear.click()
+  await expect(page.locator('.decision .hint')).toContainText('丈八蛇矛')
+  await expect(page.locator('.decision button.primary')).toBeDisabled()
+  await gear.click()
+  await expect(gear).toHaveAttribute('aria-pressed','false')
+  await skill.click()
+  await gear.click()
+  await page.locator('.decision button.primary').click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['choice:as'])
 })
 
 test('朱雀羽扇先确认杀和目标，再选择是否发动，撤销不提前提交',async ({page})=>{

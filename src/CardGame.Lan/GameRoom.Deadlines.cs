@@ -59,7 +59,17 @@ public sealed partial class GameRoom
                 playMilliseconds += IsAi(cue.SourceSeat) ? 600 : 350;
             else if (cue.OriginZone is not null && cue.Kind is BattleCueKind.CardTransfer or BattleCueKind.CardDiscard or BattleCueKind.CardRemoved)
                 playMilliseconds += 500;
-            else if (cue.Kind is BattleCueKind.Skill or BattleCueKind.Weapon or BattleCueKind.Judgment or
+            else if (cue.Kind == BattleCueKind.Judgment)
+                playMilliseconds += cue.JudgmentStage is null or JudgmentCueStage.Resolved ? 740 : 350;
+            else if (cue.Kind == BattleCueKind.PublicReveal && cue.CardKind is not null)
+                playMilliseconds += 550;
+            else if (cue.Kind == BattleCueKind.LightningTransfer)
+                playMilliseconds += 500;
+            else if (cue.Kind is BattleCueKind.FireAttackResult or BattleCueKind.FaceState)
+                playMilliseconds += 350;
+            else if (cue.Kind == BattleCueKind.Draw && cue.DrawCount > 0)
+                playMilliseconds += 300;
+            else if (cue.Kind is BattleCueKind.Skill or BattleCueKind.Weapon or BattleCueKind.ChainState or
                 BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Death or
                 BattleCueKind.Dying or BattleCueKind.Rescued or BattleCueKind.ChainPropagation or BattleCueKind.Stage or
                 BattleCueKind.PublicReveal)

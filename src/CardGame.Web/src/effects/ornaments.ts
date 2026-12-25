@@ -1,4 +1,3 @@
-import type { Stage } from './stage'
 import { paper, randomStream } from './textures'
 
 function metal(c: CanvasRenderingContext2D, size: number) {
@@ -142,24 +141,6 @@ export function dust() {
     c.fillRect(x - radius, y - radius, radius * 2, radius * 2)
   }
   return c.canvas
-}
-
-// Emblems come from the printed illustration of the actual card.
-export function emblem(stage: Stage, art: HTMLImageElement, cold: boolean) {
-  return stage.texture('emblem/' + art.src, () => {
-    const c = paper(368, 320)
-    c.filter = cold ? 'contrast(1.24) sepia(0.72) hue-rotate(155deg)' : 'contrast(1.06) sepia(0.96) saturate(1.55)'
-    c.drawImage(art, 20, 56, 146, 132, 0, 0, 368, 320)
-    c.filter = 'none'
-    const mask = c.createRadialGradient(184, 154, 60, 184, 154, 159)
-    mask.addColorStop(0, '#000')
-    mask.addColorStop(0.61, '#000f')
-    mask.addColorStop(1, '#0000')
-    c.globalCompositeOperation = 'destination-in'
-    c.fillStyle = mask
-    c.fillRect(0, 0, 368, 320)
-    return c.canvas
-  })
 }
 
 export function judgeSeal() { return lacquerBack('判') }

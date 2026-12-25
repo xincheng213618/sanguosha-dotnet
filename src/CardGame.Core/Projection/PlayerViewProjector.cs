@@ -17,6 +17,46 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
         return snapshot with { SkillMarkLabel = snapshot.SkillMarkLabel is { Length: > 0 } prior ? $"{prior}·{label}" : label };
     }
 
+    // Several automatic turns may run in one command. A final snapshot cannot
+    // tell us the limits at the time of an earlier play. Only record a value
+    // that every seat can see, and never include material or binding IDs.
+    internal static PlayCounters? PublicCounters<TRules, TVisibility>(
+        CardUseDeclaredEvent? play, CharacterState player, int seatCount, IReadOnlyList<Card> hand,
+        CardUseFrame? frame, TRules rules, TVisibility visibility)
+        where TRules : struct, IPlayerViewRulesQueries
+        where TVisibility : struct, IPlayerViewVisibilityQueries
+    {
+        if (!player.IsAlive || !player.HasHpValue || player.IdentityConcealed || !player.GeneralRevealed ||
+            player.SecondaryGeneralSelected && !player.SecondaryGeneralRevealed) return null;
+        var bindings = rules.GetSkillBindingShard(player);
+        bool PublicModifiers(SkillRuleQuery query)
+        {
+            foreach (var modifier in bindings.GetNumericModifiers(query))
+            {
+                var skill = modifier.Source.SkillId;
+                if (!rules.OwnedRuntimeSkills(player, player.General, true).Any(s => s.ContentId == skill) &&
+                    !(player.SecondaryGeneralSelected && rules.OwnedRuntimeSkills(player, player.SecondaryGeneral!, false)
+                        .Any(s => s.ContentId == skill))) return false;
+                for (var viewer = 0; viewer < seatCount; viewer++)
+                    if (!visibility.IsSkillVisible(player.Seat, skill, viewer, false)) return false;
+            }
+            return true;
+        }
+        if (!PublicModifiers(SkillRuleQuery.HandLimit)) return null;
+        var limit = rules.GetHandLimit(player);
+        if (play is null) return new(hand.Count, limit);
+
+        // Native declaration precedes the physical move. Count only the paid
+        // cards still in this hand, never another player's cards or equipment.
+        var count = hand.Count;
+        if (play.PublicCard is not null && frame?.Action is { } action)
+            foreach (var cost in action.PhysicalCards)
+                if (cost.From == CardLocation.Hand(player.Seat) && hand.Any(c => c.Id == cost.CardId)) count--;
+        if (!PublicModifiers(SkillRuleQuery.SlashLimit)) return new(count, limit);
+        var quota = rules.GetSlashQuota(player);
+        return new(count, limit, quota.Count, quota.Limit);
+    }
+
     // The issued choice can name a physical card that the chooser sees only as
     // a face-down equipment slot. Project labels from this viewer's field,
     // including for choices already suspended in an older save.
@@ -81,8 +121,11 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
                               player.Seat == viewerSeat);
             var canSeeHand = revealAll || player.Seat == viewerSeat;
             var sharedHandAccess = visibility.HasShiLsHandView(viewerSeat, player.Seat);
-            var hand = canSeeHand || sharedHandAccess || visibility.HasShanheSourceZhaoranPublicHand(player.Seat)
-                ? playerHand.Select(card => HandCard(player, card, canSeeHand)).ToArray()
+            var publicHand = !canSeeHand && !sharedHandAccess && visibility.HasShanheSourceZhaoranPublicHand(player.Seat);
+            var hand = canSeeHand || sharedHandAccess || publicHand
+                ? playerHand.Select(card => publicHand
+                    ? HandCard(player, card, false) with { PublicHandOwnerSeat = player.Seat }
+                    : HandCard(player, card, canSeeHand)).ToArray()
                 : [];
             var playerEquipment = zones.CardsAt(CardLocation.Equipment(player.Seat));
             var equipment = playerEquipment
@@ -123,6 +166,18 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
             primarySkills = primarySkills?.Where(skill => visibility.IsSkillVisible(player.Seat, skill.ContentId, viewerSeat, revealAll)).ToArray();
             var secondarySkills = secondaryGeneral is not null
                 ? rules.OwnedRuntimeSkills(player, secondaryGeneral, includeAcquired: false).ToArray() : null;
+            var visibleSkillIds = (primarySkills ?? []).Concat(secondarySkills ?? []).Select(skill => skill.ContentId)
+                .OfType<string>().ToHashSet(StringComparer.Ordinal);
+            // A hidden general or an unseen modifier must not be identifiable from a different quota.
+            // This is only a display of normal debits. Legality still depends on the actual card and target.
+            (int Count, int Limit)? slashQuota = null;
+            if (match.SetupComplete && match.Phase == TurnPhase.Play && player.Seat == match.CurrentSeat &&
+                player.IsAlive && match.Status is not (EngineStatus.Completed or EngineStatus.Faulted) &&
+                (revealAll || player.Seat == viewerSeat ||
+                 canSeeGeneral && !player.IdentityConcealed && (!player.SecondaryGeneralSelected || canSeeSecondaryGeneral) &&
+                 rules.GetSkillBindingShard(player).GetNumericModifiers(SkillRuleQuery.SlashLimit)
+                     .All(binding => visibleSkillIds.Contains(binding.Source.SkillId))))
+                slashQuota = rules.GetSlashQuota(player);
             var activeWushuangSkillIds = visibility.IsWushuangMode ? rules.GetSkillBindingShard(player).ProgramInstances
                 .Select(instance => instance.SkillId).ToHashSet(StringComparer.Ordinal) : null;
             var publicPile = cards.SinglePublicPileSource(player.Seat);
@@ -160,12 +215,12 @@ internal sealed class PlayerViewProjector(ICardZoneQueries zones, IProgramCardSn
                         .Select(id => content.FindSkill(id)?.Program).OfType<SkillProgram>())
                     : null,
                 Armor = player.Armor,
-                IncomingDamageCap = rules.GetIncomingFixedDamageCap(player,
-                    (primarySkills ?? []).Concat(secondarySkills ?? []).Select(skill => skill.ContentId)
-                        .OfType<string>().ToHashSet(StringComparer.Ordinal)),
+                IncomingDamageCap = rules.GetIncomingFixedDamageCap(player, visibleSkillIds),
                 HpUndefined = !player.HasHpValue || player.HappyQiaoHealth is not null,
                 HandLimit = match.SetupComplete && player.Seat == match.CurrentSeat && player.HasHpValue
                     ? rules.GetHandLimit(player) : null,
+                SlashCount = slashQuota?.Count,
+                SlashLimit = slashQuota?.Limit,
                 AlcoholDamageBonus = player.AlcoholDamageBonus >= 2 ? player.AlcoholDamageBonus : null,
                 IsFaceDown = player.IsFaceDown,
                 ActiveEffects = effects,

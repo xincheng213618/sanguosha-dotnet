@@ -55,6 +55,13 @@ export class Layout {
     return { x: spot.x * this.stage.width, y: spot.y * this.stage.height, w: spot.w * this.stage.width, h: spot.h * this.stage.height }
   }
 
+  // Measure the destination before the visible play changes. A second card
+  // lands beside the first, while a fresh use returns to the centre.
+  landing(cue: BattleCue) {
+    const slot = box(this.anchors.getCenter(cue), this.host)
+    return slot ? this.absolute(slot) : this.center
+  }
+
   receive(seat: number) {
     if (seat !== this.anchors.getViewerSeat?.()) return this.seat(seat)
     const hand = this.anchors.getHand()

@@ -19,7 +19,7 @@ export function sceneMusic(): Promise<Library> {
   })
 }
 
-// A custom file stays in this origin's IndexedDB and wins over the desktop library.
+// A custom file stays in this origin's IndexedDB even while the default track is selected.
 async function access(scene: AudioScene, replacement?: File | null) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(dbName, 1)
@@ -100,12 +100,14 @@ export function useBattleScene(finished: boolean) {
 export function useBackgroundAudio({ prefs, update }: Profile) {
   const scene = useSyncExternalStore(listen, sceneSnapshot)
   const [revision, refresh] = useState(0)
-  const enabled = prefs.sounds && prefs.music && prefs.volume > 0
+  const level = prefs.volume * prefs.musicVolume
+  const enabled = prefs.sounds && prefs.music && level > 0
+  const useDefault = scene === 'battle' && prefs.battleTrack === 'default'
   const player = useRef<HTMLAudioElement | null>(null)
-  const volume = useRef(prefs.volume)
+  const volume = useRef(level)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey &&
+      if (!event.defaultPrevented && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey &&
           !event.repeat && !event.isComposing && event.key.toLowerCase() === 'm') {
         event.preventDefault()
         update({ sounds: !prefs.sounds })
@@ -116,15 +118,15 @@ export function useBackgroundAudio({ prefs, update }: Profile) {
   }, [prefs.sounds, update])
   useEffect(() => {
     function changedTrack(event: Event) {
-      if ((event as CustomEvent<AudioScene>).detail === scene) refresh(n => n + 1)
+      if (!useDefault && (event as CustomEvent<AudioScene>).detail === scene) refresh(n => n + 1)
     }
     window.addEventListener(changed, changedTrack)
     return () => window.removeEventListener(changed, changedTrack)
-  }, [scene])
+  }, [scene,useDefault])
   useEffect(() => {
-    volume.current = prefs.volume
-    if (player.current) player.current.volume = prefs.volume * .28
-  }, [prefs.volume])
+    volume.current = level
+    if (player.current) player.current.volume = level
+  }, [level])
   useEffect(() => {
     if (!scene || !enabled) return
     const events = new AbortController()
@@ -136,14 +138,15 @@ export function useBackgroundAudio({ prefs, update }: Profile) {
         void audio.play().catch(() => { /* Browser requires a gesture. Retry on the next one. */ })
     }
     function pause() { player.current?.pause() }
-    void localTrack(scene).catch(() => undefined).then(async file => {
+    const selected = useDefault ? Promise.resolve(undefined) : localTrack(scene).catch(() => undefined)
+    void selected.then(async file => {
       if (signal.aborted) return
       if (file) url = URL.createObjectURL(file)
       else if (!(await sceneMusic())[scene] || signal.aborted) return
       const audio = new Audio(url ?? '/api/music/' + scene)
       player.current = audio
       audio.loop = true
-      audio.volume = volume.current * .28
+      audio.volume = volume.current
       play()
     }).catch(() => { /* An unavailable scene stays silent. */ })
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : play(), { signal })
@@ -159,5 +162,5 @@ export function useBackgroundAudio({ prefs, update }: Profile) {
       player.current = null
       if (url) URL.revokeObjectURL(url)
     }
-  }, [scene, enabled, revision])
+  }, [scene, enabled, revision, useDefault])
 }

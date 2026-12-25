@@ -1,48 +1,8 @@
-dialog.library-panel{width:min(1280px,96vw);max-height:94dvh}
-.library-panel .modal-body{padding:0 24px 12px}
-.gallery-series,.gallery-filters,.faction-options,.guide-tabs,.book-filter,.gallery-paging{display:flex;align-items:center;gap:8px}
-.gallery-series{gap:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ae8858 transparent;padding:6px 0}
-.gallery-series button,.guide-tabs button,.faction-options button{white-space:nowrap;padding:8px 14px;color:#c7baa4;border-bottom:2px solid transparent}
-.gallery-series button{font:600 16px var(--serif);padding:12px 14px;border-right:1px solid #fff0c913}
-.gallery-series button:hover,.guide-tabs button:hover{color:#efdbad}
-.gallery-series button[aria-pressed=true],.guide-tabs button[aria-pressed=true]{border-bottom-color:#cea459;color:var(--gold);background:linear-gradient(0deg,#a9793a36,transparent)}
-.gallery-filters,.book-filter{font-size:14px;padding:8px 0 14px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.gallery-filters label{position:relative;flex:1;max-width:350px;min-width:160px}
-.gallery-filters label svg{position:absolute;left:12px;top:11px;color:#cfb890}
-.gallery-filters input{padding-left:36px}
-.gallery-filters small,.book-filter small{color:#c3b69f;margin-left:auto}
-.faction-options{gap:4px}
-.faction-options button{background:#e2ba780d;padding:7px 14px;border-radius:3px}
-.faction-options button[aria-pressed=true]{background:#cfad72;color:#281b0f}
-.gallery-wall{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));grid-auto-rows:max-content;align-items:start;align-content:start;height:min(54dvh,680px);overflow:auto;scrollbar-width:thin;padding:0 12px 20px 0;scrollbar-color:#a18458 transparent}
-.wall-entry{display:contents}
-.library-panel .gallery-wall h3{grid-column:1/-1;display:flex;align-items:center;gap:15px;margin:12px 0 0;font:21px var(--brush)}
-.gallery-wall h3::after{content:'';height:1px;background:linear-gradient(90deg,#e1c17e64,transparent);flex:1}
-.gallery-wall>.empty{grid-column:1/-1}
-.gallery-tile{position:relative;display:block;width:100%;aspect-ratio:3/4;border:1px solid #ab925f;overflow:hidden;background:linear-gradient(#5c5545,#1a2426);box-shadow:0 4px 10px #0911128c;border-radius:3px}
-.gallery-tile img{position:absolute;inset:0;object-fit:cover;object-position:center 17%;height:100%;width:100%;transition:transform .3s}
-.gallery-tile:hover img{transform:scale(1.07)}
-.gallery-tile::after{content:'';position:absolute;inset:3px;border:1px solid #ffe7a84d;pointer-events:none}
-.gallery-tile strong{position:absolute;inset:auto 0 0;display:block;background:linear-gradient(transparent,#060c13e0 65%);padding:25px 5px 10px;font:600 15px var(--serif);text-shadow:0 2px 3px #110800}
-.gallery-tile>span{position:absolute;top:4%;left:6%;border:1px solid #f8d798a8;background:#754627;padding:3px 5px;font:18px var(--brush);color:#fff4cd}
-.gallery-tile>[data-faction=wei]{background:#234365}
-.gallery-tile>[data-faction=shu]{background:#8b2820}
-.gallery-tile>[data-faction=wu]{background:#285a41}
-.gallery-tile>[data-faction=jin]{background:#653762}
-.gallery-tile>[data-faction=god]{background:#bd8542}
-.gallery-paging{border-top:1px solid var(--line);padding-top:9px;font-size:14px}
-.gallery-paging select{padding:5px 10px}
-.gallery-details .general-copy{display:flex;flex-direction:column;min-width:0;padding:4px 0}
-.gallery-details .general-title{flex-wrap:wrap;margin:8px 0}
-.gallery-details .general-title h2{overflow-wrap:anywhere}
-.gallery-details .general-copy>.segments{flex:none}
-.general-reading{min-height:212px;max-height:40dvh;overflow:auto;padding:15px 10px 0 0;margin-bottom:10px;scrollbar-width:thin;flex:1}
-.skin-rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(81px,1fr));gap:10px}
-.skin-rail button{border:1px solid #d6bb7d52;font-size:13px}
-.skin-rail button[aria-pressed=true]{border-color:#ffd885;color:var(--gold)}
-.skin-rail img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 15%;margin-bottom:4px}
-.voice-item{display:flex;align-items:center;gap:12px;width:100%;padding:12px 6px;border-bottom:1px solid #cfb88b50;text-align:left;font-size:14px}
-.voice-item small{display:block;color:#bbb3a2;margin-top:6px}
+.guide-tabs,.book-filter{display:flex;align-items:center;gap:8px}
+.guide-tabs button{white-space:nowrap;padding:8px 14px;color:#c7baa4;border-bottom:2px solid transparent}
+.guide-tabs button:hover{color:#efdbad}
+.guide-tabs button[aria-pressed=true]{border-bottom-color:#cea459;color:var(--gold);background:linear-gradient(0deg,#a9793a36,transparent)}
+.book-filter{font-size:14px;padding:8px 0 14px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .avatar-scroll{max-height:37vh;overflow:auto;padding:8px 4px;margin:8px 0 18px;scrollbar-width:thin}
 .profile-summary img{height:80px;width:66px;object-fit:cover;object-position:50% 18%;border:1px solid var(--gold)}
 .profile-summary .field{margin:0}
@@ -66,45 +26,8 @@ dialog.library-panel{width:min(1280px,96vw);max-height:94dvh}
 .training-link small{color:#bcb39d}
 .training-link a{font:16px var(--serif);color:var(--gold);text-underline-offset:4px}
 @media(max-width:730px){
-.library-panel .modal-body{padding:0 12px 8px}
-.gallery-series button{padding:8px 12px}
-.gallery-filters{gap:6px;padding:6px 0}
-.gallery-filters label{max-width:none}
-.faction-options{order:2;width:100%}
-.faction-options button{padding:5px 8px;flex:auto}
-.gallery-wall{gap:9px;grid-template-columns:repeat(auto-fill,minmax(91px,1fr));height:49dvh;padding-right:0}
-.gallery-tile strong{font-size:13px}
-.gallery-paging{padding-top:4px}
-.gallery-details .library{grid-template-columns:minmax(0,1fr)}
-.gallery-details .showcase img{object-fit:contain}
 .guide-tabs button{font-size:14px;padding:8px}
 .keys-grid{grid-template-columns:1fr}
 .card-glossary article{gap:12px}
 .handbook .modal-body{padding:14px}
-}
-@media(max-height:600px){.gallery-wall{height:39dvh}.gallery-series button{padding-block:7px}.gallery-filters{padding-block:5px}}
-/* On small screens keep both navigation bars in view. Only the skills,
-   skins or voice list scrolls, independently of the portrait. */
-@media (max-width:730px), (max-height:600px) {
-  .gallery-details>.panel { display:flex;flex-direction:column;height:min(910px,calc(92dvh - 14px)) }
-  .gallery-details>.panel>header { padding:4px 10px 4px 16px;flex:none }
-  .gallery-details>.panel>header h2 { font-size:24px }
-  .gallery-details>.panel>.modal-body { padding:0 12px 6px;flex:1;min-height:0 }
-  .gallery-details .library { display:grid;height:100%;gap:8px;grid-template-rows:minmax(0,1fr) }
-  .gallery-details .showcase { min-height:0;height:100%;margin:0 }
-  .gallery-details .general-copy { min-height:0;padding-bottom:0 }
-  .gallery-details .general-copy>.general-title { margin:3px 0 6px }
-  .gallery-details .general-title h2 { font-size:clamp(21px,3.4dvh,27px);line-height:1.25 }
-  .gallery-details .general-reading { min-height:0;max-height:none;overscroll-behavior:contain;margin:0 0 5px;padding:9px 6px 0 0 }
-  .gallery-details .general-copy>.bar { flex:none }
-}
-@media (max-width:730px) and (orientation:portrait) {
-  .gallery-details .library { grid-template-rows:clamp(120px,30dvh,310px) minmax(0,1fr) }
-}
-@media (max-height:600px) and (orientation:landscape), (max-width:730px) and (orientation:landscape) {
-  .gallery-details .library { grid-template-columns:minmax(0,35%) minmax(0,1fr);gap:14px }
-  .gallery-details .general-copy>small { display:none }
-  .gallery-details .general-title { gap:6px }
-  .gallery-details .skin-stepper { padding:16px 3px 6px }
-  .gallery-details .general-copy p { font-size:14px;line-height:1.65 }
 }

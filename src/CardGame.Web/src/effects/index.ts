@@ -151,7 +151,8 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     const rect = host.getBoundingClientRect()
     for (const beat of beats) {
       const {cue} = beat
-      if (cue.kind === 'Card' || cue.kind === 'Response' || cue.kind === 'Judgment' ||
+      if (cue.kind === 'Card' || cue.kind === 'Response' ||
+          (cue.kind === 'Judgment' || cue.kind === 'PublicReveal' || cue.kind === 'LightningTransfer') && cue.cardKind ||
           (targetMove(cue) && cue.originZone !== 'Hand' && cue.publicCard)) faceAssets(stage, cue, options.cardArt)
       if (cue.kind === 'Skill' || cue.kind === 'Weapon' || cue.cardKind === 'Dodge') stage.image(options.portrait(cue.sourceSeat))
       entries.push({ beat, origin: cardOrigin(cue, options, rect), applied: false })

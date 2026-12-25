@@ -12,6 +12,18 @@
 
 原目录有七张仅含「将」字或通用剪影的预览图，文件及来源照常保留，网页不会把它们列为皮肤。势高翔、势黄权和势夏侯霸使用同一人物的已有立绘。势吕壹、势张任、势黄崇和势陈矫使用第七张人物图集。陈矫的另一版本共享该立绘。
 
+## 大厅与牌桌
+
+大厅使用本地江城背景和已有立绘。八人及以上的非征程牌桌也使用江城背景，保留右侧战报和独立的操作区。武将立绘、皮肤、牌面和装备沿用项目素材。
+
+### [lobby-frame.webp](../src/CardGame.Web/public/lobby-frame.webp)
+
+使用内置 ImageGen 生成透明边框，导出为 WebP。大厅五个入口以九宫格拉伸边线，四角保持原比例。完整提示词如下。
+
+```text
+Create a single ORIGINAL transparent UI art asset: one handsome slim rectangular antique warrior plate frame for a high-end Chinese historical strategy card game. Landscape canvas with 3:2 width:height. Strict straight-on orthographic view, all four edges perfectly straight horizontally and vertically. A true empty hole in the center with zero content, 100% transparent alpha. The tiny exterior margin must also be transparent. The four outside corners of the frame sit only 2 percent from the canvas edges. The frame must be slim: each rail only 4 percent of the canvas height. Keep at least 86 percent of the entire width and height as a transparent opening. Bright gilded bronze bevel on dark burnished-black iron, raised sharp worn metal ridges catching thin warm light. Premium hand-painted 2D game prop, clear contrast at small size. Tiny ageless Han dynasty bronze relief motifs: at the four corners symmetrical elegantly scrolling yunlei cloud curls in tarnished champagne brass curling inward, some shallow openwork cutouts and angled bands. Leave the entire middle 60 percent of all four edge rails plain straight beveled dark metal with narrow gold trim so the asset can be nine-sliced. A nimble, dignified, sharply readable rectangular frame. No lettering, figures, symbols, text, jewels, center details, no medallions, no icons, no knots, no scenery, no illustration inside, no backdrop, no white area, no visible checkerboard, no mockup, no external shadow and no blank padding. Only the border.
+```
+
 ## 单骑开战
 
 [开战剑徽](../src/CardGame.Web/src/effects/duel-opening.webp) 由本项目用 ImageGen 新绘，构图为青铜云纹战鼓、赤绳长剑与金色「开战」题字。透明图为 1254 × 1254，WebP 编码保留透明通道，由 Web 客户端按需加载。

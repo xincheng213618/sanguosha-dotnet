@@ -51,12 +51,6 @@ dialog.mode-panel{width:min(1130px,96vw);border-color:#b39a67}
 .ws-mode-facts span{display:flex;align-items:center;gap:.42em}
 .ws-mode-facts img{width:1.65em}
 .ws-mode-facts b{color:#ffe7a9}
-.home .home-actions{display:flex;width:min(100%,clamp(312px,26vw,430px));gap:10px}
-.home-actions .hero-action{width:auto;flex:1;min-width:0;letter-spacing:.04em;font-size:clamp(19px,1.55vw,27px);padding:0 8px;gap:.36em}
-.home-actions .hero-action svg:last-child{display:none}
-.home-header .journey{font:23px var(--brush);letter-spacing:.13em;gap:10px;padding:8px 17px;background:linear-gradient(110deg,#33251a91,#180d07bf);border:1px solid #cda3639c;border-radius:3px;text-shadow:0 2px 6px #060806}
-.home-header .journey svg{color:#f3d79e}
-.home-footer{flex-wrap:wrap;gap:6px clamp(14px,2.6vw,46px)}
 @media(max-width:860px){
 .mode-menu{grid-template-columns:165px 1fr}
 .mode-groups button{padding:10px;gap:9px;font-size:15px}
@@ -85,11 +79,5 @@ dialog.mode-panel{width:min(1130px,96vw);border-color:#b39a67}
 .mode-launch{gap:8px;width:100%}
 .mode-launch .primary,.mode-launch .secondary{padding:0 8px;flex:auto;min-height:44px}
 .mode-launch .primary svg:last-child{display:none}
-.home .home-actions{width:100%}
-.home-header .journey{padding:7px 9px;font-size:19px;letter-spacing:.05em}
-.home-header .journey svg{display:none}
-.home-header .tools{gap:5px}
-.home .home-footer{justify-content:center;gap:4px 2vw;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.home-footer button{justify-content:center;height:37px;letter-spacing:.04em;font-size:14px}
 }
-@media(max-height:520px) and (min-width:650px){.mode-tabs{display:flex}.home .home-footer{display:flex;gap:2vw}.home-header .identity img{width:34px}.home-header .icon{width:36px;height:36px}.home-entry .modes button{padding:3px 6px}}
+@media(max-height:520px) and (min-width:650px){.mode-tabs{display:flex}}

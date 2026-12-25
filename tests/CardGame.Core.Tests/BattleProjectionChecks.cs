@@ -392,7 +392,7 @@ internal static class BattleProjectionChecks
             armorCues[0].Label.Contains("无效") &&
             armorCues[1].Kind == BattleCueKind.Judgment &&
             armorCues[1].Label == "八卦阵 · ♥7" &&
-            armorCues[1].Detail == "红色 · 视为打出闪",
+            armorCues[1].Detail == "红色 · 判定成功",
             "Formal armor outcomes were not projected as public battle feedback.");
         // A public zone can show the printed Spade while the judgment event
         // publishes an effective Heart (for example, Hongyan). Neither is
@@ -419,7 +419,7 @@ internal static class BattleProjectionChecks
                judgmentCues[0] is { Kind: BattleCueKind.Judgment, JudgmentStage: JudgmentCueStage.Requested,
                    JudgmentResolutionId: 10, JudgmentTitle: "乐不思蜀", IsInquiry: true, Label: "乐不思蜀 · 判定中" } &&
                judgmentCues[1] is { SourceSeat: 0, TargetSeats: [1], JudgmentStage: JudgmentCueStage.Replaced,
-                   JudgmentResolutionId: 10, JudgmentTitle: "乐不思蜀", IsInquiry: false, Label: "鬼才改判 · ♥Q", Detail: "最终判定牌已替换" } &&
+                   JudgmentResolutionId: 10, JudgmentTitle: "乐不思蜀", IsInquiry: false, Label: "改判", Detail: "判定牌已替换" } &&
                judgmentCues[2] is { JudgmentStage: JudgmentCueStage.Resolved, JudgmentResolutionId: 10, IsInquiry: false,
                    JudgmentTitle: "乐不思蜀", Label: "乐不思蜀 · ♥Q", Detail: "红桃 · 不跳过出牌阶段" } &&
                judgmentCues[3] is { JudgmentStage: JudgmentCueStage.Resolved, JudgmentResolutionId: 12, IsInquiry: false,
@@ -449,24 +449,31 @@ internal static class BattleProjectionChecks
             JudgmentTitle: "八卦阵", JudgmentCard: null, HasJudgmentCard: false, Detail: "没有可用的判定牌" } &&
             cues.All(cue => cue.JudgmentStage is null && cue.JudgmentResolutionId is null && cue.JudgmentCard is null && !cue.HasJudgmentCard),
             "An exhausted judgment invented a card face or an unrelated public action acquired a judgment stage.");
+        // The setup snapshot still conceals the other seats. The following
+        // reason-specific labels require an already revealed general.
+        var publicSkillView = view with
+        {
+            Players = view.Players.Select(p => p.Seat == 1
+                ? p with { IsGeneralPublic = true, IdentityConcealed = false } : p).ToArray()
+        };
         var luoshenCues = BattleCueProjector.Project(
         [Envelope(new JudgmentResolvedEvent(20, 7, 1, JudgmentReasons.Luoshen, 44, CardKind.Slash, Suit.Spade, 3, false)),
          Envelope(new JudgmentResolvedEvent(21, 7, 1, JudgmentReasons.Luoshen, 45, CardKind.Slash, Suit.Club, 4, false)),
          Envelope(new JudgmentResolvedEvent(22, 7, 1, JudgmentReasons.Luoshen, 46, CardKind.Slash, Suit.Heart, 5, true)),
-         Envelope(new JudgmentResolvedEvent(23, 7, 1, JudgmentReasons.Luoshen, 47, CardKind.Slash, Suit.Diamond, 6, true))], view);
+         Envelope(new JudgmentResolvedEvent(23, 7, 1, JudgmentReasons.Luoshen, 47, CardKind.Slash, Suit.Diamond, 6, true))], publicSkillView);
         Assert(luoshenCues.All(cue => cue is { JudgmentTitle: "洛神", HasJudgmentCard: true }) &&
             luoshenCues.Select(cue => cue.Detail).SequenceEqual(new[]
                 { "黑色 · 可继续判定", "黑色 · 可继续判定", "红色 · 结束", "红色 · 结束" }),
             "Luoshen must follow its public black-suit repeat condition, not invert the engine's generic red-suit Succeeded flag or promise another judgment was accepted.");
         var ganglieCues = BattleCueProjector.Project(
         [Envelope(new JudgmentResolvedEvent(24, 7, 1, JudgmentReasons.Ganglie, 48, CardKind.Slash, Suit.Club, 7, false)),
-         Envelope(new JudgmentResolvedEvent(25, 7, 1, JudgmentReasons.Ganglie, 49, CardKind.Slash, Suit.Heart, 8, true))], view);
+         Envelope(new JudgmentResolvedEvent(25, 7, 1, JudgmentReasons.Ganglie, 49, CardKind.Slash, Suit.Heart, 8, true))], publicSkillView);
         Assert(ganglieCues.All(cue => cue is { JudgmentTitle: "刚烈", HasJudgmentCard: true, Detail: "判定花色已确定" }),
             "A shared Ganglie reason cannot call the skill successful/failed when its registered variants use different suit conditions.");
         var leijiCues = BattleCueProjector.Project(new[]
             { JudgmentReasons.Leiji, "skill.classic.leiji", "skill.national.leiji", "skill.boundary.leiji" }
             .Select((reason, index) => Envelope(new JudgmentResolvedEvent(26 + index, 7, 1, reason,
-                50 + index, CardKind.Slash, Suit.Spade, 9, false))), view);
+                50 + index, CardKind.Slash, Suit.Spade, 9, false))), publicSkillView);
         Assert(leijiCues.Count == 4 && leijiCues.All(cue => cue is
             { Kind: BattleCueKind.Judgment, JudgmentTitle: "雷击", HasJudgmentCard: true,
                 Detail: "判定花色已确定", HpDelta: 0, RemainingHp: null }),
@@ -474,7 +481,7 @@ internal static class BattleProjectionChecks
         var tieqiCues = BattleCueProjector.Project(
         [Envelope(new JudgmentResolvedEvent(30, 7, 1, "skill.slash-response-judgment", 54, CardKind.Slash, Suit.Heart, 10, true)),
          Envelope(new JudgmentResolvedEvent(31, 7, 1, "skill.slash-response-judgment", 55, CardKind.Slash, Suit.Spade, 11, false)),
-         Envelope(new JudgmentResolvedEvent(32, 7, 1, "boundary:tieqi", 56, CardKind.Slash, Suit.Heart, 12, true))], view);
+         Envelope(new JudgmentResolvedEvent(32, 7, 1, "boundary:tieqi", 56, CardKind.Slash, Suit.Heart, 12, true))], publicSkillView);
         Assert(tieqiCues[0] is { JudgmentTitle: "铁骑", Detail: "红色 · 目标不能使用闪" } &&
             tieqiCues[1] is { JudgmentTitle: "铁骑", Detail: "黑色 · 可正常响应" } &&
             tieqiCues[2] is { Detail: "判定花色已确定" },

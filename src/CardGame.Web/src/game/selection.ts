@@ -1,7 +1,27 @@
-import type { GameSnapshot, LanAction, PendingDecision, PromptChoice, RoomView } from './protocol.ts'
-import { containsAll, unique } from './materials.ts'
+import type { GameSnapshot, LanAction, PendingDecision, PlayerSnapshot, PromptChoice, RoomView } from './protocol.ts'
+import { containsAll, unique, type Material } from './materials.ts'
 
 export const jinzhiSkill = 'wushuang:skill-3252'
+
+// Responses publish one complete choice per legal pair. Only move those
+// choices to the weapon if both the equipment and its materials are present.
+export function responseSpear(prompt: PendingDecision | null, actions: LanAction[], me: PlayerSnapshot | undefined,
+  materials: ReadonlyMap<number,Material>) {
+  if (!me || prompt?.kind !== 'RespondSlash') return
+  const weapon = me.equipment.find(c => c.kind === 'ZhangbaSerpentSpear')
+  if (!weapon) return
+  // Some published pairs include a visible Wooden Ox card instead of a hand card.
+  const pairs = new Map(prompt.choices.filter(c => c.parameters.response === 'zhangba-slash' &&
+    c.parameters.equipment === weapon.kind && c.cards.length === 2 && c.cards[0] !== c.cards[1] &&
+    c.cards.every(id => materials.has(id))).map(c => ['choice:' + c.id.value,c.cards]))
+  const ids = new Set<string>()
+  for (const a of actions) {
+    const pair = pairs.get(a.id)
+    if (pair && a.kind === 'Choice' && !a.isDecline && !a.maxCards && !a.maxTargets &&
+        a.fixedCardIds.length === 2 && containsAll(a.fixedCardIds,pair)) ids.add(a.id)
+  }
+  if (ids.size) return {cardId:weapon.id, ids}
+}
 
 /** The public count defines the backs. A revealed card, granted hand or local sort
  * order must never be used to infer which card is at a particular position. */

@@ -1,23 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BattleDirector } from './effects'
-import { healthChange, liveSequence, playedCard, type LiveSequence } from './effects/timeline'
-import { targetMove } from './game/movement'
+import { healthChange, liveSequence, playedCard, tableResult, type LiveSequence } from './effects/timeline'
 import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
 import { api } from './transport'
-import { impact, latestCard, opening, type VisibleTable } from './game/visible'
+import { centerCards, impact, latestCard, opening, retainedHands, type VisibleTable } from './game/visible'
 import { harvestSnapshot } from './game/harvest'
 import { cardArt } from './art'
 import type { Preferences } from './preferences'
 import { soundNotice } from './battleFeedback'
 import { useBattleSounds } from './useBattleSounds'
 
-export function useDirector(seat: number, speed: number, onImpact: (cue: BattleCue, scrubbing: boolean, group?: BattleCue[]) => void, onIdle: () => void,
+export function useDirector(seat: number, table: VisibleTable, speed: number, onImpact: (cue: BattleCue, scrubbing: boolean, group?: BattleCue[]) => void, onIdle: () => void,
   onProgress?: (progress: number) => void, enabled = true) {
   const host = useRef<HTMLDivElement>(null)
   const [director, setDirector] = useState<BattleDirector>()
   const [failed, setFailed] = useState(false)
-  const callbacks = useRef({ onImpact, onIdle, onProgress })
-  useLayoutEffect(() => { callbacks.current = { onImpact, onIdle, onProgress } })
+  const callbacks = useRef({ table, onImpact, onIdle, onProgress })
+  useLayoutEffect(() => { callbacks.current = { table, onImpact, onIdle, onProgress } })
   useEffect(() => {
     if (!enabled) {
       setDirector(undefined)
@@ -34,7 +33,14 @@ export function useDirector(seat: number, speed: number, onImpact: (cue: BattleC
       instance = await createBattleDirector(element, {
         getSeat,
         getHand: () => board.querySelector('[data-fx-hand]'),
-        getCenter: () => board.querySelector('[data-fx-center]'),
+        getCenter: cue => {
+          const visible = callbacks.current.table
+          if (!cue || cue.sequence === visible.lastCard?.sequence)
+            return board.querySelector('[data-fx-center]')
+          // Use the same rules as the card row, including interrupted duels and counters.
+          const count = centerCards(visible, cue).length
+          return board.querySelector(`[data-landing="${count}"]`)
+        },
         getViewerSeat: () => seat,
         cardArt: kind => kind ? cardArt(kind) : undefined,
         portrait: s => getSeat(s)?.querySelector<HTMLImageElement>('[data-fx-portrait]')?.src,
@@ -55,8 +61,8 @@ export function useDirector(seat: number, speed: number, onImpact: (cue: BattleC
   return { host, director, failed }
 }
 
-function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
-  return { players: game.players, viewer: game.humanSeat, current: game.currentSeat, log: cues, lastCard: latestCard(cues),
+function snapshot(game: GameSnapshot, {cues,publicHands}: RoomView): VisibleTable {
+  return { players: game.players, publicHands, viewer: game.humanSeat, current: game.currentSeat, log: cues, lastCard: latestCard(cues),
     harvest: harvestSnapshot(game, cues),
     piles: {draw:game.drawPileCount, discard:game.discardPileCount} }
 }
@@ -120,7 +126,7 @@ function playStatic({beats, rate, contact}: LiveSequence,
 }
 
 export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null, openingLead = 0) {
-  const [table, show] = useState(() => snapshot(game, view.cues))
+  const [table, show] = useState(() => snapshot(game, view))
   const [playing, setPlaying] = useState(false)
   const previous = useRef(view)
   const session = useRef(0)
@@ -136,17 +142,17 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     sounds.current?.notify(deferred.current)
     deferred.current = undefined
     const latest = previous.current
-    show(snapshot(latest.game ?? game, latest.cues))
+    show(snapshot(latest.game ?? game, latest))
     setPlaying(false)
   }
 
   function present(cue: BattleCue, _: boolean, group?: BattleCue[]) {
-    sounds.current?.play(cue)
+    sounds.current?.play(cue, group)
     show(current => group
       ? group.reduce((state, fact) => impact(state, fact, game.players), current)
       : impact(current, cue, game.players))
   }
-  const { host, director, failed } = useDirector(view.viewerSeat, 1, present, settle, undefined, motion)
+  const { host, director, failed } = useDirector(view.viewerSeat, table, 1, present, settle, undefined, motion)
 
   function skipPlayback() {
     cancelPending.current?.()
@@ -213,7 +219,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     const budget = shopping ? Math.min(6, shopTime / 1000) : clock ? clock.delayMilliseconds / 1000 : Infinity
     // A clock refresh or another seat reconnecting is not a new play.
     if (playing && !reset && !motionChanged && !animated.length && !document.hidden &&
-        budget > 0 && old.decisionClock?.windowId === clock?.windowId &&
+        budget > 0 && old.game?.revision === game.revision && old.decisionClock?.windowId === clock?.windowId &&
         old.game?.wushuang?.windowId === game.wushuang?.windowId &&
         old.game?.pendingDecision?.promptId.value === game.pendingDecision?.promptId.value &&
         old.room.phase === view.room.phase) return
@@ -221,7 +227,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     cancelPending.current?.()
     cancelPending.current = undefined
     const cards = animated.some(playedCard)
-    const results = animated.some(c => healthChange(c) || c.harvest || targetMove(c))
+    const results = animated.some(c => healthChange(c) || tableResult(c))
     const immediate = reset || document.hidden || firstDeal || budget <= 0 ||
       (!cards && !results && (!motion || !director || shopping)) || game.pendingDecision?.kind === 'SelectGeneral'
     if (immediate) {
@@ -229,7 +235,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       deferred.current = undefined
       if (reset || document.hidden) sounds.current?.stop()
       else if (animated.length || notice) sounds.current?.batch(animated, notice)
-      show(snapshot(game, view.cues))
+      show(snapshot(game, view))
       setPlaying(false)
       return
     }
@@ -243,9 +249,10 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
 
     // A newer authoritative batch supersedes any unfinished animation. Commit
     // its predecessor once before starting the new one, never queue behind it.
-    if (playing && old.game) show(snapshot(old.game, old.cues))
+    if (playing && old.game) show(snapshot(old.game, old))
+    if (old.publicHands) show(current => ({...current, publicHands:retainedHands(current.publicHands,view.publicHands)}))
     if (old.game?.players.some(p => !p.isGeneralPublic) && game.players.every(p => p.isGeneralPublic)) {
-      show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined }))
+      show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined, publicHands:undefined }))
     }
     setPlaying(true)
     const aiSeats = new Set(game.players.filter(p => !p.isHuman).map(p => p.seat))

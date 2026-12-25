@@ -75,6 +75,8 @@ export interface RoomView {
   actions: LanAction[]
   messages: string[]
   cues: BattleCue[]
+  /** Publicly observed faces only, without physical IDs or hand positions. */
+  publicHands?: Record<number, ObservedCard[]>
   printedFactions?: Record<string, string>
   quickIdentity?: CreateRoomRequest
   summary?: import('../history').HistoryEntry | null
@@ -135,6 +137,8 @@ export interface RoomInput {
 export type Suit = 'Spade' | 'Heart' | 'Club' | 'Diamond' | 'None'
 export type Role = 'Lord' | 'Loyalist' | 'Rebel' | 'Renegade' | 'TeamA' | 'TeamB' | 'Contestant'
 
+export type ObservedCard = Pick<CardSnapshot,'kind' | 'suit' | 'displayName'> & Partial<Pick<CardSnapshot,'rank' | 'rankText'>>
+
 export interface CardSnapshot {
   id: number
   kind: string
@@ -155,6 +159,7 @@ export interface GeneralSkill {
   id: string | null
   name: string
   description: string
+  relatedSkills?: { id:string; name:string; description:string }[]
   contentId?: string
   tags?: string
   executionForms?: string
@@ -223,6 +228,8 @@ export interface PlayerSnapshot {
   happyQiaoHealth?: { daQiaoHp: number; xiaoQiaoHp: number; maximumHp: number }
   handCount: number
   handLimit?: number
+  slashCount?: number
+  slashLimit?: number
   viewerCanUseHand?: boolean
   hand: CardSnapshot[]
   equipment: CardSnapshot[]
@@ -452,6 +459,7 @@ export interface LanAction {
 }
 
 export interface BattleCue {
+  counters?: Pick<PlayerSnapshot,'handCount'|'handLimit'|'slashCount'|'slashLimit'>
   sequence: number
   revision: number
   kind: string
@@ -466,6 +474,17 @@ export interface BattleCue {
   originZone?: 'Hand' | 'Equipment' | 'Judgment'
   publicCardId?: number
   harvest?: { stage: 'Open' | 'Pick' | 'Close'; key: number; cards?: CardSnapshot[]; slot?: number }
+  judgmentStage?: 'Requested' | 'Replaced' | 'Resolved'
+  judgmentTitle?: string
+  judgmentOutcome?: string
+  isChained?: boolean
+  isFaceDown?: boolean
+  duelOpponentSeat?: number
+  effectCardKind?: string
+  effectNullified?: boolean
+  chainDepth?: number
+  fireAttackPayment?: 'Discard' | 'Reveal' | 'ColorDiscard' | 'None'
+  revealedSuit?: Suit
   skillId?: string
   hpDelta?: number
   remainingHp?: number

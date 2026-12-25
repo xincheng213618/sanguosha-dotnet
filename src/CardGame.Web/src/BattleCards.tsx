@@ -1,5 +1,4 @@
 import { Heart, Shield } from 'lucide-react'
-import { equipmentArt } from './art'
 import { cardPip } from './game/materials'
 import { judgmentMark } from './game/playerNotes'
 import type { CardSnapshot, PlayerSnapshot } from './game/protocol'
@@ -10,12 +9,6 @@ export function cardLabel(card: CardSnapshot) {
 }
 
 export { CardFace } from './CardFace'
-
-export function EquipmentIcon({card}: {card: CardSnapshot}) {
-  const image = typeof card.kind === 'string' && equipmentArt(card.kind)
-  return image ? <img data-fx-card-id={card.id} alt={card.displayName} title={cardLabel(card)} src={image}/> :
-    <span data-fx-card-id={card.id} className="equip-text" title={cardLabel(card)}>{card.displayName}</span>
-}
 
 export function Health({ p }: {p: PlayerSnapshot}) {
   const dual = p.happyQiaoHealth

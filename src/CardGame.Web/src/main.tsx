@@ -12,6 +12,8 @@ import { loadArtwork } from './art'
 import { useArtworkUpdates } from './portraitSheets'
 import './style.css'
 import './battle.css'
+import './archive.css'
+import './lobby.css'
 
 const Tutorial = lazy(() => import('./Tutorial').then(module => ({default:module.Tutorial})))
 const Shanhe = lazy(() => import('./shanhe/Shanhe').then(module => ({default:module.Shanhe})))
@@ -37,15 +39,18 @@ function App() {
   // A direct mode link opens setup only. A restored seat or an invitation
   // always wins, and leaving a match returns to the regular lobby.
   const duelLink = route === '#wushuang'
+  const voiceLink = /^#voices\/([a-z0-9:_-]+)$/i.exec(route)?.[1]
   useEffect(() => {
-    if (duelLink && (connection || new URLSearchParams(location.search).has('room'))) close()
-  }, [connection,duelLink])
+    if ((duelLink || voiceLink) && (connection || new URLSearchParams(location.search).has('room'))) close()
+  }, [connection,duelLink,voiceLink])
   if (!connection) return <Suspense fallback={<main className="boot"><LoaderCircle className="spin"/></main>}>
     {route === '#tutorial' ? <Tutorial {...{profile,close}}/>
       : route === '#shanhe' ? <Shanhe {...{profile,close}}/>
       : route === '#custom' ? <Studio {...{profile,close}}/>
-      : route === '#practice' ? <Practice {...{profile,close}}/>
-      : <Lobby key={duelLink ? 'duel' : 'lobby'} session={session} profile={profile} duelLink={duelLink ? close : undefined}
+      : route === '#practice' || route === '#practice/harvest'
+        ? <Practice key={route} {...{profile,close}} harvest={route === '#practice/harvest'}/>
+      : <Lobby key={duelLink ? 'duel' : voiceLink ?? 'lobby'} session={session} profile={profile} duelLink={duelLink ? close : undefined}
+          voiceLink={voiceLink ? {id:voiceLink, close} : undefined}
           practice={() => { location.hash = 'practice' }}/>}
   </Suspense>
   if (!view) return <main className="waiting"><section className="connection">

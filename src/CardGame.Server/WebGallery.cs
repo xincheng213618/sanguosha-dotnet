@@ -31,9 +31,32 @@ internal static class WebGallery
             info.Id, Name = GodGeneralRulesCatalog.DisplayName(id, info.Name),
             Variant = GodGeneralRulesCatalog.VariantLabel(id), Difference = GodGeneralRulesCatalog.Difference(id),
             FactionId = info.FactionId ?? (group.SeriesId == "god" ? "god" : ""),
-            info.BaseHp, general.InitialHp, info.Skills, info.PortraitKey,
+            info.BaseHp, general.InitialHp, info.PortraitKey, info.CharacterId,
+            Skills = info.Skills.Select(description =>
+            {
+                var skill = registry.GetSkill(description.Id);
+                return new { description.Id, description.Name, description.Description,
+                    skill.Tags, skill.ExecutionForms, skill.ActionForms,
+                    RelatedSkills = DirectGrants(registry, skill)
+                        .Select(s => new { s.Id, s.Name, s.Description }).ToArray() };
+            }).ToArray(),
             GroupId = group.Id, group.SeriesId, Playable = registry.IsGeneralPlayable(id)
         };
+    }
+
+    // Show what the printed skill can grant. Follow one explicit reference only,
+    // so cyclic grants cannot expand a general's entry or cross editions by name.
+    private static IEnumerable<ContentSkillDefinition> DirectGrants(ContentRegistry registry, ContentSkillDefinition skill)
+    {
+        if (skill.Program is not { } program) return [];
+        return program.Triggers.SelectMany(t => t.Effects)
+            .Concat(program.Activations.SelectMany(a => a.Effects))
+            .Where(e => e.Op is SkillProgramEffectOp.GrantSkills or SkillProgramEffectOp.GrantTurnSkills
+                or SkillProgramEffectOp.GrantPlayPhaseSkills)
+            .SelectMany(e => e.SkillIds)
+            .Where(id => id != skill.Id && registry.Skills.ContainsKey(id))
+            .Distinct(StringComparer.Ordinal)
+            .Select(id => registry.GetSkill(id));
     }
 
     public static void MapWebGallery(this WebApplication app, string artRoot)
@@ -57,8 +80,9 @@ internal static class WebGallery
             .Where(a => a.LocalPath.StartsWith("src/CardGame.Wpf/Assets/Audio/Official/", StringComparison.Ordinal)
                 && !a.LocalPath.Contains("..") && a.LocalPath.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(a => a.Id, a => Path.Combine(artRoot, a.LocalPath["src/CardGame.Wpf/Assets/".Length..]));
-        app.MapGet("/api/voices", () => voices.Where(v => voiceFiles.ContainsKey(v.Asset.Id))
-            .Select(v => new { v.Asset.Id, v.Binding.GeneralKey, v.Binding.SkinId, v.SkinName, v.SkillName,
+        app.MapGet("/api/voices", () => voices.Where(v => voiceFiles.TryGetValue(v.Asset.Id, out var file) && File.Exists(file))
+            .OrderBy(v => v.Asset.LocalPath, StringComparer.Ordinal)
+            .Select(v => new { v.Asset.Id, v.Binding.GeneralId, v.Binding.GeneralKey, v.Binding.SkinId, v.SkinName, v.SkillName,
                 v.Binding.SkillId, v.Binding.Role, v.Binding.LineText }).ToArray());
         app.MapGet("/api/voices/{id}", (string id) =>
             voiceFiles.TryGetValue(id, out var path) && File.Exists(path)

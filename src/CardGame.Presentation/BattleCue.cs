@@ -2,8 +2,9 @@ using CardGame.Core;
 
 namespace CardGame.Presentation;
 
-public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage, DuelNotice, CardRemoved }
+public enum BattleCueKind { Card, ResponseWindow, Response, Judgment, Damage, Recovery, Turn, Dying, Death, Skill, ChainPropagation, Weapon, Rescued, Draw, HpLoss, CardTransfer, CardDiscard, PublicReveal, Stage, DuelNotice, CardRemoved, ChainState, FaceState, LightningTransfer, FireAttackResult }
 public enum JudgmentCueStage { Requested, Replaced, Resolved }
+public enum FireAttackPaymentCue { None, Discard, Reveal, ColorDiscard }
 
 /// <summary>Presentation data containing only actions and values that are already public.</summary>
 public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat,
@@ -18,6 +19,14 @@ public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat
     public long? ResponseResolutionId { get; init; }
     // A paid Duel response has an opponent, not an offensive visual target.
     public int? DuelOpponentSeat { get; init; }
+    public PlayCounters? Counters { get; init; }
+    public CardKind? EffectCardKind { get; init; }
+    public bool? EffectNullified { get; init; }
+    public int? ChainDepth { get; init; }
+    public bool? IsChained { get; init; }
+    public bool? IsFaceDown { get; init; }
+    public FireAttackPaymentCue? FireAttackPayment { get; init; }
+    public Suit? RevealedSuit { get; init; }
     public long? SourceCardUseResolutionId { get; init; }
     public long? CompletedCardUseResolutionId { get; init; }
     public bool HasResponseProgress => Kind == BattleCueKind.ResponseWindow && !IsInquiry &&
@@ -47,6 +56,7 @@ public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat
     public JudgmentCueStage? JudgmentStage { get; init; }
     public long? JudgmentResolutionId { get; init; }
     public string? JudgmentTitle { get; init; }
+    public string? JudgmentOutcome { get; init; }
     // Public judgment values include effective suit changes; this is not a
     // printed physical face and must stay separate from ordinary played cards.
     public CardSnapshot? JudgmentCard { get; init; }
@@ -58,7 +68,7 @@ public sealed record BattleCue(long Sequence, BattleCueKind Kind, int SourceSeat
 }
 
 /// <summary>Public identities and faces retained across committed presentation batches.</summary>
-public sealed class BattleCueProjectionState
+public sealed partial class BattleCueProjectionState
 {
     private readonly HashSet<ProgramFeedbackActivation> _announced = [];
     private readonly Dictionary<int, CardSnapshot> _publicFaces = [];
@@ -96,7 +106,7 @@ public sealed class BattleCueProjectionState
             if (player.Judgment.Count > 0) RememberPublicCards(player.Judgment);
         }
     }
-    public void Clear() { _announced.Clear(); _publicFaces.Clear(); _publicDraftUses.Clear(); }
+    public void Clear() { _announced.Clear(); _publicFaces.Clear(); _publicDraftUses.Clear(); ClearEffects(); }
 }
 
 internal readonly record struct ProgramFeedbackActivation(long FrameId, int OwnerSeat, string SkillId, string ActivationId);
@@ -128,6 +138,38 @@ public static class BattleCueProjector
             return skills.FirstOrDefault(skill => skill.ContentId == skillId)?.Name ?? skillId;
         }
         IReadOnlyList<int> Seats(IEnumerable<int> seats) => Array.AsReadOnly(seats.Where(seat => seat >= 0 && seat < playerView.Players.Count).Distinct().ToArray());
+
+        bool CanNameJudgment(string reason, int seat) =>
+            reason is JudgmentReasons.BaguaDefense or JudgmentReasons.Indulgence or JudgmentReasons.SupplyShortage or JudgmentReasons.Lightning ||
+            playerView.Players.Any(p => p.Seat == seat && p.IsGeneralPublic && !p.IdentityConcealed);
+        string PublicJudgmentName(string reason, int seat) => CanNameJudgment(reason, seat) ? JudgmentName(reason) : "判定";
+
+        BattleCue Counterspell(long sequence, NullificationRespondedEvent response)
+        {
+            var unchanged = projectionState.CounterspellUnchanged(response);
+            return new(sequence, BattleCueKind.Response, response.ResponderSeat,
+                Seats(response.TargetSeat is { } target ? [target] : []),
+                unchanged ? "打出无懈可击 · 未改变牌效" : $"打出无懈可击 · 第 {response.ChainDepth} 层",
+                Name(response.ResponderSeat), Detail: NullificationState(response.TargetSeat,
+                    unchanged ? "未改变" : response.EffectNullified ? "暂时失效" : "生效中"))
+            {
+                CardKind = CardKind.Nullification, EffectCardKind = response.EffectCardKind,
+                EffectNullified = unchanged ? null : response.EffectNullified, ChainDepth = response.ChainDepth
+            };
+        }
+
+        BattleCue ResolvedJudgment(long sequence, JudgmentResolvedEvent judgment)
+        {
+            var visible = CanNameJudgment(judgment.Reason, judgment.TargetSeat);
+            var title = visible ? JudgmentName(judgment.Reason) : "判定";
+            var outcome = !visible && judgment.CardId.HasValue ? "判定花色已确定" : JudgmentOutcome(judgment);
+            return new(sequence, BattleCueKind.Judgment, judgment.TargetSeat, Seats([judgment.TargetSeat]),
+                $"{title} · {JudgmentCard(judgment.Suit, judgment.Rank)}", Name(judgment.TargetSeat), Detail: outcome)
+            {
+                JudgmentStage = JudgmentCueStage.Resolved, JudgmentResolutionId = judgment.ResolutionId,
+                JudgmentTitle = title, JudgmentCard = JudgmentResultCard(judgment), JudgmentOutcome = outcome
+            };
+        }
 
         BattleCue? TargetChange(long sequence, long? use, int? actor, int owner, CardZoneKind zone,
             int? publicId, CardKind? kind, BattleCueKind change)
@@ -216,6 +258,7 @@ public static class BattleCueProjector
 
         foreach (var envelope in events)
         {
+            projectionState.ObserveEffect(envelope.Payload);
             if (envelope.Payload is GroupCardUsedEvent { CardKind: CardKind.FiveGrains } publicDraft)
                 projectionState.RememberPublicDraftUse(publicDraft.ResolutionId, envelope.Sequence);
             if (envelope.Payload is CardsRevealedEvent revealedCards)
@@ -231,13 +274,27 @@ public static class BattleCueProjector
             }
             BattleCue? cue = envelope.Payload switch
             {
-                // A shown hand card stays in hand. Match the committed reveal only
-                // against public faces, never the hand present in the host view.
-                FireAttackCardRevealedEvent shown when playerView.PublicRevealedCards.FirstOrDefault(card =>
-                    card.Id == shown.CardId && card.Kind == shown.CardKind && card.Suit == shown.Suit) is { } face =>
+                // A whole AI effect can end in one batch. The public event attests
+                // to kind and suit only. Never recover rank from a later hand.
+                FireAttackCardRevealedEvent shown when Enum.IsDefined(shown.CardKind) &&
+                    shown.Suit is Suit.Spade or Suit.Heart or Suit.Club or Suit.Diamond =>
                     new(envelope.Sequence, BattleCueKind.PublicReveal, shown.TargetSeat, [],
                         $"展示【{CardCatalog.Get(shown.CardKind).DisplayName}】", Name(shown.TargetSeat))
-                    { CardKind = shown.CardKind, PublicCard = face, SourceCardUseResolutionId = shown.ResolutionId },
+                    {
+                        CardKind = shown.CardKind, RevealedSuit = shown.Suit, OriginSeat = shown.SourceSeat,
+                        SourceCardUseResolutionId = shown.ResolutionId,
+                        PublicCard = playerView.PublicRevealedCards.FirstOrDefault(card =>
+                            card.Id == shown.CardId && card.Kind == shown.CardKind && card.Suit == shown.Suit && !card.IsBone)
+                    },
+                FireAttackResolvedEvent fire when projectionState.FinishFireAttack(fire) is { } payment =>
+                    new(envelope.Sequence, BattleCueKind.FireAttackResult, fire.SourceSeat, Seats([fire.TargetSeat]),
+                        payment switch
+                        {
+                            FireAttackPaymentCue.Discard => "火攻 · 弃置同花色牌",
+                            FireAttackPaymentCue.ColorDiscard => "火攻 · 弃置同颜色牌",
+                            FireAttackPaymentCue.Reveal => "火攻 · 展示同花色牌",
+                            _ => "火攻 · 未造成伤害"
+                        }, Name(fire.SourceSeat)) { CardKind = CardKind.FireAttack, FireAttackPayment = payment },
                 CardsRevealedEvent revealed when projectionState.IsPublicDraftUse(revealed.ResolutionId) =>
                     new(envelope.Sequence, BattleCueKind.PublicReveal, -1, [], "五谷丰登", "亮牌")
                     { RevealedCardIds = Array.AsReadOnly(revealed.Cards.Select(card => card.Id).ToArray()),
@@ -278,9 +335,7 @@ public static class BattleCueProjector
                     Detail: nullification.EffectCurrentlyNullified
                         ? $"{(nullification.TargetSeat is null ? "当前" : "")}{NullificationState(nullification.TargetSeat, "已失效")} · 可反制恢复"
                         : $"{(nullification.TargetSeat is null ? "当前" : "")}{NullificationState(nullification.TargetSeat, "生效中")} · 可令其失效") { IsInquiry = true },
-                NullificationRespondedEvent nullification => new(envelope.Sequence, BattleCueKind.Response,
-                    nullification.ResponderSeat, Seats(nullification.TargetSeat is { } responseTarget ? [responseTarget] : []), $"打出无懈可击 · 第 {nullification.ChainDepth} 层",
-                    Name(nullification.ResponderSeat), Detail: NullificationState(nullification.TargetSeat, nullification.EffectNullified ? "暂时失效" : "恢复生效")),
+                NullificationRespondedEvent nullification => Counterspell(envelope.Sequence, nullification),
                 NullificationResolvedEvent nullification => new(envelope.Sequence, BattleCueKind.ResponseWindow, -1, Seats(nullification.TargetSeat is { } resolvedTarget ? [resolvedTarget] : []),
                     $"{CardCatalog.Get(nullification.EffectCardKind).DisplayName} · {(nullification.TargetSeat is { } effectTarget ? $"对{Name(effectTarget)}" : "")}{(nullification.EffectNullified ? "已失效" : "继续生效")}",
                     "响应链结束", Detail: nullification.TargetSeat is null ? $"无懈链共 {nullification.ChainDepth} 次响应" : $"{NullificationState(nullification.TargetSeat, nullification.EffectNullified ? "已失效" : "继续生效")} · 无懈链共 {nullification.ChainDepth} 次响应"),
@@ -365,21 +420,36 @@ public static class BattleCueProjector
                 ZhuqueFanConvertedEvent zhuque => new(envelope.Sequence, BattleCueKind.Response, zhuque.SourceSeat,
                     Seats(zhuque.TargetSeats), "朱雀羽扇 · 火杀", Name(zhuque.SourceSeat)),
                 JudgmentRequestedEvent judgment => new(envelope.Sequence, BattleCueKind.Judgment, judgment.TargetSeat,
-                    Seats([judgment.TargetSeat]), $"{JudgmentName(judgment.Reason)} · 判定中", Name(judgment.TargetSeat))
+                    Seats([judgment.TargetSeat]), $"{PublicJudgmentName(judgment.Reason, judgment.TargetSeat)} · 判定中", Name(judgment.TargetSeat))
                     { IsInquiry = true, JudgmentStage = JudgmentCueStage.Requested, JudgmentResolutionId = judgment.ResolutionId,
-                        JudgmentTitle = JudgmentName(judgment.Reason) },
+                        JudgmentTitle = PublicJudgmentName(judgment.Reason, judgment.TargetSeat),
+                        JudgmentOutcome = judgment.Reason == JudgmentReasons.BaguaDefense ? "发动八卦阵" : null },
                 JudgmentReplacementResolvedEvent { Used: true } replacement => new(envelope.Sequence, BattleCueKind.Judgment,
                     replacement.OwnerSeat, Seats([replacement.TargetSeat]),
-                    $"鬼才改判 · {JudgmentCard(replacement.NewSuit, replacement.NewRank)}", Name(replacement.OwnerSeat),
-                    Detail: "最终判定牌已替换")
+                    "改判", Name(replacement.OwnerSeat), Detail: "判定牌已替换")
                     { JudgmentStage = JudgmentCueStage.Replaced, JudgmentResolutionId = replacement.JudgmentResolutionId,
-                        JudgmentTitle = JudgmentName(replacement.Reason) },
-                JudgmentResolvedEvent judgment => new(envelope.Sequence, BattleCueKind.Judgment, judgment.TargetSeat,
-                    Seats([judgment.TargetSeat]),
-                    $"{JudgmentName(judgment.Reason)} · {JudgmentCard(judgment.Suit, judgment.Rank)}", Name(judgment.TargetSeat),
-                    Detail: JudgmentOutcome(judgment))
-                    { JudgmentStage = JudgmentCueStage.Resolved, JudgmentResolutionId = judgment.ResolutionId,
-                        JudgmentTitle = JudgmentName(judgment.Reason), JudgmentCard = JudgmentResultCard(judgment) },
+                        JudgmentTitle = PublicJudgmentName(replacement.Reason, replacement.TargetSeat), JudgmentOutcome = "判定牌已替换" },
+                JudgmentResolvedEvent judgment => ResolvedJudgment(envelope.Sequence, judgment),
+                CardActionAcceptedEvent { Action: { Type: CardActionType.Response, EffectiveKind: CardKind.Dodge,
+                    PhysicalCards.Count: 0, ConversionChain.Count: 0, RequesterSeat: null } dodge }
+                    when dodge.ActorSeat == dodge.ProviderSeat && dodge.ResponderSeat == dodge.ActorSeat &&
+                        projectionState.ConsumeBagua(dodge.ActorSeat) =>
+                    new(envelope.Sequence, BattleCueKind.Response, dodge.ActorSeat, [], "视为打出闪", Name(dodge.ActorSeat))
+                    { CardKind = CardKind.Dodge },
+                FactionDefenseResolvedEvent { Succeeded: true, UsedBagua: true, ProviderSeat: { } provider }
+                    when projectionState.ConsumeBagua(provider) =>
+                    new(envelope.Sequence, BattleCueKind.Response, provider, [], "视为打出闪", Name(provider))
+                    { CardKind = CardKind.Dodge },
+                LightningResolvedEvent { Hit: false, NextTargetSeat: { } next } lightning
+                    when next != lightning.JudgmentTargetSeat && playerView.Players.Any(p => p.Seat == next) =>
+                    new(envelope.Sequence, BattleCueKind.LightningTransfer, lightning.JudgmentTargetSeat,
+                        Seats([next]), "闪电转移", Name(lightning.JudgmentTargetSeat)) { CardKind = CardKind.Lightning },
+                IronChainStateChangedEvent state => new(envelope.Sequence, BattleCueKind.ChainState, state.SourceSeat,
+                    Seats([state.TargetSeat]), state.IsChained ? "横置" : "解除连环", Name(state.SourceSeat))
+                    { IsChained = state.IsChained },
+                CharacterStateChangedEvent state when projectionState.FaceChange(state.Change, envelope.Revision) is { } down =>
+                    new(envelope.Sequence, BattleCueKind.FaceState, state.Change.TargetSeat, Seats([state.Change.TargetSeat]),
+                        down ? "翻至背面" : "翻回正面", Name(state.Change.TargetSeat)) { IsFaceDown = down },
                 ChainedDamagePropagatedEvent chain => new(envelope.Sequence, BattleCueKind.ChainPropagation, chain.SourceSeat,
                     Seats([chain.TargetSeat]), "连环传导", Name(chain.FromSeat), chain.Nature) { OriginSeat = chain.FromSeat },
                 DamageAppliedEvent damage when damage.Amount > 0 => new(envelope.Sequence, BattleCueKind.Damage, damage.SourceLess ? -1 : damage.SourceSeat,
@@ -399,7 +469,8 @@ public static class BattleCueProjector
                         CompletedCardUseResolutionId = loss.CompletedCardUseResolutionId,
                         MaximumHp = playerView.Players.FirstOrDefault(player => player.Seat == loss.TargetSeat)?.MaxHp },
                 TurnStartedEvent turn => new(envelope.Sequence, BattleCueKind.Turn, turn.ActorSeat, [],
-                    turn.ActorSeat == playerView.HumanSeat ? "轮 到 你 了" : $"{Name(turn.ActorSeat)}的回合", $"回合 {turn.TurnNumber}"),
+                    turn.ActorSeat == playerView.HumanSeat ? "轮 到 你 了" : $"{Name(turn.ActorSeat)}的回合", $"回合 {turn.TurnNumber}")
+                    { Counters = turn.Counters },
                 PlayerDyingEvent dying => new(envelope.Sequence, BattleCueKind.Dying, dying.VictimSeat, Seats([dying.VictimSeat]), "濒死 · 等待救援", Name(dying.VictimSeat))
                     { LifeResolutionId = dying.ResolutionId },
                 DyingResolvedEvent { Survived: true } rescued => new(envelope.Sequence, BattleCueKind.Rescued, rescued.VictimSeat,
@@ -414,11 +485,13 @@ public static class BattleCueProjector
             if (draws.TryGetValue(envelope.Sequence, out var draw)) cue = draw;
             if (gifts.TryGetValue(envelope.Sequence, out var gift)) cue = gift;
 
-            if (cardPlays.TryGetValue(envelope.Sequence, out var cardPlay))
+            // A counterspell may suspend between payment and its chain result. Only the
+            // completed response carries the real affected target and resulting state.
+            if (envelope.Payload is not (NullificationRespondedEvent or CardRespondedEvent { EffectiveCardKind: CardKind.Nullification }) &&
+                cardPlays.TryGetValue(envelope.Sequence, out var cardPlay))
             {
                 if (cardPlay.PublicCard is { IsBone: false } played) projectionState.RememberPublicCards([played]);
-                cue = cardPlay with { TargetSeats = cue?.TargetSeats ?? cardPlay.TargetSeats,
-                    Detail = envelope.Payload is NullificationRespondedEvent ? cue?.Detail ?? cardPlay.Detail : cardPlay.Detail };
+                cue = cardPlay with { TargetSeats = cue?.TargetSeats ?? cardPlay.TargetSeats };
             }
 
             var (skillSeat, skillId) = envelope.Payload switch
@@ -584,6 +657,11 @@ public static class BattleCueProjector
     public static IReadOnlyList<BattleCue> ProjectCardPlays(IEnumerable<EventEnvelope> source, GameSnapshot playerView)
     {
         var events = source.ToArray();
+        // A debit follows the declaration. A free attack, a response or a
+        // second player using the same kind must not consume this quota.
+        var charged = events.Select(e => e.Payload).OfType<CardUseDebitRecordedEvent>()
+            .Where(e => e.CardUseFrameId.HasValue && e.Debit.Query == SkillRuleQuery.SlashLimit)
+            .Select(e => (e.CardUseFrameId, e.Debit.ActorSeat)).ToHashSet();
         var duelResponses = AssociateDuelResponses(events);
         var convertedResponses = AssociateConvertedResponses(events);
         var responses = events.Where(item => item.Payload is CardRespondedEvent)
@@ -632,10 +710,14 @@ public static class BattleCueProjector
             if (envelope.Payload is CardRecastEvent) label = "重铸" + label;
             if (envelope.Payload is NullificationRespondedEvent chainResponse) label += $" · 第 {chainResponse.ChainDepth} 层";
             var duelResponse = duelResponses.GetValueOrDefault(envelope.Sequence);
+            var useEvent = envelope.Payload as CardUseDeclaredEvent;
+            var counters = useEvent?.Counters;
+            if (counters is not null && charged.Contains((useEvent!.ResolutionId, play.Seat)))
+                counters = counters with { SlashCount = counters.SlashCount + 1 };
             result.Add(new(envelope.Sequence, play.Use ? BattleCueKind.Card : BattleCueKind.Response,
                 play.Seat, [], label, name, Detail: convertedResponse.Count > 1 ? $"{convertedResponse.Count}张牌转化为一张【{CardCatalog.Get(play.Kind!.Value).DisplayName}】" : play.Detail)
                 { CardKind = play.Kind, PublicCardId = convertedResponse.Count > 1 ? null : cardId, PublicCard = publicCard, Revision = envelope.Revision,
-                    SourceCardUseResolutionId = (envelope.Payload as CardUseDeclaredEvent)?.ResolutionId,
+                    SourceCardUseResolutionId = useEvent?.ResolutionId, Counters = counters,
                     ResponseResolutionId = duelResponse?.ResolutionId, DuelOpponentSeat = duelResponse?.OpponentSeat,
                     IsUseCompletion = envelope.Payload is DyingResponseEvent });
         }
@@ -748,10 +830,10 @@ public static class BattleCueProjector
         if (judgment.CardId is null) return "没有可用的判定牌";
         return judgment.Reason switch
         {
-            JudgmentReasons.BaguaDefense => judgment.Succeeded ? "红色 · 视为打出闪" : "黑色 · 未提供闪",
+            JudgmentReasons.BaguaDefense => judgment.Succeeded ? "红色 · 判定成功" : "黑色 · 判定失败",
             JudgmentReasons.Indulgence => judgment.Succeeded ? "红桃 · 不跳过出牌阶段" : "非红桃 · 跳过出牌阶段",
             JudgmentReasons.SupplyShortage => judgment.Succeeded ? "梅花 · 不跳过摸牌阶段" : "非梅花 · 跳过摸牌阶段",
-            JudgmentReasons.Lightning => judgment.Succeeded ? "黑桃 2–9 · 命中" : "未命中 · 移至下家",
+            JudgmentReasons.Lightning => judgment.Succeeded ? "黑桃 2–9 · 命中" : "未命中",
             JudgmentReasons.Luoshen => judgment.Suit switch
             {
                 Suit.Spade or Suit.Club => "黑色 · 可继续判定",

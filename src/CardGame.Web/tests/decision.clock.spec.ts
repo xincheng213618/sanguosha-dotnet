@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { RoomView } from '../src/game/protocol'
-import { action, room } from './fixtures'
+import { action, card, player, room } from './fixtures'
 
 function timedRoom() {
   const first = room([action('end', 'EndPlay')])
@@ -32,6 +32,34 @@ async function watch(page: Page, view: RoomView) {
   } }
 }
 
+test('八人联机的装备、思考提示、读秒与出杀次数都避开下一位武将', async ({page}) => {
+  const view = timedRoom()
+  const game = view.game!
+  game.players = Array.from({length:8},(_,seat)=>player(seat))
+  game.currentSeat = view.decisionClock!.seat = 2
+  game.pendingDecision = null
+  view.actions = []
+  Object.assign(game.players[2],{handCount:15,handLimit:3,slashCount:4,slashLimit:1,equipment:[
+    {...card(6,'SilverLion'),displayName:'白银狮子',occupiedEquipmentSlot:'Armor'},
+    {...card(7,'Hualiu'),displayName:'骅骝',occupiedEquipmentSlot:'DefensiveHorse'},
+    {...card(8,'OffensiveHorse'),displayName:'赤兔',occupiedEquipmentSlot:'OffensiveHorse'},
+  ]})
+  await watch(page,view)
+  const actor = page.locator('.station .fighter.turn')
+  await expect(actor.locator('.equipped-row')).toHaveCount(3)
+  await expect(actor.locator('.decision-clock')).toBeVisible()
+  const next = page.locator('[data-fx-seat="1"] .face')
+  for (const [width,height] of [[2010,1206],[1366,768],[812,375],[489,835],[320,568]]) {
+    await page.setViewportSize({width,height})
+    const gear = (await actor.locator('.equipped').boundingBox())!
+    const waiting = (await actor.locator('.waiting-turn').boundingBox())!
+    const quota = (await actor.locator('.slash-quota').boundingBox())!
+    expect(waiting.y + waiting.height).toBeLessThanOrEqual(gear.y)
+    expect(quota.y + quota.height).toBeLessThanOrEqual((await next.boundingBox())!.y)
+    expect(quota.x + quota.width).toBeLessThanOrEqual(width)
+  }
+})
+
 test('联机按同一操作窗口倒数，刷新不续时，超时只由房间处理', async ({page}) => {
   await page.clock.install()
   const view = timedRoom()
@@ -54,20 +82,29 @@ test('联机按同一操作窗口倒数，刷新不续时，超时只由房间�
   view.game!.pendingDecision = null
   view.game!.currentSeat = 1
   view.game!.players[1].generalName = '公明'
+  Object.assign(view.game!.players[1], {handCount:15,handLimit:3,slashCount:4,slashLimit:1})
   send()
   const other = page.getByRole('timer',{name:'其他玩家操作剩余时间'})
   await expect(other).toHaveText('20 秒')
+  const active = page.locator('.station .fighter.turn')
+  await expect(active.getByRole('timer')).toHaveCount(1)
+  await expect(active.locator('.hand-total')).toHaveText('15/3')
+  await expect(active.locator('.slash-quota')).toHaveText('出杀次数 4 / 1')
   await expect(page.locator('.waiting-action')).toHaveText('等待公明出牌')
   await expect(mine).toHaveCount(0)
   view.decisionClock!.windowId++
   view.decisionClock!.seat = null
+  view.game!.players[1].slashLimit = 2147483647
   view.decisionClock!.remainingMilliseconds = 4500
   send()
   await expect(page.locator('.waiting-action')).toHaveText('等待其他玩家行动')
   await expect(other).toHaveText('5 秒')
+  await expect(active.locator('.slash-quota')).toHaveText('出杀次数 4 / ∞')
   view.decisionClock = null
+  delete view.game!.players[1].slashLimit
   send()
   await expect(other).toHaveCount(0)
+  await expect(active.locator('.slash-quota')).toHaveCount(0)
 })
 
 test('单人对 AI 保持无限操作时间，即使收到了上一刻的多人读秒', async ({page}) => {

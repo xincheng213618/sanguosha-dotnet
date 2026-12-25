@@ -324,7 +324,7 @@ function equipmentPrompt(d: Decision, game: GameSnapshot) {
   if (d.choosingFan) return {prompt:'是否发动【朱雀羽扇】，将本次【杀】改为【火杀】？',
     activate:d.choosingFan.fire, pass:d.choosingFan.normal}
   const prompt = d.prompt
-  if (!prompt || prompt.choices.length !== 2 || d.options.length !== 2) return
+  if (!prompt || prompt.choices.length !== 2 || d.options.filter(a => a.kind !== 'RevealGeneral').length !== 2) return
   const keys = prompt.kind === 'IceSword' ? ['ice-sword-activate','ice-sword-damage'] :
     prompt.kind === 'ZhuqueFan' ? ['zhuque-fan-fire','zhuque-fan-normal'] : null
   if (!keys) return
@@ -353,6 +353,7 @@ export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
     <div className="actions">
       <button className="primary" disabled={d.disabled} title={equipment.activate.label} onClick={() => d.submitAction(equipment.activate.id)}>发动</button>
       <button className="secondary" disabled={d.disabled} title={equipment.pass.label} onClick={() => d.submitAction(equipment.pass.id)}>不发动</button>
+      {d.options.filter(a => a.kind === 'RevealGeneral').map(a => <Option key={a.id} action={a} d={d} game={game}/>)}
     </div>
   </div>
   const play = d.prompt.kind === 'PlayCard'
@@ -363,7 +364,8 @@ export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
     seatTitle(rescue,me.seat,game.tableOrder))
   const skill = d.prompt.skillPrompt
   const reveal = d.prompt.kind === 'FireAttackReveal'
-  const instruction = !d.staged && !reveal && d.hasSelection && !play ? d.prompt.prompt : ''
+  const skillMode = d.spear?.selected || !!d.selectedSkillId && (play || d.railSkills.has(d.selectedSkillId))
+  const instruction = !d.staged && !reveal && !skillMode && d.hasSelection && !play ? d.prompt.prompt : ''
   const active = d.selectedAction
   const materials = d.extraCards.filter(m => m.zone !== 'Equipment' || m.seat !== me.seat)
   const declines = d.options.filter(a => a.isDecline)
@@ -377,8 +379,7 @@ export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
     return !choice?.contentIds?.length && hiddenSlot(choice) == null && !cardNameChoice(choice,cardIndex)
   })
   const pick = play || d.staged || d.hasSelection || d.canConfirm || d.availableCards.length ||
-    d.availableTargets.length || d.railSkills.size || (!d.options.length && !d.endAction)
-  const skillMode = !!d.selectedSkillId && (play || d.railSkills.has(d.selectedSkillId))
+    d.availableTargets.length || d.railSkills.size || d.spear || (!d.options.length && !d.endAction)
   const output = !d.selectedCards.length && d.viewAs.size && d.viewAs.size === d.availableCards.length
     ? d.viewAs.get(d.availableCards[0]) : undefined
   const asName = output && d.availableCards.every(id => d.viewAs.get(id) === output) && cardIndex.get(output)?.displayName

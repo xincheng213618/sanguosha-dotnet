@@ -444,11 +444,19 @@ internal static class LanModeChecks
                 var reserve = plays.Sum(c => Human(c.SourceSeat) ? 350 : 600)
                     + fresh.Count(c => c.OriginZone is not null) * 500
                     + fresh.Count(c => c.Harvest?.Stage == "Open") * 420
-                    + fresh.Where(c => c.Harvest?.Stage == "Pick").Sum(c => Human(c.TargetSeats.Single()) ? 420 : 600);
+                    + fresh.Where(c => c.Harvest?.Stage == "Pick").Sum(c => Human(c.TargetSeats.Single()) ? 420 : 600)
+                    + fresh.Count(c => c.Kind == BattleCueKind.Draw && c.DrawCount > 0) * 300
+                    + fresh.Count(c => c.Kind == BattleCueKind.PublicReveal && c.CardKind is not null && c.Harvest is null) * 550
+                    + fresh.Count(c => c.Kind == BattleCueKind.LightningTransfer) * 500
+                    + fresh.Count(c => c.Kind is BattleCueKind.FireAttackResult or BattleCueKind.FaceState) * 350
+                    + fresh.Where(c => c.Kind == BattleCueKind.Judgment)
+                        .Sum(c => c.JudgmentStage is null or JudgmentCueStage.Resolved ? 740 : 350);
                 if (reserve > 0)
                 {
                     Require(window.DelayMilliseconds == Math.Min(3_000, reserve) && window.RemainingMilliseconds == 20_000,
-                        "A public play consumed the next human's time or used the wrong seat's pace.");
+                        $"Expected {Math.Min(3_000, reserve)} ms of public playback and a fresh 20 s decision, " +
+                        $"got {window.DelayMilliseconds} ms and {window.RemainingMilliseconds} ms after " +
+                        string.Join(", ", fresh.Select(c => c.Kind)) + ".");
                     sawAiPlay |= reserve < 3_000 && plays.Any(c => c.SourceSeat != first.Seat && c.SourceSeat != second.Seat);
                 }
             }

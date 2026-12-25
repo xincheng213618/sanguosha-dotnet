@@ -16,12 +16,36 @@ public sealed record LanBattleCue(long Sequence, long Revision, BattleCueKind Ki
     public CardKind? CardKind { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSnapshot? PublicCard { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlayCounters? Counters { get; init; }
     // Only for the publicly identified field card of Snatch/Dismantlement.
     // A concealed equipment slot can be known even if its face is not.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PublicCardId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardZoneKind? OriginZone { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JudgmentCueStage? JudgmentStage { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JudgmentTitle { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JudgmentOutcome { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DuelOpponentSeat { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardKind? EffectCardKind { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? EffectNullified { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ChainDepth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsChained { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsFaceDown { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FireAttackPaymentCue? FireAttackPayment { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Suit? RevealedSuit { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LanHarvest? Harvest { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -54,6 +78,7 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
     private readonly Queue<LanBattleCue> _history = new();
     private long _sequence;
     public IReadOnlyList<LanBattleCue> Snapshot { get; private set; } = [];
+    internal PublicHandProjection Hands { get; } = new();
 
     private static string PublicName(GameSnapshot view, int seat)
     {
@@ -88,6 +113,7 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
 
     internal void AppendStage(long revision, ShanheBossStageStartedEvent stage, string before, string after)
     {
+        Hands.Forget(stage.BossSeat);
         Push(new(++_sequence, revision, BattleCueKind.Stage, stage.BossSeat, [stage.BossSeat],
             $"转为 {after} · 体力 {stage.Hp}/{stage.MaxHp}", before, DamageNature.Normal)
         {
@@ -158,13 +184,18 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
 
     public void Append(IEnumerable<EventEnvelope> events, GameSnapshot view)
     {
-        IEnumerable<BattleCue> batch = BattleCueProjector.Project(events, view, _projection, includeWholeBatch: true);
+        var committed = events as EventEnvelope[] ?? events.ToArray();
+        IEnumerable<BattleCue> batch = BattleCueProjector.Project(committed, view, _projection, includeWholeBatch: true);
         if (view.Wushuang is not null)
-            batch = batch.Concat(DuelNotices(events, view)).OrderBy(cue => cue.Sequence);
+            batch = batch.Concat(DuelNotices(committed, view)).OrderBy(cue => cue.Sequence);
+        List<BattleCue>? publicGains = null;
         var previous = _sequence;
         foreach (var cue in batch)
         {
-            if (cue.IsInquiry) continue;
+            // An actual armor judgment has begun. Other inquiries (including
+            // private response offers) remain outside the room's public stream.
+            if (cue.IsInquiry && cue is not { Kind: BattleCueKind.Judgment,
+                JudgmentStage: JudgmentCueStage.Requested, JudgmentOutcome: not null }) continue;
             var actor = view.Players.FirstOrDefault(player => player.Seat == cue.SourceSeat);
             var name = PublicName(view, cue.SourceSeat);
             var harvest = HarvestCue(cue);
@@ -184,7 +215,11 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
             var label = cue.Kind switch
             {
                 BattleCueKind.Card or BattleCueKind.Response when cue.CardKind.HasValue => cue.Label,
-                BattleCueKind.Judgment when cue.HasJudgmentCard => cue.Label,
+                BattleCueKind.Judgment when cue.JudgmentStage.HasValue && cue.JudgmentOutcome is not null => cue.Label,
+                BattleCueKind.FaceState when cue.IsFaceDown.HasValue && cue.TargetSeats.Count == 1 => cue.Label,
+                BattleCueKind.ChainState when cue.IsChained.HasValue && cue.TargetSeats.Count == 1 => cue.Label,
+                BattleCueKind.LightningTransfer when cue.TargetSeats.Count == 1 => cue.Label,
+                BattleCueKind.FireAttackResult when cue.FireAttackPayment.HasValue && cue.TargetSeats.Count == 1 => cue.Label,
                 BattleCueKind.Skill when actor is not null && cue.SkillId is { } skill &&
                     (actor.IsGeneralPublic && actor.Skills?.Any(s => s.ContentId == skill) == true ||
                      actor.IsSecondaryGeneralPublic && actor.SecondarySkills?.Any(s => s.ContentId == skill) == true) => cue.Label,
@@ -192,7 +227,8 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                     CardCatalog.Get(weapon).DisplayName,
                 BattleCueKind.Turn => $"{name}的回合",
                 BattleCueKind.DuelNotice => cue.Label,
-                BattleCueKind.PublicReveal when harvest is not null || cue.PublicCard is not null => cue.Label,
+                BattleCueKind.PublicReveal when harvest is not null || cue.PublicCard is not null ||
+                    cue is { RevealedSuit: not null, CardKind: not null, OriginSeat: not null } => cue.Label,
                 BattleCueKind.CardTransfer when harvest is { Stage: "Pick" } =>
                     cue.PublicCard is { } picked ? $"获得【{CardCatalog.Get(picked.Kind).DisplayName}】" : "获得一张牌",
                 BattleCueKind.CardTransfer when targetEffect => "获得" + targetCard,
@@ -203,20 +239,33 @@ internal sealed class PublicBattleFeed(bool preserveTargetNames = false)
                 _ => null
             };
             if (label is null) continue;
-            var face = harvest is not null ? null : cue.Kind == BattleCueKind.Judgment ? cue.JudgmentCard : cue.PublicCard;
+            if (cue is { Kind: BattleCueKind.CardTransfer, TargetSeats.Count: 1, PublicCard: { IsBone: false } } &&
+                (harvest is { Stage: "Pick" } ||
+                 targetEffect && cue.OriginZone is CardZoneKind.Equipment or CardZoneKind.Judgment))
+                (publicGains ??= []).Add(cue);
+            var face = harvest is not null ? null : cue.HasJudgmentCard ? cue.JudgmentCard : cue.PublicCard;
             Push(new(++_sequence, cue.Revision, cue.Kind, cue.SourceSeat, cue.TargetSeats, label, name, cue.Nature)
             {
                 CardKind = harvest is not null ? null : cue.CardKind ?? cue.WeaponKind ?? face?.Kind,
                 SkillId = cue.SkillId, HpDelta = cue.HpDelta,
+                Counters = cue.Kind is BattleCueKind.Card or BattleCueKind.Turn &&
+                    actor is { IsGeneralPublic: true, IdentityConcealed: false }
+                    ? cue.Counters : null,
                 RemainingHp = cue.RemainingHp, MaximumHp = cue.MaximumHp, DrawCount = cue.DrawCount,
                 OriginSeat = cue.OriginSeat,
                 OriginZone = targetEffect ? cue.OriginZone : null,
                 PublicCardId = targetEffect ? cue.PublicCardId : null,
+                JudgmentStage = cue.JudgmentStage, JudgmentTitle = cue.JudgmentTitle, JudgmentOutcome = cue.JudgmentOutcome,
+                DuelOpponentSeat = cue.DuelOpponentSeat,
+                EffectCardKind = cue.EffectCardKind, EffectNullified = cue.EffectNullified, ChainDepth = cue.ChainDepth,
+                IsChained = cue.IsChained, IsFaceDown = cue.IsFaceDown, FireAttackPayment = cue.FireAttackPayment,
+                RevealedSuit = cue.RevealedSuit,
                 TargetNames = preserveTargetNames && cue.TargetSeats.Count > 0
                     ? Array.AsReadOnly(cue.TargetSeats.Select(seat => PublicName(view, seat)).ToArray()) : null,
                 Harvest = harvest, PublicCard = face is null ? null : Printed(face)
             });
         }
+        Hands.Observe(committed, view, publicGains);
         if (_sequence != previous) Snapshot = Array.AsReadOnly(_tail.ToArray());
     }
 }

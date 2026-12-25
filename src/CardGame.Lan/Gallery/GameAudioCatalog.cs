@@ -4,6 +4,7 @@ namespace CardGame.Lan;
 
 public sealed record AudioBinding
 {
+    public string? GeneralId { get; init; }
     public string? GeneralKey { get; init; }
     public string? GeneralName { get; init; }
     public string? SkinId { get; init; }
@@ -19,6 +20,7 @@ public sealed record GameAudioAsset
     public string Id { get; init; } = "";
     public string AssignmentStatus { get; init; } = "unmapped";
     public string Role { get; init; } = "";
+    public string? GeneralId { get; init; }
     public string? GeneralKey { get; init; }
     public string? GeneralName { get; init; }
     public string? SkinId { get; init; }
@@ -51,22 +53,25 @@ public static class GameAudioCatalog
         .Where(asset => asset.AssignmentStatus == "verified")
         .SelectMany(asset => GetBindings(asset).Select(binding => new GeneralVoice(asset, binding)))
         .Where(voice => voice.Binding.GeneralKey is not null && voice.Binding.Role is "skill" or "death")
-        .DistinctBy(voice => (voice.Asset.Id, voice.Binding.GeneralKey, voice.Binding.SkinId, voice.Binding.SkillName, voice.Binding.Role)).ToArray();
+        .DistinctBy(voice => (voice.Asset.Id, voice.Binding.GeneralId, voice.Binding.GeneralKey, voice.Binding.SkinId, voice.Binding.SkillName, voice.Binding.Role)).ToArray();
 
     public static IReadOnlyList<GeneralVoice> ForGeneral(string generalId) => Voices
-        .Where(voice => voice.Binding.GeneralKey == GeneralArt.NormalizeKey(generalId)).ToArray();
+        .Where(voice => voice.Binding.GeneralId is { } id ? id == generalId :
+            voice.Binding.GeneralKey == GeneralArt.NormalizeKey(generalId)).ToArray();
     public static IReadOnlyList<GeneralVoice> ForSkill(string generalId, string? skinId, string skillName, string role = "skill") =>
         ForGeneral(generalId).Where(voice => !string.IsNullOrEmpty(skinId) && voice.Binding.SkinId == skinId &&
             voice.Binding.Role == role && (role == "death" || voice.Binding.SkillName == skillName)).ToArray();
 
     private static IEnumerable<AudioBinding> GetBindings(GameAudioAsset asset)
     {
-        var primary = new AudioBinding { GeneralKey = asset.GeneralKey, GeneralName = asset.GeneralName,
+        var primary = new AudioBinding { GeneralId = asset.GeneralId, GeneralKey = asset.GeneralKey, GeneralName = asset.GeneralName,
             SkinId = asset.SkinId, SkinName = asset.SkinName, SkillId = asset.SkillId, SkillName = asset.SkillName,
             LineText = asset.LineText, Role = asset.Role };
         yield return primary;
         foreach (var binding in asset.Bindings ?? [])
-            yield return binding with { GeneralKey = binding.GeneralKey ?? primary.GeneralKey, GeneralName = binding.GeneralName ?? primary.GeneralName,
+            yield return binding with {
+                GeneralId = binding.GeneralId ?? (binding.GeneralKey is null || binding.GeneralKey == primary.GeneralKey ? primary.GeneralId : null),
+                GeneralKey = binding.GeneralKey ?? primary.GeneralKey, GeneralName = binding.GeneralName ?? primary.GeneralName,
                 SkillId = binding.SkillId ?? primary.SkillId, SkillName = binding.SkillName ?? primary.SkillName,
                 LineText = binding.LineText ?? primary.LineText, Role = binding.Role ?? primary.Role };
     }

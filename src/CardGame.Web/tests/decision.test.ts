@@ -149,6 +149,33 @@ test('responses bind complete pairs, decline and exact choice IDs', () => {
   assert.equal(projectDecision(view, first.selectAction('take')).input()?.actionId, 'take')
 })
 
+test('丈八响应可使用已授权的木牛牌，付齐两张才绑定借刀目标，换提示不延续选择', () => {
+  const view = room([action('choice:pair','Choice',[2,8],[1])],'RespondSlash')
+  const me = view.game!.players[0]
+  me.equipment = [card(5,'ZhangbaSerpentSpear'),card(6,'WoodenOx')]
+  me.woodenOxGrainCount = 1
+  me.woodenOxGrain = [card(8,'Peach')]
+  const prompt = view.game!.pendingDecision!
+  prompt.choices = [{id:{value:'pair'},label:'丈八',description:'丈八',cards:[2,8],targets:[1],contentIds:[],
+    parameters:{response:'zhangba-slash',equipment:'ZhangbaSerpentSpear'}}]
+  const start = projectDecision(view)
+  assert.deepEqual(start.state.availableCards,[])
+  const spear = projectDecision(view,start.toggleSpear())
+  assert.deepEqual(spear.state.availableCards,[2,8])
+  const first = projectDecision(view,spear.selectCard(8))
+  assert.deepEqual(first.state.selectedTargets,[])
+  assert.equal(first.input(),null)
+  const draft = first.selectCard(2)
+  const complete = projectDecision(view,draft)
+  assert.deepEqual(complete.state.selectedTargets,[1])
+  assert.equal(complete.input()?.actionId,'choice:pair')
+  assert.deepEqual(complete.input()?.targetSeats,[])
+  prompt.promptId.value++
+  assert.equal(projectDecision(view,draft).state.spear?.selected,false)
+  me.equipment = []
+  assert.deepEqual(projectDecision(view).state.availableCards,[2,8])
+})
+
 test('only one viewer can answer a private general prompt; revisions invalidate old drafts', () => {
   const view = room([action('general:a', 'SelectGeneral', [], [],
     { general: { id: 'a', name: '甲', baseHp: 4, skills: [] } })], 'SelectGeneral')

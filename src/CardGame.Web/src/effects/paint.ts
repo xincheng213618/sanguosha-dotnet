@@ -9,7 +9,7 @@ import { bladeTiming, clamp, isSlash, type Beat } from './timeline'
 import { judgment, trick } from './tricks'
 
 function element(cue: BattleCue): Tone {
-  switch (cue.cardKind || cue.nature) {
+  switch (cue.kind === 'Damage' && cue.nature ? cue.nature : cue.cardKind || cue.nature) {
     case 'FireAttack':
     case 'FireSlash':
     case 'Fire': return 'fire'
@@ -27,30 +27,38 @@ function element(cue: BattleCue): Tone {
 }
 
 function deal(layout: Layout, cue: BattleCue, age: number, at: number, origin?: Spot) {
-  const { stage, center, anchors } = layout
-  const owner = layout.seat(cue.sourceSeat)
-  const start = origin ? layout.absolute(origin) : owner
+  const { stage, anchors } = layout
+  const center = layout.landing(cue)
+  const reveal = cue.kind === 'PublicReveal'
   const p = clamp(age / at)
-  const tone = element(cue)
+  const tone = reveal ? 'gold' : element(cue)
   const s = layout.size
   if (p === 1) {
     const after = (age - at) / 0.18
     stage.draw(stage.brush('halo', tone), center.x, center.y, s * (1 + after), s * 0.39, 0, pulse(after) * 0.7, true)
-    return
+    return center
   }
   const k = 1 - (1 - p) ** 2.2
+  const start = origin ? layout.absolute(origin) : layout.seat(cue.sourceSeat)
   const x = mix(start.x, center.x, k)
   const y = mix(start.y, center.y, k) - Math.sin(pi * k) * 0.46 * s
   const side = start.x < center.x ? 1 : -1
-  const tilt = 0.72 * Math.sin(pi * p) * side
-  const roll = 0.28 * tilt + side * 0.07 * (1 - p)
+  const sway = Math.sin(pi * p) * side
+  const roll = 0.20 * sway + side * 0.07 * (1 - p)
   const dest = Math.min(center.w, center.h / 1.4, s * 0.96)
   const w = mix(origin ? start.w : s * 0.32, dest, k) + s * 0.16 * Math.sin(pi * p)
   const alpha = origin ? 1 : clamp(p * 8)
-  const art = flyingCard(stage, cue, anchors.cardArt)
+  // Showing a card is not using it. Turn it over on its way out of the
+  // revealing player's hand, without looking up a private rank or card ID.
+  const hidden = reveal && p < .45
+  const tilt = !reveal ? .72 * sway : side * (hidden
+    ? 1.55 * (p / .45) ** 2
+    : -1.55 * (1 - out((p - .45) / .55)))
+  const art = hidden ? stage.back() : flyingCard(stage, cue, anchors.cardArt)
   stage.draw(stage.brush('halo', tone), x, y, w * 2.45, w * 2.66, roll, 0.56 * alpha, true)
   stage.face(art, x, y, w, roll, tilt, alpha)
   stage.draw(stage.brush('star', tone), x + (p - 0.5) * w, y - w * 0.65, s * 0.63, s * 0.43, roll, pulse(p) * 0.82, true)
+  return center
 }
 
 function blade(layout: Layout, start: Spot, target: Spot, age: number, tone: Tone, seed: number, relay = false) {
@@ -281,25 +289,76 @@ function dissipate(layout: Layout, seat: number, p: number, seed: number) {
 }
 
 function drawCards(layout: Layout, seat: number, cue: BattleCue, p: number) {
-  const { stage, size, center, anchors, host } = layout
-  const hand = seat === anchors.getViewerSeat?.() ? anchors.getHand()?.getBoundingClientRect() : null
-  const target = hand?.width ? {x:hand.left + hand.width/2 - host.left, y:hand.top + hand.height/2 - host.top} : layout.seat(seat)
-  // A public draw only carries a count. Even the local flight uses a back.
+  if (p <= 0 || p >= 1 || cue.drawCount === 0) return
+  const { stage, size, center } = layout
+  const target = layout.receive(seat)
+  // Stagger the backs and land the last one before the hand updates.
+  // Even when drawing for the viewer we only know a public count.
   const back = stage.back()
-  const count = Math.min(4, cue.drawCount || 1)
+  const count = Math.min(4, cue.drawCount ?? 1)
   const angle = Math.atan2(target.y - center.y, target.x - center.x)
+  const stagger = .13
   for (let i = 0; i < count; ++i) {
-    const t = clamp(p * 1.52 - 0.105 * i)
+    const t = (p - stagger * i) / (1 - stagger * (count - 1))
+    if (t <= 0 || t >= 1) continue
     const flight = (1 - Math.cos(pi * t)) / 2
-    const spread = (i - (count - 1) / 2) * Math.sin(t * pi)
-    const x = mix(center.x, target.x, flight) - size * Math.sin(angle) * spread * .25
-    const y = mix(center.y, target.y, flight) - size * Math.sin(t * pi) * .36 + size * Math.cos(angle) * spread * .25
-    const w = size * (.37 + Math.sin(pi * t) * .12)
-    stage.draw(stage.brush('swipe'), x, y, size * 1.44, size * .18, angle, pulse(t), true)
-    stage.draw(back, x, y, w, w * 1.4, .27 * spread + (1 - t) * .29, pulse(t))
-    stage.draw(stage.brush('star'), x + w*.39, y - w*.61, w * .82, w * .5, -.23, pulse(t), true)
+    const arc = Math.sin(t * pi)
+    const spread = (i - (count - 1) / 2) * arc
+    const x = mix(center.x, target.x, flight) - size * Math.sin(angle) * spread * .37
+    const y = mix(center.y, target.y, flight) - size * arc * .38 + size * Math.cos(angle) * spread * .37
+    const w = size * (.34 + arc * .21)
+    const alpha = pulse(t, .12, .19)
+    stage.draw(stage.brush('swipe'), x, y, size * 1.44, size * .18, angle, alpha, true)
+    stage.draw(back, x, y, w, w * 1.4, .34 * spread + (1 - t) * .29, alpha)
+    stage.draw(stage.brush('star'), x + w * .39, y - w * .61, w * .82, w * .5, -.23, alpha, true)
   }
-  stage.draw(stage.brush('halo'), target.x, target.y, size * 1.54, size * 1.4, 0, pulse((p - 0.45) * 1.8) * 0.56, true)
+  stage.draw(stage.brush('halo'), target.x, target.y, size * 1.54, size * 1.4, 0, pulse((p - .55) / .45) * .56, true)
+}
+
+function judgmentSpot(layout: Layout, seat: number) {
+  const { anchors, size, host } = layout
+  // The viewer's delayed tricks sit above the hand, the others' below
+  // their portrait. Avoid covering the portrait with the moving card.
+  if (seat === anchors.getViewerSeat?.()) {
+    const hand = anchors.getHand()?.getBoundingClientRect()
+    if (hand?.width) return { x: hand.left - host.left + .15 * size, y: hand.top - host.top - .12 * size }
+  }
+  const spot = layout.seat(seat)
+  return { x: spot.x + spot.w * .4, y: spot.y + spot.h * .47 }
+}
+
+function transferLightning(layout: Layout, cue: BattleCue, p: number) {
+  const next = cue.targetSeats?.[0]
+  if (next == null || next < 0 || cue.sourceSeat < 0 || next === cue.sourceSeat || p <= 0 || p >= 1) return
+  const { stage, size, anchors } = layout
+  const start = judgmentSpot(layout, cue.sourceSeat)
+  const end = judgmentSpot(layout, next)
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const distance = Math.hypot(dx, dy)
+  if (distance < 1) return
+  // Bend into the play area, even when two neighbours are across the top.
+  const side = dx * (stage.height / 2 - start.y) - dy * (stage.width / 2 - start.x) < 0 ? -1 : 1
+  // On the right edge the marks are outside both portraits. Allow enough
+  // room to go around the second portrait before dropping into its slot.
+  const outside = Math.min(start.x, end.x) > stage.width * .75
+  const bend = side * (outside ? Math.min(size * 1.53 / distance, .86) : Math.min(size * .58 / distance, .25))
+  const k = p * p * (3 - 2 * p)
+  const arc = 4 * k * (1 - k)
+  const x = start.x + dx * k - dy * bend * arc
+  const y = start.y + dy * k + dx * bend * arc
+  const w = size * (.18 + arc * .32)
+  const slope = bend * (4 - 8 * k)
+  const a = Math.atan2(dy + dx * slope, dx - dy * slope)
+  const alpha = pulse(p, .12, .16)
+  const tail = w * arc * 1.7
+  const glow = stage.brush('halo', 'thunder')
+  // The light stays with the travelling delayed trick. Only actual
+  // thunder damage can trigger a downward bolt or a hit reaction.
+  stage.draw(glow, x, y, w * 2.1, w * 2.5, 0, alpha * .74, true)
+  stage.draw(stage.brush('swipe', 'thunder'), x - tail * Math.cos(a) * .5, y - tail * Math.sin(a) * .5,
+    tail, w * .38, a, alpha, true)
+  stage.draw(flyingCard(stage, cue, anchors.cardArt), x, y, w, w * 1.4, .19 * Math.sin(p * pi * 2), alpha)
 }
 
 // The card leaves its owner, not the character who cast the trick. A hidden
@@ -349,6 +408,13 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
   const owner = layout.seat(cue.originSeat ?? cue.sourceSeat)
 
   switch (cue.kind) {
+    case 'PublicReveal':
+      if (!cue.harvest && cue.cardKind && cue.sourceSeat >= 0)
+        deal(layout, cue, age, beat.impact - beat.start, origin)
+      break
+    case 'LightningTransfer':
+      transferLightning(layout, cue, age / Math.max(.001, beat.impact - beat.start))
+      break
     case 'CardTransfer':
     case 'CardRemoved':
     case 'CardDiscard':
@@ -356,19 +422,20 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
       break
     case 'Judgment': judgment(layout, cue, p); break
     case 'Card':
-    case 'Response':
-      deal(layout, cue, age, beat.impact - beat.start, origin)
-      if (trick(layout, cue, p)) break
+    case 'Response': {
+      const landing = deal(layout, cue, age, beat.impact - beat.start, origin)
+      if (trick(layout, cue, p, landing)) break
       if (cue.cardKind === 'Dodge') dodge(layout, cue, p)
       else if (cue.kind === 'Card') {
         for (const seat of targets) {
           const target = layout.seat(seat)
-          if (isSlash(cue.cardKind) || cue.cardKind === 'Duel')
+          if (isSlash(cue.cardKind))
             blade(layout, owner, target, age - bladeTiming.start, tone, cue.sequence)
           else stage.draw(stage.brush('halo', tone), target.x, target.y, size * 1.74, size * 1.74, 0, pulse(p) * 0.44, true)
         }
       }
       break
+    }
     case 'ChainPropagation':
       for (const seat of targets) blade(layout, owner, layout.seat(seat), age, tone, cue.sequence, true)
       break
@@ -385,7 +452,7 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
       stage.draw(stage.brush('halo'), owner.x, owner.y, size * 1.82, size * 1.95, 0, pulse(p) * 0.41, true)
       break
     case 'Draw':
-      for (const seat of targets) drawCards(layout, seat, cue, p)
+      for (const seat of targets) drawCards(layout, seat, cue, age / Math.max(.001, beat.impact - beat.start))
       break
     case 'HpLoss':
     case 'Damage':
@@ -393,7 +460,8 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
     case 'Dying':
     case 'Recovery':
       for (const seat of targets) {
-        if (cue.kind === 'Damage') burst(layout, cue, seat, p)
+        if (cue.kind === 'Damage' && time >= beat.impact)
+          burst(layout, cue, seat, (time - beat.impact) / (beat.end - beat.impact))
         if (cue.kind === 'Recovery' || cue.kind === 'Rescued') heal(layout, seat, p, cue.sequence)
         if (time >= beat.impact) result(layout, cue, seat, p)
       }

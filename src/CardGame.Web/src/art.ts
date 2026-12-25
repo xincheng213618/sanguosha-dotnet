@@ -62,11 +62,21 @@ export function skins(id: string) {
   return original ? [{ id:'ink',name:'原创立绘',url: original }] : []
 }
 
-export function portrait(id: string, selected?: Record<string, string>, alternate?: string | null) {
+// The gallery, battle portrait and clothes button must agree on the edition
+// and the saved choice, even when a custom general borrows a portrait.
+export function skinChoice(id: string, selected?: Record<string, string>, alternate?: string | null) {
   const own = skins(id)
-  const options = !own.length && alternate ? skins(alternate.replaceAll('_','-')) : own
-  const choice = selected?.[id] ?? selected?.[artKey(id)] ?? (alternate && selected?.[alternate])
-  return (options.find(s => s.id === choice) ?? options[0])?.url ??
+  const fallback = !own.length && alternate ? alternate.replaceAll('_','-') : null
+  const list = fallback ? skins(fallback) : own
+  const key = artKey(fallback ?? id)
+  const choice = selected?.[id] ?? selected?.[key] ?? (alternate && selected?.[alternate])
+  const saved = choice ? Math.max(0,list.findIndex(s => s.id === choice)) : 0
+  return { list, key, saved }
+}
+
+export function portrait(id: string, selected?: Record<string, string>, alternate?: string | null) {
+  const {list,saved} = skinChoice(id,selected,alternate)
+  return list[saved]?.url ??
     (hasPortraitIndex ? '/art/lobby-featured-general.png' : '/art/lobby-river-city.png')
 }
 

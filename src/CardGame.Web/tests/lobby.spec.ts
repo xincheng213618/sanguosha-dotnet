@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test'
+
+test('大厅桌面和手机的模式按钮均可点，推荐武将可切换并直达台词', async ({page}) => {
+  await page.goto('/')
+  const button = (name:string) => page.getByRole('button',{name,exact:true})
+  await expect(button('玩法大厅')).toBeEnabled()
+  for (const [width,height] of [[1680,1008],[489,835],[320,568],[812,375]]) {
+    await page.setViewportSize({width,height})
+    for (const name of ['玩法大厅','联机房间','快速开局','单骑无双','山河图','武将图鉴']) {
+      await expect(button(name)).toBeInViewport({ratio:.98})
+      await button(name).click({trial:true})
+    }
+  }
+  await button('推荐孙策').click()
+  await expect(button('查看孙策的武将台词')).toBeVisible()
+  await button('推荐界徐盛').click()
+  await button('查看界徐盛的武将台词').click()
+  await expect(page).toHaveURL(/#voices\/boundary:xu-sheng$/)
+  await expect(page.locator('.voice-row')).toHaveCount(5)
+  await page.keyboard.press('Escape')
+  await expect(button('试听破军')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.gallery-wall')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/#voices/)
+})
+
+test('台词页可调音和打开牌局设置，逐层关闭保留当前选择和武将', async ({page}) => {
+  await page.setViewportSize({width:489,height:835})
+  await page.goto('/#voices/boundary:xu-sheng')
+  const book = page.getByRole('dialog',{name:'武将台词'})
+  await expect(book.locator('.voice-row')).toHaveCount(5)
+  const first = book.locator('.voice-select').first()
+  await first.click()
+  await expect(first).not.toBeChecked()
+  await book.getByRole('button',{name:'快捷音量'}).click()
+  const audio = book.getByRole('group',{name:'快捷音量'})
+  await audio.getByText('更多设置').click()
+  await audio.getByRole('slider',{name:'武将配音'}).fill('45')
+  await page.keyboard.press('Escape')
+  await expect(audio).toBeHidden()
+  await book.getByRole('button',{name:'设置',exact:true}).click()
+  const settings = page.getByRole('dialog',{name:'游戏设置'})
+  await expect(settings.getByRole('slider',{name:'武将配音'})).toHaveValue('45')
+  await settings.getByRole('button',{name:'牌局',exact:true}).click()
+  await page.keyboard.press('Escape')
+  await expect(settings).toHaveCount(0)
+  await expect(first).not.toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button',{name:'试听破军'})).toBeVisible()
+})
+
+test('推荐页分组和纵向名签，觉醒与临时技能展开当前版本的描述', async ({page}) => {
+  await page.setViewportSize({width:1680,height:1030})
+  await page.goto('/')
+  await page.getByRole('button',{name:'武将图鉴',exact:true}).click()
+  await page.getByRole('button',{name:'推荐',exact:true}).click()
+  await expect(page.locator('.gallery-wall h3')).toHaveText(['推荐武将','新品武将'])
+  await expect(page.locator('.gallery-tile')).toHaveCount(18)
+  const sunCe = page.locator('[data-general="classic:sun-ce"]')
+  const pair = page.locator('[data-general="boundary:guan-xing-zhang-bao"]')
+  for (const tile of [sunCe,pair]) {
+    const faction = (await tile.locator('.portrait-faction').boundingBox())!
+    const name = (await tile.locator('.portrait-marks strong').boundingBox())!
+    expect(name.y).toBeGreaterThanOrEqual(faction.y + faction.height - 1)
+  }
+  await sunCe.click()
+  await expect(page.locator('.derived-skill b')).toHaveText(['英姿','英魂'])
+  const soul = page.locator('.general-skill').filter({hasText:'魂姿'})
+  await expect(soul.locator('.skill-description > p')).toContainText('获得技能“英姿”和“英魂”。')
+  await expect(soul.locator('.derived-skill').last()).toContainText('（X为你已损失的体力值）')
+  await page.getByRole('button',{name:'试听英姿'}).click()
+  await expect(page.locator('.voice-bubble')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await pair.click()
+  await expect(page.locator('.derived-skill b')).toHaveText(['武圣','咆哮'])
+  await expect(page.locator('.derived-skill').first()).toContainText('方块【杀】无距离限制')
+  await page.keyboard.press('Escape')
+  await page.getByLabel('搜索武将或技能').fill('孔融')
+  await expect(page.locator('.gallery-wall h3')).toHaveText(['新品武将'])
+})

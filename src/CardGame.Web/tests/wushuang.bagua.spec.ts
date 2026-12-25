@@ -41,8 +41,23 @@ function assistView(before:boolean) {
   return v
 }
 
-async function connect(page: Page, assist=false) {
-  let view = assist ? assistView(true) : responseView([dodge,hit,skip,activate])
+async function connect(page: Page, scenario:'slash'|'assist'|'barrage'|'reveal'='slash') {
+  const assist = scenario === 'assist'
+  function step(before:boolean) {
+    if (assist) return assistView(before)
+    const v = responseView(before ? [dodge,hit,skip,activate] : [answer('new-card','dodge','打出闪',[2]),hit])
+    if (scenario === 'barrage') {
+      delete v.game!.wushuang
+      Object.assign(v.room,{modeId:'identity:classic-8',modeName:'山前战场'})
+      Object.assign(v.game!.pendingDecision!,{incomingCard:'ArrowBarrage',prompt:'是否打出【闪】响应【万箭齐发】？'})
+    }
+    if (scenario === 'reveal') {
+      delete v.game!.wushuang
+      v.actions.push(action('reveal','RevealGeneral',[],[],{label:'亮出主将'}))
+    }
+    return v
+  }
+  let view = step(true)
   const sent: RoomInput[] = []
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.addInitScript(id => sessionStorage.setItem('card.seat',JSON.stringify({
@@ -54,7 +69,7 @@ async function connect(page: Page, assist=false) {
   await page.route(url + '/input',async r => {
     const input: RoomInput = r.request().postDataJSON()
     sent.push(input)
-    const next = assist ? assistView(false) : responseView([answer('new-card','dodge','打出闪',[2]),hit])
+    const next = step(false)
     next.version = view.version + 1
     next.game!.pendingDecision!.revision = next.game!.revision = input.expectedRevision + 1
     next.game!.pendingDecision!.promptId.value = input.promptId + 1
@@ -96,7 +111,7 @@ test('单骑替他人出闪时先确认八卦，跳过仍可按原求闪对象�
   expect(state.availableCards).toEqual([])
   expect(state.availableTargets).toEqual([])
   expect(state.bagua?.activate.id).toBe('choice:assist-armor')
-  const sent = await connect(page,true)
+  const sent = await connect(page,'assist')
   await page.getByRole('button',{name:'不发动',exact:true}).click()
   await expect(page.locator('.decision .hint')).toContainText('替张飞')
   await page.locator('.hand-card').nth(1).click()
@@ -106,13 +121,33 @@ test('单骑替他人出闪时先确认八卦，跳过仍可按原求闪对象�
   ])
 })
 
-test('缺少真实跳过动作或不是单骑模式时保留服务端的普通响应项',() => {
+test('山前战场万箭齐发先问八卦，判定未出闪时再用新提示中的手牌',async ({page}) => {
+  const sent = await connect(page,'barrage')
+  await expect(page.locator('.decision button')).toHaveText(['发动','不发动'])
+  await expect(page.locator('.hand-card.playable')).toHaveCount(0)
+  await page.getByRole('button',{name:'发动',exact:true}).click()
+  await expect(page.locator('.decision .hint')).toContainText('万箭齐发')
+  await page.locator('.hand-card.playable').click()
+  await page.locator('.decision button.primary').click()
+  await expect.poll(() => sent.map(i => [i.actionId,i.promptId])).toEqual([
+    ['choice:use-armor',11],['choice:new-card',12],
+  ])
+})
+
+test('八卦先问不会挡住国战中独立的亮将选项', async ({page}) => {
+  const sent = await connect(page,'reveal')
+  await expect(page.locator('.hand-card.playable')).toHaveCount(0)
+  await page.getByRole('button',{name:'亮出主将',exact:true}).click()
+  await expect.poll(()=>sent.map(s=>s.actionId)).toEqual(['reveal'])
+})
+
+test('身份局也先询问八卦，缺少真实跳过动作时保留服务端普通响应项',() => {
   const view: RoomView = responseView([dodge,hit,skip,activate])
+  delete view.game!.wushuang
+  view.room.modeId = 'identity:classic-5'
+  expect(projectDecision(view).state.actions.map(a => a.id)).toEqual(['choice:use-armor','choice:keep-armor'])
+  expect(projectDecision(view).state.availableCards).toEqual([])
   const missingSkip = {...view,actions:view.actions.filter(a => a.id !== 'choice:keep-armor')}
   expect(projectDecision(missingSkip).state.availableCards).toContain(2)
   expect(projectDecision(missingSkip).state.options.map(a => a.id)).toContain('choice:hit')
-  delete view.game!.wushuang
-  view.room.modeId = 'identity:classic-5'
-  expect(projectDecision(view).state.actions).toEqual(view.actions)
-  expect(projectDecision(view).state.availableCards).toContain(2)
 })

@@ -38,7 +38,8 @@ internal sealed partial class CoreGameEngineCardUseDebitsRuntime
         if (!_coreGameEngineCardUseDebitsCardUseDebitPhaseInstanceIdCardUseDebitsRefundedCardUseDebitsAccess._cardUseDebits.TryAdd(action.ActionId, identity))
             throw new InvalidOperationException("A card action cannot debit its Slash quota twice.");
         _coreCurrentTurnStatisticsSlashCountThisTurnAccess._slashCountThisTurn++;
-        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(new CardUseDebitRecordedEvent(identity));
+        _kernelCoreGameEngineRuleProgressionOperations.AdvanceEventRulesAndQueueFact(
+            new CardUseDebitRecordedEvent(identity) { CardUseFrameId = cardUseFrameId });
         return true;
     }
 

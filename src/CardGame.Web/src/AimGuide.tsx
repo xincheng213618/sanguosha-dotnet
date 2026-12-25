@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 export type Aim = { id: number; x: number; y: number; tip?: {x: number; y: number; seat?: number} }
 
 export function targetAt(x: number, y: number) {
-  const actor = document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-fx-seat]')
+  const hit = document.elementFromPoint(x,y)
+  if (hit?.closest('.hand-peek-trigger,.hand-peek,.change-skin')) return
+  const actor = hit?.closest<HTMLElement>('[data-fx-seat]')
   if (actor) return Number(actor.dataset.fxSeat)
 }
 

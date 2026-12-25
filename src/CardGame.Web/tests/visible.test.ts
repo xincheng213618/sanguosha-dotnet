@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { centerCards, describe, impact, opening, type VisibleTable } from '../src/game/visible.ts'
+import { centerCards, describe, impact, opening, retainedHands, type VisibleTable } from '../src/game/visible.ts'
 import type { BattleCue, PlayerSnapshot } from '../src/game/protocol.ts'
 import { card, player } from './fixtures.ts'
 
@@ -8,6 +8,80 @@ function cue(kind: string, extra: Partial<BattleCue> = {}): BattleCue {
   return { sequence: 1, revision: 15, kind, label: '杀', actorName: '关羽',
     sourceSeat: 0, targetSeats: [1], nature: 'Normal', ...extra }
 }
+
+test('播放期间只保留前后快照都能确认的公开牌面，不透出后续摸牌', () => {
+  const slash = {kind:'Slash',suit:'Club' as const,rank:7,rankText:'7',displayName:'杀'}
+  const card = {kind:'Peach',suit:'Heart' as const,displayName:'桃'}
+  const before = {1:[slash,slash],2:[card]}
+  const after = {1:[slash,card],3:[slash]}
+  const publicHands = retainedHands(before,after)
+  assert.deepEqual(publicHands,{1:[slash]})
+  assert.deepEqual(retainedHands(before,undefined),undefined)
+  assert.equal(before[1].length,2)
+  assert.equal(after[1].length,2)
+  const table: VisibleTable = {players:[player(0),player(1)],current:1,log:[],publicHands,piles:{draw:31,discard:9}}
+  const step = impact(table,cue('Draw',{sourceSeat:1,drawCount:2}))
+  assert.equal(step.players[1].handCount,6)
+  assert.deepEqual(step.players[1].hand,[])
+  assert.deepEqual(step.publicHands,{1:[slash]})
+  assert.deepEqual(step.piles,{draw:29,discard:9})
+})
+
+test('同一批次连续 AI 出牌按落点更新上限，响应不抢计数，额外回合清空旧次数', () => {
+  const table:VisibleTable = {players:[player(0),player(1)],current:0,viewer:0,log:[]}
+  const counters = {handCount:15,handLimit:3,slashCount:4,slashLimit:1}
+  const first = impact(table,cue('Card',{sourceSeat:1,cardKind:'Slash',counters}))
+  assert.equal(first.current,1)
+  assert.deepEqual(first.players[1],{...player(1),...counters})
+  assert.deepEqual(first.players[1].hand,[])
+  const reply = impact(first,cue('Response',{sourceSeat:0,cardKind:'Dodge'}))
+  assert.equal(reply.current,1)
+  assert.equal(reply.players[1].slashCount,4)
+  const again = impact(reply,cue('Turn',{sourceSeat:1}))
+  assert.equal(again.players[1].handLimit,undefined)
+  assert.equal(again.players[1].slashCount,undefined)
+  const start = impact(first,cue('Turn',{sourceSeat:1,counters:{handCount:4,handLimit:3}}))
+  assert.equal(start.players[1].handCount,4)
+  assert.equal(start.players[1].handLimit,3)
+  assert.equal(start.players[1].slashCount,undefined)
+  assert.equal(impact(start,cue('Draw',{sourceSeat:1,drawCount:2})).players[1].handCount,6)
+  const next = impact(again,cue('Card',{sourceSeat:1,cardKind:'Peach',counters:{...counters,handCount:13,slashCount:0}}))
+  assert.equal(next.players[1].handCount,13)
+  assert.equal(next.players[1].slashCount,0)
+})
+
+test('铁索、翻面与闪电转移分别落在自己的演出时点', () => {
+  const lightning = card(81,'Lightning')
+  const table:VisibleTable = {players:[{...player(0),judgment:[lightning]},player(1)],current:0,log:[]}
+  const chain = impact(table,cue('ChainState',{isChained:true}))
+  assert.equal(chain.players[1].isChained,true)
+  assert.equal(chain.players[0].isChained,false)
+  const flip = impact(chain,cue('FaceState',{sequence:2,isFaceDown:true}))
+  assert.equal(flip.players[1].isFaceDown,true)
+  assert.equal(flip.players[0].judgment.length,1)
+  const shift = impact(flip,cue('LightningTransfer',{sequence:3}))
+  assert.deepEqual(shift.players[0].judgment,[])
+  assert.deepEqual(shift.players[1].judgment,[lightning])
+  assert.deepEqual(table.players[0].judgment,[lightning])
+  const reset = impact(shift,cue('ChainState',{sequence:4,isChained:false}))
+  assert.equal(reset.players[1].isChained,false)
+  assert.equal(reset.players[1].isFaceDown,true)
+})
+
+test('决斗和无懈只展示同一轮交锋的牌，不跨来源或锦囊拼成三张', () => {
+  const duel = cue('Card',{cardKind:'Duel'})
+  const a = cue('Response',{sequence:2,sourceSeat:1,duelOpponentSeat:0,cardKind:'Slash'})
+  const b = cue('Response',{sequence:3,sourceSeat:0,duelOpponentSeat:1,cardKind:'Slash'})
+  const render = (first:BattleCue,prev:BattleCue,last:BattleCue) =>
+    centerCards({players:[],current:0,log:[first,prev,last],lastCard:last})
+  assert.deepEqual(render(duel,a,b),[duel,a,b])
+  assert.deepEqual(render(duel,{...a,duelOpponentSeat:3},b),[duel,b])
+  const counter = {...a,cardKind:'Nullification',chainDepth:1,effectCardKind:'Duel'}
+  const restore = {...b,cardKind:'Nullification',chainDepth:2,effectCardKind:'Duel'}
+  assert.deepEqual(render(duel,counter,restore),[duel,counter,restore])
+  assert.equal(render(duel,counter,{...restore,effectCardKind:'Snatch'}).length,1)
+  assert.deepEqual(render(duel,{...counter,effectCardKind:'Snatch'},restore),[duel,restore])
+})
 
 test('顺手与过拆只移动对应区域的公开牌，暗手牌不使用旧展示或结算后的私有信息', () => {
   const armor = card(7, 'BaguaFormation')

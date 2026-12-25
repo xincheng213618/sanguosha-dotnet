@@ -20,7 +20,9 @@ import type { JoinRoomResult, LanAction, LanMode, RoomConnection, RoomInput, Roo
 function prepare(view: RoomView, action: LanAction): RoomInput | null {
   let model = projectDecision(view)
   if (model.state.shopActions.includes(action)) return model.shopInput(action.id)
+  if (model.state.bagua && !model.state.actions.includes(action)) return null
   const pick = (draft: Draft) => { model = projectDecision(view, draft) }
+  if (model.state.spear?.ids.has(action.id)) pick(model.toggleSpear())
   if (action.skillId && model.state.railSkills.has(action.skillId) && !model.state.options.includes(action))
     pick(model.selectSkill(action.skillId))
   if (action.kind === 'UseProgramSkill' && !model.state.selectedAction &&

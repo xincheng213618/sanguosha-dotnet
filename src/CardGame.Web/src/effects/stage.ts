@@ -4,6 +4,7 @@ import { CanvasRenderer, CanvasSource, Container, PerspectiveMesh, Sprite, Textu
 import { clamp } from './timeline'
 import { pigment, type Pigment, type Tone } from './textures'
 import { arrow, banner, cardBack, dust, judgeSeal, link, petal } from './ornaments'
+import { duelSword, warShield, wardArc } from './trickArt'
 import backUrl from './zhu-lu-back.webp'
 
 const init = { width: 1, height: 1, backgroundAlpha: 0, skipExtensionImports: true }
@@ -59,7 +60,7 @@ export class Stage {
     this.image(backUrl)
     this.prepare(() => this.back())
     for (const [id, build] of Object.entries({
-      arrow, pennant:banner, dust, judgment:judgeSeal, 'peach-flower':petal,
+      arrow, pennant:banner, dust, duelSword, warShield, wardArc, judgment:judgeSeal, 'peach-flower':petal,
       link: () => link(false), 'link-near': () => link(true),
     })) this.prepare(() => this.texture(id,build))
   }

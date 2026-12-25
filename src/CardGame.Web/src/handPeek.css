@@ -1,0 +1,32 @@
+.hand-peek {
+  --peek-card:clamp(58px,min(8vw,12.4dvh),200px);
+  --peek-width:calc(100vw - 24px);
+  position:fixed; z-index:24; width:max-content; max-width:calc(100vw - 12px);
+  padding:5px; border:1px solid #967956; border-radius:5px;
+  background:linear-gradient(#322319c9,#170f0bdb);
+  box-shadow:0 2px 8px #0c07049c,inset 0 0 0 1px #17100a,inset 0 0 0 2px #c6ab814d;
+  font:600 clamp(13px,calc(var(--peek-card)*.18),30px)/1.4 var(--serif);
+  text-shadow:0 1px 2px #100900; color:#f3e4c8;
+}
+.hand-peek-title { margin:0 .15em .15em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.hand-peek-title b,.hand-peek-stack strong { color:#f5d64f }
+.hand-peek-empty { padding:.65em; color:#ccb68e; text-align:center }
+.hand-peek-row {
+  display:flex; gap:2px; overflow-x:auto; max-width:min(var(--peek-width),calc(var(--peek-card)*8.2));
+  align-items:flex-start; scrollbar-width:thin; overscroll-behavior:contain;
+}
+.hand-peek-row .card-face { width:var(--peek-card); flex:none; filter:none }
+.hand-peek-stack {
+  display:flex; position:relative; flex:none;
+  width:min(calc(var(--peek-card)*var(--span)),calc(var(--peek-width) - 2px - var(--peek-card)));
+}
+.hand-peek-stack > span { min-width:0; flex:1 }
+.hand-peek-stack > span:last-of-type { flex:0 0 var(--peek-card) }
+.hand-peek-stack strong {
+  position:absolute; bottom:2%; left:1px; right:1px; background:#080705c9;
+  text-align:center; line-height:1.7; white-space:nowrap; font-size:clamp(11px,calc(var(--peek-card)*.16),27px);
+}
+@media (orientation:portrait) {
+  /* Leave a side seat visible when its fan contains a long run of backs. */
+  .hand-peek { --peek-card:clamp(50px,15vw,125px); --peek-width:calc(74vw - 22px) }
+}

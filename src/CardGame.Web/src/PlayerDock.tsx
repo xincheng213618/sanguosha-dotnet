@@ -3,9 +3,10 @@ import { ArrowDownAZ } from 'lucide-react'
 import { cardIndex } from './art'
 import { DuelTactics, duelTactics, TacticName } from './DuelSkills'
 import { TacticMark } from './BattlePlayer'
-import { cardLabel, EquipmentIcon } from './BattleCards'
+import { cardLabel } from './BattleCards'
+import { equipmentSlot, equipmentSlots, EquipmentStrip } from './EquipmentStrip'
 import { generals } from './game/board'
-import { cardPip, playerPiles } from './game/materials'
+import { playerPiles } from './game/materials'
 import type { GeneralSkill, PlayerSnapshot, RoomView } from './game/protocol'
 import type { Decision } from './game/useDecision'
 import type { HandOrder } from './game/useTableTools'
@@ -16,10 +17,6 @@ type DockProps = {
   self: PlayerSnapshot
   d?: Decision
   inspect: () => void
-}
-
-const slotLabels: Record<string,string> = {
-  Weapon:'武器', Armor:'防具', DefensiveHorse:'防御坐骑', OffensiveHorse:'进攻坐骑', Treasure:'宝物',
 }
 
 export function SortHand({order,d,catalog}: {order:HandOrder; d?:Decision; catalog:CardText[]}) {
@@ -34,12 +31,13 @@ export function Gear({self,d,inspect,hideEmptyMounts,duel}: DockProps & {hideEmp
   // Expanded and abolished slots are seat state. Leave a usable equipment
   // card at its own slot during payment, even on a phone.
   const remaining = new Set(self.equipment)
-  const slots = Object.entries(slotLabels).flatMap(([slot,name]) => {
-    const cards = self.equipment.filter(card => card.occupiedEquipmentSlot === slot ||
-      (!card.occupiedEquipmentSlot && cardIndex.get(card.kind)?.slot === name))
+  const slots = equipmentSlots.flatMap(([slot,name]) => {
+    const cards = self.equipment.filter(card => equipmentSlot(card) === slot)
     cards.forEach(card => remaining.delete(card))
     const capacity = self.isEquipmentAreaAbolished ? 0 : self.equipmentSlotCapacities?.[slot] ?? 1
-    if (duel && slot === 'Treasure' && capacity === 1 && !cards.length) return []
+    // Shanhe reserves the treasure slot and folds empty mounts. Other tables
+    // show four base slots until a treasure is worn, expanded or abolished.
+    if ((duel || !hideEmptyMounts) && slot === 'Treasure' && capacity === 1 && !cards.length) return []
     const mount = slot === 'DefensiveHorse' || slot === 'OffensiveHorse'
     const length = hideEmptyMounts && mount && capacity > 0 ? cards.length : Math.max(1,capacity,cards.length)
     return Array.from({length}, (_,i) =>
@@ -53,24 +51,26 @@ export function Gear({self,d,inspect,hideEmptyMounts,duel}: DockProps & {hideEmp
           title={name + (disabled ? '栏已废除' : '')}>{name}</span>
         const effects = d?.actions.filter(a => a.kind === 'UseEquipmentEffect' && a.equipmentKind === card.kind)
         const effect = effects?.length === 1 ? effects[0] : undefined
+        const spear = d?.spear?.cardId === card.id ? d.spear : undefined
         const payable = d?.availableCards.includes(card.id)
-        const selected = d?.selectedCards.includes(card.id) || !!effect && d?.selectedAction?.id === effect.id
-        const usable = !d?.disabled && (effect || payable)
+        const selected = spear?.selected || d?.selectedCards.includes(card.id) || !!effect && d?.selectedAction?.id === effect.id
+        const usable = !d?.disabled && (effect || payable || spear)
         const label = cardLabel(card)
         const conversion = d?.viewAs.get(card.id)
         const asCard = conversion && cardIndex.get(conversion)?.displayName
-        return <button key={card.id} title={label + (effect ? ' · ' + effect.label : '')}
+        return <button key={card.id} title={label + (effect ? ' · ' + effect.label :
+          spear && !payable ? ' · 选择两张手牌当【杀】打出' : '')}
           aria-label={label} aria-pressed={!!selected} data-equipment-id={card.id}
           className={'gear-slot' + (usable ? ' usable' : '')} onClick={() => {
             if (!d || d.disabled) return inspect()
             if (payable) return d.selectCard(card.id)
+            if (spear) return d.toggleSpear()
             if (!effect) return inspect()
             if (selected) d.clear()
             else d.submitAction(effect.id)
           }}>
-          <EquipmentIcon card={card}/><span>{card.displayName}</span>
+          <EquipmentStrip card={card}/>
           {asCard && <b className="gear-conversion">{asCard}</b>}
-          <small className={card.suit === 'Diamond' || card.suit === 'Heart' ? 'red' : ''}>{cardPip(card)}</small>
         </button>
       })}
     </div>
@@ -195,6 +195,7 @@ export function SkillRail({self,d,inspect,view}: DockProps & {view?:RoomView}) {
         return <button key={i} ref={selected ? activeButton : undefined} className={'skill-button' + (usable ? ' usable' : '')} data-skill={s.id}
           style={{backgroundImage:'url(/art/Table/selfseat__skill' + frame + (usable || selected ? '_up' : '_disabled') + '.png)'}}
           aria-label={s.name} aria-pressed={selected || usable ? selected : undefined}
+          title={d?.showSkillHints ? s.description : undefined}
           onClick={() => { if (usable) d!.selectSkill(s.id!); else inspect() }}>
           <span className={s.name.length > 2 ? 'long-skill' : undefined}>{s.name}</span>
         </button>

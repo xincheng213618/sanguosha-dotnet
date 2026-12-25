@@ -9,12 +9,13 @@ const calligraphy = '"Ma Shan Zheng", STXingkai, STKaiti, KaiTi, "Kaiti SC", "No
 export function faceAssets(stage: Stage, cue: BattleCue, cardArt: BattleAnchors['cardArt']) {
   const card = cue.publicCard
   const art = stage.image(cardArt(cue.cardKind || card?.kind || ''))
-  if (!card?.suit || card.suit === 'None' || !card.rankText) return { art }
-  const red = card.suit === 'Heart' || card.suit === 'Diamond'
+  const suit = card?.suit ?? cue.revealedSuit
+  if (!suit || suit === 'None') return { art }
+  const red = suit === 'Heart' || suit === 'Diamond'
   return {
     art,
-    rank: stage.image(cardArt('rank-' + (red ? 'red_' : 'black_') + card.rankText)),
-    suit: stage.image(cardArt('suit-' + card.suit.toLowerCase())),
+    rank: card?.rankText ? stage.image(cardArt('rank-' + (red ? 'red_' : 'black_') + card.rankText)) : undefined,
+    suit: stage.image(cardArt('suit-' + suit.toLowerCase())),
   }
 }
 
@@ -72,10 +73,8 @@ export function flyingCard(stage: Stage, cue: BattleCue, cardArt: BattleAnchors[
       c.font = `bold 80px ${calligraphy}`
       c.fillText(title, 93, 156, 158)
     }
-    if (suit && rank) {
-      c.drawImage(rank, 9, 14, 28, 25)
-      c.drawImage(suit, 9, 44, 28, 25)
-    }
+    if (rank) c.drawImage(rank, 9, 14, 28, 25)
+    if (suit) c.drawImage(suit, 9, 44, 28, 25)
     return c.canvas
   })
 }

@@ -420,6 +420,7 @@ public sealed partial class GameRoom
                 game?.PendingDecision?.Kind == DecisionKind.SelectGeneral &&
                 string.IsNullOrEmpty(game.Players[seat].GeneralId) ? Setup : null,
             Cues = _feed.Snapshot,
+            PublicHands = _feed.Hands.ForViewer(game),
             Summary = FinalSummary(seat),
             WushuangTactics = LanActions.DescribeTactics(game),
             StageText = ActivityStage(game),
@@ -434,6 +435,7 @@ public sealed partial class GameRoom
     {
         var committed = _game!.Events.Skip(start).ToArray();
         _feed.Append(committed, host);
+        _feed.Hands.CheckDepartures(committed, _game.CardMovements);
         foreach (var envelope in committed)
         {
             if (Mode.Category == "activity") ObserveActivity(envelope.Payload);

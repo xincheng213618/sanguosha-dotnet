@@ -33,6 +33,7 @@ internal interface IPlayerViewRulesQueries
     SkillBindingShard GetSkillBindingShard(CharacterState player);
     int? GetIncomingFixedDamageCap(CharacterState player, IReadOnlySet<string>? visibleSkillIds);
     int GetHandLimit(CharacterState player);
+    (int Count, int Limit) GetSlashQuota(CharacterState player);
     IReadOnlyList<OriginalHandEntitySnapshot>? ProjectOriginalHandEntities(int ownerSeat, int viewerSeat, bool revealAll);
     IReadOnlyDictionary<string, int>? GetConfiguredConversionTierSnapshot(CharacterState player);
     IReadOnlyList<ProgramAlternatingChoiceStateSnapshot>? GetAlternatingChoiceStateSnapshot(CharacterState player);

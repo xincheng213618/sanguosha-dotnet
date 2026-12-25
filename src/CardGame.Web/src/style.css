@@ -33,7 +33,7 @@ input::placeholder { color: #c8bda983 }
 img { display: block; user-select: none; -webkit-user-drag: none }
 svg { flex: none; stroke-width: 1.65 }
 b, strong { font-weight: 600 }
-.bar, .row, .tools, .identity, .text-button, .room-code, .general-title, .room-start, .link-badge { display: flex; align-items: center; gap: 12px }
+.bar, .row, .tools, .identity, .text-button, .room-code, .room-start, .link-badge { display: flex; align-items: center; gap: 12px }
 .bar { justify-content: space-between }
 .tools { gap: 8px }
 .grow { flex: 1; min-width: 0 }
@@ -79,44 +79,9 @@ b, strong { font-weight: 600 }
   display: flex; flex-direction: column;
   background: #30241d url('/art/lobby-river-city.png') left 52% / cover no-repeat;
 }
-.home::before, .home::after, .home-hero { content: ''; position: absolute; inset: 0; pointer-events: none }
-.home::before {
-  z-index: -3;
-  background: radial-gradient(ellipse 48% 47% at 26% 41%,#ffeacebf 0%,#ffe8bd91 46%,transparent 92%),linear-gradient(90deg,#52261422,transparent 40%,#31110e);
-}
-.home-hero {
-  left: 36%; z-index: -2;
-  background: url('/art/lobby-featured-general.png') center 10% / cover;
-  transform: scaleX(-1);
-  mask-image: linear-gradient(80deg,black 59%,#000b 70%,#0002 87%,transparent 94%);
-}
-.home::after { z-index: -1; background: linear-gradient(180deg,#170c08bd 0%,#1f100645 10%,transparent 22%,transparent 68%,#160e0c42 80%,#100d0be8 100%),linear-gradient(90deg,transparent 72%,#1909094d) }
-.home-header, .home-footer { padding: clamp(18px,3.3vh,42px) clamp(20px,4vw,82px) }
-.home-header .tools { gap: 12px }
-.home-header .icon { border: 1px solid #f5d39382; background: #27171473; box-shadow: inset 0 0 0 3px #2a150f9e; width: 44px; height: 44px }
-.identity { text-align: left; text-shadow: 0 2px 5px #260806 }
-.identity img { width: clamp(46px,5vw,62px); aspect-ratio: 1; object-fit: cover; object-position: center 20%; border-radius: 50%; border: 2px solid #f7d69a; box-shadow: 0 0 0 3px #190d0b80,0 4px 16px #230e0966 }
-.identity b { display: flex; align-items: center; gap: 12px; font-size: 18px; max-width: 45vw; overflow: hidden; text-overflow: ellipsis }
-.identity small { color: #fff3d9 }
-.home-entry {
-  margin: auto auto auto max(7vw,40px); width: min(40vw,660px); display: grid; justify-items: center;
-  padding: 3vh 0 4.2vh; filter: drop-shadow(0 7px 12px #27111028);
-}
-.masthead { text-align: center; color: #281610; margin-bottom: clamp(18px,4.6vh,62px); width:100% }
-.masthead .kicker { white-space:nowrap }
 .kicker { font: 700 clamp(15px,1.35vw,23px) var(--serif); letter-spacing: .24em; display: flex; justify-content: center; align-items: center; gap: 1.1em }
 .kicker::after, .kicker::before { content: ''; height: 1px; width: 4.5em; background: linear-gradient(90deg,currentColor,transparent) }
 .kicker::before { transform: rotate(180deg) }
-.masthead h1 { position: relative; width:max-content; left:-.07em; font: clamp(65px,9.55vw,162px)/1.21 var(--brush); letter-spacing: -.065em; margin: .05em auto 0; white-space: nowrap; transform: rotate(-4deg) skewX(-8deg); text-shadow: 2px 2px #fff1d058 }
-.masthead h1::after { content: '三國'; position: absolute; bottom: 4%; right: -6%; writing-mode: vertical-rl; letter-spacing: 1px; font: .15em var(--brush); border: 2px solid #9c2919; border-radius: 3px; color: #fff1d0; background: #9c2919; transform: rotate(4deg); padding: 3px 0 }
-.home-entry .hero-action, .home-entry .modes { width: min(100%,clamp(312px,26vw,430px)) }
-.hero-action { font: clamp(23px,2.05vw,33px) var(--brush); letter-spacing: .25em; min-height: clamp(56px,7.8vh,80px); --corner: 15px; margin-top: clamp(9px,1.8vh,18px); gap: .65em }
-.hero-action svg { height: 1em; width: 1em; stroke-width: 1.6; color: #f8d696 }
-.hero-action svg:last-child { position: absolute; right: .9em; opacity: .7; width: .75em }
-.home-footer { display: flex; gap: 2.8vw }
-.home-footer button { display:flex; align-items:center; gap: 10px; font: 700 clamp(15px,1.3vw,20px) var(--serif); letter-spacing: .12em; height: 48px; color: var(--paper); text-shadow: 0 1px 4px #180b09 }
-.home-footer button svg { color: var(--gold); width: 1.25em; height: 1.25em }
-.home-footer button:hover { color: var(--gold) }
 .modes, .segments { display: flex; align-items: center; gap: 12px }
 .modes { width: 100%; justify-content: space-between }
 .segments { flex: auto; gap: 2px; border: 1px solid #bda57887; background: #181816da; padding: 3px; border-radius: 4px }
@@ -141,20 +106,10 @@ dialog.rooms { width: min(92vw,544px) }
 .avatars { display: grid; gap: 7px; grid-template-columns: repeat(7,1fr) }
 .portrait { border: 1px solid #bda57875; aspect-ratio: 4/5; min-width: 0; width: 100%; overflow: hidden; border-radius: 3px }
 .portrait[aria-pressed=true] { border-color: #ffdf8e; box-shadow: 0 0 0 2px #f0c265 }
-.portrait img, .showcase > img { width: 100%; height:100%; object-fit: cover; object-position: center 15% }
-.library { display: grid; grid-template-columns: 40% minmax(0,1fr); gap: 26px }
-.showcase { position: relative; min-height: 370px; border: 1px solid #a28656 }
-.showcase > img { position: absolute; inset:0 }
-.skin-stepper { position:absolute; bottom:0; left:0; right:0; background: linear-gradient(transparent,#060d10ed 35%); padding: 36px 10px 12px; display: flex; justify-content: space-between; align-items: center; text-align: center }
-.skin-stepper small { display: block; font: 12px/1.7 Georgia,serif; letter-spacing: .1em }
-.skin-stepper button { padding: 6px }
-.general-title { gap: 9px; color: #efd18a; margin-bottom: 16px }
-.general-title h2 { font-size: 37px; color: var(--paper) }
+.portrait img { width: 100%; height:100%; object-fit: cover; object-position: center 15% }
 .tag { font: 21px var(--brush); background: #983e2e; padding: 4px 6px; border: 1px solid #f6d699a8; color: white }
-.general-copy p,.rules p { font-size: 15px; line-height: 1.85; margin-bottom: 15px }
-.general-copy b, .rules b { color: var(--gold); margin-right: .8em }
-.general-copy .secondary { min-height: 36px; font-size: 14px }
-.general-copy .secondary:disabled { opacity: .82 }
+.rules p { font-size: 15px; line-height: 1.85; margin-bottom: 15px }
+.rules b { color: var(--gold); margin-right: .8em }
 .rules > div { padding: 7px 0; font-size: 15px }
 .rooms-list { min-height: 112px; max-height: 33vh; overflow-y: auto }
 .rooms-list button, .rooms-list button span:last-child { display: flex; align-items: center; justify-content: space-between; gap: 10px }
@@ -202,30 +157,12 @@ dialog.rooms { width: min(92vw,544px) }
 .room-start button { min-width: 150px; min-height: 49px }
 .waiting-tip { margin-top:12px; color:#ded2bb; font-size:14px }
 @media (max-width:820px) {
-  .home-entry { width:46vw; margin-left:5vw }
-  .home-footer { gap:20px }
-  .home-header .tools { gap:6px }
-  .library { grid-template-columns: 42% minmax(0,1fr); gap:15px }
   .avatars { gap:5px }
   .modal-body { padding:16px }
   .modes { gap:6px }
   .seat-grid.seats-5 { grid-template-columns:repeat(3,1fr) }
 }
 @media (max-width:620px) and (orientation:portrait) {
-  .home { background-position: 30% bottom }
-  .home-header { padding: 16px 18px }
-  .home-hero { inset:0 0 30%; background-position: center 15%; mask-image:linear-gradient(black 63%,transparent 100%) }
-  .home::after { background: linear-gradient(#1b0c08a8 0%, transparent 19%,#1f0c0508 28%,#231006c4 55%,#160c09ce 100%) }
-  .home-entry { padding:0; width:min(86vw,380px); margin: auto auto 1.5vh }
-  .masthead { color: #ffe3a4; margin-bottom: 2.2vh; filter:drop-shadow(0 3px 5px #1d0d07) }
-  .masthead h1 { font-size: min(19vw,10vh); text-shadow:none }
-  .home-entry .hero-action,.home-entry .modes { width:100% }
-  .hero-action { min-height: 6.9vh; margin-top:10px }
-  .home-footer { justify-content:space-evenly; gap:6px; padding:1.2vh 8px max(2vh,env(safe-area-inset-bottom)) }
-  .home-footer button { font-size:14px; gap:5px }
-  .library { display:block }
-  .showcase { min-height: min(39vh,330px); margin-bottom: 16px }
-  .showcase > img { object-position:center 20% }
   .seat-grid, .seat-grid.seats-5 { grid-template-columns:repeat(2,1fr); margin:14px auto }
   .room-seat { min-height:117px; gap:1px; font-size:14px }
   .seat-num { left: 7px }
@@ -235,13 +172,6 @@ dialog.rooms { width: min(92vw,544px) }
   .room-code b { font-size:19px }
 }
 @media (max-height:620px) and (orientation:landscape) {
-  .home-header,.home-footer { padding: 8px 3vw }
-  .home-entry { padding: 2px 0 }
-  .masthead { margin-bottom:8px }
-  .masthead h1 { font-size: min(9vw,16vh) }
-  .home-entry .hero-action { min-height: 42px; font-size:20px; margin-top:8px }
-  .home-footer button { height:36px }
-  .identity img { width:40px }
   .room-content { padding: 12px 0 }
   .room-content .kicker { letter-spacing:.11em; gap:.6em; font-size:14px }
   .seat-grid { margin: 12px auto }

@@ -101,7 +101,7 @@ public sealed partial class ShanhePlayer
             }
             view = game.CreateSnapshot(0);
         }
-        _feed.Append(game.Events.Skip(offset).ToArray(), view, game.ContentRegistry, before);
+        _feed.Append(game.Events.Skip(offset).ToArray(), view, game.ContentRegistry, before, game.CardMovements);
         if (view.Status != EngineStatus.Completed) return view;
         try { FinishBattle(view); }
         catch (Exception error) when (InvalidFile(error) || error is RoomException)
@@ -137,6 +137,7 @@ public sealed partial class ShanhePlayer
         return new(room, game.Revision, 0, true, seats, game, finished ? [] : LanActions.Describe(engine, game), [])
         {
             Cues = _feed.Snapshot,
+            PublicHands = _feed.PublicHands,
             PrintedFactions = RoomView.Nameplates(game, engine.ContentRegistry),
             SkillProgress = CardGame.Presentation.SkillProgressProjector.ForViewer(game, 0, engine.ContentRegistry),
             Summary = finished ? MatchResults.Create(engine, 0, _battleName!) : null

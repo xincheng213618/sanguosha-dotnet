@@ -1,7 +1,8 @@
 import { generals } from './board.ts'
+import type { OperationPreferences } from '../preferences.ts'
 import { cardPip, containsAll, materialIndex, startsWith, unique, validMaterials } from './materials.ts'
 import type { Material } from './materials.ts'
-import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, needsChoiceButton, stagedPayment, type StagedPayment } from './selection.ts'
+import { forcedPlayCard, handSlotCount, jinzhiChoices, jinzhiSkill, needsChoiceButton, responseSpear, stagedPayment, type StagedPayment } from './selection.ts'
 import { materialConversion } from './materialConversion.ts'
 import { pendingTargetCards, playTargetCards, type TargetCardPicker } from './targetCards.ts'
 import type { CardSnapshot, LanAction, PendingDecision, RoomInput, RoomView } from './protocol.ts'
@@ -12,6 +13,7 @@ export interface Draft {
   cards: number[]
   targets: number[]
   skillId?: string
+  spearId?: number
   autoTarget?: boolean
 }
 
@@ -27,6 +29,7 @@ export interface DecisionState {
   actions: LanAction[]
   shopActions: LanAction[]
   bagua?: { activate: LanAction; pass: LanAction; forSeat?: number }
+  spear?: {cardId:number; ids:ReadonlySet<string>; selected:boolean}
   zonePicker?: TargetCardPicker
   options: LanAction[]
   endAction: LanAction | null
@@ -101,6 +104,22 @@ function acceptsTargets(action: LanAction, selected: number[]) {
   return ordered(action)
     ? startsWith(action.fixedTargetSeats, selected)
     : containsAll(action.fixedTargetSeats, selected)
+}
+
+// A preference may preselect a lone natural response, never a conversion,
+// a payment, or another seat's request. Enter still needs a complete draft.
+function soleResponse(prompt:PendingDecision | null, actions:LanAction[], index:ReadonlyMap<number,Material>) {
+  if (prompt?.kind !== 'RespondSlash' && prompt?.kind !== 'RespondDodge') return
+  const [one,another] = actions.filter(a => !a.isDecline)
+  if (!one || another || one.kind !== 'Choice' || one.skillId || hasInputs(one) ||
+      one.fixedCardIds.length !== 1 || one.fixedTargetSeats.length) return
+  const choice = prompt.choices.find(c => 'choice:' + c.id.value === one.id)
+  if (!choice || needsChoiceButton(choice) || choice.parameters['conversion-skill-id']) return
+  const material = index.get(one.fixedCardIds[0])
+  if (material?.zone !== 'Hand' || !material.card) return
+  const dodge = prompt.kind === 'RespondDodge'
+  if (choice.parameters.response === (dodge ? 'dodge' : 'slash') && (dodge ? material.card.kind === 'Dodge' :
+      ['Slash','FireSlash','ThunderSlash','ColdSlash'].includes(material.card.kind))) return one.fixedCardIds
 }
 
 function offeredTargets(actions: LanAction[], targets: number[]) {
@@ -186,7 +205,8 @@ function confirmLabel(action: LanAction | null) {
  * Selection transitions are pure, so pointer, keyboard and tests all use the
  * same path. Never infer a legal action from localized text.
  */
-export function projectDecision(view: RoomView, draft?: Draft, disabled = false) {
+export function projectDecision(view: RoomView, draft?: Draft, disabled = false,
+  prefs?: Pick<OperationPreferences,'autoTarget'|'smartResponse'>) {
   const { game, viewerSeat } = view
   const pending = game?.pendingDecision
   const prompt = view.room.phase === 'Playing' && pending?.playerSeat === viewerSeat &&
@@ -196,8 +216,8 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const shopActions = prompt?.kind === 'ProgramTrigger' && game?.wushuang?.seat === viewerSeat &&
     game.wushuang.canShop ? view.actions.filter(a => shopKinds.has(a.kind)) : []
   const offered = prompt ? view.actions.filter(a => !shopKinds.has(a.kind)) : []
-  const bagua = game?.wushuang && prompt?.kind === 'RespondDodge' ? baguaQuestion(prompt,offered) : undefined
-  const actions = bagua ? [bagua.activate,bagua.pass] : offered
+  const bagua = prompt?.kind === 'RespondDodge' ? baguaQuestion(prompt,offered) : undefined
+  const actions = bagua ? [bagua.activate,bagua.pass,...offered.filter(a => a.kind === 'RevealGeneral')] : offered
   const staged = stagedPayment(view, prompt, actions)
   const locked = forcedPlayCard(view, prompt)
   const blank: Draft = { key, cards: locked ? [locked.id] : [], targets: [], actionId: null }
@@ -208,13 +228,18 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const buttonChoices = new Set(prompt?.choices.filter(c => !!pendingPicker || needsChoiceButton(c)).map(c => 'choice:' + c.id.value))
   const skillChoices = !tutorial && !staged && prompt?.kind === 'ProgramTrigger' && prompt.skillPrompt
     ? actions.filter(a => !a.isDecline) : []
-  const initial = skillChoices.length === 1 && skillChoices[0].kind === 'Choice' &&
+  const response = !tutorial && !disabled && !bagua && prefs?.smartResponse && draft?.key !== key &&
+    soleResponse(prompt,actions,index)
+  const initial = response ? {...blank,cards:response} : skillChoices.length === 1 && skillChoices[0].kind === 'Choice' &&
     !buttonChoices.has(skillChoices[0].id) && !skillChoices[0].fixedCardIds.length
     ? { ...blank, targets: soleRecipient(skillChoices) } : blank
   const current = draft?.key === key && prompt ? draft : initial
   const { cards, targets, actionId, skillId } = current
+  const me = game?.players.find(player => player.seat === viewerSeat)
+  const spear = responseSpear(prompt,actions,me,index)
+  const usingSpear = !!spear && current.spearId === spear.cardId
   const lockedCard = !skillId && !actionId ? locked : null
-  const hasSelection = !!(staged?.count || cards.length || targets.length || actionId || skillId)
+  const hasSelection = !!(staged?.count || cards.length || targets.length || actionId || skillId || usingSpear)
   const pinned = actions.find(a => a.id === actionId)
   const discard = actions.find(a => a.kind === 'DiscardCards')
   const endAction = skillId || pinned?.skillId ? null : actions.find(a => a.kind === 'EndPlay') ?? null
@@ -225,7 +250,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     containsAll(prompt.validCardIds,suggested) && validMaterials(discard,suggested,[],index,true)
     ? {...blank,cards:[...suggested]} : null
   const play = prompt?.kind === 'PlayCard'
-  const me = game?.players.find(player => player.seat === viewerSeat)
+  const autoTarget = !play || prefs?.autoTarget !== false
   // Only remove an entry from the action list when this seat actually has
   // its physical button. Event choices, borrowed permissions and concealed
   // handles without such a button must remain reachable.
@@ -240,8 +265,9 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const inGear = (a: LanAction) => a.kind === 'UseEquipmentEffect' && a.equipmentKind &&
     me?.equipment.some(c => c.kind === a.equipmentKind) &&
     actions.filter(other => other.kind === a.kind && other.equipmentKind === a.equipmentKind).length === 1
-  const scoped = skillId ? actions.filter(a => a.skillId === skillId || !play && a.isDecline)
-    : actions.filter(a => !onRail(a) || a === pinned)
+  const scoped = usingSpear ? actions.filter(a => spear.ids.has(a.id) || a.isDecline)
+    : skillId ? actions.filter(a => a.skillId === skillId || !play && a.isDecline)
+    : actions.filter(a => (!onRail(a) && !spear?.ids.has(a.id)) || a === pinned)
 
   const conversion = play ? jinzhiChoices(skillId ? scoped : actions,skillId,cards) : null
   const material = play && me && skillId && !locked && !actionId && !tutorial && skillId !== jinzhiSkill &&
@@ -262,7 +288,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const hasVisibleSources = (a: LanAction) => a.fixedCardIds.every(id => index.has(id))
   const direct = scoped.filter(a => a !== endAction && !buttonChoices.has(a.id) &&
     !hasInputs(a) && !isActivation(a) && hasVisibleSources(a))
-  const responseSets = !play && skillId && railSkills.has(skillId) &&
+  const responseSets = usingSpear || !play && skillId && railSkills.has(skillId) &&
     direct.some(a => a.fixedCardIds.length > 1) && scoped.every(a => a.isDecline ||
       (onRail(a) && a.fixedCardIds.length && hasVisibleSources(a)))
   const matches = direct.filter(a => containsAll(a.fixedCardIds, cards) &&
@@ -314,7 +340,7 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     ? (payment.cardIds ?? []).filter(id => cards.includes(id) ||
       validMaterials(payment, toggle(cards, id, payment.maxCards), current.autoTarget ? [] : targets, index, false))
     : unique(direct.flatMap(a => a.fixedCardIds))
-  const availableTargets = staged || bagua ? [] : payment
+  const availableTargets = staged || bagua || usingSpear ? [] : payment
     ? (payment.targetSeats ?? []).filter(seat => targets.includes(seat) ||
       validMaterials(payment, cards, toggle(targets, seat, payment.maxTargets), index, false))
     : offeredTargets(matches, targets.length === 1 && matches.every(a => a.fixedTargetSeats.length <= 1) ? [] : targets)
@@ -345,10 +371,11 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
   const state: DecisionState = {
     prompt, actions, shopActions, bagua, zonePicker, options, endAction, selectedAction, railSkills, selectedSkillId: skillId ?? selectedAction?.skillId,
     selectedCards: staged?.selectedCards ?? cards, selectedTargets: targets, staged, lockedCard,
-    materialKind, viewAs,
+    materialKind, viewAs, spear:spear && {...spear,selected:usingSpear},
     conversionStart:conversion && !conversion.active ? conversion.first.id : undefined,
     availableCards, availableTargets, extraCards, materials: index, deckOrder, hasSelection, canConfirm, disabled,
     hint: staged ? prompt!.prompt + ' 可多选手牌和体力，确认后一起支付。'
+      : usingSpear ? '丈八蛇矛 · 选择两张手牌当【杀】打出　' + cards.length + ' / 2'
       : zonePicker ? zonePicker.hint
       : slots ? selectedAction!.label + ' · 选择一张暗手牌使用此牌'
       : deckOrder ? orderHint(deckOrder, selectedAction)
@@ -360,9 +387,10 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
       : skillId && !cards.length && !targets.length ? (availableCards.length ? '请选择发动技能的牌' : '请选择技能的用法')
       : prompt?.kind === 'OpeningHand' && cards.length ? '选择要换入的牌，或取消本次选择'
       : actionHint(prompt, selectedAction, cards, targets, options, compatible, availableTargets),
+    // FireAttackDiscard also covers revealing a card instead of discarding.
+    // The prompt and action describe its actual cost.
     confirmLabel: staged ? '确认支付' : prompt?.kind === 'FireAttackReveal' ? '展示'
-      : prompt?.kind === 'FireAttackDiscard' ? '弃置'
-      : material || skillId && !payment ? '确定'
+      : prompt?.kind === 'FireAttackDiscard' || usingSpear || material || skillId && !payment ? '确定'
       : selectedAction?.kind === 'UseProgramSkill' && selectedAction.skillId && railSkills.has(selectedAction.skillId)
       ? '发动' + owned.get(selectedAction.skillId)
       : confirmLabel(selectedAction),
@@ -375,7 +403,8 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
         (next.targets.length && !next.autoTarget)) return next
     const seats = (action.targetSeats ?? []).filter(target =>
       validMaterials(action, next.cards, [target], index, true))
-    return { ...next, targets: seats.length === 1 ? seats : [], autoTarget: seats.length === 1 }
+    const choose = seats.length === 1 && (autoTarget || seats[0] === viewerSeat)
+    return { ...next, targets: choose ? seats : [], autoTarget: choose }
   }
 
   function selectAction(id: string): Draft {
@@ -397,6 +426,11 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     return { ...blank, cards: [], skillId: id }
   }
 
+  function toggleSpear(): Draft {
+    if (disabled || !spear) return current
+    return usingSpear ? blank : {...blank,spearId:spear.cardId}
+  }
+
   function selectCard(id: number): Draft {
     if (disabled || lockedCard || !availableCards.includes(id)) return current
     if (staged) return selectAction(staged.toggles.get(id)!.id)
@@ -408,11 +442,14 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
       if (targets.length && material.kind(next.cards) === material.kind(cards) &&
           (cost ? validMaterials(cost, next.cards, targets, index, false) : fixed.some(a => acceptsTargets(a, targets))))
         return {...next, targets}
-      return cost ? withRecipient(cost, next) : { ...next, targets: soleRecipient(fixed) }
+      if (cost) return withRecipient(cost, next)
+      const sole = soleRecipient(fixed)
+      return { ...next, targets: autoTarget || sole[0] === viewerSeat ? sole : [] }
     }
     if (payment) return withRecipient(payment, { ...current, cards: toggle(cards, id, payment.maxCards) })
     const ids = toggle(cards, id, Infinity)
-    if (!ids.length) return { ...blank, cards: [], skillId }
+    const source = usingSpear ? {spearId:spear.cardId} : {skillId}
+    if (!ids.length) return { ...blank, cards: [], ...source }
     // In responses such as 丈八蛇矛 a second card may complete a published
     // pair. For two unrelated ordinary plays the second click switches cards.
     const together = direct.filter(a => containsAll(a.fixedCardIds, ids))
@@ -421,8 +458,8 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     const sole = soleRecipient(candidates)
     const complete = responseSets ? candidates.filter(a => a.fixedCardIds.length === next.length) : candidates
     const exactChoice = !play && complete.length === 1 && complete[0].fixedCardIds.length === next.length
-    return { ...blank, skillId, cards: next, targets: exactChoice ? complete[0].fixedTargetSeats
-      : (play && !tutorial || sole[0] === viewerSeat) ? sole : [] }
+    return { ...blank, ...source, cards: next, targets: exactChoice ? complete[0].fixedTargetSeats
+      : (play && !tutorial && autoTarget || sole[0] === viewerSeat) ? sole : [] }
   }
 
   function selectTarget(seat: number): Draft {
@@ -450,5 +487,5 @@ export function projectDecision(view: RoomView, draft?: Draft, disabled = false)
     return { requestId: requestId(), expectedRevision: game.revision, promptId: prompt.promptId.value, actionId: id,
       cardIds: [], targetSeats: [] }
   }
-  return { state, blank, selectCard, selectTarget, selectAction, selectSkill, allHand, suggestedDiscard, input, shopInput }
+  return { state, blank, selectCard, selectTarget, selectAction, selectSkill, toggleSpear, allHand, suggestedDiscard, input, shopInput }
 }

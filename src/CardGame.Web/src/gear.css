@@ -1,0 +1,90 @@
+/* Player equipment uses the four inlaid slots of the existing seat texture.
+   Extra and abolished slots stay in the same scrollable column. */
+.equipment-area { position:relative; flex:0 0 var(--gear-width); height:100% }
+.gear {
+  --slot-gap:clamp(2px,.45dvh,7px);
+  height:100%; overflow:auto; display:grid; grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:max(18px,calc((100% + var(--slot-gap)) / var(--gear-count) - var(--slot-gap)));
+  gap:var(--slot-gap); scrollbar-width:thin;
+}
+.gear-slot {
+  display:flex; position:relative; min-width:0; align-items:center; justify-content:center;
+  background:url('/art/Table/seatbottom__self_seat_bg.png') left top / 181% 445% no-repeat;
+  padding:0 4.5% 0 1%; font-family:var(--serif);
+}
+.gear > span { color:transparent; font-size:clamp(10px,min(1.2vw,1.6dvh),20px) }
+.gear .abolished { color:#ca8b76; box-shadow:inset 0 0 0 100px #561f174d }
+.gear .abolished::after { content:'已废除'; font-size:.8em; color:#ffae89; margin-left:.13em }
+.gear button.usable { outline:1px solid #dbc087; outline-offset:-2px; background-color:#6f532c }
+.gear button[aria-pressed=true] { outline:2px solid #ffe194; outline-offset:-2px; background-color:#8b5b23 }
+.gear button[aria-pressed=true] .equipment-strip { background:#ffe097 }
+.gear-conversion {
+  position:absolute; left:1%; background:#5f2815; color:#ffdf91; padding:0 .2em;
+  font:clamp(10px,min(1.15vw,1.7dvh),24px)/1.2 var(--brush); white-space:nowrap;
+}
+
+/* The opponent's rows stay inside the portrait, clear of the health column. */
+.equipped {
+  position:absolute; left:1.5%; bottom:0; width:74%; height:min(44%,calc(max(9%,11px) * var(--rows)));
+  display:grid; grid-template-rows:repeat(var(--rows),minmax(0,1fr));
+}
+/* A tall stack needs the same corner as the hand counter. Move the counter
+   beside the names, below the primary/deputy labels, only where necessary. */
+.station .fighter:has(.equipped) > .fighter-nameplate { font-size:min(1em,calc(var(--seat) * .10)) }
+.station .fighter:has(.equipped) .vertical-name { padding-inline:0; letter-spacing:0 }
+.station .fighter:has(.equipped) .fighter-nameplate > b { line-height:1 }
+.station .fighter:has(.equipped-row:nth-child(4)) > .fighter-nameplate {
+  font-size:min(1em,calc(var(--seat) * .094));
+}
+.station .fighter:has(.equipped-row:nth-child(4)) .hand-peek-trigger {
+  top:2.05em; left:100%; translate:0; min-width:1.75em; min-height:1.5em; padding:.04em .15em;
+}
+@container arena (max-height:500px) or (max-width:900px) {
+  .station .fighter:has(.equipped) > .fighter-nameplate { font-size:calc(var(--seat) * .094) }
+  .station .fighter:has(.equipped) .hand-peek-trigger {
+    top:2.05em; left:100%; translate:0; min-width:1.65em; min-height:1.5em; padding:.04em .15em;
+  }
+}
+.equipment-strip {
+  display:flex; container-type:size; width:100%; height:74%; min-width:0; min-height:0; align-items:center;
+  color:#15100e; background:#e1dcc7; border:1px solid #231912; box-shadow:0 0 0 1px #120d08b8;
+  white-space:nowrap; text-shadow:none;
+}
+.equipped-row { height:100%; box-shadow:none }
+.equipment-strip > svg { flex:none; width:min(98cqh,15cqw); height:92cqh; color:#32251a }
+/* Each legacy strip contains lettering and a blank right margin. Keep just
+   the illustration, then print the name and actual card values separately. */
+.equipment-art {
+  flex:none; width:min(145cqh,26cqw); height:100%; position:relative; overflow:hidden;
+  mask-image:linear-gradient(to right,#000 83%,transparent);
+}
+.equipment-strip[data-slot=Weapon] .equipment-art { width:min(100cqh,17cqw) }
+.equipment-strip:is([data-slot=DefensiveHorse],[data-slot=OffensiveHorse]) .equipment-art { width:min(140cqh,24cqw) }
+.equipment-art img { position:absolute; top:-9%; left:-10%; height:118%; width:auto; max-width:none }
+.equipment-marker {
+  flex:none; color:#24150d; padding-left:1cqw; font:700 min(78cqh,10cqw)/1 Georgia,serif;
+}
+.equipment-name {
+  flex:1; min-width:0; text-align:center; font:min(76cqh,calc(50cqw / var(--name-length)))/1 var(--brush);
+  -webkit-text-stroke:.018em currentColor;
+}
+.equipment-marker + .equipment-name { font-size:min(76cqh,calc(38cqw / var(--name-length))) }
+.equipped-row .equipment-name { font-size:min(86cqh,calc(56cqw / var(--name-length))) }
+.equipped-row .equipment-marker + .equipment-name { font-size:min(86cqh,calc(47cqw / var(--name-length))) }
+.equipment-strip small { flex:none; color:#18110a; padding-right:2cqw; font:700 min(77cqh,10cqw)/1 Georgia,serif }
+.equipment-strip small.red { color:#b21b0e }
+@container arena (max-height:400px) or (max-width:650px) {
+  .equipped-row .equipment-name { font-size:min(95cqh,calc(59cqw / var(--name-length))) }
+  .equipped-row .equipment-marker + .equipment-name { font-size:min(95cqh,calc(43cqw / var(--name-length))) }
+  .equipped-row small,.equipped-row .equipment-marker { font-size:min(91cqh,12cqw) }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .gear { grid-auto-rows:max(15px,calc((100% + 2px) / var(--gear-count) - 2px)) }
+  .gear-slot .equipment-strip { height:86% }
+}
+@media (max-aspect-ratio:1/1) {
+  .equipment-area { position:absolute; inset:1px auto auto 0; height:32px; width:calc(100% - 86px); z-index:4 }
+  .gear { display:flex; gap:3px; align-items:stretch; overflow:auto; scrollbar-width:none }
+  .gear-slot { flex:none; width:clamp(112px,36vw,165px); height:100%; padding:0 5px 0 1px }
+  .gear > span:not(.abolished) { display:none }
+}

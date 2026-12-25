@@ -43,7 +43,11 @@ public sealed record SetupCompletedEvent(int PlayerCount, string ModeId) : IGame
 /// <summary>Public team assignment emitted during setup for team modes.</summary>
 public sealed record TeamAssignedEvent(int Seat, string TeamId) : IGameEvent;
 
-public sealed record TurnStartedEvent(int TurnNumber, int ActorSeat) : IGameEvent;
+public sealed record TurnStartedEvent(int TurnNumber, int ActorSeat) : IGameEvent
+{
+    [JsonIgnore]
+    public PlayCounters? Counters { get; init; }
+}
 
 public sealed record RoundStartedEvent(int RoundNumber, int ActorSeat) : IGameEvent;
 
@@ -164,6 +168,11 @@ public sealed record FireAttackResolvedEvent(
     int? MatchingDiscardCardId,
     bool CausedDamage) : IGameEvent;
 
+/// <summary>Public totals at turn start or at the declaration of a play, before charging this use.</summary>
+public sealed record PlayCounters(int HandCount, int HandLimit,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SlashCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SlashLimit = null);
+
 public sealed record CardUseDeclaredEvent(
     long ResolutionId,
     int CardId,
@@ -174,6 +183,10 @@ public sealed record CardUseDeclaredEvent(
     /// <summary>Printed face of the publicly played physical card; absent for virtual or concealed costs.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSnapshot? PublicCard { get; init; }
+
+    // Live presentation only. Restored journals do not need transient counters.
+    [JsonIgnore]
+    public PlayCounters? Counters { get; init; }
 }
 
 public sealed record TargetsConfirmedEvent(

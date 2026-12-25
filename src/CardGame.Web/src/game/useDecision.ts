@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { OperationPreferences } from '../preferences.ts'
 import { projectDecision, type Draft } from './decision.ts'
 import type { RoomInput, RoomView } from './protocol.ts'
 import { useArrangement } from './useArrangement.ts'
@@ -7,11 +8,14 @@ import { fanVariants } from './selection.ts'
 
 export type Decision = ReturnType<typeof useDecision>
 
-export function useDecision(view: RoomView, submit: (input: RoomInput) => void, disabled = false) {
+export function useDecision(view: RoomView, submit: (input: RoomInput) => void, disabled = false, prefs?: OperationPreferences) {
   const [draft, setDraft] = useState<Draft>()
   const [aim, preview] = useState<Draft>()
   const [fanDraft, askFan] = useState<Draft>()
-  const model = useMemo(() => projectDecision(view, aim ?? draft, disabled), [view, aim, draft, disabled])
+  const autoTarget = prefs?.autoTarget !== false
+  const smartResponse = prefs?.smartResponse === true
+  const model = useMemo(() => projectDecision(view, aim ?? draft, disabled, {autoTarget,smartResponse}),
+    [view, aim, draft, disabled, autoTarget, smartResponse])
   const fan = draft?.key === model.blank.key && !aim && fanVariants(view, model.state.options)
   const choosingFan = fan && draft === fanDraft ? fan : undefined
   const aiming = !!aim && !disabled && model.state.selectedCards.length > 0
@@ -61,6 +65,7 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
 
   return {
     ...model.state,
+    showSkillHints:prefs?.showSkillHints,
     choosingFan,
     ...(fan && {
       options:[],
@@ -99,6 +104,7 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
     },
     selectTarget: (seat: number) => arrangement.active ? arrangement.chooseSeat(seat) : setDraft(model.selectTarget(seat)),
     selectAction: (id: string) => setDraft(model.selectAction(id)),
+    toggleSpear: () => setDraft(model.toggleSpear()),
     selectSkill: (id: string) => {
       const next = model.selectSkill(id)
       const only = model.state.actions.find(a => a.id === next.actionId)
@@ -118,7 +124,7 @@ export function useDecision(view: RoomView, submit: (input: RoomInput) => void, 
       if (input) submit(input)
     },
     quickConfirm(seat?: number) {
-      if (aiming || disabled || arrangement.active) return
+      if (prefs?.doubleClickConfirm === false || aiming || disabled || arrangement.active) return
       // The first click can toggle off a preselected recipient. Rebuild that
       // same legal choice on the second click, with the normal safety checks.
       if (seat !== undefined && !model.state.selectedTargets.includes(seat)) {

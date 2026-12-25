@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowRight, BookOpen, Castle, Check, ChevronRight, Copy, DoorOpen, Flag, GraduationCap, LibraryBig, Map, PenTool,
-  LoaderCircle, LockKeyhole, PencilLine, Plus, RefreshCw, RotateCw, ScrollText, Shield, Swords, Users, UserRound, X,
+  ArrowRight, Volume2, BookOpen, Castle, Check, Copy, DoorOpen, Flag, GraduationCap, LibraryBig, PenTool,
+  LoaderCircle, LockKeyhole, PencilLine, Plus, RefreshCw, RotateCw, ScrollText, Shield, Swords, UserRound, X,
 } from 'lucide-react'
 import type { LanMode, RoomSummary, RoomView } from './game/protocol'
 import { api, ApiError } from './transport'
@@ -12,6 +12,7 @@ import { HistoryPanel } from './MatchStats'
 import { Modes, Picker, tablePolicy } from './Modes'
 import type { Profile } from './preferences'
 import { numerals, portrait } from './art'
+import { AudioMenu } from './AudioMenu'
 
 export type LobbyProps = { session: RoomSession; profile: Profile }
 
@@ -20,11 +21,21 @@ function creation(profile: Profile, name: string) {
   return { name, playerName: prefs.name, modeId: 'identity:lan-' + (prefs.military ? 'military-' : '') + prefs.count }
 }
 
-export function Lobby({ session, profile, practice, duelLink }: LobbyProps & { practice: () => void; duelLink?: () => void }) {
+const featured = [
+  { id:'boundary:xu-sheng', name:'界徐盛', url:'/art/official-boundary-xu-sheng.png' },
+  { id:'classic:sun-ce', name:'孙策', url:'/art/official-sun-ce.png' },
+  { id:'classic:guan-yu', name:'关羽', url:'/art/official-guan-yu.png' },
+]
+
+export function Lobby({ session, profile, practice, duelLink, voiceLink }: LobbyProps & {
+  practice: () => void; duelLink?: () => void; voiceLink?: {id:string; close:()=>void}
+}) {
   const { prefs } = profile
   const [modes, setModes] = useState<LanMode[]>([])
   const [panel, setPanel] = useState<'rules' | 'profile' | 'library' | 'rooms' | 'history' | 'modes' | null>(
-    new URLSearchParams(location.search).has('room') ? 'rooms' : duelLink ? 'modes' : null)
+    new URLSearchParams(location.search).has('room') ? 'rooms' : duelLink ? 'modes' : voiceLink ? 'library' : null)
+  const [feature, setFeature] = useState(0)
+  const hero = featured[feature]
   const [online, setOnline] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -41,56 +52,78 @@ export function Lobby({ session, profile, practice, duelLink }: LobbyProps & { p
   function close() {
     if (panel === 'rooms') setRoomLink()
     if (panel === 'modes') duelLink?.()
+    if (panel === 'library') voiceLink?.close()
     session.dismiss()
     setPanel(null)
   }
   return <main className="home">
-    <div className="home-hero" aria-hidden="true"/>
     <header className="home-header bar">
+      <h1>群雄逐鹿</h1>
+      <div className="tools">
+        <AudioMenu profile={profile}/><Settings profile={profile}/><Fullscreen/>
+      </div>
+    </header>
+    <div className="lobby-stage">
       <button className="identity" onClick={() => setPanel('profile')} title="修改玩家资料">
-        <img src={portrait(prefs.avatar, prefs.skins)} alt=""/>
         <span><b>{prefs.name}<PencilLine size={14}/></b>
           <small><i className={'signal ' + (online ? 'online' : '')}/>{online === null ? '连接中' : online ? '已连接' : '服务离线'}</small>
         </span>
+        <img src={portrait(prefs.avatar, prefs.skins)} alt=""/>
       </button>
-      <div className="tools">
-        <button className="journey text-button" disabled={session.busy} onClick={() => { location.hash='shanhe' }}><Map/>山河图</button>
-        <Settings profile={profile}/><Fullscreen/>
-      </div>
-    </header>
-    <section className="home-entry">
-      <div className="masthead">
-        <div className="kicker">三 国 · 身 份 场</div>
-        <h1>群雄逐鹿</h1>
-      </div>
-      <ModePicker profile={profile}/>
-      <button className="primary hero-action" disabled={session.busy}
-        onClick={() => { profile.update({}); void session.create(creation(profile, prefs.name + '的对局'), true) }}>
-        {session.busy && panel !== 'rooms' ? <><LoaderCircle className="spin"/> 正在入场</> : <><Swords/> 快速开局 <ChevronRight/></>}
-      </button>
-      <div className="home-actions">
-        <button className="secondary hero-action" disabled={session.busy || !modes.length} onClick={() => setPanel('modes')}>
-          <Castle/> 玩法大厅 <ChevronRight/>
+      <section className="lobby-feature" aria-label="武将台词">
+        <button className="voice-banner" onClick={() => { location.hash = 'voices/' + hero.id }}
+          aria-label={'查看' + hero.name + '的武将台词'} disabled={session.busy}>
+          <div><b>{hero.name}</b><span><Volume2/>武将台词</span></div>
+          <img key={hero.id} alt="" src={hero.url}/>
         </button>
-        <button className="secondary hero-action" disabled={session.busy} onClick={() => setPanel('rooms')}>
-          <Users/> 联机房间 <ChevronRight/>
+        <div className="banner-dots" role="group" aria-label="切换推荐武将">
+          {featured.map((g,i) => <button key={g.id} title={g.name} aria-label={'推荐' + g.name}
+            aria-pressed={feature === i} onClick={() => setFeature(i)}/>)}
+        </div>
+      </section>
+      <nav className="lobby-side" aria-label="练习与规则">
+        <button onClick={() => { location.hash='tutorial' }} disabled={session.busy}><i><GraduationCap/></i>新手教学</button>
+        <button onClick={practice} disabled={session.busy}><i><Swords/></i>演武场</button>
+        <button onClick={() => setPanel('rules')}><i><ScrollText/></i>对局规则</button>
+      </nav>
+      <section className="lobby-entries" aria-label="选择玩法">
+        <button className="lobby-tile hall" aria-label="玩法大厅" disabled={session.busy || !modes.length} onClick={() => setPanel('modes')}>
+          <img src="/art/official-diao-chan.png" alt=""/>
+          <b>玩法大厅</b><span>身份　国战　协作</span>
         </button>
-      </div>
-    </section>
-    <footer className="home-footer">
-      <button onClick={() => { location.hash='tutorial' }} disabled={session.busy}><GraduationCap/>新手教学</button>
-      <button onClick={practice} disabled={session.busy}><Shield/>演武场</button>
-      <button disabled={session.busy} onClick={() => setPanel('library')}><LibraryBig/>武将图鉴</button>
-      <button disabled={session.busy} onClick={() => { location.hash='custom' }}><PenTool/>自定义</button>
-      <button onClick={() => setPanel('history')}><BookOpen/>对局战绩</button>
-      <button onClick={() => setPanel('rules')}><ScrollText/>对局规则</button>
-    </footer>
+        <button className="lobby-tile online" aria-label="联机房间" disabled={session.busy} onClick={() => setPanel('rooms')}>
+          <img src="/art/official-cao-cao.png" alt=""/>
+          <b>联机房间</b><span>创建　加入</span>
+        </button>
+        <div className="lobby-tile instant">
+          <button className="quick-start" aria-label="快速开局" disabled={session.busy}
+            onClick={() => { profile.update({}); void session.create(creation(profile, prefs.name + '的对局'), true) }}>
+            <img src="/art/lobby-featured-general.png" alt=""/>
+            <b>{session.busy && panel !== 'rooms' ? <><LoaderCircle className="spin"/>正在入场</> : '快速开局'}</b>
+          </button>
+          <ModePicker profile={profile}/>
+        </div>
+        <button className="lobby-tile alone" aria-label="单骑无双" disabled={session.busy} onClick={() => { location.hash='wushuang' }}>
+          <img src="/art/official-ol-shen-zhao-yun.png" alt=""/>
+          <b>单骑无双</b><span>虎符　战法</span>
+        </button>
+        <button className="lobby-tile campaign" aria-label="山河图" disabled={session.busy} onClick={() => { location.hash='shanhe' }}>
+          <img src="/art/official-zhuge-liang.png" alt=""/>
+          <b>山河图</b><span>招募　征战</span>
+        </button>
+      </section>
+      <footer className="lobby-links">
+        <button disabled={session.busy} onClick={() => setPanel('library')}><i><LibraryBig/></i>武将图鉴</button>
+        <button disabled={session.busy} onClick={() => { location.hash='custom' }}><i><PenTool/></i>自定义</button>
+        <button onClick={() => setPanel('history')}><i><BookOpen/></i>对局战绩</button>
+      </footer>
+    </div>
     {panel === 'profile' && <ProfilePanel profile={profile} close={close}/>}
     {panel === 'modes' && (online === null ? <Modal title="玩法大厅" close={close}><p>读取玩法中…</p></Modal>
       : <Modes {...{profile,session,modes,close}} initialMode={duelLink && 'wushuang:solo'} shanhe={() => { location.hash='shanhe' }}
       customize={() => { location.hash='custom' }}/>)}
     {panel === 'rooms' && <Rooms session={session} profile={profile} modes={modes} close={close}/>}
-    {panel === 'library' && <Library profile={profile} close={close}/>}
+    {panel === 'library' && <Library profile={profile} close={close} initial={voiceLink?.id}/>}
     {panel === 'rules' && <Rules close={close}/>}
     {panel === 'history' && <HistoryPanel close={close}/>}
     {!panel && <ErrorNote text={session.error} dismiss={session.dismiss}/>}
@@ -233,7 +266,7 @@ export function WaitingRoom({ session, profile, view }: LobbyProps & { view: Roo
     <header className="bar game-nav">
       <button className="text-button" onClick={session.leave} disabled={busy}><DoorOpen/> 退出房间</button>
       <div className="tools"><DisconnectedSeats session={session} view={view}/><LinkBadge status={session.status}/><button className="icon" onClick={() => setRules(true)} aria-label="规则"><BookOpen/></button>
-        <Settings profile={profile}/><Fullscreen/></div>
+        <AudioMenu profile={profile}/><Settings profile={profile}/><Fullscreen/></div>
     </header>
     <section className="room-content">
       <div className="kicker">{view.room.modeName}{teamName && ' · '+teamName}</div>

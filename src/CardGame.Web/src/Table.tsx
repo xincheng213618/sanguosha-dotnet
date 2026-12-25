@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react'
-import { Check, Link2, Sword } from 'lucide-react'
+import { Check, Sword } from 'lucide-react'
 import { cardIndex, playedCardName, portrait } from './art'
 import { Gear, RolePiles, SkillRail, SortHand } from './PlayerDock'
 import { affiliation, displaySeat, equipmentChanges, factionName, generals, seatPosition, seatTitle } from './game/board'
 import { playerPiles } from './game/materials'
-import { handNotes, judgmentMark, markerText, playerNotes } from './game/playerNotes'
-import { CardFace, EquipmentIcon, Health, cardLabel } from './BattleCards'
+import { handNotes, markerText, playerNotes } from './game/playerNotes'
+import { CardFace, Health, cardLabel } from './BattleCards'
+import { JudgmentMarks, PortraitChain, VisibleGear } from './TableMarks'
+import { SkinPicker } from './SkinPicker'
+import { HandPeek } from './HandPeek'
 import { Harvest } from './Harvest'
 import backUrl from './effects/zhu-lu-back.webp'
 import { DuelSkills } from './DuelSkills'
@@ -17,7 +20,7 @@ import { AimGuide, targetAt, type Aim } from './AimGuide'
 import type { BattleCue, CardSnapshot, GameSnapshot, PlayerSnapshot, RoomSeat, RoomView } from './game/protocol'
 import type { Decision } from './game/useDecision'
 import { centerCards, describe, type VisibleTable } from './game/visible'
-import type { Preferences } from './preferences'
+import type { Preferences, Profile } from './preferences'
 import { api, type CardText } from './transport'
 
 export { CardFace, Health, cardLabel } from './BattleCards'
@@ -25,6 +28,8 @@ export { CardFace, Health, cardLabel } from './BattleCards'
 const seatNumerals = ['', '一','二','三','四','五','六','七','八','九','十','十一','十二']
 
 type FighterProps = {
+  profile?: Profile; clock?: ReactNode
+  known?: import('./game/protocol').ObservedCard[]
   player: PlayerSnapshot; name: string; prefs: Preferences; active: boolean; decision?: Decision
   inspect: () => void; self?: boolean; viewer: number; game?: GameSnapshot; view?: RoomView
 }
@@ -57,7 +62,7 @@ function OpponentOpeningHand({count}: {count:number}) {
   return <canvas ref={stack} className="duel-opening-backs" role="img" aria-label={'对手起手牌 ' + count + ' 张'}/>
 }
 
-function Fighter({player: p, name, prefs, active, decision, inspect, self, viewer, game, view}: FighterProps) {
+function Fighter({player: p, name, prefs, profile, clock, known, active, decision, inspect, self, viewer, game, view}: FighterProps) {
   const order = decision?.selectedTargets.indexOf(p.seat) ?? -1
   const target = !!decision?.availableTargets.includes(p.seat) && !decision.disabled
   const {primary, secondary} = generals(p, viewer)
@@ -81,6 +86,10 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
     ? (self || p.isFactionRevealed ? p.factionId : undefined)
     : p.factionId || (primary?.revealed ? view?.printedFactions?.[primary.id] : undefined)
   const count = (active || self) && p.handLimit != null ? p.handCount + '/' + p.handLimit : p.handCount
+  const quota = active && p.isAlive && p.slashCount != null && p.slashLimit != null &&
+    <span className="slash-quota" title="本出牌阶段计入次数的杀 / 通常上限，特定目标或牌的额外许可另算">
+      出杀次数 <b>{p.slashCount} / {p.slashLimit === 2147483647 ? '∞' : p.slashLimit}</b>
+    </span>
   const rescue = decision?.prompt?.kind === 'RescueDying' &&
     (decision.prompt.targetSeat ?? decision.prompt.sourceSeat) === p.seat
   const prompt = decision?.prompt
@@ -88,11 +97,18 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
     ? prompt.targetSeat === p.seat : ['FireAttackReveal','RespondDodge','RespondSlash'].includes(prompt.kind) && self)
   const piles = playerPiles(p, viewer)
   const notes = playerNotes(p,viewer,game)
+  const nameplate = <span className="fighter-nameplate">
+    {faction && <b>{factionName(faction)}</b>}
+    {seen && <FighterName name={primary?.name ?? secondary!.name}/>}
+    {!!primary && !!secondary && <FighterName name={secondary.name} deputy/>}
+    {!self && <HandPeek p={p} confirmed={game?.players.find(now => now.seat === p.seat)}
+      name={seen ? seatTitle(p,viewer,game?.tableOrder) : name} count={count} known={known}/>}
+  </span>
   const state = [active && 'turn', target && 'available', order >= 0 && 'marked', !p.isAlive && 'fallen',
-    self && 'self', p.isFaceDown && 'turned', dual && 'dual', p.isResting && 'resting', rescue && 'rescue',
+    self && 'self', p.isFaceDown && p.isAlive && 'turned', dual && 'dual', p.isResting && 'resting', rescue && 'rescue',
     threatened && 'threatened'].filter(Boolean).join(' ')
   return <article className={'fighter ' + state} data-fx-seat={p.seat} data-hp={p.hp}
-    aria-label={label} data-active={active} data-faction={faction}>
+    aria-label={label} data-active={active} data-faction={faction} data-motion={prefs.effects || undefined}>
     <button type="button" className="face" aria-label={target ? '选择目标 ' + label : '查看 ' + label}
       aria-pressed={target ? order >= 0 : undefined}
       onClick={e => {
@@ -106,32 +122,22 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
       {primary && <img data-fx-portrait alt="" src={portrait(primary.id, prefs.skins, primary.portraitKey)}/>}
       {secondary && <img className="deputy" data-fx-portrait alt="" src={portrait(secondary.id, prefs.skins, secondary.portraitKey)}/>}
       {!seen && <span className="unknown">{national ? '暗将' : p.identityConcealed ? '隐匿' : '待选'}</span>}
+      {p.isFaceDown && p.isAlive && <span className="portrait-reverse" role="img" aria-label="武将牌背面朝上">翻面</span>}
+      {p.isChained && p.isAlive && <PortraitChain/>}
       {dual && seen && <span className="pair-state">
         <span>{primary?.revealed ? '主' : '主暗'}</span><span>{secondary?.revealed ? '副' : '副暗'}</span>
       </span>}
       {!markable && <span className={'identity-seal ' + (side ? p.role || 'faction' : 'hidden-role')} title={side || '尚未亮明身份'}>
         {leader ? '帅' : p.survivalRank ?? (side ? self || game?.wushuang ? side.slice(0,2) : side[0] : number)}
       </span>}
-      <span className="fighter-nameplate">
-        {faction && <b>{factionName(faction)}</b>}
-        {seen && <FighterName name={primary?.name ?? secondary!.name}/>}
-        {!!primary && !!secondary && <FighterName name={secondary.name} deputy/>}
-        {!self && <span className="hand-total" title={active ? '手牌数 / 手牌上限' : '手牌数'}>{count}</span>}
-      </span>
+      {self && nameplate}
       {order >= 0 && <span className="seal-target">{decision!.selectedTargets.length > 1 ? order + 1 : <Check/>}</span>}
       {(rescue || !p.isAlive || p.isResting) && <span className="fallen-seal">{rescue ? '濒死' : p.isResting ? '休整' : '阵亡'}</span>}
       <span className="face-flags">
-        {p.isChained && <Link2 aria-label="连环"/>}
         {notes.map((n,i) => <span key={i} title={n.title + '　' + n.detail} aria-label={n.title}>
           {n.glyph === '酒' ? '酒+' + (p.alcoholDamageBonus ?? 1) : n.glyph}
         </span>)}
-        {p.isFaceDown && <span>翻</span>}
-        {changes.length > 0 && <span title={changes.join('、')}>装</span>}
-        {p.isJudgmentAreaAbolished && <span title="判定区已废除">禁</span>}
-        {p.judgment.map(c => {
-          const mark = judgmentMark(c)
-          return <span key={c.id} data-fx-card-id={c.id} title={cardLabel(c)} aria-label={mark.label}>{mark.glyph}</span>
-        })}
+        {changes.length > 0 && <span title={changes.join('、')}>{changes.some(c=>c.includes('废')) ? '废' : '装'}</span>}
         {p.markers?.filter(m => m.count > 0).map((m,i) => {
           const mark = markerText(m)
           return <span key={m.kind + i} title={mark.label}>{mark.glyph}{m.count > 1 && m.count}</span>
@@ -144,6 +150,8 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
       <span className="vitals"><Health p={p}/></span>
       {self && <span className="hand-total" title="手牌数 / 手牌上限">{count}</span>}
     </button>
+    {self && profile && seen && <SkinPicker profile={profile} primary={primary} secondary={secondary}/>}
+    {!self && nameplate}
     {markable && <IdentityGuess key={view.room.id + '/' + viewer + '/' + p.seat} number={number}/>}
     <div className="player-caption">
       <button className="info-button" aria-label={'查看资料 ' + label} onClick={inspect}
@@ -151,9 +159,13 @@ function Fighter({player: p, name, prefs, active, decision, inspect, self, viewe
         {seatNumerals[number] ?? number}
       </button>
     </div>
-    {!self && p.equipment.length > 0 && <button className="equipped" onClick={inspect} aria-label={label + '装备'}>
-      {p.equipment.map(c => <EquipmentIcon key={c.id} card={c}/>)}
-    </button>}
+    {clock && <div className="waiting-turn"><span>正在思考 </span><b>{active && game?.phase === 'Play' ? '出牌' : '响应'}</b></div>}
+    {(clock || quota) && <div className="fighter-action">
+      {clock}
+      {quota}
+    </div>}
+    {!self && p.equipment.length > 0 && <VisibleGear cards={p.equipment} label={label} inspect={inspect}/>}
+    {!self && <JudgmentMarks player={p} inspect={inspect}/>}
   </article>
 }
 
@@ -300,21 +312,29 @@ function Hand({ cards, d, catalog, handOrder, notes, guidance, reveal }: {
 function Center({ table, game }: {table: VisibleTable; game?: GameSnapshot}) {
   const cards = centerCards(table)
   const last = game?.wushuang && !cards.length ? undefined : table.log.at(-1)
+  const important = last?.judgmentOutcome || last?.effectNullified != null || last?.kind === 'FireAttackResult' ||
+    last?.kind === 'LightningTransfer'
+  const announced = cards.length > 1 && last === cards.at(-1) && !important
   return <div className="table-center">
-    <div className="center-plays">
+    <div className="center-plays" data-count={cards.length}>
+      {[1,2,3].map(n => <i key={n} data-landing={n} aria-hidden="true"/>)}
       {cards.length ? cards.map((play,i) =>
         <div className="played" key={play.sequence} data-fx-center={i === cards.length - 1 ? '' : undefined}>
-          <CardFace kind={play.cardKind} card={play.publicCard} label={playedCardName(play)}/>
-          {cards.length > 1 && <span className="played-by"><span>{play.actorName} · </span>{play.kind === 'Card' ? '使用' :
-            play.kind === 'PublicReveal' ? '展示' : play.kind === 'Judgment' ? '判定' : '打出'}</span>}
+          <CardFace kind={play.cardKind} card={play.publicCard} label={playedCardName(play)} revealedSuit={play.revealedSuit}/>
+          {(cards.length > 1 || play.kind === 'Judgment') && <span className="played-by" data-play={play.kind}>
+            <span>{play.actorName}<i> · </i></span>{play.kind === 'Card' ? '使用' : play.kind === 'PublicReveal' ? '展示' :
+              play.kind === 'Judgment' ? '判定' : play.chainDepth ? '无懈 ' + play.chainDepth : '打出'}
+          </span>}
         </div>) : <div className="played" data-fx-center/>}
     </div>
-    {last && <span className={'latest' + (cards.length > 1 && last === cards.at(-1) ? ' announced' : '')} aria-live="polite">{describe(last,table.players,true,game)}</span>}
+    {last && <span className={'latest' + (announced ? ' announced' : '') + (important ? ' verdict' : '')}
+      data-outcome={last.effectNullified == null ? undefined : last.effectNullified ? 'counter' : 'restore'}
+      aria-live="polite">{describe(last,table.players,true,game)}</span>}
   </div>
 }
 
-export function Table({ table, record, viewer, prefs, seats, order, decision, controls, practice, game, view, campaign, handOrder, opening, overlay, overlayHidden }: {
-  table: VisibleTable; record?: BattleCue[]; viewer: number; prefs: Preferences; seats?: RoomSeat[]; order?: number[]
+export function Table({ table, record, viewer, prefs, profile, opponentClock, seats, order, decision, controls, practice, game, view, campaign, handOrder, opening, overlay, overlayHidden }: {
+  opponentClock?: ReactNode; table: VisibleTable; record?: BattleCue[]; profile?: Profile; viewer: number; prefs: Preferences; seats?: RoomSeat[]; order?: number[]
   decision?: Decision; controls: ReactNode; opening?: ReactNode; overlay?: ReactNode; overlayHidden?: boolean
   practice?: boolean; game?: GameSnapshot; view?: RoomView; campaign?: boolean; handOrder?: HandOrder
 }) {
@@ -342,19 +362,21 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
   }
   function cancelSelection(e:MouseEvent) {
     if (overlay || !decision || decision.disabled || (!decision.hasSelection && !decision.aiming && !decision.arrangement.active) ||
-        (e.target instanceof Element && e.target.closest('dialog,input,select,textarea,.identity-seal'))) return
+        (e.target instanceof Element && e.target.closest('dialog,input,select,textarea,.identity-seal,.hand-peek-trigger,.hand-peek,.change-skin'))) return
     e.preventDefault()
     e.stopPropagation()
     if (decision.aiming) decision.finishAim()
     else decision.clear()
   }
   function fighter(p: PlayerSnapshot) {
-    return <Fighter player={p} prefs={prefs} active={current === p.seat} self={p.seat === viewer} viewer={viewer} game={game} view={view}
+    return <Fighter player={p} prefs={prefs} profile={p.seat === viewer ? profile : undefined} known={table.publicHands?.[p.seat]} active={current === p.seat} self={p.seat === viewer} viewer={viewer} game={game} view={view}
+      clock={view?.decisionClock?.seat === p.seat ? opponentClock : null}
       decision={decision} name={name(p)} inspect={() => inspect(p.seat)}/>
   }
   return <>
     <div className="battlefield">
-    <section className={'arena ring-' + players.length} aria-label="牌桌" onContextMenuCapture={cancelSelection}>
+    <section className={'arena ring-' + players.length} data-scenery={players.length >= 8 && !duel && !campaign ? 'river' : undefined}
+      aria-label="牌桌" onContextMenuCapture={cancelSelection}>
       {players.filter(p => p !== self).map(p => {
         const spot = (circle.indexOf(p.seat) - start + players.length) % players.length
         const place = seatPosition(players.length, spot)
@@ -378,6 +400,7 @@ export function Table({ table, record, viewer, prefs, seats, order, decision, co
     <section className="dock" data-shanhe={shanhe || undefined} data-duel={duel || undefined}
       inert={covered && decision?.prompt?.kind !== 'OpeningHand'} aria-label="我的牌区" onContextMenuCapture={cancelSelection}>
       {!practice && <Gear self={self} d={decision} inspect={() => inspect(viewer)} hideEmptyMounts={shanhe} duel={duel}/>}
+      <JudgmentMarks player={self} self inspect={() => inspect(viewer)}/>
       {self.isAlive || self.hand.length ? <Hand cards={handOrder?.cards ?? self.hand} d={decision} catalog={catalog}
         reveal={shanhe || duel ? decision?.selectedCards.at(-1) : undefined}
         handOrder={handOrder} notes={handNotes(game,self)} guidance={view?.handGuidance}/> :

@@ -63,6 +63,9 @@ public sealed partial record RoomView(RoomSummary Room, long Version, int Viewer
     IReadOnlyList<string> Messages)
 {
     public IReadOnlyList<LanBattleCue> Cues { get; init; } = [];
+    // A subset of the public hand count, never usable as a material or a hand slot.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<int, IReadOnlyList<LanPublicHandCard>>? PublicHands { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, string>? PrintedFactions { get; init; }
 

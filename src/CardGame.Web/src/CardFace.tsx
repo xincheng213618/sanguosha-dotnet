@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { cardArt, cardIndex, cardTile } from './art'
-import type { CardSnapshot } from './game/protocol'
+import type { CardSnapshot, ObservedCard } from './game/protocol'
 import './card-face.css'
 
 // Only the printed illustration is taken from the existing face. All text, indices and rules
@@ -16,14 +16,19 @@ const printedReach: Record<string,number> = {
 }
 const variant: Record<string,string> = { FireSlash:'火', ThunderSlash:'雷', ColdSlash:'冰' }
 
-export function CardFace({ card, kind, label, viewAs }: {card?: CardSnapshot; kind?: string; label?: string; viewAs?:string}) {
+export function CardFace({ card, kind, label, viewAs, revealedSuit }: {
+  card?: CardSnapshot | (ObservedCard & Pick<CardSnapshot,'identityKind' | 'skillMarkLabel'>)
+  kind?: string; label?: string; viewAs?:string; revealedSuit?: CardSnapshot['suit']
+}) {
   const image = kind || card?.kind
   const known = typeof image === 'string' && image.length > 0
   const info = known ? cardIndex.get(image) : undefined
   const name = label ?? card?.displayName ?? info?.displayName ?? ''
   const tile = known ? cardTile(image) : undefined
-  const red = card?.suit === 'Diamond' || card?.suit === 'Heart'
-  const rank = card && /^(?:[2-9AJQK]|10)$/.test(card.rankText)
+  const suit = card?.suit ?? revealedSuit
+  const indexed = suit && suit !== 'None'
+  const red = suit === 'Diamond' || suit === 'Heart'
+  const rank = card?.rankText && /^(?:[2-9AJQK]|10)$/.test(card.rankText)
   const effective = viewAs || card?.identityKind
   const converted = effective && (viewAs || effective !== image) && cardIndex.get(effective)?.displayName
   const lines = converted && converted.length > 2 ? 2 : 1
@@ -38,18 +43,18 @@ export function CardFace({ card, kind, label, viewAs }: {card?: CardSnapshot; ki
         <img className="card-picture" alt={name} src={tile?.url ?? cardArt(image)}
           style={tile ? {left:-tile.x * 100 + '%',top:-tile.y * 100 + '%'} : undefined}/>
       </span>
-      <span className={'face-name ' + (card && card.suit !== 'None' ? 'indexed' : '')}
-        style={{fontSize:Math.min(title.length <= 1 ? 33 : 24, (card ? 64 : 80)/Math.max(1,title.length)) + 'cqw'}}>
+      <span className={'face-name ' + (indexed ? 'indexed' : '')}
+        style={{fontSize:Math.min(title.length <= 1 ? 33 : 24, (indexed ? 64 : 80)/Math.max(1,title.length)) + 'cqw'}}>
         {title}{element && title === '杀' && <i>{element}</i>}
       </span>
       {stamp && <span className="face-stamp">{stamp.replace('坐骑','骑')}</span>}
       {info?.range && (tile || printedReach[image ?? ''] !== info.range) &&
         <span className="face-range">范围 <b>{info.range}</b></span>}
     </> : <span className="concealed-card">{name && name !== '暗牌' && <b>{name}</b>}</span>}
-    {card && card.suit !== 'None' && <span className={'rank' + (red ? ' red' : '')}>
+    {indexed && <span className={'rank' + (red ? ' red' : '')}>
       {rank ? <img src={'/art/Cards/rank-' + (red ? 'red_' : 'black_') + card.rankText + '.png'} alt=""/> :
-        <small>{card.rankText}</small>}
-      <img src={'/art/Cards/suit-' + card.suit.toLowerCase() + '.png'} alt=""/>
+        card?.rankText && <small>{card.rankText}</small>}
+      <img src={'/art/Cards/suit-' + suit.toLowerCase() + '.png'} alt=""/>
     </span>}
     {converted && <span className="as-card" data-view-as={effective} aria-label={'当' + converted}
       style={{'--as-chars':converted.length, '--as-lines':lines,

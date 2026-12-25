@@ -1,10 +1,11 @@
 import { displaySeat, seatTitle } from './board.ts'
 import { harvestImpact, type HarvestState } from './harvest.ts'
 import { moveTargetCard, targetMove } from './movement.ts'
-import type { BattleCue, GameSnapshot, PlayerSnapshot } from './protocol.ts'
+import type { BattleCue, GameSnapshot, ObservedCard, PlayerSnapshot, RoomView } from './protocol.ts'
 
 export interface VisibleTable {
   players: PlayerSnapshot[]
+  publicHands?: RoomView['publicHands']
   viewer?: number
   current: number
   log: BattleCue[]
@@ -17,15 +18,57 @@ export function latestCard(log: BattleCue[]) {
   return log.findLast(c => c.cardKind && (c.kind === 'Card' || c.kind === 'Response' || c.kind === 'Judgment' || c.kind === 'PublicReveal'))
 }
 
+// Keep only observations valid on both sides of a playback batch. Identical
+// faces can occur more than once. No physical ID or hidden hand is consulted.
+export function retainedFaces(before: ObservedCard[], after: ObservedCard[]) {
+  const pending = [...after]
+  return before.filter(face => {
+    const i = pending.findIndex(c => c.kind === face.kind && c.suit === face.suit &&
+      c.rank === face.rank && c.rankText === face.rankText && c.displayName === face.displayName)
+    if (i < 0) return false
+    pending.splice(i,1)
+    return true
+  })
+}
+
+export function retainedHands(before: VisibleTable['publicHands'], after: VisibleTable['publicHands']) {
+  if (!before || !after) return undefined
+  const retained: NonNullable<VisibleTable['publicHands']> = {}
+  for (const [seat,faces] of Object.entries(before)) {
+    const keep = retainedFaces(faces,after[+seat] ?? [])
+    if (keep.length) retained[+seat] = keep
+  }
+  return retained
+}
+
 // A reply belongs next to the initiating play while it is on the table.
 // Never recover a face from a player's hand, or bridge a turn or a missing tail.
-export function centerCards({ log, lastCard }: VisibleTable) {
+export function centerCards(table: VisibleTable, lastCard = table.lastCard) {
+  const { log } = table
   if (!lastCard) return []
   const boundary = log.findLast(c => c.kind === 'Card' || c.kind === 'Turn' || c.kind === 'Stage' || c.harvest?.stage === 'Close')
   if (boundary && boundary.sequence > lastCard.sequence) return []
   if (boundary?.kind === 'Card' && boundary.cardKind && boundary.sequence < lastCard.sequence &&
-      lastCard.kind !== 'Card' && (lastCard.kind !== 'PublicReveal' || boundary.cardKind === 'FireAttack'))
+      lastCard.kind !== 'Card' && (lastCard.kind !== 'PublicReveal' || boundary.cardKind === 'FireAttack')) {
+    // A delayed trick countered on a later turn can have no use on this table.
+    if (lastCard.effectCardKind && lastCard.effectCardKind !== boundary.cardKind) return [lastCard]
+    // Show the last exchange, not every card played in a long duel. Never
+    // attach a reply to another player just because the two plays are adjacent.
+    const previous = log.findLast(c => c.sequence > boundary.sequence && c.sequence < lastCard.sequence &&
+      (c.kind === 'Response' || c.kind === 'Judgment' || c.kind === 'PublicReveal'))
+    if (previous?.cardKind && lastCard.kind === 'Response') {
+      const exchanged = boundary.cardKind === 'Duel' && previous.cardKind.endsWith('Slash') &&
+        lastCard.cardKind?.endsWith('Slash') && lastCard.duelOpponentSeat === previous.sourceSeat &&
+        previous.duelOpponentSeat === lastCard.sourceSeat
+      const countered = lastCard.cardKind === 'Nullification' && previous.cardKind === 'Nullification' &&
+        lastCard.chainDepth != null && lastCard.chainDepth > 1 && previous.chainDepth === lastCard.chainDepth - 1 &&
+        previous.effectCardKind === lastCard.effectCardKind
+      const defended = previous.kind === 'Judgment' && previous.judgmentTitle === '八卦阵' &&
+        previous.sourceSeat === lastCard.sourceSeat && lastCard.cardKind === 'Dodge'
+      if (exchanged || countered || defended) return [boundary, previous, lastCard]
+    }
     return [boundary, lastCard]
+  }
   return [lastCard]
 }
 
@@ -36,6 +79,7 @@ export function opening(players: PlayerSnapshot[], cues: BattleCue[], viewer: nu
     const hit = cues.find(c => c.remainingHp != null && c.targetSeats[0] === p.seat)
     return {
       ...p, isAlive: true, hp: hit ? hit.remainingHp! - (hit.hpDelta ?? 0) : p.hp,
+      handLimit:undefined, slashCount:undefined, slashLimit:undefined,
       role: p.seat === viewer || p.role === 'Lord' ? p.role : null,
       isRoleRevealed: p.role === 'Lord', equipment: [], judgment: [], isChained: false, hasAlcoholEffect: false,
     }
@@ -46,7 +90,38 @@ export function opening(players: PlayerSnapshot[], cues: BattleCue[], viewer: nu
 // Never infer a used card from private hand deltas or messages.
 export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSnapshot[]): VisibleTable {
   let players = table.players
+  let piles = table.piles
   const target = cue.targetSeats[0] ?? cue.sourceSeat
+  if (cue.kind === 'Turn') {
+    // Do not carry the last player's allowance through another turn in
+    // the same automatic batch, including an immediate extra turn.
+    players = players.map(p => p.handLimit != null || p.slashCount != null || p.slashLimit != null
+      ? { ...p, handLimit:undefined, slashCount:undefined, slashLimit:undefined } : p)
+  }
+  if (cue.kind === 'ChainState' && cue.isChained != null) {
+    players = players.map(p => p.seat === target ? { ...p, isChained: cue.isChained! } : p)
+  }
+  if (cue.kind === 'FaceState' && cue.isFaceDown != null) {
+    players = players.map(p => p.seat === target ? { ...p, isFaceDown: cue.isFaceDown! } : p)
+  }
+  if (cue.kind === 'LightningTransfer' && cue.sourceSeat !== target) {
+    const bolt = players.find(p => p.seat === cue.sourceSeat)?.judgment
+      .find(card => !card.qinJudgmentSlot && (card.identityKind ?? card.kind) === 'Lightning')
+    if (bolt) players = players.map(p => p.seat === cue.sourceSeat
+      ? { ...p, judgment:p.judgment.filter(c => c.id !== bolt.id) }
+      : p.seat === target && !p.judgment.some(c => c.id === bolt.id)
+        ? { ...p, judgment:[...p.judgment,bolt] } : p)
+  }
+  // Only the public total is known at the draw cue. The final hand can
+  // contain later gifts or omit immediately spent cards. Never peek ahead.
+  // On opening, the roster already includes the initial deal. A public
+  // turn-start total establishes the baseline for all subsequent draws.
+  if (cue.kind === 'Draw' && cue.drawCount && cue.drawCount > 0 &&
+      (piles || players.some(p => p.seat === cue.sourceSeat && p.handLimit != null))) {
+    const count = cue.drawCount
+    players = players.map(p => p.seat === cue.sourceSeat ? { ...p, handCount:p.handCount + count } : p)
+    if (piles && piles.draw >= count) piles = { ...piles, draw:piles.draw - count }
+  }
   if (cue.kind === 'Stage') {
     // Reveal the new face at the stage boundary. Later damage and card
     // movements in the same reply still belong to their own cues.
@@ -83,6 +158,12 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
       })
     }
   }
+  const counters = cue.kind === 'Card' || cue.kind === 'Turn' ? cue.counters : undefined
+  if (counters) {
+    const {handCount,handLimit,slashCount,slashLimit} = counters
+    players = players.map(p => p.seat === cue.sourceSeat && p.isAlive && p.isGeneralPublic && !p.identityConcealed
+      ? {...p, handCount, handLimit, slashCount, slashLimit} : p)
+  }
   if (targetMove(cue)) players = moveTargetCard(players, cue, table.viewer, confirmed)
   const harvest = harvestImpact(table.harvest, cue)
   const pickup = harvest?.pickup
@@ -95,8 +176,8 @@ export function impact(table: VisibleTable, cue: BattleCue, confirmed?: PlayerSn
     })
   }
   return {
-    players, viewer:table.viewer, piles: table.piles, harvest,
-    current: cue.kind === 'Turn' ? cue.sourceSeat : table.current,
+    players, viewer:table.viewer, piles, harvest, publicHands:table.publicHands,
+    current: cue.kind === 'Turn' || counters ? cue.sourceSeat : table.current,
     log: [...table.log.slice(-63), cue],
     lastCard: card ?? table.lastCard,
   }
@@ -145,9 +226,21 @@ export function describe(cue: BattleCue, players: PlayerSnapshot[], compact = fa
     case 'Card': return duel ? actor + (targets ? ' 对 ' + targets : '') + ' 使用【' + cue.label + '】'
       : actor + ' · ' + cue.label + (targets ? ' → ' + targets : '')
     case 'DuelNotice': return actor + ' ' + cue.label
-    case 'Response': case 'PublicReveal': case 'Stage': return actor + ' ' + cue.label
+    case 'Response': {
+      if (cue.cardKind === 'Nullification' && cue.effectNullified != null) {
+        const scope = targets ? '对' + targets + '的效果' : '锦囊效果'
+        return actor + ' 打出【无懈可击】 · ' + scope + (cue.effectNullified ? '抵消' : '恢复')
+      }
+      return actor + ' ' + cue.label
+    }
+    case 'PublicReveal': case 'Stage': case 'FireAttackResult': return actor + ' ' + cue.label
+    case 'LightningTransfer': return '闪电从 ' + actor + ' 移至 ' + targets
+    case 'ChainState': case 'FaceState': return (targets || actor) + ' ' + cue.label
     case 'Skill': case 'Weapon': return actor + ' 发动 ' + cue.label
-    case 'Judgment': return actor + ' 判定 · ' + cue.label
+    case 'Judgment':
+      if (cue.judgmentStage === 'Requested') return actor + ' ' + cue.judgmentOutcome
+      if (cue.judgmentStage === 'Replaced') return actor + ' 改判' + (cue.judgmentTitle ? ' · ' + cue.judgmentTitle : '')
+      return actor + ' 判定 · ' + cue.label + (cue.judgmentOutcome ? ' · ' + cue.judgmentOutcome : '')
     case 'Draw': return actor + ' 摸牌 × ' + cue.drawCount
     case 'Death': case 'Rescued': case 'Dying': return (targets || actor) + ' ' + cue.label
     default: return actor + ' · ' + cue.label

@@ -1,41 +1,88 @@
-dialog.audio-settings { width:min(95vw,540px); max-height:95dvh }
-.audio-settings .modal-body { padding:10px clamp(15px,3vw,28px) 20px }
-.audio-settings .setting { padding:10px 0 }
-.audio-settings .setting small, .track-picker small { display:block; margin-top:3px; font-size:12px }
-.audio-settings hr { border:0; border-top:1px solid var(--line) }
-.audio-settings .switch { flex-shrink:0 }
-.audio-settings .volume-picker { display:grid; grid-template-columns:88px 1fr 50px }
-.volume-picker input { padding:0; margin:0; border:0; accent-color:var(--gold); cursor:pointer }
-.volume-picker b { color:var(--gold); font-variant-numeric:tabular-nums; text-align:right }
-.audio-switches, .audio-tracks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 26px }
-.audio-tracks { padding-block:9px 15px; border-bottom:1px solid var(--line) }
-.track-picker { display:flex; align-items:center; gap:3px; padding:9px 6px 9px 12px; flex-wrap:wrap; background:#0712138a; border:1px solid var(--line); border-radius:4px }
-.track-picker > div { min-width:0; flex:1; font-size:14px }
-.track-picker b, .settings-import label { color:var(--gold) }
-.track-picker small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.track-picker .icon { width:32px; height:34px; overflow:hidden }
+dialog.archive-dialog.audio-settings {
+  width:min(96vw,660px); height:min(94dvh,585px);
+  font-size:clamp(15px,1.4vw,17px); line-height:1.4
+}
+.audio-settings.archive-dialog > .panel > .modal-body {
+  padding:clamp(8px,2.3cqw,17px) clamp(8px,4cqw,26px) 10px;
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto
+}
+.audio-settings .archive-tabs { padding-inline:3cqw }
+.audio-settings .archive-tabs button { padding-block:.28em }
+.settings-page {
+  padding:clamp(14px,3.5cqw,24px) clamp(12px,5cqw,32px); border-radius:5px; border:1px solid #7c7060;
+  box-shadow:var(--archive-inset); background:#120e0c34;
+  min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#ab956a #191412;
+  color:#e2cc9f; text-shadow:0 1px 2px #170e09
+}
+.settings-page small,.settings-import small { font:13px/1.6 'Microsoft YaHei',sans-serif; color:#c9b99d }
+.settings-toggle { display:inline-flex; align-items:center; gap:.65em; text-align:left; min-height:32px }
+.settings-toggle:hover { color:#ffebaf }
+.window-mode { display:flex; align-items:center; gap:clamp(12px,5cqw,2em); white-space:nowrap; margin:0 0 10px }
+.window-mode select { width:min(64%,315px); cursor:pointer }
+.settings-switches { display:grid; grid-template-columns:repeat(4,auto); justify-content:space-between; gap:4px }
+.settings-levels {
+  border-block:1px solid #86746166; padding:9px 0; margin:10px 0 12px;
+  display:grid; gap:2px
+}
+.volume-picker { display:grid; grid-template-columns:6em minmax(0,1fr) 3.5em; gap:.25em; align-items:center; min-height:32px }
+.volume-picker b { text-align:right; font:14px/1.5 Georgia,serif; color:#f2d69b; font-variant-numeric:tabular-nums }
+.audio-settings .volume-picker input { margin:0; padding:0; border:none; background:none; box-shadow:none; cursor:pointer; accent-color:#e4c188 }
+.audio-tracks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.audio-tracks > small { grid-column:1/-1 }
+.track-picker {
+  display:flex; align-items:center; gap:4px; flex-wrap:wrap; padding:5px 8px 5px 12px;
+  border:1px solid #605242; border-radius:2px; box-shadow:var(--archive-inset); background:#17151270
+}
+.track-picker > div { flex:1; min-width:0; font-size:15px }
+.track-picker small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.track-picker .archive-link { font-size:13px }
+.audio-settings .track-picker .icon { width:30px; height:32px; overflow:hidden; border:0; background:none; box-shadow:none }
 .track-picker .icon svg { width:18px; height:18px }
 .track-picker [role=alert] { flex-basis:100%; white-space:normal }
-.audio-tracks > small { grid-column:1/-1; font-size:12px }
-.audio-settings [role=alert] { font-size:13px; color:#ffb893; padding-top:5px }
-.audio-settings [role=status] { color:#a9dbb8; margin-top:6px }
-.track-picker label, .settings-import label { position:relative; cursor:pointer; overflow:hidden }
-.track-picker label:focus-within, .settings-import label:focus-within { outline:2px solid var(--gold); outline-offset:2px }
+.audio-settings [role=alert] { font:13px/1.4 'Microsoft YaHei',sans-serif; color:#ffb893 }
+.track-picker label,.settings-import label { position:relative; cursor:pointer; overflow:hidden }
+.track-picker label:focus-within,.settings-import label:focus-within { outline:2px solid var(--gold); outline-offset:2px }
 .audio-settings input[type=file] { position:absolute; inset:0; height:100%; width:100%; opacity:0; cursor:pointer }
 .audio-settings input[type=file]::file-selector-button { cursor:pointer }
-.settings-import { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:16px }
-.settings-import label { display:flex; align-items:center; gap:5px; font-size:14px }
-.settings-import small { font-size:12px }
-.settings-summary { margin-top:15px; line-height:1.9; color:var(--gold) }
-@media(max-width:500px) {
-  .audio-settings .setting { font-size:14px; padding:8px 0; gap:5px }
-  .audio-settings .audio-tracks { grid-template-columns:minmax(0,1fr); gap:7px }
-  .audio-switches { gap:14px }
-  .track-picker { padding:5px 8px }
-  .track-picker > div { display:flex; align-items:center; gap:12px }
-  .track-picker b { flex-shrink:0 }
-  .track-picker small { margin-top:0 }
-  .audio-settings .setting small { font-size:11px }
-  .audio-settings .setting .segments button { font-size:13px; padding-inline:8px }
-  .audio-settings .volume-picker { grid-template-columns:58px 1fr 46px }
+.settings-options { display:grid; gap:1em; padding-top:.2em }
+.settings-options .settings-toggle { align-items:start; line-height:1.25 }
+.settings-options .archive-check { margin-top:.12em }
+.settings-options small { display:block; margin-top:.34em; line-height:1.65 }
+.settings-options .archive-link { justify-self:start; margin-top:.8em; font-size:.9em }
+.settings-keys { margin-top:12px; border-top:1px solid #77665280 }
+.settings-keys > div { display:grid; grid-template-columns:8em 1fr; margin-top:6px; align-items:center; font-size:.93em }
+.settings-keys kbd {
+  justify-self:start; border:1px solid #746452; border-radius:3px; background:#17151399; box-shadow:var(--archive-inset);
+  padding:.15em .5em; color:#f2dab0; font:14px/1.55 'Segoe UI',sans-serif
+}
+.settings-import { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; padding-top:10px }
+.settings-import label { display:flex; align-items:center; gap:6px; font-size:15px }
+.settings-import small { text-align:center }
+dialog.archive-dialog.settings-preview { width:min(90vw,432px) }
+.settings-preview.archive-dialog > .panel > .modal-body { padding:clamp(14px,5cqw,26px); overflow:auto }
+.settings-summary { margin:16px 0; line-height:1.9; color:var(--gold) }
+.settings-preview .archive-red { display:block; margin:auto }
+@container (max-width:520px) {
+  .settings-switches { grid-template-columns:repeat(2,1fr); gap:0 10px }
+  .audio-tracks { grid-template-columns:1fr; gap:6px }
+  .track-picker > div { display:flex; align-items:center; gap:10px }
+  .track-picker b { flex:none }
+  .settings-keys > div { grid-template-columns:7.7em 1fr }
+  .settings-keys kbd { font-size:12px }
+  .settings-import { grid-template-columns:1fr auto; row-gap:0; padding-top:6px }
+  .settings-import label { justify-self:start; font-size:14px }
+  .settings-import :is(small,[role=alert]) { font-size:12px; grid-row:2; grid-column:1/-1; text-align:left }
+  .settings-import .archive-red { grid-column:2; grid-row:1; min-width:6em }
+  .audio-settings .archive-tabs button { min-width:4.85em }
+  .audio-settings .volume-picker { grid-template-columns:4.8em 1fr 3.3em; min-height:29px }
+  .settings-levels { margin-block:6px 9px }
+}
+@media(max-width:540px) {
+  dialog.archive-dialog.audio-settings { height:min(94dvh,625px) }
+}
+@media(max-height:500px) {
+  .audio-settings.archive-dialog > .panel > .modal-body { padding:5px 10px }
+  .settings-import { padding-top:3px }
+  .settings-page { padding-block:10px }
+  .audio-settings .archive-tabs button { padding-block:.18em }
 }

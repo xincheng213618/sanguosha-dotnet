@@ -256,6 +256,24 @@ internal sealed class MatchRuntimeAdapterFactory(GameEngine engine) : IMatchRunt
     private ProgramViewContributors ViewContributors => _viewContributors ??= new(EngineOwners.CoreProgramViewContributorsDefinitions.ViewContributionMetadata.Value,
         row => BindRuntimeHandler(row.Method, row.DelegateType));
     private IPendingGameEventOutput? _pendingGameEventOutput;
-    private IPendingGameEventOutput PendingEventOutput => _pendingGameEventOutput ??= new PendingGameEventOutput(() => _started, payload => this.PublicPlayedCardsEntries.Value.CapturePublicPlayedCard(payload), payload => this.ProgramEventHistoryEntries.Value.AppendPendingProgramEvent(payload), () => _pendingEvents[^1], () => checked(_eventSequence + _pendingEvents.Count), (payload, sequence) => this.SimaYiMouEntries.CaptureMouSmSecretFact(payload, sequence));
+    private IPendingGameEventOutput PendingEventOutput => _pendingGameEventOutput ??= new PendingGameEventOutput(() => _started, ProjectPendingPlay, payload => this.ProgramEventHistoryEntries.Value.AppendPendingProgramEvent(payload), () => _pendingEvents[^1], () => checked(_eventSequence + _pendingEvents.Count), (payload, sequence) => this.SimaYiMouEntries.CaptureMouSmSecretFact(payload, sequence));
+    private IGameEvent ProjectPendingPlay(IGameEvent payload)
+    {
+        var projected = PublicPlayedCardsEntries.Value.CapturePublicPlayedCard(payload);
+        if (!_setupComplete || (uint)_currentSeat >= (uint)_players.Count)
+            return projected;
+        return projected switch
+        {
+            TurnStartedEvent turn when turn.ActorSeat == _currentSeat => turn with { Counters = Counters(null) },
+            CardUseDeclaredEvent play when _phase == TurnPhase.Play && play.SourceSeat == _currentSeat =>
+                play with { Counters = Counters(play) },
+            _ => projected
+        };
+
+        PlayCounters? Counters(CardUseDeclaredEvent? play) => PlayerViewProjector.PublicCounters(
+            play, _players[_currentSeat], _players.Count, _cardZones.CardsAt(CardLocation.Hand(_currentSeat)),
+            play is null ? null : CardUseLifecycleEntries.LifecycleCardUse(play.ResolutionId),
+            ComposeNativePlayerViewRulesQueries(), ComposeNativePlayerViewVisibilityQueries());
+    }
     public bool IsMoLuBuOpeningPhase =>GetRuntimeModule<EngineOwners.CharacterLuBuOlMagicRuntime>().IsMoLuBuOpeningPhase;
 }

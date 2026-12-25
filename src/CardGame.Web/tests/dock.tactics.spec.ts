@@ -50,7 +50,7 @@ test('战法分列在手牌上方，武将技保留在头像旁，进度只显�
   await expect.poll(() => icons.locator('img').evaluateAll(images =>
     images.filter(i => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(2)
   await expect(page.locator('.skill-button')).toHaveText(['烈计','趋舟'])
-  await expect(page.locator('.gear-slot')).toHaveCount(5)
+  await expect(page.locator('.gear-slot')).toHaveCount(4)
   await expect(page.locator('.dock')).not.toContainText('1/1')
   await icons.getByRole('button',{name:'查看战法 反刺'}).tap()
   const details = page.getByRole('dialog')

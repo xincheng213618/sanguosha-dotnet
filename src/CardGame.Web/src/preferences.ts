@@ -1,22 +1,53 @@
 import { useCallback, useRef, useState } from 'react'
 import { artKey, requirePortraitIndex, skins } from './art'
 
-export interface Preferences {
+export const operationDefaults = {
+  autoTarget:true,
+  smartResponse:false,
+  doubleClickConfirm:true,
+  showSkillHints:false,
+}
+export type OperationPreferences = typeof operationDefaults
+
+export interface Preferences extends OperationPreferences {
   name: string
   avatar: string
   skins: Record<string, string>
+  voiceSelections: Record<string, VoiceSelection>
   effects: boolean
   sounds: boolean
   volume: number
+  musicVolume: number
+  voiceVolume: number
+  cardVolume: number
+  effectVolume: number
+  avoidVoiceOverlap: boolean
+  battleTrack?: 'default' | 'local'
   voices: boolean
   music: boolean
   military: boolean
   count: 5 | 8
 }
 
+export interface VoiceSelection {
+  // Missing groups follow the equipped skin. An explicitly empty group is muted.
+  groups: Record<string, string[]>
+  preferSkin: boolean
+}
+
 const key = 'card.profile'
 const volume = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+function readSelections(value: unknown): Preferences['voiceSelections'] {
+  if (!object(value)) return {}
+  return Object.fromEntries(Object.entries(value).flatMap(([id, selection]) => {
+    if (!object(selection) || !object(selection.groups)) return []
+    const groups = Object.fromEntries(Object.entries(selection.groups).filter((entry): entry is [string, string[]] =>
+      Array.isArray(entry[1]) && entry[1].every(v => typeof v === 'string')))
+    return [[id, { groups, preferSkin: selection.preferSkin === true }]]
+  }))
+}
 
 function read(): Preferences {
   let prefs: Partial<Preferences> = {}
@@ -28,11 +59,22 @@ function read(): Preferences {
     name: (typeof prefs.name === 'string' && prefs.name.trim()) || '行云' + Math.floor(Math.random() * 900 + 100),
     avatar: typeof prefs.avatar === 'string' && prefs.avatar || 'classic:zhao-yun',
     skins: object(prefs.skins) ? Object.fromEntries(Object.entries(prefs.skins).filter(([,id]) => typeof id === 'string')) : {},
+    voiceSelections: readSelections(prefs.voiceSelections),
+    autoTarget: prefs.autoTarget !== false,
+    smartResponse: prefs.smartResponse === true,
+    doubleClickConfirm: prefs.doubleClickConfirm !== false,
+    showSkillHints: prefs.showSkillHints === true,
     // Store the player's choice, never a transient OS accessibility setting.
     // Reduced motion affects rendering, not the saved default.
     effects: prefs.effects !== false,
     sounds: prefs.sounds === true,
     volume: volume(prefs.volume) ? prefs.volume : .4,
+    musicVolume: volume(prefs.musicVolume) ? prefs.musicVolume : .28,
+    voiceVolume: volume(prefs.voiceVolume) ? prefs.voiceVolume : 1,
+    cardVolume: volume(prefs.cardVolume) ? prefs.cardVolume : 1,
+    effectVolume: volume(prefs.effectVolume) ? prefs.effectVolume : 1,
+    avoidVoiceOverlap: prefs.avoidVoiceOverlap !== false,
+    battleTrack: prefs.battleTrack === 'default' ? 'default' : 'local',
     voices: prefs.voices !== false,
     music: prefs.music !== false,
     military: prefs.military !== false,

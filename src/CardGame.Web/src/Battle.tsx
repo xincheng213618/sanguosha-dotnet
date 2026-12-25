@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, CircleHelp, Flag, Layers, ScrollText } from 'lucide-react'
 import { phases } from './art'
+import { AudioMenu } from './AudioMenu'
 import { ErrorNote, Fullscreen, Modal, Settings } from './Controls'
 import { BattleRules, BattleStatus } from './BattleStatus'
 import { BattleMarket, Countdown } from './BattleMarket'
@@ -78,7 +79,7 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   const opening = useDuelOpening(game, prefs.effects && session?.status !== 'offline')
   const { host, table, playing, failed, skipPlayback } = useLiveTable(view, game, prefs, session?.connection, opening ? openingLead : 0)
   const clock = useDecisionClock(view)
-  const d = useDecision(view, submit, busy || playing || !!session?.uncertain || session?.status === 'offline')
+  const d = useDecision(view, submit, busy || playing || !!session?.uncertain || session?.status === 'offline', prefs)
   const me = game.players.find(p => p.seat === view.viewerSeat)!
   const localKey = view.room.id + '/' + view.viewerSeat
   const hand = useHandOrder(localKey,table.players.find(p => p.seat === view.viewerSeat)?.hand ?? me.hand)
@@ -183,13 +184,14 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
 
   const waiting = clock && !d.prompt && view.decisionClock?.seat != null
     ? table.players.find(p => p.seat === view.decisionClock?.seat) : undefined
+  const opponentClock = waiting && waiting.seat !== view.viewerSeat && !choosing && !shop && !playing && !finished ? clock : null
   const controls = playing || shop ? null
-    : table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard') ? clock
+    : table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard') ? (opponentClock ? null : clock)
     : finished ? <button className="primary" onClick={() => setSummary(true)}>查看战果</button>
     : choosing ? <p className="waiting-action">等待其他玩家选将</p>
     : game.wushuang?.waitingForShop && !d.prompt ? <p className="waiting-action">等待对手完成选择</p>
     : <Prompt key={d.prompt?.promptId.value} d={d} me={{...me,hand:hand.cards}} game={game}
-        clock={clock} waiting={waiting && seatTitle(waiting,view.viewerSeat,game.tableOrder)}
+        clock={opponentClock ? null : clock} waiting={waiting && seatTitle(waiting,view.viewerSeat,game.tableOrder)}
         shownId={centerCards(table).find(c => c.kind === 'PublicReveal')?.publicCard?.id}
         advice={d.prompt?.kind === 'PlayCard' && session?.connection &&
           <BattleAdvice seat={session.connection} revision={game.revision} disabled={d.disabled}/>}/>
@@ -234,13 +236,13 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
           <button className="icon journal-button" title="战报 · L" aria-label="战报" aria-keyshortcuts="L"
             aria-expanded={panel === 'journal'} onClick={() => setPanel(panel === 'journal' ? null : 'journal')}><ScrollText/></button></>}
         <button className="icon help" title="规则 · F1" aria-label="规则" aria-keyshortcuts="F1" onClick={() => setPanel('rules')}><CircleHelp/></button>
-        <Settings profile={profile}/><Fullscreen/>
+        <AudioMenu profile={profile}/><Settings profile={profile}/><Fullscreen/>
       </div>
     </header>
     {banner}
     {draft && !duel ? picker : <>
         {!duel && !choosing && <BattleStatus game={game} view={view} show={() => setPanel('status')}/>}
-        <Table table={table} record={log} prefs={prefs} viewer={view.viewerSeat} seats={view.seats} order={game.tableOrder}
+        <Table table={table} opponentClock={opponentClock} record={log} prefs={prefs} profile={profile} viewer={view.viewerSeat} seats={view.seats} order={game.tableOrder}
           game={game} view={view} handOrder={hand} opening={<>
             {duel && game.wushuang && !choosing && <>
               <div className="ws-pile">

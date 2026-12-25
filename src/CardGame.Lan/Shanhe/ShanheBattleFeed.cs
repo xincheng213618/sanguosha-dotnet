@@ -9,8 +9,17 @@ public sealed class ShanheBattleFeed
 {
     private readonly PublicBattleFeed _feed = new(preserveTargetNames: true);
     public IReadOnlyList<LanBattleCue> Snapshot => _feed.Snapshot;
+    public IReadOnlyDictionary<int, IReadOnlyList<LanPublicHandCard>>? PublicHands { get; private set; }
 
-    public void Append(EventEnvelope[] events, GameSnapshot view, ContentRegistry registry, GameSnapshot? before = null)
+    public void Append(EventEnvelope[] events, GameSnapshot view, ContentRegistry registry, GameSnapshot? before = null,
+        IReadOnlyList<CardMovementRecord>? movements = null)
+    {
+        AppendCues(events, view, registry, before);
+        if (movements is not null) _feed.Hands.CheckDepartures(events, movements);
+        PublicHands = _feed.Hands.ForViewer(view);
+    }
+
+    private void AppendCues(EventEnvelope[] events, GameSnapshot view, ContentRegistry registry, GameSnapshot? before)
     {
         var cut = Array.FindIndex(events, e => e.Payload is ShanheBossStageStartedEvent);
         if (cut < 0 || events[cut].Payload is not ShanheBossStageStartedEvent stage ||
