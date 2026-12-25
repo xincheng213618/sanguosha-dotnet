@@ -42,6 +42,9 @@ export function isSlash(kind?: string | null) {
   return kind === 'Slash' || kind === 'ThunderSlash' || kind === 'FireSlash' || kind === 'ColdSlash'
 }
 
+export const bladeTiming = { start:0.175, impact:0.56 }
+const cardFlight = 0.26
+
 // All times in seconds. "next" starts the following action during the previous one's
 // trailing particles. Contact, not the end of a fade, is the synchronization point.
 function timing(cue: BattleCue): [impact: number, next: number, end: number] {
@@ -58,8 +61,8 @@ function timing(cue: BattleCue): [impact: number, next: number, end: number] {
   switch (cue.kind) {
     case 'Judgment': return [0.55, 0.91, 1.05]
     case 'Card': return isSlash(cue.cardKind) || cue.cardKind === 'Duel'
-      ? [0.26, 0.56, 0.72]
-      : [0.26, 0.35, 0.58]
+      ? [cardFlight, bladeTiming.impact, 0.72]
+      : [cardFlight, 0.35, 0.58]
     case 'Response': return [0.24, 0.3, 0.6]
     case 'Damage':
     case 'HpLoss': return [0.045, 0.34, 0.84]
@@ -82,53 +85,88 @@ export function schedule(cue: BattleCue, start: number): Beat {
   return { cue, start, impact: start + impact, next: start + next, end: start + end }
 }
 
-// The desktop client's normal reading pace was 350 ms per visible AI move.
-// Card contacts use that clock even when motion is turned off.
-const readingSeconds = 0.35
+// How long a play occupies the table is independent of particle/flight speed.
+const seconds = { human:0.35, ai:0.6, skill:0.45, result:0.35, draw:0.3 }
 const paintingRate = 1.55
 export const playedCard = (cue: BattleCue) => cue.kind === 'Card' || cue.kind === 'Response'
+export const healthChange = (cue: BattleCue) => !!cue.hpDelta ||
+  cue.kind === 'Death' || cue.kind === 'Dying' || cue.kind === 'Rescued'
 export type LiveSequence = ReturnType<typeof liveSequence>
 
-// Card arrivals are fixed. Fit any intervening hits into that interval while
-// allowing their particles to overlap. A multi-target attack must not speed
-// up every other card's flight or cut-in in the same turn.
-function spaceCards(beats: Beat[], cards: number[]) {
-  const interval = readingSeconds * paintingRate
-  const flight = Math.min(beats[cards[0]].impact, interval / 2)
-  let previous = -1, start = 0
-  for (let turn = 0; turn <= cards.length; turn++) {
-    const index = cards[turn] ?? beats.length - 1
-    const end = turn * interval + (turn < cards.length ? flight : 0)
-    for (let i = previous + 1; i <= index; i++) {
-      const beat = beats[i]
-      const impact = i === index ? end : start + (end - start) * (i - previous) / (index - previous)
-      const shift = impact - beat.impact
-      beat.start = Math.max(0, beat.start + shift)
-      beat.next += shift
-      beat.end += shift
-      beat.impact = impact
+interface Action { index: number; type: keyof typeof seconds }
+
+function place(beat: Beat, impact: number) {
+  const shift = impact - beat.impact
+  beat.start = Math.max(0, beat.start + shift)
+  beat.next += shift
+  beat.end += shift
+  beat.impact = impact
+}
+
+// Fit consequences into their own play. For AI attacks the first HP change
+// lands with the blade, leaving time to see the result before the next input.
+function spaceActions(beats: Beat[], actions: Action[]) {
+  let start = 0
+  for (const [n, { index, type }] of actions.entries()) {
+    const arrival = start + (type === 'result' ? timing(beats[index].cue)[0] : cardFlight)
+    if (n === 0) {
+      for (let i = 0; i < index; i++) place(beats[i], arrival * (i + 1) / (index + 1))
+    }
+    place(beats[index], arrival)
+    const end = start + seconds[type] * paintingRate
+    const count = (actions[n + 1]?.index ?? beats.length) - index - 1
+    const hit = start + bladeTiming.impact
+    for (let i = 1; i <= count; i++) {
+      const impact = type === 'ai'
+        ? hit + (end - 0.14 * paintingRate - hit) * (i - 1) / Math.max(1, count - 1)
+        : arrival + (end - arrival) * i / count
+      place(beats[index + i], impact)
     }
     start = end
-    previous = index
   }
+  return start
+}
+
+interface PlaybackOptions {
+  aiSeats?: ReadonlySet<number>
+  leadSeconds?: number
+  budgetSeconds?: number
 }
 
 // Keep every played card, reply and public pick. Coalesce bookkeeping between
 // plays into the next impact so a long list of passive triggers doesn't stall
 // the user's turn. No elapsed time here advances the game or submits a command.
-export function liveSequence(cues: BattleCue[], viewer: number, localDecision: boolean, leadSeconds = 0,
-  budgetSeconds = Infinity) {
+export function liveSequence(cues: BattleCue[], viewer: number, localDecision: boolean,
+  { aiSeats, leadSeconds = 0, budgetSeconds = Infinity }: PlaybackOptions = {}) {
   const beats: Beat[] = []
-  const cards: number[] = []
+  const actions: Action[] = []
+  const firstPlay = cues.find(playedCard)
+  const aiOpens = firstPlay && aiSeats?.has(firstPlay.sourceSeat)
   let next = 0, first = 0, picks = 0
   for (const [i, cue] of cues.entries()) {
-    const launch = i === 0 && cue.sourceSeat === viewer &&
-      (cue.kind === 'Skill' || cue.kind === 'Weapon')
-    const play = playedCard(cue)
-    const result = cards.length > 0 && (cue.hpDelta || cue.kind === 'Judgment' || cue.kind === 'Death')
-    if (!play && !result && !launch && !cue.harvest && i < cues.length - 3) continue
+    const skill = cue.kind === 'Skill' || cue.kind === 'Weapon'
+    const launch = i === 0 && cue.sourceSeat === viewer && skill
+    const ai = aiSeats?.has(cue.sourceSeat)
+    const following = cues[i + 1]
+    // A view-as skill leading into a play needs its own name and voice.
+    // Keep passive tactic chains grouped with the action they modify.
+    const beforePlay = following && following.sourceSeat === cue.sourceSeat && playedCard(following)
+    const finalSkill = !following && actions.length > 0
+    const showSkill = skill && !cue.skillId?.startsWith('wushuang:tactic-') &&
+      (launch && aiOpens || ai && (beforePlay || finalSkill))
+    const health = healthChange(cue)
+    // Declining a response can start a batch with damage from the previous
+    // card. It needs a separate impact before the next AI play or shop opens.
+    let type: Action['type'] | undefined
+    if (playedCard(cue)) type = ai ? 'ai' : 'human'
+    else if (showSkill) type = 'skill'
+    else if (health && !actions.length) type = 'result'
+    else if (ai && firstPlay && cue.kind === 'Draw' && cues[i - 1]?.kind === 'Turn') type = 'draw'
+    const result = health || cue.kind === 'Judgment' && actions.length > 0
+    const coalesce = i < cues.length - 3 || skill && following && actions.length > 0
+    if (!type && !result && !launch && !cue.harvest && coalesce) continue
     const beat = schedule(cue, next)
-    if (play) cards.push(beats.length)
+    if (type) actions.push({index:beats.length, type})
     if (first !== i) beat.group = cues.slice(first, i + 1)
     first = i + 1
     if (cue.harvest?.stage === 'Pick') picks++
@@ -136,8 +174,8 @@ export function liveSequence(cues: BattleCue[], viewer: number, localDecision: b
     beats.push(beat)
   }
 
-  if (cards.length) spaceCards(beats, cards)
-  const rate = cards.length ? paintingRate
+  const duration = actions.length ? spaceActions(beats, actions) : 0
+  const rate = actions.length ? paintingRate
     : Math.max(paintingRate, (beats.at(-1)?.impact ?? 0) / (localDecision ? 0.36 : 0.78))
   const stagger = Math.min(0.42, 0.72 / Math.max(1, picks - 1))
   let delay = rate * leadSeconds, contact = 0
@@ -159,7 +197,7 @@ export function liveSequence(cues: BattleCue[], viewer: number, localDecision: b
       contact = beat.impact
     }
   }
-  if (cards.length) contact = Math.max(contact, delay + cards.length * readingSeconds * rate)
+  if (actions.length) contact = Math.max(contact, delay + duration)
   // A timed human prompt can reserve less than the full sequence, e.g.
   // after network latency. Never spend the player's own response time.
   return { beats, rate: Math.max(rate, contact / budgetSeconds), contact }

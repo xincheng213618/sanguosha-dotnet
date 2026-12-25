@@ -197,7 +197,7 @@ test('单骑默认四格装备，装备宝物后显示，密集手牌选中后�
   await expect(page.locator('[data-equipment-id="87"]')).toBeVisible()
 })
 
-async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,shop?: 'immediate' | 'after-plays' | 'expiring') {
+async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,shop?: 'immediate' | 'after-plays' | 'after-hit' | 'expiring') {
   const view = duel()
   view.game!.turnNumber = 0
   const window = view.game!.wushuang!
@@ -211,12 +211,21 @@ async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,shop?: '
     const next = duel()
     next.version++
     next.game!.turnNumber = 1
+    next.game!.players[1].isHuman = false
     if (shop) {
       Object.assign(next.game!.wushuang!,{phase:'Shopping',canShop:true,windowId:2,offers:window.offers})
       next.game!.pendingDecision!.kind = 'ProgramTrigger'
       next.actions = [action('buy','BuyWushuangOffer',[],[],{offerId:'first'}),action('finish','FinishWushuangShop')]
       next.shopRemainingMilliseconds = shop === 'expiring' ? 1800 : 20000
-      if (shop !== 'immediate') next.cues = Array.from({length:6},(_,i) => ({
+      if (shop === 'after-hit') {
+        next.game!.players[0].hp = 2
+        next.cues = [
+          {sequence:1, revision:16, kind:'Damage', sourceSeat:1, targetSeats:[0], actorName:'张飞',
+            label:'−1', nature:'Normal', hpDelta:-1, remainingHp:2},
+          {sequence:2, revision:16, kind:'Skill', sourceSeat:1, targetSeats:[], actorName:'张飞',
+            label:'直言', nature:'Normal', skillId:'zhiyan'},
+        ]
+      } else if (shop !== 'immediate') next.cues = Array.from({length:6},(_,i) => ({
         sequence:i+1, revision:16, kind:'Card', cardKind:'Slash', label:'杀', sourceSeat:1,
         targetSeats:[0], actorName:'张飞', nature:'Normal',
       }))
@@ -267,11 +276,20 @@ for (const entry of ['进入商店','Esc','播完']) {
     await expect(shop).toBeHidden()
     if (entry === '进入商店') await shortcut.click()
     if (entry === 'Esc') await page.keyboard.press('Escape')
-    await expect(shop).toBeVisible({timeout:entry === '播完' ? 3500 : 1000})
+    await expect(shop).toBeVisible({timeout:entry === '播完' ? 5000 : 1000})
     await expect(shop).toBeEnabled()
     await expect(shortcut).toBeHidden()
   })
 }
+
+test('单骑放弃响应后先看到扣血，再打开商店，关闭动画也保留结果', async ({page}) => {
+  await pickFirstTactic(page,false,true,'after-hit')
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','2')
+  const shop = page.getByRole('button',{name:'继续战斗'})
+  await expect(shop).toBeHidden()
+  await expect(page.getByRole('button',{name:'进入商店'})).toBeVisible()
+  await expect(shop).toBeVisible()
+})
 
 test('单骑商店即将结束时直接开放购买', async ({page}) => {
   await pickFirstTactic(page,true,true,'expiring')

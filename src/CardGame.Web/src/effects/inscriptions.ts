@@ -1,5 +1,5 @@
 import type { BattleCue } from '../game/protocol'
-import { cardIndex, cardTile } from '../art'
+import { cardIndex, cardTile, playedCardName } from '../art'
 import type { Stage } from './stage'
 import { paper, randomStream } from './textures'
 import type { BattleAnchors } from './timeline'
@@ -24,7 +24,7 @@ export function flyingCard(stage: Stage, cue: BattleCue, cardArt: BattleAnchors[
   const kind = cue.cardKind || card?.kind || ''
   const tile = cardTile(kind)
   const info = cardIndex.get(kind)
-  const title = card?.displayName || info?.displayName || cue.label
+  const title = playedCardName(cue) || cue.label
   return stage.texture(`card/${kind}/${art?.src}/${title}/${suit?.src}/${rank?.src}`, () => {
     const c = paper(186, 260)
     c.beginPath()

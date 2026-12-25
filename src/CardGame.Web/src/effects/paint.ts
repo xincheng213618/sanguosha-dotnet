@@ -4,7 +4,7 @@ import type { Layout, Spot } from './layout'
 import { mix, out, particles, pi, pulse } from './motion'
 import type { Stage } from './stage'
 import { randomStream, type Tone } from './textures'
-import { clamp, isSlash, type Beat } from './timeline'
+import { bladeTiming, clamp, isSlash, type Beat } from './timeline'
 import { judgment, trick } from './tricks'
 import { cardBack } from './ornaments'
 
@@ -55,7 +55,7 @@ function deal(layout: Layout, cue: BattleCue, age: number, at: number, origin?: 
 
 function blade(layout: Layout, start: Spot, target: Spot, age: number, tone: Tone, seed: number, relay = false) {
   const { stage, size } = layout
-  const attack = relay ? 0.27 : 0.385
+  const attack = relay ? 0.27 : bladeTiming.impact - bladeTiming.start
   const p = clamp(age / attack)
   const alpha = pulse(age / (attack + 0.145), 0.18, 0.29)
   if (alpha <= 0) return
@@ -322,7 +322,7 @@ export function paint(layout: Layout, beat: Beat, time: number, origin?: Spot) {
         for (const seat of targets) {
           const target = layout.seat(seat)
           if (isSlash(cue.cardKind) || cue.cardKind === 'Duel')
-            blade(layout, owner, target, age - 0.175, tone, cue.sequence)
+            blade(layout, owner, target, age - bladeTiming.start, tone, cue.sequence)
           else stage.draw(stage.brush('halo', tone), target.x, target.y, size * 1.74, size * 1.74, 0, pulse(p) * 0.44, true)
         }
       }

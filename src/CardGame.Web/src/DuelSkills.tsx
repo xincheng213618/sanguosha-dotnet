@@ -10,7 +10,7 @@ import './duel-skills.css'
 // to a live table or closing a shop preview must not start another intro.
 // Only the mixed case (an AI move already arrived with the first deal) needs
 // room before the cut-in. An ordinary deal is interactive immediately.
-export const openingLead = 0.38
+export const openingLead = 0.46
 
 export function useDuelOpening(game:GameSnapshot, enabled:boolean) {
   const [armed, arm] = useState(false)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent } from 'react'
 import { Check, Link2, Sword } from 'lucide-react'
-import { cardIndex, portrait } from './art'
+import { cardIndex, playedCardName, portrait } from './art'
 import { Gear, RolePiles, SkillRail, SortHand } from './PlayerDock'
 import { affiliation, displaySeat, equipmentChanges, factionName, generals, seatPosition, seatTitle } from './game/board'
 import { playerPiles } from './game/materials'
@@ -302,7 +302,7 @@ function Center({ table, game }: {table: VisibleTable; game?: GameSnapshot}) {
     <div className="center-plays">
       {cards.length ? cards.map((play,i) =>
         <div className="played" key={play.sequence} data-fx-center={i === cards.length - 1 ? '' : undefined}>
-          <CardFace kind={play.cardKind} card={play.publicCard}/>
+          <CardFace kind={play.cardKind} card={play.publicCard} label={playedCardName(play)}/>
           {cards.length > 1 && <span className="played-by"><span>{play.actorName} · </span>{play.kind === 'Card' ? '使用' :
             play.kind === 'PublicReveal' ? '展示' : play.kind === 'Judgment' ? '判定' : '打出'}</span>}
         </div>) : <div className="played" data-fx-center/>}

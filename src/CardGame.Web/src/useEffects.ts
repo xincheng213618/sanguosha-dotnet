@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BattleDirector } from './effects'
-import { liveSequence, playedCard, type LiveSequence } from './effects/timeline'
+import { healthChange, liveSequence, playedCard, type LiveSequence } from './effects/timeline'
 import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
 import { api } from './transport'
 import { impact, latestCard, opening, type VisibleTable } from './game/visible'
@@ -61,12 +61,31 @@ function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
 }
 
 const motionQuery = '(prefers-reduced-motion: reduce)'
-const shopPlaybackLimit = 3000
+const minimumShopTime = 3000
 
 function motionChanges(refresh: () => void) {
   const query = matchMedia(motionQuery)
   query.addEventListener('change', refresh)
   return () => query.removeEventListener('change', refresh)
+}
+
+// Creating the table and decoding its portraits can take a full move on a
+// cold browser. Start an untimed opening on the table's first frame. Keep a
+// fallback for an occluded window that receives no animation frames.
+function onFirstFrame(start: () => void) {
+  function cancel() {
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', run)
+  }
+  function run() {
+    cancel()
+    start()
+  }
+  const frame = requestAnimationFrame(run)
+  const timer = window.setTimeout(run, 800)
+  document.addEventListener('visibilitychange', run)
+  return cancel
 }
 
 // Use the same contact times without starting a GPU renderer. A timeout
@@ -109,10 +128,10 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
   const reduced = useSyncExternalStore(motionChanges, () => matchMedia(motionQuery).matches)
   const motion = prefs.effects && !reduced
   const lastMotion = useRef(motion)
-  const stopStatic = useRef<() => void>(undefined)
+  const cancelPending = useRef<() => void>(undefined)
 
   function settle() {
-    stopStatic.current = undefined
+    cancelPending.current = undefined
     sounds.current?.notify(deferred.current)
     deferred.current = undefined
     const latest = previous.current
@@ -129,7 +148,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
   const { host, director, failed } = useDirector(view.viewerSeat, 1, present, settle, undefined, motion)
 
   function skipPlayback() {
-    stopStatic.current?.()
+    cancelPending.current?.()
     director?.clear()
     settle()
   }
@@ -141,7 +160,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     }
   }, [director,table.players])
 
-  useLayoutEffect(() => () => { session.current++; stopStatic.current?.() }, [])
+  useLayoutEffect(() => () => { session.current++; cancelPending.current?.() }, [])
   useLayoutEffect(() => {
     const old = previous.current
     previous.current = view
@@ -189,20 +208,21 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     // should open immediately, even when the update contains a full AI turn.
     const shopping = game.wushuang?.canShop
     const clock = view.decisionClock
-    const shortShop = shopping && (view.shopRemainingMilliseconds ?? Infinity) <= shopPlaybackLimit
-    const budget = shopping ? shopPlaybackLimit / 1000 : clock ? clock.delayMilliseconds / 1000 : Infinity
+    const shopTime = (view.shopRemainingMilliseconds ?? Infinity) - minimumShopTime
+    const budget = shopping ? Math.min(6, shopTime / 1000) : clock ? clock.delayMilliseconds / 1000 : Infinity
     // A clock refresh or another seat reconnecting is not a new play.
     if (playing && !reset && !motionChanged && !animated.length && !document.hidden &&
-        !shortShop && budget > 0 && old.decisionClock?.windowId === clock?.windowId &&
+        budget > 0 && old.decisionClock?.windowId === clock?.windowId &&
         old.game?.wushuang?.windowId === game.wushuang?.windowId &&
         old.game?.pendingDecision?.promptId.value === game.pendingDecision?.promptId.value &&
         old.room.phase === view.room.phase) return
 
-    stopStatic.current?.()
-    stopStatic.current = undefined
+    cancelPending.current?.()
+    cancelPending.current = undefined
     const cards = animated.some(playedCard)
-    const immediate = reset || document.hidden || firstDeal || shortShop || budget <= 0 ||
-      (!cards && (!motion || !director || shopping)) || game.pendingDecision?.kind === 'SelectGeneral'
+    const results = animated.some(healthChange)
+    const immediate = reset || document.hidden || firstDeal || budget <= 0 ||
+      (!cards && !results && (!motion || !director || shopping)) || game.pendingDecision?.kind === 'SelectGeneral'
     if (immediate) {
       director?.clear()
       deferred.current = undefined
@@ -227,10 +247,18 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined }))
     }
     setPlaying(true)
-    const lead = entering && motion && !shopping && !clock ? openingLead : 0
-    const sequence = liveSequence(animated, view.viewerSeat, local, lead, budget)
-    if (motion && director) director.enqueue(sequence)
-    else stopStatic.current = playStatic(sequence, present, settle)
+    const aiSeats = new Set(game.players.filter(p => !p.isHuman).map(p => p.seat))
+    const untimedOpening = entering && !shopping && !clock
+    const sequence = liveSequence(animated, view.viewerSeat, local, {
+      aiSeats, leadSeconds:untimedOpening && motion ? openingLead : 0, budgetSeconds:budget,
+    })
+    const start = () => {
+      cancelPending.current = undefined
+      if (motion && director) director.enqueue(sequence)
+      else cancelPending.current = playStatic(sequence, present, settle)
+    }
+    if (untimedOpening && (cards || results)) cancelPending.current = onFirstFrame(start)
+    else start()
   }, [view, game, motion, director, seat, openingLead])
   return { host, table, playing, failed, skipPlayback }
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { action, room } from './fixtures'
+import { action, card, room } from './fixtures'
 import { liveSequence } from '../src/effects/timeline'
 import type { BattleCue, RoomView } from '../src/game/protocol'
 
@@ -12,6 +12,7 @@ async function liveRoom(page: Page, mode: 'default' | 'off' | 'reduced' = 'defau
   const id = '903253'
   const first = room([action('end','EndPlay')])
   first.room.id = id
+  first.game!.players[1].isHuman = false
   const token = '4'.repeat(64)
   const sends: string[] = []
   let current = first
@@ -54,30 +55,70 @@ async function liveRoom(page: Page, mode: 'default' | 'off' | 'reduced' = 'defau
 const plays = ['Slash','Dodge','FireAttack','Alcohol','Duel','Peach'].map((cardKind,i) => ({
   ...event(i+1,i === 1 ? 'Response' : 'Card'), sourceSeat:1, cardKind, targetSeats:[0], label:'第' + (i+1) + '张',
 }))
+const aiSeats = new Set([1])
 
 test('AI 连出与响应都逐张停留，只有联机倒计时的过渡时间会限制总长', () => {
   for (const local of [true,false]) {
-    const {beats,rate,contact} = liveSequence(plays,0,local)
+    const {beats,rate,contact} = liveSequence(plays,0,local,{aiSeats})
     expect(beats.map(b=>b.cue)).toEqual(plays)
     for (let i = 1; i < beats.length; i++)
-      expect((beats[i].impact - beats[i-1].impact) / rate).toBeCloseTo(0.35)
-    expect(contact / rate).toBeCloseTo(0.35 * plays.length)
-    const timed = liveSequence(plays,0,local,0,1.23)
+      expect((beats[i].impact - beats[i-1].impact) / rate).toBeCloseTo(0.6)
+    expect(contact / rate).toBeCloseTo(0.6 * plays.length)
+    const timed = liveSequence(plays,0,local,{aiSeats,budgetSeconds:1.23})
     expect(timed.beats.map(b=>b.cue)).toEqual(plays)
     expect(timed.contact / timed.rate).toBeCloseTo(1.23)
   }
   const hit = {...event(3,'Damage'), hpDelta:-1, remainingHp:2}
-  const sequence = liveSequence([plays[0],plays[1],hit,plays[3],plays[4]],0,true)
+  const human = {...plays[3],sourceSeat:0}
+  const sequence = liveSequence([plays[0],plays[1],hit,human,plays[4]],0,true,{aiSeats})
   const times = sequence.beats.map(b=>b.impact / sequence.rate)
   expect(times[2]).toBeGreaterThan(times[1])
   expect(times[2]).toBeLessThan(times[3])
-  expect(times[3] - times[1]).toBeCloseTo(0.35)
+  expect(times[3] - times[1]).toBeCloseTo(0.6)
   expect(times[4] - times[3]).toBeCloseTo(0.35)
   const chain = Array.from({length:7},(_,i)=>({...hit, sequence:i+2, targetSeats:[i+1]}))
-  const multi = liveSequence([plays[0], ...chain, {...plays[2], sequence:9}],0,true)
+  const multi = liveSequence([plays[0], ...chain, {...plays[2], sequence:9}],0,true,{aiSeats})
   expect(multi.rate).toBe(liveSequence([plays[0]],0,true).rate)
   expect(multi.beats).toHaveLength(9)
-  expect((multi.beats[8].impact - multi.beats[0].impact) / multi.rate).toBeCloseTo(0.35)
+  expect((multi.beats[8].impact - multi.beats[0].impact) / multi.rate).toBeCloseTo(0.6)
+})
+
+test('先亮转换技，再出酒和杀，扣血后留出看清结果的时间', () => {
+  const skill = {...event(1,'Skill'),skillId:'huomo',label:'活墨'}
+  const hit = {...event(4,'Damage'),hpDelta:-2,remainingHp:1}
+  const drinkCard = {...plays[3],sequence:2}
+  const attack = {...plays[0],sequence:3}
+  const {beats, rate, contact} = liveSequence([skill, drinkCard, attack, hit],0,true,{aiSeats})
+  expect(beats.map(b => b.cue.kind)).toEqual(['Skill','Card','Card','Damage'])
+  const [show, drink, slash, damage] = beats.map(b => b.impact / rate)
+  expect(drink - show).toBeCloseTo(0.45)
+  expect(slash - drink).toBeCloseTo(0.6)
+  expect(damage - slash).toBeGreaterThan(0.16)
+  expect(contact / rate - damage).toBeGreaterThan(0.2)
+})
+
+test('放弃闪后的首个伤害先于后续出牌，AI 换回合先摸牌再出牌', () => {
+  const damage = {...event(1,'Damage'),targetSeats:[0],hpDelta:-1,remainingHp:2}
+  const cues = [damage, {...plays[5],sequence:2}, {...event(3,'Recovery'),hpDelta:1,remainingHp:3},
+    {...plays[3],sequence:4}, {...plays[0],sequence:5}]
+  const chain = liveSequence(cues,0,true,{aiSeats})
+  expect(chain.beats.map(b=>b.cue.kind)).toEqual(['Damage','Card','Recovery','Card','Card'])
+  expect((chain.beats[1].start - chain.beats[0].impact) / chain.rate).toBeGreaterThan(0.3)
+  const draw = {...event(2,'Draw'), sourceSeat:1, drawCount:2}
+  const turn = liveSequence([event(1),draw,{...plays[0],sequence:3}],0,true,{aiSeats})
+  expect((turn.beats[2].impact - turn.beats[1].impact) / turn.rate).toBeCloseTo(0.3)
+  expect(turn.contact / turn.rate).toBeCloseTo(0.9)
+})
+
+test('活墨把武器当酒时，桌面保留实体花色点数并显示酒名', async ({page}) => {
+  const {update} = await liveRoom(page,'off')
+  const weapon = {...card(18,'CixiongDoubleSwords'),displayName:'雌雄双股剑'}
+  update([{...plays[3],sequence:1,label:'酒',publicCard:weapon}])
+  const face = page.locator('.played .card-face[data-kind="Alcohol"]')
+  await expect(face).toHaveAccessibleName('酒')
+  await expect(face.locator('.face-name')).toHaveText('酒')
+  await expect(face.locator('.rank img').first()).toHaveAttribute('src',/black_9\.png/)
+  await expect(face.locator('.rank img').last()).toHaveAttribute('src',/suit-spade\.png/)
 })
 
 for (const mode of ['default','off','reduced'] as const) {
@@ -267,7 +308,7 @@ test('本席命中点先于粒子消散，连续技能只合并中间画面，�
 
   // A mixed opening leads the first action by the requested wall-clock
   // duration without changing the contact gap or playback speed.
-  const opening = liveSequence(strike,0,true,0.38)
+  const opening = liveSequence(strike,0,true,{leadSeconds:0.38})
   expect(opening.rate).toBe(rate)
   expect(opening.beats[0].start / rate).toBeCloseTo(0.38)
   expect((opening.contact - contact) / rate).toBeCloseTo(0.38)

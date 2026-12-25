@@ -410,6 +410,7 @@ internal static class LanModeChecks
             dodge.DecisionClock is { DelayMilliseconds: 3000 } &&
             room.Read(second.Token).DecisionClock is { Seat: null }, "The AI sequence was uncapped or disclosed a responder.");
         var declinedSkill = false;
+        var sawAiPlay = false;
         for (var i = 0; i < 80 && room.Read(first.Token).Room.Phase == RoomPhase.Playing; i++)
         {
             var view = new[] { room.Read(first.Token), room.Read(second.Token) }.Single(v => v.Actions.Count > 0);
@@ -420,6 +421,18 @@ internal static class LanModeChecks
             clock.FireTimer();
             var next = room.Read(view.ViewerSeat == first.Seat ? first.Token : second.Token);
             Require(next.Version > view.Version && next.DecisionClock?.WindowId != timer.WindowId, "An expired prompt stalled the room.");
+            if (next.DecisionClock is { } window)
+            {
+                var previous = view.Cues.LastOrDefault()?.Sequence ?? 0;
+                var plays = next.Cues.Where(c => c.Sequence > previous && c.Kind is BattleCueKind.Card or BattleCueKind.Response);
+                var reserve = plays.Sum(c => c.SourceSeat == first.Seat || c.SourceSeat == second.Seat ? 350 : 600);
+                if (reserve > 0)
+                {
+                    Require(window.DelayMilliseconds == Math.Min(3_000, reserve) && window.RemainingMilliseconds == 20_000,
+                        "A public play consumed the next human's time or used the wrong seat's pace.");
+                    sawAiPlay |= reserve < 3_000 && plays.Any(c => c.SourceSeat != first.Seat && c.SourceSeat != second.Seat);
+                }
+            }
             if (i == 0)
             {
                 var hit = next.Game!.Players.Single(p => p.Seat == first.Seat);
@@ -437,6 +450,7 @@ internal static class LanModeChecks
                 declinedSkill = true;
             }
         }
+        Require(sawAiPlay, "No uncapped AI play was followed by a human window.");
         Require(declinedSkill && room.Read(first.Token) is { Room.Phase: RoomPhase.Completed, DecisionClock: null } &&
             clock.ScheduledIn is null, "The unattended military match did not reach a clean terminal state.");
         room.Leave(first.Token);

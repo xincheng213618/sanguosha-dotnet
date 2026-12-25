@@ -42,19 +42,23 @@ public sealed partial class GameRoom
     // shares that card's beat, so a long sequence does not double-charge time.
     private int PresentationDelay(long previousCue)
     {
-        var cards = 0;
+        var playMilliseconds = 0;
         var effect = false;
         foreach (var cue in _feed.Snapshot)
         {
             if (cue.Sequence <= previousCue) continue;
-            if (cue.Kind is BattleCueKind.Card or BattleCueKind.Response) cards++;
+            if (cue.Kind is BattleCueKind.Card or BattleCueKind.Response)
+            {
+                var ai = (uint)cue.SourceSeat < (uint)_ai.Length && _ai[cue.SourceSeat];
+                playMilliseconds += ai ? 600 : 350;
+            }
             else if (cue.Kind is BattleCueKind.Skill or BattleCueKind.Weapon or BattleCueKind.Judgment or
                 BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Death or
                 BattleCueKind.Dying or BattleCueKind.Rescued or BattleCueKind.ChainPropagation or BattleCueKind.Stage or
                 BattleCueKind.PublicReveal || cue.Harvest is not null)
                 effect = true;
         }
-        return Math.Min(3_000, Math.Max(cards, effect ? 1 : 0) * 350);
+        return Math.Min(3_000, Math.Max(playMilliseconds, effect ? 350 : 0));
     }
 
     private int DecisionRemaining(DecisionDeadline window)

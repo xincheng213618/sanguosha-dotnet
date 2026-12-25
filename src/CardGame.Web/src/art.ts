@@ -1,5 +1,6 @@
 import { request, type CardText } from './transport'
 import { artworkChanged, originalPortrait } from './portraitSheets'
+import type { BattleCue } from './game/protocol'
 
 type Skin = { id: string; name: string; url: string }
 type Artwork = { portraits: Record<string, Skin[]>; aliases: Record<string, string>; alternates?: Record<string,string> }
@@ -10,6 +11,13 @@ let index: Artwork = { portraits:{}, aliases:{} }
 let hasPortraitIndex = false
 let portraitLoad: Promise<void> | undefined
 export const cardIndex = new Map<string, PrintedCard>()
+
+// A view-as play keeps the physical card's suit and rank, but its name
+// must match the effective illustration on both the flight and the table.
+export function playedCardName({publicCard, cardKind, label}: BattleCue) {
+  if (publicCard && (!cardKind || publicCard.kind === cardKind)) return publicCard.displayName
+  return cardKind ? cardIndex.get(cardKind)?.displayName ?? label : undefined
+}
 
 // These read-only catalogs can arrive independently, including after reconnect.
 // Neither is a prerequisite for authenticating a seat or making a decision.
