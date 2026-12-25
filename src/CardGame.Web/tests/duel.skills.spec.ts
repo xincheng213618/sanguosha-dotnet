@@ -197,7 +197,7 @@ test('单骑默认四格装备，装备宝物后显示，密集手牌选中后�
   await expect(page.locator('[data-equipment-id="87"]')).toBeVisible()
 })
 
-async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,instantShop=false) {
+async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,shop?: 'immediate' | 'after-plays' | 'expiring') {
   const view = duel()
   view.game!.turnNumber = 0
   const window = view.game!.wushuang!
@@ -211,11 +211,15 @@ async function pickFirstTactic(page:Page,effects:boolean,motion:boolean,instantS
     const next = duel()
     next.version++
     next.game!.turnNumber = 1
-    if (instantShop) {
+    if (shop) {
       Object.assign(next.game!.wushuang!,{phase:'Shopping',canShop:true,windowId:2,offers:window.offers})
       next.game!.pendingDecision!.kind = 'ProgramTrigger'
       next.actions = [action('buy','BuyWushuangOffer',[],[],{offerId:'first'}),action('finish','FinishWushuangShop')]
-      next.shopRemainingMilliseconds = 20000
+      next.shopRemainingMilliseconds = shop === 'expiring' ? 1800 : 20000
+      if (shop !== 'immediate') next.cues = Array.from({length:6},(_,i) => ({
+        sequence:i+1, revision:16, kind:'Card', cardKind:'Slash', label:'杀', sourceSeat:1,
+        targetSeats:[0], actorName:'张飞', nature:'Normal',
+      }))
     }
     next.game!.pendingDecision!.revision = ++next.game!.revision
     next.game!.pendingDecision!.promptId.value++
@@ -242,7 +246,7 @@ test('开战只在首次选取完战法后出现，不阻挡出牌或在刷新�
 })
 
 test('AI 首回合没有请求响应时，开战标记仍出现且不遮住限时商店',async ({page}) => {
-  await pickFirstTactic(page,true,true,true)
+  await pickFirstTactic(page,true,true,'immediate')
   const badge = page.locator('.duel-opening[data-market]')
   await expect(badge).toBeVisible()
   expect(await badge.evaluate(b => b.getBoundingClientRect().bottom <
@@ -252,6 +256,27 @@ test('AI 首回合没有请求响应时，开战标记仍出现且不遮住限�
   await page.reload()
   await expect(page.getByRole('button',{name:'继续战斗'})).toBeVisible()
   await expect(badge).toHaveCount(0)
+})
+
+for (const entry of ['进入商店','Esc','播完']) {
+  test('单骑首回合 AI 连续出牌后可通过' + entry + '打开商店', async ({page}) => {
+    await pickFirstTactic(page,entry !== 'Esc',true,'after-plays')
+    const shortcut = page.getByRole('button',{name:'进入商店'})
+    const shop = page.getByRole('button',{name:'继续战斗'})
+    await expect(shortcut).toBeVisible()
+    await expect(shop).toBeHidden()
+    if (entry === '进入商店') await shortcut.click()
+    if (entry === 'Esc') await page.keyboard.press('Escape')
+    await expect(shop).toBeVisible({timeout:entry === '播完' ? 3500 : 1000})
+    await expect(shop).toBeEnabled()
+    await expect(shortcut).toBeHidden()
+  })
+}
+
+test('单骑商店即将结束时直接开放购买', async ({page}) => {
+  await pickFirstTactic(page,true,true,'expiring')
+  await expect(page.getByRole('button',{name:'继续战斗'})).toBeVisible({timeout:1000})
+  await expect(page.getByRole('button',{name:'进入商店'})).toBeHidden()
 })
 
 for (const effects of [true,false]) {

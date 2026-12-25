@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, FolderOpen, Maximize, Minimize, Settings2, Trash2, Upload, X } from 'lucide-react'
 import { desktopSettings, type Profile } from './preferences'
-import { localTrack, setLocalTrack, type AudioScene } from './localAudio'
+import { localTrack, sceneMusic, setLocalTrack, type AudioScene } from './localAudio'
 import './audio.css'
 
 export function Modal({ title, close, children, size = '' }: {
@@ -48,10 +48,14 @@ function Toggle({ name, value, onChange, hint }: {
 
 function Track({ scene, name }: { scene: AudioScene; name: string }) {
   const [file, setName] = useState('')
+  const [original, setOriginal] = useState('')
   const [busy, wait] = useState(true)
   const [error, fail] = useState('')
   useEffect(() => {
     const cancel = new AbortController()
+    void sceneMusic().then(tracks => {
+      if (!cancel.signal.aborted) setOriginal(tracks[scene] ?? '')
+    })
     void localTrack(scene).then(current => {
       if (!cancel.signal.aborted) setName(current?.name ?? '')
     }).catch(() => fail('浏览器未开放本地音频存储。')).finally(() => wait(false))
@@ -67,7 +71,8 @@ function Track({ scene, name }: { scene: AudioScene; name: string }) {
     finally { wait(false) }
   }
   return <div className="track-picker">
-    <div><b>{name}</b><small title={file}>{busy ? '正在读取…' : file || '未选择'}</small></div>
+    <div><b>{name}</b><small title={file || original}>{busy ? '正在读取…' :
+      file || (original ? '默认曲目 · 本机曲库' : '未选择')}</small></div>
     <label title={'选择' + name} className="icon"><FolderOpen/>
       <input type="file" aria-label={'选择' + name} accept="audio/*" disabled={busy}
         onChange={event => {
@@ -76,7 +81,8 @@ function Track({ scene, name }: { scene: AudioScene; name: string }) {
           if (selected) void change(selected)
         }}/>
     </label>
-    {file && <button className="icon" aria-label={'移除' + name} disabled={busy} onClick={() => change(null)}><Trash2/></button>}
+    {file && <button className="icon" aria-label={'移除' + name} title={original ? '移除自选文件，恢复默认曲目' : '移除自选文件'}
+      disabled={busy} onClick={() => change(null)}><Trash2/></button>}
     {error && <small role="alert">{error}</small>}
   </div>
 }
@@ -108,7 +114,7 @@ function SettingsPanel({ profile, close }: { profile: Profile; close: () => void
     <div className="audio-tracks">
       <Track scene="lobby" name="大厅音乐"/>
       <Track scene="battle" name="对局音乐"/>
-      <small>音乐仅使用你选择的本地文件，保存在此浏览器。</small>
+      <small>优先播放你选择的文件，仅保存在此浏览器。移除后恢复本机可用的默认曲目。</small>
     </div>
     <div className="settings-import">
       <label><Upload size={16}/>导入桌面版设置

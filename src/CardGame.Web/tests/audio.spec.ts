@@ -120,6 +120,58 @@ test('自选音频只写浏览器，切换场景、移除、无效文件和静�
   expect(requests).toEqual([])
 })
 
+test('本机场景曲目跟随牌桌切换，自选覆盖，删除后恢复，关闭音乐不再播放', async ({ page }) => {
+  // Keep this regression independent of the optional local music library.
+  const cue = readFileSync(new URL('../../CardGame.Wpf/Assets/Audio/card.wav', import.meta.url))
+  await page.route('**/api/music', r => r.fulfill({json:{lobby:'lobby.mp3',battle:'battle.mp3'}}))
+  await page.route('**/api/music/*', r => r.fulfill({contentType:'audio/wav',body:cue}))
+  await page.addInitScript(() => {
+    const players = new Set<HTMLMediaElement>()
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      if (this.loop) players.add(this)
+      return play.call(this)
+    }
+    Object.defineProperty(window, 'loops', { get: () => [...players].filter(p => !p.paused && p.currentTime > 0)
+      .map(p => [p.src.startsWith('blob:') ? 'custom' : new URL(p.src).pathname, +p.volume.toFixed(4)]) })
+  })
+  const loops = () => page.evaluate(() => Reflect.get(window,'loops'))
+  const click = (name:string) => page.getByRole('button',{name,exact:true}).click()
+  await page.goto('/')
+  await click('设置')
+  await expect(page.getByText('默认曲目 · 本机曲库')).toHaveCount(2)
+  await expect(page.getByTitle('lobby.mp3')).toBeVisible()
+  expect(await loops()).toEqual([])
+  await page.getByRole('slider',{name:'总音量'}).fill('41')
+  await page.getByRole('switch',{name:'战斗音效'}).click()
+  const lobby = [['/api/music/lobby',.1148]]
+  await expect.poll(loops).toEqual(lobby)
+  await page.getByLabel('选择大厅音乐').setInputFiles({name:'local.wav',mimeType:'audio/wav',buffer:cue})
+  await expect.poll(loops).toEqual([['custom',.1148]])
+  await click('移除大厅音乐')
+  await expect.poll(loops).toEqual(lobby)
+  await click('完成')
+  await click('演武场')
+  await expect.poll(loops).toEqual([['/api/music/battle',.1148]])
+  await click('大厅')
+  await expect.poll(loops).toEqual(lobby)
+  await click('设置')
+  await page.getByRole('switch',{name:'背景音乐'}).click()
+  await expect.poll(loops).toEqual([])
+})
+
+test('客机没有默认音乐时不请求主机的曲目', async ({ page }) => {
+  await page.route('**/api/music', r => r.fulfill({json:{}}))
+  const audio: string[] = []
+  page.on('request', r => { if (r.url().includes('/api/music/')) audio.push(r.url()) })
+  await page.goto('/')
+  await page.getByRole('button',{name:'设置',exact:true}).click()
+  await page.keyboard.press('Control+m')
+  await expect(page.locator('.track-picker small')).toHaveText(['未选择','未选择'])
+  await expect(page.getByRole('switch',{name:'战斗音效'})).toBeChecked()
+  expect(audio).toEqual([])
+})
+
 test('公开技能按版本、皮肤和实际技能匹配，暗将及休整不泄露', async ({ baseURL }) => {
   const fetchFromServer = globalThis.fetch
   let voices: Voice[]

@@ -349,16 +349,20 @@ function equipmentPrompt(d: Decision, game: GameSnapshot) {
   if (activate && pass) return {prompt:prompt.prompt, activate, pass}
 }
 
-export function Prompt({d, me, game, advice, shownId}: {shownId?: number; d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode}) {
-  if (d.arrangement.active) return <BattleArrangement d={d}/>
+export function Prompt({d, me, game, advice, shownId, clock, waiting}: {
+  shownId?: number; d: Decision; me: PlayerSnapshot; game: GameSnapshot; advice?: ReactNode; clock?: ReactNode; waiting?: string
+}) {
+  if (d.arrangement.active) return <BattleArrangement d={d} clock={clock}/>
   if (d.prompt?.kind === 'OpeningHand') return <OpeningHand d={d} me={me} duel={!!game.wushuang}/>
   if (!d.prompt) return <>
     <ReferenceCards d={d} game={game} shownId={shownId}/>
-    <p className="waiting-action">{me.isResting ? '休整中' : me.isAlive ? '等待其他玩家行动' : '已阵亡 · 正在观战'}</p>
+    <p className="waiting-action">{waiting ? '等待' + waiting + '出牌' : me.isResting ? '休整中' : me.isAlive ? '等待其他玩家行动' : '已阵亡 · 正在观战'}</p>
+    {clock}
   </>
   const equipment = equipmentPrompt(d,game)
   if (equipment) return <div className="decision" aria-label="当前操作" data-prompt={d.choosingFan ? 'ZhuqueFan' : d.prompt.kind}>
     <div className="hint" role="status">{equipment.prompt}</div>
+    {clock}
     <div className="actions">
       <button className="primary" disabled={d.disabled} title={equipment.activate.label} onClick={() => d.submitAction(equipment.activate.id)}>发动</button>
       <button className="secondary" disabled={d.disabled} title={equipment.pass.label} onClick={() => d.submitAction(equipment.pass.id)}>不发动</button>
@@ -405,6 +409,7 @@ export function Prompt({d, me, game, advice, shownId}: {shownId?: number; d: Dec
       {(!rescue || d.hasSelection) && <span>{reveal ? d.prompt.prompt :
         asName ? '请选择一张牌当【' + asName + '】' + (play ? '使用' : '打出') : d.hint}</span>}
     </div>
+    {clock}
     {materials.length > 0 && <div className="available-materials">
       {materials.map(m => <button aria-pressed={d.selectedCards.includes(m.id)} disabled={d.disabled} key={m.id}
         aria-label={m.label} title={m.label} onClick={() => d.selectCard(m.id)}>

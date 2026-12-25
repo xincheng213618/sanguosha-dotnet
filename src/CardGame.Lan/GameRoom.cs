@@ -287,8 +287,7 @@ public sealed partial class GameRoom
             }, OverrideContent ?? LanContent.ForMode(Mode));
             var start = GameDiagnostics.Submit(_game, new StartGameCommand(), Reports);
             if (!start.Accepted) throw new InvalidOperationException(start.Error?.Message);
-            var host = Pump();
-            AddPublicEvents(0, host);
+            var host = Pump(0);
             _phase = host.Status == EngineStatus.Completed ? RoomPhase.Completed : RoomPhase.Playing;
             Changed(_phase == RoomPhase.Completed ? "本局已结束。" : "对局开始，请按各自的提示操作。");
         }
@@ -305,8 +304,7 @@ public sealed partial class GameRoom
 
     private GameSnapshot AdvanceMatch(int eventIndex)
     {
-        var host = Pump();
-        AddPublicEvents(eventIndex, host);
+        var host = Pump(eventIndex);
         if (host.Status == EngineStatus.Completed)
         {
             _phase = RoomPhase.Completed;
@@ -315,9 +313,17 @@ public sealed partial class GameRoom
         return host;
     }
 
-    private GameSnapshot Pump()
+    private GameSnapshot Pump(int eventIndex)
     {
         var game = _game!;
+        GameSnapshot Publish(GameSnapshot host, PendingDecision? pending)
+        {
+            var previous = _feed.Snapshot.LastOrDefault()?.Sequence ?? 0;
+            AddPublicEvents(eventIndex, host);
+            SetDecisionDeadline(host, pending, previous);
+            return host;
+        }
+
         var advances = 0;
         // A dead spectator may be the last connected member. Several full turns of
         // replacement decisions can then be necessary before a terminal state.
@@ -325,7 +331,7 @@ public sealed partial class GameRoom
         {
             // State also builds a full snapshot. Keep only the post-command host view for this step.
             var host = game.CreateSnapshot(_hostSeat);
-            if (host.Status == EngineStatus.Completed) return host;
+            if (host.Status == EngineStatus.Completed) return Publish(host, null);
             if (step >= 8192) throw new InvalidOperationException("Replacement players did not reach a player boundary.");
             GameCommand? command = null;
             for (var seat = 0; seat < _members.Length; seat++)
@@ -336,7 +342,7 @@ public sealed partial class GameRoom
                 if (_members[seat] is not null)
                 {
                     command = ForcedAnswer(game, view.PendingDecision);
-                    if (command is null) return host;
+                    if (command is null) return Publish(host, view.Wushuang is { CanShop: true } ? null : view.PendingDecision);
                     break;
                 }
                 var bot = _replacements[seat];
@@ -451,18 +457,18 @@ public sealed partial class GameRoom
         _members[seat]!.LastContact = _lastActivity = _clock.GetTimestamp();
         RefreshPresence();
         elapsed = ElapsedMilliseconds;
-        if (_clockStarted is not null)
+        if (_deadlineTimer is not null)
         {
             try { ResolveDeadline(elapsed); }
             catch (Exception error) { throw FaultMatch(error, "deadline"); }
         }
         return seat;
     }
-    private void Changed(string? message)
+    private void Changed(string? message, bool activity = true)
     {
         _summary = SummaryCore();
         ScheduleDeadline();
-        _lastActivity = _clock.GetTimestamp();
+        if (activity) _lastActivity = _clock.GetTimestamp();
         if (message is not null) _messages.Add(message);
         if (_messages.Count > 60) _messages.RemoveRange(0, _messages.Count - 60);
         InvalidateViews();

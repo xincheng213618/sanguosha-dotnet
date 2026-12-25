@@ -3,6 +3,9 @@ import type { JoinRoomResult, RoomReply } from '../src/game/protocol'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 type Clicks = { hand: number; materials: number; targets: number; responses: number }
+// A receipt can include all four AI turns. Even reduced motion presents the
+// public cards in order before the next prompt or result is actionable.
+const afterPlays = { timeout: 30000 }
 
 // Read the receipt of a real UI click. The test never constructs a play, posts
 // a command, or chooses an action by an ID or by another seat's private state.
@@ -25,12 +28,12 @@ async function clickAndRead<T>(page: Page, control: Locator, path: string, order
 async function choose(page: Page, kind: string, clicks: Clicks): Promise<Locator> {
   if (kind === 'SelectHarvestCard') {
     const face = page.locator('.harvest-slot:enabled').first()
-    await expect(face).toBeVisible()
+    await expect(face).toBeVisible(afterPlays)
     clicks.materials++
     return face
   }
   const prompt = page.locator('.decision')
-  await expect(prompt).toHaveAttribute('data-prompt', kind)
+  await expect(prompt).toHaveAttribute('data-prompt', kind, afterPlays)
   await expect(page.locator('.decision button:enabled, .hand-card.playable, .fighter.available').first()).toBeVisible()
   const hand = page.locator('.hand-card.playable[aria-pressed=false]')
   const materials = prompt.locator('.available-materials button:enabled[aria-pressed=false]')
@@ -138,7 +141,7 @@ test('五人军争快速局通过牌桌点击完成选将、出牌、响应和�
     expect(reply.view.room.phase).toBe('Completed')
     expect(reply.view.summary?.summary.players.filter(p=>p.isHuman)).toHaveLength(1)
     expect(reply.view.summary?.summary.players.find(p=>p.isHuman)?.seat).toEqual(reply.view.viewerSeat)
-    await expect(page.locator('.outcome')).toHaveText(/获胜|平局/)
+    await expect(page.locator('.outcome')).toHaveText(/获胜|平局/, afterPlays)
     await expect(page.locator('.result, .match-stats tbody tr')).toHaveCount(5)
     console.log({ winner: reply.view.game?.winner, steps, clicks, prompts: [...prompts] })
     // Reconnecting to a finished room must produce the same per-seat result, even after reloading.

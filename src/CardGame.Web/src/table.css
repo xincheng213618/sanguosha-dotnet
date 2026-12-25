@@ -97,6 +97,22 @@
 }
 .decision > .hint :is(small,b) { -webkit-text-stroke:0; text-shadow:0 1px 2px #080400,0 0 4px #080400 }
 .decision .action-options button { background-color:#2e2118 }
+.decision-clock {
+  width:min(100%,39cqw,680px); display:flex; align-items:center; gap:.56em; justify-self:center;
+  pointer-events:none; color:#ffe8bd; font:600 clamp(12px,1.65dvh,22px)/1 var(--serif);
+  text-shadow:0 1px 2px #0d0602,0 0 4px #160b00; font-variant-numeric:tabular-nums;
+}
+.decision-clock .ws-time-track {
+  position:static; flex:1; z-index:auto; height:clamp(6px,.74cqw,14px);
+  box-shadow:inset 0 0 0 1px #100b09,0 0 0 1px #c3a584,0 1px 3px #160702;
+}
+.decision-clock b { min-width:2.5em; white-space:nowrap }
+.decision-clock[data-urgent] b { color:#ffae83 }
+.instructions > .decision-clock { margin-block:.4em; pointer-events:none }
+@container arena (max-width:700px) {
+  .decision-clock { width:min(95%,330px) }
+}
+.ws-preview-note .decision-clock { width:90% }
 .live-record {
   position:relative; width:var(--record-w); display:flex; flex-direction:column;
   color:#e7d8be; border-left:2px ridge #ae957377; background:#1a1511;

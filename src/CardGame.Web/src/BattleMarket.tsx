@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Timer } from 'lucide-react'
 import { cardIndex } from './art'
 import { CardFace } from './CardFace'
@@ -162,8 +162,9 @@ function Offer({offer, shop, d, skill, preview}: {
   </article>
 }
 
-export function BattleMarket({game, view, d, shop, closePreview, hide}: {
+export function BattleMarket({game, view, d, shop, closePreview, hide, clock}: {
   game: GameSnapshot; view: RoomView; d: Decision; shop: WushuangSnapshot; closePreview?: () => void; hide?: () => void
+  clock?: ReactNode
 }) {
   const preview = !!closePreview
   const player = game.players.find(p => p.seat === view.viewerSeat)!
@@ -197,7 +198,7 @@ export function BattleMarket({game, view, d, shop, closePreview, hide}: {
         <button className="ws-exit" aria-label="返回牌桌" title="返回牌桌" onClick={closePreview}>
           <span className="ws-fold" aria-hidden="true"/>
         </button>
-        <div className="ws-preview-note">暂时无法购买商品</div>
+        <div className="ws-preview-note">{clock ?? '暂时无法购买商品'}</div>
         <span className="ws-lock" aria-label={shop.isLocked ? '已锁定' : '未锁定'}>{lockIcon}</span>
         <span className="ws-roll" aria-label={rerollText}>{rollPrice}</span>
       </> : <>

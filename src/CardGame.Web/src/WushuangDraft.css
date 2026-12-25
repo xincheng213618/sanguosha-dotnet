@@ -44,47 +44,55 @@
 .ws-draft [data-faction=jin] { --ink:#ecafff; --seal:#623573 }
 .ws-draft .candidate {
   display:block; width:100%; height:100%; min-height:0; pointer-events:auto; background:#1b120b;
+  container-type:inline-size; isolation:isolate;
   border:1px solid #bd8964; box-shadow:0 3px 6px #080300ce; overflow:hidden; transform:none;
   color:#fff5dc; text-shadow:0 2px 3px black,1px 0 2px black,-1px 0 2px black;
 }
-.ws-draft .candidate img { width:100%; height:100%; object-fit:cover; object-position:50% 16%; transition:none }
+.ws-draft .candidate img { position:absolute; inset:0; z-index:-2; width:100%; height:100%; object-fit:cover; object-position:50% 16%; transition:none }
 .ws-draft .candidate:hover img { scale:1 }
-.ws-draft .candidate::before { inset:0; border:none; z-index:0; background:linear-gradient(0deg,#120600b0, transparent 35%,transparent 70%,#0b08069e) }
+.ws-draft .candidate::before {
+  inset:0; border:none; z-index:-1; background:linear-gradient(0deg,#120600b0,transparent 35%,transparent 70%,#0b08069e);
+}
+/* Scale all four corner slices against the same edge, in both the 5:7 picks
+   and the square roster. Keep the gilding below the lettering and HP. */
 .ws-draft .candidate::after {
-  content:''; position:absolute; inset:-9.5% -3% -3.5% -6%;
-  border-image:url('/art/Shanhe/Hud/other_general_border4.png') 49 27 27 35 / 13.7% 9% 7.5% 11.6%;
+  content:''; position:absolute; z-index:-1; inset:-12cqw -3cqw -3cqw -6cqw;
+  border-image:url('/art/Shanhe/Hud/other_general_border4.png') 49 27 27 35 / 18cqw 10cqw 10cqw 13cqw;
   pointer-events:none;
 }
 .ws-draft .candidate[aria-pressed=true] {
   outline:2px solid #ffda60; outline-offset:1px; box-shadow:0 0 14px #ffb439ef; transform:none;
 }
 .ws-draft .candidate[aria-pressed=true]::after { border-image-source:url('/art/Shanhe/Hud/other_general_border5.png') }
-.ws-picks .candidate strong {
-  position:absolute; left:2%; top:2%; font:26cqw/1 var(--brush); color:var(--ink);
+.ws-draft .candidate strong {
+  position:absolute; left:6cqw; top:6cqw; font:23cqw/1 var(--brush); color:var(--ink);
+}
+.ws-draft .ws-hp {
+  color:var(--ink); position:absolute; white-space:nowrap; gap:.025em;
+  font:bold 11.7cqw/1 Georgia,serif;
 }
 .ws-picks .candidate .ws-hp {
-  color:#b7f48a; position:absolute; top:5%; right:5%; font:bold 12.3cqw/1 Georgia,serif; gap:.025em;
+  top:7cqw; right:7cqw; line-height:1.2;
 }
-.ws-picks [data-faction=qun] .lit { background-image:url('/art/gallery-hp-qun.png') }
-.ws-picks [data-faction=wei] .lit { background-image:url('/art/gallery-hp-wei.png') }
-.ws-picks [data-faction=shu] .lit { background-image:url('/art/gallery-hp-shu.png') }
-.ws-picks [data-faction=jin] .lit { background-image:url('/art/gallery-hp-jin.png') }
-.ws-picks [data-faction=god] .lit { filter:hue-rotate(-65deg) }
+.ws-draft [data-faction=qun] .lit { background-image:url('/art/gallery-hp-qun.png') }
+.ws-draft [data-faction=wei] .lit { background-image:url('/art/gallery-hp-wei.png') }
+.ws-draft [data-faction=shu] .lit { background-image:url('/art/gallery-hp-shu.png') }
+.ws-draft [data-faction=jin] .lit { background-image:url('/art/gallery-hp-jin.png') }
+.ws-draft [data-faction=god] .lit { filter:hue-rotate(-65deg) }
 .ws-picks .candidate b {
-  position:absolute; left:6%; top:28%; writing-mode:vertical-rl; text-orientation:upright; color:#fff5e0;
-  font:bold 13cqw/1.12 var(--serif); white-space:nowrap; max-height:65%; overflow:hidden; text-overflow:ellipsis;
+  position:absolute; left:7%; top:25%; width:1.05em; word-break:break-all; color:#fff5e0;
+  font:bold min(13cqw, 74cqw / var(--letters))/1.12 var(--serif);
 }
 .ws-picks .candidate small,.ws-grid .candidate small {
-  position:absolute; right:6%; bottom:6%; background:var(--seal); padding:.1em .35em; max-width:87%;
-  font:bold max(10px,8cqw)/1.2 var(--serif); border-radius:2px;
+  position:absolute; right:7cqw; bottom:7cqw; background:var(--seal); padding:.09em .25em; max-width:80%;
+  font:bold clamp(8cqw,10px,10cqw)/1.2 var(--serif); border-radius:2px;
 }
 .ws-picks .deploy {
-  position:absolute; top:59%; left:4%; width:92%; font-size:max(11px,14cqw);
+  position:absolute; top:58%; right:5%; width:72%; font-size:clamp(13cqw,11px,15cqw);
   padding:0; min-height:1.95em; color:#ffed9b; z-index:1;
 }
-.ws-picks .candidate[aria-pressed=true] b { top:22%; font-size:11cqw; max-height:37% }
 .ws-picks .edition-chooser { position:absolute; bottom:4%; right:6%; margin:0 }
-.ws-picks .edition-chooser .ws-wood { font-size:max(10px,10cqw); padding:.2em 1em }
+.ws-picks .edition-chooser .ws-wood { font-size:clamp(10cqw,10px,11cqw); padding:.2em 1em }
 .ws-picks article:has(.edition-chooser) .candidate small { bottom:auto; top:18% }
 .ws-offers p { margin:clamp(6px,2.8cqh,28px) auto clamp(5px,1.55cqh,16px); color:#fff3e3 }
 .ws-offers p b { color:#ffdc59 }
@@ -129,12 +137,18 @@
   min-height:0; padding:.7em; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
   background:#0e090681; border:1px solid #6f583e;
 }
-.ws-grid .candidate { height:auto; aspect-ratio:1; border-color:#744e28; container-type:inline-size; align-self:start }
+.ws-grid .candidate { height:auto; aspect-ratio:1; border-color:#744e28; align-self:start }
+.ws-grid .candidate strong { font-size:18cqw }
+.ws-grid .candidate .ws-hp {
+  left:6cqw; bottom:6cqw; width:21cqw; height:18cqw; justify-content:center;
+  font-size:13cqw; background:#160d08ca;
+}
 .ws-grid .candidate b {
-  position:absolute; bottom:3%; right:2%; padding:.07em .2em; max-width:96%; font:bold max(10px,15cqw)/1.25 var(--serif);
+  position:absolute; bottom:6cqw; right:6cqw; padding:.06em .18em; max-width:66%;
+  font:bold min(14cqw, max(9px, 60cqw / var(--letters)))/1.2 var(--serif);
   background:var(--seal); color:white;
 }
-.ws-grid .candidate small { top:6%; right:3%; bottom:auto; font-size:max(10px,12cqw) }
+.ws-grid .candidate small { top:7cqw; bottom:auto; font-size:11cqw; max-width:68% }
 .ws-grid .ws-empty { grid-column:1/-1; padding:2em .25em; color:#ffd780 }
 .ws-pool footer { min-height:2.32em }
 .ws-pages,.ws-inspect { display:flex; align-items:center; justify-content:center; gap:.32em }

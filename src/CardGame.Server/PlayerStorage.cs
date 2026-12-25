@@ -38,7 +38,7 @@ internal static class PlayerStorage
         return Path.Combine(root.DirectoryPath, PlayerId(context));
     }
 
-    private static bool IsPlayerRequest(HttpRequest request)
+    internal static bool IsPlayerRequest(HttpRequest request)
     {
         if (request.Headers["Sec-Fetch-Site"] is { Count: > 0 } site)
             return site.ToString() is "same-origin" or "none";

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Profile } from './preferences'
+import { request } from './transport'
 
 export type AudioScene = 'lobby' | 'battle'
 const dbName = 'card.local-audio'
@@ -7,8 +8,18 @@ const storeName = 'tracks'
 const changed = 'card-track-changed'
 const sceneChanged = 'card-scene-changed'
 
-// Files are selected by the user and stored as files in this origin's IndexedDB.
-// No music URL, remote source, installer asset or path from a settings file is used.
+// Only scene names are used in playback URLs. A catalogue entry is a display
+// label, never an address or path received from a user or a settings file.
+type Library = Partial<Record<AudioScene, string>>
+let library: Promise<Library> | undefined
+export function sceneMusic(): Promise<Library> {
+  return library ??= request<Library>('music').catch(() => {
+    library = undefined
+    return {}
+  })
+}
+
+// A custom file stays in this origin's IndexedDB and wins over the desktop library.
 async function access(scene: AudioScene, replacement?: File | null) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(dbName, 1)
@@ -125,15 +136,16 @@ export function useBackgroundAudio({ prefs, update }: Profile) {
         void audio.play().catch(() => { /* Browser requires a gesture. Retry on the next one. */ })
     }
     function pause() { player.current?.pause() }
-    void localTrack(scene).then(file => {
-      if (signal.aborted || !file) return
-      url = URL.createObjectURL(file)
-      const audio = new Audio(url)
+    void localTrack(scene).catch(() => undefined).then(async file => {
+      if (signal.aborted) return
+      if (file) url = URL.createObjectURL(file)
+      else if (!(await sceneMusic())[scene] || signal.aborted) return
+      const audio = new Audio(url ?? '/api/music/' + scene)
       player.current = audio
       audio.loop = true
       audio.volume = volume.current * .28
       play()
-    }).catch(() => { /* Local storage is optional. */ })
+    }).catch(() => { /* An unavailable scene stays silent. */ })
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : play(), { signal })
     window.addEventListener('pagehide', pause, { signal })
     window.addEventListener('pageshow', play, { signal })

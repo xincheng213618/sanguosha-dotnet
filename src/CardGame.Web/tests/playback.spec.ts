@@ -8,7 +8,7 @@ function event(sequence: number, kind = 'Turn'): BattleCue {
     label:'回合 ' + sequence, actorName:'席' + sequence % 2, nature:'Normal' }
 }
 
-async function liveRoom(page: Page) {
+async function liveRoom(page: Page, mode: 'default' | 'off' | 'reduced' = 'default') {
   const id = '903253'
   const first = room([action('end','EndPlay')])
   first.room.id = id
@@ -16,7 +16,8 @@ async function liveRoom(page: Page) {
   const sends: string[] = []
   let current = first
   let push!: (view: RoomView) => void
-  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.emulateMedia({reducedMotion:mode === 'reduced' ? 'reduce' : 'no-preference'})
+  if (mode === 'off') await page.addInitScript(() => localStorage.setItem('card.profile',JSON.stringify({effects:false})))
   await page.addInitScript(data => sessionStorage.setItem('card.seat',JSON.stringify(data)), {roomId:id,seat:0,token})
   page.on('request', r => { if (r.method() === 'POST') sends.push(r.url()) })
   await page.route('**/api/rooms/' + id, route => route.fulfill({json:current}))
@@ -25,10 +26,10 @@ async function liveRoom(page: Page) {
     push(first)
   }))
   await page.goto('/')
-  await expect(page.locator('.fx-host canvas')).toHaveCount(1)
+  await expect(page.locator('.fx-host canvas')).toHaveCount(mode === 'default' ? 1 : 0)
   await expect(page.locator('.decision')).toBeVisible()
   await expect.poll(() => !!push).toBe(true)
-  function update(cues: BattleCue[], hp = 3) {
+  function update(cues: BattleCue[], hp = 3, delayMilliseconds?: number) {
     const next = structuredClone(current)
     next.version++
     next.game!.revision++
@@ -36,10 +37,95 @@ async function liveRoom(page: Page) {
     next.game!.pendingDecision!.revision = next.game!.revision
     next.game!.pendingDecision!.promptId.value++
     next.cues = cues.slice(-64)
+    if (delayMilliseconds != null) next.decisionClock = {
+      seat:0, windowId:next.version, durationMilliseconds:20000, remainingMilliseconds:20000, delayMilliseconds,
+    }
     push(next)
   }
-  return { token, sends, update }
+  function refresh(delayMilliseconds?: number) {
+    const next = structuredClone(current)
+    next.version++
+    if (next.decisionClock && delayMilliseconds != null) next.decisionClock.delayMilliseconds = delayMilliseconds
+    push(next)
+  }
+  return { token, sends, update, refresh }
 }
+
+const plays = ['Slash','Dodge','FireAttack','Alcohol','Duel','Peach'].map((cardKind,i) => ({
+  ...event(i+1,i === 1 ? 'Response' : 'Card'), sourceSeat:1, cardKind, targetSeats:[0], label:'第' + (i+1) + '张',
+}))
+
+test('AI 连出与响应都逐张停留，只有联机倒计时的过渡时间会限制总长', () => {
+  for (const local of [true,false]) {
+    const {beats,rate,contact} = liveSequence(plays,0,local)
+    expect(beats.map(b=>b.cue)).toEqual(plays)
+    for (let i = 1; i < beats.length; i++)
+      expect((beats[i].impact - beats[i-1].impact) / rate).toBeCloseTo(0.35)
+    expect(contact / rate).toBeCloseTo(0.35 * plays.length)
+    const timed = liveSequence(plays,0,local,0,1.23)
+    expect(timed.beats.map(b=>b.cue)).toEqual(plays)
+    expect(timed.contact / timed.rate).toBeCloseTo(1.23)
+  }
+  const hit = {...event(3,'Damage'), hpDelta:-1, remainingHp:2}
+  const sequence = liveSequence([plays[0],plays[1],hit,plays[3],plays[4]],0,true)
+  const times = sequence.beats.map(b=>b.impact / sequence.rate)
+  expect(times[2]).toBeGreaterThan(times[1])
+  expect(times[2]).toBeLessThan(times[3])
+  expect(times[3] - times[1]).toBeCloseTo(0.35)
+  expect(times[4] - times[3]).toBeCloseTo(0.35)
+  const chain = Array.from({length:7},(_,i)=>({...hit, sequence:i+2, targetSeats:[i+1]}))
+  const multi = liveSequence([plays[0], ...chain, {...plays[2], sequence:9}],0,true)
+  expect(multi.rate).toBe(liveSequence([plays[0]],0,true).rate)
+  expect(multi.beats).toHaveLength(9)
+  expect((multi.beats[8].impact - multi.beats[0].impact) / multi.rate).toBeCloseTo(0.35)
+})
+
+for (const mode of ['default','off','reduced'] as const) {
+  test('AI 逐张出牌，房间版本刷新不中断，特效选择与系统偏好分开保存 · ' + mode, async ({page}) => {
+    const {sends, update, refresh} = await liveRoom(page,mode)
+    update(plays)
+    for (const play of plays) {
+      await page.waitForFunction(label => document.querySelector('.latest')?.textContent?.includes(label),
+        play.label, {polling:30, timeout:2000})
+      if (play === plays[0]) refresh()
+    }
+    await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+    expect(sends).toEqual([])
+    await page.getByRole('button',{name:'设置',exact:true}).click()
+    await expect(page.getByRole('switch',{name:'战斗特效'})).toBeChecked({checked:mode !== 'off'})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await expect(page.locator('.fx-host canvas')).toHaveCount(mode === 'off' ? 0 : 1)
+  })
+}
+
+test('联机逐牌只用剩余过渡时间，来不及播放的快照直接交还操作', async ({page}) => {
+  const {update, sends, refresh} = await liveRoom(page,'off')
+  const timer = page.getByRole('timer',{name:'你的操作剩余时间'})
+  update(plays,3,700)
+  await expect(page.locator('.decision')).toHaveCount(0)
+  await expect(timer).toHaveText('20 秒',{timeout:1400})
+  await expect(page.locator('.latest')).toContainText('第6张')
+  const late = plays.map(p => ({...p, sequence:p.sequence + plays.length, label:'补发' + p.label}))
+  update([...plays,...late],3,0)
+  await expect(page.locator('.latest')).toContainText('补发第6张',{timeout:900})
+  await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+  const more = plays.map(p => ({...p, sequence:p.sequence + plays.length * 2, label:'继续' + p.label}))
+  update([...plays,...late,...more],3,2100)
+  await expect(page.locator('.decision')).toHaveCount(0)
+  refresh(0)
+  await expect(page.locator('.latest')).toContainText('继续第6张',{timeout:900})
+  await expect(page.getByRole('button',{name:'结束出牌'})).toBeEnabled()
+  expect(sends).toEqual([])
+})
+
+test('联机只发动技能和造成伤害时也保留演出，剩余时间从命中后开始', async ({page}) => {
+  const {update, sends} = await liveRoom(page)
+  update([event(1,'Skill'),{...event(2,'Damage'), sourceSeat:1, targetSeats:[0],hpDelta:-1,remainingHp:2}],2,350)
+  await expect(page.locator('.decision')).toHaveCount(0)
+  await expect(page.getByRole('timer',{name:'你的操作剩余时间'})).toHaveText('20 秒')
+  await expect(page.locator('.fighter.self')).toHaveAttribute('data-hp','2')
+  expect(sends).toEqual([])
+})
 
 test('长段 AI 不等补读即可出牌，较晚的战报只补缺口', async ({page}) => {
   const {token, sends, update} = await liveRoom(page)

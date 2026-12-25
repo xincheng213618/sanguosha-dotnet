@@ -102,20 +102,32 @@ internal static class LanModeChecks
         ForcedSlot(preselect: true);
     }
 
-    private static void ForcedSlot(bool preselect)
+    private static (GameRoom Room, RoomConnection First, RoomConnection Second) StartMilitary(int seed, TestClock? clock)
     {
-        var rooms = new RoomDirectory(() => 6);
+        var rooms = new RoomDirectory(() => seed, clock);
         var first = rooms.Create(new("选择手牌", "甲", "identity:lan-military-5")).Connection;
         var room = rooms.Get(first.RoomId);
         var second = room.Join("乙", 1).Connection;
         var ready = room.Edit(second.Token, new(room.Read(second.Token).Version, "ready", Ready: true));
         var fill = room.Edit(first.Token, new(ready.View.Version, "ai:fill"));
-        Require(room.Edit(first.Token, new(fill.View.Version, "start")).Accepted, "Could not start the Snatch table.");
+        Require(room.Edit(first.Token, new(fill.View.Version, "start")).Accepted, "Could not start the military table.");
+        return (room, first, second);
+    }
+
+    private static (GameRoom Room, RoomConnection First, RoomConnection Second) StartSnatch(TestClock? clock = null)
+    {
+        var (room, first, second) = StartMilitary(6, clock);
         foreach (var user in new[] { second, first, second, first, first, second, second, second })
         {
             var state = room.Read(user.Token);
             Play(room, user.Token, state, state.Actions.First());
         }
+        return (room, first, second);
+    }
+
+    private static void ForcedSlot(bool preselect)
+    {
+        var (room, first, second) = StartSnatch();
         var before = room.Read(second.Token);
         var action = before.Actions.First();
         if (preselect)
@@ -322,6 +334,7 @@ internal static class LanModeChecks
         public override long GetTimestamp() => Interlocked.Read(ref _now);
         public void Advance(int milliseconds) => Interlocked.Add(ref _now, milliseconds);
         private Action? _onTimer;
+        public TimeSpan? ScheduledIn { get; private set; }
         public void FireTimer() => (_onTimer ?? throw new InvalidOperationException("No active deadline."))();
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
             new Deadline(this, () => callback(state));
@@ -331,11 +344,103 @@ internal static class LanModeChecks
             public bool Change(TimeSpan dueTime, TimeSpan period)
             {
                 clock._onTimer = dueTime == Timeout.InfiniteTimeSpan ? null : callback;
+                clock.ScheduledIn = clock._onTimer is null ? null : dueTime;
                 return true;
             }
-            public void Dispose() => clock._onTimer = null;
+            public void Dispose() { clock._onTimer = null; clock.ScheduledIn = null; }
             public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
         }
+    }
+
+    public static void PrivateDecisionClock()
+    {
+        var clock = new TestClock();
+        var (room, first, second) = StartSnatch(clock);
+        var play = room.Read(second.Token);
+        var ask = Play(room, second.Token, play, play.Actions.First());
+        var observer = room.Read(first.Token);
+        Require(ask.Game!.PendingDecision is { Kind: DecisionKind.SelectTargetCard } &&
+            ask.DecisionClock is { Seat: 1, DurationMilliseconds: 20_000, RemainingMilliseconds: 20_000, DelayMilliseconds: 350 } &&
+            clock.ScheduledIn == TimeSpan.FromMilliseconds(20_350) &&
+            observer.DecisionClock == (ask.DecisionClock with { Seat = null }) &&
+            observer.Actions.Count == 0 && observer.Game!.PendingDecision is null && !observer.ClockRunning,
+            "The target-card countdown leaked a private responder or did not include the card flight.");
+        var late = Input(ask, ask.Actions.Last());
+        clock.Advance(150);
+        Require(room.Read(second.Token).DecisionClock is { RemainingMilliseconds: 20_000, DelayMilliseconds: 200 },
+            "The visible card flight took time from the decision.");
+        clock.Advance(20_199);
+        clock.FireTimer();
+        Require(room.Read(first.Token).DecisionClock is { RemainingMilliseconds: 1, DelayMilliseconds: 0 } &&
+            clock.ScheduledIn == TimeSpan.FromMilliseconds(1) && !room.Submit(first.Token, late).Accepted,
+            "An early callback or the observer could finish a private choice.");
+        clock.Advance(1);
+        var denied = room.Submit(second.Token, late);
+        var resumed = denied.View;
+        Require(!denied.Accepted && resumed.Game?.PendingDecision?.Kind == DecisionKind.PlayCard &&
+            resumed.Game.Revision == ask.Game!.Revision + 1 && resumed.Game.Players.Single(p => p.Seat == first.Seat).HandCount == 1 &&
+            resumed.DecisionClock is { Seat: 1, RemainingMilliseconds: 20_000 } &&
+            resumed.DecisionClock.WindowId != ask.DecisionClock!.WindowId &&
+            room.Read(first.Token).DecisionClock == resumed.DecisionClock &&
+            room.Submit(second.Token, late).View.Version == resumed.Version,
+            "A late private selection displaced the required slot or replayed it.");
+        room.Leave(first.Token);
+        var solo = room.Read(second.Token);
+        Require(solo.DecisionClock is null && clock.ScheduledIn is null && solo.Game!.PendingDecision is not null,
+            "A replacement bot consumed the remaining human's time.");
+        clock.Advance(120_000);
+        Require(room.Read(second.Token).Game!.PendingDecision?.PromptId == solo.Game!.PendingDecision!.PromptId,
+            "A sole remaining player still had an action limit.");
+        room.Leave(second.Token);
+    }
+
+    public static void UnattendedDecisionClock()
+    {
+        var clock = new TestClock();
+        var (room, first, second) = StartMilitary(23, clock);
+        foreach (var player in new[] { first, second })
+        {
+            var draft = room.Read(player.Token);
+            Require(draft.DecisionClock is null, "The draft consumed a play window.");
+            Play(room, player.Token, draft, draft.Actions.First());
+        }
+        var dodge = room.Read(first.Token);
+        var self = dodge.Game!.Players.Single(p => p.Seat == first.Seat);
+        Require(dodge.Game.PendingDecision?.Kind == DecisionKind.RespondDodge &&
+            dodge.DecisionClock is { DelayMilliseconds: 3000 } &&
+            room.Read(second.Token).DecisionClock is { Seat: null }, "The AI sequence was uncapped or disclosed a responder.");
+        var declinedSkill = false;
+        for (var i = 0; i < 80 && room.Read(first.Token).Room.Phase == RoomPhase.Playing; i++)
+        {
+            var view = new[] { room.Read(first.Token), room.Read(second.Token) }.Single(v => v.Actions.Count > 0);
+            var timer = view.DecisionClock!;
+            Require(timer is not null && clock.ScheduledIn == TimeSpan.FromMilliseconds(timer.DelayMilliseconds + timer.RemainingMilliseconds),
+                "A human decision was left without a deadline.");
+            clock.Advance(timer!.DelayMilliseconds + timer.RemainingMilliseconds);
+            clock.FireTimer();
+            var next = room.Read(view.ViewerSeat == first.Seat ? first.Token : second.Token);
+            Require(next.Version > view.Version && next.DecisionClock?.WindowId != timer.WindowId, "An expired prompt stalled the room.");
+            if (i == 0)
+            {
+                var hit = next.Game!.Players.Single(p => p.Seat == first.Seat);
+                Require(next.Cues.Last() is { Kind: BattleCueKind.Damage, HpDelta: < 0 } damage &&
+                    hit.Hp == self.Hp + damage.HpDelta && hit.Hand.SequenceEqual(self.Hand) &&
+                    next.DecisionClock is { DelayMilliseconds: 350, RemainingMilliseconds: 20_000 },
+                    "Timeout spent a dodge or charged standalone damage against the next window.");
+            }
+            if (view.Actions.Any(a => a.SkillId == "classic:tuxi" && a.IsDecline))
+            {
+                Require(next.Game!.PendingDecision?.Kind is DecisionKind.PlayCard or DecisionKind.DiscardCards &&
+                    next.Game.Players.Single(p => p.Seat == view.ViewerSeat).HandCount ==
+                    view.Game!.Players.Single(p => p.Seat == view.ViewerSeat).HandCount + 2,
+                    "The timeout activated an optional skill instead of declining.");
+                declinedSkill = true;
+            }
+        }
+        Require(declinedSkill && room.Read(first.Token) is { Room.Phase: RoomPhase.Completed, DecisionClock: null } &&
+            clock.ScheduledIn is null, "The unattended military match did not reach a clean terminal state.");
+        room.Leave(first.Token);
+        room.Leave(second.Token);
     }
 
     public static void TimedNian()
@@ -451,7 +556,7 @@ internal static class LanModeChecks
         var guest = room.Join("二号").Connection;
         var ready = room.Edit(guest.Token, new(room.Read(guest.Token).Version, "ready", Ready: true));
         var started = room.Edit(host.Token, new(ready.View.Version, "start"));
-        Require(started.Accepted && started.View.Room.Humans == 2 && !started.View.ClockRunning,
+        Require(started.Accepted && started.View.Room.Humans == 2 && !started.View.ClockRunning && started.View.DecisionClock is null,
             "Duel could not be started with two people or started the clock during the draft.");
         clock.Advance(60_000);
         foreach (var (actor, other) in new[] { (host, guest), (guest, host) })
@@ -477,6 +582,51 @@ internal static class LanModeChecks
             Play(room, actor, view, Next(view));
         }
         throw new InvalidOperationException("A normal duel shop never opened.");
+    }
+
+    public static void DuelDecisionClock()
+    {
+        var clock = new TestClock();
+        var (room, host, guest) = StartDuel(clock);
+        var seats = new[] { host, guest };
+        var actor = -1;
+        for (var step = 0; step < 20; step++)
+        {
+            var view = seats.Select(room.Read).Single(v => v.Actions.Count > 0);
+            if (view.Game!.Wushuang!.CanShop)
+                Require(view.DecisionClock is null && room.Read(seats[1 - view.ViewerSeat]).DecisionClock is null,
+                    "A private shop window started a second battle decision timer.");
+            if (view.Game.PendingDecision!.Kind == DecisionKind.PlayCard) { actor = view.ViewerSeat; break; }
+            Play(room, seats[view.ViewerSeat], view, Next(view));
+        }
+        Require(actor >= 0, "A duel did not reach a play phase.");
+        var token = seats[actor];
+        var before = room.Read(token);
+        var other = seats[1 - actor];
+        var window = before.DecisionClock!;
+        Require(window is { RemainingMilliseconds: 20_000, DurationMilliseconds: 20_000 } && window.Seat == actor &&
+            room.Read(other).DecisionClock == window && room.Read(other).Actions.Count == 0,
+            "Opponents did not see the same public play deadline.");
+        var late = Input(before, before.Actions.Single(a => a.Kind == "EndPlay"));
+        clock.Advance(window!.DelayMilliseconds + 8600);
+        var refresh = room.Read(other);
+        Require(refresh.DecisionClock == (window with { DelayMilliseconds = 0, RemainingMilliseconds = 11_400 }) &&
+            refresh.Version == before.Version && !room.Submit(token, late with { ActionId = "stale", RequestId = Guid.NewGuid() }).Accepted &&
+            room.Read(token).DecisionClock == refresh.DecisionClock,
+            "A refresh or invalid command renewed the player's clock.");
+        var change = room.WaitForChangeAsync(other, before.Version, CancellationToken.None);
+        clock.Advance(11_400);
+        clock.FireTimer();
+        var after = room.Read(token);
+        Require(change.IsCompletedSuccessfully && after.Version == before.Version + 1 &&
+            after.Game!.PendingDecision?.PromptId != before.Game!.PendingDecision!.PromptId &&
+            after.DecisionClock?.WindowId != window.WindowId &&
+            after.Seats[actor].Kind == RoomSeatKind.Human && !room.Submit(token, late).Accepted &&
+            after.Game.Wushuang!.RemainingMilliseconds == before.Game.Wushuang!.RemainingMilliseconds - window.DelayMilliseconds - 20_000,
+            "An unattended deadline failed to end one action, charged time twice or replaced its human.");
+        room.Leave(other);
+        Require(room.Read(token).DecisionClock is null, "The sole remaining human retained a timed decision.");
+        room.Leave(token);
     }
 
     public static void MultiplayerDuel()
@@ -624,7 +774,10 @@ internal static class LanModeChecks
         Require(!rejected.Accepted && view.WushuangTactics is { Count: > 0 } && view.Game!.Wushuang!.TacticIds.Count > 0,
             "A stale command displaced the automatic opening choice.");
         for (var i = 0; i < 35 && view.Game?.Wushuang?.CanShop != true; i++)
+        {
+            Require(view.DecisionClock is null, "A single-player duel was given a decision timeout.");
             view = Play(room, token, view, Next(view));
+        }
         Require(view.ShopRemainingMilliseconds == 20_000, "Regular shop has the wrong duration.");
         clock.Advance(5000);
         var toggle = Input(view, view.Actions.Single(a => a.Id == "shop:lock"));

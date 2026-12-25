@@ -14,6 +14,25 @@ internal sealed class LanSeatBot(int seat, int seed)
     private long _shopWindow;
     private int _shopActions;
 
+    // Resolve just this one prompt. A connected human retains the seat and
+    // their resources unless the published choice requires a payment.
+    public static GameCommand TimeoutCommand(GameEngine game, GameSnapshot view)
+    {
+        var prompt = view.PendingDecision!;
+        var actor = view.HumanSeat;
+        if (prompt.Kind == DecisionKind.PlayCard)
+        {
+            var actions = game.GetLegalActions(actor);
+            if (actions.FirstOrDefault(a => a.Kind == LegalActionKind.EndPlay) is { } end)
+                return LanActions.CreatePlayCommand(view, end, [], []);
+            return new LanSeatBot(actor, game.Seed).Decide(view, actions);
+        }
+        var pass = prompt.ParticipantFrameId is not null ? prompt.Choices.Single(c => c.Cards.Count == 0)
+            : prompt.Choices.FirstOrDefault(LanActions.IsDecline);
+        if (pass is not null) return new AnswerPromptCommand(actor, prompt.PromptId, pass.Id, view.Revision);
+        return new LanSeatBot(actor, game.Seed).Decide(view, []);
+    }
+
     public GameCommand DecideShop(GameSnapshot view, WushuangSnapshot shop, ContentRegistry content)
     {
         if (shop.Seat != seat || view.HumanSeat != seat || view.PendingDecision?.PlayerSeat != seat || !shop.CanShop)

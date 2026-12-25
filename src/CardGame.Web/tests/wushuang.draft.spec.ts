@@ -145,6 +145,39 @@ test('单骑房间只能查阅公开将池，保留私有候选且不经过手�
   await expect(page.locator('.ws-opening,.ws-swap')).toHaveCount(0)
 })
 
+test('单骑候选和方形将池均完整显示势力、体力和姓名，选中后不被确认按钮遮挡',async ({page}) => {
+  await enter(page,true)
+  async function checkFaces(cards:Locator,ratio:number) {
+    await expect(cards.first()).toBeVisible()
+    for (const size of [{width:320,height:568},{width:1920,height:1080}]) {
+      await page.setViewportSize(size)
+      expect(await cards.evaluateAll((nodes,ratio) => nodes.filter(card => {
+        const box = card.getBoundingClientRect()
+        const image = card.querySelector('img')!
+        if (Math.abs(box.width / box.height - ratio) > .01 || getComputedStyle(image).objectFit !== 'cover') return true
+        const marks = [...card.querySelectorAll('strong,.ws-hp,b,small')].map(el => el.getBoundingClientRect())
+        // Reserve the same frame inset on all four edges, even on a tall card.
+        const inset = box.width * .05
+        if (marks.length < 3 || marks.some(r => !r.width || !r.height || r.left < box.left + inset ||
+            r.top < box.top + inset || r.right > box.right - inset || r.bottom > box.bottom - inset)) return true
+        const deploy = card.closest('article')?.querySelector('.deploy')
+        if (deploy) marks.push(deploy.getBoundingClientRect())
+        return marks.some((a,i) => marks.slice(i+1).some(b =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top))
+      }).map(card => card.getAttribute('aria-label')),ratio)).toEqual([])
+    }
+  }
+  const picks = page.locator('.ws-picks .candidate')
+  await picks.first().click()
+  await checkFaces(picks,5/7)
+  await submit(page,button(page,'自选武将'))
+  await button(page,'群').click()
+  const pool = page.locator('.ws-grid .candidate')
+  await expect(pool.first().locator('strong')).toHaveText('群')
+  await expect(pool.first().getByRole('img')).toHaveAccessibleName(/^体力 [1-9]/)
+  await checkFaces(pool,1)
+})
+
 test('单骑窄屏候选、将池和起手操作不挤压或互相遮挡',async ({page}) => {
   const sizes = [{width:320,height:568},{width:390,height:844},{width:667,height:375}]
   await page.setViewportSize(sizes[0])

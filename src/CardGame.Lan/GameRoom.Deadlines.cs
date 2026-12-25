@@ -1,4 +1,5 @@
 using CardGame.Core;
+using CardGame.Presentation;
 
 namespace CardGame.Lan;
 
@@ -10,6 +11,57 @@ public sealed partial class GameRoom
     private (long Window, int Seat)? _shopWindow;
     private int _shopDeadline;
     private ITimer? _deadlineTimer;
+    private const int DecisionMilliseconds = 20_000;
+    private sealed record DecisionDeadline(long Window, PromptId Prompt, int Seat, bool Public, long Started, int Delay);
+    private DecisionDeadline? _decision;
+    private long _decisionSequence;
+
+    // Pump already found the exact human boundary. The public feed, not the
+    // underlying private event stream, determines the time for the preceding plays.
+    private void SetDecisionDeadline(GameSnapshot host, PendingDecision? pending, long previousCue)
+    {
+        if (pending is null || pending.Kind is DecisionKind.SelectGeneral or DecisionKind.SelectFaction or DecisionKind.OpeningHand ||
+            host.TurnNumber == 0 || _members.Count(member => member is not null) < 2)
+        {
+            _decision = null;
+            return;
+        }
+        // Simultaneous invitations have a single prompt id and one shared deadline.
+        // A second participant replying or a replacement joining cannot renew it.
+        if (_decision is { } current && current.Prompt == pending.PromptId)
+        {
+            _decision = current with { Seat = pending.PlayerSeat };
+            return;
+        }
+        _decision = new(++_decisionSequence, pending.PromptId, pending.PlayerSeat,
+            pending.Kind == DecisionKind.PlayCard && host.Phase == TurnPhase.Play && pending.PlayerSeat == host.CurrentSeat,
+            _clock.GetTimestamp(), PresentationDelay(previousCue));
+    }
+
+    // Standalone effects get one beat. Damage or a skill accompanying a card
+    // shares that card's beat, so a long sequence does not double-charge time.
+    private int PresentationDelay(long previousCue)
+    {
+        var cards = 0;
+        var effect = false;
+        foreach (var cue in _feed.Snapshot)
+        {
+            if (cue.Sequence <= previousCue) continue;
+            if (cue.Kind is BattleCueKind.Card or BattleCueKind.Response) cards++;
+            else if (cue.Kind is BattleCueKind.Skill or BattleCueKind.Weapon or BattleCueKind.Judgment or
+                BattleCueKind.Damage or BattleCueKind.HpLoss or BattleCueKind.Recovery or BattleCueKind.Death or
+                BattleCueKind.Dying or BattleCueKind.Rescued or BattleCueKind.ChainPropagation or BattleCueKind.Stage or
+                BattleCueKind.PublicReveal || cue.Harvest is not null)
+                effect = true;
+        }
+        return Math.Min(3_000, Math.Max(cards, effect ? 1 : 0) * 350);
+    }
+
+    private int DecisionRemaining(DecisionDeadline window)
+    {
+        var duration = DecisionMilliseconds + window.Delay;
+        return duration - (int)Math.Clamp(_clock.GetElapsedTime(window.Started).TotalMilliseconds, 0, duration);
+    }
 
     // The trusted server clock runs independently of tab visibility or network activity.
     // Reading it must not increment the command revision, including after a reconnect.
@@ -18,9 +70,17 @@ public sealed partial class GameRoom
 
     private RoomView WithClock(RoomView view)
     {
-        if (_clockStarted is null) return view;
         var elapsed = ElapsedMilliseconds;
-        var remaining = _timeBudget - elapsed;
+        var remaining = _clockStarted is null ? int.MaxValue : _timeBudget - elapsed;
+        if (_decision is { } window)
+        {
+            var total = Math.Min(remaining, DecisionRemaining(window));
+            int? actor = view.Game?.PendingDecision?.PromptId == window.Prompt ? view.ViewerSeat :
+                window.Public ? window.Seat : null;
+            view = view with { DecisionClock = new(window.Window, actor, DecisionMilliseconds,
+                Math.Min(total, DecisionMilliseconds), Math.Max(0, total - DecisionMilliseconds)) };
+        }
+        if (_clockStarted is null) return view;
         if (view.Nian is { } nian) return view with { ClockRunning = true, Nian = nian with { RemainingMilliseconds = remaining } };
         if (view.Game?.Wushuang is not { } shop) return view;
         return view with
@@ -44,33 +104,38 @@ public sealed partial class GameRoom
     // while a lock, reroll or purchase cannot reset the current buyer's time.
     private void ScheduleDeadline()
     {
-        if (Mode.GroupId is not ("wushuang" or "nian")) return;
-        if (_retired || _phase != RoomPhase.Playing || _game is null ||
-            !(Mode.GroupId == "nian" ? _game.IsNianClockRunning : _game.IsWushuangClockRunning))
+        if (_retired || _phase != RoomPhase.Playing || _game is null) _decision = null;
+        var due = _decision is { } pending ? DecisionRemaining(pending) : int.MaxValue;
+        if (!_retired && _phase == RoomPhase.Playing && _game is not null &&
+            (Mode.GroupId == "nian" && _game.IsNianClockRunning || Mode.GroupId == "wushuang" && _game.IsWushuangClockRunning))
+        {
+            if (_clockStarted is null)
+            {
+                _clockStarted = _clock.GetTimestamp();
+                _timeBudget = _game.NianRemainingMilliseconds ?? _game.WushuangRemainingMilliseconds!.Value;
+            }
+            var elapsed = ElapsedMilliseconds;
+            due = Math.Min(due, _timeBudget - elapsed);
+            if (ActiveShop() is { } shop)
+            {
+                if ((shop.WindowId, shop.Seat) != _shopWindow)
+                {
+                    _shopWindow = (shop.WindowId, shop.Seat);
+                    _shopDeadline = elapsed + (shop.Phase == WushuangShopPhase.OpeningTactic ? 15_000 : 20_000);
+                }
+                due = Math.Min(due, _shopDeadline - elapsed);
+            }
+            else _shopWindow = null;
+        }
+        else _clockStarted = null;
+        if (due == int.MaxValue)
         {
             _deadlineTimer?.Dispose();
             _deadlineTimer = null;
-            _clockStarted = null;
             return;
         }
-        if (_clockStarted is null)
-        {
-            _clockStarted = _clock.GetTimestamp();
-            _timeBudget = _game.NianRemainingMilliseconds ?? _game.WushuangRemainingMilliseconds!.Value;
-        }
-        var elapsed = ElapsedMilliseconds;
-        var next = _timeBudget;
-        if (ActiveShop() is { } shop)
-        {
-            if ((shop.WindowId, shop.Seat) != _shopWindow)
-            {
-                _shopWindow = (shop.WindowId, shop.Seat);
-                _shopDeadline = elapsed + (shop.Phase == WushuangShopPhase.OpeningTactic ? 15_000 : 20_000);
-            }
-            next = Math.Min(next, _shopDeadline);
-        }
         _deadlineTimer ??= _clock.CreateTimer(_ => OnDeadline(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _deadlineTimer.Change(TimeSpan.FromMilliseconds(Math.Max(1, next - elapsed)), Timeout.InfiniteTimeSpan);
+        _deadlineTimer.Change(TimeSpan.FromMilliseconds(Math.Max(1, due)), Timeout.InfiniteTimeSpan);
     }
 
     private void OnDeadline()
@@ -79,7 +144,7 @@ public sealed partial class GameRoom
         {
             try
             {
-                if (_clockStarted is not null && !ResolveDeadline(ElapsedMilliseconds)) ScheduleDeadline();
+                if (_deadlineTimer is not null && !ResolveDeadline(ElapsedMilliseconds)) ScheduleDeadline();
             }
             catch (Exception exception)
             {
@@ -92,9 +157,33 @@ public sealed partial class GameRoom
 
     private bool ResolveDeadline(int elapsed)
     {
-        if (_clockStarted is null) return false;
         var game = _game!;
-        var expired = elapsed >= _timeBudget;
+        var expired = _clockStarted is not null && elapsed >= _timeBudget;
+        if (!expired && _decision is { } pending)
+        {
+            if (DecisionRemaining(pending) > 0) return false;
+            var before = game.Events.Count;
+            CommitElapsed(elapsed);
+            // A simultaneous invitation may still be waiting for several people.
+            // Re-read each private view after the preceding answer, never replay
+            // an old handle or time out an unrelated child prompt.
+            var answered = new HashSet<int>();
+            while (_decision is { } current && current.Window == pending.Window)
+            {
+                var view = game.CreateSnapshot(current.Seat);
+                if (view.PendingDecision?.PromptId != current.Prompt || _members[current.Seat] is null ||
+                    !answered.Add(current.Seat))
+                    throw new InvalidOperationException("The timed decision is no longer pending.");
+                var command = LanSeatBot.TimeoutCommand(game, view);
+                var result = GameDiagnostics.Submit(game, command, Reports);
+                if (!result.Accepted) throw new InvalidOperationException(result.Error?.Message);
+                AdvanceMatch(before);
+                before = game.Events.Count;
+            }
+            Changed("操作时间已到，已自动完成本次操作。", activity: false);
+            return true;
+        }
+        if (_clockStarted is null) return false;
         WushuangSnapshot? shop = null;
         if (!expired)
         {
@@ -114,7 +203,7 @@ public sealed partial class GameRoom
         }
         AdvanceMatch(firstEvent);
         Changed(!expired ? "商店时间已到，已自动完成本次选择。" :
-            Mode.GroupId == "nian" ? "三十分钟已到，年兽挑战结束。" : "十五分钟已到，按剩余体力结算。");
+            Mode.GroupId == "nian" ? "三十分钟已到，年兽挑战结束。" : "十五分钟已到，按剩余体力结算。", activity: false);
         return true;
     }
 

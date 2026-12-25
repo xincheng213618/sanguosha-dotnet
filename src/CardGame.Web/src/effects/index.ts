@@ -3,7 +3,7 @@ import { cutIn, faceAssets, titleInk } from './inscriptions'
 import { handOrigin, Layout, type Spot } from './layout'
 import { paint } from './paint'
 import { Stage } from './stage'
-import { clamp, liveSequence, schedule, type BattleDirector, type BattleDirectorOptions, type Beat } from './timeline'
+import { clamp, schedule, type BattleDirector, type BattleDirectorOptions, type Beat } from './timeline'
 
 export type { BattleDirector, BattleDirectorOptions } from './timeline'
 
@@ -121,9 +121,9 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
     // facts on time, but let the first real frame show contact once. A newer
     // batch, a hidden tab or a long suspension must discard the leftover art.
     const tail = (end - contact) / rate
-    if (document.hidden || painted || tail <= 0) return advance(end)
+    if (document.hidden || tail <= 0) return advance(end)
     const stamp = generation
-    advance(contact, false)
+    advance(contact, painted)
     if (stamp !== generation) return
     last = 0
     deadline = window.setTimeout(clear, tail * 1000)
@@ -183,19 +183,20 @@ export async function createBattleDirector(host: HTMLElement, options: BattleDir
       for (const skill of skills) stage.prepare(() => titleInk(stage,skill,actor))
     },
     clear,
-    enqueue(cues, localDecision, leadSeconds) {
-      if (destroyed || cues.length === 0) return
+    enqueue(live) {
+      if (destroyed || !live.beats.length) return
       clear()
-      const live = liveSequence(cues, options.getViewerSeat?.() ?? -1, localDecision, leadSeconds)
+      const started = performance.now()
       rate = live.rate
       contact = live.contact
       append(live.beats)
       end = Math.max(end, contact)
       if (document.hidden) advance(end)
       else {
-        // A visible but occluded tab can stop receiving animation frames.
-        // No decision may depend on the browser drawing a final frame.
-        if (localDecision) deadline = window.setTimeout(releaseDecision, 1000 * contact / rate + 80)
+        // An occluded tab can stop receiving frames. Neither a decision
+        // nor the next store may depend on drawing the final frame.
+        const remaining = 1000 * contact / rate - (performance.now() - started)
+        deadline = window.setTimeout(releaseDecision, Math.max(0, remaining))
         play()
       }
     },

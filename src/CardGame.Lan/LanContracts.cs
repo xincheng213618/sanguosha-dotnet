@@ -88,6 +88,8 @@ public sealed partial record RoomView(RoomSummary Room, long Version, int Viewer
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ShopRemainingMilliseconds { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LanDecisionClock? DecisionClock { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LanTactic>? WushuangTactics { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<SkillProgress>? SkillProgress { get; init; }
@@ -98,6 +100,10 @@ public sealed partial record RoomView(RoomSummary Room, long Version, int Viewer
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LanNianStatus? Nian { get; init; }
 }
+// A room-local window id, never a private prompt id. Only the responder and
+// observers of an ordinary public play phase can identify the acting seat.
+public sealed record LanDecisionClock(long WindowId, int? Seat, int DurationMilliseconds,
+    int RemainingMilliseconds, int DelayMilliseconds);
 public sealed record LanNianStatus(int RemainingMilliseconds, int SharedRevives, int RemainingRevives);
 public sealed record LanTactic(int Id, string Name, string Description, int Quality);
 public sealed record LanGeneral(string Id, string Name, string? FactionId, int BaseHp, IReadOnlyList<LanSkill> Skills)

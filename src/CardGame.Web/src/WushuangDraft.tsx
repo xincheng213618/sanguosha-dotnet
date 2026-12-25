@@ -19,14 +19,20 @@ function GeneralInfo({ general, close }: { general: GeneralChoice; close: () => 
 }
 
 function portraitName(g: GeneralChoice) {
-  return [g.name, g.variant, g.skills.map(s => s.name).join('、')].filter(Boolean).join('　')
+  return [g.name, g.variant, factionName(g.factionId), '体力 ' + g.baseHp, g.skills.map(s => s.name).join('、')].filter(Boolean).join('　')
 }
 
-function Nameplate({ general }: { general: GeneralChoice }) {
-  const [name,edition] = general.name.split('·')
+function GeneralFace({ general:g, prefs, compact=false }: { general:GeneralChoice; prefs:Preferences; compact?:boolean }) {
+  const [name,edition] = g.name.replace(/（([^（）]+)）$/, '·$1').split('·')
   return <>
-    <b>{name}</b>
-    {(edition || general.variant) && <small>{edition || general.variant}</small>}
+    <img src={portrait(g.id,prefs.skins,g.portraitKey)} alt="" decoding={compact ? 'async' : 'auto'}/>
+    <strong>{factionName(g.factionId)}</strong>
+    <span className="health ws-hp" role="img" aria-label={'体力 ' + g.baseHp}>
+      {compact || g.baseHp > 5 ? <><i className="lit"/>{g.baseHp}</> :
+        Array.from({length:g.baseHp},(_,i) => <i key={i} className="lit"/>)}
+    </span>
+    <b style={{'--letters':name.length} as CSSProperties}>{name}</b>
+    {(edition || g.variant) && <small>{edition || g.variant}</small>}
   </>
 }
 
@@ -77,8 +83,7 @@ function Pool({ roster, prefs, close, d, choose }: {
       {visible.map(g => <button key={g.id} className="candidate" data-faction={g.factionId}
         aria-label={g.variant ? g.name + ' ' + g.variant : g.name} disabled={d.disabled} aria-pressed={choose ? selected?.id === g.id : undefined}
         title={portraitName(g)} onClick={() => choose ? choose(g.id) : show(g)}>
-        <img src={portrait(g.id,prefs.skins,g.portraitKey)} alt="" decoding="async"/>
-        <Nameplate general={g}/>
+        <GeneralFace general={g} prefs={prefs} compact/>
       </button>)}
       {!results.length && <button className="ws-empty" onClick={() => { search(''); pick(''); filter(''); reset() }}>
         没有匹配的武将，清空筛选
@@ -161,13 +166,7 @@ export function WushuangDraft({ d, prefs, first, mode }: {
             return <article key={family} data-faction={g.factionId}>
               <button className="candidate" aria-label={g.name} aria-pressed={active} title={portraitName(g)}
                 disabled={d.disabled} onClick={() => d.selectAction(a.id)}>
-                <img src={portrait(g.id,prefs.skins,g.portraitKey)} alt=""/>
-                <strong>{factionName(g.factionId)}</strong>
-                <span className="health ws-hp" role="img" aria-label={'体力 ' + g.baseHp}>
-                  {g.baseHp > 5 ? <><i className="lit"/>{g.baseHp}</> :
-                    Array.from({length:g.baseHp},(_,i) => <i key={i} className="lit"/>)}
-                </span>
-                <Nameplate general={g}/>
+                <GeneralFace general={g} prefs={prefs}/>
               </button>
               {active && <button className="deploy" disabled={!d.canConfirm} onClick={d.confirm}>确认出征</button>}
               {variants.length > 1 && <nav className="edition-chooser" aria-label="切换武将版本">

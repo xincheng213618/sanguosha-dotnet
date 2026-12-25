@@ -94,8 +94,16 @@ public static partial class LanActions
             choice.Parameters.GetValueOrDefault("response") is "take-damage" or "bagua-skip" or "let-die" or "pass" or
                 "faction-defense-decline" or "faction-slash-decline" or "borrowed-sword-give-weapon" or "fire-attack-skip" ||
             choice.Parameters.GetValueOrDefault("branch") is "decline" or "skip" or "cancel" ||
-            choice.Parameters.GetValueOrDefault("action") is "skip" or "stone-axe-skip" or "cixiong-skip" or "qinglong-skip" or
-                "qilin-bow-skip" or "program-judgment-replace-skip" or "discard-policy-skip");
+            choice.Parameters.GetValueOrDefault("option") == "skip" || choice.Parameters.GetValueOrDefault("take") == "false" ||
+            choice.Parameters.GetValueOrDefault("request-option") == "decline" ||
+            choice.Parameters.GetValueOrDefault("payment-kind") == "decline" ||
+            choice.Parameters.GetValueOrDefault("recovery-action") == "keep" ||
+            choice.Parameters.GetValueOrDefault("program-action") is "skip" or "keep-bound-cards" or
+                "decline-owned-card-distribution" or "decline-owned-field-move" or "shanhe-tieqi-skip" ||
+            choice.Parameters.GetValueOrDefault("program-action")?.EndsWith("-decline", StringComparison.Ordinal) == true ||
+            choice.Parameters.GetValueOrDefault("action") is "skip" or "stop" or "stone-axe-skip" or "cixiong-skip" or
+                "qinglong-skip" or "qilin-bow-skip" or "ice-sword-damage" or "zhuque-fan-normal" or
+                "program-judgment-trigger-skip" or "program-judgment-replace-skip" or "discard-policy-skip");
 
     private static CardKind? ResponseKind(PromptChoice choice) =>
         Enum.TryParse<CardKind>(choice.Parameters.GetValueOrDefault("response-card-kind"), out var kind)

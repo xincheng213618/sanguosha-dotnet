@@ -79,6 +79,13 @@ export interface RoomView {
   quickIdentity?: CreateRoomRequest
   summary?: import('../history').HistoryEntry | null
   clockRunning?: boolean
+  decisionClock?: {
+    windowId: number
+    seat: number | null
+    remainingMilliseconds: number
+    durationMilliseconds: number
+    delayMilliseconds: number
+  } | null
   shopRemainingMilliseconds?: number
   nian?: { remainingMilliseconds: number; sharedRevives: number; remainingRevives: number }
   stageText?: string

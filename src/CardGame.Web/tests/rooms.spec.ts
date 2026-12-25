@@ -221,6 +221,12 @@ test('双浏览器建房、邀请、回座、按席选将、公开同步与 AI �
     const acting = views.findIndex(view => !!view.actions.length)
     expect(acting).toBeGreaterThanOrEqual(0)
     const other = pages[1 - acting]
+    if (views[acting].game!.turnNumber > 0) {
+      const window = views[acting].decisionClock
+      expect(window).toMatchObject({seat:acting, durationMilliseconds:20000})
+      expect(views[1 - acting].decisionClock?.windowId).toBe(window!.windowId)
+      for (const p of pages) await expect(p.locator('.decision-clock')).toBeVisible()
+    }
     await button(pages[acting],'离开').click()
     await button(pages[acting],'确认离开').click()
     await expect(button(pages[acting],'快速开局')).toBeVisible()
@@ -228,9 +234,12 @@ test('双浏览器建房、邀请、回座、按席选将、公开同步与 AI �
     const remaining = await state(other)
     expect(remaining.seats[acting].kind).toBe('Ai')
     expect(remaining.room.humans).toBe(1)
+    expect(remaining.decisionClock).toBeFalsy()
+    await expect(other.locator('.decision-clock')).toHaveCount(0)
     expect(remaining.isHost).toBeTruthy()
     await other.reload()
     await expect(other.locator('.fighter')).toHaveCount(5)
+    await expect(other.locator('.decision-clock')).toHaveCount(0)
     expect((await state(other)).version).toBe(remaining.version)
     expect(errors).toEqual([])
   } catch (error) {

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BattleDirector } from './effects'
+import { liveSequence, playedCard, type LiveSequence } from './effects/timeline'
 import type { BattleCue, GameSnapshot, RoomConnection, RoomView } from './game/protocol'
 import { api } from './transport'
 import { impact, latestCard, opening, type VisibleTable } from './game/visible'
@@ -59,6 +60,45 @@ function snapshot(game: GameSnapshot, cues: BattleCue[]): VisibleTable {
     piles: {draw:game.drawPileCount, discard:game.discardPileCount} }
 }
 
+const motionQuery = '(prefers-reduced-motion: reduce)'
+const shopPlaybackLimit = 3000
+
+function motionChanges(refresh: () => void) {
+  const query = matchMedia(motionQuery)
+  query.addEventListener('change', refresh)
+  return () => query.removeEventListener('change', refresh)
+}
+
+// Use the same contact times without starting a GPU renderer. A timeout
+// tracks only the next visible change, including while assets initialize.
+function playStatic({beats, rate, contact}: LiveSequence,
+  apply: (cue: BattleCue, held: boolean, group?: BattleCue[]) => void, done: () => void) {
+  const started = performance.now()
+  let next = 0, timer = 0
+  function cancel() {
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', step)
+  }
+  function step() {
+    const time = (performance.now() - started) * rate / 1000
+    if (!document.hidden) {
+      while (next < beats.length && beats[next].impact <= time) {
+        const beat = beats[next++]
+        apply(beat.cue, false, beat.group)
+      }
+      if (time < contact) {
+        timer = window.setTimeout(step, ((beats[next]?.impact ?? contact) - time) * 1000 / rate)
+        return
+      }
+    }
+    cancel()
+    done()
+  }
+  document.addEventListener('visibilitychange', step)
+  step()
+  return cancel
+}
+
 export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferences, seat?: RoomConnection | null, openingLead = 0) {
   const [table, show] = useState(() => snapshot(game, view.cues))
   const [playing, setPlaying] = useState(false)
@@ -66,20 +106,33 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
   const session = useRef(0)
   const sounds = useBattleSounds(prefs, game)
   const deferred = useRef<ReturnType<typeof soundNotice>>(undefined)
+  const reduced = useSyncExternalStore(motionChanges, () => matchMedia(motionQuery).matches)
+  const motion = prefs.effects && !reduced
+  const lastMotion = useRef(motion)
+  const stopStatic = useRef<() => void>(undefined)
 
   function settle() {
+    stopStatic.current = undefined
     sounds.current?.notify(deferred.current)
     deferred.current = undefined
-    show(snapshot(game, view.cues))
+    const latest = previous.current
+    show(snapshot(latest.game ?? game, latest.cues))
     setPlaying(false)
   }
 
-  const { host, director, failed } = useDirector(view.viewerSeat, 1, (cue, _, group) => {
+  function present(cue: BattleCue, _: boolean, group?: BattleCue[]) {
     sounds.current?.play(cue)
     show(current => group
       ? group.reduce((state, fact) => impact(state, fact, game.players), current)
       : impact(current, cue, game.players))
-  }, settle, undefined, prefs.effects)
+  }
+  const { host, director, failed } = useDirector(view.viewerSeat, 1, present, settle, undefined, motion)
+
+  function skipPlayback() {
+    stopStatic.current?.()
+    director?.clear()
+    settle()
+  }
 
   useEffect(() => {
     if (!director) return
@@ -88,16 +141,22 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     }
   }, [director,table.players])
 
-  useLayoutEffect(() => () => { session.current++ }, [])
+  useLayoutEffect(() => () => { session.current++; stopStatic.current?.() }, [])
   useLayoutEffect(() => {
     const old = previous.current
     previous.current = view
+    const motionChanged = lastMotion.current !== motion
+    lastMotion.current = motion
+    if (old === view) {
+      if (playing && motionChanged) skipPlayback()
+      return
+    }
     const cursor = old.cues.at(-1)?.sequence ?? 0
     const through = view.cues.at(-1)?.sequence ?? 0
     const reset = old.room.id !== view.room.id || old.viewerSeat !== view.viewerSeat ||
       game.revision < (old.game?.revision ?? 0) || through < cursor
     if (reset) session.current++
-    const fresh = reset || old === view ? [] : view.cues.filter(c => c.sequence > cursor)
+    const fresh = reset ? [] : view.cues.filter(c => c.sequence > cursor)
     if (seat?.roomId === view.room.id && seat.seat === view.viewerSeat && fresh.length && fresh[0].sequence > cursor + 1) {
       // Refill the public journal in the background. A late reply must never
       // replay a turn, overwrite a newer decision or cross a room/restore.
@@ -117,7 +176,7 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     // Public shop entries live in the journal. They never take time from a
     // player's turn, trigger a cut-in or obstruct the other seat's shop.
     const animated = game.wushuang ? fresh.filter(c => c.kind !== 'DuelNotice') : fresh
-    const notice = !reset && old !== view && sounds.current ? soundNotice(old, view) : undefined
+    const notice = !reset && sounds.current ? soundNotice(old, view) : undefined
     if (!document.hidden && animated.length) sounds.current?.prepare(animated, game, prefs)
     const local = game.pendingDecision?.playerSeat === view.viewerSeat
     // At the first deal the duel emblem takes the place of overlapping
@@ -126,8 +185,24 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
     const firstDeal = entering &&
       animated.every(c => c.kind === 'Turn' || c.kind === 'Draw' ||
         c.kind === 'Skill' && c.skillId?.startsWith('wushuang:tactic-'))
-    const immediate = reset || !prefs.effects || !director || document.hidden || firstDeal ||
-      game.wushuang?.canShop || game.pendingDecision?.kind === 'SelectGeneral'
+    // Shop time runs independently of the deck. A short remaining visit
+    // should open immediately, even when the update contains a full AI turn.
+    const shopping = game.wushuang?.canShop
+    const clock = view.decisionClock
+    const shortShop = shopping && (view.shopRemainingMilliseconds ?? Infinity) <= shopPlaybackLimit
+    const budget = shopping ? shopPlaybackLimit / 1000 : clock ? clock.delayMilliseconds / 1000 : Infinity
+    // A clock refresh or another seat reconnecting is not a new play.
+    if (playing && !reset && !motionChanged && !animated.length && !document.hidden &&
+        !shortShop && budget > 0 && old.decisionClock?.windowId === clock?.windowId &&
+        old.game?.wushuang?.windowId === game.wushuang?.windowId &&
+        old.game?.pendingDecision?.promptId.value === game.pendingDecision?.promptId.value &&
+        old.room.phase === view.room.phase) return
+
+    stopStatic.current?.()
+    stopStatic.current = undefined
+    const cards = animated.some(playedCard)
+    const immediate = reset || document.hidden || firstDeal || shortShop || budget <= 0 ||
+      (!cards && (!motion || !director || shopping)) || game.pendingDecision?.kind === 'SelectGeneral'
     if (immediate) {
       director?.clear()
       deferred.current = undefined
@@ -137,14 +212,11 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       setPlaying(false)
       return
     }
-    if (old === view) return
     if (notice) deferred.current = notice
     else if (old.game?.pendingDecision && !game.pendingDecision) deferred.current = undefined
     if (!animated.length) {
-      if (!playing || (local && old.game?.pendingDecision?.promptId.value !== game.pendingDecision?.promptId.value)) {
-        if (playing) director.clear()
-        settle()
-      }
+      if (playing) director?.clear()
+      settle()
       return
     }
 
@@ -155,7 +227,10 @@ export function useLiveTable(view: RoomView, game: GameSnapshot, prefs: Preferen
       show(current => ({ ...current, players: opening(game.players, fresh, view.viewerSeat), piles:undefined }))
     }
     setPlaying(true)
-    director.enqueue(animated, local, entering ? openingLead : 0)
-  }, [view, game, prefs.effects, director, seat, openingLead])
-  return { host, table, playing, failed }
+    const lead = entering && motion && !shopping && !clock ? openingLead : 0
+    const sequence = liveSequence(animated, view.viewerSeat, local, lead, budget)
+    if (motion && director) director.enqueue(sequence)
+    else stopStatic.current = playStatic(sequence, present, settle)
+  }, [view, game, motion, director, seat, openingLead])
+  return { host, table, playing, failed, skipPlayback }
 }

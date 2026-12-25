@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { ArrowDownUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { CardFace, cardLabel } from './BattleCards'
 import { moveCard, type DeliveryEditor, type EnhancementEditor, type ExchangeEditor, type StackEditor } from './game/arrangement'
@@ -167,11 +167,12 @@ function Materials({d,plan}: {d: Decision; plan: DeliveryEditor | PaymentEditor}
   </>
 }
 
-export function BattleArrangement({d}: {d: Decision}) {
+export function BattleArrangement({d, clock}: {d: Decision; clock?: ReactNode}) {
   const plan = d.arrangement.active
   if (!plan) return null
   if (plan.kind === 'focus') return <div className="decision" aria-label="当前操作" data-prompt={d.prompt?.kind}>
     <div className="hint" role="status">请选择本阶段的【武圣】目标</div>
+    {clock}
     <div className="actions">
       <button className="primary" disabled={!d.canConfirm} onClick={d.confirm}>确定</button>
       {plan.offer && <button className="secondary" disabled={d.disabled}
@@ -186,6 +187,7 @@ export function BattleArrangement({d}: {d: Decision}) {
       plan.kind === 'enhance' ? <Enhancements d={d} plan={plan}/> :
       plan.kind === 'reserve' ? <Reserve d={d} plan={plan}/> :
       plan.kind === 'exchange' ? <Exchange d={d} plan={plan}/> : <Materials d={d} plan={plan}/>}
+    {clock}
     <div className="actions">
       <button className="primary" disabled={!d.canConfirm} onClick={d.confirm}>{label}</button>
       <button className="secondary" disabled={d.disabled} onClick={d.clear}>重置</button>

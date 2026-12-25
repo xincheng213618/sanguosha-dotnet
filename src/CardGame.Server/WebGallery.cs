@@ -1,3 +1,4 @@
+using System.Net;
 using CardGame.Core;
 using CardGame.Content.Standard;
 using CardGame.Lan;
@@ -62,5 +63,34 @@ internal static class WebGallery
         app.MapGet("/api/voices/{id}", (string id) =>
             voiceFiles.TryGetValue(id, out var path) && File.Exists(path)
                 ? Results.File(path, "audio/mpeg", enableRangeProcessing: true) : Results.NotFound());
+
+        // Reuse the desktop library on its own machine. Never serve a client-supplied
+        // path, catalogue URL, or an unassigned track to a room participant.
+        var music = GameAudioCatalog.Assets
+            .Where(a => a.AssignmentStatus == "verified" && a.Role is "lobby" or "battle" &&
+                a.LocalPath.StartsWith("src/CardGame.Wpf/Assets/Audio/Official/OL/bgm/", StringComparison.Ordinal) &&
+                !a.LocalPath.Contains("..") && a.LocalPath.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(a => a.Role)
+            .ToDictionary(g => g.Key, g => Path.Combine(artRoot, g.First().LocalPath["src/CardGame.Wpf/Assets/".Length..]));
+        app.MapGet("/api/music", (HttpContext context) => LocalMusicRequest(context)
+            ? music.Where(pair => File.Exists(pair.Value)).ToDictionary(pair => pair.Key, pair => Path.GetFileName(pair.Value))
+            : []);
+        app.MapGet("/api/music/{scene}", (HttpContext context, string scene) =>
+            LocalMusicRequest(context) && music.TryGetValue(scene, out var path) && File.Exists(path)
+                ? Results.File(path, "audio/mpeg", enableRangeProcessing: true) : Results.NotFound());
+    }
+
+    private static bool LocalMusicRequest(HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        context.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+        var address = context.Connection.RemoteIpAddress;
+        var host = context.Request.Host.Host;
+        return address is not null && IPAddress.IsLoopback(address) &&
+            (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+             IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip)) &&
+            !context.Request.Headers.ContainsKey("Forwarded") &&
+            !context.Request.Headers.ContainsKey("X-Forwarded-For") &&
+            PlayerStorage.IsPlayerRequest(context.Request);
     }
 }

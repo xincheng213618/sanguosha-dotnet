@@ -28,7 +28,9 @@ function read(): Preferences {
     name: (typeof prefs.name === 'string' && prefs.name.trim()) || '行云' + Math.floor(Math.random() * 900 + 100),
     avatar: typeof prefs.avatar === 'string' && prefs.avatar || 'classic:zhao-yun',
     skins: object(prefs.skins) ? Object.fromEntries(Object.entries(prefs.skins).filter(([,id]) => typeof id === 'string')) : {},
-    effects: typeof prefs.effects === 'boolean' ? prefs.effects : !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    // Store the player's choice, never a transient OS accessibility setting.
+    // Reduced motion affects rendering, not the saved default.
+    effects: prefs.effects !== false,
     sounds: prefs.sounds === true,
     volume: volume(prefs.volume) ? prefs.volume : .4,
     voices: prefs.voices !== false,

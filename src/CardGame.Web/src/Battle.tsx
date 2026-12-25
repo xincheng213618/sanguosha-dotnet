@@ -4,6 +4,7 @@ import { phases } from './art'
 import { ErrorNote, Fullscreen, Modal, Settings } from './Controls'
 import { BattleRules, BattleStatus } from './BattleStatus'
 import { BattleMarket, Countdown } from './BattleMarket'
+import { useDecisionClock } from './DecisionClock'
 import { BattleAdvice } from './BattleAdvice'
 import { Draft, Prompt } from './BattleChoices'
 import { Rules } from './Library'
@@ -75,7 +76,8 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   tools, banner, hideExit}: BattleControls) {
   const { prefs } = profile
   const opening = useDuelOpening(game, prefs.effects && session?.status !== 'offline')
-  const { host, table, playing, failed } = useLiveTable(view, game, prefs, session?.connection, opening ? openingLead : 0)
+  const { host, table, playing, failed, skipPlayback } = useLiveTable(view, game, prefs, session?.connection, opening ? openingLead : 0)
+  const clock = useDecisionClock(view)
   const d = useDecision(view, submit, busy || playing || !!session?.uncertain || session?.status === 'offline')
   const me = game.players.find(p => p.seat === view.viewerSeat)!
   const localKey = view.room.id + '/' + view.viewerSeat
@@ -90,7 +92,11 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   const shop = d.shopActions.length || preview ? game.wushuang : undefined
   const [foldedWindow, fold] = useState<number>()
   const foldable = !preview && shop?.phase === 'Shopping'
-  const folded = foldable && foldedWindow === shop.windowId
+  const folded = foldable && (playing || foldedWindow === shop.windowId)
+  function openShop() {
+    if (playing) skipPlayback()
+    fold(undefined)
+  }
   const [summary, setSummary] = useState(true)
   const finished = !playing && view.room.phase === 'Completed'
   const choosing = !playing && game.status === 'AwaitingHumanGeneralSelection'
@@ -146,7 +152,7 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
       }
       if (shop && event.key === 'Escape') {
         if (panel) close()
-        else if (foldable) fold(folded ? undefined : shop.windowId)
+        else if (foldable) folded ? openShop() : fold(shop.windowId)
         return
       }
       if (d.aiming) {
@@ -175,11 +181,15 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
     return () => window.removeEventListener('keydown', key)
   })
 
-  const controls = playing || shop || (table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard')) ? null
+  const waiting = clock && !d.prompt && view.decisionClock?.seat != null
+    ? table.players.find(p => p.seat === view.decisionClock?.seat) : undefined
+  const controls = playing || shop ? null
+    : table.harvest && (!d.prompt || d.prompt.kind === 'SelectHarvestCard') ? clock
     : finished ? <button className="primary" onClick={() => setSummary(true)}>查看战果</button>
     : choosing ? <p className="waiting-action">等待其他玩家选将</p>
     : game.wushuang?.waitingForShop && !d.prompt ? <p className="waiting-action">等待对手完成选择</p>
     : <Prompt key={d.prompt?.promptId.value} d={d} me={{...me,hand:hand.cards}} game={game}
+        clock={clock} waiting={waiting && seatTitle(waiting,view.viewerSeat,game.tableOrder)}
         shownId={centerCards(table).find(c => c.kind === 'PublicReveal')?.publicCard?.id}
         advice={d.prompt?.kind === 'PlayCard' && session?.connection &&
           <BattleAdvice seat={session.connection} revision={game.revision} disabled={d.disabled}/>}/>
@@ -187,12 +197,12 @@ function BattleSurface({session, profile, view, game, submit, busy, error, dismi
   const picker = draft && <Draft key={d.prompt?.promptId.value + '-' + d.options.length} d={d} me={me} prefs={prefs} game={game}
     view={view} changeRole={session?.changeRole} busy={busy}/>
   const layer = shop ? <BattleMarket key={shop.windowId} d={d} game={game} view={view} shop={shop}
-      closePreview={preview ? close : undefined} hide={() => fold(shop.windowId)}/>
+      closePreview={preview ? close : undefined} clock={clock} hide={() => fold(shop.windowId)}/>
     : openingHand ? controls : duel && picker
   const overlay = layer && <>
     <div className="ws-overlay" hidden={folded}>{layer}</div>
-    {foldable && <button className="ws-restore" hidden={!folded} onClick={() => fold(undefined)}>
-      返回商店
+    {foldable && <button className="ws-restore" hidden={!folded} onClick={openShop}>
+      {playing ? '进入商店' : '返回商店'}
       {view.shopRemainingMilliseconds != null &&
         <Countdown key={shop.windowId} milliseconds={view.shopRemainingMilliseconds} running label="购买剩余时间"/>}
     </button>}
